@@ -214,6 +214,75 @@ class BackupState(Base):
     written_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class Action(Base):
+    """A change the user made on the server (move, flags). Doubles as audit log.
+
+    One row per message; a multi-select action shares a ``batch_id`` so the
+    whole batch can be undone at once.
+    """
+
+    __tablename__ = "action"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    batch_id: Mapped[str] = mapped_column(String(32), index=True)
+    account_id: Mapped[str] = mapped_column(String(64), index=True)
+    message_id: Mapped[int] = mapped_column(ForeignKey("message.id"), index=True)
+    # move | add_flag | remove_flag
+    kind: Mapped[str] = mapped_column(String(16))
+    # archive | junk | trash | move | seen | unseen | flag | unflag | undo
+    purpose: Mapped[str] = mapped_column(String(16))
+    flag: Mapped[str | None] = mapped_column(String(32))
+    source_folder: Mapped[str] = mapped_column(String(1024))
+    source_uidvalidity: Mapped[int] = mapped_column(BigInteger)
+    source_uid: Mapped[int] = mapped_column(BigInteger)
+    target_folder: Mapped[str | None] = mapped_column(String(1024))
+    result_uid: Mapped[int | None] = mapped_column(BigInteger)
+    status: Mapped[str] = mapped_column(String(16), default="pending")  # pending|done|failed|undone
+    error: Mapped[str | None] = mapped_column(Text)
+    undo_of: Mapped[int | None] = mapped_column(ForeignKey("action.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Tag(Base):
+    """Local label – never written to the server."""
+
+    __tablename__ = "tag"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(64), unique=True)
+    color: Mapped[str] = mapped_column(String(16), default="#0a84ff")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class MessageTag(Base):
+    __tablename__ = "message_tag"
+
+    message_id: Mapped[int] = mapped_column(ForeignKey("message.id"), primary_key=True)
+    tag_id: Mapped[int] = mapped_column(ForeignKey("tag.id"), primary_key=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SavedSearch(Base):
+    __tablename__ = "saved_search"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(128))
+    query: Mapped[str] = mapped_column(String(1024))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Setting(Base):
+    """UI preferences changed in the app (override config.yaml defaults)."""
+
+    __tablename__ = "setting"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[dict | None] = mapped_column(JSON)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class SyncRun(Base):
     __tablename__ = "sync_run"
 

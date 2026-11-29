@@ -33,8 +33,17 @@ their mail without disturbing their normal clients (Apple Mail, phone, …).
   (AES-256, encrypted file names, one archive per month / closed year), e.g. into
   iCloud Drive. Readable without this app.
 
-> Status: phases 1 and 2 of the [plan](PLAN.md). Write actions (spam/archive/move),
-> tags and per-user layout settings follow.
+* **Mailbox actions (opt-in per account)** – archive, mark as spam, move, trash,
+  read/unread, flag; for single messages or a multi-selection, with keyboard
+  shortcuts and undo. Before touching a message the server copy is re-checked
+  (UIDVALIDITY + byte-identical header block), so a message moved meanwhile by
+  another client is never confused with a different one. Nothing is ever
+  permanently deleted.
+* **Local organisation** – tags, saved searches, UI settings (layout, theme,
+  density, visible tabs) editable in the app.
+
+> Status: phases 1–3 of the [plan](PLAN.md). Phase 4 (more analysis modules,
+> OAuth2, passkey login, release) follows.
 
 ## Quick start (Docker)
 
@@ -55,6 +64,7 @@ the list fills up as it goes.
 | `ionos` | imap.ionos.de | mailbox password |
 | `webde` | imap.web.de | enable "POP3/IMAP Abruf" in WEB.DE settings first |
 | `gmx` | imap.gmx.net | enable "POP3/IMAP Abruf" in GMX settings first |
+| `mailcom` | imap.mail.com | full address as login; enable POP3/IMAP in the mail.com settings if access is refused |
 | `gmail` | imap.gmail.com | app password (requires 2FA) |
 | `icloud` | imap.mail.me.com | app-specific password from appleid.apple.com |
 
@@ -74,6 +84,17 @@ app processes untrusted, potentially malicious mail.
 
 Both files are git-ignored.
 
+## Write actions
+
+Accounts are read-only by default. To enable archive/spam/move/flags for an
+account set `mode: read_write` in `config.yaml`. Target folders are detected via
+IMAP SPECIAL-USE (`\Archive`, `\Junk`, `\Trash`); override them with
+`special_folders`. `mark_read_on_open: true` marks a message as read on the
+server when you open it in the app (default: off).
+
+Shortcuts: `e` archive · `!` spam · `Del`/`#` trash · `v` move · `u` read/unread ·
+`s` flag · `x` select · `z` undo · `j`/`k` next/previous · `/` search.
+
 ## Backup
 
 1. Generate a long password and store it in your password manager:
@@ -92,7 +113,7 @@ backup cannot be opened – not even the file names are visible.
 Free text searches subject, sender, recipients and body. Filters:
 `from:` `to:` `subject:` `dkim:` `spf:` `dmarc:` `arc:` (pass, fail, none, softfail,
 temperror, permerror …), `d:<dkim domain>`, `has:attachment`, `is:deleted`,
-`is:upload`, `account:<id>`, `after:YYYY-MM-DD`, `before:YYYY-MM-DD`. Prefix a
+`is:upload`, `is:unread`, `is:flagged`, `tag:<name>`, `account:<id>`, `after:YYYY-MM-DD`, `before:YYYY-MM-DD`. Prefix a
 filter with `-` to negate it; quote values containing spaces.
 
 ## How deletions and moves are detected

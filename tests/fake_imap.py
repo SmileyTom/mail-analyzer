@@ -19,11 +19,18 @@ class FakeFolder:
 
 
 class FakeIMAP:
-    def __init__(self, condstore: bool = False):
+    SPECIAL = {"Spam": b"\\Junk", "Archiv": b"\\Archive", "Papierkorb": b"\\Trash"}
+
+    def __init__(self, condstore: bool = False, writable: bool = False, copyuid: bool = True,
+                 move: bool = True):
         self.folders: dict[str, FakeFolder] = {"INBOX": FakeFolder()}
         self.selected: str | None = None
         self.condstore = condstore
+        self.writable = writable      # only action tests may write
+        self.copyuid = copyuid
+        self.has_move = move
         self.fetch_log: list[tuple] = []
+        self.write_log: list[tuple] = []
 
     # -- test helpers --------------------------------------------------
     def add(self, folder: str, raw: bytes, flags: tuple = ()) -> int:
@@ -32,10 +39,6 @@ class FakeIMAP:
         f.uidnext += 1
         f.messages[uid] = (raw, flags)
         return uid
-
-    def move(self, src: str, uid: int, dst: str) -> int:
-        raw, flags = self.folders[src].messages.pop(uid)
-        return self.add(dst, raw, flags)
 
     def delete(self, folder: str, uid: int) -> None:
         del self.folders[folder].messages[uid]
@@ -51,11 +54,11 @@ class FakeIMAP:
 
     # -- IMAPClient API ------------------------------------------------
     def capabilities(self):
-        caps = (b"IMAP4REV1", b"IDLE", b"UIDPLUS")
+        caps = (b"IMAP4REV1", b"IDLE", b"UIDPLUS") + ((b"MOVE",) if self.has_move else ())
         return caps + ((b"CONDSTORE", b"ENABLE") if self.condstore else ())
 
     def list_folders(self):
-        return [(f.flags + ((b"\\Junk",) if name == "Spam" else ()), b"/", name)
+        return [(f.flags + ((self.SPECIAL[name],) if name in self.SPECIAL else ()), b"/", name)
                 for name, f in self.folders.items()]
 
     def folder_status(self, name, what):
@@ -64,7 +67,7 @@ class FakeIMAP:
         return {k: v for k, v in out.items() if k in what}
 
     def select_folder(self, name, readonly=False):
-        assert readonly, "sync must open folders read-only (EXAMINE)"
+        assert readonly or self.writable, "sync must open folders read-only (EXAMINE)"
         self.selected = name
         f = self.folders[name]
         return {b"EXISTS": len(f.messages), b"UIDVALIDITY": f.uidvalidity, b"UIDNEXT": f.uidnext}
@@ -85,12 +88,73 @@ class FakeIMAP:
                 continue
             raw, flags = f.messages[uid]
             data = {b"FLAGS": flags, b"SEQ": 1}
+            if b"RFC822.SIZE" in items:
+                data[b"RFC822.SIZE"] = len(raw)
+            if b"BODY.PEEK[HEADER]" in items:
+                data[b"BODY[HEADER]"] = raw.split(b"\r\n\r\n", 1)[0] + b"\r\n\r\n"
+            if any(i.startswith(b"BODY.PEEK[HEADER.FIELDS") for i in items):
+                mid = next((l for l in raw.split(b"\r\n") if l.lower().startswith(b"message-id:")), b"")
+                data[b"BODY[HEADER.FIELDS (MESSAGE-ID)]"] = mid + b"\r\n\r\n"
             if b"BODY.PEEK[]" in items:
                 data[b"BODY[]"] = raw
                 data[b"INTERNALDATE"] = datetime(2025, 1, 1, tzinfo=timezone.utc)
                 data[b"RFC822.SIZE"] = len(raw)
             out[uid] = data
         return out
+
+
+    # -- write commands (action tests only) -------------------------------
+    def _w(self):
+        assert self.writable, "write command on a read-only connection"
+
+    def noop(self):
+        return b"OK"
+
+    def logout(self):
+        return b"BYE"
+
+    def move(self, uids, folder):
+        self._w()
+        self.write_log.append(("move", self.selected, tuple(uids), folder))
+        src, dst = [], []
+        for uid in uids:
+            src.append(uid)
+            dst.append(self.move_msg(self.selected, uid, folder))
+        if self.copyuid:
+            dv = self.folders[folder].uidvalidity
+            return (f"[COPYUID {dv} {','.join(map(str, src))} {','.join(map(str, dst))}] Move done").encode()
+        return b"Move done"
+
+    def move_msg(self, src, uid, dst):
+        raw, flags = self.folders[src].messages.pop(uid)
+        return self.add(dst, raw, flags)
+
+    def copy(self, uids, folder):
+        self._w()
+        self.write_log.append(("copy", self.selected, tuple(uids), folder))
+        dst = [self.add(folder, *self.folders[self.selected].messages[u]) for u in uids]
+        dv = self.folders[folder].uidvalidity
+        return f"[COPYUID {dv} {','.join(map(str, uids))} {','.join(map(str, dst))}] Copy done".encode()
+
+    def uid_expunge(self, uids):
+        self._w()
+        for u in uids:
+            if b"\\Deleted" in self.folders[self.selected].messages[u][1]:
+                del self.folders[self.selected].messages[u]
+
+    def add_flags(self, uids, flags, silent=False):
+        self._w()
+        f = self.folders[self.selected]
+        for u in uids:
+            raw, fl = f.messages[u]
+            f.messages[u] = (raw, tuple(sorted(set(fl) | set(flags))))
+
+    def remove_flags(self, uids, flags, silent=False):
+        self._w()
+        f = self.folders[self.selected]
+        for u in uids:
+            raw, fl = f.messages[u]
+            f.messages[u] = (raw, tuple(sorted(set(fl) - set(flags))))
 
 
 def make_raw(n: int, subject: str | None = None, extra: str = "") -> bytes:

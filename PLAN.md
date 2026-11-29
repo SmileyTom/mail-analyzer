@@ -269,10 +269,13 @@ Konten können zusätzlich in der UI angelegt werden; `config.yaml` bleibt die Q
 
 ## 11. Entscheidungen & Stand
 
-- **Provider-Presets:** IONOS, WEB.DE, GMX, Gmail, iCloud (Host/Port und Trust-Boundary vorbelegt); beliebige andere IMAP-Server per `host`/`port`.
+- **Provider-Presets:** IONOS, WEB.DE, GMX, mail.com, Gmail, iCloud (Host/Port und Trust-Boundary vorbelegt); beliebige andere IMAP-Server per `host`/`port`.
 - **Ausgelegt auf:** einige zehntausend Mails / zweistellige GB-Größen pro Installation.
 - **Lizenz:** MIT (alle Abhängigkeiten sind permissiv bzw. LGPL und damit kompatibel).
 - **Phase 1: umgesetzt.** Read-only-Sync mit IDLE, Rohmail-Archiv, Ereignis-Historie (entdeckt / verschoben / aus Ordner entfernt / gelöscht / wiederhergestellt), Lese-, Header-, MIME-, Rohdaten- und Verlaufsansicht, Docker Compose mit Postgres, Apache-Beispiel.
   Bewusst verschoben: Procrastinate-Job-Queue (die Analyse nutzt eine Queue über die Datenbank), HTMX (bisher reicht schlankes Vanilla-JS).
 - **Phase 2: umgesetzt.** Alembic-Migrationen; Analyse-Pipeline im Hintergrund (Route, Provider-Ergebnis, DKIM, ARC, SPF mit Trust-Boundary, DMARC) inkl. DNS-Protokoll; Tabs „Authentifizierung“ und „Route“, Badges in der Liste, „Jetzt neu prüfen“; `.eml`-Upload per Drag & Drop; Volltextsuche (Postgres-FTS) mit Filtern; verschlüsseltes 7z-Backup (Monat/Jahr, Index, LIESMICH) als eigener Dienst; CSRF-Schutz für POST.
-  Abweichungen vom Plan: Backup-Archive liegen flach je Konto (`2024.7z`, `2025-03.7z`) statt in Jahresunterordnern; SPF/DNS-Ergebnisse werden zwischengespeichert, Timeouts kurz, damit kaputte Zonen die Analyse nicht blockieren.
+  Abweichungen vom Plan (Phase 2): Backup-Archive liegen flach je Konto (`2024.7z`, `2025-03.7z`) statt in Jahresunterordnern; SPF/DNS-Ergebnisse werden zwischengespeichert, Timeouts kurz, damit kaputte Zonen die Analyse nicht blockieren.
+- **Phase 3: umgesetzt.** `mode: read_write` pro Konto; Archivieren, Spam, Papierkorb, Verschieben, Gelesen/Ungelesen, Markieren – einzeln, per Mehrfachauswahl und Tastenkürzel, mit Rückgängig; Zielordner über SPECIAL-USE oder `special_folders`; optional „beim Öffnen als gelesen markieren“; Aktionsprotokoll (Tabelle `action`) und Einträge im Verlauf; lokale Tags, gespeicherte Suchen, Einstellungsseite (Layout, Theme, Dichte, Tabs, Badges).
+  Sicherheit: vor jeder Aktion Abgleich UIDVALIDITY + byte-gleicher Header-Block auf dem Server; MOVE bzw. COPY + UID EXPUNGE nur mit UIDPLUS; kein endgültiges Löschen.
+  Abweichung vom Plan: Aktionen laufen sofort (eigene, gepoolte IMAP-Verbindung je Konto) statt über eine Warteschlange – jede Aktion wird trotzdem protokolliert und ist rückgängig machbar.

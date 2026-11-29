@@ -18,3 +18,8 @@ dist/
 build/
 
 .DS_Store
+
+# Editor swap/backup files (may contain config contents)
+*.swp
+*.swo
+*~

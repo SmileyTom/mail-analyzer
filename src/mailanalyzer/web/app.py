@@ -14,8 +14,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode
 
-from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi import Body, FastAPI, File, HTTPException, Query, Request, UploadFile
+from fastapi.responses import (HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse,
+                               Response)
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from fastapi.templating import Jinja2Templates
@@ -23,10 +24,13 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import __version__, search
+from ..actions import ActionError, ActionService, ImapPool
 from ..analysis import PIPELINE_VERSION, AnalysisRunner, latest_results
-from ..config import AppConfig, get_config
+from ..config import ALL_TABS, AppConfig, get_config
 from ..db import init_db, make_engine, make_session_factory, session_scope
-from ..models import Account, BackupState, Event, Folder, Location, Message, SyncRun, utcnow
+from ..models import (Account, BackupState, Event, Folder, Location, Message, MessageTag, SavedSearch,
+                      SyncRun, Tag, utcnow)
+from ..settings import effective_ui, reset_ui, save_ui
 from ..parsing import (body_text, decode_header_value, extract_body, mime_parts, mime_tree,
                        raw_headers, summarize)
 from ..storage import RawStore
@@ -57,6 +61,9 @@ async def lifespan(app: FastAPI):
     app.state.store = RawStore(config.raw_dir)
     app.state.runner = AnalysisRunner(config, app.state.factory, app.state.store)
     app.state.dialect = engine.dialect.name
+    if not hasattr(app.state, "actions"):  # tests may inject a service with a fake IMAP
+        from ..worker import connect
+        app.state.actions = ActionService(config, app.state.factory, ImapPool(connect), app.state.store)
     yield
     engine.dispose()
 
@@ -230,8 +237,16 @@ def _sidebar(s: Session, config: AppConfig) -> list[dict]:
             label = f.name.split(f.delimiter)[-1] if f.delimiter else f.name
             items.append({"folder": f, "depth": depth, "label": label,
                           "count": counts.get(f.id, 0), "unseen": unseen.get(f.id, 0)})
-        out.append({"account": acc, "folders": items})
+        out.append({"account": acc, "folders": items,
+                    "writable": bool(config.account(acc.id) and config.account(acc.id).mode == "read_write")})
     return out
+
+
+def _sidebar_extras(s: Session) -> dict:
+    tag_counts = dict(s.execute(select(MessageTag.tag_id, func.count()).group_by(MessageTag.tag_id)).all())
+    return {"saved_searches": list(s.scalars(select(SavedSearch).order_by(SavedSearch.position,
+                                                                          SavedSearch.name))),
+            "tag_list": [(t, tag_counts.get(t.id, 0)) for t in s.scalars(select(Tag).order_by(Tag.name))]}
 
 
 def _url(**params) -> str:
@@ -274,9 +289,45 @@ def _message_or_404(s: Session, message_id: int) -> Message:
     return msg
 
 
-def _pane_context(request: Request, s: Session, msg: Message, tab: str) -> dict:
+def _location_for(s: Session, msg: Message, loc_id: int | None) -> Location | None:
+    """The location the user is looking at: the given one, else INBOX first."""
+    if loc_id:
+        loc = s.get(Location, loc_id)
+        if loc is not None and loc.message_id == msg.id and loc.removed_at is None:
+            return loc
+    locs = list(s.scalars(select(Location).where(Location.message_id == msg.id,
+                                                 Location.removed_at.is_(None))))
+    locs.sort(key=lambda l: (l.folder.special_use != "INBOX", l.id))
+    return locs[0] if locs else None
+
+
+def _tags_of(s: Session, message_ids: list[int]) -> dict[int, list[Tag]]:
+    out: dict[int, list[Tag]] = {}
+    if not message_ids:
+        return out
+    for mid, tag in s.execute(select(MessageTag.message_id, Tag).join(Tag, Tag.id == MessageTag.tag_id)
+                              .where(MessageTag.message_id.in_(message_ids)).order_by(Tag.name)):
+        out.setdefault(mid, []).append(tag)
+    return out
+
+
+def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: int | None = None) -> dict:
     raw = request.app.state.store.get(msg.sha256)
-    ctx: dict = {"msg": msg, "tab": tab}
+    config: AppConfig = request.app.state.config
+    ui = effective_ui(s, config)
+    if tab not in ui.visible_tabs:
+        tab = "message"
+    loc = _location_for(s, msg, loc_id)
+    account = config.account(loc.folder.account_id) if loc else None
+    writable = bool(loc and request.app.state.actions.writable(loc.folder.account_id))
+    flags = set(loc.flags.split()) if loc else set()
+    ctx: dict = {"msg": msg, "tab": tab, "loc": loc, "writable": writable,
+                 "seen": "\\Seen" in flags, "flagged": "\\Flagged" in flags,
+                 "mark_read": bool(writable and account and account.mark_read_on_open
+                                   and "\\Seen" not in flags),
+                 "tags": _tags_of(s, [msg.id]).get(msg.id, []),
+                 "all_tags": list(s.scalars(select(Tag).order_by(Tag.name))),
+                 "tabs": [(k, label) for k, label in TABS if k in ui.visible_tabs]}
     headers = raw_headers(raw)
     by_name: dict[str, list[str]] = {}
     for name, value in headers:
@@ -293,7 +344,7 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str) -> dict:
             _, remote = sanitize_html(body.html, body.inline_images)
         ctx["remote_count"] = remote
         ctx["attachments"] = body.attachments
-        ctx["block_remote"] = request.app.state.config.ui.block_remote_content
+        ctx["block_remote"] = ui.block_remote_content
     elif tab == "headers":
         rows = []
         for i, (name, value) in enumerate(headers, 1):
@@ -323,7 +374,6 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str) -> dict:
 
 TABS = [("message", "Nachricht"), ("auth", "Authentifizierung"), ("route", "Route"),
         ("headers", "Header"), ("mime", "Struktur"), ("raw", "Rohdaten"), ("history", "Verlauf")]
-templates.env.globals["tabs"] = TABS
 
 
 # ------------------------------------------------------------------- routes
@@ -353,16 +403,18 @@ def mail(
     page: int = Query(0, ge=0),
     msg: int | None = None,
     tab: str = "message",
+    loc: int | None = None,
 ):
     config: AppConfig = request.app.state.config
     with _session(request) as s:
+        ui = effective_ui(s, config)
         current_folder = s.get(Folder, folder) if folder else None
         if folder and current_folder is None:
             raise HTTPException(404, "folder not found")
         messages, has_more, search_errors = _message_list(
-            s, view, current_folder, q.strip(), page, config.ui.page_size, request.app.state.dialect)
+            s, view, current_folder, q.strip(), page, ui.page_size, request.app.state.dialect)
         selected = s.get(Message, msg) if msg else None
-        pane = _pane_context(request, s, selected, tab) if selected else None
+        pane = _pane_context(request, s, selected, tab, loc) if selected else None
         if current_folder:
             title = f"{current_folder.account.name} · {current_folder.name}"
         else:
@@ -370,8 +422,11 @@ def mail(
                      "all": "Alle Nachrichten", "uploads": "Hochgeladen"}.get(view, view)
         base = {"view": None if current_folder else view, "folder": folder, "q": q}
         return templates.TemplateResponse(request, "mail.html", {
-            "ui": config.ui,
+            "ui": ui,
             "sidebar": _sidebar(s, config),
+            **_sidebar_extras(s),
+            "list_tags": _tags_of(s, [m.id for m, _ in messages]),
+            "any_writable": any(a.mode == "read_write" for a in config.accounts),
             "messages": messages,
             "has_more": has_more,
             "page": page,
@@ -393,13 +448,13 @@ def mail(
 
 
 @app.get("/messages/{message_id}/pane", response_class=HTMLResponse)
-def message_pane(request: Request, message_id: int, tab: str = "message"):
+def message_pane(request: Request, message_id: int, tab: str = "message", loc: int | None = None):
     if tab not in dict(TABS):
         tab = "message"
     with _session(request) as s:
         msg = _message_or_404(s, message_id)
         return templates.TemplateResponse(request, "_pane.html",
-                                          {"p": _pane_context(request, s, msg, tab)})
+                                          {"p": _pane_context(request, s, msg, tab, loc)})
 
 
 @app.get("/messages/{message_id}/body", response_class=HTMLResponse)
@@ -456,7 +511,7 @@ def status(request: Request):
             accounts.append({"cfg": a, "db": acc, "folders": folders, "messages": msgs})
         runs = list(s.scalars(select(SyncRun).order_by(SyncRun.id.desc()).limit(30)))
         return templates.TemplateResponse(request, "status.html", {
-            "ui": config.ui, "accounts": accounts, "runs": runs,
+            "ui": effective_ui(s, config), "accounts": accounts, "runs": runs,
             "total_messages": s.scalar(select(func.count()).select_from(Message)),
             "analysis_pending": s.scalar(select(func.count()).select_from(Message).where(
                 Message.analysis_version < PIPELINE_VERSION)),
@@ -518,3 +573,132 @@ async def analyze(request: Request, message_id: int):
         _message_or_404(s, message_id)
     await run_in_threadpool(request.app.state.runner.analyze_message, message_id)
     return RedirectResponse(f"/messages/{message_id}/pane?tab=auth", status_code=303)
+
+
+# -------------------------------------------------------------------- actions
+@app.post("/actions")
+async def actions(request: Request, payload: dict = Body(...)):
+    purpose = str(payload.get("purpose", ""))
+    items = [(int(i["message_id"]), int(i["location_id"]) if i.get("location_id") else None)
+             for i in payload.get("items", [])][:500]
+    if not items:
+        raise HTTPException(400, "keine Mails ausgewählt")
+    try:
+        result = await run_in_threadpool(request.app.state.actions.perform, purpose, items,
+                                         payload.get("target"))
+    except ActionError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return result.as_dict()
+
+
+@app.post("/actions/{batch_id}/undo")
+async def undo(request: Request, batch_id: str):
+    try:
+        result = await run_in_threadpool(request.app.state.actions.undo, batch_id)
+    except ActionError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return result.as_dict()
+
+
+@app.get("/accounts/{account_id}/folders")
+def account_folders(request: Request, account_id: str):
+    with _session(request) as s:
+        names = s.scalars(select(Folder.name).where(Folder.account_id == account_id,
+                                                    Folder.removed_at.is_(None),
+                                                    Folder.selectable.is_(True)).order_by(Folder.name))
+        return {"account": account_id, "folders": list(names),
+                "writable": request.app.state.actions.writable(account_id)}
+
+
+# ----------------------------------------------------------------------- tags
+TAG_COLORS = ["#0a84ff", "#34c759", "#ff9500", "#ff3b30", "#bf5af2", "#ffd60a", "#64d2ff", "#ff375f"]
+
+
+@app.post("/messages/{message_id}/tags")
+def add_tag(request: Request, message_id: int, payload: dict = Body(...)):
+    name = " ".join(str(payload.get("name", "")).split())[:64]
+    if not name:
+        raise HTTPException(400, "Tag-Name fehlt")
+    with session_scope(request.app.state.factory) as s:
+        _message_or_404(s, message_id)
+        tag = s.scalar(select(Tag).where(func.lower(Tag.name) == name.lower()))
+        if tag is None:
+            count = s.scalar(select(func.count()).select_from(Tag)) or 0
+            tag = Tag(name=name, color=TAG_COLORS[count % len(TAG_COLORS)])
+            s.add(tag)
+            s.flush()
+        if s.get(MessageTag, (message_id, tag.id)) is None:
+            s.add(MessageTag(message_id=message_id, tag_id=tag.id))
+        return {"id": tag.id, "name": tag.name, "color": tag.color}
+
+
+@app.post("/messages/{message_id}/tags/{tag_id}/remove")
+def remove_tag(request: Request, message_id: int, tag_id: int):
+    with session_scope(request.app.state.factory) as s:
+        link = s.get(MessageTag, (message_id, tag_id))
+        if link is not None:
+            s.delete(link)
+            s.flush()
+            if not s.scalar(select(MessageTag.message_id).where(MessageTag.tag_id == tag_id).limit(1)):
+                s.delete(s.get(Tag, tag_id))  # unused tags disappear
+    return {"ok": True}
+
+
+# ------------------------------------------------------------- saved searches
+@app.post("/searches")
+def save_search(request: Request, payload: dict = Body(...)):
+    name = " ".join(str(payload.get("name", "")).split())[:128]
+    query = str(payload.get("query", "")).strip()[:1024]
+    if not name or not query:
+        raise HTTPException(400, "Name und Suche erforderlich")
+    with session_scope(request.app.state.factory) as s:
+        pos = (s.scalar(select(func.max(SavedSearch.position))) or 0) + 1
+        s.add(SavedSearch(name=name, query=query, position=pos))
+    return {"ok": True}
+
+
+@app.post("/searches/{search_id}/delete")
+def delete_search(request: Request, search_id: int):
+    with session_scope(request.app.state.factory) as s:
+        row = s.get(SavedSearch, search_id)
+        if row is not None:
+            s.delete(row)
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------- settings
+TAB_LABELS = dict(TABS)
+
+
+@app.get("/settings", response_class=HTMLResponse)
+def settings_page(request: Request, saved: int = 0, error: str = ""):
+    config: AppConfig = request.app.state.config
+    with _session(request) as s:
+        return templates.TemplateResponse(request, "settings.html", {
+            "ui": effective_ui(s, config), "defaults": config.ui, "all_tabs": ALL_TABS,
+            "tab_labels": TAB_LABELS, "saved": saved, "error": error,
+            "accounts": config.accounts,
+        })
+
+
+@app.post("/settings")
+async def settings_save(request: Request):
+    form = await request.form()
+    config: AppConfig = request.app.state.config
+    if form.get("reset"):
+        with session_scope(request.app.state.factory) as s:
+            reset_ui(s)
+        return RedirectResponse("/settings?saved=1", status_code=303)
+    values = {
+        "layout": form.get("layout"), "theme": form.get("theme"), "density": form.get("density"),
+        "page_size": form.get("page_size"),
+        "block_remote_content": form.get("block_remote_content") == "on",
+        "list_badges": form.get("list_badges") == "on",
+        "visible_tabs": form.getlist("visible_tabs"),
+    }
+    try:
+        with session_scope(request.app.state.factory) as s:
+            save_ui(s, config, values)
+    except ValueError as exc:
+        return RedirectResponse("/settings?" + urlencode({"error": str(exc)[:300]}), status_code=303)
+    return RedirectResponse("/settings?saved=1", status_code=303)

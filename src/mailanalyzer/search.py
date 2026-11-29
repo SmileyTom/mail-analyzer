@@ -6,7 +6,8 @@ Filters use ``key:value``; quote values with spaces: ``subject:"Ihre Rechnung"``
     from:paypal.com  to:me@x.de  subject:rechnung
     dkim:fail  spf:softfail  dmarc:fail  arc:pass      (also: none, temperror, ...)
     d:example.org        signed by DKIM domain
-    has:attachment  is:deleted  is:upload  is:unanalyzed
+    has:attachment  is:deleted  is:upload  is:unanalyzed  is:unread  is:flagged
+    tag:phishing         local tag
     account:gmx  after:2025-01-01  before:2025-02-01
     -dkim:pass           negate any filter with a leading "-"
 """
@@ -19,7 +20,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import Select, and_, exists, func, literal_column, not_, or_, select
 
-from .models import Folder, Location, Message
+from .models import Folder, Location, Message, MessageTag, Tag
 
 FTS_DOCUMENT = (
     "coalesce(message.subject, '') || ' ' || coalesce(message.from_name, '') || ' ' || "
@@ -38,7 +39,7 @@ class ParsedQuery:
     errors: list[str] = field(default_factory=list)
 
 
-KNOWN = {"from", "to", "subject", "d", "has", "is", "account", "after", "before", *AUTH_FIELDS}
+KNOWN = {"from", "to", "subject", "d", "has", "is", "account", "after", "before", "tag", *AUTH_FIELDS}
 
 
 def parse(q: str) -> ParsedQuery:
@@ -87,6 +88,15 @@ def _condition(key: str, value: str, pq: ParsedQuery):
             return Message.source == "upload"
         if v == "unanalyzed":
             return Message.analysis_version == 0
+        if v in ("unread", "ungelesen", "read", "gelesen", "flagged", "markiert"):
+            flag = "\\Flagged" if v in ("flagged", "markiert") else "\\Seen"
+            has = exists(select(Location.id).where(Location.message_id == Message.id,
+                                                   Location.removed_at.is_(None),
+                                                   Location.flags.contains(flag)))
+            return not_(has) if v in ("unread", "ungelesen") else has
+    if key == "tag":
+        return exists(select(MessageTag.message_id).join(Tag, Tag.id == MessageTag.tag_id)
+                      .where(MessageTag.message_id == Message.id, func.lower(Tag.name) == v))
     if key == "account":
         return exists(select(Location.id).join(Folder, Location.folder_id == Folder.id)
                       .where(Location.message_id == Message.id, Folder.account_id == v))

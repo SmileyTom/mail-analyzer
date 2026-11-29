@@ -1,5 +1,9 @@
 {% set m = p.msg %}
-<div class="pane-inner" data-message="{{ m.id }}" data-tab="{{ p.tab }}">
+{% set locq = ("&loc=" ~ p.loc.id) if p.loc else "" %}
+<div class="pane-inner" data-message="{{ m.id }}" data-tab="{{ p.tab }}"
+     data-loc="{{ p.loc.id if p.loc else '' }}" data-account="{{ p.loc.folder.account_id if p.loc else '' }}"
+     data-writable="{{ 1 if p.writable else 0 }}" data-seen="{{ 1 if p.seen else 0 }}"
+     data-flagged="{{ 1 if p.flagged else 0 }}" {% if p.mark_read %}data-mark-read="1"{% endif %}>
   <div class="msg-head">
     <h1>{{ m.subject or "(kein Betreff)" }}</h1>
     <div class="meta">
@@ -13,11 +17,31 @@
     <div class="actions">
       <a href="/messages/{{ m.id }}/raw?download=1">.eml laden</a>
     </div>
+    {% if p.loc %}
+    <div class="toolbar" role="toolbar">
+      <span class="muted where">{{ p.loc.folder.account_id }} / {{ p.loc.folder.name }}</span>
+      {% if p.writable %}
+      <button type="button" data-act="archive" title="Archivieren (e)">Archivieren</button>
+      <button type="button" data-act="junk" title="Als Spam markieren (!)">Spam</button>
+      <button type="button" data-act="trash" title="In den Papierkorb (Entf)">Papierkorb</button>
+      <button type="button" data-act="move" title="Verschieben (v)">Verschieben …</button>
+      <button type="button" data-act="{{ 'unseen' if p.seen else 'seen' }}" title="Gelesen/ungelesen (u)">{{ "Ungelesen" if p.seen else "Gelesen" }}</button>
+      <button type="button" data-act="{{ 'unflag' if p.flagged else 'flag' }}" title="Markieren (s)">{{ "★ Markiert" if p.flagged else "☆ Markieren" }}</button>
+      {% else %}
+      <span class="muted" title="In config.yaml: mode: read_write">Konto nur lesend</span>
+      {% endif %}
+    </div>
+    {% endif %}
+    <div class="tagbar">
+      {% for t in p.tags %}<span class="tag" data-tag-color="{{ t.color }}">{{ t.name }}<button type="button" class="tag-remove" data-tag-id="{{ t.id }}" title="Tag entfernen">×</button></span>{% endfor %}
+      <form class="tag-add"><input name="tag" list="all-tags" placeholder="+ Tag" maxlength="64" autocomplete="off"></form>
+      <datalist id="all-tags">{% for t in p.all_tags %}<option value="{{ t.name }}">{% endfor %}</datalist>
+    </div>
   </div>
 
   <nav class="tabs">
-    {% for key, label in tabs %}
-    <a href="/messages/{{ m.id }}/pane?tab={{ key }}" data-pane="/messages/{{ m.id }}/pane?tab={{ key }}"
+    {% for key, label in p.tabs %}
+    <a href="/messages/{{ m.id }}/pane?tab={{ key }}{{ locq }}" data-pane="/messages/{{ m.id }}/pane?tab={{ key }}{{ locq }}"
        data-id="{{ m.id }}" data-tab="{{ key }}" class="{% if p.tab == key %}active{% endif %}">{{ label }}</a>
     {% endfor %}
   </nav>

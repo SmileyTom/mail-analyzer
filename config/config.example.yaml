@@ -34,10 +34,15 @@ backup:
 accounts:
   - id: ionos
     name: "IONOS"
-    preset: ionos             # ionos | webde | gmx | gmail | icloud  (or set host/port)
+    preset: ionos             # ionos | webde | gmx | mailcom | gmail | icloud  (or set host/port)
     username: me@example.org
     password_env: IMAP_PASSWORD_IONOS
-    mode: read_only           # phase 1: read_only only
+    mode: read_only           # read_only | read_write (enables archive/spam/move/flags)
+    # special_folders:        # default: detected via IMAP SPECIAL-USE
+    #   archive: "Archiv"
+    #   junk: "Spam"
+    #   trash: "Papierkorb"
+    mark_read_on_open: false  # true: opening a mail in the app marks it read on the server
     folders:
       include: ["*"]
       exclude: []
@@ -59,6 +64,11 @@ accounts:
     preset: gmx               # IMAP must be enabled in the GMX web settings
     username: me@gmx.de
     password_env: IMAP_PASSWORD_GMX
+
+  # - id: mailcom
+  #   preset: mailcom         # login with the full address (also alias domains)
+  #   username: me@mail.com
+  #   password_env: IMAP_PASSWORD_MAILCOM
 
   # - id: gmail
   #   preset: gmail           # needs an app password (2FA required)

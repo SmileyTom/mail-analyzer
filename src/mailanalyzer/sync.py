@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .config import AccountConfig
 from .db import session_scope
-from .models import Account, Event, Folder, Location, Message, SyncRun, utcnow
+from .models import Account, Action, Event, Folder, Location, Message, SyncRun, utcnow
 from .parsing import Summary, body_text, summarize
 from .storage import RawStore
 
@@ -308,6 +308,15 @@ class AccountSyncer:
             stats["restored"] += 1
         else:
             stats["known_content"] += 1
+            # Moved by our own action without COPYUID: link it, no extra event.
+            act = s.scalar(select(Action).where(
+                Action.message_id == msg.id, Action.account_id == self.cfg.id,
+                Action.kind == "move", Action.status == "done",
+                Action.target_folder == folder.name, Action.result_uid.is_(None))
+                .order_by(Action.id.desc()).limit(1))
+            if act is not None:
+                act.result_uid = int(uid)
+                is_new = True  # announced by the action's own "moved" event
         s.add(Location(
             message_id=msg.id, folder_id=folder.id, uidvalidity=uidvalidity, uid=int(uid),
             flags=_flags_str(data.get(b"FLAGS", ())),

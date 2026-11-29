@@ -30,6 +30,11 @@ PROVIDER_PRESETS: dict[str, dict] = {
     "gmx": {"host": "imap.gmx.net", "port": 993,
             "trust_boundary": ["*.gmx.net", "*.gmx.de", "*.gmx.com", "*.web.de", "*.webde.de",
                                "*.ui-portal.de", "*.server.lan"]},
+    # mail.com runs on the same platform as GMX/WEB.DE; the login is the full
+    # address, also for alias domains (email.com, usa.com, …).
+    "mailcom": {"host": "imap.mail.com", "port": 993,
+                "trust_boundary": ["*.mail.com", "*.gmx.net", "*.gmx.com", "*.web.de",
+                                   "*.ui-portal.de", "*.server.lan"]},
     "gmail": {"host": "imap.gmail.com", "port": 993,
               "trust_boundary": ["*.google.com", "*.gmail.com", "*.googlemail.com"]},
     "icloud": {"host": "imap.mail.me.com", "port": 993,
@@ -54,7 +59,7 @@ class FolderFilter(BaseModel):
 class AccountConfig(BaseModel):
     id: str
     name: str | None = None
-    preset: Literal["ionos", "webde", "gmx", "gmail", "icloud"] | None = None
+    preset: Literal["ionos", "webde", "gmx", "mailcom", "gmail", "icloud"] | None = None
     host: str | None = None
     port: int = 993
     # implicit = TLS from the start (993), starttls = upgrade (143),
@@ -64,8 +69,14 @@ class AccountConfig(BaseModel):
     username: str
     password_env: str | None = None
     password_file: str | None = None
-    # Phase 1 only supports read-only access. read_write follows in phase 3.
-    mode: Literal["read_only"] = "read_only"
+    # read_only: never changes anything on the server (default).
+    # read_write: enables actions (archive, spam, move, trash, flags).
+    mode: Literal["read_only", "read_write"] = "read_only"
+    # Target folders for actions. Default: detected via IMAP SPECIAL-USE
+    # (\\Archive, \\Junk, \\Trash). Override with the exact folder name.
+    special_folders: dict[Literal["archive", "junk", "trash"], str] = Field(default_factory=dict)
+    # Mark a message as read on the server when it is opened in the app.
+    mark_read_on_open: bool = False
     enabled: bool = True
     folders: FolderFilter = Field(default_factory=FolderFilter)
     # Seconds between full folder scans (IDLE on INBOX triggers earlier syncs).
@@ -119,12 +130,25 @@ class AccountConfig(BaseModel):
         return value
 
 
+ALL_TABS = ["message", "auth", "route", "headers", "mime", "raw", "history"]
+
+
 class UIConfig(BaseModel):
-    # Defaults; per-user overrides come in a later phase.
+    # Defaults; changes made on the settings page are stored in the database
+    # and override these values.
     layout: Literal["three_column", "preview_below"] = "three_column"
     theme: Literal["system", "light", "dark"] = "system"
-    page_size: int = 100
+    density: Literal["comfortable", "compact"] = "comfortable"
+    page_size: int = Field(100, ge=10, le=500)
     block_remote_content: bool = True
+    list_badges: bool = True          # DKIM/SPF/DMARC pills in the message list
+    visible_tabs: list[str] = Field(default_factory=lambda: list(ALL_TABS))
+
+    @field_validator("visible_tabs")
+    @classmethod
+    def _tabs(cls, v: list[str]) -> list[str]:
+        v = [t for t in ALL_TABS if t in v]
+        return v if "message" in v else ["message"] + v
 
 
 ALL_MODULES = ["received", "auth_results", "dkim", "arc", "spf", "dmarc"]

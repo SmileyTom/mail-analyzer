@@ -1,36 +1,92 @@
-// Minimal client behaviour: load the message pane without a full reload,
-// keep the URL in sync, size the sandboxed body iframe, load remote content
-// on demand. Everything also works as plain links.
+// mail-analyzer client: message pane, actions (archive/spam/trash/move/flags)
+// with undo, multi-select, tags, saved searches, uploads, keyboard shortcuts.
+// Everything degrades to plain links where possible.
 (function () {
   "use strict";
 
-  function setUrl(id, tab) {
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+  const MOVES = ["archive", "junk", "trash", "move"];
+  let lastPaneHref = null;
+  let lastBatch = null;
+
+  // ------------------------------------------------------------- helpers
+  async function postJSON(url, body) {
+    const res = await fetch(new URL(url, window.location.origin), {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body || {}),
+    });
+    let data = {};
+    try { data = await res.json(); } catch (e) { /* non-JSON error page */ }
+    if (!res.ok) throw new Error(data.error || data.detail || ("HTTP " + res.status));
+    return data;
+  }
+
+  function applyTagColors(root) {
+    $$("[data-tag-color]", root).forEach(function (el) {
+      el.style.setProperty("--tag", el.dataset.tagColor);
+    });
+  }
+
+  let toastTimer = null;
+  function toast(text, opts) {
+    const el = $(".toast");
+    if (!el) return;
+    el.textContent = "";
+    const span = document.createElement("span");
+    span.textContent = text;
+    el.appendChild(span);
+    if (opts && opts.undo) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = "Rückgängig";
+      b.addEventListener("click", function () { undo(opts.undo); });
+      el.appendChild(b);
+    }
+    el.classList.toggle("error", !!(opts && opts.error));
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.hidden = true; }, (opts && opts.undo) ? 10000 : 6000);
+  }
+
+  // ---------------------------------------------------------------- pane
+  function setUrl(id, tab, loc) {
     const url = new URL(window.location.href);
     url.searchParams.set("msg", id);
-    if (tab && tab !== "message") url.searchParams.set("tab", tab);
-    else url.searchParams.delete("tab");
-    history.pushState({ id: id, tab: tab }, "", url);
+    if (tab && tab !== "message") url.searchParams.set("tab", tab); else url.searchParams.delete("tab");
+    if (loc) url.searchParams.set("loc", loc); else url.searchParams.delete("loc");
+    history.pushState({}, "", url);
   }
 
   async function loadPane(href, id, tab, push) {
     const pane = document.getElementById("pane");
     if (!pane) { window.location.href = href; return; }
-    // Resolve against the origin: a page URL containing user:pass@ would
-    // otherwise make fetch() throw.
     const res = await fetch(new URL(href, window.location.origin), { credentials: "same-origin" });
     if (!res.ok) { pane.textContent = "Fehler beim Laden (" + res.status + ")"; return; }
     pane.innerHTML = await res.text();
     pane.scrollTop = 0;
-    initFrame();
-    document.querySelectorAll(".messages li").forEach(function (li) {
-      const a = li.querySelector("a[data-id]");
-      li.classList.toggle("selected", a && a.dataset.id === String(id));
+    lastPaneHref = href;
+    $$(".messages li").forEach(function (li) {
+      li.classList.toggle("selected", li.dataset.id === String(id));
     });
-    if (push) setUrl(id, tab);
+    afterPaneLoad();
+    if (push) {
+      const inner = $(".pane-inner");
+      setUrl(id, tab, inner && inner.dataset.loc);
+    }
+  }
+
+  function reloadPane() {
+    const inner = $(".pane-inner");
+    if (!inner) return;
+    const href = "/messages/" + inner.dataset.message + "/pane?tab=" + (inner.dataset.tab || "message") +
+      (inner.dataset.loc ? "&loc=" + inner.dataset.loc : "");
+    return loadPane(href, inner.dataset.message, inner.dataset.tab, false);
   }
 
   function initFrame() {
-    const frame = document.querySelector(".body-frame");
+    const frame = $(".body-frame");
     if (!frame) return;
     const fit = function () {
       try {
@@ -38,21 +94,222 @@
         if (doc && doc.documentElement) {
           frame.style.height = Math.max(200, doc.documentElement.scrollHeight + 20) + "px";
         }
-      } catch (e) { /* cross-origin: keep default height */ }
+      } catch (e) { /* keep default height */ }
     };
     frame.addEventListener("load", fit);
     fit();
   }
 
-  document.addEventListener("click", function (ev) {
-    const remote = ev.target.closest("button.load-remote");
+  function afterPaneLoad() {
+    initFrame();
+    applyTagColors($("#pane"));
+    const inner = $(".pane-inner");
+    if (inner && inner.dataset.markRead === "1") {
+      // account has mark_read_on_open: true
+      runAction("seen", [paneItem()], null, { silent: true });
+    }
+  }
+
+  function paneItem() {
+    const inner = $(".pane-inner");
+    return inner ? { message_id: +inner.dataset.message, location_id: inner.dataset.loc ? +inner.dataset.loc : null } : null;
+  }
+
+  // ------------------------------------------------------------- selection
+  function selectedItems() {
+    return $$(".messages li").filter(function (li) {
+      const cb = $(".sel", li);
+      return cb && cb.checked;
+    });
+  }
+
+  function updateSelbar() {
+    const bar = $(".selbar");
+    if (!bar) return;
+    const n = selectedItems().length;
+    bar.hidden = n === 0;
+    $(".selcount", bar).textContent = n + " ausgewählt";
+  }
+
+  function itemsFromLis(lis) {
+    return lis.map(function (li) {
+      return { message_id: +li.dataset.id, location_id: li.dataset.loc ? +li.dataset.loc : null };
+    });
+  }
+
+  // --------------------------------------------------------------- actions
+  async function runAction(purpose, items, target, opts) {
+    items = items.filter(Boolean);
+    if (!items.length) return;
+    let r;
+    try {
+      r = await postJSON("/actions", { purpose: purpose, items: items, target: target });
+    } catch (e) {
+      toast("Fehlgeschlagen: " + e.message, { error: true });
+      return;
+    }
+    const done = new Set(r.done.map(String));
+    const panelInner = $(".pane-inner");
+    const paneId = panelInner && panelInner.dataset.message;
+    if (MOVES.includes(purpose)) {
+      let nextLi = null;
+      $$(".messages li").forEach(function (li) {
+        if (done.has(li.dataset.id) && li.dataset.loc) {
+          if (li.classList.contains("selected")) {
+            nextLi = li.nextElementSibling || li.previousElementSibling;
+          }
+          li.remove();
+        }
+      });
+      if (paneId && done.has(paneId)) {
+        if (nextLi && nextLi.dataset.id) {
+          $("a[data-pane]", nextLi).click();
+        } else {
+          document.getElementById("pane").innerHTML = '<div class="placeholder">Keine Nachricht ausgewählt</div>';
+        }
+      }
+    } else {
+      $$(".messages li").forEach(function (li) {
+        if (!done.has(li.dataset.id)) return;
+        if (purpose === "seen") li.classList.remove("unread");
+        if (purpose === "unseen") li.classList.add("unread");
+        if (purpose === "flag" || purpose === "unflag") {
+          const subj = $(".subject", li);
+          const star = $(".badge.flag", li);
+          if (purpose === "unflag" && star) star.remove();
+          if (purpose === "flag" && !star && subj) {
+            const b = document.createElement("span");
+            b.className = "badge flag"; b.title = "markiert"; b.textContent = "★";
+            subj.prepend(b);
+          }
+        }
+      });
+      if (paneId && done.has(paneId) && !(opts && opts.silent)) reloadPane();
+    }
+    updateSelbar();
+    if (r.done.length) lastBatch = r.batch_id;
+    if (opts && opts.silent && !r.failed.length) return;
+    let msg = r.label + (r.done.length > 1 ? " (" + r.done.length + ")" : "") +
+      (r.target && MOVES.includes(purpose) ? " → " + r.target : "");
+    if (r.failed.length) {
+      msg = (r.done.length ? msg + " · " : "") + r.failed.length + " fehlgeschlagen: " + r.failed[0].error;
+    }
+    toast(msg, { undo: r.undoable ? r.batch_id : null, error: r.failed.length > 0 && !r.done.length });
+  }
+
+  async function undo(batchId) {
+    if (!batchId) { toast("Nichts rückgängig zu machen"); return; }
+    try {
+      const r = await postJSON("/actions/" + batchId + "/undo", {});
+      lastBatch = null;
+      toast("Rückgängig gemacht" + (r.failed.length ? " – " + r.failed.length + " fehlgeschlagen: " + r.failed[0].error : ""),
+            { error: r.failed.length > 0 });
+      setTimeout(function () { window.location.reload(); }, 700);
+    } catch (e) {
+      toast("Rückgängig fehlgeschlagen: " + e.message, { error: true });
+    }
+  }
+
+  async function chooseFolder(account) {
+    const dlg = $(".move-dialog");
+    if (!dlg || !account) { toast("Konto unbekannt – Mail im Ordner öffnen", { error: true }); return null; }
+    const res = await fetch(new URL("/accounts/" + encodeURIComponent(account) + "/folders", window.location.origin),
+                            { credentials: "same-origin" });
+    const data = await res.json();
+    const list = $(".folder-list", dlg);
+    const filter = $(".folder-filter", dlg);
+    function render() {
+      const f = filter.value.toLowerCase();
+      list.textContent = "";
+      data.folders.filter(function (n) { return n.toLowerCase().includes(f); }).forEach(function (n) {
+        const li = document.createElement("li");
+        const b = document.createElement("button");
+        b.type = "submit"; b.value = n; b.textContent = n;
+        li.appendChild(b); list.appendChild(li);
+      });
+    }
+    filter.value = ""; render();
+    filter.oninput = render;
+    return new Promise(function (resolve) {
+      dlg.onclose = function () { resolve(dlg.returnValue && dlg.returnValue !== "cancel" ? dlg.returnValue : null); };
+      dlg.returnValue = "";
+      dlg.showModal();
+      filter.focus();
+    });
+  }
+
+  async function act(purpose, scope) {
+    // scope: "selection" (list checkboxes) or "pane" (open message)
+    let items, account;
+    if (scope === "selection") {
+      const lis = selectedItems();
+      items = itemsFromLis(lis);
+      const accounts = new Set(lis.map(function (li) { return li.dataset.account; }));
+      account = accounts.size === 1 ? lis[0].dataset.account : null;
+      if (purpose === "move" && accounts.size !== 1) {
+        toast("Verschieben geht nur innerhalb eines Kontos", { error: true });
+        return;
+      }
+    } else {
+      const inner = $(".pane-inner");
+      if (!inner) return;
+      if (inner.dataset.writable !== "1") { toast("Konto ist nur lesend (mode: read_only)", { error: true }); return; }
+      items = [paneItem()];
+      account = inner.dataset.account;
+    }
+    let target = null;
+    if (purpose === "move") {
+      target = await chooseFolder(account);
+      if (!target) return;
+    }
+    return runAction(purpose, items, target);
+  }
+
+  // ---------------------------------------------------------------- events
+  document.addEventListener("click", async function (ev) {
+    const t = ev.target;
+    const remote = t.closest("button.load-remote");
     if (remote) {
-      const frame = document.querySelector(".body-frame");
+      const frame = $(".body-frame");
       if (frame) frame.src = remote.dataset.src;
       remote.closest(".notice").remove();
       return;
     }
-    const link = ev.target.closest("a[data-pane]");
+    const paneAct = t.closest(".toolbar [data-act]");
+    if (paneAct) { act(paneAct.dataset.act, "pane"); return; }
+    const bulk = t.closest(".selbar [data-bulk]");
+    if (bulk) {
+      if (bulk.dataset.bulk === "clear") {
+        $$(".messages .sel").forEach(function (cb) { cb.checked = false; });
+        updateSelbar();
+      } else {
+        act(bulk.dataset.bulk, "selection");
+      }
+      return;
+    }
+    const tagRemove = t.closest(".tag-remove");
+    if (tagRemove) {
+      const inner = $(".pane-inner");
+      await postJSON("/messages/" + inner.dataset.message + "/tags/" + tagRemove.dataset.tagId + "/remove", {});
+      reloadPane();
+      return;
+    }
+    const save = t.closest(".save-search");
+    if (save) {
+      const name = window.prompt("Name für die gespeicherte Suche:", save.dataset.query);
+      if (name) { await postJSON("/searches", { name: name, query: save.dataset.query }); window.location.reload(); }
+      return;
+    }
+    const del = t.closest(".del-search");
+    if (del) {
+      if (window.confirm("Gespeicherte Suche löschen?")) {
+        await postJSON("/searches/" + del.dataset.id + "/delete", {});
+        window.location.reload();
+      }
+      return;
+    }
+    if (t.matches(".messages .sel")) { updateSelbar(); return; }
+    const link = t.closest("a[data-pane]");
     if (!link || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return;
     ev.preventDefault();
     const href = link.dataset.pane;
@@ -60,54 +317,79 @@
     loadPane(href, link.dataset.id, tab, true);
   });
 
+  document.addEventListener("submit", async function (ev) {
+    const tagForm = ev.target.closest("form.tag-add");
+    if (tagForm) {
+      ev.preventDefault();
+      const name = tagForm.elements.tag.value.trim();
+      const inner = $(".pane-inner");
+      if (name && inner) {
+        try { await postJSON("/messages/" + inner.dataset.message + "/tags", { name: name }); }
+        catch (e) { toast("Tag: " + e.message, { error: true }); return; }
+        reloadPane();
+      }
+      return;
+    }
+    const form = ev.target.closest("form.js-pane-post");
+    if (!form) return;
+    ev.preventDefault();
+    const btn = $("button", form);
+    if (btn) { btn.disabled = true; btn.textContent = "Prüfe …"; }
+    const res = await fetch(new URL(form.action, window.location.origin), { method: "POST", credentials: "same-origin" });
+    const pane = document.getElementById("pane");
+    if (pane && res.ok) { pane.innerHTML = await res.text(); afterPaneLoad(); }
+    else if (btn) { btn.disabled = false; btn.textContent = "Fehler – erneut versuchen"; }
+  });
+
   window.addEventListener("popstate", function () {
     const url = new URL(window.location.href);
     const id = url.searchParams.get("msg");
     if (id) {
       const tab = url.searchParams.get("tab") || "message";
-      loadPane("/messages/" + id + "/pane?tab=" + tab, id, tab, false);
+      const loc = url.searchParams.get("loc");
+      loadPane("/messages/" + id + "/pane?tab=" + tab + (loc ? "&loc=" + loc : ""), id, tab, false);
     }
   });
 
-  // Keyboard: j/k or arrows to move through the list.
+  // ------------------------------------------------------------- keyboard
   document.addEventListener("keydown", function (ev) {
-    if (ev.target.matches("input, textarea")) return;
-    if (!["j", "k", "ArrowDown", "ArrowUp"].includes(ev.key)) return;
-    const items = Array.from(document.querySelectorAll(".messages a[data-id]"));
-    if (!items.length) return;
+    if (ev.target.matches("input, textarea, select") || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if ($(".move-dialog[open]")) return;
+    const k = ev.key;
+    const items = $$(".messages a[data-id]");
     const cur = items.findIndex(function (a) { return a.closest("li").classList.contains("selected"); });
-    const next = (ev.key === "j" || ev.key === "ArrowDown") ? cur + 1 : cur - 1;
-    if (next < 0 || next >= items.length) return;
-    ev.preventDefault();
-    items[next].click();
-    items[next].scrollIntoView({ block: "nearest" });
+    if (["j", "k", "ArrowDown", "ArrowUp"].includes(k)) {
+      const next = (k === "j" || k === "ArrowDown") ? cur + 1 : cur - 1;
+      if (next < 0 || next >= items.length) return;
+      ev.preventDefault();
+      items[next].click();
+      items[next].scrollIntoView({ block: "nearest" });
+      return;
+    }
+    const scope = selectedItems().length ? "selection" : "pane";
+    const inner = $(".pane-inner");
+    const map = { "e": "archive", "!": "junk", "#": "trash", "Delete": "trash", "Backspace": "trash", "v": "move" };
+    if (map[k]) { ev.preventDefault(); act(map[k], scope); return; }
+    if (k === "u" && inner) { ev.preventDefault(); act(inner.dataset.seen === "1" ? "unseen" : "seen", scope); return; }
+    if (k === "s" && inner) { ev.preventDefault(); act(inner.dataset.flagged === "1" ? "unflag" : "flag", scope); return; }
+    if (k === "z") { ev.preventDefault(); undo(lastBatch); return; }
+    if (k === "x" && cur >= 0) {
+      const cb = $(".sel", items[cur].closest("li"));
+      if (cb) { cb.checked = !cb.checked; updateSelbar(); }
+      return;
+    }
+    if (k === "/") { const s = $(".search input"); if (s) { ev.preventDefault(); s.focus(); } }
   });
 
-  // Forms that act on the current message and then reload the pane
-  // (e.g. "Jetzt neu prüfen").
-  document.addEventListener("submit", async function (ev) {
-    const form = ev.target.closest("form.js-pane-post");
-    if (!form) return;
-    ev.preventDefault();
-    const btn = form.querySelector("button");
-    if (btn) { btn.disabled = true; btn.textContent = "Prüfe …"; }
-    const res = await fetch(new URL(form.action, window.location.origin),
-                            { method: "POST", credentials: "same-origin" });
-    const pane = document.getElementById("pane");
-    if (pane && res.ok) { pane.innerHTML = await res.text(); initFrame(); }
-    else if (btn) { btn.disabled = false; btn.textContent = "Fehler – erneut versuchen"; }
-  });
-
-  // .eml upload: file picker submits immediately; drag & drop anywhere.
+  // --------------------------------------------------------------- upload
   async function uploadFiles(files) {
     const list = Array.from(files).filter(function (f) { return f.size > 0; });
     if (!list.length) return;
     const fd = new FormData();
     list.forEach(function (f) { fd.append("files", f, f.name); });
-    const zone = document.querySelector(".dropzone");
+    const zone = $(".dropzone");
     if (zone) { zone.hidden = false; zone.textContent = list.length + " Datei(en) werden analysiert …"; }
-    const res = await fetch(new URL("/upload", window.location.origin),
-                            { method: "POST", body: fd, credentials: "same-origin" });
+    const res = await fetch(new URL("/upload", window.location.origin), { method: "POST", body: fd, credentials: "same-origin" });
     if (res.ok) { window.location.href = res.url; }
     else if (zone) { zone.textContent = "Upload fehlgeschlagen (" + res.status + ")"; }
   }
@@ -118,23 +400,24 @@
 
   let dragDepth = 0;
   document.addEventListener("dragenter", function (ev) {
-    if (!document.querySelector("[data-upload]") || !ev.dataTransfer.types.includes("Files")) return;
+    if (!$("[data-upload]") || !ev.dataTransfer.types.includes("Files")) return;
     dragDepth++;
-    document.querySelector(".dropzone").hidden = false;
+    $(".dropzone").hidden = false;
   });
   document.addEventListener("dragleave", function () {
-    const zone = document.querySelector(".dropzone");
+    const zone = $(".dropzone");
     if (zone && --dragDepth <= 0) { dragDepth = 0; zone.hidden = true; }
   });
-  document.addEventListener("dragover", function (ev) {
-    if (document.querySelector("[data-upload]")) ev.preventDefault();
-  });
+  document.addEventListener("dragover", function (ev) { if ($("[data-upload]")) ev.preventDefault(); });
   document.addEventListener("drop", function (ev) {
-    if (!document.querySelector("[data-upload]")) return;
+    if (!$("[data-upload]")) return;
     ev.preventDefault();
     dragDepth = 0;
     uploadFiles(ev.dataTransfer.files);
   });
 
-  document.addEventListener("DOMContentLoaded", initFrame);
+  document.addEventListener("DOMContentLoaded", function () {
+    applyTagColors(document);
+    if ($(".pane-inner")) afterPaneLoad();
+  });
 })();

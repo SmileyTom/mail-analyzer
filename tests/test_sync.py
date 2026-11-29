@@ -61,7 +61,7 @@ def test_move_between_folders_is_recorded_as_move(syncer, factory, clock):
     imap.folders.setdefault("Archiv", __import__("fake_imap").FakeFolder())
     syncer.run(imap)
 
-    imap.move("INBOX", uid, "Archiv")
+    imap.move_msg("INBOX", uid, "Archiv")
     clock.advance(60)
     stats = syncer.run(imap)
 
@@ -247,3 +247,11 @@ def test_unstorable_message_falls_back_to_minimal(syncer, factory, monkeypatch):
     assert stats["parse_errors"] == 1 and stats["new"] == 2
     with factory() as s:
         assert {m.subject for m in s.scalars(select(Message))} == {"(Header nicht lesbar)", "Test message 2"}
+
+
+def test_mailcom_preset(monkeypatch):
+    from mailanalyzer.config import AccountConfig
+    monkeypatch.setenv("X_PW", "x")
+    a = AccountConfig(id="mc", preset="mailcom", username="me@mail.com", password_env="X_PW")
+    assert (a.host, a.port) == ("imap.mail.com", 993)
+    assert "*.mail.com" in a.trust_boundary

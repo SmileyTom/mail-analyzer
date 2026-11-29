@@ -1,0 +1,109 @@
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from mailanalyzer.actions import ActionService, ImapPool
+from mailanalyzer.config import AccountConfig, AppConfig
+from mailanalyzer.sync import AccountSyncer
+
+from fake_imap import FakeFolder, FakeIMAP, make_raw
+
+ORIGIN = {"origin": "http://testserver"}
+
+
+@pytest.fixture
+def web(tmp_path, monkeypatch, factory, store, clock):
+    monkeypatch.setenv("TEST_PW", "secret")
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/test.db")
+    monkeypatch.setenv("MA_AUTH_PASSWORD", "pw")
+    rw = AccountConfig(id="test", preset="gmx", username="me@gmx.de", password_env="TEST_PW",
+                       mode="read_write")
+    ro = AccountConfig(id="other", preset="gmx", username="x@gmx.de", password_env="TEST_PW")
+    cfg = AppConfig(data_dir=str(tmp_path), accounts=[rw, ro])
+    reader = FakeIMAP()
+    for name in ("Archiv", "Spam", "Papierkorb", "Projekte"):
+        reader.folders[name] = FakeFolder()
+    reader.add("INBOX", make_raw(1))
+    reader.add("INBOX", make_raw(2))
+    AccountSyncer(rw, factory, store, clock=clock).run(reader)
+    other = FakeIMAP()
+    other.add("INBOX", make_raw(3))
+    AccountSyncer(ro, factory, store, clock=clock).run(other)
+    writer = FakeIMAP(writable=True)
+    writer.folders = reader.folders
+
+    from mailanalyzer.web import app as webapp
+    webapp.app.state.config = cfg
+    webapp.app.state.actions = ActionService(cfg, factory, ImapPool(lambda c: writer), store)
+    with TestClient(webapp.app) as c:
+        c.auth = ("admin", "pw")
+        c.reader = reader
+        yield c
+    del webapp.app.state.actions
+
+
+def test_toolbar_only_for_writable_accounts(web):
+    assert "Archivieren" in web.get("/messages/1/pane").text
+    assert "Konto nur lesend" in web.get("/messages/3/pane").text
+
+
+def test_archive_and_undo_via_api(web):
+    r = web.post("/actions", headers=ORIGIN, json={"purpose": "archive", "items": [{"message_id": 1}]})
+    body = r.json()
+    assert r.status_code == 200 and body["done"] == [1] and body["undoable"] and body["target"] == "Archiv"
+    assert len(web.reader.folders["Archiv"].messages) == 1
+    inbox = web.get("/mail?view=inbox").text
+    assert "Test message 1" not in inbox and "Test message 2" in inbox
+    u = web.post(f"/actions/{body['batch_id']}/undo", headers=ORIGIN).json()
+    assert u["done"] == [1] and len(web.reader.folders["INBOX"].messages) == 2
+    assert "Test message 1" in web.get("/mail?view=inbox").text
+
+
+def test_read_only_account_refused_via_api(web):
+    r = web.post("/actions", headers=ORIGIN, json={"purpose": "trash", "items": [{"message_id": 3}]}).json()
+    assert r["done"] == [] and r["failed"]
+
+
+def test_move_target_list_and_flags(web):
+    folders = web.get("/accounts/test/folders").json()
+    assert "Projekte" in folders["folders"] and folders["writable"] is True
+    r = web.post("/actions", headers=ORIGIN,
+                 json={"purpose": "move", "items": [{"message_id": 2}], "target": "Projekte"}).json()
+    assert r["done"] == [2]
+    r = web.post("/actions", headers=ORIGIN, json={"purpose": "flag", "items": [{"message_id": 2}]}).json()
+    assert r["done"] == [2]
+    page = web.get("/mail", params={"view": "all", "q": "is:flagged"}).text
+    assert "Test message 2" in page and "Test message 1" not in page
+
+
+def test_actions_require_same_origin(web):
+    r = web.post("/actions", json={"purpose": "trash", "items": [{"message_id": 1}]})
+    assert r.status_code == 403
+
+
+def test_tags_and_saved_searches(web):
+    t = web.post("/messages/1/tags", headers=ORIGIN, json={"name": "Phishing Fall"}).json()
+    web.post("/messages/1/tags", headers=ORIGIN, json={"name": "phishing fall"})  # same tag, no dupe
+    page = web.get("/mail", params={"view": "all", "q": 'tag:"phishing fall"'}).text
+    assert "Test message 1" in page and "Test message 2" not in page
+    assert "Phishing Fall" in web.get("/mail?view=inbox").text  # sidebar + list chip
+    web.post("/searches", headers=ORIGIN, json={"name": "Phish", "query": 'tag:"Phishing Fall"'})
+    assert ">Phish<" in web.get("/mail?view=inbox").text
+    web.post(f"/messages/1/tags/{t['id']}/remove", headers=ORIGIN)
+    assert "Phishing Fall</span>" not in web.get("/messages/1/pane").text
+
+
+def test_settings_roundtrip(web):
+    r = web.post("/settings", headers=ORIGIN, data={
+        "layout": "preview_below", "theme": "dark", "density": "compact", "page_size": "25",
+        "list_badges": "on", "visible_tabs": ["message", "auth"]})
+    assert r.status_code == 200 and "Gespeichert" in r.text
+    page = web.get("/mail?view=inbox").text
+    assert "layout-preview_below" in page and "density-compact" in page and "theme-dark" in page
+    pane = web.get("/messages/1/pane").text
+    assert "Authentifizierung" in pane and ">Route<" not in pane
+    web.post("/settings", headers=ORIGIN, data={"reset": "1"})
+    assert "layout-three_column" in web.get("/mail?view=inbox").text
+    bad = web.post("/settings", headers=ORIGIN, data={"layout": "x", "page_size": "5"})
+    assert "Nicht gespeichert" in bad.text
