@@ -1,0 +1,77 @@
+# mail-analyzer – docker compose
+#
+#   cp config/config.example.yaml config/config.yaml   # edit accounts
+#   cp .env.example .env                               # set passwords
+#   docker compose up -d --build
+#
+# The web UI is only published on 127.0.0.1:8080 – put a reverse proxy
+# (Apache, nginx, Caddy) with TLS in front of it, see deploy/.
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+  image: mail-analyzer:latest
+  restart: unless-stopped
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    # The app builds the DB URL itself (escaping special characters in the
+    # password); POSTGRES_PASSWORD comes from .env.
+    POSTGRES_HOST: db
+    POSTGRES_USER: mailanalyzer
+    POSTGRES_DB: mailanalyzer
+    TZ: ${TZ:-Europe/Berlin}
+  volumes:
+    - ./config:/config:ro
+    - ${MA_DATA_DIR:-./data}/raw:/data/raw
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  web:
+    <<: *app
+    ports:
+      - "127.0.0.1:${MA_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  worker:
+    <<: *app
+    command: ["mail-analyzer-worker"]
+
+  # Encrypted .eml backup. Enable in config.yaml (backup.enabled: true),
+  # set MA_BACKUP_PASSWORD and MA_BACKUP_DIR in .env, then start with
+  #   docker compose --profile backup up -d
+  # (or put COMPOSE_PROFILES=backup into .env)
+  backup:
+    <<: *app
+    command: ["mail-analyzer-backup"]
+    profiles: ["backup"]
+    volumes:
+      - ./config:/config:ro
+      - ${MA_DATA_DIR:-./data}/raw:/data/raw:ro
+      - ${MA_BACKUP_DIR:-./backup}:/backup
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mailanalyzer
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: mailanalyzer
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mailanalyzer"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:

@@ -1,0 +1,102 @@
+"""Turn untrusted mail HTML into something safe to display.
+
+Defence in depth – each layer alone should be enough:
+
+1. nh3 (ammonia) strips scripts, event handlers, forms, iframes, objects …
+2. The result is served with a CSP that forbids scripts and, unless the
+   user explicitly allows it, any remote request (tracking pixels, CSS).
+3. The page is shown in an ``<iframe sandbox>`` without ``allow-scripts``
+   and without ``allow-popups`` – links are visible (hover) but inert.
+"""
+
+from __future__ import annotations
+
+import html as html_lib
+
+import nh3
+
+ALLOWED_TAGS = {
+    "a", "abbr", "address", "b", "big", "blockquote", "br", "caption", "center", "cite",
+    "code", "col", "colgroup", "dd", "del", "div", "dl", "dt", "em", "font", "h1", "h2",
+    "h3", "h4", "h5", "h6", "hr", "i", "img", "ins", "kbd", "li", "ol", "p", "pre", "q",
+    "s", "small", "span", "strike", "strong", "style", "sub", "sup", "table", "tbody",
+    "td", "tfoot", "th", "thead", "tr", "tt", "u", "ul",
+}
+COMMON_ATTRS = {
+    "align", "background", "bgcolor", "border", "cellpadding", "cellspacing", "class",
+    "color", "colspan", "dir", "face", "height", "id", "lang", "rowspan", "size", "style",
+    "title", "valign", "width",
+}
+ALLOWED_ATTRS = {
+    "*": COMMON_ATTRS,
+    "a": {"href", "name", "target"},
+    "img": {"src", "alt"},
+}
+REMOTE_PREFIXES = ("http:", "https:", "//")
+
+FRAME_STYLE = (
+    "body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;"
+    "font-size:14px;margin:16px;overflow-wrap:anywhere;color:#1d1d1f;background:#fff}"
+    "img{max-width:100%;height:auto}pre.plain{white-space:pre-wrap;font:13px/1.45 ui-monospace,"
+    "SFMono-Regular,Menlo,monospace}"
+)
+
+
+def sanitize_html(html: str, inline_images: dict[str, str]) -> tuple[str, int]:
+    """Return (clean_html, number_of_remote_references)."""
+    remote = 0
+
+    def attribute_filter(tag: str, attr: str, value: str) -> str | None:
+        nonlocal remote
+        v = value.strip()
+        low = v.lower()
+        if attr in ("src", "background"):
+            if low.startswith("cid:"):
+                return inline_images.get(v[4:].strip("<>"))
+            if low.startswith(REMOTE_PREFIXES):
+                remote += 1
+                return v
+            if low.startswith("data:image/"):
+                return v
+            return None
+        if attr == "href" and low.startswith(("data:", "cid:")):
+            return None
+        if attr == "style" and "url(" in low:
+            remote += 1  # CSP blocks it unless remote content is allowed
+        return value
+
+    cleaned = nh3.clean(
+        html,
+        tags=ALLOWED_TAGS,
+        clean_content_tags={"script"},
+        attributes=ALLOWED_ATTRS,
+        attribute_filter=attribute_filter,
+        url_schemes={"http", "https", "mailto", "cid", "data"},
+        link_rel="noopener noreferrer",
+        strip_comments=True,
+    )
+    return cleaned, remote
+
+
+def render_frame(body_html: str) -> str:
+    return (
+        "<!doctype html><html><head><meta charset=\"utf-8\">"
+        "<meta name=\"referrer\" content=\"no-referrer\">"
+        "<base target=\"_blank\">"
+        f"<style>{FRAME_STYLE}</style></head><body>{body_html}</body></html>"
+    )
+
+
+def render_plain(text: str) -> str:
+    return render_frame(f"<pre class=\"plain\">{html_lib.escape(text)}</pre>")
+
+
+def frame_csp(allow_remote: bool) -> str:
+    img = "data: http: https:" if allow_remote else "data:"
+    style = "'unsafe-inline' http: https:" if allow_remote else "'unsafe-inline'"
+    font = "data: http: https:" if allow_remote else "data:"
+    return (
+        f"default-src 'none'; img-src {img}; style-src {style}; font-src {font}; "
+        "form-action 'none'; base-uri 'none'; frame-ancestors 'self'; "
+        "sandbox allow-same-origin"
+    )

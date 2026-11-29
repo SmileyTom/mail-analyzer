@@ -1,0 +1,61 @@
+"""Analysis module interface.
+
+A module gets an ``AnalysisContext`` (raw bytes, parsed headers, DNS
+client, results of earlier modules) and returns a ``ModuleResult``.
+Modules run in the order of ``REGISTRY``; later modules may use earlier
+results (e.g. DMARC uses DKIM and SPF).
+
+To add a module: subclass ``Module``, implement ``run`` and register it
+in ``mailanalyzer.analysis.REGISTRY``.
+"""
+
+from __future__ import annotations
+
+import fnmatch
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
+
+from .dns import RecordingDns
+
+
+@dataclass
+class ModuleResult:
+    # pass | fail | none | neutral | softfail | temperror | permerror | info | error
+    status: str
+    summary: str = ""
+    data: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class AnalysisContext:
+    raw: bytes
+    headers: list[tuple[str, str]]          # original order, top = newest
+    dns: RecordingDns
+    now: datetime
+    message_date: datetime | None = None
+    trust_boundary: list[str] = field(default_factory=list)
+    results: dict[str, ModuleResult] = field(default_factory=dict)
+
+    def values(self, name: str) -> list[str]:
+        name = name.lower()
+        return [v for n, v in self.headers if n.lower() == name]
+
+    def first(self, name: str) -> str | None:
+        vals = self.values(name)
+        return vals[0] if vals else None
+
+    def is_trusted_host(self, host: str | None) -> bool:
+        if not host:
+            return False
+        host = host.lower().rstrip(".")
+        return any(fnmatch.fnmatchcase(host, p.lower()) for p in self.trust_boundary)
+
+
+class Module:
+    name: str = ""
+    version: int = 1
+    title: str = ""
+
+    def run(self, ctx: AnalysisContext) -> ModuleResult:  # pragma: no cover - interface
+        raise NotImplementedError

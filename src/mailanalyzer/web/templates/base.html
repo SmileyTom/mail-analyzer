@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="de" class="theme-{{ ui.theme }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>{% block title %}mail-analyzer{% endblock %}</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+  <meta name="theme-color" content="#26264a">
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body class="layout-{{ ui.layout }}">
+  <header class="topbar">
+    <a class="brand" href="/mail?view=inbox"><img class="brand-icon" src="/static/favicon.svg" alt="">mail-analyzer</a>
+    {% block topbar %}{% endblock %}
+    <nav class="topnav"><a href="/mail?view=inbox">Mail</a><a href="/status">Status</a></nav>
+  </header>
+  {% block content %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,20 @@
+# Personal configuration and secrets – never commit
+config/config.yaml
+.env
+.env.bak
+secrets/
+
+# Runtime data
+/data/
+/backup/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+.DS_Store

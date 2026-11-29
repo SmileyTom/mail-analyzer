@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Status – mail-analyzer{% endblock %}
+{% block content %}
+<main class="page">
+  <h1>Status</h1>
+  {% if not auth_enabled %}
+  <div class="warn">Keine Anmeldung aktiv (MA_AUTH_PASSWORD ist nicht gesetzt). Die App nur lokal oder hinter einem geschützten Proxy betreiben.</div>
+  {% endif %}
+  <p class="muted">Nachrichten im Archiv gesamt: {{ total_messages }} · Analyse ausstehend: {{ analysis_pending }}{% if not analysis_enabled %} (Analyse deaktiviert){% endif %} · Version {{ version }}</p>
+
+  <h2>Konten</h2>
+  <table class="grid">
+    <tr><th>Konto</th><th>Server</th><th>Modus</th><th>Ordner</th><th>Nachrichten</th><th>Letzter Sync</th><th>Fehler</th></tr>
+    {% for a in accounts %}
+    <tr>
+      <td>{{ a.cfg.display_name }} <span class="muted">({{ a.cfg.id }})</span></td>
+      <td class="mono">{{ a.cfg.username }} @ {{ a.cfg.host }}:{{ a.cfg.port }}</td>
+      <td>{{ a.cfg.mode }}{% if not a.cfg.enabled %} · deaktiviert{% endif %}</td>
+      <td>{{ a.folders }}</td>
+      <td>{{ a.messages }}</td>
+      <td>{{ a.db.last_sync_at|dt if a.db else "noch nie" }}</td>
+      <td class="err-text" title="{{ a.db.last_error if a.db and a.db.last_error else '' }}">{{ (a.db.last_error|truncate(140)) if a.db and a.db.last_error else "" }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  <h2>Backup</h2>
+  {% if not backup_enabled %}<p class="muted">Backup ist deaktiviert (backup.enabled in config.yaml).</p>{% endif %}
+  {% if backups %}
+  <table class="grid">
+    <tr><th>Konto</th><th>Archiv</th><th>Nachrichten</th><th>Größe</th><th>Geschrieben</th></tr>
+    {% for b in backups %}
+    <tr><td>{{ b.account_id }}</td><td class="mono">{{ b.archive_name }}</td><td>{{ b.message_count }}</td>
+      <td>{{ b.archive_size|size }}</td><td>{{ b.written_at|dt }}</td></tr>
+    {% endfor %}
+  </table>
+  {% elif backup_enabled %}<p class="muted">Noch kein Backup gelaufen.</p>{% endif %}
+
+  <h2>Letzte Synchronisationen</h2>
+  <table class="grid">
+    <tr><th>Konto</th><th>Start</th><th>Ende</th><th>Status</th><th>Änderungen</th></tr>
+    {% for r in runs %}
+    <tr>
+      <td>{{ r.account_id }}</td>
+      <td>{{ r.started_at|dt }}</td>
+      <td>{{ r.finished_at|dt }}</td>
+      <td class="{% if r.status == 'error' %}err-text{% endif %}">{{ r.status }}{% if r.error %}: <span title="{{ r.error }}">{{ r.error|truncate(120) }}</span>{% endif %}</td>
+      <td class="mono">{% if r.stats %}{% for k, v in r.stats.items() %}{{ k }}={{ v }} {% endfor %}{% endif %}</td>
+    </tr>
+    {% else %}<tr><td colspan="5">Noch keine Läufe.</td></tr>{% endfor %}
+  </table>
+</main>
+{% endblock %}

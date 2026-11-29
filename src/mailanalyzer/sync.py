@@ -1,0 +1,378 @@
+"""Read-only IMAP synchronisation with change history.
+
+Guarantees:
+
+* Folders are only opened with EXAMINE (``select_folder(readonly=True)``)
+  and messages are only fetched with ``BODY.PEEK[]`` – the server state
+  (flags, \\Seen, folders) is never changed, so other clients are not
+  affected.
+* Messages that vanish from the server stay in the archive. Their
+  disappearance is recorded as an event:
+
+  - ``moved``               the same content showed up in another folder
+  - ``removed_from_folder`` gone here, but still present in another folder
+  - ``deleted_on_server``   gone everywhere (after ``deletion_grace``)
+
+  The grace period exists because a move is seen as "gone in A" and "new
+  in B" – possibly in two different sync cycles.
+
+The ``client`` argument is an ``imapclient.IMAPClient`` (or any object with
+the same methods, see tests/fake_imap.py).
+"""
+
+from __future__ import annotations
+
+import logging
+from collections import Counter
+from datetime import datetime, timedelta, timezone
+from typing import Callable, Iterable
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session, sessionmaker
+
+from .config import AccountConfig
+from .db import session_scope
+from .models import Account, Event, Folder, Location, Message, SyncRun, utcnow
+from .parsing import Summary, body_text, summarize
+from .storage import RawStore
+
+log = logging.getLogger(__name__)
+
+FETCH_BATCH = 50
+# BODY.PEEK keeps the \Seen flag untouched. Never use BODY[] / RFC822 here.
+FETCH_ITEMS = [b"BODY.PEEK[]", b"FLAGS", b"INTERNALDATE", b"RFC822.SIZE"]
+
+SPECIAL_USE = {b"\\All", b"\\Archive", b"\\Drafts", b"\\Flagged", b"\\Junk", b"\\Sent", b"\\Trash"}
+NOSELECT = {b"\\Noselect", b"\\NonExistent"}
+
+
+def _str(v: object) -> str:
+    if isinstance(v, bytes):
+        return v.decode("utf-8", errors="replace")
+    return str(v)
+
+
+def _flags_str(flags: Iterable) -> str:
+    return " ".join(sorted(_str(f) for f in flags or ()))
+
+
+def _aware(dt: datetime | None) -> datetime | None:
+    if dt is None:
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def _chunks(seq: list, n: int) -> Iterable[list]:
+    for i in range(0, len(seq), n):
+        yield seq[i : i + n]
+
+
+class AccountSyncer:
+    def __init__(
+        self,
+        cfg: AccountConfig,
+        session_factory: sessionmaker[Session],
+        store: RawStore,
+        clock: Callable[[], datetime] = utcnow,
+    ):
+        self.cfg = cfg
+        self.factory = session_factory
+        self.store = store
+        self.clock = clock
+        self._initial = False
+
+    # ------------------------------------------------------------------ run
+    def run(self, client) -> dict:
+        stats: Counter = Counter()
+        with session_scope(self.factory) as s:
+            self._initial = self._ensure_account(s)
+            run = SyncRun(account_id=self.cfg.id, started_at=self.clock())
+            s.add(run)
+            s.flush()
+            run_id = run.id
+        try:
+            caps = {c.upper() for c in client.capabilities()}
+            condstore = b"CONDSTORE" in caps
+            folder_ids = self._sync_folder_list(client, stats)
+            for fid in folder_ids:
+                with session_scope(self.factory) as s:
+                    self._sync_folder(s, client, s.get(Folder, fid), condstore, stats)
+            with session_scope(self.factory) as s:
+                self._reconcile(s, stats)
+                acc = s.get(Account, self.cfg.id)
+                acc.last_sync_at = self.clock()
+                acc.last_error = None
+                run = s.get(SyncRun, run_id)
+                run.finished_at = self.clock()
+                run.status = "ok"
+                run.stats = dict(stats)
+                self._prune_runs(s)
+        except Exception as exc:
+            with session_scope(self.factory) as s:
+                run = s.get(SyncRun, run_id)
+                run.finished_at = self.clock()
+                run.status = "error"
+                run.error = f"{type(exc).__name__}: {exc}"
+                run.stats = dict(stats)
+                s.get(Account, self.cfg.id).last_error = run.error
+            raise
+        if any(stats.values()):
+            log.info("[%s] sync done: %s", self.cfg.id, dict(stats))
+        return dict(stats)
+
+    def _prune_runs(self, s: Session, keep: int = 500) -> None:
+        cutoff = s.scalar(select(SyncRun.id).where(SyncRun.account_id == self.cfg.id)
+                          .order_by(SyncRun.id.desc()).offset(keep).limit(1))
+        if cutoff:
+            s.execute(delete(SyncRun).where(SyncRun.account_id == self.cfg.id, SyncRun.id <= cutoff))
+
+    def _ensure_account(self, s: Session) -> bool:
+        """Create/update the account row. True if it never synced successfully."""
+        acc = s.get(Account, self.cfg.id)
+        if acc is None:
+            acc = Account(id=self.cfg.id)
+            s.add(acc)
+        acc.name = self.cfg.display_name
+        acc.host = self.cfg.host or ""
+        acc.username = self.cfg.username
+        return acc.last_sync_at is None
+
+    # -------------------------------------------------------------- folders
+    def _sync_folder_list(self, client, stats: Counter) -> list[int]:
+        now = self.clock()
+        listed: dict[str, tuple[set, str | None]] = {}
+        for flags, delim, name in client.list_folders():
+            listed[_str(name)] = ({f if isinstance(f, bytes) else str(f).encode() for f in flags},
+                                  _str(delim) if delim else None)
+
+        to_sync: list[int] = []
+        with session_scope(self.factory) as s:
+            existing = {
+                f.name: f
+                for f in s.scalars(select(Folder).where(Folder.account_id == self.cfg.id))
+            }
+            for name, (flags, delim) in listed.items():
+                f = existing.get(name)
+                if f is None:
+                    f = Folder(account_id=self.cfg.id, name=name)
+                    s.add(f)
+                    stats["folders_new"] += 1
+                f.delimiter = delim
+                f.removed_at = None
+                f.selectable = not (flags & NOSELECT)
+                special = next((_str(x) for x in flags & SPECIAL_USE), None)
+                if name.upper() == "INBOX":
+                    special = "INBOX"
+                f.special_use = special
+            s.flush()
+            for name, f in existing.items():
+                if name not in listed and f.removed_at is None:
+                    # Folder deleted/renamed on the server: its messages go
+                    # missing and are resolved by _reconcile like any other.
+                    f.removed_at = now
+                    stats["folders_removed"] += 1
+                    for loc in self._active_locations(s, f.id):
+                        loc.missing_since = loc.missing_since or now
+            for f in s.scalars(select(Folder).where(Folder.account_id == self.cfg.id)):
+                if f.removed_at is None and f.selectable and self.cfg.folders.matches(f.name):
+                    to_sync.append(f.id)
+        return to_sync
+
+    @staticmethod
+    def _active_locations(s: Session, folder_id: int) -> list[Location]:
+        return list(
+            s.scalars(
+                select(Location).where(
+                    Location.folder_id == folder_id, Location.removed_at.is_(None)
+                )
+            )
+        )
+
+    def _sync_folder(self, s: Session, client, folder: Folder, condstore: bool, stats: Counter) -> None:
+        now = self.clock()
+        items = [b"MESSAGES", b"UIDNEXT", b"UIDVALIDITY"]
+        if condstore:
+            items.append(b"HIGHESTMODSEQ")
+        status = client.folder_status(folder.name, items)
+        uidvalidity = int(status[b"UIDVALIDITY"])
+        uidnext = int(status[b"UIDNEXT"]) if status.get(b"UIDNEXT") is not None else None
+        count = int(status.get(b"MESSAGES", 0))
+        hms = int(status[b"HIGHESTMODSEQ"]) if status.get(b"HIGHESTMODSEQ") is not None else None
+
+        locs = self._active_locations(s, folder.id)
+        if folder.uidvalidity is not None and folder.uidvalidity != uidvalidity:
+            log.warning("[%s] UIDVALIDITY changed for %s – re-indexing", self.cfg.id, folder.name)
+            s.add(Event(account_id=self.cfg.id, type="folder_reset", folder_to=folder.name,
+                        details={"old_uidvalidity": folder.uidvalidity, "new_uidvalidity": uidvalidity},
+                        created_at=now))
+            stats["folder_resets"] += 1
+        for loc in locs:
+            if loc.uidvalidity != uidvalidity:
+                loc.missing_since = loc.missing_since or now
+        known = {loc.uid: loc for loc in locs if loc.uidvalidity == uidvalidity}
+        present = sum(1 for loc in known.values() if loc.missing_since is None)
+
+        unchanged = (
+            folder.uidvalidity == uidvalidity
+            and uidnext is not None
+            and folder.uidnext == uidnext
+            and count == present
+            and (hms is None or hms == folder.highestmodseq)
+        )
+        if unchanged:
+            folder.last_synced_at = now
+            return
+
+        client.select_folder(folder.name, readonly=True)  # EXAMINE
+        current = set(client.search(["ALL"])) if count else set()
+
+        for uid, loc in known.items():
+            if uid in current:
+                loc.missing_since = None
+            elif loc.missing_since is None:
+                loc.missing_since = now
+                stats["vanished"] += 1
+
+        # Flag changes of already known messages (read/unread, flagged, ...).
+        existing_uids = sorted(current & known.keys())
+        if existing_uids:
+            if condstore and hms is not None and folder.highestmodseq:
+                resp = client.fetch("1:*", [b"FLAGS"],
+                                    modifiers=[f"CHANGEDSINCE {folder.highestmodseq}"])
+            else:
+                resp = client.fetch(existing_uids, [b"FLAGS"])
+            for uid, data in resp.items():
+                loc = known.get(uid)
+                if loc is not None and b"FLAGS" in data:
+                    loc.flags = _flags_str(data[b"FLAGS"])
+
+        new_uids = sorted(current - known.keys())
+        # First sync of the account: copies of the same content in several
+        # folders are the starting state, not something that happened.
+        initial = self._initial
+        for batch in _chunks(new_uids, FETCH_BATCH):
+            resp = client.fetch(batch, FETCH_ITEMS)
+            for uid, data in sorted(resp.items()):
+                raw = data.get(b"BODY[]")
+                if raw is None:
+                    log.warning("[%s] %s UID %s returned no body", self.cfg.id, folder.name, uid)
+                    stats["fetch_errors"] += 1
+                    continue
+                try:
+                    with s.begin_nested():  # savepoint: one bad message doesn't kill the batch
+                        self._store_new(s, folder, uidvalidity, uid, raw, data, now, stats, initial)
+                except Exception as exc:
+                    log.warning("[%s] %s UID %s: %s – stored with minimal metadata",
+                                self.cfg.id, folder.name, uid, exc)
+                    stats["parse_errors"] += 1
+                    with s.begin_nested():
+                        self._store_new(s, folder, uidvalidity, uid, raw, data, now, stats, initial,
+                                        minimal=True)
+            s.commit()  # keep progress during long initial syncs
+
+        folder.uidvalidity = uidvalidity
+        folder.uidnext = uidnext
+        folder.highestmodseq = hms
+        folder.message_count = count
+        folder.last_synced_at = now
+
+    def _store_new(self, s: Session, folder: Folder, uidvalidity: int, uid: int,
+                   raw: bytes, data: dict, now: datetime, stats: Counter,
+                   initial: bool = False, minimal: bool = False) -> None:
+        sha = self.store.put(raw)
+        msg = s.scalar(select(Message).where(Message.sha256 == sha))
+        is_new = msg is None
+        if is_new:
+            sm = Summary(subject="(Header nicht lesbar)") if minimal else summarize(raw)
+            msg = Message(
+                sha256=sha, size=len(raw), source="imap",
+                message_id=sm.message_id or None, subject=sm.subject or None,
+                from_name=sm.from_name or None, from_addr=sm.from_addr or None,
+                to_addrs=sm.to_addrs or None, date=sm.date,
+                has_attachments=sm.has_attachments, snippet=sm.snippet or None,
+                body_text=None if minimal else body_text(raw),
+                first_seen_at=now,
+            )
+            s.add(msg)
+            s.flush()
+            s.add(Event(message_id=msg.id, account_id=self.cfg.id, type="discovered",
+                        folder_to=folder.name, created_at=now))
+            stats["new"] += 1
+        elif msg.deleted_on_server_at is not None:
+            # Came back after it had been recorded as deleted (e.g. restored
+            # from a backup or re-uploaded by another client).
+            s.add(Event(message_id=msg.id, account_id=self.cfg.id, type="restored",
+                        folder_to=folder.name, created_at=now))
+            msg.deleted_on_server_at = None
+            is_new = True  # announced
+            stats["restored"] += 1
+        else:
+            stats["known_content"] += 1
+        s.add(Location(
+            message_id=msg.id, folder_id=folder.id, uidvalidity=uidvalidity, uid=int(uid),
+            flags=_flags_str(data.get(b"FLAGS", ())),
+            internaldate=_aware(data.get(b"INTERNALDATE")),
+            first_seen_at=now, announced=is_new or initial,
+        ))
+        s.flush()
+
+    # ------------------------------------------------------------ reconcile
+    def _reconcile(self, s: Session, stats: Counter) -> None:
+        now = self.clock()
+        grace = timedelta(seconds=self.cfg.deletion_grace)
+        account_locs = (
+            select(Location)
+            .join(Folder, Location.folder_id == Folder.id)
+            .where(Folder.account_id == self.cfg.id, Location.removed_at.is_(None))
+        )
+
+        missing = list(s.scalars(account_locs.where(Location.missing_since.is_not(None))
+                                 .order_by(Location.missing_since, Location.id)))
+        for loc in missing:
+            msg = loc.message
+            others = [o for o in msg.locations
+                      if o is not loc and o.removed_at is None and o.missing_since is None]
+            partner = next((o for o in others if not o.announced), None)
+            if partner is not None:
+                partner.announced = True
+                loc.removed_at = now
+                if partner.folder_id == loc.folder_id:
+                    continue  # same folder, new UID (UIDVALIDITY reset) – not a user action
+                s.add(Event(message_id=msg.id, account_id=self.cfg.id, type="moved",
+                            folder_from=loc.folder.name, folder_to=partner.folder.name,
+                            details=self._cross_account(partner), created_at=now))
+                stats["moved"] += 1
+                continue
+            if now - _aware(loc.missing_since) < grace:
+                continue  # wait – the move target may show up in the next cycle
+            loc.removed_at = now
+            pending = [o for o in msg.locations
+                       if o is not loc and o.removed_at is None and o.missing_since is not None]
+            if others or pending:
+                s.add(Event(message_id=msg.id, account_id=self.cfg.id, type="removed_from_folder",
+                            folder_from=loc.folder.name,
+                            details={"still_in": sorted(o.folder.name for o in others)},
+                            created_at=now))
+                stats["removed_from_folder"] += 1
+            else:
+                msg.deleted_on_server_at = now
+                s.add(Event(message_id=msg.id, account_id=self.cfg.id, type="deleted_on_server",
+                            folder_from=loc.folder.name,
+                            details={"missing_since": _aware(loc.missing_since).isoformat()},
+                            created_at=now))
+                stats["deleted"] += 1
+
+        unannounced = list(s.scalars(account_locs.where(
+            Location.missing_since.is_(None), Location.announced.is_(False))))
+        for loc in unannounced:
+            if now - _aware(loc.first_seen_at) < grace:
+                continue  # may still turn out to be the target of a move
+            loc.announced = True
+            s.add(Event(message_id=loc.message_id, account_id=self.cfg.id, type="added_to_folder",
+                        folder_to=loc.folder.name, created_at=now))
+            stats["added_to_folder"] += 1
+
+    def _cross_account(self, partner: Location) -> dict | None:
+        if partner.folder.account_id != self.cfg.id:
+            return {"to_account": partner.folder.account_id}
+        return None

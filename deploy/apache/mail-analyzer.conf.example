@@ -1,0 +1,36 @@
+# Example Apache vhost for mail-analyzer (reverse proxy to the container).
+# Required modules: proxy, proxy_http, headers, ssl
+#   (macOS/Homebrew: enable them in httpd.conf; Debian: a2enmod proxy proxy_http headers ssl)
+#
+# Copy, rename and adjust ServerName and certificate paths. Keep your real
+# vhost file outside the repository.
+
+<VirtualHost *:443>
+    ServerName mail-analyzer.example.org
+
+    SSLEngine on
+    SSLCertificateFile    /path/to/fullchain.pem
+    SSLCertificateKeyFile /path/to/privkey.pem
+
+    ProxyPreserveHost On
+    ProxyRequests Off
+    # Apache running directly on the host:
+    ProxyPass        / http://127.0.0.1:8080/ timeout=120
+    ProxyPassReverse / http://127.0.0.1:8080/
+    # Apache running itself in a Docker container (Docker Desktop on macOS):
+    # 127.0.0.1 is the Apache container, not the host – use instead
+    #   ProxyPass        / http://host.docker.internal:8080/ timeout=120
+    #   ProxyPassReverse / http://host.docker.internal:8080/
+    # (replace 8080 with MA_PORT if you changed it)
+    RequestHeader set X-Forwarded-Proto "https"
+
+    Header always set Strict-Transport-Security "max-age=31536000"
+
+    # Optional: restrict access to your LAN / VPN in addition to the app login
+    # <Location />
+    #     Require ip 192.168.0.0/16 100.64.0.0/10
+    # </Location>
+</VirtualHost>
+
+# Alternative: serve under a path on an existing vhost (e.g. https://host/mail/)
+# is not supported yet – use a dedicated (sub)domain.

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} – mail-analyzer{% endblock %}
+{% block topbar %}
+<form class="search" method="get" action="/mail">
+  {% if current_folder %}<input type="hidden" name="folder" value="{{ current_folder.id }}">
+  {% else %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
+  <input type="search" name="q" value="{{ q }}" placeholder="Suchen … z. B. dmarc:fail d:paypal.com has:attachment" title="{{ search_help }}">
+</form>
+{% if upload_enabled %}
+<form class="upload" method="post" action="/upload" enctype="multipart/form-data">
+  <label class="upload-btn" title=".eml-Dateien zur Analyse hochladen (oder auf das Fenster ziehen)">.eml hochladen
+    <input type="file" name="files" accept=".eml,message/rfc822" multiple hidden>
+  </label>
+</form>
+{% endif %}
+{% endblock %}
+{% block content %}
+<main class="mail" {% if upload_enabled %}data-upload="1"{% endif %}>
+  <div class="dropzone" hidden>.eml-Dateien hier ablegen zur Analyse</div>
+  <aside class="sidebar">
+    <div class="group">
+      <a class="nav {% if not current_folder and view == 'inbox' %}active{% endif %}" href="/mail?view=inbox">Alle Posteingänge</a>
+      <a class="nav {% if not current_folder and view == 'all' %}active{% endif %}" href="/mail?view=all">Alle Nachrichten</a>
+      <a class="nav {% if not current_folder and view == 'deleted' %}active{% endif %}" href="/mail?view=deleted">Auf Server gelöscht
+        {% if deleted_count %}<span class="count">{{ deleted_count }}</span>{% endif %}</a>
+      {% if upload_enabled %}<a class="nav {% if not current_folder and view == 'uploads' %}active{% endif %}" href="/mail?view=uploads">Hochgeladen
+        {% if upload_count %}<span class="count">{{ upload_count }}</span>{% endif %}</a>{% endif %}
+    </div>
+    {% for entry in sidebar %}
+    <div class="group">
+      <div class="account" title="{{ entry.account.username }} @ {{ entry.account.host }}">
+        {{ entry.account.name }}{% if entry.account.last_error %} <span class="err" title="{{ entry.account.last_error }}">!</span>{% endif %}
+      </div>
+      {% for item in entry.folders %}
+        {% if item.folder.selectable %}
+        <a class="nav depth-{{ [item.depth, 6]|min }} {% if current_folder and current_folder.id == item.folder.id %}active{% endif %}"
+           href="/mail?folder={{ item.folder.id }}" title="{{ item.folder.name }}">
+          {{ item.label }}
+          {% if item.unseen %}<span class="count unseen">{{ item.unseen }}</span>
+          {% elif item.count %}<span class="count">{{ item.count }}</span>{% endif %}
+        </a>
+        {% else %}
+        <span class="nav depth-{{ [item.depth, 6]|min }} noselect">{{ item.label }}</span>
+        {% endif %}
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="hint">Noch keine Konten synchronisiert. Status siehe <a href="/status">Status</a>.</p>
+    {% endfor %}
+  </aside>
+
+  <section class="list">
+    <div class="list-head">{{ title }}{% if q %} · „{{ q }}“{% endif %}</div>
+    {% for e in search_errors %}<div class="notice">{{ e }}</div>{% endfor %}
+    <ul class="messages">
+      {% for m, loc in messages %}
+      <li class="msg {% if loc and not loc.is_seen %}unread{% endif %} {% if m.id == selected_id %}selected{% endif %}">
+        <a href="{{ url(msg=m.id, page=page, **base) }}" data-pane="/messages/{{ m.id }}/pane" data-id="{{ m.id }}">
+          <div class="row1">
+            <span class="from">{{ m.from_name or m.from_addr or "(kein Absender)" }}</span>
+            <span class="date">{{ (loc.internaldate if loc and loc.internaldate else m.date)|dt(true) }}</span>
+          </div>
+          <div class="subject">
+            {% if m.deleted_on_server_at %}<span class="badge del">gelöscht</span>{% endif %}
+            {% if m.has_attachments %}<span class="badge att" title="Anhang">📎</span>{% endif %}
+            {{ m.subject or "(kein Betreff)" }}
+          </div>
+          <div class="snippet">{{ m.snippet or "" }}</div>
+          {% if m.auth_dkim or m.auth_spf or m.auth_dmarc %}<div class="mini">{% for k, v in [("D", m.auth_dkim), ("S", m.auth_spf), ("M", m.auth_dmarc)] if v %}<span class="st s-{{ v }}" title="{{ {'D':'DKIM','S':'SPF','M':'DMARC'}[k] }} {{ v }}">{{ {'D':'DKIM','S':'SPF','M':'DMARC'}[k] }}</span>{% endfor %}</div>{% endif %}
+        </a>
+      </li>
+      {% else %}
+      <li class="empty">Keine Nachrichten.</li>
+      {% endfor %}
+    </ul>
+    <div class="pager">
+      {% if page > 0 %}<a href="{{ url(page=page - 1, **base) }}">← Neuere</a>{% endif %}
+      {% if has_more %}<a href="{{ url(page=page + 1, **base) }}">Ältere →</a>{% endif %}
+    </div>
+  </section>
+
+  <section class="pane" id="pane">
+    {% if pane %}{% with p=pane %}{% include "_pane.html" with context %}{% endwith %}
+    {% else %}<div class="placeholder">Keine Nachricht ausgewählt</div>{% endif %}
+  </section>
+</main>
+{% endblock %}

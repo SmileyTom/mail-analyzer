@@ -1,0 +1,73 @@
+# mail-analyzer configuration
+# Copy to config/config.yaml and adjust. config.yaml is git-ignored.
+#
+# Passwords are NOT stored here. Each account names an environment variable
+# (password_env, set in .env) or a file (password_file, e.g. a Docker secret).
+
+data_dir: /data
+
+ui:
+  layout: three_column        # three_column | preview_below
+  theme: system               # system | light | dark
+  page_size: 100
+  block_remote_content: true  # never load remote images/CSS unless clicked
+
+analysis:
+  enabled: true
+  modules: [received, auth_results, dkim, arc, spf, dmarc]
+  workers: 4                # messages analysed in parallel in the background
+  dns_timeout: 5.0
+
+upload:
+  enabled: true             # analyse foreign .eml files (never part of the backup)
+  max_size_mb: 50
+  retention_days: 0         # 0 = keep uploads forever
+
+backup:
+  enabled: false
+  target_dir: /backup       # mounted from MA_BACKUP_DIR (e.g. iCloud Drive)
+  password_env: MA_BACKUP_PASSWORD
+  run_at: "03:00"           # daily, local time
+  run_on_start: false
+  compression_level: 5      # 0-9
+
+accounts:
+  - id: ionos
+    name: "IONOS"
+    preset: ionos             # ionos | webde | gmx | gmail | icloud  (or set host/port)
+    username: me@example.org
+    password_env: IMAP_PASSWORD_IONOS
+    mode: read_only           # phase 1: read_only only
+    folders:
+      include: ["*"]
+      exclude: []
+    sync_interval: 300        # seconds between full scans; INBOX also uses IDLE
+    deletion_grace: 900       # seconds before a vanished mail counts as deleted
+    # trust_boundary: hostnames of your provider's MTAs (preset default shown);
+    # add forwarders you trust, e.g. "*.web.de", so SPF is checked at the right hop
+    # trust_boundary: ["*.kundenserver.de", "*.perfora.net", "*.ionos.de"]
+    include_in_backup: true
+
+  - id: webde
+    name: "WEB.DE"
+    preset: webde             # IMAP must be enabled in the WEB.DE web settings
+    username: me@web.de
+    password_env: IMAP_PASSWORD_WEBDE
+
+  - id: gmx
+    name: "GMX"
+    preset: gmx               # IMAP must be enabled in the GMX web settings
+    username: me@gmx.de
+    password_env: IMAP_PASSWORD_GMX
+
+  # - id: gmail
+  #   preset: gmail           # needs an app password (2FA required)
+  #   username: me@gmail.com
+  #   password_env: IMAP_PASSWORD_GMAIL
+  #   folders:
+  #     exclude: ["[Gmail]/All Mail"]   # optional: avoid the duplicate "All Mail" view
+
+  # - id: icloud
+  #   preset: icloud          # needs an app-specific password (appleid.apple.com)
+  #   username: me@icloud.com
+  #   password_env: IMAP_PASSWORD_ICLOUD

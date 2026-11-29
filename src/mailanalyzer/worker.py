@@ -1,0 +1,147 @@
+"""Background worker: one thread per configured account.
+
+Each thread keeps one IMAP connection, runs a full read-only sync, then
+waits for changes via IDLE on INBOX (or plain sleeping if the server does
+not support IDLE) until the next sync is due.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import signal
+import ssl
+import threading
+
+from imapclient import IMAPClient
+
+from .config import AccountConfig, AppConfig, ConfigError, load_config
+from .db import init_db, make_engine, make_session_factory
+from .analysis import AnalysisRunner
+from .storage import RawStore
+from .sync import AccountSyncer
+
+log = logging.getLogger("mailanalyzer.worker")
+
+IDLE_CHECK_SECONDS = 30
+MAX_BACKOFF = 600
+
+
+def connect(cfg: AccountConfig) -> IMAPClient:
+    context = ssl.create_default_context()
+    if not cfg.tls_verify:
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
+    client = IMAPClient(cfg.host, port=cfg.port, ssl=cfg.tls == "implicit", ssl_context=context,
+                        timeout=cfg.timeout)
+    if cfg.tls == "starttls":
+        client.starttls(context)
+    elif cfg.tls == "none":
+        log.warning("[%s] plaintext IMAP connection (tls: none)", cfg.id)
+    client.normalise_times = False  # keep timezone-aware INTERNALDATE
+    client.login(cfg.username, cfg.password())
+    caps = {c.upper() for c in client.capabilities()}
+    if b"ENABLE" in caps and b"CONDSTORE" in caps:
+        try:
+            client.enable("CONDSTORE")
+        except Exception:  # not fatal, we fall back to full flag fetches
+            log.debug("[%s] ENABLE CONDSTORE failed", cfg.id)
+    return client
+
+
+def wait_for_changes(client: IMAPClient, cfg: AccountConfig, stop: threading.Event) -> None:
+    caps = {c.upper() for c in client.capabilities()}
+    if b"IDLE" not in caps:
+        stop.wait(cfg.sync_interval)
+        return
+    client.select_folder("INBOX", readonly=True)  # EXAMINE – IDLE works read-only too
+    client.idle()
+    try:
+        remaining = cfg.sync_interval
+        while remaining > 0 and not stop.is_set():
+            step = min(IDLE_CHECK_SECONDS, remaining)
+            responses = client.idle_check(timeout=step)
+            remaining -= step
+            if any(isinstance(r, tuple) and len(r) > 1 and r[1] in (b"EXISTS", b"EXPUNGE", b"FETCH")
+                   for r in responses):
+                log.debug("[%s] IDLE: change in INBOX", cfg.id)
+                return
+    finally:
+        client.idle_done()
+
+
+def account_loop(cfg: AccountConfig, syncer: AccountSyncer, stop: threading.Event) -> None:
+    backoff = 5
+    while not stop.is_set():
+        client = None
+        try:
+            log.info("[%s] connecting to %s:%s", cfg.id, cfg.host, cfg.port)
+            client = connect(cfg)
+            while not stop.is_set():
+                syncer.run(client)
+                backoff = 5  # only a successful sync resets the retry delay
+                wait_for_changes(client, cfg, stop)
+        except ConfigError as exc:
+            log.error("[%s] %s – account disabled until restart", cfg.id, exc)
+            return
+        except Exception as exc:
+            log.warning("[%s] %s: %s – retry in %ss", cfg.id, type(exc).__name__, exc, backoff)
+            stop.wait(backoff)
+            backoff = min(backoff * 2, MAX_BACKOFF)
+        finally:
+            if client is not None:
+                try:
+                    client.logout()
+                except Exception:
+                    pass
+
+
+def run(config: AppConfig) -> None:
+    engine = make_engine()
+    init_db(engine)
+    factory = make_session_factory(engine)
+    store = RawStore(config.raw_dir)
+    stop = threading.Event()
+
+    def _stop(signum, _frame):
+        log.info("signal %s – shutting down", signum)
+        stop.set()
+
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
+
+    threads = []
+    for acc in config.accounts:
+        if not acc.enabled:
+            continue
+        syncer = AccountSyncer(acc, factory, store)
+        t = threading.Thread(target=account_loop, args=(acc, syncer, stop), name=f"acc-{acc.id}",
+                             daemon=True)
+        t.start()
+        threads.append(t)
+    if not threads:
+        log.warning("no enabled accounts configured")
+    runner = AnalysisRunner(config, factory, store)
+    t = threading.Thread(target=runner.run_forever, args=(stop,), name="analysis", daemon=True)
+    t.start()
+    threads.append(t)
+    stop.wait()
+    for t in threads:
+        t.join(timeout=30)
+
+
+def main() -> None:
+    logging.basicConfig(
+        level=os.environ.get("MA_LOG_LEVEL", "INFO").upper(),
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
+    try:
+        config = load_config()
+    except ConfigError as exc:
+        log.error("%s", exc)
+        raise SystemExit(2)
+    run(config)
+
+
+if __name__ == "__main__":
+    main()

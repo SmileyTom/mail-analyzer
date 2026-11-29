@@ -1,0 +1,143 @@
+"""Received header parsing and route timeline."""
+
+from __future__ import annotations
+
+import ipaddress
+import re
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+
+from .base import AnalysisContext, Module, ModuleResult
+
+KEYWORDS = ("from", "by", "via", "with", "id", "for")
+_IP_BRACKET = re.compile(r"\[(?:IPv6:)?([0-9a-fA-F:.]+)\]")
+_IP_PAREN = re.compile(r"\((?:[^()]*?\s)?((?:\d{1,3}\.){3}\d{1,3})\)")
+_HOST = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$")
+_TLS = re.compile(r"(TLSv1(?:\.\d)?|TLS1_\d|TLS\s?1\.\d|SSLv3)", re.I)
+_CIPHER = re.compile(r"(?:cipher[= ]|with cipher\s+)([A-Za-z0-9_-]+)", re.I)
+
+
+def _split_clauses(value: str) -> dict[str, str]:
+    """Split 'from X (...) by Y with Z id W' into clauses, ignoring
+    keywords inside parentheses/comments."""
+    clauses: dict[str, str] = {}
+    depth = 0
+    current: str | None = None
+    buf: list[str] = []
+    i = 0
+    low = value.lower()
+    while i < len(value):
+        ch = value[i]
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth = max(0, depth - 1)
+        if depth == 0 and (i == 0 or value[i - 1].isspace()):
+            for kw in KEYWORDS:
+                end = i + len(kw)
+                if low.startswith(kw, i) and end < len(value) and value[end].isspace():
+                    if current is not None and current not in clauses:
+                        clauses[current] = "".join(buf).strip()
+                    current, buf = kw, []
+                    i = end
+                    break
+            else:
+                buf.append(ch)
+                i += 1
+                continue
+            continue
+        buf.append(ch)
+        i += 1
+    if current is not None and current not in clauses:
+        clauses[current] = "".join(buf).strip()
+    return clauses
+
+
+def _is_public(ip: str) -> bool:
+    try:
+        return ipaddress.ip_address(ip).is_global
+    except ValueError:
+        return False
+
+
+def parse_received(value: str) -> dict:
+    head, sep, date_part = value.rpartition(";")
+    if not sep:
+        head, date_part = value, ""
+    clauses = _split_clauses(head.strip())
+    hop: dict = {k: clauses.get(k) for k in KEYWORDS}
+    frm = clauses.get("from") or ""
+    hop["from_helo"] = frm.split()[0] if frm.split() else None
+    ips = _IP_BRACKET.findall(frm) or _IP_PAREN.findall(frm)
+    hop["from_ip"] = ips[0] if ips else None
+    rdns = None
+    m = re.search(r"\(([^()\[\]\s]+)\s*\[", frm)
+    if m and _HOST.match(m.group(1)):
+        rdns = m.group(1)
+    hop["from_rdns"] = rdns
+    by = clauses.get("by") or ""
+    hop["by_host"] = by.split()[0] if by.split() else None
+    hop["protocol"] = (clauses.get("with") or "").split()[0] if clauses.get("with") else None
+    tls = _TLS.search(value)
+    cipher = _CIPHER.search(value)
+    hop["tls"] = tls.group(1) if tls else None
+    hop["cipher"] = cipher.group(1) if cipher else None
+    if not hop["tls"] and hop["protocol"] and hop["protocol"].upper().endswith(("S", "SA")) \
+            and "SMTP" in hop["protocol"].upper():
+        hop["tls"] = "TLS (laut Protokoll)"
+    date = None
+    if date_part.strip():
+        try:
+            date = parsedate_to_datetime(date_part.strip())
+            if date is not None and date.tzinfo is None:
+                date = date.replace(tzinfo=timezone.utc)
+        except (TypeError, ValueError, IndexError):
+            date = None
+    hop["date"] = date.isoformat() if date else None
+    hop["public_ip"] = bool(hop["from_ip"] and _is_public(hop["from_ip"]))
+    return hop
+
+
+def parse_route(headers_values: list[str]) -> list[dict]:
+    """Hops top (newest) to bottom (oldest), each with index."""
+    hops = []
+    for i, value in enumerate(headers_values):
+        hop = parse_received(value)
+        hop["index"] = i
+        hop["raw"] = value
+        hops.append(hop)
+    return hops
+
+
+class ReceivedModule(Module):
+    name = "received"
+    title = "Route"
+    version = 1
+
+    def run(self, ctx: AnalysisContext) -> ModuleResult:
+        hops = parse_route(ctx.values("Received"))
+        # chronological order: oldest first
+        chrono = list(reversed(hops))
+        prev: datetime | None = None
+        first: datetime | None = None
+        anomalies = []
+        for hop in chrono:
+            hop["trusted_by"] = ctx.is_trusted_host(hop["by_host"])
+            d = datetime.fromisoformat(hop["date"]) if hop["date"] else None
+            hop["delay"] = None
+            if d and prev:
+                hop["delay"] = (d - prev).total_seconds()
+                if hop["delay"] < -60:
+                    anomalies.append(f"Hop {hop['index']}: Zeitstempel {abs(int(hop['delay']))} s vor dem vorherigen")
+            if d:
+                prev = d
+                first = first or d
+        total = (prev - first).total_seconds() if prev and first else None
+        no_tls = [h for h in chrono if h["from_ip"] and h["public_ip"] and not h["tls"]]
+        summary = f"{len(hops)} Hops"
+        if total is not None:
+            summary += f", Gesamtdauer {int(total)} s"
+        if no_tls:
+            summary += f", {len(no_tls)} öffentliche(r) Hop(s) ohne erkennbares TLS"
+        return ModuleResult("info", summary, {"hops": chrono, "total_seconds": total,
+                                               "anomalies": anomalies})

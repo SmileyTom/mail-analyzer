@@ -1,0 +1,226 @@
+"""Database models.
+
+Content and location are kept apart:
+
+* ``Message``  – one unique mail content, identified by the SHA-256 of its
+  raw bytes. The raw .eml lives in the RawStore, never in the database.
+* ``Location`` – where a message sits on an IMAP server
+  (account / folder / UIDVALIDITY / UID). A message can have several.
+* ``Event``    – append-only history (discovered, moved, deleted, ...).
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from sqlalchemy import (
+    JSON,
+    event,
+    BigInteger,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+def _strip_nul(value):
+    if isinstance(value, str):
+        return value.replace("\x00", "")
+    if isinstance(value, dict):
+        return {_strip_nul(k): _strip_nul(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_strip_nul(v) for v in value]
+    return value
+
+
+@event.listens_for(Base, "before_insert", propagate=True)
+@event.listens_for(Base, "before_update", propagate=True)
+def _no_nul_bytes(mapper, connection, target) -> None:
+    """Postgres rejects NUL (0x00) in text/json. Mail headers from the wild
+    sometimes contain them; strip them from every string/JSON attribute."""
+    for attr in mapper.column_attrs:
+        value = getattr(target, attr.key, None)
+        if isinstance(value, (str, dict, list)):
+            cleaned = _strip_nul(value)
+            if cleaned != value:
+                setattr(target, attr.key, cleaned)
+
+
+class Account(Base):
+    __tablename__ = "account"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(255))
+    host: Mapped[str] = mapped_column(String(255))
+    username: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)
+
+    folders: Mapped[list["Folder"]] = relationship(back_populates="account")
+
+
+class Folder(Base):
+    __tablename__ = "folder"
+    __table_args__ = (UniqueConstraint("account_id", "name"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    account_id: Mapped[str] = mapped_column(ForeignKey("account.id"), index=True)
+    name: Mapped[str] = mapped_column(String(1024))
+    delimiter: Mapped[str | None] = mapped_column(String(8))
+    special_use: Mapped[str | None] = mapped_column(String(32))  # \Junk, \Sent, ...
+    selectable: Mapped[bool] = mapped_column(Boolean, default=True)
+    uidvalidity: Mapped[int | None] = mapped_column(BigInteger)
+    uidnext: Mapped[int | None] = mapped_column(BigInteger)
+    highestmodseq: Mapped[int | None] = mapped_column(BigInteger)
+    message_count: Mapped[int | None] = mapped_column(Integer)
+    last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    account: Mapped[Account] = relationship(back_populates="folders")
+
+
+class Message(Base):
+    __tablename__ = "message"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    sha256: Mapped[str] = mapped_column(String(64), unique=True)
+    size: Mapped[int] = mapped_column(Integer)
+    source: Mapped[str] = mapped_column(String(16), default="imap")  # imap | upload
+    message_id: Mapped[str | None] = mapped_column(String(998), index=True)
+    subject: Mapped[str | None] = mapped_column(Text)
+    from_name: Mapped[str | None] = mapped_column(String(512))
+    from_addr: Mapped[str | None] = mapped_column(String(512), index=True)
+    to_addrs: Mapped[str | None] = mapped_column(Text)
+    date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    has_attachments: Mapped[bool] = mapped_column(Boolean, default=False)
+    snippet: Mapped[str | None] = mapped_column(Text)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # Set when the message no longer exists in any folder on any server.
+    deleted_on_server_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Original file name for uploaded .eml files.
+    upload_name: Mapped[str | None] = mapped_column(String(512))
+    # Plain text of the body (truncated) for full-text search.
+    body_text: Mapped[str | None] = mapped_column(Text)
+    # Summary of the latest analysis – for list badges and search filters.
+    # Values: pass | fail | none | neutral | softfail | temperror | permerror | error
+    auth_dkim: Mapped[str | None] = mapped_column(String(16), index=True)
+    auth_spf: Mapped[str | None] = mapped_column(String(16), index=True)
+    auth_dmarc: Mapped[str | None] = mapped_column(String(16), index=True)
+    auth_arc: Mapped[str | None] = mapped_column(String(16))
+    # Space separated, with leading/trailing space: " example.org mail.example.com "
+    dkim_domains: Mapped[str | None] = mapped_column(String(1024))
+    # Pipeline version this message was analysed with (0 = pending).
+    analysis_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0", index=True)
+    analyzed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    locations: Mapped[list["Location"]] = relationship(back_populates="message")
+    events: Mapped[list["Event"]] = relationship(
+        back_populates="message", order_by="Event.id"
+    )
+
+
+class Location(Base):
+    __tablename__ = "location"
+    __table_args__ = (
+        UniqueConstraint("folder_id", "uidvalidity", "uid"),
+        Index("ix_location_active", "folder_id", "removed_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    message_id: Mapped[int] = mapped_column(ForeignKey("message.id"), index=True)
+    folder_id: Mapped[int] = mapped_column(ForeignKey("folder.id"), index=True)
+    uidvalidity: Mapped[int] = mapped_column(BigInteger)
+    uid: Mapped[int] = mapped_column(BigInteger)
+    flags: Mapped[str] = mapped_column(String(1024), default="")
+    internaldate: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # Set when the UID vanished from the server; cleared if it reappears.
+    missing_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set once the disappearance was resolved (moved / deleted). Final.
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # False until the appearance was recorded as an event.
+    announced: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    message: Mapped[Message] = relationship(back_populates="locations")
+    folder: Mapped[Folder] = relationship()
+
+    @property
+    def is_seen(self) -> bool:
+        return "\\Seen" in self.flags.split()
+
+
+class Event(Base):
+    __tablename__ = "event"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    message_id: Mapped[int | None] = mapped_column(ForeignKey("message.id"), index=True)
+    account_id: Mapped[str | None] = mapped_column(String(64), index=True)
+    # discovered | added_to_folder | moved | removed_from_folder |
+    # deleted_on_server | restored | uploaded | folder_reset
+    type: Mapped[str] = mapped_column(String(32), index=True)
+    folder_from: Mapped[str | None] = mapped_column(String(1024))
+    folder_to: Mapped[str | None] = mapped_column(String(1024))
+    details: Mapped[dict | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    message: Mapped[Message | None] = relationship(back_populates="events")
+
+
+class AnalysisResult(Base):
+    """Output of one analysis module for one message. Re-runs add rows;
+    the newest row (highest id) per module is the current one."""
+
+    __tablename__ = "analysis_result"
+    __table_args__ = (Index("ix_analysis_msg_module", "message_id", "module"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    message_id: Mapped[int] = mapped_column(ForeignKey("message.id"))
+    module: Mapped[str] = mapped_column(String(32))
+    module_version: Mapped[int] = mapped_column(Integer, default=1)
+    status: Mapped[str] = mapped_column(String(16))  # pass|fail|neutral|none|info|error ...
+    summary: Mapped[str | None] = mapped_column(String(512))
+    result: Mapped[dict | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class BackupState(Base):
+    """Which archive was written for which account/period, and from what content."""
+
+    __tablename__ = "backup_state"
+    __table_args__ = (UniqueConstraint("account_id", "period"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    account_id: Mapped[str] = mapped_column(String(64))
+    period: Mapped[str] = mapped_column(String(7))  # "2024" or "2025-03"
+    content_hash: Mapped[str] = mapped_column(String(64))
+    archive_name: Mapped[str] = mapped_column(String(255))
+    message_count: Mapped[int] = mapped_column(Integer)
+    archive_size: Mapped[int | None] = mapped_column(BigInteger)
+    written_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SyncRun(Base):
+    __tablename__ = "sync_run"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    account_id: Mapped[str] = mapped_column(String(64), index=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(16), default="running")  # running|ok|error
+    stats: Mapped[dict | None] = mapped_column(JSON)
+    error: Mapped[str | None] = mapped_column(Text)
