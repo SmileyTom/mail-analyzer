@@ -8,8 +8,10 @@
 #
 # Nothing else to configure: the database password is generated on the first
 # start and stays inside the "secrets" volume. All data lives in the volumes
-# "data" (mails) and "pgdata" (database) – `docker compose down` keeps them,
-# `docker compose down -v` deletes everything.
+# "data" (mails, secret.key), "pgdata" (database) and "backup" – `docker
+# compose down` keeps them, `docker compose down -v` deletes everything.
+# Mailbox passwords set up in the app are encrypted with data/secret.key:
+# keep the "data" and "pgdata" volumes together.
 #
 # Update:  docker compose pull && docker compose up -d
 # Other port:  MA_PORT=8081 docker compose up -d
@@ -30,7 +32,8 @@ services:
       POSTGRES_PASSWORD_FILE: /run/ma-secrets/db-password
       TZ: ${TZ:-Europe/Berlin}
     volumes:
-      - data:/data
+      - data:/data                 # mails and secret.key
+      - backup:/backup             # encrypted backup, if enabled in the app
       - secrets:/run/ma-secrets:ro
     depends_on:
       db:
@@ -65,5 +68,6 @@ services:
 
 volumes:
   data:
+  backup:
   pgdata:
   secrets:

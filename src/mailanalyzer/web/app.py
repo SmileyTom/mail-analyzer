@@ -26,10 +26,11 @@ from markupsafe import Markup
 from sqlalchemy import String, case, cast, func, literal, select
 from sqlalchemy.orm import Session
 
-from .. import __version__, importing, search
+from .. import __version__, appconfig, importing, search
 from ..actions import ActionError, ActionService, ImapPool
 from ..analysis import PIPELINE_VERSION, AnalysisRunner, latest_results
 from ..config import ALL_TABS, AppConfig, get_config
+from ..appconfig import Live
 from ..db import init_db, make_engine, make_session_factory, session_scope
 from ..models import (Account, BackupState, Event, Folder, Location, Message, MessageTag, SavedSearch,
                       Setting, SyncRun, Tag, utcnow)
@@ -62,11 +63,15 @@ AUTH_HEADERS = {
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    config: AppConfig = getattr(app.state, "config", None) or get_config()
+    file_config: AppConfig = getattr(app.state, "config", None) or get_config()
+    # only the file part – app accounts are added by Live (tests reuse app.state)
+    file_config = file_config.model_copy(update={"accounts": [a for a in file_config.accounts
+                                                              if a.source == "file"]})
     engine = make_engine()
     init_db(engine)
-    app.state.config = config
     app.state.factory = make_session_factory(engine)
+    app.state.live = Live(file_config, app.state.factory)
+    config = app.state.config = app.state.live.get()
     app.state.store = RawStore(config.raw_dir)
     app.state.runner = AnalysisRunner(config, app.state.factory, app.state.store)
     app.state.dialect = engine.dialect.name
@@ -138,10 +143,28 @@ def _same_origin(request: Request) -> bool:
     return bool(origin) and origin != "null" and origin.split("://", 1)[-1].split("/", 1)[0] == host
 
 
+def apply_config(app_: FastAPI, config: AppConfig) -> None:
+    """Switch the running web app to a new effective configuration."""
+    app_.state.config = config
+    app_.state.runner.config = config
+    actions = getattr(app_.state, "actions", None)
+    if actions is not None:
+        actions.config = config
+        actions.pool.forget_all()
+
+
+def reload_config(request: Request, force: bool = False) -> None:
+    live = getattr(request.app.state, "live", None)
+    if live is not None and live.refresh(force=force):
+        apply_config(request.app, live.get())
+
+
 @app.middleware("http")
 async def security(request: Request, call_next):
     from . import authweb
     path = request.url.path
+    if path != "/healthz":
+        await run_in_threadpool(reload_config, request)
     mode = await run_in_threadpool(authweb.current_mode, request)
     request.state.auth_mode = mode
     if mode == "session" and path not in PUBLIC_PATHS and not path.startswith(authweb.OPEN_PREFIXES):
@@ -1141,6 +1164,10 @@ def settings_page(request: Request, saved: int = 0, error: str = "", deleted: in
             "upload_enabled": config.upload.enabled, "upload_retention": upload_retention(s, config),
             "upload_count": s.scalar(select(func.count()).where(Message.source == "upload")),
             "deleted": deleted,
+            "account_rows": accountsweb.list_accounts(request),
+            "undo_seconds": config.compose.undo_seconds,
+            "file_config": request.app.state.live.file_cfg,
+            "backup": config.backup, "backup_password_set": _backup_password_set(config),
         })
 
 
@@ -1156,6 +1183,8 @@ async def settings_save(request: Request):
             reset_ui(s)
             reset_compose_limits(s)
             reset_upload_retention(s)
+            appconfig.reset_sections(s)
+        reload_config(request, force=True)
         return RedirectResponse("/settings?saved=1", status_code=303)
     values = {
         "layout": form.get("layout"), "theme": form.get("theme"), "density": form.get("density"),
@@ -1176,16 +1205,38 @@ async def settings_save(request: Request):
                     "max_attachments": form.get("max_attachments")})
             if config.upload.enabled and form.get("upload_retention_days") is not None:
                 save_upload_retention(s, form.get("upload_retention_days"))
+            if form.get("sections"):
+                file_cfg = request.app.state.live.file_cfg
+                appconfig.save_sections(s, file_cfg, {
+                    "compose": {"enabled": form.get("compose_enabled") == "on",
+                                "undo_seconds": form.get("undo_seconds") or config.compose.undo_seconds},
+                    "upload": {"enabled": form.get("upload_enabled") == "on"},
+                    "backup": {"enabled": form.get("backup_enabled") == "on",
+                               "run_at": form.get("backup_run_at") or config.backup.run_at,
+                               "target_dir": form.get("backup_target_dir") or config.backup.target_dir},
+                })
+                if form.get("backup_password"):
+                    appconfig.save_backup_password(s, appconfig.key_for(file_cfg),
+                                                   str(form.get("backup_password")))
     except ValueError as exc:
         return RedirectResponse("/settings?" + urlencode({"error": str(exc)[:300]}), status_code=303)
+    reload_config(request, force=True)
     return RedirectResponse("/settings?saved=1", status_code=303)
 
 
+def _backup_password_set(config: AppConfig) -> bool:
+    try:
+        return bool(config.backup.password())
+    except Exception:
+        return False
+
+
 # --------------------------------------------------------------- login routes
-from . import authweb, composeweb  # noqa: E402  (need templates & helpers defined above)
+from . import accountsweb, authweb, composeweb  # noqa: E402  (need templates & helpers defined above)
 
 app.include_router(authweb.router)
 app.include_router(composeweb.router)
+app.include_router(accountsweb.router)
 # user name offered to password managers on the login page (the app itself has
 # no user names; matches the old HTTP Basic user so existing entries still fit)
 templates.env.globals["login_user"] = os.environ.get("MA_AUTH_USER") or "admin"

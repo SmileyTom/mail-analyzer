@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, PrivateAttr, field_validator, model_validator
 
 # Well-known IMAP endpoints. A preset only fills in host/port; anything set
 # explicitly in the config wins.
@@ -142,6 +142,11 @@ class AccountConfig(BaseModel):
     # Sending (phase 5): SMTP submission and the sender addresses allowed.
     send: SendConfig = Field(default_factory=SendConfig)
     identities: list[Identity] = Field(default_factory=list)
+    # "file": from config.yaml (password via env/file). "app": set up in the
+    # app, passwords stored encrypted in the database (see appconfig.py).
+    source: Literal["file", "app"] = "file"
+    _imap_password: str | None = PrivateAttr(default=None)
+    _smtp_password: str | None = PrivateAttr(default=None)
 
     @field_validator("id")
     @classmethod
@@ -160,7 +165,7 @@ class AccountConfig(BaseModel):
                                        .get("trust_boundary", []))
         if not self.host:
             raise ValueError(f"account {self.id!r}: either 'host' or 'preset' is required")
-        if not (self.password_env or self.password_file):
+        if self.source == "file" and not (self.password_env or self.password_file):
             raise ValueError(f"account {self.id!r}: set 'password_env' or 'password_file'")
         if self.send.enabled:
             preset = SMTP_PRESETS.get(self.preset or "")
@@ -185,7 +190,15 @@ class AccountConfig(BaseModel):
     def can_send(self) -> bool:
         return self.enabled and self.send.enabled
 
+    def set_secrets(self, imap: str | None, smtp: str | None = None) -> "AccountConfig":
+        self._imap_password, self._smtp_password = imap, smtp
+        return self
+
     def smtp_password(self) -> str:
+        if self._smtp_password:
+            return self._smtp_password
+        if self.source == "app":
+            return self.password()
         if self.send.password_file or self.send.password_env:
             return _secret(self.id, self.send.password_env, self.send.password_file)
         return self.password()
@@ -199,6 +212,10 @@ class AccountConfig(BaseModel):
         return self.name or self.username
 
     def password(self) -> str:
+        if self.source == "app":
+            if not self._imap_password:
+                raise ConfigError(f"account {self.id!r}: no password stored in the app")
+            return self._imap_password
         return _secret(self.id, self.password_env, self.password_file)
 
 
@@ -304,6 +321,7 @@ class BackupConfig(BaseModel):
     run_at: str = "03:00"     # daily, local time (HH:MM)
     run_on_start: bool = False
     compression_level: int = Field(5, ge=0, le=9)
+    _stored_password: str | None = PrivateAttr(default=None)   # set in the app (encrypted in the DB)
 
     @field_validator("run_at")
     @classmethod
@@ -313,6 +331,11 @@ class BackupConfig(BaseModel):
         return v
 
     def password(self) -> str:
+        if self._stored_password:
+            value = self._stored_password
+            if len(value) < 16:
+                raise ConfigError("backup password shorter than 16 characters")
+            return value
         if self.password_file:
             p = Path(self.password_file)
             if not p.is_file():

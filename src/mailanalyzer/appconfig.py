@@ -1,0 +1,268 @@
+"""The effective configuration: config.yaml plus what was set up in the app.
+
+* **Accounts** – accounts from config.yaml ("managed by file") always win.
+  Accounts set up in the app live in the ``account_config`` table, their
+  passwords encrypted (secretbox.py). An app account whose id also exists in
+  config.yaml is shadowed until it is removed from the file – that is how an
+  imported account takes over.
+* **Features / backup** – values saved in the app (Setting ``app_config``)
+  override config.yaml, like the UI settings already do.
+* **Reload without restart** – every change bumps Setting ``config_version``.
+  ``Live.refresh()`` notices it (web: on requests, worker/backup: polling) and
+  rebuilds the configuration.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+import threading
+import time
+from typing import Any
+
+from pydantic import ValidationError
+from sqlalchemy import select
+from sqlalchemy.orm import Session, sessionmaker
+
+from . import secretbox
+from .config import AccountConfig, AppConfig, BackupConfig, ComposeConfig, ConfigError, UploadConfig
+from .db import session_scope
+from .models import AccountRecord, Setting, utcnow
+
+log = logging.getLogger("mailanalyzer.appconfig")
+
+OVERLAY_KEY = "app_config"
+VERSION_KEY = "config_version"
+
+# fields of config sections that may be changed in the app
+EDITABLE: dict[str, tuple[str, ...]] = {
+    "compose": ("enabled", "undo_seconds"),
+    "upload": ("enabled",),
+    "backup": ("enabled", "target_dir", "run_at", "run_on_start"),
+}
+SECTION_MODELS = {"compose": ComposeConfig, "upload": UploadConfig, "backup": BackupConfig}
+BACKUP_SECRET = "backup_secret"
+# never stored in the account record (secrets / file-only settings)
+NOT_STORED = {"password_env", "password_file", "source"}
+
+
+# ------------------------------------------------------------------ helpers
+def key_for(config: AppConfig) -> bytes:
+    return secretbox.load_key(config.data_dir)
+
+
+def _purpose(account_id: str, kind: str) -> str:
+    return f"account:{account_id}:{kind}"
+
+
+def version(s: Session) -> int:
+    row = s.get(Setting, VERSION_KEY)
+    return int((row.value or {}).get("v", 0)) if row else 0
+
+
+def bump(s: Session) -> int:
+    row = s.get(Setting, VERSION_KEY) or Setting(key=VERSION_KEY, value={"v": 0})
+    v = int((row.value or {}).get("v", 0)) + 1
+    row.value = {"v": v}
+    row.updated_at = utcnow()
+    s.add(row)
+    return v
+
+
+def overlay(s: Session) -> dict:
+    row = s.get(Setting, OVERLAY_KEY)
+    return dict(row.value) if row and isinstance(row.value, dict) else {}
+
+
+def slug(text: str) -> str:
+    s = re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")
+    return (s or "konto")[:56]
+
+
+def new_account_id(s: Session, config: AppConfig, username: str) -> str:
+    base = slug(username)
+    taken = {a.id for a in config.accounts} | set(s.scalars(select(AccountRecord.id)))
+    candidate, n = base, 2
+    while candidate in taken:
+        candidate, n = f"{base}-{n}", n + 1
+    return candidate
+
+
+# --------------------------------------------------------------- accounts
+def account_from_record(rec: AccountRecord, key: bytes | None) -> AccountConfig:
+    cfg = AccountConfig.model_validate({**rec.data, "id": rec.id, "source": "app"})
+    imap = smtp = None
+    if key is not None:
+        try:
+            imap = secretbox.decrypt(key, rec.imap_secret, _purpose(rec.id, "imap")) if rec.imap_secret else None
+            smtp = secretbox.decrypt(key, rec.smtp_secret, _purpose(rec.id, "smtp")) if rec.smtp_secret else None
+        except secretbox.SecretError as exc:
+            log.error("[%s] %s", rec.id, exc)
+    return cfg.set_secrets(imap, smtp)
+
+
+def stored_data(cfg: AccountConfig) -> dict:
+    data = cfg.model_dump(mode="json", exclude=NOT_STORED | {"id"})
+    data["send"].pop("password_env", None)
+    data["send"].pop("password_file", None)
+    return data
+
+
+def save_account(s: Session, key: bytes, data: dict, imap_password: str | None,
+                 smtp_password: str | None = None) -> AccountConfig:
+    """Create or update an app account. ``None`` passwords keep the stored ones."""
+    account_id = data["id"]
+    rec = s.get(AccountRecord, account_id)
+    cfg = AccountConfig.model_validate({**{k: v for k, v in data.items() if k not in NOT_STORED},
+                                        "source": "app"})   # raises on bad input
+    if rec is None:
+        if not imap_password:
+            raise ValueError("Passwort fehlt")
+        rec = AccountRecord(id=account_id, created_at=utcnow())
+    rec.data = stored_data(cfg)
+    if imap_password:
+        rec.imap_secret = secretbox.encrypt(key, imap_password, _purpose(account_id, "imap"))
+    if smtp_password is not None:
+        rec.smtp_secret = (secretbox.encrypt(key, smtp_password, _purpose(account_id, "smtp"))
+                           if smtp_password else None)
+    rec.updated_at = utcnow()
+    s.add(rec)
+    bump(s)
+    return cfg
+
+
+def delete_account(s: Session, account_id: str) -> bool:
+    rec = s.get(AccountRecord, account_id)
+    if rec is None:
+        return False
+    s.delete(rec)
+    bump(s)
+    return True
+
+
+def import_file_account(s: Session, key: bytes, acc: AccountConfig) -> None:
+    """Copy an account from config.yaml into the app, including its password
+    (read from the environment/file now). It takes over once removed from the file."""
+    if acc.source != "file":
+        raise ValueError("nur Konten aus config.yaml können übernommen werden")
+    imap = acc.password()
+    smtp = acc.smtp_password() if (acc.send.password_env or acc.send.password_file) else None
+    save_account(s, key, {**acc.model_dump(mode="json"), "id": acc.id}, imap,
+                 smtp if smtp and smtp != imap else "")
+
+
+# ------------------------------------------------------ features / backup
+def save_sections(s: Session, file_cfg: AppConfig, values: dict[str, dict]) -> None:
+    """Save editable section values (validated against the models). Only
+    values that differ from config.yaml are kept, so later edits of the file
+    still apply to everything not changed in the app."""
+    data = overlay(s)
+    for section, fields in values.items():
+        allowed = {k: v for k, v in fields.items() if k in EDITABLE.get(section, ())}
+        file_section = getattr(file_cfg, section)
+        merged = {**data.get(section, {}), **allowed}
+        checked = SECTION_MODELS[section].model_validate({**file_section.model_dump(), **merged})  # raises
+        data[section] = {k: getattr(checked, k) for k in merged
+                         if getattr(checked, k) != getattr(file_section, k)}
+        if not data[section]:
+            del data[section]
+    row = s.get(Setting, OVERLAY_KEY) or Setting(key=OVERLAY_KEY)
+    row.value = data
+    row.updated_at = utcnow()
+    s.add(row)
+    bump(s)
+
+
+def save_backup_password(s: Session, key: bytes, password: str) -> None:
+    if len(password) < 16:
+        raise ValueError("Backup-Passwort: mindestens 16 Zeichen")
+    data = overlay(s)
+    data[BACKUP_SECRET] = secretbox.encrypt(key, password, "backup")
+    row = s.get(Setting, OVERLAY_KEY) or Setting(key=OVERLAY_KEY)
+    row.value = data
+    row.updated_at = utcnow()
+    s.add(row)
+    bump(s)
+
+
+def reset_sections(s: Session) -> None:
+    data = overlay(s)
+    keep = {k: v for k, v in data.items() if k == BACKUP_SECRET}
+    row = s.get(Setting, OVERLAY_KEY)
+    if row is not None:
+        row.value = keep
+        row.updated_at = utcnow()
+    bump(s)
+
+
+# ----------------------------------------------------------- merge & live
+def effective(file_cfg: AppConfig, s: Session) -> AppConfig:
+    try:
+        key = key_for(file_cfg)
+    except secretbox.SecretError as exc:
+        log.error("%s", exc)
+        key = None
+    file_ids = {a.id for a in file_cfg.accounts}
+    accounts = list(file_cfg.accounts)
+    for rec in s.scalars(select(AccountRecord).order_by(AccountRecord.created_at, AccountRecord.id)):
+        if rec.id in file_ids:
+            continue   # config.yaml wins
+        try:
+            accounts.append(account_from_record(rec, key))
+        except (ValidationError, ConfigError) as exc:
+            log.error("[%s] stored account is invalid: %s", rec.id, exc)
+    data = overlay(s)
+    update: dict[str, Any] = {"accounts": accounts}
+    for section, model in SECTION_MODELS.items():
+        if section not in data:
+            continue
+        current = getattr(file_cfg, section)
+        try:
+            update[section] = model.model_validate({**current.model_dump(), **data[section]})
+        except ValidationError as exc:
+            log.error("saved %s settings are invalid, using config.yaml: %s", section, exc)
+    backup = update.get("backup") or file_cfg.backup.model_copy()
+    if data.get(BACKUP_SECRET) and key is not None:
+        try:
+            backup._stored_password = secretbox.decrypt(key, data[BACKUP_SECRET], "backup")
+        except secretbox.SecretError as exc:
+            log.error("backup password: %s", exc)
+    else:
+        backup._stored_password = file_cfg.backup._stored_password
+    update["backup"] = backup
+    return file_cfg.model_copy(update=update)
+
+
+class Live:
+    """The current effective configuration, rebuilt when it changed."""
+
+    def __init__(self, file_cfg: AppConfig, factory: sessionmaker[Session], check_every: float = 2.0):
+        self.file_cfg = file_cfg
+        self.factory = factory
+        self.check_every = check_every
+        self._lock = threading.Lock()
+        self._checked = 0.0
+        with session_scope(factory) as s:
+            self._version = version(s)
+            self._config = effective(file_cfg, s)
+
+    def get(self) -> AppConfig:
+        return self._config
+
+    def refresh(self, force: bool = False) -> bool:
+        """Rebuild if the stored version changed. True if it did."""
+        now = time.monotonic()
+        if not force and now - self._checked < self.check_every:
+            return False
+        with self._lock:
+            self._checked = now
+            with session_scope(self.factory) as s:
+                v = version(s)
+                if v == self._version and not force:
+                    return False
+                changed = v != self._version
+                self._config = effective(self.file_cfg, s)
+                self._version = v
+        (log.info if changed else log.debug)("configuration reloaded (version %s, %s accounts)",
+                                             v, len(self._config.accounts))
+        return True

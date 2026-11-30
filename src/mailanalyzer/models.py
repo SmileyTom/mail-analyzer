@@ -288,6 +288,21 @@ class Setting(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class AccountRecord(Base):
+    """A mailbox set up in the app (accounts from config.yaml are not stored
+    here). Passwords are encrypted, see secretbox.py."""
+
+    __tablename__ = "account_config"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    data: Mapped[dict] = mapped_column(JSON)              # AccountConfig without secrets
+    imap_secret: Mapped[str | None] = mapped_column(Text)
+    smtp_secret: Mapped[str | None] = mapped_column(Text)  # only if it differs from IMAP
+    owner_id: Mapped[int | None] = mapped_column(Integer, index=True)  # reserved: multi-user
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class SyncRun(Base):
     __tablename__ = "sync_run"
 

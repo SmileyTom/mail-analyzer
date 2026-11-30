@@ -416,32 +416,46 @@ def next_run(now_local: datetime, run_at: str) -> datetime:
     return candidate
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    """Backup process: `--now` runs once; otherwise the scheduler, which follows
+    changes made in the app (enable/disable, time, password) without restart."""
     parser = argparse.ArgumentParser(description="mail-analyzer encrypted backup")
     parser.add_argument("--now", action="store_true", help="run once immediately and exit")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     logging.basicConfig(level=os.environ.get("MA_LOG_LEVEL", "INFO").upper(),
                         format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    from .appconfig import Live
     try:
-        config = load_config()
-        if not config.backup.enabled:
-            log.error("backup is disabled (backup.enabled: false in config.yaml)")
-            raise SystemExit(2)
-        config.backup.password()  # fail early
-        seven_zip()
-    except (ConfigError, RuntimeError) as exc:
+        file_config = load_config()
+    except ConfigError as exc:
         log.error("%s", exc)
         raise SystemExit(2)
     engine = make_engine()
     init_db(engine)
-    runner = BackupRunner(config, make_session_factory(engine), RawStore(config.raw_dir))
+    factory = make_session_factory(engine)
+    live = Live(file_config, factory)
+    config = live.get()
     if args.now:
-        runner.run()
+        try:
+            if not config.backup.enabled:
+                raise ConfigError("backup is disabled")
+            config.backup.password()
+            seven_zip()
+        except (ConfigError, RuntimeError) as exc:
+            log.error("%s", exc)
+            raise SystemExit(2)
+        BackupRunner(config, factory, RawStore(config.raw_dir)).run()
         return
+    from .worker import Supervisor
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     signal.signal(signal.SIGINT, lambda *_: stop.set())
-    serve(runner, config.backup.run_at, stop, run_now=config.backup.run_on_start)
+    if not config.backup.enabled:
+        log.info("backup is disabled – waiting until it is enabled in the app or config.yaml")
+    threads = Supervisor(live, factory, RawStore(config.raw_dir), stop, services=False, backup=True).start()
+    stop.wait()
+    for t in threads:
+        t.join(timeout=60)
 
 
 def serve(runner: BackupRunner, run_at: str, stop: threading.Event, run_now: bool = False,

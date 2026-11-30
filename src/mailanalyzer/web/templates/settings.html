@@ -42,6 +42,21 @@
       {% endfor %}
       <input type="hidden" name="visible_tabs" value="message">
     </fieldset>
+    <input type="hidden" name="sections" value="1">
+    <fieldset id="features">
+      <legend>{{ _("Funktionen") }}</legend>
+      <label class="check"><input type="checkbox" name="upload_enabled" {% if upload_enabled %}checked{% endif %}> {{ _("Mails hochladen und analysieren") }}</label>
+      <label class="check"><input type="checkbox" name="compose_enabled" {% if compose_enabled %}checked{% endif %}> {{ _("Mails schreiben und senden (für Postfächer, bei denen Senden eingeschaltet ist)") }}</label>
+      <label class="indent">{{ _("Rückgängig-Frist beim Senden (Sekunden)") }} <input type="number" name="undo_seconds" min="0" max="600" value="{{ undo_seconds }}"></label>
+    </fieldset>
+    <fieldset id="backup">
+      <legend>{{ _("Backup") }}</legend>
+      <label class="check"><input type="checkbox" name="backup_enabled" {% if backup.enabled %}checked{% endif %}> {{ _("Verschlüsseltes Backup aller Postfächer (7z, auch ohne diese App lesbar)") }}</label>
+      <label class="indent">{{ _("Täglich um") }} <input type="time" name="backup_run_at" value="{{ backup.run_at }}"></label>
+      <label class="indent">{{ _("Zielordner (im Container)") }} <input name="backup_target_dir" value="{{ backup.target_dir }}"></label>
+      <label class="indent">{{ _("Neues Backup-Passwort") }} <input type="password" name="backup_password" minlength="16" autocomplete="new-password" placeholder="{{ _("gespeichert – leer lassen") if backup_password_set else _("mindestens 16 Zeichen") }}"></label>
+      <p class="muted">{{ _("Das Passwort im Passwortmanager aufbewahren – ohne es lässt sich das Backup nicht öffnen. Der Zielordner muss ein eingebundener Ordner sein, sonst geht das Backup mit dem Container verloren. Fortschritt und Wiederherstellungstest: Seite Status.") }}</p>
+    </fieldset>
     {% if compose_enabled %}
     <fieldset>
       <legend>{{ _("Senden") }}</legend>
@@ -68,20 +83,26 @@
   </form>
   {% endif %}
 
-  <h2>{{ _("Konten") }}</h2>
-  <p class="muted">{{ _("Schreibzugriff, Sonderordner und „beim Öffnen als gelesen markieren“ werden pro Konto in") }} <code>{{ _("config/config.yaml") }}</code> {{ _("festgelegt.") }}</p>
+  <h2 id="accounts">{{ _("Postfächer") }}</h2>
+  <p><a class="btn-link" href="/settings/accounts/new">＋ {{ _("Postfach hinzufügen") }}</a></p>
+  {% if account_rows %}
   <table class="grid">
-    <tr><th>{{ _("Konto") }}</th><th>{{ _("Modus") }}</th><th>{{ _("Beim Öffnen gelesen") }}</th><th>{{ _("Sonderordner (überschrieben)") }}</th><th>{{ _("Senden") }}</th></tr>
-    {% for a in accounts %}
-    <tr><td>{{ a.display_name }} <span class="muted">({{ a.id }})</span></td>
-      <td>{{ _("lesen + schreiben") if a.mode == "read_write" else _("nur lesen") }}</td>
-      <td>{{ _("ja") if a.mark_read_on_open else _("nein") }}</td>
-      <td class="mono">{% for k, v in a.special_folders.items() %}{{ k }}={{ v }} {% else %}{{ _("automatisch") }}{% endfor %}</td>
-      <td>{% if a.can_send and compose_enabled %}{{ a.send.smtp.host }}:{{ a.send.smtp.port }}
+    <tr><th>{{ _("Postfach") }}</th><th>{{ _("Zugriff") }}</th><th>{{ _("Senden") }}</th><th>{{ _("Verwaltet in") }}</th><th></th></tr>
+    {% for row in account_rows %}{% set a = row.acc %}
+    <tr><td>{{ a.display_name }} <span class="muted">({{ a.username }}){% if not a.enabled %} · {{ _("inaktiv") }}{% endif %}</span></td>
+      <td>{{ _("lesen + aufräumen") if a.mode == "read_write" else _("nur lesen") }}{% if a.mark_read_on_open %} · {{ _("gelesen beim Öffnen") }}{% endif %}</td>
+      <td>{% if a.can_send and compose_enabled %}{{ a.send.smtp.host }}
         {% for i in a.identities %}<form method="post" action="/compose/testmail" class="inline-form"><input type="hidden" name="identity" value="{{ a.id }}|{{ i.address }}"><button type="submit" class="link" title="{{ _("Testmail an diese Adresse senden und danach Authentifizierung prüfen") }}">{{ _("Testmail an") }} {{ i.address }}</button></form>{% endfor %}
-        {% elif a.send.enabled %}{{ _("aus (compose.enabled)") }}{% else %}{{ _("aus") }}{% endif %}</td></tr>
+        {% elif a.send.enabled %}{{ _("aus (Funktion Senden)") }}{% else %}{{ _("aus") }}{% endif %}</td>
+      <td>{% if row.source == "app" %}{{ _("App") }}{% else %}<code>config.yaml</code>{% if row.app_copy %}<br><span class="muted">{{ _("Kopie in der App – gilt, sobald das Konto aus config.yaml entfernt ist") }}</span>{% endif %}{% endif %}</td>
+      <td>{% if row.source == "app" %}<a href="/settings/accounts/{{ a.id }}">{{ _("Bearbeiten") }}</a>
+        {% elif row.app_copy %}<a href="/settings/accounts/{{ a.id }}">{{ _("Kopie bearbeiten") }}</a>
+        {% else %}<form method="post" action="/settings/accounts/{{ a.id }}/import" class="inline-form ask-confirm" data-confirm="{{ _("Konto samt Passwort in die App übernehmen? Danach kann es aus config.yaml und .env entfernt werden.") }}"><button type="submit" class="link">{{ _("In die App übernehmen") }}</button></form>{% endif %}</td></tr>
     {% endfor %}
   </table>
+  {% else %}
+  <p class="muted">{{ _("Noch kein Postfach eingerichtet – die App läuft nur zum Hochladen und Analysieren.") }}</p>
+  {% endif %}
 
   <p class="muted">{{ _("Tastaturkürzel und Bedienung:") }} <a href="/help">{{ _("Hilfe") }}</a></p>
 </main>

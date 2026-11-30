@@ -1,0 +1,288 @@
+"""Mailboxes set up in the app (Settings → Accounts), with connection test."""
+
+from __future__ import annotations
+
+import logging
+import smtplib
+from urllib.parse import urlencode
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from pydantic import ValidationError
+from sqlalchemy import select
+from starlette.concurrency import run_in_threadpool
+
+from .. import appconfig
+from ..config import PROVIDER_PRESETS, SMTP_PRESETS, AccountConfig, AppConfig, ConfigError
+from ..db import session_scope
+from ..models import AccountRecord
+from . import authweb
+
+log = logging.getLogger("mailanalyzer.accounts")
+router = APIRouter()
+
+PROVIDERS = [  # (preset, label, hint shown in the form)
+    ("gmx", "GMX", "Im GMX-Webmail unter Einstellungen → POP3/IMAP Abruf den Zugriff erlauben."),
+    ("webde", "WEB.DE", "Im WEB.DE-Webmail unter Einstellungen → POP3/IMAP Abruf den Zugriff erlauben."),
+    ("mailcom", "mail.com", "Die vollständige Adresse als Benutzername; IMAP ggf. in den Einstellungen freischalten."),
+    ("ionos", "IONOS", "Das Passwort des Postfachs."),
+    ("gmail", "Gmail", "App-Passwort nötig (Google-Konto → Sicherheit → Bestätigung in zwei Schritten → App-Passwörter)."),
+    ("icloud", "iCloud", "App-spezifisches Passwort von account.apple.com nötig."),
+    ("", "Anderer Anbieter", "Server, Port und Verschlüsselung beim Anbieter nachsehen."),
+]
+SEND_PRESETS = [k for k, v in SMTP_PRESETS.items() if v["supported"]]
+
+
+def _webapp():
+    from . import app as webapp
+    return webapp
+
+
+def _live(request: Request):
+    return request.app.state.live
+
+
+def _gate(request: Request, next_url: str = "/settings#accounts"):
+    return authweb.require_fresh(request, "settings", next_url)
+
+
+def _record(request: Request, account_id: str) -> AccountRecord | None:
+    with request.app.state.factory() as s:
+        rec = s.get(AccountRecord, account_id)
+        if rec is not None:
+            s.expunge(rec)
+        return rec
+
+
+def _lines(text: str) -> list[str]:
+    return [x.strip() for x in (text or "").replace(",", "\n").splitlines() if x.strip()]
+
+
+def form_to_data(form, existing: dict | None, account_id: str) -> dict:
+    """Account settings from the form, on top of what is stored (keeps
+    fields the form does not show, e.g. special folders)."""
+    data = dict(existing or {})
+    preset = str(form.get("preset") or "")
+    if preset not in PROVIDER_PRESETS:
+        preset = ""
+    if preset != (data.get("preset") or ""):
+        data.pop("trust_boundary", None)      # comes from the new preset
+    data["id"] = account_id
+    data["preset"] = preset or None
+    data["name"] = str(form.get("name") or "").strip() or None
+    data["username"] = str(form.get("username") or "").strip()
+    if preset:
+        data.pop("host", None)
+        data.pop("port", None)
+        data["tls"] = "implicit"
+    else:
+        data["host"] = str(form.get("host") or "").strip() or None
+        data["port"] = int(form.get("port") or 993)
+        data["tls"] = str(form.get("tls") or "implicit")
+    data["mode"] = "read_write" if form.get("mode") == "read_write" else "read_only"
+    data["mark_read_on_open"] = form.get("mark_read_on_open") == "on"
+    data["enabled"] = form.get("enabled") == "on"
+    data["include_in_backup"] = form.get("include_in_backup") == "on"
+    folders = dict(data.get("folders") or {})
+    folders["exclude"] = _lines(str(form.get("exclude") or ""))
+    data["folders"] = folders
+    send = dict(data.get("send") or {})
+    send["enabled"] = form.get("send") == "on" and preset in SEND_PRESETS
+    if not send["enabled"]:
+        send.pop("smtp", None)
+    elif (existing or {}).get("preset") != preset:
+        send.pop("smtp", None)
+    data["send"] = send
+    address = data["username"] if "@" in data["username"] else None
+    identities = list(data.get("identities") or [])
+    if address:
+        first = {"address": address, "name": str(form.get("sender_name") or "").strip(),
+                 "signature": str(form.get("signature") or "").replace("\r\n", "\n")}
+        rest = [i for i in identities[1:] if i.get("address", "").lower() != address.lower()]
+        data["identities"] = [first] + rest
+    return data
+
+
+def _error_text(exc: Exception) -> str:
+    if isinstance(exc, ValidationError):
+        return "; ".join(e.get("msg", "").removeprefix("Value error, ") for e in exc.errors())
+    return str(exc)
+
+
+@router.get("/settings/accounts/new", response_class=HTMLResponse)
+def account_new(request: Request):
+    gate = _gate(request, "/settings/accounts/new")
+    if gate is not None:
+        return gate
+    return _form(request, None, {}, "")
+
+
+@router.get("/settings/accounts/{account_id}", response_class=HTMLResponse)
+def account_edit(request: Request, account_id: str, error: str = ""):
+    gate = _gate(request, f"/settings/accounts/{account_id}")
+    if gate is not None:
+        return gate
+    rec = _record(request, account_id)
+    if rec is None:
+        raise HTTPException(404, "Konto nicht in der App angelegt")
+    return _form(request, account_id, rec.data, error, has_password=bool(rec.imap_secret))
+
+
+def _form(request: Request, account_id: str | None, data: dict, error: str, has_password: bool = False,
+          status_code: int = 200):
+    webapp = _webapp()
+    config: AppConfig = request.app.state.config
+    with request.app.state.factory() as s:
+        ui = webapp.effective_ui(s, config)
+    ident = (data.get("identities") or [{}])[0]
+    shadowed = account_id is not None and any(a.id == account_id and a.source == "file"
+                                              for a in request.app.state.live.file_cfg.accounts)
+    return webapp.templates.TemplateResponse(request, "account.html", {
+        "ui": ui, "account_id": account_id, "data": data, "error": error,
+        "has_password": has_password, "providers": PROVIDERS, "send_presets": SEND_PRESETS,
+        "presets": PROVIDER_PRESETS, "ident": ident, "compose_enabled": config.compose.enabled,
+        "exclude": "\n".join((data.get("folders") or {}).get("exclude") or []),
+        "shadowed": shadowed,
+        "selected": (data.get("preset") or "") if (account_id or data.get("username")) else "gmx",
+    }, status_code=status_code)
+
+
+@router.post("/settings/accounts/save")
+async def account_save(request: Request):
+    gate = _gate(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+    account_id = str(form.get("account_id") or "")
+    live = _live(request)
+    password = str(form.get("password") or "")
+    smtp_password = form.get("smtp_password")
+    existing = _record(request, account_id) if account_id else None
+    if account_id and existing is None:
+        raise HTTPException(404, "Konto nicht gefunden")
+    try:
+        with session_scope(request.app.state.factory) as s:
+            if not account_id:
+                account_id = appconfig.new_account_id(s, request.app.state.config,
+                                                      str(form.get("username") or ""))
+            data = form_to_data(form, existing.data if existing else None, account_id)
+            appconfig.save_account(s, appconfig.key_for(live.file_cfg), data, password or None,
+                                   None if smtp_password is None else str(smtp_password) or None)
+    except (ValueError, ValidationError, ConfigError) as exc:
+        data = form_to_data(form, existing.data if existing else None, account_id or "neu")
+        return _form(request, account_id if existing else None, data, _error_text(exc),
+                     has_password=bool(existing and existing.imap_secret), status_code=422)
+    _webapp().reload_config(request, force=True)
+    return RedirectResponse("/settings?" + urlencode({"saved": 1}) + "#accounts", status_code=303)
+
+
+@router.post("/settings/accounts/{account_id}/delete")
+async def account_delete(request: Request, account_id: str):
+    gate = _gate(request)
+    if gate is not None:
+        return gate
+    with session_scope(request.app.state.factory) as s:
+        if not appconfig.delete_account(s, account_id):
+            raise HTTPException(404, "Konto nicht gefunden")
+    _webapp().reload_config(request, force=True)
+    return RedirectResponse("/settings?saved=1#accounts", status_code=303)
+
+
+@router.post("/settings/accounts/{account_id}/import")
+async def account_import(request: Request, account_id: str):
+    """Copy an account from config.yaml (with its password) into the app."""
+    gate = _gate(request)
+    if gate is not None:
+        return gate
+    live = _live(request)
+    acc = next((a for a in live.file_cfg.accounts if a.id == account_id), None)
+    if acc is None:
+        raise HTTPException(404, "Konto nicht in config.yaml")
+    try:
+        with session_scope(request.app.state.factory) as s:
+            appconfig.import_file_account(s, appconfig.key_for(live.file_cfg), acc)
+    except (ValueError, ConfigError) as exc:
+        return RedirectResponse("/settings?" + urlencode({"error": str(exc)}) + "#accounts", status_code=303)
+    _webapp().reload_config(request, force=True)
+    return RedirectResponse("/settings?" + urlencode({"saved": 1}) + "#accounts", status_code=303)
+
+
+# ------------------------------------------------------------ connection test
+def test_imap(cfg: AccountConfig) -> str:
+    from ..worker import connect
+    client = connect(cfg)
+    try:
+        folders = client.list_folders()
+        info = client.select_folder("INBOX", readonly=True)
+        return f"Anmeldung ok · {len(folders)} Ordner · {info.get(b'EXISTS', 0)} Mails im Posteingang"
+    finally:
+        try:
+            client.logout()
+        except Exception:
+            pass
+
+
+def test_smtp(cfg: AccountConfig) -> str:
+    from ..smtp import connect
+    conn = connect(cfg)
+    try:
+        return f"Anmeldung ok · {cfg.send.smtp.host}:{cfg.send.smtp.port}"
+    finally:
+        try:
+            conn.quit()
+        except smtplib.SMTPException:
+            pass
+
+
+def _short(exc: Exception) -> str:
+    text = str(exc) or type(exc).__name__
+    if isinstance(exc, bytes):
+        text = exc.decode("utf-8", "replace")
+    return text[:300]
+
+
+@router.post("/settings/accounts/test")
+async def account_test(request: Request):
+    """Log in to IMAP (and SMTP) with the values in the form – nothing is saved."""
+    gate = _gate(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+    account_id = str(form.get("account_id") or "")
+    existing = _record(request, account_id) if account_id else None
+    data = form_to_data(form, existing.data if existing else None, account_id or "test")
+    password = str(form.get("password") or "")
+    if not password and existing is not None:
+        stored = appconfig.account_from_record(existing, appconfig.key_for(_live(request).file_cfg))
+        password = stored._imap_password or ""
+    if not password:
+        return JSONResponse({"ok": False, "imap": "Bitte das Passwort eingeben."})
+    try:
+        cfg = AccountConfig.model_validate({**data, "source": "app"}).set_secrets(password)
+    except ValidationError as exc:
+        return JSONResponse({"ok": False, "imap": _error_text(exc)})
+    cfg.timeout = 20
+    result: dict = {"ok": True}
+    try:
+        result["imap"] = await run_in_threadpool(test_imap, cfg)
+    except Exception as exc:
+        result["ok"], result["imap"] = False, "Fehler: " + _short(exc)
+    if cfg.send.enabled and cfg.send.smtp:
+        cfg.send.smtp.timeout = 20
+        try:
+            result["smtp"] = await run_in_threadpool(test_smtp, cfg)
+        except Exception as exc:
+            result["ok"], result["smtp"] = False, "Fehler: " + _short(exc)
+    return JSONResponse(result)
+
+
+def list_accounts(request: Request) -> list[dict]:
+    """Rows for the settings page: effective accounts plus shadowed app copies."""
+    live = request.app.state.live
+    config: AppConfig = request.app.state.config
+    with request.app.state.factory() as s:
+        app_ids = set(s.scalars(select(AccountRecord.id)))
+    rows = []
+    for a in config.accounts:
+        rows.append({"acc": a, "source": a.source, "app_copy": a.source == "file" and a.id in app_ids})
+    return rows

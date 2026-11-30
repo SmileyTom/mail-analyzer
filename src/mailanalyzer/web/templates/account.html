@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Postfach") }} {{ _("– mail-analyzer") }}{% endblock %}
+{% block content %}
+<main class="page settings account-form">
+  <p><a href="/settings#accounts">‹ {{ _("Einstellungen") }}</a></p>
+  <h1>{{ _("Postfach bearbeiten") if account_id else _("Postfach hinzufügen") }}</h1>
+  {% if error %}<div class="warn" role="alert">{{ _("Nicht gespeichert:") }} {{ error }}</div>{% endif %}
+  {% if shadowed %}<div class="notice">{{ _("Dieses Konto steht auch in config.yaml – solange es dort steht, gilt die Datei. Diese Kopie wird wirksam, sobald es aus config.yaml entfernt ist.") }}</div>{% endif %}
+
+  <form method="post" action="/settings/accounts/save" class="acc-form" autocomplete="off">
+    <input type="hidden" name="account_id" value="{{ account_id or '' }}">
+    <fieldset>
+      <legend>{{ _("Anbieter") }}</legend>
+      <div class="provider-tiles">
+        {% for key, label, hint in providers %}
+        <label class="tile"><input type="radio" name="preset" value="{{ key }}" data-hint="{{ _(hint) }}" {% if selected == key %}checked{% endif %}> {{ _(label) }}</label>
+        {% endfor %}
+      </div>
+      <p class="muted provider-hint"></p>
+      <div class="server-fields">
+        <label>{{ _("IMAP-Server") }} <input name="host" value="{{ data.host or '' }}" placeholder="imap.example.org"></label>
+        <label>{{ _("Port") }} <input type="number" name="port" min="1" max="65535" value="{{ data.port or 993 }}"></label>
+        <label>{{ _("Verschlüsselung") }} <select name="tls">
+          <option value="implicit" {% if (data.tls or 'implicit') == 'implicit' %}selected{% endif %}>{{ _("TLS (Port 993)") }}</option>
+          <option value="starttls" {% if data.tls == 'starttls' %}selected{% endif %}>{{ _("STARTTLS (Port 143)") }}</option>
+        </select></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>{{ _("Anmeldung") }}</legend>
+      <label>{{ _("E-Mail-Adresse / Benutzername") }} <input name="username" value="{{ data.username or '' }}" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>
+      <label>{{ _("Passwort") }} <input type="password" name="password" autocomplete="new-password" {% if not has_password %}required{% endif %} placeholder="{{ _("unverändert lassen") if has_password else '' }}"></label>
+      <label>{{ _("Anzeigename in der Seitenleiste") }} <input name="name" value="{{ data.name or '' }}" placeholder="{{ _("z. B. GMX privat") }}"></label>
+      <p class="muted">{{ _("Das Passwort wird verschlüsselt in der Datenbank gespeichert.") }}</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>{{ _("Zugriff") }}</legend>
+      <label class="check"><input type="radio" name="mode" value="read_only" {% if (data.mode or 'read_only') == 'read_only' %}checked{% endif %}> {{ _("Nur lesen – die App verändert nichts im Postfach") }}</label>
+      <label class="check"><input type="radio" name="mode" value="read_write" {% if data.mode == 'read_write' %}checked{% endif %}> {{ _("Lesen und aufräumen – Archivieren, Spam, Papierkorb, Verschieben, Markieren") }}</label>
+      <label class="check"><input type="checkbox" name="mark_read_on_open" {% if data.mark_read_on_open %}checked{% endif %}> {{ _("Beim Öffnen als gelesen markieren") }}</label>
+      <label class="check"><input type="checkbox" name="enabled" {% if data.get('enabled', True) %}checked{% endif %}> {{ _("Aktiv (synchronisieren)") }}</label>
+      <label class="check"><input type="checkbox" name="include_in_backup" {% if data.get('include_in_backup', True) %}checked{% endif %}> {{ _("Im Backup sichern") }}</label>
+      <label>{{ _("Ordner auslassen (einer pro Zeile, * als Platzhalter)") }} <textarea name="exclude" rows="2" placeholder="Trash&#10;Spam*">{{ exclude }}</textarea></label>
+    </fieldset>
+
+    <fieldset class="send-fields">
+      <legend>{{ _("Senden") }}</legend>
+      <label class="check"><input type="checkbox" name="send" {% if data.send and data.send.enabled %}checked{% endif %}> {{ _("Mails aus diesem Postfach senden") }}</label>
+      <p class="muted">{{ _("Bisher nur für GMX und WEB.DE. Braucht „Lesen und aufräumen“, weil die App die gesendete Mail in „Gesendet“ ablegt.") }}{% if not compose_enabled %} {{ _("Senden ist in den Einstellungen unter „Funktionen“ noch ausgeschaltet.") }}{% endif %}</p>
+      <label>{{ _("Absendername") }} <input name="sender_name" value="{{ ident.name or '' }}"></label>
+      <label>{{ _("Signatur") }} <textarea name="signature" rows="3">{{ ident.signature or '' }}</textarea></label>
+    </fieldset>
+
+    <div class="form-actions">
+      <button type="submit" class="primary">{{ _("Speichern") }}</button>
+      <button type="button" class="acc-test">{{ _("Verbindung testen") }}</button>
+      <span class="acc-test-result muted" aria-live="polite"></span>
+    </div>
+  </form>
+  {% if account_id %}
+  <form method="post" action="/settings/accounts/{{ account_id }}/delete" class="ask-confirm inline-form"
+        data-confirm="{{ _("Postfach aus der App entfernen? Bereits synchronisierte Mails bleiben im Archiv.") }}">
+    <button type="submit" class="danger">{{ _("Postfach entfernen") }}</button>
+  </form>
+  {% endif %}
+</main>
+{% endblock %}

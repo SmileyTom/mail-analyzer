@@ -112,8 +112,8 @@ start, everything is kept in Docker volumes.
 * Remove including all data: `docker compose down -v`
 
 Without configuration the app runs in **upload mode** (analysis only, no
-mailboxes). Connecting mailboxes currently still needs a `config.yaml` (see the
-advanced setup below); a setup wizard in the app is planned.
+mailboxes). Mailboxes, sending and the backup are set up in the app under
+**Settings** (a guided setup wizard is planned).
 
 The app is only reachable from this computer. Before opening it to other
 devices, set up the login under **Settings → Security**.
@@ -211,12 +211,25 @@ attachment limits can also be changed in the app under Settings.
 
 ## Configuration
 
-* `config/config.yaml` – accounts, folder include/exclude patterns, sync
-  interval, deletion grace period, UI defaults (layout, theme). See the example.
-* `.env` – secrets only (IMAP passwords referenced via `password_env`, DB
-  password, UI login). Docker secrets work via `password_file`.
+Two ways, which can be combined:
 
-Both files are git-ignored.
+* **In the app** (Settings): mailboxes with a connection test, features
+  (upload, sending), backup. Changes apply without restart. Passwords are stored
+  encrypted (AES-256-GCM) in the database with a key in `data/secret.key`
+  (created on first start) or from `MA_SECRET_KEY` (32 bytes, base64 – e.g. a
+  Docker secret). This protects passwords in database dumps, not against
+  someone who can read the whole data directory. **Back up `secret.key`
+  together with the database** – without it the stored passwords have to be
+  entered again.
+* **By file** (for automated installs): `config/config.yaml` – accounts, folder
+  patterns, sync interval, UI defaults (see the example) – and `.env` with the
+  secrets (IMAP passwords via `password_env`, DB password, UI login; Docker
+  secrets via `password_file`). Both files are git-ignored. Accounts from the
+  file always win and are marked "config.yaml" in the settings; values for
+  features and backup saved in the app override the file. "Move into the app"
+  copies a file account including its password into the app – after removing
+  it from `config.yaml` and `.env` the app copy takes over.
+  `MA_CONFIG_REQUIRED=1` makes a missing `config.yaml` an error.
 
 If a provider rejects the login, the account is paused (no endless retries
 that could lock the mailbox); the status page shows the error and a "retry"

@@ -24,27 +24,6 @@ def _logging() -> None:
                         format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
 
-def _backup_thread(config, factory, store, stop: threading.Event) -> threading.Thread | None:
-    """Backup scheduler as a thread – only if enabled and usable. A broken
-    backup setup must not take the rest of the app down."""
-    from . import backup
-    from .config import ConfigError
-    if not config.backup.enabled:
-        return None
-    try:
-        config.backup.password()
-        backup.seven_zip()
-    except (ConfigError, RuntimeError) as exc:
-        log.error("backup not started: %s", exc)
-        return None
-    runner = backup.BackupRunner(config, factory, store)
-    t = threading.Thread(target=backup.serve, name="backup", daemon=True,
-                         args=(runner, config.backup.run_at, stop),
-                         kwargs={"run_now": config.backup.run_on_start})
-    t.start()
-    return t
-
-
 def serve(role: str, host: str, port: int) -> None:
     from .config import ConfigError, load_config
     _logging()
@@ -53,7 +32,7 @@ def serve(role: str, host: str, port: int) -> None:
         return worker_main()
     if role == "backup":
         from .backup import main as backup_main
-        return backup_main()
+        return backup_main([])
 
     import uvicorn
     try:
@@ -64,18 +43,16 @@ def serve(role: str, host: str, port: int) -> None:
     threads: list[threading.Thread] = []
     stop = threading.Event()
     if role == "all":
+        from .appconfig import Live
         from .db import init_db, make_engine, make_session_factory
         from .storage import RawStore
         from .worker import start
         engine = make_engine()
         init_db(engine)
         factory = make_session_factory(engine)
-        store = RawStore(config.raw_dir)
-        threads = start(config, factory, store, stop)
-        t = _backup_thread(config, factory, store, stop)
-        if t:
-            threads.append(t)
-        log.info("background services started (%s threads)", len(threads))
+        live = Live(config, factory)
+        threads = start(live, factory, RawStore(config.raw_dir), stop, backup=True)
+        log.info("background services started")
     from .web.app import app
     app.state.config = config
     # Behind a reverse proxy the client address comes from X-Forwarded-For.

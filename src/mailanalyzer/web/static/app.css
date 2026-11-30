@@ -333,8 +333,12 @@ button.link { background: none; border: none; color: var(--accent); cursor: poin
 .settings legend { font-weight: 600; padding: 0 4px; }
 .settings label { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin: 6px 0; }
 .settings label.check { justify-content: flex-start; }
-.settings select, .settings input[type=number] { font: inherit; padding: 2px 6px; border-radius: 6px;
+.settings select, .settings input[type=number], .settings input[type=text], .settings input:not([type]),
+.settings input[type=password], .settings input[type=time] { font: inherit; padding: 2px 6px; border-radius: 6px;
   border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.account-form input:not([type=checkbox]):not([type=radio]) { min-width: 240px; padding: 4px 8px; }
+.settings button.primary, .account-form .form-actions button { font: inherit; }
+.account-form .acc-test { padding: 6px 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg2); color: var(--fg); cursor: pointer; }
 .form-actions { display: flex; gap: 14px; align-items: center; }
 .notice.ok { background: #1f8a3b22; color: #1f8a3b; }
 .selbar[hidden] { display: none; }
@@ -482,3 +486,13 @@ button.danger { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1p
    autofill heuristics, invisible for people */
 .autofill-user { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
   clip: rect(0 0 0 0); clip-path: inset(50%); border: 0; white-space: nowrap; opacity: 0; }
+
+/* Settings → mailbox form */
+.provider-tiles { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.settings .provider-tiles label.tile { display: inline-flex; gap: 6px; margin: 0; padding: 6px 10px; border: 1px solid var(--line);
+  border-radius: 8px; cursor: pointer; background: var(--bg); }
+.settings .provider-tiles label.tile:has(input:checked) { border-color: var(--accent); background: var(--accent-bg); }
+.account-form textarea { flex: 1; max-width: 340px; font: inherit; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+.acc-test-result.ok { color: #1e8e3e; }
+.acc-test-result.bad { color: #c0392b; }
+.form-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }

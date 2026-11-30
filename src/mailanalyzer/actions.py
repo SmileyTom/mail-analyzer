@@ -156,6 +156,14 @@ class ImapPool:
         with self._guard:
             return self._locks.setdefault(account_id, threading.Lock())
 
+    def forget_all(self) -> None:
+        """Drop cached connections (after a configuration change: new password,
+        server or removed account). Busy sessions are closed when they finish."""
+        with self._guard:
+            clients, self._clients = self._clients, {}
+        for client, _ in clients.values():
+            _logout(client)
+
     @contextmanager
     def session(self, cfg: AccountConfig) -> Iterator[object]:
         with self._lock(cfg.id):

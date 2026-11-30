@@ -12,6 +12,8 @@ import os
 import signal
 import ssl
 import threading
+import time
+from typing import Callable
 
 from imapclient import IMAPClient
 from imapclient.exceptions import LoginError
@@ -20,6 +22,7 @@ from .threads import backfill as threads_backfill
 from .config import AccountConfig, AppConfig, ConfigError, load_config
 from .db import init_db, make_engine, make_session_factory
 from .analysis import AnalysisRunner
+from .appconfig import Live
 from .storage import RawStore
 from .sync import AccountSyncer
 from .worker_control import take_retry_request
@@ -140,57 +143,155 @@ def _record_error(syncer: AccountSyncer, message: str) -> None:
 OUTBOX_POLL_SECONDS = 2
 
 
-def outbox_loop(config: AppConfig, factory, store: RawStore, stop: threading.Event) -> None:
+def outbox_loop(config_of: Callable[[], AppConfig], factory, store: RawStore, stop: threading.Event) -> None:
     """Send queued mails once their undo period is over (see outbox.py)."""
     from .actions import ImapPool
     from .outbox import Outbox
-    box = Outbox(config, factory, store, ImapPool(connect))
+    pool = ImapPool(connect)
+    box = Outbox(config_of(), factory, store, pool)
     n = box.recover()
     if n:
         log.warning("outbox: %s mail(s) were being sent when the worker stopped – marked 'uncertain'", n)
     last_cleanup = 0.0
-    import time as _time
     while not stop.wait(OUTBOX_POLL_SECONDS):
         try:
-            box.run_due()
-            if _time.monotonic() - last_cleanup > 3600:
+            current = config_of()
+            if current is not box.config:   # configuration changed
+                box.config = current
+                pool.forget_all()
+            if current.sending_accounts:
+                box.run_due()
+            if time.monotonic() - last_cleanup > 3600:
                 box.cleanup_drafts()
-                last_cleanup = _time.monotonic()
+                last_cleanup = time.monotonic()
         except Exception:
             log.exception("outbox loop failed")
 
 
-def start(config: AppConfig, factory, store: RawStore, stop: threading.Event) -> list[threading.Thread]:
-    """Start the background threads (sync per account, threads backfill,
-    analysis, outbox). Used by the worker process and by `mail-analyzer serve`."""
-    threads = []
+RELOAD_SECONDS = 5
 
-    def spawn(target, args, name):
-        t = threading.Thread(target=target, args=args, name=name, daemon=True)
+
+def _fingerprint(acc: AccountConfig) -> tuple:
+    try:
+        secret = acc.password()
+    except ConfigError:
+        secret = None
+    return (acc.model_dump_json(), secret, acc._smtp_password)
+
+
+class Supervisor:
+    """Runs the background services and adapts them when the configuration
+    changes in the app: account threads are started, stopped or restarted
+    (new password, server, …) without restarting the process."""
+
+    def __init__(self, live: Live, factory, store: RawStore, stop: threading.Event,
+                 services: bool = True, backup: bool = False):
+        self.live, self.factory, self.store, self.stop = live, factory, store, stop
+        self.services, self.backup = services, backup
+        self.accounts: dict[str, tuple[tuple, threading.Event, threading.Thread]] = {}
+        self.backup_job: tuple[tuple, threading.Event, threading.Thread] | None = None
+        self.runner: AnalysisRunner | None = None
+        self.threads: list[threading.Thread] = []
+
+    def _spawn(self, target, args, name, kwargs=None) -> threading.Thread:
+        t = threading.Thread(target=target, args=args, kwargs=kwargs or {}, name=name, daemon=True)
         t.start()
-        threads.append(t)
+        return t
 
-    for acc in config.accounts:
-        if not acc.enabled:
-            continue
-        spawn(account_loop, (acc, AccountSyncer(acc, factory, store), stop), f"acc-{acc.id}")
-    if not config.accounts:
-        log.info("no accounts configured – upload mode")
-    elif not threads:
-        log.warning("no enabled accounts configured")
-    spawn(threads_backfill, (factory, store, stop), "threads")
-    runner = AnalysisRunner(config, factory, store)
-    spawn(runner.run_forever, (stop,), "analysis")
-    if config.sending_accounts:
-        spawn(outbox_loop, (config, factory, store, stop), "outbox")
-    return threads
+    def start(self) -> list[threading.Thread]:
+        config = self.live.get()
+        if self.services:
+            self.threads.append(self._spawn(threads_backfill, (self.factory, self.store, self.stop), "threads"))
+            self.runner = AnalysisRunner(config, self.factory, self.store)
+            self.threads.append(self._spawn(self.runner.run_forever, (self.stop,), "analysis"))
+            self.threads.append(self._spawn(outbox_loop, (self.live.get, self.factory, self.store, self.stop),
+                                            "outbox"))
+        self.apply(config)
+        self.threads.append(self._spawn(self._watch, (), "config-watch"))
+        return self.threads
+
+    def _watch(self) -> None:
+        while not self.stop.wait(RELOAD_SECONDS):
+            try:
+                if self.live.refresh():
+                    self.apply(self.live.get())
+            except Exception:
+                log.exception("configuration reload failed")
+        self.shutdown()
+
+    def apply(self, config: AppConfig) -> None:
+        if self.runner is not None:
+            self.runner.config = config
+        if self.services:
+            self._apply_accounts(config)
+        if self.backup:
+            self._apply_backup(config)
+
+    def _apply_accounts(self, config: AppConfig) -> None:
+        wanted = {a.id: a for a in config.accounts if a.enabled}
+        for acc_id, (fp, ev, thread) in list(self.accounts.items()):
+            acc = wanted.get(acc_id)
+            if acc is None or _fingerprint(acc) != fp:
+                log.info("[%s] %s – stopping sync", acc_id, "removed/disabled" if acc is None else "changed")
+                ev.set()
+                thread.join(timeout=90)
+                del self.accounts[acc_id]
+        for acc_id, acc in wanted.items():
+            if acc_id in self.accounts:
+                continue
+            ev = threading.Event()
+            thread = self._spawn(account_loop, (acc, AccountSyncer(acc, self.factory, self.store), ev),
+                                 f"acc-{acc_id}")
+            self.accounts[acc_id] = (_fingerprint(acc), ev, thread)
+        if not config.accounts:
+            log.info("no accounts configured – upload mode")
+
+    def _apply_backup(self, config: AppConfig) -> None:
+        from . import backup
+        bcfg = config.backup
+        try:
+            usable = bcfg.enabled and bool(bcfg.password()) and bool(backup.seven_zip())
+        except (ConfigError, RuntimeError) as exc:
+            log.error("backup not started: %s", exc)
+            usable = False
+        fp = (bcfg.model_dump_json(), bcfg._stored_password) if usable else None
+        if self.backup_job and self.backup_job[0] != fp:
+            self.backup_job[1].set()
+            self.backup_job[2].join(timeout=60)
+            self.backup_job = None
+        if usable and self.backup_job is None:
+            ev = threading.Event()
+            runner = backup.BackupRunner(config, self.factory, self.store)
+            thread = self._spawn(backup.serve, (runner, bcfg.run_at, ev), "backup",
+                                 {"run_now": bcfg.run_on_start})
+            self.backup_job = (fp, ev, thread)
+            log.info("backup scheduler running (daily at %s)", bcfg.run_at)
+
+    def shutdown(self) -> None:
+        for _, ev, _ in self.accounts.values():
+            ev.set()
+        if self.backup_job:
+            self.backup_job[1].set()
+        for _, _, thread in list(self.accounts.values()):
+            thread.join(timeout=30)
+        if self.backup_job:
+            self.backup_job[2].join(timeout=30)
 
 
-def run(config: AppConfig) -> None:
+def start(live: Live, factory, store: RawStore, stop: threading.Event,
+          backup: bool = False) -> list[threading.Thread]:
+    """Start the background services (sync per account, threads backfill,
+    analysis, outbox; optionally the backup scheduler). Used by the worker
+    process and by `mail-analyzer serve`."""
+    return Supervisor(live, factory, store, stop, services=True, backup=backup).start()
+
+
+def run(file_config: AppConfig) -> None:
     engine = make_engine()
     init_db(engine)
     factory = make_session_factory(engine)
-    store = RawStore(config.raw_dir)
+    live = Live(file_config, factory)
+    store = RawStore(live.get().raw_dir)
     stop = threading.Event()
 
     def _stop(signum, _frame):
@@ -199,7 +300,7 @@ def run(config: AppConfig) -> None:
 
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
-    threads = start(config, factory, store, stop)
+    threads = start(live, factory, store, stop)
     stop.wait()
     for t in threads:
         t.join(timeout=30)

@@ -14,8 +14,8 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 RUN useradd --system --uid 10001 --home-dir /app mailanalyzer \
- && mkdir -p /app /data /config \
- && chown mailanalyzer /data
+ && mkdir -p /app /data /config /backup \
+ && chown mailanalyzer /data /backup
 
 WORKDIR /app
 COPY pyproject.toml README.md LICENSE ./

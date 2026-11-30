@@ -792,6 +792,40 @@
     if (text && looksLikeMail(text)) { ev.preventDefault(); uploadText(text); }
   });
 
+  // ------------------------------------------------- Settings → mailbox form
+  function accountForm() {
+    const form = $(".acc-form");
+    if (!form) return;
+    const sync = function () {
+      const sel = form.querySelector("input[name=preset]:checked");
+      const key = sel ? sel.value : "";
+      const hint = $(".provider-hint");
+      if (hint) hint.textContent = sel ? sel.dataset.hint || "" : "";
+      const server = $(".server-fields");
+      if (server) server.hidden = key !== "";
+      const send = $(".send-fields");
+      if (send) send.hidden = !(key === "gmx" || key === "webde");
+    };
+    form.addEventListener("change", sync);
+    sync();
+    const btn = $(".acc-test");
+    const out = $(".acc-test-result");
+    if (btn && out) btn.addEventListener("click", async function () {
+      btn.disabled = true;
+      out.textContent = T("Prüfe …");
+      try {
+        const res = await fetch("/settings/accounts/test", { method: "POST", body: new FormData(form), credentials: "same-origin" });
+        const data = await res.json();
+        if (data.reauth) { window.location.href = data.reauth; return; }
+        out.textContent = "IMAP: " + (data.imap || "?") + (data.smtp ? " · SMTP: " + data.smtp : "");
+        out.className = "acc-test-result " + (data.ok ? "ok" : "bad");
+      } catch (e) {
+        out.textContent = T("Fehler – erneut versuchen");
+      } finally { btn.disabled = false; }
+    });
+  }
+  accountForm();
+
   // Phone header: the links behind "⋯"
   document.addEventListener("click", function (ev) {
     const nav = $("#topnav");
