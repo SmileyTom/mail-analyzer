@@ -464,7 +464,7 @@ def serve(runner: BackupRunner, run_at: str, stop: threading.Event, run_now: boo
     factory = runner.factory
     take_request(factory)  # drop requests from before this start
     nxt = next_run(datetime.now().astimezone(), run_at)
-    last_beat = 0.0
+    last_beat = float("-inf")   # monotonic() counts from boot – may be < 60 on a fresh machine
     log.info("next backup at %s", nxt.isoformat(timespec="minutes"))
     while not stop.is_set():
         kind = "run" if run_now else take_request(factory)
@@ -479,7 +479,7 @@ def serve(runner: BackupRunner, run_at: str, stop: threading.Event, run_now: boo
             if datetime.now().astimezone() >= nxt:
                 nxt = next_run(datetime.now().astimezone(), run_at)
                 log.info("next backup at %s", nxt.isoformat(timespec="minutes"))
-            last_beat = 0.0
+            last_beat = float("-inf")
         if time.monotonic() - last_beat >= HEARTBEAT_SECONDS:
             update_setting(factory, STATUS_KEY, heartbeat_at=utcnow().isoformat(),
                            next_run_at=nxt.isoformat())
