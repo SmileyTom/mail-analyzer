@@ -129,6 +129,8 @@
     const n = selectedItems().length;
     bar.hidden = n === 0;
     $(".selcount", bar).textContent = n + " ausgewählt";
+    const cmp = $(".compare-btn", bar);
+    if (cmp) cmp.hidden = n !== 2;
   }
 
   function itemsFromLis(lis) {
@@ -279,6 +281,11 @@
     if (paneAct) { act(paneAct.dataset.act, "pane"); return; }
     const bulk = t.closest(".selbar [data-bulk]");
     if (bulk) {
+      if (bulk.dataset.bulk === "compare") {
+        const ids = selectedItems().map(function (li) { return li.dataset.id; });
+        if (ids.length === 2) window.location.href = "/compare?a=" + ids[0] + "&b=" + ids[1];
+        return;
+      }
       if (bulk.dataset.bulk === "clear") {
         $$(".messages .sel").forEach(function (cb) { cb.checked = false; });
         updateSelbar();
@@ -416,8 +423,91 @@
     uploadFiles(ev.dataTransfer.files);
   });
 
+  document.addEventListener("change", function (ev) {
+    if (!ev.target.matches(".only-diff")) return;
+    const table = $(".cmp-headers");
+    if (table) table.classList.toggle("only-diff-on", ev.target.checked);
+  });
+
+  // ------------------------------------------------- sidebar: fold accounts
+  // State lives in a cookie so the server renders folded groups directly.
+  function saveFolded() {
+    const ids = $$(".acc-group.folded").map(function (g) { return g.dataset.account; });
+    document.cookie = "ma_fold=" + encodeURIComponent(ids.join(",")) +
+      "; path=/; max-age=31536000; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
+  }
+  document.addEventListener("click", function (ev) {
+    const btn = ev.target.closest(".sidebar button.fold");
+    if (!btn) return;
+    const group = btn.closest(".acc-group");
+    if (ev.altKey) {  // Alt-click: fold/unfold all accounts
+      const fold = !group.classList.contains("folded");
+      $$(".acc-group").forEach(function (g) {
+        g.classList.toggle("folded", fold);
+        $("button.fold", g).setAttribute("aria-expanded", String(!fold));
+      });
+    } else {
+      const folded = group.classList.toggle("folded");
+      btn.setAttribute("aria-expanded", String(!folded));
+    }
+    saveFolded();
+  });
+
+  // ------------------------------------------------ resizable columns
+  const COL_LIMITS = { sidebar: [150, 520], list: [240, 1000] };
+  const PANE_MIN = 320;  // keep room for the message pane
+  function savedCols() {
+    try { return JSON.parse(localStorage.getItem("ma.cols") || "{}"); } catch (e) { return {}; }
+  }
+  function setCol(which, px) {
+    const cols = savedCols();
+    if (px == null) {
+      cols[which] = undefined;
+      document.documentElement.style.removeProperty("--" + which + "-w");
+    } else {
+      cols[which] = Math.round(px);
+      document.documentElement.style.setProperty("--" + which + "-w", cols[which] + "px");
+    }
+    try { localStorage.setItem("ma.cols", JSON.stringify(cols)); } catch (e) { /* ignore */ }
+  }
+  document.addEventListener("pointerdown", function (ev) {
+    const handle = ev.target.closest(".resizer");
+    if (!handle || ev.button !== 0) return;
+    ev.preventDefault();
+    const which = handle.dataset.resize;
+    const col = which === "sidebar" ? $(".sidebar") : $(".list");
+    const left = col.getBoundingClientRect().left;
+    const lim = COL_LIMITS[which];
+    handle.setPointerCapture(ev.pointerId);
+    handle.classList.add("dragging");
+    document.body.classList.add("resizing");
+    let last = null;
+    function move(e) {
+      const maxByPane = window.innerWidth - left - PANE_MIN;
+      last = Math.max(lim[0], Math.min(lim[1], maxByPane, e.clientX - left));
+      document.documentElement.style.setProperty("--" + which + "-w", last + "px");
+    }
+    function up() {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+      handle.removeEventListener("pointercancel", up);
+      handle.classList.remove("dragging");
+      document.body.classList.remove("resizing");
+      if (last != null) setCol(which, last);
+    }
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+    handle.addEventListener("pointercancel", up);
+  });
+  document.addEventListener("dblclick", function (ev) {
+    const handle = ev.target.closest(".resizer");
+    if (handle) setCol(handle.dataset.resize, null);
+  });
+
   document.addEventListener("DOMContentLoaded", function () {
     applyTagColors(document);
+    // stats: widths of the inline stacked bars (no inline styles under our CSP)
+    $$(".stackbar [data-w]").forEach(function (el) { el.style.width = el.dataset.w + "%"; });
     if ($(".pane-inner")) afterPaneLoad();
   });
 })();

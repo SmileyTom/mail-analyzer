@@ -23,7 +23,24 @@ their mail without disturbing their normal clients (Apple Mail, phone, …).
   (connecting IP derived from a configurable *trust boundary*, FCrDNS), DMARC
   (alignment, effective policy). Every DNS answer used is logged with a timestamp.
 * **Route view** – Received chain as a timeline with delays, TLS and the hop
-  identified as the sending server.
+  identified as the sending server; anomalies such as timestamps running
+  backwards, long delays, a `Date` header after delivery, a HELO impersonating the
+  provider or a missing reverse DNS at the entry hop.
+* **Indicators** – phishing/malware hints derived from the message only (no
+  link is ever opened): link text showing another domain than the target, IP and
+  punycode links, `user@host` tricks, URL shorteners, HTML forms with password
+  fields; executable or disguised attachments (double extensions, RTL override,
+  `MZ` header behind a harmless name, content-type mismatch), password-protected
+  ZIPs; display names containing another address, Reply-To to a freemailer.
+  Overall level `ok` / `warn` / `high`, shown in the list and searchable with
+  `risk:high`.
+* **BIMI** – record lookup (selector aware), VMC presence and the DMARC
+  prerequisites; the logo is not fetched.
+* **Compare** – select two messages and compare headers (only differences by
+  default), header order, DKIM signatures, route and MIME structure side by side.
+* **Statistics** – per sender (org) domain: DMARC/DKIM/SPF pass rates, DMARC
+  results per month, third-party DKIM signers without alignment, indicator hits;
+  filter by period and account.
 * **`.eml` upload** – drag & drop foreign messages for analysis (kept apart, never
   backed up).
 * **Search** – full text (Postgres FTS) plus filters such as `dmarc:fail`,
@@ -40,10 +57,13 @@ their mail without disturbing their normal clients (Apple Mail, phone, …).
   another client is never confused with a different one. Nothing is ever
   permanently deleted.
 * **Local organisation** – tags, saved searches, UI settings (layout, theme,
-  density, visible tabs) editable in the app.
+  density, visible tabs) editable in the app; account groups in the sidebar can
+  be collapsed (Alt-click: all), sidebar and message list are resizable by
+  dragging the column border (double-click resets).
 
-> Status: phases 1–3 of the [plan](PLAN.md). Phase 4 (more analysis modules,
-> OAuth2, passkey login, release) follows.
+> Status: phases 1–3 of the [plan](PLAN.md) and the first part of phase 4
+> (indicators, BIMI, compare, statistics). OAuth2, passkey login and a release
+> follow.
 
 ## Quick start (Docker)
 
@@ -84,6 +104,11 @@ app processes untrusted, potentially malicious mail.
 
 Both files are git-ignored.
 
+If a provider rejects the login, the account is paused (no endless retries
+that could lock the mailbox); the status page shows the error and a "retry"
+button. Accounts removed from `config.yaml` disappear from the sidebar, their
+archived messages stay searchable.
+
 Applying changes: after editing `config.yaml` run
 `docker compose restart worker web`. After editing `.env` the containers must be
 recreated, because `restart` keeps the old environment:
@@ -118,7 +143,8 @@ backup cannot be opened – not even the file names are visible.
 Free text searches subject, sender, recipients and body. Filters:
 `from:` `to:` `subject:` `dkim:` `spf:` `dmarc:` `arc:` (pass, fail, none, softfail,
 temperror, permerror …), `d:<dkim domain>`, `has:attachment`, `is:deleted`,
-`is:upload`, `is:unread`, `is:flagged`, `tag:<name>`, `account:<id>`, `after:YYYY-MM-DD`, `before:YYYY-MM-DD`. Prefix a
+`is:upload`, `is:unread`, `is:flagged`, `risk:high|warn|ok` (`is:suspicious` =
+`risk:high`), `tag:<name>`, `account:<id>`, `after:YYYY-MM-DD`, `before:YYYY-MM-DD`. Prefix a
 filter with `-` to negate it; quote values containing spaces.
 
 ## How deletions and moves are detected

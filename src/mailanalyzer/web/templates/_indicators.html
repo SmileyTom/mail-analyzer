@@ -1,0 +1,37 @@
+{# Indicators tab: sender, links, attachments – derived from the mail only #}
+{% set I = p.results.indicators if p.results and p.results.indicators else None %}
+{% set LV = {"high": "kritisch", "warn": "Hinweis", "info": "Info", "ok": "unauffällig"} %}
+{% set AREA = {"sender": "Absender", "link": "Link", "form": "Formular", "attachment": "Anhang"} %}
+{% if I and I.result %}{% set X = I.result %}
+<p><span class="st s-{{ I.status }}">{{ LV.get(I.status, I.status) }}</span> {{ I.summary }}</p>
+{% if X.findings %}
+<table class="grid findings">
+  <tr><th></th><th>Bereich</th><th>Befund</th><th>Details</th></tr>
+  {% for f in X.findings %}
+  <tr class="lv-{{ f.level }}"><td><span class="st s-{{ f.level }}">{{ LV.get(f.level, f.level) }}</span></td>
+    <td>{{ AREA.get(f.area, f.area) }}</td><td>{{ f.title }}</td><td class="mono">{{ f.detail }}</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+{% if X.attachments %}
+<h2>Anhänge</h2>
+<table class="grid">
+  <tr><th>Name</th><th>Typ</th><th>Größe</th><th>Befunde</th></tr>
+  {% for a in X.attachments %}<tr><td class="mono">{{ a.name or "–" }}</td><td class="mono">{{ a.type }}</td><td>{{ a.size|size }}</td>
+    <td>{{ a.findings|join(", ") or "–" }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+{% if X.link_domains %}
+<h2>Link-Ziele <span class="muted">({{ X.link_count }} Links)</span></h2>
+<p class="mono domains">{% for d, n in X.link_domains %}<span class="chip">{{ d }} <span class="muted">×{{ n }}</span></span> {% endfor %}</p>
+<details><summary>Alle Links anzeigen</summary>
+<table class="grid links">
+  <tr><th>Angezeigter Text</th><th>Ziel</th><th></th></tr>
+  {% for l in X.links %}<tr class="{% if l.findings %}lv-warn{% endif %}"><td>{{ l.text or ("(Text-Teil)" if l.source == "text" else "–") }}</td>
+    <td class="mono">{{ l.href }}</td><td>{{ l.findings|join(", ") }}</td></tr>{% endfor %}
+</table>
+<p class="muted">Links werden nur angezeigt, nicht aufgerufen.</p>
+</details>
+{% endif %}
+{% elif p.pending %}<p class="muted">Analyse steht noch aus (läuft im Hintergrund).</p>
+{% else %}<p class="muted">Modul „indicators“ ist nicht aktiviert (analysis.modules in config.yaml).</p>{% endif %}

@@ -24,18 +24,30 @@ from ..parsing import body_text, raw_headers
 from ..storage import RawStore
 from .authresults import AuthResultsModule
 from .base import AnalysisContext, Module, ModuleResult
+from .bimi import BimiModule
 from .dkimcheck import ArcModule, DkimModule
 from .dmarccheck import DmarcModule
 from .dns import DnsClient, RecordingDns
+from .indicators import IndicatorsModule
 from .received import ReceivedModule
 from .spfcheck import SpfModule
 
 log = logging.getLogger(__name__)
 
-PIPELINE_VERSION = 1
+PIPELINE_VERSION = 3
 REGISTRY: list[Module] = [ReceivedModule(), AuthResultsModule(), DkimModule(), ArcModule(),
-                          SpfModule(), DmarcModule()]
+                          SpfModule(), DmarcModule(), IndicatorsModule(), BimiModule()]
 MODULES = {m.name: m for m in REGISTRY}
+# Pipeline version in which a module was added or changed. Messages analysed
+# with an older version only get these modules re-run (cheap upgrade instead
+# of re-verifying DKIM/SPF for the whole archive).
+MODULE_SINCE = {"received": 2, "indicators": 3, "bimi": 2}
+
+
+def modules_for_upgrade(from_version: int, configured: list[str]) -> list[str]:
+    if from_version <= 0:
+        return list(configured)
+    return [m for m in configured if MODULE_SINCE.get(m, 1) > from_version]
 
 
 def _json_safe(data):
@@ -43,14 +55,18 @@ def _json_safe(data):
 
 
 def analyze_raw(raw: bytes, dns_client: DnsClient, modules: list[str], trust_boundary: list[str],
-                message_date: datetime | None = None, now: datetime | None = None
+                message_date: datetime | None = None, now: datetime | None = None,
+                prior: dict[str, ModuleResult] | None = None
                 ) -> tuple[dict[str, ModuleResult], list[dict]]:
+    """Run ``modules``. ``prior`` are stored results of modules that are not
+    re-run, so later modules can still use them (e.g. BIMI needs DMARC)."""
     if b"\r\n" not in raw[:4096]:
         # .eml files saved on macOS/Linux often have bare LF; DKIM needs CRLF.
         raw = raw.replace(b"\n", b"\r\n")
     ctx = AnalysisContext(raw=raw, headers=raw_headers(raw), dns=RecordingDns(dns_client),
                           now=now or utcnow(), message_date=_aware(message_date),
                           trust_boundary=trust_boundary)
+    ctx.results.update(prior or {})
     for module in REGISTRY:
         if module.name not in modules:
             continue
@@ -60,7 +76,7 @@ def analyze_raw(raw: bytes, dns_client: DnsClient, modules: list[str], trust_bou
             res = ModuleResult("error", f"{type(exc).__name__}: {exc}",
                                {"traceback": traceback.format_exc(limit=5)})
         ctx.results[module.name] = res
-    return ctx.results, ctx.dns.log
+    return {k: v for k, v in ctx.results.items() if k in modules}, ctx.dns.log
 
 
 def _aware(dt: datetime | None) -> datetime | None:
@@ -70,7 +86,10 @@ def _aware(dt: datetime | None) -> datetime | None:
 
 
 def store_results(s: Session, msg: Message, results: dict[str, ModuleResult], dns_log: list[dict],
-                  now: datetime) -> None:
+                  now: datetime, earlier_dns: list[dict] | None = None) -> None:
+    """``earlier_dns``: lookups of modules that were not re-run (partial upgrade),
+    so the DNS tab keeps showing the complete picture."""
+    dns_log = list(earlier_dns or []) + list(dns_log)
     for name, res in results.items():
         s.add(AnalysisResult(message_id=msg.id, module=name, module_version=MODULES[name].version,
                              status=res.status, summary=(res.summary or "")[:500],
@@ -78,10 +97,14 @@ def store_results(s: Session, msg: Message, results: dict[str, ModuleResult], dn
     s.add(AnalysisResult(message_id=msg.id, module="dns", module_version=1, status="info",
                          summary=f"{len(dns_log)} Abfragen", result={"lookups": _json_safe(dns_log)},
                          created_at=now))
-    get = lambda n: results[n].status if n in results else None  # noqa: E731
-    msg.auth_dkim, msg.auth_spf, msg.auth_dmarc, msg.auth_arc = get("dkim"), get("spf"), get("dmarc"), get("arc")
-    domains = results["dkim"].data.get("domains", []) if "dkim" in results else []
-    msg.dkim_domains = f" {' '.join(domains)} " if domains else None
+    # only touch the summary columns of modules that actually ran
+    for name, attr in (("dkim", "auth_dkim"), ("spf", "auth_spf"), ("dmarc", "auth_dmarc"),
+                       ("arc", "auth_arc"), ("indicators", "content_risk")):
+        if name in results:
+            setattr(msg, attr, results[name].status)
+    if "dkim" in results:
+        domains = results["dkim"].data.get("domains", [])
+        msg.dkim_domains = f" {' '.join(domains)} " if domains else None
     msg.analysis_version = PIPELINE_VERSION
     msg.analyzed_at = now
 
@@ -113,7 +136,7 @@ class AnalysisRunner:
                 trust.extend(p for p in acc.trust_boundary if p not in trust)
         return trust
 
-    def analyze_message(self, message_id: int) -> None:
+    def analyze_message(self, message_id: int, full: bool = False) -> None:
         with session_scope(self.factory) as s:
             msg = s.get(Message, message_id)
             if msg is None:
@@ -128,9 +151,19 @@ class AnalysisRunner:
                 return
             if msg.body_text is None:
                 msg.body_text = body_text(raw)
-            results, dns_log = analyze_raw(raw, self.dns, self.config.analysis.modules,
-                                           self.trust_for(s, msg), msg.date, now)
-            store_results(s, msg, results, dns_log, now)
+            configured = self.config.analysis.modules
+            modules = configured if full else modules_for_upgrade(msg.analysis_version, configured)
+            prior: dict[str, ModuleResult] = {}
+            earlier_dns: list[dict] = []
+            if set(modules) != set(configured):
+                stored = latest_results(s, msg.id)
+                prior = {k: ModuleResult(r.status, r.summary or "", r.result or {})
+                         for k, r in stored.items() if k in MODULES and k not in modules}
+                if "dns" in stored and stored["dns"].result:
+                    earlier_dns = stored["dns"].result.get("lookups", [])
+            results, dns_log = analyze_raw(raw, self.dns, modules, self.trust_for(s, msg), msg.date,
+                                           now, prior)
+            store_results(s, msg, results, dns_log, now, earlier_dns)
 
     def pending(self, limit: int = 50) -> list[int]:
         with self.factory() as s:

@@ -14,7 +14,7 @@ ui:
 
 analysis:
   enabled: true
-  modules: [received, auth_results, dkim, arc, spf, dmarc]
+  modules: [received, auth_results, dkim, arc, spf, dmarc, indicators, bimi]
   workers: 4                # messages analysed in parallel in the background
   dns_timeout: 5.0
 

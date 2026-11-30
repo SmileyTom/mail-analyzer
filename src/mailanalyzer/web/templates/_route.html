@@ -1,9 +1,10 @@
 {# Route tab: Received chain as a timeline, oldest first #}
 {% set RR = p.results.received if p.results and p.results.received else None %}
 {% set boundary = (p.results.spf.result.boundary if p.results and p.results.spf and p.results.spf.result else {}) %}
+{% set entry_index = RR.result.entry_index if RR and RR.result and RR.result.entry_index is defined else none %}
 {% if RR and RR.result %}
 <p>{{ RR.summary }}</p>
-{% for a in RR.result.anomalies %}<div class="notice">{{ a }}</div>{% endfor %}
+{% for a in RR.result.anomalies %}<div class="notice {{ 'info' if a.level is defined and a.level == 'info' else '' }}">{{ a.text if a.text is defined else a }}</div>{% endfor %}
 <table class="grid route">
   <tr><th>#</th><th>Zeit</th><th>+</th><th>Von</th><th>An</th><th>Protokoll / TLS</th></tr>
   {% for h in RR.result.hops %}
@@ -14,7 +15,8 @@
     <td class="mono">{{ h.from_helo or "–" }}
       {% if h.from_rdns and h.from_rdns != h.from_helo %}<div class="muted">rDNS {{ h.from_rdns }}</div>{% endif %}
       {% if h.from_ip %}<div>{{ h.from_ip }}{% if not h.public_ip %} <span class="muted">(intern)</span>{% endif %}</div>{% endif %}
-      {% if boundary.hop_index is not none and boundary.hop_index == h.index %}<span class="st s-info">Absender laut Trust-Boundary</span>{% endif %}</td>
+      {% if boundary.hop_index is not none and boundary.hop_index == h.index %}<span class="st s-info">Absender laut Trust-Boundary</span>
+      {% elif entry_index is not none and entry_index == h.index %}<span class="st s-info">Einlieferung beim Provider</span>{% endif %}</td>
     <td class="mono">{{ h.by_host or "–" }}{% if h.trusted_by %} <span class="st s-pass" title="in Trust-Boundary">Provider</span>{% endif %}</td>
     <td class="mono">{{ h.protocol or "–" }}{% if h.tls %}<div>{{ h.tls }}{% if h.cipher %} {{ h.cipher }}{% endif %}</div>{% endif %}</td>
   </tr>

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Statistik – mail-analyzer{% endblock %}
+{% set LABEL = {"pass": "DMARC pass", "fail": "DMARC fail", "none": "kein DMARC", "other": "Fehler (temp/perm)", "pending": "nicht analysiert"} %}
+{% block content %}
+<main class="page stats-page">
+  <h1>Statistik nach Absender-Domain</h1>
+  <form class="filters" method="get" action="/stats">
+    <label>Zeitraum <select name="days">
+      {% for v, t in [(7, "7 Tage"), (30, "30 Tage"), (90, "90 Tage"), (365, "1 Jahr"), (0, "alles")] %}
+      <option value="{{ v }}" {% if f.days == v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    <label>Konto <select name="account"><option value="">alle</option>
+      {% for a in accounts %}<option value="{{ a.id }}" {% if f.account == a.id %}selected{% endif %}>{{ a.display_name }}</option>{% endfor %}</select></label>
+    <label>Gruppierung <select name="group">
+      <option value="org" {% if f.group == "org" %}selected{% endif %}>Org-Domain</option>
+      <option value="domain" {% if f.group == "domain" %}selected{% endif %}>exakte Domain</option></select></label>
+    <label>mind. <input type="number" name="min" min="1" max="1000" value="{{ f.min }}"> Mails</label>
+    <label>Sortierung <select name="sort">
+      {% for v, t in [("count", "Anzahl"), ("fail", "DMARC fail"), ("none", "ohne DMARC"), ("risk", "Auffälligkeiten")] %}
+      <option value="{{ v }}" {% if f.sort == v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    <button type="submit">Anwenden</button>
+  </form>
+
+  {% set analyzed = r.total - r.totals.pending %}
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-v">{{ r.total }}</div><div class="kpi-l">Mails</div></div>
+    <div class="kpi"><div class="kpi-v">{{ r.domain_count }}</div><div class="kpi-l">Absender-Domains</div></div>
+    {% for b in ["pass", "fail", "none"] %}
+    <div class="kpi"><div class="kpi-v">{{ "%.1f"|format(100 * r.totals[b] / analyzed) if analyzed else "–" }} %</div>
+      <div class="kpi-l"><span class="key k-{{ b }}"></span>{{ LABEL[b] }}</div></div>
+    {% endfor %}
+  </div>
+
+  {% if r.months %}
+  <h2>DMARC-Ergebnisse pro Monat</h2>
+  {% set W = 34 %}{% set H = 140 %}
+  <svg class="chart" viewBox="0 0 {{ r.months|length * W + 40 }} {{ H + 34 }}"
+       width="{{ r.months|length * W + 40 }}" height="{{ H + 34 }}" role="img"
+       aria-label="Gestapelte Balken: DMARC-Ergebnisse pro Monat">
+    <line class="axis" x1="34" y1="{{ H + 4 }}" x2="{{ r.months|length * W + 40 }}" y2="{{ H + 4 }}"/>
+    <text class="tick" x="30" y="12" text-anchor="end">{{ peak }}</text>
+    <text class="tick" x="30" y="{{ H + 4 }}" text-anchor="end">0</text>
+    {% for month, c in r.months %}
+      {% set x = 40 + loop.index0 * W %}
+      {% set ns = namespace(y=H + 4) %}
+      <g class="bar">
+      <title>{{ month }}: {% for b in buckets if c[b] %}{{ LABEL[b] }} {{ c[b] }}{{ ", " if not loop.last }}{% endfor %}</title>
+      <rect class="hit" x="{{ x - 2 }}" y="0" width="{{ W - 4 }}" height="{{ H + 4 }}"/>
+      {% for b in buckets if c[b] %}
+        {% set h = (c[b] / peak * H) if peak else 0 %}
+        {% set ns.y = ns.y - h %}
+        <rect class="seg k-{{ b }}" x="{{ x }}" y="{{ ns.y }}" width="{{ W - 8 }}" height="{{ [h - 2, 1]|max }}"/>
+      {% endfor %}
+      </g>
+      <text class="tick" x="{{ x + (W - 8) / 2 }}" y="{{ H + 20 }}" text-anchor="middle">{{ month[5:] }}{% if month[5:] == "01" or loop.first %}<tspan x="{{ x + (W - 8) / 2 }}" dy="11">{{ month[:4] }}</tspan>{% endif %}</text>
+    {% endfor %}
+  </svg>
+  <div class="legend">{% for b in buckets %}<span><span class="key k-{{ b }}"></span>{{ LABEL[b] }}</span>{% endfor %}</div>
+  <details><summary>Als Tabelle</summary>
+    <table class="grid"><tr><th>Monat</th>{% for b in buckets %}<th>{{ LABEL[b] }}</th>{% endfor %}</tr>
+      {% for month, c in r.months %}<tr><td>{{ month }}</td>{% for b in buckets %}<td>{{ c[b] }}</td>{% endfor %}</tr>{% endfor %}
+    </table></details>
+  {% endif %}
+
+  <h2>Domains <span class="muted">({{ r.domains|length }} mit mindestens {{ f.min }} Mails)</span></h2>
+  <table class="grid domains-table">
+    <tr><th>Domain</th><th>Mails</th><th>DMARC</th><th>pass</th><th>fail</th><th>kein DMARC</th><th>DKIM pass</th><th>SPF pass</th><th>⚠</th><th>Fremde DKIM-Signer</th><th>zuletzt</th></tr>
+    {% for d in r.domains %}
+    <tr>
+      <td class="mono"><a href="/mail?view=all&q={{ ('from:' ~ d.domain)|urlencode }}">{{ d.domain }}</a>
+        {% if d.subdomains %}<div class="muted small" title="{{ d.subdomains|sort|join(', ') }}">+{{ d.subdomains|length }} Subdomain(s)</div>{% endif %}</td>
+      <td>{{ d.total }}</td>
+      <td><div class="stackbar" title="{% for b in buckets if d.dmarc[b] %}{{ LABEL[b] }} {{ d.dmarc[b] }}{{ ', ' if not loop.last }}{% endfor %}">{% for b in buckets if d.dmarc[b] %}<span class="k-{{ b }}" data-w="{{ (100 * d.dmarc[b] / d.total)|round(1) }}"></span>{% endfor %}</div></td>
+      <td>{{ "%.0f"|format(d.pct(d.dmarc.pass)) }} %</td>
+      <td class="{% if d.dmarc.fail %}err-text{% endif %}">{% if d.dmarc.fail %}<a href="/mail?view=all&q={{ ('from:' ~ d.domain ~ ' dmarc:fail')|urlencode }}">{{ d.dmarc.fail }}</a>{% else %}0{% endif %}</td>
+      <td>{{ d.dmarc.none }}</td>
+      <td>{{ "%.0f"|format(d.pct(d.dkim_pass)) }} %</td>
+      <td>{{ "%.0f"|format(d.pct(d.spf_pass)) }} %</td>
+      <td>{% if d.risk_high %}<a class="err-text" href="/mail?view=all&q={{ ('from:' ~ d.domain ~ ' risk:high')|urlencode }}">{{ d.risk_high }}</a>{% endif %}</td>
+      <td class="mono small">{% for sd, n in d.foreign_signers.most_common(3) %}<div>{{ sd }} <span class="muted">×{{ n }}</span></div>{% endfor %}</td>
+      <td>{{ d.last_seen|dt(true) if d.last_seen else "–" }}</td>
+    </tr>
+    {% else %}<tr><td colspan="11" class="muted">Keine Daten im gewählten Zeitraum.</td></tr>{% endfor %}
+  </table>
+  <p class="muted">Ergebnisse der eigenen Prüfung (nicht der Provider-Header). „Fremde DKIM-Signer“: signierende Domains, die nicht zur From-Domain gehören – typisch für Versanddienstleister ohne eigenes Alignment. Hochgeladene .eml-Dateien sind nicht enthalten.</p>
+</main>
+{% endblock %}

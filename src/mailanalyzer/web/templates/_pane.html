@@ -10,7 +10,8 @@
       <div><strong>{{ m.from_name or "" }}</strong> {% if m.from_addr %}&lt;{{ m.from_addr }}&gt;{% endif %}</div>
       {% if m.to_addrs %}<div class="muted">An: {{ m.to_addrs }}</div>{% endif %}
       <div class="muted">{{ m.date|dt }} · {{ m.size|size }} · {{ p.received_count }} Received · {{ p.dkim_count }} DKIM-Signatur(en)</div>
-      {% if m.auth_dkim or m.auth_spf or m.auth_dmarc %}<div class="badges">{% for k, v in [("DKIM", m.auth_dkim), ("SPF", m.auth_spf), ("DMARC", m.auth_dmarc)] if v %}<span class="st s-{{ v }}">{{ k }} {{ v }}</span>{% endfor %}</div>{% endif %}
+      {% if m.auth_dkim or m.auth_spf or m.auth_dmarc or m.content_risk in ("warn", "high") %}<div class="badges">{% for k, v in [("DKIM", m.auth_dkim), ("SPF", m.auth_spf), ("DMARC", m.auth_dmarc)] if v %}<span class="st s-{{ v }}">{{ k }} {{ v }}</span>{% endfor %}
+        {% if m.content_risk in ("warn", "high") %}<a class="st s-{{ m.content_risk }}" href="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-pane="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-id="{{ m.id }}" data-tab="indicators">{{ "⚠ auffällig" if m.content_risk == "high" else "Hinweise" }}</a>{% endif %}</div>{% endif %}
       {% if m.source == "upload" %}<div class="muted">Hochgeladen{% if m.upload_name %}: {{ m.upload_name }}{% endif %}</div>{% endif %}
       {% if m.deleted_on_server_at %}<div class="warn">Auf dem Server gelöscht am {{ m.deleted_on_server_at|dt }} – nur noch im Archiv.</div>{% endif %}
     </div>
@@ -61,6 +62,9 @@
     {% endif %}
     <iframe class="body-frame" sandbox="allow-same-origin" referrerpolicy="no-referrer"
             src="/messages/{{ m.id }}/body{% if not p.block_remote %}?remote=1{% endif %}"></iframe>
+
+  {% elif p.tab == "indicators" %}
+    {% include "_indicators.html" %}
 
   {% elif p.tab == "auth" %}
     {% include "_auth.html" %}

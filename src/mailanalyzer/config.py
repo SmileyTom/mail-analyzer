@@ -130,7 +130,7 @@ class AccountConfig(BaseModel):
         return value
 
 
-ALL_TABS = ["message", "auth", "route", "headers", "mime", "raw", "history"]
+ALL_TABS = ["message", "indicators", "auth", "route", "headers", "mime", "raw", "history"]
 
 
 class UIConfig(BaseModel):
@@ -151,7 +151,7 @@ class UIConfig(BaseModel):
         return v if "message" in v else ["message"] + v
 
 
-ALL_MODULES = ["received", "auth_results", "dkim", "arc", "spf", "dmarc"]
+ALL_MODULES = ["received", "auth_results", "dkim", "arc", "spf", "dmarc", "indicators", "bimi"]
 
 
 class AnalysisConfig(BaseModel):

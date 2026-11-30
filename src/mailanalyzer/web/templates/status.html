@@ -19,10 +19,23 @@
       <td>{{ a.folders }}</td>
       <td>{{ a.messages }}</td>
       <td>{{ a.db.last_sync_at|dt if a.db else "noch nie" }}</td>
-      <td class="err-text" title="{{ a.db.last_error if a.db and a.db.last_error else '' }}">{{ (a.db.last_error|truncate(140)) if a.db and a.db.last_error else "" }}</td>
+      <td class="err-text" title="{{ a.db.last_error if a.db and a.db.last_error else '' }}">{{ (a.db.last_error|truncate(140)) if a.db and a.db.last_error else "" }}
+        {% if a.db and a.db.last_error and a.db.last_error.startswith("Anmeldung abgelehnt") %}
+          {% if a.cfg.id in retry_pending %}<div class="muted">Erneuter Versuch angefordert …</div>
+          {% else %}<form method="post" action="/accounts/{{ a.cfg.id }}/retry"><button type="submit">Erneut versuchen</button></form>{% endif %}
+        {% endif %}</td>
     </tr>
     {% endfor %}
   </table>
+
+  {% if orphans %}
+  <h2>Nicht mehr konfigurierte Konten</h2>
+  <p class="muted">Diese Konten stehen nicht mehr in config.yaml und werden nicht mehr synchronisiert. Ihre Mails bleiben im Archiv (Suche, „Alle Nachrichten“, Backup-Bestand).</p>
+  <table class="grid">
+    <tr><th>Konto</th><th>Nachrichten im Archiv</th><th>Letzter Sync</th></tr>
+    {% for o in orphans %}<tr><td>{{ o.db.name }} <span class="muted">({{ o.db.id }})</span></td><td>{{ o.messages }}</td><td>{{ o.db.last_sync_at|dt if o.db.last_sync_at else "noch nie" }}</td></tr>{% endfor %}
+  </table>
+  {% endif %}
 
   <h2>Backup</h2>
   {% if not backup_enabled %}<p class="muted">Backup ist deaktiviert (backup.enabled in config.yaml).</p>{% endif %}

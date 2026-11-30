@@ -269,12 +269,25 @@ def test_login_error_pauses_account(account_cfg, factory, store, monkeypatch):
         calls.append(1)
         raise LoginError("authentication failed")
     monkeypatch.setattr(worker, "connect", bad_connect)
+    monkeypatch.setattr(worker, "RETRY_POLL_SECONDS", 0.05)
     syncer = AccountSyncer(account_cfg, factory, store)
-    t = threading.Thread(target=worker.account_loop, args=(account_cfg, syncer, threading.Event()))
-    t.start(); t.join(timeout=5)
-    assert not t.is_alive() and calls == [1]          # tried once, then stopped
+    stop = threading.Event()
+    t = threading.Thread(target=worker.account_loop, args=(account_cfg, syncer, stop))
+    t.start()
+    import time
+    time.sleep(0.4)
+    assert t.is_alive() and calls == [1]              # tried once, now paused
     with factory() as s:
         assert "Anmeldung abgelehnt" in s.get(Account, "test").last_error
+    # "Erneut versuchen" in the web UI -> exactly one new attempt
+    from mailanalyzer.db import session_scope
+    from mailanalyzer.models import Setting
+    with session_scope(factory) as s:
+        s.add(Setting(key="retry:test", value={}))
+    time.sleep(0.4)
+    assert calls == [1, 1]
+    stop.set(); t.join(timeout=5)
+    assert not t.is_alive()
 
 
 def test_condstore_flag_refresh_with_explicit_uids(syncer, factory, clock):

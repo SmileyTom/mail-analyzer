@@ -82,6 +82,19 @@
 </table>
 {% endif %}
 
+{% if R.bimi and R.bimi.result %}{% set B = R.bimi.result %}
+<h2>BIMI</h2>
+<table class="kv">
+  <tr><th>Ergebnis</th><td><span class="st s-{{ R.bimi.status }}">{{ R.bimi.status }}</span> {{ R.bimi.summary }}</td></tr>
+  {% if B.record %}<tr><th>Record</th><td class="mono">{{ B.selector }}._bimi.{{ B.record_domain }}: {{ B.record }}</td></tr>{% endif %}
+  {% if B.logo %}<tr><th>Logo (l=)</th><td class="mono">{{ B.logo }} <span class="muted">(nicht geladen – externer Inhalt)</span></td></tr>{% endif %}
+  {% if B.vmc %}<tr><th>Zertifikat (a=)</th><td class="mono">{{ B.vmc }}</td></tr>{% endif %}
+  {% if B.dmarc_policy is defined %}<tr><th>DMARC-Voraussetzung</th><td class="mono">p={{ B.dmarc_policy or "–" }} pct={{ B.dmarc_pct }} → {{ "erfüllt" if B.dmarc_enforced else "nicht erfüllt" }}</td></tr>{% endif %}
+  {% if B.selector_header %}<tr><th>BIMI-Selector</th><td class="mono">{{ B.selector_header }}</td></tr>{% endif %}
+  {% if B.location_header %}<tr><th>BIMI-Location</th><td class="mono">{{ B.location_header }} <span class="muted">(vom Provider gesetzt)</span></td></tr>{% endif %}
+</table>
+{% endif %}
+
 {% if R.arc and R.arc.status != "none" %}
 <h2>ARC</h2>
 <table class="kv">

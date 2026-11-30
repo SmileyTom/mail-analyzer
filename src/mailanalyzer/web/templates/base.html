@@ -10,13 +10,14 @@
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
   <meta name="theme-color" content="#26264a">
   <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/early.js"></script>
   <script src="/static/app.js" defer></script>
 </head>
 <body class="layout-{{ ui.layout }}">
   <header class="topbar">
     <a class="brand" href="/mail?view=inbox"><img class="brand-icon" src="/static/favicon.svg" alt="">mail-analyzer</a>
     {% block topbar %}{% endblock %}
-    <nav class="topnav"><a href="/mail?view=inbox">Mail</a><a href="/status">Status</a><a href="/settings">Einstellungen</a></nav>
+    <nav class="topnav"><a href="/mail?view=inbox">Mail</a><a href="/stats">Statistik</a><a href="/status">Status</a><a href="/settings">Einstellungen</a></nav>
   </header>
   {% block content %}{% endblock %}
 </body>

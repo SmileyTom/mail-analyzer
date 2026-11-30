@@ -124,6 +124,8 @@ class Message(Base):
     auth_arc: Mapped[str | None] = mapped_column(String(16))
     # Space separated, with leading/trailing space: " example.org mail.example.com "
     dkim_domains: Mapped[str | None] = mapped_column(String(1024))
+    # ok | warn | high – overall level of the "indicators" module
+    content_risk: Mapped[str | None] = mapped_column(String(8), index=True)
     # Pipeline version this message was analysed with (0 = pending).
     analysis_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0", index=True)
     analyzed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

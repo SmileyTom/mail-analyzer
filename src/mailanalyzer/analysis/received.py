@@ -109,10 +109,47 @@ def parse_route(headers_values: list[str]) -> list[dict]:
     return hops
 
 
+LONG_DELAY = 3600           # seconds between two hops
+DATE_FUTURE = 15 * 60       # Date header after delivery
+DATE_PAST = 24 * 3600       # Date header long before the first hop
+MAX_HOPS = 15
+
+
+def _is_ip_literal(helo: str) -> bool:
+    h = helo.strip("[]")
+    if h.lower().startswith("ipv6:"):
+        h = h[5:]
+    try:
+        ipaddress.ip_address(h)
+        return True
+    except ValueError:
+        return False
+
+
+def _org(host: str | None) -> str | None:
+    if not host or "." not in host or _is_ip_literal(host):
+        return None
+    from .dmarccheck import org_domain
+    return org_domain(host)
+
+
+def entry_hop(chrono: list[dict]) -> dict | None:
+    """The hop where the mail entered the provider: oldest hop received by a
+    trusted host from an untrusted, public sender."""
+    candidate = None
+    for hop in reversed(chrono):  # newest first
+        if not hop.get("trusted_by"):
+            break
+        if hop["from_ip"] and hop["public_ip"] and not hop.get("trusted_from"):
+            candidate = hop
+            break
+    return candidate
+
+
 class ReceivedModule(Module):
     name = "received"
     title = "Route"
-    version = 1
+    version = 2
 
     def run(self, ctx: AnalysisContext) -> ModuleResult:
         hops = parse_route(ctx.values("Received"))
@@ -120,24 +157,83 @@ class ReceivedModule(Module):
         chrono = list(reversed(hops))
         prev: datetime | None = None
         first: datetime | None = None
-        anomalies = []
-        for hop in chrono:
+        anomalies: list[dict] = []
+
+        def add(level: str, text: str) -> None:
+            anomalies.append({"level": level, "text": text})
+
+        for pos, hop in enumerate(chrono, 1):
             hop["trusted_by"] = ctx.is_trusted_host(hop["by_host"])
+            # a logged rDNS name wins; HELO is only used when no rDNS was logged
+            # (provider-internal hops often log just "helo ([ip])")
+            hop["trusted_from"] = (ctx.is_trusted_host(hop["from_rdns"]) if hop["from_rdns"]
+                                   else ctx.is_trusted_host(hop["from_helo"]))
             d = datetime.fromisoformat(hop["date"]) if hop["date"] else None
             hop["delay"] = None
             if d and prev:
                 hop["delay"] = (d - prev).total_seconds()
                 if hop["delay"] < -60:
-                    anomalies.append(f"Hop {hop['index']}: Zeitstempel {abs(int(hop['delay']))} s vor dem vorherigen")
+                    add("warn", f"Hop {pos}: Zeitstempel {abs(int(hop['delay']))} s vor dem vorherigen "
+                                "(Uhr falsch oder Header eingefügt)")
+                elif hop["delay"] > LONG_DELAY:
+                    add("info", f"Hop {pos}: {_fmt_dur(hop['delay'])} Verzögerung "
+                                "(Warteschlange, Greylisting oder Zustellversuch)")
             if d:
                 prev = d
                 first = first or d
         total = (prev - first).total_seconds() if prev and first else None
         no_tls = [h for h in chrono if h["from_ip"] and h["public_ip"] and not h["tls"]]
+        if len(hops) > MAX_HOPS:
+            add("warn", f"{len(hops)} Hops – ungewöhnlich lange Route (Weiterleitungen/Schleife?)")
+
+        if ctx.message_date and first:
+            md = ctx.message_date
+            diff = (md - first).total_seconds()
+            if diff > DATE_FUTURE:
+                add("warn", f"Date-Header liegt {_fmt_dur(diff)} nach dem ersten Received – "
+                            "Datum gefälscht oder Absender-Uhr falsch")
+            elif -diff > DATE_PAST:
+                add("info", f"Date-Header liegt {_fmt_dur(-diff)} vor dem ersten Received "
+                            "(Rückdatierung, Entwurf oder lange Warteschlange)")
+
+        entry = entry_hop(chrono) if ctx.trust_boundary else None
+        if entry is not None:
+            entry["entry"] = True
+            helo = entry["from_helo"] or ""
+            rdns = entry["from_rdns"]
+            if helo and _is_ip_literal(helo):
+                add("info", f"Einlieferung: HELO ist eine IP-Adresse ({helo})")
+            elif helo and "." not in helo:
+                add("warn", f"Einlieferung: HELO „{helo}“ ist kein vollständiger Hostname")
+            elif helo and ctx.is_trusted_host(helo) and not ctx.is_trusted_host(rdns):
+                add("warn", f"Einlieferung: HELO „{helo}“ gibt sich als Provider-Server aus, "
+                            f"IP {entry['from_ip']} gehört nicht dazu")
+            if not rdns:
+                add("warn", f"Einlieferung: kein Reverse-DNS für {entry['from_ip']} protokolliert")
+            elif helo and not _is_ip_literal(helo) and _org(helo) and _org(rdns) and _org(helo) != _org(rdns):
+                add("info", f"Einlieferung: HELO {helo} und rDNS {rdns} gehören zu verschiedenen Domains")
+            if not entry["tls"]:
+                add("info", "Einlieferung ohne erkennbares TLS")
+
         summary = f"{len(hops)} Hops"
         if total is not None:
-            summary += f", Gesamtdauer {int(total)} s"
+            summary += f", Gesamtdauer {_fmt_dur(total)}"
         if no_tls:
             summary += f", {len(no_tls)} öffentliche(r) Hop(s) ohne erkennbares TLS"
-        return ModuleResult("info", summary, {"hops": chrono, "total_seconds": total,
-                                               "anomalies": anomalies})
+        if anomalies:
+            summary += f", {len(anomalies)} Auffälligkeit(en)"
+        status = "warn" if any(a["level"] == "warn" for a in anomalies) else "info"
+        return ModuleResult(status, summary, {"hops": chrono, "total_seconds": total,
+                                              "anomalies": anomalies,
+                                              "entry_index": entry["index"] if entry else None})
+
+
+def _fmt_dur(seconds: float) -> str:
+    seconds = int(abs(seconds))
+    if seconds < 120:
+        return f"{seconds} s"
+    if seconds < 7200:
+        return f"{seconds // 60} min"
+    if seconds < 172800:
+        return f"{seconds / 3600:.1f} h"
+    return f"{seconds / 86400:.1f} Tage"

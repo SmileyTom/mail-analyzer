@@ -29,7 +29,8 @@ from ..analysis import PIPELINE_VERSION, AnalysisRunner, latest_results
 from ..config import ALL_TABS, AppConfig, get_config
 from ..db import init_db, make_engine, make_session_factory, session_scope
 from ..models import (Account, BackupState, Event, Folder, Location, Message, MessageTag, SavedSearch,
-                      SyncRun, Tag, utcnow)
+                      Setting, SyncRun, Tag, utcnow)
+from ..worker_control import RETRY_PREFIX
 from ..settings import effective_ui, reset_ui, save_ui
 from ..parsing import (body_text, decode_header_value, extract_body, mime_parts, mime_tree,
                        raw_headers, summarize)
@@ -209,7 +210,17 @@ templates.env.globals["event_label"] = lambda t: EVENT_LABELS.get(t, t)
 templates.env.globals["version"] = __version__
 
 
-def _sidebar(s: Session, config: AppConfig) -> list[dict]:
+FOLD_COOKIE = "ma_fold"
+
+
+def _folded(request: Request) -> set[str]:
+    """Account ids the user collapsed in the sidebar (cookie set by app.js)."""
+    raw = request.cookies.get(FOLD_COOKIE, "")
+    return {p for p in raw.split(",") if p and len(p) <= 64}
+
+
+def _sidebar(s: Session, config: AppConfig, folded: set[str] | None = None,
+             current_folder: "Folder | None" = None) -> list[dict]:
     counts = dict(
         s.execute(
             select(Location.folder_id, func.count())
@@ -225,8 +236,12 @@ def _sidebar(s: Session, config: AppConfig) -> list[dict]:
         ).all()
     )
     order = {a.id: i for i, a in enumerate(config.accounts)}
+    folded = folded or set()
     out = []
-    for acc in sorted(s.scalars(select(Account)), key=lambda a: order.get(a.id, 999)):
+    # Accounts removed from config.yaml stay in the archive (search, "Alle
+    # Nachrichten") but no longer clutter the sidebar.
+    for acc in sorted((a for a in s.scalars(select(Account)) if a.id in order),
+                      key=lambda a: order[a.id]):
         folders = list(s.scalars(
             select(Folder).where(Folder.account_id == acc.id, Folder.removed_at.is_(None))
         ))
@@ -237,7 +252,10 @@ def _sidebar(s: Session, config: AppConfig) -> list[dict]:
             label = f.name.split(f.delimiter)[-1] if f.delimiter else f.name
             items.append({"folder": f, "depth": depth, "label": label,
                           "count": counts.get(f.id, 0), "unseen": unseen.get(f.id, 0)})
-        out.append({"account": acc, "folders": items,
+        inbox_unseen = sum(i["unseen"] for i in items if i["folder"].special_use == "INBOX")
+        has_current = bool(current_folder and current_folder.account_id == acc.id)
+        out.append({"account": acc, "folders": items, "inbox_unseen": inbox_unseen,
+                    "folded": acc.id in folded and not has_current,
                     "writable": bool(config.account(acc.id) and config.account(acc.id).mode == "read_write")})
     return out
 
@@ -359,7 +377,7 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
         limit = 2_000_000
         ctx["raw_text"] = raw[:limit].decode("utf-8", errors="replace")
         ctx["raw_truncated"] = len(raw) > limit
-    elif tab in ("auth", "route"):
+    elif tab in ("auth", "route", "indicators"):
         results = latest_results(s, msg.id)
         ctx["results"] = {k: v for k, v in results.items()}
         ctx["pending"] = msg.analysis_version < PIPELINE_VERSION
@@ -372,7 +390,8 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
     return ctx
 
 
-TABS = [("message", "Nachricht"), ("auth", "Authentifizierung"), ("route", "Route"),
+TABS = [("message", "Nachricht"), ("indicators", "Auffälligkeiten"), ("auth", "Authentifizierung"),
+        ("route", "Route"),
         ("headers", "Header"), ("mime", "Struktur"), ("raw", "Rohdaten"), ("history", "Verlauf")]
 
 
@@ -423,7 +442,7 @@ def mail(
         base = {"view": None if current_folder else view, "folder": folder, "q": q}
         return templates.TemplateResponse(request, "mail.html", {
             "ui": ui,
-            "sidebar": _sidebar(s, config),
+            "sidebar": _sidebar(s, config, _folded(request), current_folder),
             **_sidebar_extras(s),
             "list_tags": _tags_of(s, [m.id for m, _ in messages]),
             "any_writable": any(a.mode == "read_write" for a in config.accounts),
@@ -510,8 +529,20 @@ def status(request: Request):
                             .where(Folder.account_id == a.id, Location.removed_at.is_(None))) or 0
             accounts.append({"cfg": a, "db": acc, "folders": folders, "messages": msgs})
         runs = list(s.scalars(select(SyncRun).order_by(SyncRun.id.desc()).limit(30)))
+        configured = {a.id for a in config.accounts}
+        orphans = []
+        for acc in s.scalars(select(Account).order_by(Account.id)):
+            if acc.id in configured:
+                continue
+            n = s.scalar(select(func.count(func.distinct(Location.message_id)))
+                         .join(Folder, Location.folder_id == Folder.id)
+                         .where(Folder.account_id == acc.id)) or 0
+            orphans.append({"db": acc, "messages": n})
+        retry_pending = {k[len(RETRY_PREFIX):] for k in s.scalars(
+            select(Setting.key).where(Setting.key.like(RETRY_PREFIX + "%")))}
         return templates.TemplateResponse(request, "status.html", {
             "ui": effective_ui(s, config), "accounts": accounts, "runs": runs,
+            "orphans": orphans, "retry_pending": retry_pending,
             "total_messages": s.scalar(select(func.count()).select_from(Message)),
             "analysis_pending": s.scalar(select(func.count()).select_from(Message).where(
                 Message.analysis_version < PIPELINE_VERSION)),
@@ -521,6 +552,92 @@ def status(request: Request):
                                                                     BackupState.period))),
             "auth_enabled": bool(os.environ.get("MA_AUTH_PASSWORD")),
         })
+
+
+# ------------------------------------------------------------------- stats
+@app.get("/stats", response_class=HTMLResponse)
+def stats_page(request: Request, days: int = 90, account: str = "", group: str = "org",
+               min: int = Query(3, ge=1, le=1000), sort: str = "count"):
+    from .. import stats as stats_mod
+    config: AppConfig = request.app.state.config
+    if days not in (7, 30, 90, 365, 0):
+        days = 90
+    group = group if group in ("org", "domain") else "org"
+    sort = sort if sort in ("count", "fail", "none", "risk") else "count"
+    with _session(request) as s:
+        report = stats_mod.build(s, days, account, group, min, sort)
+        months = report.months
+        peak = max((sum(c.values()) for _, c in months), default=0)
+        return templates.TemplateResponse(request, "stats.html", {
+            "ui": effective_ui(s, config), "r": report, "peak": peak,
+            "f": {"days": days, "account": account, "group": group, "min": min, "sort": sort},
+            "accounts": config.accounts, "buckets": stats_mod.DMARC_BUCKETS,
+        })
+
+
+# ----------------------------------------------------------------- compare
+def _compare_side(request: Request, s: Session, msg: Message) -> dict:
+    raw = request.app.state.store.get(msg.sha256)
+    headers = raw_headers(raw)
+    results = latest_results(s, msg.id)
+    prov = {}
+    if "auth_results" in results and results["auth_results"].result:
+        prov = results["auth_results"].result.get("provider", {}) or {}
+    dkim = results["dkim"].result.get("signatures", []) if "dkim" in results and results["dkim"].result else []
+    hops = results["received"].result.get("hops", []) if "received" in results and results["received"].result else []
+    keyed: dict[tuple[str, int], str] = {}
+    order: list[tuple[str, int]] = []
+    seen: dict[str, int] = {}
+    for name, value in headers:
+        low = name.lower()
+        n = seen.get(low, 0)
+        seen[low] = n + 1
+        keyed[(low, n)] = decode_header_value(value)
+        order.append((low, n))
+    return {"msg": msg, "keyed": keyed, "order": order, "names": [n for n, _ in headers],
+            "own": {m: (results[m].status if m in results else None)
+                    for m in ("dkim", "spf", "dmarc", "arc", "bimi", "indicators")},
+            "prov": prov, "dkim": dkim, "hops": hops,
+            "parts": [(p.content_type, p.filename) for p in mime_parts(raw)]}
+
+
+@app.get("/compare", response_class=HTMLResponse)
+def compare(request: Request, a: int, b: int):
+    config: AppConfig = request.app.state.config
+    with _session(request) as s:
+        A = _compare_side(request, s, _message_or_404(s, a))
+        B = _compare_side(request, s, _message_or_404(s, b))
+        rows = []
+        keys = A["order"] + [k for k in B["order"] if k not in A["keyed"]]
+        for key in keys:
+            va, vb = A["keyed"].get(key), B["keyed"].get(key)
+            state = ("same" if va == vb else "only-a" if vb is None else "only-b" if va is None
+                     else "diff")
+            rows.append({"name": key[0], "n": key[1], "a": va, "b": vb, "state": state})
+        names_a, names_b = set(A["keyed"]), set(B["keyed"])
+        return templates.TemplateResponse(request, "compare.html", {
+            "ui": effective_ui(s, config), "A": A, "B": B, "rows": rows,
+            "stats": {"same": sum(r["state"] == "same" for r in rows),
+                      "diff": sum(r["state"] == "diff" for r in rows),
+                      "only": sum(r["state"] in ("only-a", "only-b") for r in rows)},
+            "same_order": A["names"] == B["names"],
+            "shared_names": len({k[0] for k in names_a} & {k[0] for k in names_b}),
+        })
+
+
+@app.post("/accounts/{account_id}/retry")
+def retry_account(request: Request, account_id: str):
+    """Ask the worker to try a paused account again (see worker.account_loop)."""
+    config: AppConfig = request.app.state.config
+    if config.account(account_id) is None:
+        raise HTTPException(404, "unknown account")
+    with session_scope(request.app.state.factory) as s:
+        key = RETRY_PREFIX + account_id
+        row = s.get(Setting, key) or Setting(key=key)
+        row.value = {"requested_at": utcnow().isoformat()}
+        row.updated_at = utcnow()
+        s.add(row)
+    return RedirectResponse("/status", status_code=303)
 
 
 # ------------------------------------------------------------ upload/analyze
@@ -571,7 +688,7 @@ async def upload(request: Request, files: list[UploadFile] = File(...)):
 async def analyze(request: Request, message_id: int):
     with _session(request) as s:
         _message_or_404(s, message_id)
-    await run_in_threadpool(request.app.state.runner.analyze_message, message_id)
+    await run_in_threadpool(request.app.state.runner.analyze_message, message_id, True)
     return RedirectResponse(f"/messages/{message_id}/pane?tab=auth", status_code=303)
 
 

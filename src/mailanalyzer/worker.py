@@ -21,10 +21,12 @@ from .db import init_db, make_engine, make_session_factory
 from .analysis import AnalysisRunner
 from .storage import RawStore
 from .sync import AccountSyncer
+from .worker_control import take_retry_request
 
 log = logging.getLogger("mailanalyzer.worker")
 
 IDLE_CHECK_SECONDS = 30
+RETRY_POLL_SECONDS = 10
 MAX_BACKOFF = 600
 
 
@@ -90,10 +92,15 @@ def account_loop(cfg: AccountConfig, syncer: AccountSyncer, stop: threading.Even
             # Wrong credentials are not transient. Retrying would only risk a
             # lockout by the provider (GMX/mail.com lock after failed logins).
             msg = (f"Anmeldung abgelehnt ({exc}). Passwort/App-Passwort und IMAP-Freigabe "
-                   "beim Provider prüfen. Konto pausiert bis zum Neustart des Workers.")
+                   "beim Provider prüfen. Konto pausiert – „Erneut versuchen“ auf der "
+                   "Statusseite oder Worker neu starten.")
             log.error("[%s] %s", cfg.id, msg)
             _record_error(syncer, msg)
-            return
+            take_retry_request(syncer.factory, cfg.id)  # drop stale requests
+            if not _wait_for_retry(cfg, syncer, stop):
+                return
+            log.info("[%s] retry requested from the web UI", cfg.id)
+            backoff = 5
         except Exception as exc:
             log.warning("[%s] %s: %s – retry in %ss", cfg.id, type(exc).__name__, exc, backoff)
             stop.wait(backoff)
@@ -104,6 +111,17 @@ def account_loop(cfg: AccountConfig, syncer: AccountSyncer, stop: threading.Even
                     client.logout()
                 except Exception:
                     pass
+
+
+def _wait_for_retry(cfg: AccountConfig, syncer: AccountSyncer, stop: threading.Event) -> bool:
+    """Block until the user asks for a retry (True) or the worker stops (False)."""
+    while not stop.wait(RETRY_POLL_SECONDS):
+        try:
+            if take_retry_request(syncer.factory, cfg.id):
+                return True
+        except Exception:
+            log.exception("[%s] could not check for retry request", cfg.id)
+    return False
 
 
 def _record_error(syncer: AccountSyncer, message: str) -> None:
