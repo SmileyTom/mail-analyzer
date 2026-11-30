@@ -39,6 +39,7 @@ EN: dict[str, str] = {
     "Der Ordner wird auf dem IMAP-Server angelegt und ist danach auch in Apple Mail, im Webmail und auf dem Handy sichtbar.":
         "The folder is created on the IMAP server and then also shows up in Apple Mail, webmail and on your phone.",
     "Vorhandenen Ordner wählen …": "Choose existing folder …",
+    "Suchen in": "Search in", "Suchen in:": "Search in:", "Überall": "Everywhere",
     "{n} Nachrichten ausgewählt": "{n} messages selected",
     # ------------------------------------------------------------- message pane
     "An:": "To:", "Received ·": "Received ·", "DKIM-Signatur(en)": "DKIM signature(s)",

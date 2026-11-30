@@ -448,6 +448,7 @@ def mail(
     msg: int | None = None,
     tab: str = "message",
     loc: int | None = None,
+    scope: str = "all",
 ):
     config: AppConfig = request.app.state.config
     with _session(request) as s:
@@ -455,8 +456,13 @@ def mail(
         current_folder = s.get(Folder, folder) if folder else None
         if folder and current_folder is None:
             raise HTTPException(404, "folder not found")
+        # Like Apple Mail: a search covers all messages (every account, deleted
+        # and uploaded ones) unless the user narrows it to the current folder/view.
+        scopable = bool(q.strip()) and (current_folder is not None or view != "all")
+        search_all = scopable and scope != "here"
         messages, has_more, search_errors = _message_list(
-            s, view, current_folder, q.strip(), page, ui.page_size, request.app.state.dialect)
+            s, "all" if search_all else view, None if search_all else current_folder,
+            q.strip(), page, ui.page_size, request.app.state.dialect)
         selected = s.get(Message, msg) if msg else None
         pane = _pane_context(request, s, selected, tab, loc) if selected else None
         if current_folder:
@@ -464,7 +470,8 @@ def mail(
         else:
             title = {"inbox": "Alle Posteingänge", "deleted": "Auf Server gelöscht",
                      "all": "Alle Nachrichten", "uploads": "Hochgeladen"}.get(view, view)
-        base = {"view": None if current_folder else view, "folder": folder, "q": q}
+        base = {"view": None if current_folder else view, "folder": folder, "q": q,
+                "scope": "here" if scopable and not search_all else None}
         return templates.TemplateResponse(request, "mail.html", {
             "ui": ui,
             "sidebar": _sidebar(s, config, _folded(request), current_folder),
@@ -478,6 +485,8 @@ def mail(
             "view": view,
             "current_folder": current_folder,
             "q": q,
+            "scopable": scopable,
+            "search_all": search_all,
             "base": base,
             "url": _url,
             "pane": pane,

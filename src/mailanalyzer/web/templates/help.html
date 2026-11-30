@@ -62,7 +62,9 @@
 
   <h2 id="suche">Suche</h2>
   <p>Freitext durchsucht Betreff, Absender, Empfänger und Text. Dazu Filter der Form <code>schlüssel:wert</code>;
-    Werte mit Leerzeichen in Anführungszeichen, ein vorangestelltes <code>-</code> verneint.</p>
+    Werte mit Leerzeichen in Anführungszeichen, ein vorangestelltes <code>-</code> verneint.
+    Gesucht wird wie in Apple Mail überall – in allen Konten, auch in hochgeladenen und auf dem Server gelöschten Mails.
+    Über „Suchen in:“ oberhalb der Liste schränkst du die Suche auf den aktuellen Ordner ein.</p>
   <table class="grid">
     <tr><td><code>from:paypal.com</code> · <code>to:ich@x.de</code> · <code>subject:"Ihre Rechnung"</code></td><td>Absender, Empfänger, Betreff (Teilstring)</td></tr>
     <tr><td><code>dkim:fail</code> · <code>spf:softfail</code> · <code>dmarc:none</code> · <code>arc:pass</code></td><td>Ergebnis der eigenen Prüfung</td></tr>

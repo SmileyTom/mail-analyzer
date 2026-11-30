@@ -80,6 +80,12 @@ body.resizing iframe { pointer-events: none; }
 
 .list { overflow-y: auto; min-height: 0; min-width: 0; }
 .list-head { position: sticky; top: 0; background: var(--bg); padding: 8px 12px; font-weight: 600; border-bottom: 1px solid var(--line); z-index: 1; }
+.scope-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; font-weight: 400; font-size: 12px; }
+.scope-bar .muted { margin-right: 2px; }
+.scope-bar .scope { padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--fg);
+  text-decoration: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scope-bar .scope:hover { border-color: var(--accent); }
+.scope-bar .scope.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .messages { list-style: none; margin: 0; padding: 0; }
 .messages li a { display: block; padding: 8px 12px 8px 20px; border-bottom: 1px solid var(--line); color: var(--fg); position: relative; }
 .messages li a:hover { background: var(--bg2); }

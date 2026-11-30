@@ -58,3 +58,20 @@ def test_help_page(web):  # noqa: F811
     r = web.get("/help")
     assert r.status_code == 200 and "Tastaturkürzel" in r.text and "<kbd>e</kbd>" in r.text
     assert 'href="/help"' in web.get("/mail?view=inbox").text
+
+
+def test_search_covers_uploads_unless_narrowed(web, factory):  # noqa: F811
+    from mailanalyzer.models import Message, utcnow
+    with factory() as s:
+        s.add(Message(sha256="f" * 64, size=10, source="upload", subject="Hochgeladene Rechnung",
+                      from_addr="x@upload.example", first_seen_at=utcnow()))
+        s.commit()
+    # default view is "Alle Posteingänge": the search still covers everything
+    page = web.get("/mail", params={"q": "Rechnung"}).text
+    assert "Hochgeladene Rechnung" in page and "scope-bar" in page
+    # narrowed to the inbox view: uploads are not in any inbox
+    page = web.get("/mail", params={"q": "Rechnung", "scope": "here"}).text
+    assert "Hochgeladene Rechnung" not in page
+    assert 'name="scope" value="here"' in page   # next search keeps the scope
+    # no scope bar where the view already is "all"
+    assert "scope-bar" not in web.get("/mail", params={"q": "Rechnung", "view": "all"}).text

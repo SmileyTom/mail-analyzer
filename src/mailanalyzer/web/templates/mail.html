@@ -4,6 +4,7 @@
 <form class="search" method="get" action="/mail">
   {% if current_folder %}<input type="hidden" name="folder" value="{{ current_folder.id }}">
   {% else %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
+  {% if base.scope %}<input type="hidden" name="scope" value="{{ base.scope }}">{% endif %}
   <input type="search" name="q" value="{{ q }}" placeholder="{{ _("Suchen … z. B. dmarc:fail d:paypal.com has:attachment") }}" title="{{ search_help }}">
 </form>
 {% if upload_enabled %}
@@ -73,8 +74,15 @@
        title="{{ _("Ziehen zum Ändern der Breite, Doppelklick setzt zurück") }}"></div>
 
   <section class="list">
-    <div class="list-head">{{ _(title) }}{% if q %} · „{{ q }}“
-      <button type="button" class="link save-search" data-query="{{ q }}" title="{{ _("Diese Suche in der Seitenleiste speichern") }}">{{ _("Suche speichern") }}</button>{% endif %}</div>
+    <div class="list-head">{% if search_all %}{{ _("Alle Nachrichten") }}{% else %}{{ _(title) }}{% endif %}{% if q %} · „{{ q }}“
+      <button type="button" class="link save-search" data-query="{{ q }}" title="{{ _("Diese Suche in der Seitenleiste speichern") }}">{{ _("Suche speichern") }}</button>{% endif %}
+      {% if scopable %}
+      <nav class="scope-bar" aria-label="{{ _("Suchen in") }}">
+        <span class="muted">{{ _("Suchen in:") }}</span>
+        <a class="scope {% if search_all %}on{% endif %}" href="{{ url(view=base.view, folder=base.folder, q=q) }}">{{ _("Überall") }}</a>
+        <a class="scope {% if not search_all %}on{% endif %}" href="{{ url(view=base.view, folder=base.folder, q=q, scope='here') }}">{{ _(title) }}</a>
+      </nav>
+      {% endif %}</div>
     <div class="selbar" hidden>
       <span class="selcount"></span>
       <button type="button" data-bulk="compare" class="compare-btn" hidden title="{{ _("Header, Authentifizierung und Route der zwei Mails nebeneinander") }}">{{ _("Vergleichen") }}</button>
