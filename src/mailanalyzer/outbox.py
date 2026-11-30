@@ -1,0 +1,323 @@
+"""Outbox: queue, send, store in "Sent", flag the original.
+
+The web process only *queues* (``enqueue``); the worker sends (``run_due``)
+once the undo period has passed. Every mail is stored in the RawStore before
+it is sent, so nothing gets lost.
+
+States: queued → sending → sent | failed | cancelled | uncertain
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import datetime, timedelta, timezone
+from typing import Callable
+
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session, sessionmaker
+
+from . import smtp as smtp_mod
+from .actions import ActionError, ActionService, ImapPool, SPECIAL_PREFIX, _leaf
+from .compose import Built, known_addresses, remove_header
+from .config import AppConfig
+from .db import session_scope
+from .models import Draft, DraftAttachment, Event, Folder, Message, Outgoing, Setting, utcnow
+from .parsing import body_text, summarize
+from .storage import RawStore
+from .threads import key_from_raw
+
+log = logging.getLogger("mailanalyzer.outbox")
+
+COUNTING = ("queued", "sending", "sent", "uncertain")
+SENT_NAMES = {"sent", "gesendet", "gesendete objekte", "gesendete elemente", "sent items", "sent messages",
+              "sent mail", "gesendete nachrichten", "postausgang gesendet"}
+
+
+class SendRejected(Exception):
+    """Validation/limit problem – nothing was queued."""
+
+
+def _aware(dt: datetime | None) -> datetime | None:
+    return dt.replace(tzinfo=timezone.utc) if dt is not None and dt.tzinfo is None else dt
+
+
+class Outbox:
+    def __init__(self, config: AppConfig, factory: sessionmaker[Session], store: RawStore,
+                 pool: ImapPool, submit: Callable = smtp_mod.submit,
+                 clock: Callable[[], datetime] = utcnow):
+        self.config = config
+        self.factory = factory
+        self.store = store
+        self.pool = pool
+        self.submit = submit
+        self.clock = clock
+        self.actions = ActionService(config, factory, pool, store, clock)
+
+    # ------------------------------------------------------------ limits
+    def check_limits(self, s: Session, account_id: str, rcpts: list[str], attachments: list[int]) -> None:
+        from .settings import compose_limits
+        lim = compose_limits(s, self.config)
+        if len(rcpts) > lim.max_recipients:
+            raise SendRejected(f"Zu viele Empfänger ({len(rcpts)}, erlaubt {lim.max_recipients})")
+        if len(attachments) > lim.max_attachments:
+            raise SendRejected(f"Zu viele Anhänge ({len(attachments)}, erlaubt {lim.max_attachments})")
+        if sum(attachments) > lim.max_attachment_mb * 1024 * 1024:
+            raise SendRejected(f"Anhänge zusammen größer als {lim.max_attachment_mb:g} MB")
+        now = self.clock()
+
+        def count(since: datetime, account: str | None) -> int:
+            q = select(func.count()).select_from(Outgoing).where(Outgoing.state.in_(COUNTING),
+                                                                 Outgoing.created_at >= since)
+            if account:
+                q = q.where(Outgoing.account_id == account)
+            return s.scalar(q) or 0
+
+        if count(now - timedelta(hours=1), account_id) >= lim.per_hour:
+            raise SendRejected(f"Limit erreicht: höchstens {lim.per_hour} Mails pro Stunde für dieses Konto")
+        if count(now - timedelta(days=1), account_id) >= lim.per_day:
+            raise SendRejected(f"Limit erreicht: höchstens {lim.per_day} Mails pro Tag für dieses Konto")
+        if count(now - timedelta(hours=1), None) >= lim.global_per_hour:
+            raise SendRejected(f"Limit erreicht: höchstens {lim.global_per_hour} Mails pro Stunde insgesamt")
+        if lim.max_new_recipients_per_mail:
+            known = known_addresses(s, rcpts)
+            new = [r for r in rcpts if r.lower() not in known]
+            if len(new) > lim.max_new_recipients_per_mail:
+                raise SendRejected(f"Zu viele neue Empfänger ({len(new)}, erlaubt "
+                                   f"{lim.max_new_recipients_per_mail}) – Adressen, an die noch nie "
+                                   "gesendet und von denen nie Mail empfangen wurde")
+
+    # ----------------------------------------------------------- enqueue
+    def enqueue(self, s: Session, account_id: str, built: Built, *, draft_id: int | None = None,
+                kind: str = "mail", ref_message_id: int | None = None, ref_flag: str | None = None,
+                delay: int | None = None) -> Outgoing:
+        now = self.clock()
+        sha = self.store.put(built.data)
+        msg = s.scalar(select(Message).where(Message.sha256 == sha))
+        if msg is None:
+            sm = summarize(built.data)
+            msg = Message(sha256=sha, size=len(built.data), source="sent", message_id=sm.message_id or None,
+                          subject=sm.subject or None, from_name=sm.from_name or None,
+                          from_addr=sm.from_addr or None, to_addrs=sm.to_addrs or None, date=sm.date,
+                          has_attachments=sm.has_attachments, snippet=sm.snippet or None,
+                          body_text=body_text(built.data), thread_key=key_from_raw(built.data),
+                          first_seen_at=now)
+            s.add(msg)
+            s.flush()
+        delay = self.config.compose.undo_seconds if delay is None else delay
+        row = Outgoing(account_id=account_id, kind=kind, draft_id=draft_id, message_id=msg.id,
+                       header_message_id=built.msgid, envelope_from=built.envelope_from,
+                       rcpt_to=built.rcpts, subject=built.subject[:2000], state="queued",
+                       send_after=now + timedelta(seconds=delay), created_at=now, updated_at=now,
+                       ref_message_id=ref_message_id, ref_flag=ref_flag)
+        s.add(row)
+        s.flush()
+        s.add(Event(message_id=msg.id, account_id=account_id, type="send_queued", created_at=now,
+                    details={"outgoing_id": row.id, "recipients": len(built.rcpts)}))
+        if draft_id:
+            d = s.get(Draft, draft_id)
+            if d is not None:
+                d.state = "queued"
+        return row
+
+    # ------------------------------------------------------- user actions
+    def cancel(self, outgoing_id: int) -> int | None:
+        """Undo within the waiting time. Returns the draft id to reopen."""
+        with session_scope(self.factory) as s:
+            row = s.get(Outgoing, outgoing_id)
+            if row is None or row.state != "queued":
+                return None
+            row.state, row.updated_at = "cancelled", self.clock()
+            s.add(Event(message_id=row.message_id, account_id=row.account_id, type="send_cancelled",
+                        created_at=self.clock(), details={"outgoing_id": row.id}))
+            d = s.get(Draft, row.draft_id) if row.draft_id else None
+            if d is not None:
+                d.state = "editing"
+                return d.id
+            return -1
+
+    def retry(self, outgoing_id: int) -> bool:
+        with session_scope(self.factory) as s:
+            row = s.get(Outgoing, outgoing_id)
+            if row is None or row.state not in ("failed", "uncertain"):
+                return False
+            row.state, row.send_after, row.updated_at = "queued", self.clock(), self.clock()
+            row.attempts = 0
+            return True
+
+    def mark_sent(self, outgoing_id: int) -> bool:
+        """'uncertain' resolved by the user: it did arrive."""
+        with session_scope(self.factory) as s:
+            row = s.get(Outgoing, outgoing_id)
+            if row is None or row.state != "uncertain":
+                return False
+            self._sent(s, row, "von Hand als gesendet markiert")
+        self._after_send(outgoing_id)
+        return True
+
+    def discard(self, outgoing_id: int) -> bool:
+        with session_scope(self.factory) as s:
+            row = s.get(Outgoing, outgoing_id)
+            if row is None or row.state not in ("failed", "uncertain", "cancelled"):
+                return False
+            row.state, row.updated_at = "discarded", self.clock()
+            return True
+
+    # -------------------------------------------------------------- worker
+    def recover(self) -> int:
+        """After a crash: whatever was 'sending' may or may not have left."""
+        with session_scope(self.factory) as s:
+            rows = list(s.scalars(select(Outgoing).where(Outgoing.state == "sending")))
+            for r in rows:
+                r.state, r.updated_at = "uncertain", self.clock()
+                r.last_error = "Worker wurde während des Sendens beendet – unklar, ob die Mail angekommen ist"
+            return len(rows)
+
+    def due(self) -> list[int]:
+        with self.factory() as s:
+            return list(s.scalars(select(Outgoing.id).where(Outgoing.state == "queued",
+                                                            Outgoing.send_after <= self.clock())
+                                  .order_by(Outgoing.send_after, Outgoing.id).limit(20)))
+
+    def run_due(self) -> int:
+        n = 0
+        for oid in self.due():
+            self.process(oid)
+            n += 1
+        return n
+
+    def process(self, outgoing_id: int) -> str:
+        with session_scope(self.factory) as s:
+            row = s.get(Outgoing, outgoing_id)
+            if row is None or row.state != "queued" or _aware(row.send_after) > self.clock():
+                return row.state if row else "missing"
+            acc = self.config.account(row.account_id)
+            if acc is None or not acc.can_send or not self.config.compose.enabled:
+                row.state, row.last_error = "failed", "Senden für dieses Konto nicht (mehr) freigeschaltet"
+                return row.state
+            row.state, row.attempts, row.updated_at = "sending", row.attempts + 1, self.clock()
+            sha = s.get(Message, row.message_id).sha256
+            envelope, rcpts = row.envelope_from, list(row.rcpt_to)
+        wire = remove_header(remove_header(self.store.get(sha), "Bcc"), "Resent-Bcc")
+        try:
+            result = self.submit(acc, envelope, rcpts, wire)
+        except smtp_mod.SendError as exc:
+            log.warning("[%s] outgoing %s: %s (%s)", acc.id, outgoing_id, exc, exc.kind)
+            return self._failed(outgoing_id, exc)
+        except Exception as exc:  # unexpected – do not resend blindly
+            log.exception("[%s] outgoing %s crashed", acc.id, outgoing_id)
+            return self._failed(outgoing_id, smtp_mod.SendError(f"{type(exc).__name__}: {exc}", "uncertain"))
+        with session_scope(self.factory) as s:
+            row = s.get(Outgoing, outgoing_id)
+            note = result.response
+            if result.refused:
+                note += " · abgelehnt: " + "; ".join(f"{k}: {v}" for k, v in result.refused.items())
+            self._sent(s, row, note)
+        self._after_send(outgoing_id)
+        return "sent"
+
+    def _sent(self, s: Session, row: Outgoing, response: str) -> None:
+        now = self.clock()
+        row.state, row.sent_at, row.smtp_response, row.updated_at = "sent", now, response[:2000], now
+        row.last_error = None
+        s.add(Event(message_id=row.message_id, account_id=row.account_id, type="sent", created_at=now,
+                    details={"outgoing_id": row.id, "recipients": len(row.rcpt_to), "response": response[:300]}))
+        if row.draft_id:
+            s.execute(delete(DraftAttachment).where(DraftAttachment.draft_id == row.draft_id))
+            s.execute(delete(Draft).where(Draft.id == row.draft_id))
+
+    def _failed(self, outgoing_id: int, exc: smtp_mod.SendError) -> str:
+        retry = self.config.compose.retry
+        with session_scope(self.factory) as s:
+            row = s.get(Outgoing, outgoing_id)
+            now = self.clock()
+            row.last_error, row.updated_at = str(exc)[:2000], now
+            if exc.kind == "temporary" and row.attempts < retry.attempts:
+                steps = retry.backoff_minutes or [5]
+                wait = steps[min(row.attempts - 1, len(steps) - 1)]
+                row.state, row.send_after = "queued", now + timedelta(minutes=wait)
+            else:
+                row.state = "uncertain" if exc.kind == "uncertain" else "failed"
+                s.add(Event(message_id=row.message_id, account_id=row.account_id, type="send_failed",
+                            created_at=now, details={"outgoing_id": row.id, "error": str(exc)[:500],
+                                                     "kind": exc.kind}))
+                if row.draft_id and row.state == "failed":
+                    d = s.get(Draft, row.draft_id)
+                    if d is not None:
+                        d.state = "editing"
+            return row.state
+
+    # ------------------------------------------------- Sent copy and flags
+    def sent_folder(self, s: Session, account_id: str) -> str | None:
+        acc = self.config.account(account_id)
+        if acc and "sent" in acc.special_folders:
+            return acc.special_folders["sent"]  # type: ignore[index]
+        folders = list(s.scalars(select(Folder).where(Folder.account_id == account_id,
+                                                      Folder.removed_at.is_(None),
+                                                      Folder.selectable.is_(True))))
+        chosen = s.get(Setting, SPECIAL_PREFIX + account_id + ":sent")
+        if chosen and chosen.value and chosen.value.get("name") in {f.name for f in folders}:
+            return chosen.value["name"]
+        flagged = sorted(f.name for f in folders if f.special_use == "\\Sent")
+        if flagged:
+            return flagged[0]
+        named = [f.name for f in folders if _leaf(f).casefold() in SENT_NAMES]
+        return min(named, key=lambda n: (len(n), n)) if named else None
+
+    def append_sent(self, outgoing_id: int) -> str:
+        with session_scope(self.factory) as s:
+            row = s.get(Outgoing, outgoing_id)
+            acc = self.config.account(row.account_id)
+            if row.state != "sent":
+                return row.append_state
+            if acc is None or not acc.send.save_sent:
+                row.append_state = "skipped"
+                return row.append_state
+            folder = self.sent_folder(s, row.account_id)
+            msg = s.get(Message, row.message_id)
+            sha, date = msg.sha256, msg.date
+            if folder is None:
+                row.append_state, row.append_error = "failed", "Kein Gesendet-Ordner gefunden (special_folders.sent)"
+                return row.append_state
+        try:
+            with self.pool.session(acc) as client:
+                client.append(folder, self.store.get(sha), flags=(b"\\Seen",), msg_time=_aware(date))
+            state, error = "done", None
+        except Exception as exc:
+            log.warning("[%s] append to %s failed: %s", acc.id, folder, exc)
+            state, error = "failed", f"{type(exc).__name__}: {exc}"[:1000]
+        with session_scope(self.factory) as s:
+            row = s.get(Outgoing, outgoing_id)
+            row.append_state, row.append_error = state, error
+            if state == "done":
+                s.add(Event(message_id=row.message_id, account_id=row.account_id, type="appended",
+                            folder_to=folder, created_at=self.clock(), details={"outgoing_id": row.id}))
+        return state
+
+    def flag_original(self, outgoing_id: int) -> None:
+        with self.factory() as s:
+            row = s.get(Outgoing, outgoing_id)
+            ref, flag = row.ref_message_id, row.ref_flag
+        if not ref or flag not in ("answered", "forwarded"):
+            return
+        try:
+            r = self.actions.perform(flag, [(ref, None)])
+            if r.failed:
+                log.info("flag %s on message %s: %s", flag, ref, r.failed[0].get("error"))
+        except ActionError as exc:
+            log.info("flag %s on message %s: %s", flag, ref, exc)
+
+    def _after_send(self, outgoing_id: int) -> None:
+        self.append_sent(outgoing_id)
+        self.flag_original(outgoing_id)
+
+    def cleanup_drafts(self) -> int:
+        days = self.config.compose.draft_retention_days
+        if not days:
+            return 0
+        cutoff = self.clock() - timedelta(days=days)
+        with session_scope(self.factory) as s:
+            ids = list(s.scalars(select(Draft.id).where(Draft.state == "editing", Draft.updated_at < cutoff)))
+            if ids:
+                s.execute(delete(DraftAttachment).where(DraftAttachment.draft_id.in_(ids)))
+                s.execute(delete(Draft).where(Draft.id.in_(ids)))
+            return len(ids)

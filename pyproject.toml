@@ -26,14 +26,17 @@ dependencies = [
     "authres>=1.2",
     "publicsuffixlist>=1.0",
     "python-multipart>=0.0.9",
+    "webauthn>=2.2",        # passkey login
+    "segno>=1.6",           # QR code for TOTP setup (pure Python)
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "httpx>=0.27", "pillow>=10"]   # pillow: tools/make_icons.py
+dev = ["pytest>=8", "httpx>=0.27", "pillow>=10", "aiosmtpd>=1.4"]   # pillow: tools/make_icons.py
 
 [project.scripts]
 mail-analyzer-worker = "mailanalyzer.worker:main"
 mail-analyzer-backup = "mailanalyzer.backup:main"
+mail-analyzer-admin = "mailanalyzer.admin:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/mailanalyzer"]

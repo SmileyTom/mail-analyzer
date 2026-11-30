@@ -4,7 +4,7 @@
 <main class="page help-page">
   <h1>Hilfe</h1>
   <nav class="help-toc">
-    <a href="#tastatur">Tastatur</a> · <a href="#maus">Maus &amp; Ansicht</a> · <a href="#aktionen">Aktionen</a> ·
+    <a href="#tastatur">Tastatur</a> · <a href="#maus">Maus &amp; Ansicht</a> · <a href="#aktionen">Aktionen</a> · <a href="#senden">Senden</a> · <a href="#anmeldung">Anmeldung</a> ·
     <a href="#suche">Suche</a> · <a href="#analyse">Analyse</a> · <a href="#konten">Konten &amp; Status</a>
   </nav>
 
@@ -33,6 +33,14 @@
       <tr><td><kbd>s</kbd></td><td>markieren (Stern) umschalten</td></tr>
       <tr><td><kbd>z</kbd></td><td>letzte Aktion rückgängig machen</td></tr>
     </table>
+    <table class="grid keys">
+      <tr><th colspan="2">Schreiben <span class="muted">(wenn Senden eingerichtet ist)</span></th></tr>
+      <tr><td><kbd>n</kbd></td><td>neue E-Mail</td></tr>
+      <tr><td><kbd>r</kbd></td><td>antworten</td></tr>
+      <tr><td><kbd>a</kbd></td><td>allen antworten</td></tr>
+      <tr><td><kbd>f</kbd></td><td>weiterleiten</td></tr>
+      <tr><td><kbd>⌘</kbd> + <kbd>↩</kbd></td><td>im Editor: senden</td></tr>
+    </table>
   </div>
 
   <h2 id="maus">Maus &amp; Ansicht</h2>
@@ -60,6 +68,25 @@
     <li>Vor jeder Aktion prüft die App, ob unter der gespeicherten UID noch genau diese Mail liegt. Hat ein anderes Gerät sie inzwischen verschoben, wird abgebrochen statt die falsche Mail zu treffen.</li>
     <li>Zielordner (Archiv/Spam/Papierkorb) werden automatisch erkannt – über die Kennzeichnung des Servers oder übliche Namen wie „Archiv“/„Archive“; bei Gmail archiviert die App nach „Alle Nachrichten“. Fehlt der Ordner, fragt die App, ob sie ihn anlegen soll. Feste Namen gehen auch in <code>config.yaml</code> unter <code>special_folders</code>.</li>
     <li>Mails, die auf dem Server gelöscht wurden, bleiben im Archiv dieser App: „Auf Server gelöscht“.</li>
+  </ul>
+
+  <h2 id="senden">Schreiben &amp; Senden</h2>
+  <ul>
+    <li>Senden wird in <code>config.yaml</code> eingeschaltet (<code>compose.enabled</code> und pro Konto <code>send.enabled</code>, Konto mit <code>mode: read_write</code>). Unterstützt sind zunächst WEB.DE und GMX.</li>
+    <li>Mails werden als Klartext geschrieben. Entwürfe speichert die App automatisch – nur lokal, nicht im Entwürfe-Ordner des Servers.</li>
+    <li>Nach „Senden“ bleibt eine kurze Frist (Standard 10 Sekunden) für „Rückgängig“. Danach sendet der Worker; die Mail landet im Gesendet-Ordner des Servers und die Originalmail bekommt den Antwort- bzw. Weiterleitungspfeil (wie in Apple Mail).</li>
+    <li>„Als Anhang weiterleiten“ hängt das Original unverändert als .eml an – mit allen Headern und DKIM-Signaturen, z. B. für Abuse-Meldungen.</li>
+    <li>Vor dem Senden warnt die App bei verwechselbaren Empfänger-Domains, abweichendem Reply-To, einer Original-Mail ohne DMARC-„pass“, einem erwähnten, aber fehlenden Anhang, leerem Betreff und vielen sichtbaren Empfängern.</li>
+    <li>Limits (Mails pro Stunde/Tag, Empfänger, neue Empfänger, Anhänge) stehen in <code>config.yaml</code> unter <code>compose.limits</code>; die Anhang-Limits lassen sich auch unter <a href="/settings">Einstellungen</a> ändern.</li>
+    <li>Der <a href="/outbox">Postausgang</a> zeigt wartende, gesendete und fehlgeschlagene Mails. „unklar“ heißt: Die Verbindung brach während der Übertragung ab – solche Mails werden nie automatisch erneut gesendet.</li>
+    <li>„Testmail an …“ unter Einstellungen → Konten schickt eine Mail an die eigene Adresse; sobald sie da ist, zeigt der Postausgang den Link zur Analyse (DKIM/SPF/DMARC der eigenen Mail).</li>
+  </ul>
+
+  <h2 id="anmeldung">Anmeldung &amp; Sicherheit</h2>
+  <ul>
+    <li>Unter <a href="/settings/security">Einstellungen → Sicherheit</a> wählst du die Schutzstufe: kein Schutz, nur Passwort, Passwort + Einmalcode, Passwort + Passkey oder Einmalcode (empfohlen: am Mac Touch ID, sonst der Code), Passwort + Einmalcode + Passkey (Reihenfolge wählbar), Passwort + Passkey oder nur Passkey (optional mit Passwort + Einmalcode als Ausweichweg).</li>
+    <li>Ebenda: nach wie vielen Stunden Inaktivität abgemeldet wird und wann eine erneute Anmeldung nötig ist – beim Senden, bei Postfach-Aktionen, bei Einstellungen und Sicherheitseinstellungen.</li>
+    <li>Wiederherstellungscodes ersetzen einmalig den Einmalcode- oder Passkey-Schritt. Ausgesperrt? Auf dem Server <code>docker compose exec web mail-analyzer-admin auth-reset</code>.</li>
   </ul>
 
   <h2 id="suche">Suche</h2>

@@ -29,6 +29,8 @@
         {% if deleted_count %}<span class="count">{{ deleted_count }}</span>{% endif %}</a>
       {% if upload_enabled %}<a class="nav {% if active_view == 'uploads' %}active{% endif %}" href="/mail?view=uploads">{{ _("Hochgeladen") }}
         {% if upload_count %}<span class="count">{{ upload_count }}</span>{% endif %}</a>{% endif %}
+      {% if compose_counts %}<a class="nav" href="/drafts">{{ _("Entwürfe") }}{% if compose_counts.drafts %}<span class="count">{{ compose_counts.drafts }}</span>{% endif %}</a>
+      <a class="nav" href="/outbox">{{ _("Postausgang") }}{% if compose_counts.outbox %}<span class="count {% if compose_counts.outbox_problems %}bad{% endif %}">{{ compose_counts.outbox }}</span>{% endif %}</a>{% endif %}
     </div>
     {% if saved_searches %}
     <div class="group">

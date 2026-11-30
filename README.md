@@ -66,9 +66,23 @@ their mail without disturbing their normal clients (Apple Mail, phone, …).
   range, Shift+↑/↓ extends, Cmd+A selects the page, Esc clears. Built-in help
   page with all shortcuts (`?`).
 
-> Status: phases 1–3 of the [plan](PLAN.md) and the first part of phase 4
-> (indicators, BIMI, compare, statistics). OAuth2, passkey login and a release
-> follow.
+* **Writing and sending (opt-in)** – new mail, reply, reply all, forward
+  (inline, with attachments, or *as attachment*: the original bytes unchanged as
+  `message/rfc822`, ideal for abuse reports). Plain text, local drafts with
+  autosave, "undo send" period, outbox with retries; the app stores the copy in
+  the server's Sent folder and sets `\Answered`/`$Forwarded` on the original.
+  Pre-send warnings for look-alike recipient domains, a diverging Reply-To,
+  originals that failed DMARC and forgotten attachments; configurable sending
+  limits. A "test mail" button sends to yourself so you can check DKIM/SPF/DMARC
+  of your own outgoing mail. Supported so far: WEB.DE and GMX.
+* **Login** – protection levels from "none" to password + one-time code (TOTP) +
+  passkey (WebAuthn, Touch ID / Face ID / security keys) or passkey only, recovery
+  codes, session list; configurable idle timeout and re-authentication before
+  sending, mailbox actions or settings.
+
+> Status: phases 1–3 of the [plan](PLAN.md), the first part of phase 4
+> (indicators, BIMI, compare, statistics) and phase 5 – login and sending
+> ([PLAN_SENDEN.md](PLAN_SENDEN.md)). OAuth2 and a release follow.
 
 ## Quick start (Docker)
 
@@ -97,8 +111,67 @@ the list fills up as it goes.
 
 The container only listens on `127.0.0.1:8080`. See
 [`deploy/apache/mail-analyzer.conf.example`](deploy/apache/mail-analyzer.conf.example)
-for an Apache vhost. Keep `MA_AUTH_PASSWORD` set even behind the proxy – the
-app processes untrusted, potentially malicious mail.
+for an Apache vhost. Protect the app even behind the proxy – it processes
+untrusted, potentially malicious mail: set up the login under **Settings →
+Security** (until then `MA_AUTH_PASSWORD` acts as HTTP Basic login).
+Passkeys need HTTPS (or `localhost`) and are bound to the host name the app is
+opened under; the Apache example forwards `Host` and `X-Forwarded-Proto` as
+required.
+
+## Login
+
+Settings → Security: first set up the factors (password, one-time code via any
+authenticator app, passkeys, recovery codes), then choose the protection level:
+
+| Level | Sign-in |
+|---|---|
+| none | – |
+| password | password |
+| password + one-time code | password → TOTP |
+| password + passkey or one-time code | password → passkey *or* TOTP (recommended) |
+| password + one-time code + passkey | password → TOTP → passkey (or passkey before TOTP) |
+| password + passkey | password → passkey |
+| passkey only | passkey with user verification; optional fallback password → TOTP |
+
+Also there: idle timeout (default 12 h), maximum session length, and how old the
+last sign-in may be before sending (default 120 min), mailbox actions, settings
+or security settings (default 15 min) require signing in again.
+
+Locked out? On the server:
+
+```
+docker compose exec web mail-analyzer-admin auth-status
+docker compose exec web mail-analyzer-admin auth-reset            # new password, level "password"
+docker compose exec web mail-analyzer-admin auth-reset --disable  # switch protection off
+docker compose exec web mail-analyzer-admin auth-logout-all
+```
+
+## Sending
+
+Disabled by default. Enable it with `compose.enabled: true` and per account:
+
+```yaml
+accounts:
+  - id: webde
+    preset: webde
+    username: me@web.de
+    password_env: IMAP_PASSWORD_WEBDE
+    mode: read_write          # needed for the Sent copy and the replied flag
+    send:
+      enabled: true           # SMTP smtp.web.de:587 STARTTLS from the preset
+    identities:               # allowed sender addresses (default: username)
+      - address: me@web.de
+        name: "Max Mustermann"
+```
+
+Only the presets `webde` and `gmx` are released for sending so far; other
+providers can be tried with `send.experimental: true` (and `send.smtp` for own
+servers). Messages are queued, sent by the worker after `compose.undo_seconds`
+(default 10), then appended to the Sent folder. Temporary SMTP errors are
+retried (`compose.retry`); if the connection breaks *during* the transfer the
+message is marked "unclear" and never resent automatically. All limits and
+pre-send warnings are configurable under `compose` (see the example config); the
+attachment limits can also be changed in the app under Settings.
 
 ## Configuration
 
@@ -130,7 +203,8 @@ Override them with `special_folders`. `mark_read_on_open: true` marks a message 
 server when you open it in the app (default: off).
 
 Shortcuts: `e` archive · `!` spam · `Del`/`#` trash · `v` move · `u` read/unread ·
-`s` flag · `x` select · `z` undo · `j`/`k` next/previous · `/` search.
+`s` flag · `x` select · `z` undo · `j`/`k` next/previous · `/` search ·
+`n` new · `r` reply · `a` reply all · `f` forward (when sending is set up).
 
 ## Backup
 

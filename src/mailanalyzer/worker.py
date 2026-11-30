@@ -137,6 +137,29 @@ def _record_error(syncer: AccountSyncer, message: str) -> None:
         log.exception("could not record account error")
 
 
+OUTBOX_POLL_SECONDS = 2
+
+
+def outbox_loop(config: AppConfig, factory, store: RawStore, stop: threading.Event) -> None:
+    """Send queued mails once their undo period is over (see outbox.py)."""
+    from .actions import ImapPool
+    from .outbox import Outbox
+    box = Outbox(config, factory, store, ImapPool(connect))
+    n = box.recover()
+    if n:
+        log.warning("outbox: %s mail(s) were being sent when the worker stopped – marked 'uncertain'", n)
+    last_cleanup = 0.0
+    import time as _time
+    while not stop.wait(OUTBOX_POLL_SECONDS):
+        try:
+            box.run_due()
+            if _time.monotonic() - last_cleanup > 3600:
+                box.cleanup_drafts()
+                last_cleanup = _time.monotonic()
+        except Exception:
+            log.exception("outbox loop failed")
+
+
 def run(config: AppConfig) -> None:
     engine = make_engine()
     init_db(engine)
@@ -169,6 +192,11 @@ def run(config: AppConfig) -> None:
     t = threading.Thread(target=runner.run_forever, args=(stop,), name="analysis", daemon=True)
     t.start()
     threads.append(t)
+    if config.sending_accounts:
+        t = threading.Thread(target=outbox_loop, args=(config, factory, store, stop), name="outbox",
+                             daemon=True)
+        t.start()
+        threads.append(t)
     stop.wait()
     for t in threads:
         t.join(timeout=30)

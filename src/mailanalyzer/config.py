@@ -42,6 +42,18 @@ PROVIDER_PRESETS: dict[str, dict] = {
 }
 
 
+# SMTP submission endpoints. "supported": tested with real mail – only these
+# presets may enable sending (others need send.experimental: true).
+SMTP_PRESETS: dict[str, dict] = {
+    "webde": {"host": "smtp.web.de", "port": 587, "security": "starttls", "supported": True},
+    "gmx": {"host": "mail.gmx.net", "port": 587, "security": "starttls", "supported": True},
+    "mailcom": {"host": "smtp.mail.com", "port": 587, "security": "starttls", "supported": False},
+    "ionos": {"host": "smtp.ionos.de", "port": 465, "security": "tls", "supported": False},
+    "icloud": {"host": "smtp.mail.me.com", "port": 587, "security": "starttls", "supported": False},
+    "gmail": {"host": "smtp.gmail.com", "port": 465, "security": "tls", "supported": False},
+}
+
+
 class ConfigError(Exception):
     pass
 
@@ -54,6 +66,43 @@ class FolderFilter(BaseModel):
         if not any(fnmatch.fnmatchcase(name, p) for p in self.include):
             return False
         return not any(fnmatch.fnmatchcase(name, p) for p in self.exclude)
+
+
+class SmtpConfig(BaseModel):
+    host: str
+    port: int = 587
+    # tls = TLS from the start (465), starttls = upgrade (587). There is no
+    # plaintext option for real servers.
+    security: Literal["tls", "starttls"] = "starttls"
+    tls_verify: bool = True
+    timeout: int = 60
+
+
+class SendConfig(BaseModel):
+    enabled: bool = False
+    smtp: SmtpConfig | None = None          # default: from the preset
+    username: str | None = None             # default: the IMAP username
+    password_env: str | None = None         # default: the IMAP password
+    password_file: str | None = None
+    save_sent: bool = True                  # the app stores a copy in the Sent folder
+    experimental: bool = False              # allow presets/servers not tested yet
+
+
+class Identity(BaseModel):
+    address: str
+    name: str = ""
+    reply_to: str | None = None
+    signature: str = ""
+
+    @field_validator("address", "reply_to")
+    @classmethod
+    def _addr(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        v = v.strip()
+        if not re.fullmatch(r"[^@\s<>,;\"]+@[^@\s<>,;\"]+\.[^@\s<>,;\"]+", v):
+            raise ValueError(f"invalid e-mail address: {v!r}")
+        return v
 
 
 class AccountConfig(BaseModel):
@@ -74,7 +123,7 @@ class AccountConfig(BaseModel):
     mode: Literal["read_only", "read_write"] = "read_only"
     # Target folders for actions. Default: detected via IMAP SPECIAL-USE
     # (\\Archive, \\Junk, \\Trash). Override with the exact folder name.
-    special_folders: dict[Literal["archive", "junk", "trash"], str] = Field(default_factory=dict)
+    special_folders: dict[Literal["archive", "junk", "trash", "sent"], str] = Field(default_factory=dict)
     # Mark a message as read on the server when it is opened in the app.
     mark_read_on_open: bool = False
     enabled: bool = True
@@ -90,6 +139,9 @@ class AccountConfig(BaseModel):
     # Defaults come from the preset; add forwarders you trust (e.g. "*.web.de").
     trust_boundary: list[str] | None = None
     include_in_backup: bool = True
+    # Sending (phase 5): SMTP submission and the sender addresses allowed.
+    send: SendConfig = Field(default_factory=SendConfig)
+    identities: list[Identity] = Field(default_factory=list)
 
     @field_validator("id")
     @classmethod
@@ -110,24 +162,56 @@ class AccountConfig(BaseModel):
             raise ValueError(f"account {self.id!r}: either 'host' or 'preset' is required")
         if not (self.password_env or self.password_file):
             raise ValueError(f"account {self.id!r}: set 'password_env' or 'password_file'")
+        if self.send.enabled:
+            preset = SMTP_PRESETS.get(self.preset or "")
+            if self.send.smtp is None:
+                if preset is None:
+                    raise ValueError(f"account {self.id!r}: send.smtp (host/port) is required without a preset")
+                self.send.smtp = SmtpConfig(host=preset["host"], port=preset["port"],
+                                            security=preset["security"])
+            supported = bool(preset and preset["supported"])
+            if not supported and not self.send.experimental:
+                raise ValueError(
+                    f"account {self.id!r}: sending is so far only supported for WEB.DE and GMX – "
+                    "set send.experimental: true to try another provider")
+            if self.mode != "read_write":
+                raise ValueError(f"account {self.id!r}: send.enabled needs mode: read_write "
+                                 "(Sent folder copy, \\Answered flag)")
+        if not self.identities and "@" in self.username:
+            self.identities = [Identity(address=self.username)]
         return self
+
+    @property
+    def can_send(self) -> bool:
+        return self.enabled and self.send.enabled
+
+    def smtp_password(self) -> str:
+        if self.send.password_file or self.send.password_env:
+            return _secret(self.id, self.send.password_env, self.send.password_file)
+        return self.password()
+
+    def identity(self, address: str) -> "Identity | None":
+        address = (address or "").strip().lower()
+        return next((i for i in self.identities if i.address.lower() == address), None)
 
     @property
     def display_name(self) -> str:
         return self.name or self.username
 
     def password(self) -> str:
-        if self.password_file:
-            p = Path(self.password_file)
-            if not p.is_file():
-                raise ConfigError(f"account {self.id!r}: password file {p} not found")
-            return p.read_text().strip()
-        value = os.environ.get(self.password_env or "")
-        if not value:
-            raise ConfigError(
-                f"account {self.id!r}: environment variable {self.password_env} is empty"
-            )
-        return value
+        return _secret(self.id, self.password_env, self.password_file)
+
+
+def _secret(account_id: str, env: str | None, file: str | None) -> str:
+    if file:
+        p = Path(file)
+        if not p.is_file():
+            raise ConfigError(f"account {account_id!r}: password file {p} not found")
+        return p.read_text().strip()
+    value = os.environ.get(env or "")
+    if not value:
+        raise ConfigError(f"account {account_id!r}: environment variable {env} is empty")
+    return value
 
 
 ALL_TABS = ["message", "indicators", "auth", "route", "headers", "mime", "raw", "history"]
@@ -169,6 +253,41 @@ class AnalysisConfig(BaseModel):
         if unknown:
             raise ValueError(f"unknown analysis modules: {', '.join(sorted(unknown))}")
         return v
+
+
+class ComposeLimits(BaseModel):
+    max_recipients: int = Field(50, ge=1, le=10_000)          # To + Cc + Bcc per mail
+    max_attachment_mb: float = Field(25, gt=0, le=500)         # sum per mail
+    max_attachments: int = Field(20, ge=0, le=500)
+    per_hour: int = Field(30, ge=1, le=100_000)                # per account
+    per_day: int = Field(200, ge=1, le=1_000_000)              # per account
+    global_per_hour: int = Field(60, ge=1, le=100_000)         # all accounts
+    max_new_recipients_per_mail: int = Field(10, ge=0, le=10_000)  # 0 = no limit
+
+
+class ComposeRetry(BaseModel):
+    attempts: int = Field(5, ge=1, le=50)
+    backoff_minutes: list[float] = Field(default_factory=lambda: [1, 5, 15, 60])
+
+
+class ComposeWarnings(BaseModel):
+    lookalike_domain: bool = True
+    reply_to_differs: bool = True
+    original_failed_dmarc: bool = True
+    missing_attachment: bool = True
+    empty_subject: bool = True
+    many_visible_recipients: int = Field(10, ge=0)  # 0 = off
+
+
+class ComposeConfig(BaseModel):
+    enabled: bool = False
+    undo_seconds: int = Field(10, ge=0, le=600)
+    draft_autosave_seconds: int = Field(5, ge=1, le=600)
+    draft_retention_days: int = Field(0, ge=0)   # 0 = keep drafts
+    x_mailer: str = ""                           # empty = no X-Mailer header
+    limits: ComposeLimits = Field(default_factory=ComposeLimits)
+    retry: ComposeRetry = Field(default_factory=ComposeRetry)
+    warnings: ComposeWarnings = Field(default_factory=ComposeWarnings)
 
 
 class UploadConfig(BaseModel):
@@ -213,6 +332,7 @@ class AppConfig(BaseModel):
     analysis: AnalysisConfig = Field(default_factory=AnalysisConfig)
     upload: UploadConfig = Field(default_factory=UploadConfig)
     backup: BackupConfig = Field(default_factory=BackupConfig)
+    compose: ComposeConfig = Field(default_factory=ComposeConfig)
 
     @model_validator(mode="after")
     def _unique_ids(self) -> "AppConfig":
@@ -228,6 +348,10 @@ class AppConfig(BaseModel):
 
     def account(self, account_id: str) -> AccountConfig | None:
         return next((a for a in self.accounts if a.id == account_id), None)
+
+    @property
+    def sending_accounts(self) -> list[AccountConfig]:
+        return [a for a in self.accounts if a.can_send] if self.compose.enabled else []
 
 
 def load_config(path: str | os.PathLike | None = None) -> AppConfig:

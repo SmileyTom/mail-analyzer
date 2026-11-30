@@ -4,7 +4,7 @@
 <main class="page help-page">
   <h1>Help</h1>
   <nav class="help-toc">
-    <a href="#keyboard">Keyboard</a> · <a href="#mouse">Mouse &amp; view</a> · <a href="#actions">Actions</a> ·
+    <a href="#keyboard">Keyboard</a> · <a href="#mouse">Mouse &amp; view</a> · <a href="#actions">Actions</a> · <a href="#sending">Sending</a> · <a href="#login">Login</a> ·
     <a href="#search">Search</a> · <a href="#analysis">Analysis</a> · <a href="#accounts">Accounts &amp; status</a>
   </nav>
 
@@ -33,6 +33,14 @@
       <tr><td><kbd>s</kbd></td><td>toggle flag (star)</td></tr>
       <tr><td><kbd>z</kbd></td><td>undo the last action</td></tr>
     </table>
+    <table class="grid keys">
+      <tr><th colspan="2">Writing <span class="muted">(when sending is set up)</span></th></tr>
+      <tr><td><kbd>n</kbd></td><td>new message</td></tr>
+      <tr><td><kbd>r</kbd></td><td>reply</td></tr>
+      <tr><td><kbd>a</kbd></td><td>reply all</td></tr>
+      <tr><td><kbd>f</kbd></td><td>forward</td></tr>
+      <tr><td><kbd>⌘</kbd> + <kbd>↩</kbd></td><td>in the editor: send</td></tr>
+    </table>
   </div>
 
   <h2 id="mouse">Mouse &amp; view</h2>
@@ -60,6 +68,25 @@
     <li>Before every action the app checks that exactly this message is still stored under the saved UID. If another device moved it meanwhile, the action is aborted instead of hitting the wrong message.</li>
     <li>Target folders (archive/junk/trash) are detected automatically – from the server's flags or common names such as “Archive”/“Archiv”; on Gmail the app archives to “All Mail”. If the folder is missing, the app asks whether to create it. Fixed names can also be set in <code>config.yaml</code> under <code>special_folders</code>.</li>
     <li>Messages deleted on the server stay in this app's archive: “Deleted on server”.</li>
+  </ul>
+
+  <h2 id="sending">Writing &amp; sending</h2>
+  <ul>
+    <li>Sending is switched on in <code>config.yaml</code> (<code>compose.enabled</code> and <code>send.enabled</code> per account, account with <code>mode: read_write</code>). For now WEB.DE and GMX are supported.</li>
+    <li>Messages are plain text. Drafts are saved automatically – only in the app, not in the server's drafts folder.</li>
+    <li>After “Send” there is a short period (default 10 seconds) to undo. Then the worker sends; the message is stored in the server's Sent folder and the original gets the replied/forwarded arrow (like Apple Mail).</li>
+    <li>“Forward as attachment” attaches the original unchanged as .eml – with all headers and DKIM signatures, e.g. for abuse reports.</li>
+    <li>Before sending, the app warns about look-alike recipient domains, a diverging Reply-To, an original that failed DMARC, a mentioned but missing attachment, an empty subject and many visible recipients.</li>
+    <li>Limits (mails per hour/day, recipients, new recipients, attachments) are set in <code>config.yaml</code> under <code>compose.limits</code>; the attachment limits can also be changed under <a href="/settings">Settings</a>.</li>
+    <li>The <a href="/outbox">outbox</a> lists waiting, sent and failed messages. “unclear” means the connection broke during the transfer – such messages are never resent automatically.</li>
+    <li>“Test mail to …” under Settings → Accounts sends a message to your own address; once it arrives, the outbox links to its analysis (DKIM/SPF/DMARC of your own mail).</li>
+  </ul>
+
+  <h2 id="login">Login &amp; security</h2>
+  <ul>
+    <li>Under <a href="/settings/security">Settings → Security</a> choose the protection level: none, password only, password + one-time code, password + passkey or one-time code (recommended: Touch ID on the Mac, the code elsewhere), password + one-time code + passkey (order selectable), password + passkey or passkey only (optionally with password + one-time code as a fallback).</li>
+    <li>There you also set after how many hours of inactivity you are signed out and when signing in again is required – when sending, for mailbox actions, settings and security settings.</li>
+    <li>Recovery codes replace the one-time code or passkey step once. Locked out? On the server run <code>docker compose exec web mail-analyzer-admin auth-reset</code>.</li>
   </ul>
 
   <h2 id="search">Search</h2>

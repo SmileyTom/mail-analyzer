@@ -3,6 +3,7 @@
 {% block content %}
 <main class="page settings">
   <h1>{{ _("Einstellungen") }}</h1>
+  <p><a href="/settings/security">{{ _("Sicherheit: Anmeldung, Passkeys, Einmalcodes …") }} ›</a></p>
   {% if saved %}<div class="notice ok">{{ _("Gespeichert.") }}</div>{% endif %}
   {% if error %}<div class="warn">{{ _("Nicht gespeichert:") }} {{ error }}</div>{% endif %}
   <form method="post" action="/settings">
@@ -40,6 +41,14 @@
       {% endfor %}
       <input type="hidden" name="visible_tabs" value="message">
     </fieldset>
+    {% if compose_enabled %}
+    <fieldset>
+      <legend>{{ _("Senden") }}</legend>
+      <label>{{ _("Anhänge zusammen höchstens (MB)") }} <input type="number" name="max_attachment_mb" min="0.1" max="500" step="0.1" value="{{ limits.max_attachment_mb|round(1) }}"></label>
+      <label>{{ _("Anhänge pro Mail höchstens") }} <input type="number" name="max_attachments" min="0" max="500" value="{{ limits.max_attachments }}"></label>
+      <p class="muted">{{ _("Standard aus config.yaml:") }} {{ limit_defaults.max_attachment_mb|round(1) }} MB · {{ limit_defaults.max_attachments }}. {{ _("Der Provider hat eigene Grenzen (GMX und WEB.DE nehmen meist nicht mehr als rund 20–50 MB an); Anhänge werden beim Senden um etwa ein Drittel größer (Base64).") }}</p>
+    </fieldset>
+    {% endif %}
     <div class="form-actions">
       <button type="submit">{{ _("Speichern") }}</button>
       <button type="submit" name="reset" value="1" class="link">{{ _("Auf Werte aus config.yaml zurücksetzen") }}</button>
@@ -49,12 +58,15 @@
   <h2>{{ _("Konten") }}</h2>
   <p class="muted">{{ _("Schreibzugriff, Sonderordner und „beim Öffnen als gelesen markieren“ werden pro Konto in") }} <code>{{ _("config/config.yaml") }}</code> {{ _("festgelegt.") }}</p>
   <table class="grid">
-    <tr><th>{{ _("Konto") }}</th><th>{{ _("Modus") }}</th><th>{{ _("Beim Öffnen gelesen") }}</th><th>{{ _("Sonderordner (überschrieben)") }}</th></tr>
+    <tr><th>{{ _("Konto") }}</th><th>{{ _("Modus") }}</th><th>{{ _("Beim Öffnen gelesen") }}</th><th>{{ _("Sonderordner (überschrieben)") }}</th><th>{{ _("Senden") }}</th></tr>
     {% for a in accounts %}
     <tr><td>{{ a.display_name }} <span class="muted">({{ a.id }})</span></td>
       <td>{{ _("lesen + schreiben") if a.mode == "read_write" else _("nur lesen") }}</td>
       <td>{{ _("ja") if a.mark_read_on_open else _("nein") }}</td>
-      <td class="mono">{% for k, v in a.special_folders.items() %}{{ k }}={{ v }} {% else %}{{ _("automatisch") }}{% endfor %}</td></tr>
+      <td class="mono">{% for k, v in a.special_folders.items() %}{{ k }}={{ v }} {% else %}{{ _("automatisch") }}{% endfor %}</td>
+      <td>{% if a.can_send and compose_enabled %}{{ a.send.smtp.host }}:{{ a.send.smtp.port }}
+        {% for i in a.identities %}<form method="post" action="/compose/testmail" class="inline-form"><input type="hidden" name="identity" value="{{ a.id }}|{{ i.address }}"><button type="submit" class="link" title="{{ _("Testmail an diese Adresse senden und danach Authentifizierung prüfen") }}">{{ _("Testmail an") }} {{ i.address }}</button></form>{% endfor %}
+        {% elif a.send.enabled %}{{ _("aus (compose.enabled)") }}{% else %}{{ _("aus") }}{% endif %}</td></tr>
     {% endfor %}
   </table>
 

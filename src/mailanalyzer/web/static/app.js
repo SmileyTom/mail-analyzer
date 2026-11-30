@@ -54,6 +54,7 @@
     "Mail": "message", "Mails": "messages",
     "Danach wird die Aktion für": "The action is then carried out for",
     "ausgeführt.": ".",
+    "Bitte erneut anmelden": "Please sign in again",
   };
   function T(text) { return (LANG === "en" && EN[text]) || text; }
 
@@ -66,6 +67,13 @@
     });
     let data = {};
     try { data = await res.json(); } catch (e) { /* non-JSON error page */ }
+    if (res.status === 401 && (data.reauth || data.login)) {
+      // session expired or a fresh login is required for this action
+      const target = new URL(data.reauth || data.login, window.location.origin);
+      target.searchParams.set("next", window.location.pathname + window.location.search);
+      window.location.href = target.toString();
+      throw new Error(T("Bitte erneut anmelden"));
+    }
     if (!res.ok) throw new Error(data.error || data.detail || ("HTTP " + res.status));
     return data;
   }
@@ -691,6 +699,9 @@
       return;
     }
     if (k === "?") { ev.preventDefault(); window.location.href = "/help"; return; }
+    const composeLink = { "r": ".compose-actions a.reply", "a": ".compose-actions a.reply-all", "f": ".compose-actions a.forward" }[k];
+    if (composeLink && inner && $(composeLink, inner)) { ev.preventDefault(); window.open($(composeLink, inner).href, "_blank", "noopener"); return; }
+    if (k === "n" && $(".topnav a[href='/compose']")) { ev.preventDefault(); window.open("/compose", "_blank", "noopener"); return; }
     if (k === "/") { const s = $(".search input"); if (s) { ev.preventDefault(); s.focus(); } }
   });
 

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Entwürfe – mail-analyzer") }}{% endblock %}
+{% block content %}
+<main class="page drafts">
+  <h1>{{ _("Entwürfe") }}</h1>
+  <p class="muted">{{ _("Entwürfe liegen nur in der App, nicht im Entwürfe-Ordner des Servers.") }}</p>
+  {% if rows %}
+  <table class="grid">
+    <tr><th>{{ _("Geändert") }}</th><th>{{ _("An") }}</th><th>{{ _("Betreff") }}</th><th>{{ _("Status") }}</th></tr>
+    {% for d in rows %}
+    <tr><td>{{ d.updated_at|dt }}</td><td>{{ d.to_addrs|truncate(60) }}</td>
+      <td><a href="/compose/{{ d.id }}" target="_blank" rel="noopener">{{ d.subject or _("(kein Betreff)") }}</a></td>
+      <td>{{ _("wird gesendet") if d.state == "queued" else "" }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">{{ _("Keine Entwürfe.") }}</p>{% endif %}
+  {% if enabled %}<p><a href="/compose" target="_blank" rel="noopener">{{ _("✎ Neue E-Mail") }}</a></p>{% endif %}
+</main>
+{% endblock %}

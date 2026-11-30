@@ -12,12 +12,13 @@
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/early.js"></script>
   <script src="/static/app.js" defer></script>
+  {% block scripts %}{% endblock %}
 </head>
 <body class="layout-{{ ui.layout }}">
   <header class="topbar">
     <a class="brand" href="/mail?view=inbox"><img class="brand-icon" src="/static/favicon.svg" alt="">{{ _("mail-analyzer") }}</a>
     {% block topbar %}{% endblock %}
-    <nav class="topnav"><a href="/mail?view=inbox">{{ _("Mail") }}</a><a href="/stats">{{ _("Statistik") }}</a><a href="/status">{{ _("Status") }}</a><a href="/help" title="{{ _("Hilfe und Tastaturkürzel (?)") }}">{{ _("Hilfe") }}</a><a href="/settings">{{ _("Einstellungen") }}</a></nav>
+    {% block nav %}<nav class="topnav">{% if compose_on() %}<a href="/compose" target="_blank" rel="noopener" title="{{ _("Neue E-Mail (n)") }}">{{ _("✎ Neue E-Mail") }}</a>{% endif %}<a href="/mail?view=inbox">{{ _("Mail") }}</a><a href="/stats">{{ _("Statistik") }}</a><a href="/status">{{ _("Status") }}</a><a href="/help" title="{{ _("Hilfe und Tastaturkürzel (?)") }}">{{ _("Hilfe") }}</a><a href="/settings">{{ _("Einstellungen") }}</a>{% if request.state.auth_mode == "session" %}<form method="post" action="/logout" class="logout"><button type="submit" class="link">{{ _("Abmelden") }}</button></form>{% endif %}</nav>{% endblock %}
   </header>
   {% block content %}{% endblock %}
 </body>

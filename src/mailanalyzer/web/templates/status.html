@@ -3,9 +3,12 @@
 {% block content %}
 <main class="page">
   <h1>{{ _("Status") }}</h1>
-  {% if not auth_enabled %}
-  <div class="warn">{{ _("Keine Anmeldung aktiv (MA_AUTH_PASSWORD ist nicht gesetzt). Die App nur lokal oder hinter einem geschützten Proxy betreiben.") }}</div>
+  {% if auth.mode == "none" %}
+  <div class="warn">{{ _("Keine Anmeldung aktiv. Die App nur lokal oder hinter einem geschützten Proxy betreiben – oder unter Einstellungen → Sicherheit einen Schutz einrichten.") }} <a href="/settings/security">{{ _("Sicherheit") }}</a></div>
+  {% elif auth.mode == "basic" %}
+  <div class="notice">{{ _("Anmeldung per MA_AUTH_PASSWORD (Basic-Auth, Übergangslösung). Empfohlen: Anmeldung mit Einmalcode oder Passkey unter Einstellungen → Sicherheit.") }} <a href="/settings/security">{{ _("Sicherheit") }}</a></div>
   {% endif %}
+  {% if compose_counts and compose_counts.outbox_problems %}<div class="warn">{{ _("Im Postausgang liegen Mails, die nicht gesendet werden konnten oder deren Versand unklar ist.") }} <a href="/outbox">{{ _("Postausgang") }}</a></div>{% endif %}
   <p class="muted">{{ _("Nachrichten im Archiv gesamt:") }} {{ total_messages }} {{ _("· Analyse ausstehend:") }} {{ analysis_pending }}{% if not analysis_enabled %} {{ _("(Analyse deaktiviert)") }}{% endif %} {{ _("· Version") }} {{ version }}</p>
 
   <h2>{{ _("Konten") }}</h2>

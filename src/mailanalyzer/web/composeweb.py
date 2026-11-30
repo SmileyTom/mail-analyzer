@@ -1,0 +1,447 @@
+"""Web side of writing and sending: editor, drafts, attachments, outbox."""
+
+from __future__ import annotations
+
+from datetime import timezone
+
+from fastapi import APIRouter, Body, File, HTTPException, Request, UploadFile
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from sqlalchemy import delete, func, select
+from starlette.concurrency import run_in_threadpool
+
+from .. import compose
+from ..config import AppConfig
+from ..db import session_scope
+from ..i18n import t as translate
+from ..models import Draft, DraftAttachment, Message, Outgoing, utcnow
+from ..outbox import Outbox, SendRejected
+from ..settings import compose_limits
+from . import authweb
+
+router = APIRouter()
+
+OPEN_STATES = ("queued", "sending", "failed", "uncertain")
+
+
+def _webapp():
+    from . import app as webapp
+    return webapp
+
+
+def _config(request: Request) -> AppConfig:
+    return request.app.state.config
+
+
+def enabled(config: AppConfig) -> bool:
+    return bool(config.sending_accounts)
+
+
+def _require(request: Request) -> AppConfig:
+    config = _config(request)
+    if not enabled(config):
+        raise HTTPException(404, "Senden ist nicht eingerichtet (compose.enabled, send.enabled)")
+    return config
+
+
+def outbox(request: Request) -> Outbox:
+    box = getattr(request.app.state, "outbox", None)
+    if box is None:
+        state = request.app.state
+        box = Outbox(state.config, state.factory, state.store, state.actions.pool)
+        state.outbox = box
+    return box
+
+
+def _lang(request: Request, s) -> str:
+    return _webapp().effective_ui(s, _config(request)).language
+
+
+def identities(config: AppConfig) -> list[dict]:
+    out = []
+    for acc in config.sending_accounts:
+        for ident in acc.identities:
+            label = f"{ident.name} <{ident.address}>" if ident.name else ident.address
+            out.append({"value": f"{acc.id}|{ident.address}", "label": label, "account": acc.id,
+                        "account_name": acc.display_name, "identity": ident})
+    return out
+
+
+def _resolve_identity(config: AppConfig, value: str):
+    account_id, _, address = (value or "").partition("|")
+    acc = config.account(account_id)
+    if acc is None or acc not in config.sending_accounts:
+        return None, None
+    ident = acc.identity(address)
+    return (acc, ident) if ident else (None, None)
+
+
+def _default_identity(config: AppConfig, hint: str | None, account_id: str | None) -> dict:
+    ids = identities(config)
+    if hint:
+        hit = next((i for i in ids if i["identity"].address.lower() == hint.lower()), None)
+        if hit:
+            return hit
+    if account_id:
+        hit = next((i for i in ids if i["account"] == account_id), None)
+        if hit:
+            return hit
+    return ids[0]
+
+
+def _draft_or_404(s, draft_id: int) -> Draft:
+    d = s.get(Draft, draft_id)
+    if d is None:
+        raise HTTPException(404, "Entwurf nicht gefunden")
+    return d
+
+
+# ---------------------------------------------------------------- new draft
+@router.get("/compose")
+def compose_new(request: Request, reply: int | None = None, reply_all: int | None = None,
+                forward: int | None = None, mode: str = "forward", account: str = "", to: str = ""):
+    config = _require(request)
+    store = request.app.state.store
+    with session_scope(request.app.state.factory) as s:
+        lang = _lang(request, s)
+        ref_id = reply or reply_all or forward
+        ref = s.get(Message, ref_id) if ref_id else None
+        if ref_id and ref is None:
+            raise HTTPException(404, "Mail nicht gefunden")
+        kind = "reply" if reply else "reply_all" if reply_all else (
+            mode if mode in compose.FORWARD_MODES else "forward") if forward else "new"
+        pre = compose.Prefill(to=to[:2000])
+        ref_account = None
+        if ref is not None:
+            raw = store.get(ref.sha256)
+            pre = (compose.reply_prefill(raw, kind, compose.own_addresses(config), lang)
+                   if kind in compose.REPLY_MODES else compose.forward_prefill(raw, kind, lang))
+            loc = next((l for l in ref.locations if l.removed_at is None), None)
+            ref_account = loc.folder.account_id if loc else None
+        ident = _default_identity(config, pre.identity_hint, account or ref_account)
+        sig = ident["identity"].signature.strip("\n")
+        body = pre.body
+        if sig:
+            body = "\n\n" + sig + "\n" + (pre.body if pre.body.strip() else "")
+        d = Draft(account_id=ident["account"], identity=ident["identity"].address, to_addrs=pre.to,
+                  cc_addrs=pre.cc, bcc_addrs="", subject=pre.subject, body=body, mode=kind,
+                  ref_message_id=ref.id if ref else None, in_reply_to=pre.in_reply_to,
+                  references=pre.references, state="editing")
+        s.add(d)
+        s.flush()
+        for name, ctype, data in pre.attachments:
+            s.add(DraftAttachment(draft_id=d.id, filename=name[:255], content_type=ctype[:128],
+                                  size=len(data), data=data))
+        draft_id = d.id
+    return RedirectResponse(f"/compose/{draft_id}", status_code=303)
+
+
+def _attachment_list(s, draft_id: int) -> list[dict]:
+    rows = s.execute(select(DraftAttachment.id, DraftAttachment.filename, DraftAttachment.content_type,
+                            DraftAttachment.size).where(DraftAttachment.draft_id == draft_id)
+                     .order_by(DraftAttachment.id)).all()
+    return [{"id": r.id, "filename": r.filename, "content_type": r.content_type, "size": r.size,
+             "size_label": _webapp().fmt_size(r.size)} for r in rows]
+
+
+@router.get("/compose/{draft_id}", response_class=HTMLResponse)
+def compose_page(request: Request, draft_id: int):
+    config = _require(request)
+    webapp = _webapp()
+    with session_scope(request.app.state.factory) as s:
+        d = _draft_or_404(s, draft_id)
+        ref = s.get(Message, d.ref_message_id) if d.ref_message_id else None
+        pending = s.scalar(select(Outgoing).where(Outgoing.draft_id == d.id, Outgoing.state == "queued")
+                           .order_by(Outgoing.id.desc()))
+        return webapp.templates.TemplateResponse(request, "compose.html", {
+            "ui": webapp.effective_ui(s, config), "d": d, "ref": ref,
+            "identities": identities(config), "current_identity": f"{d.account_id}|{d.identity}",
+            "attachments": _attachment_list(s, d.id), "limits": compose_limits(s, config),
+            "undo_seconds": config.compose.undo_seconds, "autosave": config.compose.draft_autosave_seconds,
+            "pending": pending,
+        })
+
+
+def _apply(d: Draft, payload: dict) -> None:
+    if "identity" in payload:
+        account_id, _, address = str(payload.get("identity") or "").partition("|")
+        if account_id and address:
+            d.account_id, d.identity = account_id[:64], address[:512]
+    for key, attr, limit in (("to", "to_addrs", 20_000), ("cc", "cc_addrs", 20_000),
+                             ("bcc", "bcc_addrs", 20_000), ("subject", "subject", 2_000),
+                             ("body", "body", 2_000_000)):
+        if key in payload:
+            setattr(d, attr, str(payload.get(key) or "")[:limit])
+    d.updated_at = utcnow()
+
+
+@router.post("/compose/{draft_id}/save")
+def compose_save(request: Request, draft_id: int, payload: dict = Body(...)):
+    _require(request)
+    with session_scope(request.app.state.factory) as s:
+        d = _draft_or_404(s, draft_id)
+        if d.state != "editing":
+            return JSONResponse({"error": "Mail wird gerade gesendet"}, status_code=409)
+        _apply(d, payload)
+        return {"saved_at": d.updated_at.astimezone().strftime("%H:%M:%S")}
+
+
+@router.post("/compose/{draft_id}/attachments")
+async def compose_attach(request: Request, draft_id: int, files: list[UploadFile] = File(...)):
+    config = _require(request)
+    with session_scope(request.app.state.factory) as s:
+        lim = compose_limits(s, config)
+        budget = int(lim.max_attachment_mb * 1024 * 1024)
+        d = _draft_or_404(s, draft_id)
+        if d.state != "editing":
+            return JSONResponse({"error": "Mail wird gerade gesendet"}, status_code=409)
+        used = s.scalar(select(func.coalesce(func.sum(DraftAttachment.size), 0))
+                        .where(DraftAttachment.draft_id == draft_id)) or 0
+        count = s.scalar(select(func.count()).select_from(DraftAttachment)
+                         .where(DraftAttachment.draft_id == draft_id)) or 0
+        for f in files:
+            if count >= lim.max_attachments:
+                return JSONResponse({"error": f"Höchstens {lim.max_attachments} Anhänge"}, status_code=413)
+            data = await f.read(budget - used + 1)
+            if used + len(data) > budget:
+                return JSONResponse({"error": f"Anhänge zusammen größer als {lim.max_attachment_mb:g} MB"},
+                                    status_code=413)
+            name = (f.filename or "anhang").replace("/", "_").replace("\\", "_")[:255]
+            s.add(DraftAttachment(draft_id=draft_id, filename=name,
+                                  content_type=(f.content_type or "application/octet-stream")[:128],
+                                  size=len(data), data=data))
+            used += len(data)
+            count += 1
+        s.flush()
+        return {"attachments": _attachment_list(s, draft_id)}
+
+
+@router.post("/compose/{draft_id}/attachments/{att_id}/delete")
+def compose_detach(request: Request, draft_id: int, att_id: int):
+    _require(request)
+    with session_scope(request.app.state.factory) as s:
+        d = _draft_or_404(s, draft_id)
+        if d.state != "editing":
+            return JSONResponse({"error": "Mail wird gerade gesendet"}, status_code=409)
+        s.execute(delete(DraftAttachment).where(DraftAttachment.id == att_id,
+                                                DraftAttachment.draft_id == draft_id))
+        return {"attachments": _attachment_list(s, draft_id)}
+
+
+@router.post("/compose/{draft_id}/delete")
+def compose_delete(request: Request, draft_id: int):
+    _require(request)
+    with session_scope(request.app.state.factory) as s:
+        d = _draft_or_404(s, draft_id)
+        if d.state != "editing":
+            return JSONResponse({"error": "Mail wird gerade gesendet"}, status_code=409)
+        s.execute(delete(DraftAttachment).where(DraftAttachment.draft_id == draft_id))
+        s.delete(d)
+    return {"ok": True}
+
+
+@router.get("/compose-contacts")
+def compose_contacts(request: Request, q: str = ""):
+    _require(request)
+    with request.app.state.factory() as s:
+        return {"suggestions": compose.suggestions(s, q[:100])}
+
+
+# --------------------------------------------------------------------- send
+def _send(request: Request, draft_id: int, payload: dict):
+    config = _config(request)
+    store = request.app.state.store
+    box = outbox(request)
+    with session_scope(request.app.state.factory) as s:
+        lang = _lang(request, s)
+
+        def err(text: str, status: int = 400, **extra):
+            return JSONResponse({"error": translate(text, lang), **extra}, status_code=status)
+
+        d = _draft_or_404(s, draft_id)
+        if d.state != "editing":
+            return err("Mail wird gerade gesendet", 409)
+        _apply(d, payload)
+        acc, ident = _resolve_identity(config, f"{d.account_id}|{d.identity}")
+        if ident is None:
+            return err("Absender nicht erlaubt – nur Identitäten aus config.yaml")
+        to, e1 = compose.parse_addresses(d.to_addrs)
+        cc, e2 = compose.parse_addresses(d.cc_addrs)
+        bcc, e3 = compose.parse_addresses(d.bcc_addrs)
+        bad = e1 + e2 + e3
+        if bad:
+            return err("Ungültige Adresse: " + ", ".join(bad[:5]))
+        rcpts = [a for _, a in to + cc + bcc]
+        if not rcpts:
+            return err("Kein Empfänger angegeben")
+        if len({r.lower() for r in rcpts}) != len(rcpts):
+            seen, uniq_cc, uniq_bcc = {a.lower() for _, a in to}, [], []
+            for n, a in cc:
+                if a.lower() not in seen:
+                    seen.add(a.lower())
+                    uniq_cc.append((n, a))
+            for n, a in bcc:
+                if a.lower() not in seen:
+                    seen.add(a.lower())
+                    uniq_bcc.append((n, a))
+            cc, bcc = uniq_cc, uniq_bcc
+            rcpts = [a for _, a in to + cc + bcc]
+        atts = list(s.scalars(select(DraftAttachment).where(DraftAttachment.draft_id == d.id)
+                              .order_by(DraftAttachment.id)))
+        ref = s.get(Message, d.ref_message_id) if d.ref_message_id else None
+        ref_raw = store.get(ref.sha256) if ref is not None else None
+        if not payload.get("confirm"):
+            warns = compose.warnings(s, config.compose, rcpts=rcpts, to_cc_count=len(to) + len(cc),
+                                     subject=d.subject, body=d.body, has_attachments=bool(atts),
+                                     mode=d.mode, ref=ref, ref_raw=ref_raw)
+            if warns:
+                for w in warns:
+                    w["text"] = translate(w["text"], lang)
+                return JSONResponse({"warnings": warns}, status_code=409)
+        try:
+            box.check_limits(s, acc.id, rcpts, [a.size for a in atts])
+            built = compose.build(
+                ident, to, cc, bcc, d.subject, d.body, in_reply_to=d.in_reply_to, references=d.references,
+                attachments=[(a.filename, a.content_type, a.data) for a in atts],
+                forward_raw=ref_raw if d.mode == "forward_attachment" else None,
+                x_mailer=config.compose.x_mailer)
+        except (SendRejected, compose.ComposeError) as exc:
+            return err(str(exc))
+        flag = ("answered" if d.mode in compose.REPLY_MODES else
+                "forwarded" if d.mode in compose.FORWARD_MODES else None)
+        row = box.enqueue(s, acc.id, built, draft_id=d.id, ref_message_id=d.ref_message_id, ref_flag=flag)
+        s.flush()
+        return {"outgoing_id": row.id, "undo_seconds": config.compose.undo_seconds,
+                "send_after": row.send_after.astimezone(timezone.utc).isoformat()}
+
+
+@router.post("/compose/{draft_id}/send")
+async def compose_send(request: Request, draft_id: int, payload: dict = Body(...)):
+    _require(request)
+    gate = authweb.require_fresh(request, "send", f"/compose/{draft_id}")
+    if gate is not None:
+        # keep what was typed before sending the user to the login
+        await run_in_threadpool(_save_only, request, draft_id, payload)
+        return gate
+    return await run_in_threadpool(_send, request, draft_id, payload)
+
+
+def _save_only(request: Request, draft_id: int, payload: dict) -> None:
+    with session_scope(request.app.state.factory) as s:
+        d = s.get(Draft, draft_id)
+        if d is not None and d.state == "editing":
+            _apply(d, payload)
+
+
+@router.post("/compose/testmail")
+async def compose_testmail(request: Request):
+    """Send a short test mail to the identity itself – to check DKIM/SPF/DMARC
+    of one's own outgoing mail once it arrives."""
+    config = _require(request)
+    form = await request.form()
+    gate = authweb.require_fresh(request, "send", "/settings")
+    if gate is not None:
+        return gate
+    acc, ident = _resolve_identity(config, str(form.get("identity") or ""))
+    if ident is None:
+        raise HTTPException(400, "unbekannte Identität")
+    box = outbox(request)
+    now = utcnow().astimezone()
+    try:
+        with session_scope(request.app.state.factory) as s:
+            box.check_limits(s, acc.id, [ident.address], [])
+            built = compose.build(
+                ident, [("", ident.address)], [], [], f"mail-analyzer Testmail {now:%Y-%m-%d %H:%M}",
+                "Testmail von mail-analyzer.\n\nSobald sie im Posteingang ist, zeigen die Tabs "
+                "„Authentifizierung“ und „Route“, wie der Provider die eigene Mail signiert "
+                "(DKIM, SPF, DMARC-Alignment).\n", x_mailer=config.compose.x_mailer)
+            box.enqueue(s, acc.id, built, kind="test", delay=0)
+    except SendRejected as exc:
+        return RedirectResponse("/outbox?" + _q(error=str(exc)), status_code=303)
+    return RedirectResponse("/outbox?" + _q(saved="test"), status_code=303)
+
+
+def _q(**params) -> str:
+    from urllib.parse import urlencode
+    return urlencode({k: v for k, v in params.items() if v})
+
+
+# ------------------------------------------------------------------- outbox
+@router.get("/outbox/{outgoing_id}")
+def outbox_state(request: Request, outgoing_id: int):
+    with request.app.state.factory() as s:
+        row = s.get(Outgoing, outgoing_id)
+        if row is None:
+            raise HTTPException(404, "not found")
+        return {"id": row.id, "state": row.state, "error": row.last_error, "append": row.append_state}
+
+
+@router.post("/outbox/{outgoing_id}/{action}")
+def outbox_action(request: Request, outgoing_id: int, action: str):
+    _require(request)
+    box = outbox(request)
+    wants_json = "application/json" in request.headers.get("accept", "")
+    if action == "cancel":
+        draft = box.cancel(outgoing_id)
+        if not wants_json:
+            return RedirectResponse("/outbox" + ("" if draft is not None else "?" + _q(
+                error="Zu spät – die Mail ist schon unterwegs")), status_code=303)
+        if draft is None:
+            return JSONResponse({"error": "Zu spät – die Mail ist schon unterwegs"}, status_code=409)
+        return {"ok": True, "draft_id": draft if draft and draft > 0 else None}
+    if action in ("retry", "mark-sent"):
+        gate = authweb.require_fresh(request, "send", "/outbox")
+        if gate is not None:
+            return gate
+    fn = {"retry": box.retry, "mark-sent": box.mark_sent, "discard": box.discard}.get(action)
+    if action == "append":
+        state = box.append_sent(outgoing_id)
+        ok = state == "done"
+    elif fn is None:
+        raise HTTPException(404, "unknown action")
+    else:
+        ok = fn(outgoing_id)
+    if wants_json:
+        return {"ok": ok}
+    return RedirectResponse("/outbox" + ("" if ok else "?" + _q(error="Aktion nicht möglich")),
+                            status_code=303)
+
+
+@router.get("/outbox", response_class=HTMLResponse)
+def outbox_page(request: Request, saved: str = "", error: str = ""):
+    config = _config(request)
+    webapp = _webapp()
+    with request.app.state.factory() as s:
+        rows = list(s.scalars(select(Outgoing).where(Outgoing.state != "discarded")
+                              .order_by(Outgoing.id.desc()).limit(200)))
+        # test mails: did the copy arrive (same Message-ID, not the local copy)?
+        arrived = {}
+        for r in rows:
+            if r.kind == "test" and r.state == "sent" and r.header_message_id:
+                hit = s.scalar(select(Message).where(Message.message_id == r.header_message_id,
+                                                     Message.source == "imap", Message.id != r.message_id)
+                               .order_by(Message.id.desc()))
+                if hit is not None and hit.sha256 != s.get(Message, r.message_id).sha256:
+                    arrived[r.id] = hit
+        return webapp.templates.TemplateResponse(request, "outbox.html", {
+            "ui": webapp.effective_ui(s, config), "rows": rows, "arrived": arrived,
+            "saved": saved, "error": error, "enabled": enabled(config),
+            "names": {a.id: a.display_name for a in config.accounts},
+        })
+
+
+@router.get("/drafts", response_class=HTMLResponse)
+def drafts_page(request: Request):
+    config = _config(request)
+    webapp = _webapp()
+    with request.app.state.factory() as s:
+        rows = list(s.scalars(select(Draft).order_by(Draft.updated_at.desc()).limit(500)))
+        return webapp.templates.TemplateResponse(request, "drafts.html", {
+            "ui": webapp.effective_ui(s, config), "rows": rows, "enabled": enabled(config)})
+
+
+def counts(s) -> dict:
+    return {"drafts": s.scalar(select(func.count()).select_from(Draft).where(Draft.state == "editing")) or 0,
+            "outbox": s.scalar(select(func.count()).select_from(Outgoing)
+                               .where(Outgoing.state.in_(OPEN_STATES))) or 0,
+            "outbox_problems": s.scalar(select(func.count()).select_from(Outgoing)
+                                        .where(Outgoing.state.in_(("failed", "uncertain")))) or 0}

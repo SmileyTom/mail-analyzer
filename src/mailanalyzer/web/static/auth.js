@@ -1,0 +1,127 @@
+// mail-analyzer: passkey login/registration (WebAuthn) and confirm dialogs
+// on the security page. No inline scripts (CSP script-src 'self').
+(function () {
+  "use strict";
+
+  const LANG = document.documentElement.lang || "de";
+  const EN = {
+    "Passkeys werden von diesem Browser nicht unterstützt.": "This browser does not support passkeys.",
+    "Warte auf Passkey …": "Waiting for passkey …",
+    "Abgebrochen.": "Cancelled.",
+    "Fehlgeschlagen": "Failed",
+    "Passkey hinzugefügt.": "Passkey added.",
+  };
+  function T(t) { return (LANG === "en" && EN[t]) || t; }
+
+  function b64urlToBuf(s) {
+    s = s.replace(/-/g, "+").replace(/_/g, "/");
+    while (s.length % 4) s += "=";
+    const bin = atob(s);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out.buffer;
+  }
+  function bufToB64url(buf) {
+    const bytes = new Uint8Array(buf);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  function creationOptions(o) {
+    o.challenge = b64urlToBuf(o.challenge);
+    o.user.id = b64urlToBuf(o.user.id);
+    (o.excludeCredentials || []).forEach(function (c) { c.id = b64urlToBuf(c.id); });
+    return o;
+  }
+  function requestOptions(o) {
+    o.challenge = b64urlToBuf(o.challenge);
+    (o.allowCredentials || []).forEach(function (c) { c.id = b64urlToBuf(c.id); });
+    return o;
+  }
+  function credentialJSON(cred) {
+    const r = cred.response;
+    const out = {
+      id: cred.id, rawId: bufToB64url(cred.rawId), type: cred.type,
+      clientExtensionResults: cred.getClientExtensionResults ? cred.getClientExtensionResults() : {},
+      response: { clientDataJSON: bufToB64url(r.clientDataJSON) },
+    };
+    if (cred.authenticatorAttachment) out.authenticatorAttachment = cred.authenticatorAttachment;
+    if (r.attestationObject) {
+      out.response.attestationObject = bufToB64url(r.attestationObject);
+      if (r.getTransports) out.response.transports = r.getTransports();
+    } else {
+      out.response.authenticatorData = bufToB64url(r.authenticatorData);
+      out.response.signature = bufToB64url(r.signature);
+      if (r.userHandle) out.response.userHandle = bufToB64url(r.userHandle);
+    }
+    return out;
+  }
+
+  async function post(url, body) {
+    const res = await fetch(url, {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}),
+    });
+    let data = {};
+    try { data = await res.json(); } catch (e) { /* not JSON */ }
+    if (res.status === 401 && data.reauth) { window.location.href = data.reauth; throw new Error("reauth"); }
+    if (!res.ok) throw new Error(data.error || data.detail || ("HTTP " + res.status));
+    return data;
+  }
+
+  function say(box, text) {
+    const m = box.querySelector(".passkey-msg");
+    if (m) { m.hidden = false; m.textContent = text; }
+  }
+
+  // ------------------------------------------------------------- login
+  const login = document.querySelector(".passkey-login");
+  if (login) {
+    const go = login.querySelector(".passkey-go");
+    async function run() {
+      if (!window.PublicKeyCredential) { say(login, T("Passkeys werden von diesem Browser nicht unterstützt.")); return; }
+      say(login, T("Warte auf Passkey …"));
+      try {
+        const opts = await post("/login/passkey/options");
+        const cred = await navigator.credentials.get({ publicKey: requestOptions(opts) });
+        const r = await post("/login/passkey", {
+          credential: credentialJSON(cred), next: login.dataset.next, reauth: login.dataset.reauth,
+        });
+        window.location.href = r.next;
+      } catch (e) {
+        if (e.message === "reauth") return;
+        say(login, e.name === "NotAllowedError" ? T("Abgebrochen.") : T("Fehlgeschlagen") + ": " + e.message);
+      }
+    }
+    go.addEventListener("click", run);
+    if (!document.querySelector(".login-step form")) go.focus();
+  }
+
+  // ------------------------------------------------------ registration
+  const reg = document.querySelector(".passkey-register");
+  if (reg) {
+    reg.querySelector(".passkey-add").addEventListener("click", async function () {
+      if (!window.PublicKeyCredential) { say(reg, T("Passkeys werden von diesem Browser nicht unterstützt.")); return; }
+      say(reg, T("Warte auf Passkey …"));
+      try {
+        const opts = await post("/settings/security/passkey/options");
+        const cred = await navigator.credentials.create({ publicKey: creationOptions(opts) });
+        await post("/settings/security/passkey", {
+          credential: credentialJSON(cred), name: reg.querySelector(".passkey-name").value,
+        });
+        say(reg, T("Passkey hinzugefügt."));
+        window.location.href = "/settings/security?saved=1#passkeys";
+      } catch (e) {
+        if (e.message === "reauth") return;
+        say(reg, e.name === "NotAllowedError" ? T("Abgebrochen.") : T("Fehlgeschlagen") + ": " + e.message);
+      }
+    });
+  }
+
+  // ------------------------------------------------------ confirm forms
+  document.addEventListener("submit", function (ev) {
+    const f = ev.target;
+    if (f.matches("form.confirm") && !window.confirm(f.dataset.confirm || "?")) ev.preventDefault();
+  });
+})();

@@ -42,10 +42,13 @@ MOVE_PURPOSES = {"archive": "\\Archive", "junk": "\\Junk", "trash": "\\Trash", "
 FLAG_PURPOSES = {
     "seen": ("add_flag", "\\Seen"), "unseen": ("remove_flag", "\\Seen"),
     "flag": ("add_flag", "\\Flagged"), "unflag": ("remove_flag", "\\Flagged"),
+    # set after replying / forwarding from the app (Apple Mail shows the arrow)
+    "answered": ("add_flag", "\\Answered"), "forwarded": ("add_flag", "$Forwarded"),
 }
 PURPOSE_LABELS = {"archive": "Archiviert", "junk": "Als Spam markiert", "trash": "In den Papierkorb",
                   "move": "Verschoben", "undo": "Rückgängig gemacht", "seen": "Als gelesen markiert",
-                  "unseen": "Als ungelesen markiert", "flag": "Markiert", "unflag": "Markierung entfernt"}
+                  "unseen": "Als ungelesen markiert", "flag": "Markiert", "unflag": "Markierung entfernt",
+                  "answered": "Beantwortet", "forwarded": "Weitergeleitet"}
 _COPYUID = re.compile(rb"COPYUID\s+(\d+)\s+([\d:,]+)\s+([\d:,]+)", re.I)
 _HEADER_END = re.compile(rb"\r?\n\r?\n")
 

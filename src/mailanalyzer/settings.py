@@ -5,7 +5,7 @@ from __future__ import annotations
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
-from .config import ALL_TABS, AppConfig, UIConfig
+from .config import ALL_TABS, AppConfig, ComposeLimits, UIConfig
 from .models import Setting, utcnow
 
 KEY = "ui"
@@ -38,5 +38,36 @@ def save_ui(s: Session, config: AppConfig, values: dict) -> UIConfig:
 
 def reset_ui(s: Session) -> None:
     row = s.get(Setting, KEY)
+    if row is not None:
+        s.delete(row)
+
+
+LIMITS_KEY = "compose_limits"
+# limits that may be changed on the settings page (the rest only in config.yaml)
+EDITABLE_LIMITS = ("max_attachment_mb", "max_attachments")
+
+
+def compose_limits(s: Session, config: AppConfig) -> ComposeLimits:
+    """config.yaml limits, with the attachment limits saved in the app on top."""
+    row = s.get(Setting, LIMITS_KEY)
+    overrides = {k: v for k, v in (row.value or {}).items() if k in EDITABLE_LIMITS} if row else {}
+    try:
+        return ComposeLimits.model_validate({**config.compose.limits.model_dump(), **overrides})
+    except ValidationError:
+        return config.compose.limits
+
+
+def save_compose_limits(s: Session, config: AppConfig, values: dict) -> ComposeLimits:
+    values = {k: v for k, v in values.items() if k in EDITABLE_LIMITS}
+    limits = ComposeLimits.model_validate({**config.compose.limits.model_dump(), **values})  # raises
+    row = s.get(Setting, LIMITS_KEY) or Setting(key=LIMITS_KEY)
+    row.value = {k: getattr(limits, k) for k in EDITABLE_LIMITS}
+    row.updated_at = utcnow()
+    s.add(row)
+    return limits
+
+
+def reset_compose_limits(s: Session) -> None:
+    row = s.get(Setting, LIMITS_KEY)
     if row is not None:
         s.delete(row)

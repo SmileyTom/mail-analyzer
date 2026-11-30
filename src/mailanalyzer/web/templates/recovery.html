@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Wiederherstellungscodes – mail-analyzer") }}{% endblock %}
+{% block content %}
+<main class="page settings">
+  <h1>{{ _("Wiederherstellungscodes") }}</h1>
+  <div class="warn">{{ _("Die Codes werden nur jetzt angezeigt. Im Passwortmanager speichern oder ausdrucken – jeder Code funktioniert genau einmal.") }}</div>
+  <ol class="codes mono">{% for c in codes %}<li>{{ c }}</li>{% endfor %}</ol>
+  <p><a href="/settings/security">{{ _("Fertig – zurück zur Sicherheit") }}</a></p>
+</main>
+{% endblock %}

@@ -1,0 +1,594 @@
+"""Web side of the app login: gate (middleware helper), login / re-auth flow,
+security settings (protection level, password, TOTP, passkeys, recovery
+codes, sessions).
+
+Templates and the login rate limiter live in ``app.py``; they are imported
+lazily inside the handlers because ``app.py`` includes this router at its end.
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import timedelta
+from urllib.parse import urlencode, urlsplit
+
+from fastapi import APIRouter, Body, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from sqlalchemy import select
+from starlette.concurrency import run_in_threadpool
+
+from .. import auth
+from ..db import session_scope
+from ..models import AuthCredential, AuthSession, Setting, utcnow
+
+router = APIRouter()
+
+OPEN_PREFIXES = ("/login", "/static/")
+REG_CHALLENGE = "auth_reg_challenge"
+FACTOR_LABELS = {"password": "Passwort", "totp": "Einmalcode", "passkey": "Passkey"}
+
+
+# --------------------------------------------------------------------- helpers
+def _webapp():
+    from . import app as webapp
+    return webapp
+
+
+def safe_next(value: str | None) -> str:
+    """Only local paths – never an open redirect."""
+    value = (value or "").strip()
+    if not value.startswith("/") or value.startswith("//") or "\\" in value or "\n" in value:
+        return "/mail?view=inbox"
+    if value.startswith("/login"):
+        return "/mail?view=inbox"
+    return value
+
+
+def is_navigation(request: Request) -> bool:
+    mode = request.headers.get("sec-fetch-mode")
+    if mode:
+        return mode == "navigate"
+    return request.method == "GET" and "text/html" in request.headers.get("accept", "")
+
+
+def origin_and_rp(request: Request) -> tuple[str, str]:
+    public = os.environ.get("MA_PUBLIC_URL", "").strip().rstrip("/")
+    if public:
+        parts = urlsplit(public)
+        return f"{parts.scheme}://{parts.netloc}", parts.hostname or ""
+    host = request.headers.get("host", "localhost")
+    origin = f"{request.url.scheme}://{host}"
+    return origin, urlsplit(origin).hostname or "localhost"
+
+
+def set_cookie(request: Request, response: Response, token: str, settings: auth.AuthSettings | None) -> None:
+    days = settings.max_days if settings else 30
+    response.set_cookie(auth.COOKIE, token, max_age=int(days * 86400), path="/", httponly=True,
+                        samesite="lax", secure=request.url.scheme == "https")
+
+
+def _factory(request: Request):
+    return request.app.state.factory
+
+
+# ------------------------------------------------------------------------ gate
+def current_mode(request: Request) -> str:
+    with _factory(request)() as s:
+        return auth.mode(s)
+
+
+def check_session(request: Request) -> Response | None:
+    """Middleware helper for mode "session": None = let the request through."""
+    with session_scope(_factory(request)) as s:
+        settings = auth.load_settings(s) or auth.AuthSettings(level="password")
+        row = auth.get_session(s, request.cookies.get(auth.COOKIE))
+        if auth.is_active(row, settings):
+            auth.touch(row)
+            request.state.auth_session = row.id
+            request.state.auth_at = row.auth_at
+            return None
+    target = request.url.path + (("?" + request.url.query) if request.url.query else "")
+    login = "/login?" + urlencode({"next": target})
+    if is_navigation(request):
+        return RedirectResponse(login, status_code=303)
+    return JSONResponse({"error": "Anmeldung erforderlich", "login": login}, status_code=401)
+
+
+def require_fresh(request: Request, context: str, next_url: str | None = None) -> Response | None:
+    """Ask for a new authentication when the last one is older than allowed
+    for ``context`` (send, settings, security, actions). None = fresh enough."""
+    if getattr(request.state, "auth_mode", "none") != "session":
+        return None
+    with _factory(request)() as s:
+        settings = auth.load_settings(s)
+        row = s.get(AuthSession, getattr(request.state, "auth_session", "") or "")
+        if settings is None or auth.is_fresh(row, settings, context):
+            return None
+    nxt = next_url or request.headers.get("referer") or "/"
+    nxt = safe_next(urlsplit(nxt).path + (("?" + urlsplit(nxt).query) if urlsplit(nxt).query else ""))
+    url = "/login?" + urlencode({"reauth": context, "next": nxt})
+    if is_navigation(request):
+        return RedirectResponse(url, status_code=303)
+    return JSONResponse({"error": "Bitte erneut anmelden", "reauth": url}, status_code=401)
+
+
+# ----------------------------------------------------------------- login flow
+def _flow_row(s, request: Request) -> tuple[AuthSession, str | None]:
+    """Session row carrying the flow; creates a pending one (→ new cookie token)."""
+    row = auth.get_session(s, request.cookies.get(auth.COOKIE))
+    if row is not None:
+        return row, None
+    token, row = auth.new_session(s, _webapp().client_ip(request), request.headers.get("user-agent", ""))
+    s.flush()
+    return row, token
+
+
+def _state(s, request: Request) -> dict:
+    settings = auth.load_settings(s)
+    row = auth.get_session(s, request.cookies.get(auth.COOKIE))
+    active = bool(settings and auth.is_active(row, settings))
+    flow = auth.flow_of(row) if row is not None else {"done": []}
+    paths = settings.paths() if settings else []
+    return {"settings": settings, "row": row, "active": active, "flow": flow, "paths": paths,
+            "next": auth.next_factors(paths, flow["done"])}
+
+
+def _login_page(request: Request, nxt: str, reauth: str, error: str = "", status: int = 200):
+    webapp = _webapp()
+    with _factory(request)() as s:
+        st = _state(s, request)
+        if auth.mode(s) != "session":
+            return RedirectResponse(safe_next(nxt), status_code=303)
+        if st["active"] and not reauth:
+            return RedirectResponse(safe_next(nxt), status_code=303)
+        ui = webapp.effective_ui(s, request.app.state.config)
+        has_recovery = auth.recovery_left(s) > 0
+        alternatives = []
+        for p in st["paths"]:
+            if p[:len(st["flow"]["done"])] == st["flow"]["done"]:
+                alternatives.append(p)
+        return webapp.templates.TemplateResponse(request, "login.html", {
+            "ui": ui, "next": safe_next(nxt), "reauth": reauth if reauth in auth.REAUTH_CONTEXTS else "",
+            "error": error, "factors": st["next"], "done": st["flow"]["done"],
+            "paths": alternatives, "factor_labels": FACTOR_LABELS,
+            "recovery_possible": has_recovery and any(f in ("totp", "passkey") for f in st["next"]),
+            "require_uv": _require_uv(st["settings"]),
+        }, status_code=status)
+
+
+def _require_uv(settings: auth.AuthSettings | None) -> bool:
+    return bool(settings and settings.level == "passkey")
+
+
+_last_cleanup = [0.0]
+
+
+@router.get("/login", response_class=HTMLResponse)
+def login_page(request: Request, next: str = "", reauth: str = "", error: str = ""):
+    import time as _t
+    if _t.monotonic() - _last_cleanup[0] > 600:  # drop abandoned login attempts and old sessions
+        _last_cleanup[0] = _t.monotonic()
+        with session_scope(_factory(request)) as s:
+            auth.cleanup(s, auth.load_settings(s))
+    return _login_page(request, next, reauth, error)
+
+
+def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_reply: bool = False):
+    """Run one login step. ``verify(s)`` returns True when the factor is valid.
+    Returns a redirect (or JSON for passkeys)."""
+    webapp = _webapp()
+    ip = webapp.client_ip(request)
+    import time as _t
+    if webapp._blocked(ip, _t.monotonic()):
+        msg = "Zu viele fehlgeschlagene Anmeldungen – bitte später erneut versuchen."
+        if json_reply:
+            return JSONResponse({"error": msg}, status_code=429)
+        return _login_page(request, nxt, reauth, msg, status=429)
+    token = None
+    with session_scope(_factory(request)) as s:
+        settings = auth.load_settings(s)
+        if settings is None or settings.level == "none":
+            return (JSONResponse({"ok": True, "next": safe_next(nxt)}) if json_reply
+                    else RedirectResponse(safe_next(nxt), status_code=303))
+        row, token = _flow_row(s, request)
+        flow = auth.flow_of(row)
+        if row.auth_at is not None and not auth.is_active(row, settings):
+            # expired session: start over as a fresh login
+            s.delete(row)
+            s.flush()
+            token, row = auth.new_session(s, ip, request.headers.get("user-agent", ""))
+            s.flush()
+            flow = auth.flow_of(row)
+        paths = settings.paths()
+        allowed = auth.next_factors(paths, flow["done"])
+        ok = False
+        if factor == "recovery":
+            target = next((f for f in allowed if f in ("totp", "passkey")), None)
+            if target and verify(s):
+                flow["done"].append(target)
+                ok = True
+        elif factor in allowed and verify(s):
+            flow["done"].append(factor)
+            ok = True
+        flow.pop("challenge", None)
+        if not ok:
+            row.flow = flow
+            failure = True
+        else:
+            failure = False
+            if auth.is_complete(paths, flow["done"]):
+                new_token = auth.finish(s, row)
+                token = new_token or token
+                webapp.auth_log.info("login %s from %s", "re-auth" if new_token is None else "ok", ip)
+                with webapp._failures_lock:
+                    webapp._failures.pop(ip, None)
+                done = True
+            else:
+                row.flow = flow
+                done = False
+    if failure:
+        webapp._record_failure(ip, _t.monotonic())
+        webapp.auth_log.warning("failed %s from %s", factor, ip)
+        msg = {"password": "Passwort falsch.", "totp": "Code ungültig.", "recovery": "Code ungültig.",
+               "passkey": "Passkey wurde nicht akzeptiert."}.get(factor, "Fehlgeschlagen.")
+        if json_reply:
+            resp = JSONResponse({"error": msg}, status_code=400)
+        else:
+            resp = RedirectResponse("/login?" + urlencode({"next": nxt, "reauth": reauth, "error": msg}),
+                                    status_code=303)
+    else:
+        target = safe_next(nxt) if done else "/login?" + urlencode({"next": nxt, "reauth": reauth})
+        resp = (JSONResponse({"ok": True, "next": target}) if json_reply
+                else RedirectResponse(target, status_code=303))
+    if token:
+        with _factory(request)() as s:
+            set_cookie(request, resp, token, auth.load_settings(s))
+    return resp
+
+
+@router.post("/login/password")
+async def login_password(request: Request):
+    form = await request.form()
+    pw = str(form.get("password") or "")
+    return await run_in_threadpool(_advance, request, "password", lambda s: auth.check_password(s, pw),
+                                   str(form.get("next") or ""), str(form.get("reauth") or ""))
+
+
+@router.post("/login/totp")
+async def login_totp(request: Request):
+    form = await request.form()
+    code = str(form.get("code") or "")
+    return await run_in_threadpool(_advance, request, "totp", lambda s: auth.check_totp(s, code),
+                                   str(form.get("next") or ""), str(form.get("reauth") or ""))
+
+
+@router.post("/login/recovery")
+async def login_recovery(request: Request):
+    form = await request.form()
+    code = str(form.get("code") or "")
+    return await run_in_threadpool(_advance, request, "recovery", lambda s: auth.use_recovery_code(s, code),
+                                   str(form.get("next") or ""), str(form.get("reauth") or ""))
+
+
+@router.post("/login/restart")
+async def login_restart(request: Request):
+    form = await request.form()
+    with session_scope(_factory(request)) as s:
+        row = auth.get_session(s, request.cookies.get(auth.COOKIE))
+        if row is not None:
+            row.flow = None
+    return RedirectResponse("/login?" + urlencode({"next": str(form.get("next") or ""),
+                                                   "reauth": str(form.get("reauth") or "")}), status_code=303)
+
+
+@router.post("/login/passkey/options")
+def login_passkey_options(request: Request):
+    origin, rp_id = origin_and_rp(request)
+    token = None
+    with session_scope(_factory(request)) as s:
+        settings = auth.load_settings(s)
+        if settings is None:
+            raise HTTPException(400, "keine Anmeldung eingerichtet")
+        row, token = _flow_row(s, request)
+        flow = auth.flow_of(row)
+        if "passkey" not in auth.next_factors(settings.paths(), flow["done"]):
+            raise HTTPException(400, "Passkey ist jetzt nicht dran")
+        options, challenge = auth.authentication_options(s, rp_id, _require_uv(settings))
+        flow["challenge"] = auth._b64(challenge)
+        row.flow = flow
+    resp = Response(options, media_type="application/json")
+    if token:
+        with _factory(request)() as s:
+            set_cookie(request, resp, token, auth.load_settings(s))
+    return resp
+
+
+@router.post("/login/passkey")
+async def login_passkey(request: Request, payload: dict = Body(...)):
+    origin, rp_id = origin_and_rp(request)
+    credential = payload.get("credential") or {}
+
+    def verify(s):
+        row = auth.get_session(s, request.cookies.get(auth.COOKIE))
+        challenge = (row.flow or {}).get("challenge") if row else None
+        if not challenge:
+            return False
+        settings = auth.load_settings(s)
+        return auth.verify_passkey(s, credential, auth._unb64(challenge), rp_id, origin,
+                                   _require_uv(settings)) is not None
+
+    return await run_in_threadpool(_advance, request, "passkey", verify, str(payload.get("next") or ""),
+                                   str(payload.get("reauth") or ""), True)
+
+
+@router.post("/logout")
+def logout(request: Request):
+    with session_scope(_factory(request)) as s:
+        row = auth.get_session(s, request.cookies.get(auth.COOKIE))
+        if row is not None:
+            row.revoked_at = utcnow()
+    resp = RedirectResponse("/login", status_code=303)
+    resp.delete_cookie(auth.COOKIE, path="/")
+    return resp
+
+
+# ------------------------------------------------------------ security page
+def _security_redirect(**params) -> RedirectResponse:
+    return RedirectResponse("/settings/security?" + urlencode({k: v for k, v in params.items() if v}),
+                            status_code=303)
+
+
+@router.get("/settings/security", response_class=HTMLResponse)
+def security_page(request: Request, saved: str = "", error: str = "", totp: int = 0):
+    gate = require_fresh(request, "security", "/settings/security")
+    if gate is not None:
+        return gate
+    webapp = _webapp()
+    with session_scope(_factory(request)) as s:
+        settings = auth.load_settings(s)
+        effective = settings or auth.AuthSettings(level="none")
+        pending = s.get(AuthCredential, totp) if totp else None
+        if pending is not None and not (pending.kind == "totp" and pending.pending):
+            pending = None
+        pending_view = None
+        if pending is not None:
+            uri = auth.otpauth_uri(pending.data["secret"], "mail-analyzer")
+            pending_view = {"id": pending.id, "name": pending.name, "secret": pending.data["secret"],
+                            "qr": auth.qr_svg(uri), "uri": uri}
+        current = getattr(request.state, "auth_session", None)
+        sessions = auth.active_sessions(s, effective) if settings else []
+        creds = list(s.scalars(select(AuthCredential).where(AuthCredential.pending.is_(False))
+                               .order_by(AuthCredential.kind, AuthCredential.id)))
+        return webapp.templates.TemplateResponse(request, "security.html", {
+            "ui": webapp.effective_ui(s, request.app.state.config),
+            "settings": effective, "configured": settings is not None, "mode": auth.mode(s),
+            "levels": auth.LEVEL_LABELS, "factor_labels": FACTOR_LABELS,
+            "has_password": any(c.kind == "password" for c in creds),
+            "totps": [c for c in creds if c.kind == "totp"],
+            "passkeys": [c for c in creds if c.kind == "passkey"],
+            "recovery_left": auth.recovery_left(s), "pending_totp": pending_view,
+            "sessions": sessions, "current_session": current,
+            "saved": saved, "error": error, "legacy_basic": bool(os.environ.get("MA_AUTH_PASSWORD")),
+            "codes": None, "password_min": auth.PASSWORD_MIN,
+        })
+
+
+def _guard(request: Request) -> Response | None:
+    return require_fresh(request, "security", "/settings/security")
+
+
+def _num(form, key, default):
+    raw = str(form.get(key) or "").strip().replace(",", ".")
+    return default if raw == "" else float(raw)
+
+
+@router.post("/settings/security/level")
+async def security_level(request: Request):
+    gate = _guard(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+    try:
+        new = auth.AuthSettings(
+            level=str(form.get("level") or "none"),
+            passkey_fallback=form.get("passkey_fallback") == "on",
+            idle_hours=_num(form, "idle_hours", 12), max_days=_num(form, "max_days", 30),
+            reauth_send=int(_num(form, "reauth_send", 120)),
+            reauth_settings=int(_num(form, "reauth_settings", 0)),
+            reauth_security=int(_num(form, "reauth_security", 15)),
+            reauth_actions=int(_num(form, "reauth_actions", 0)))
+    except (ValueError, TypeError) as exc:
+        return _security_redirect(error=str(exc)[:300])
+    token = None
+    with session_scope(_factory(request)) as s:
+        missing = auth.missing_factors(s, new)
+        if missing:
+            labels = ", ".join(FACTOR_LABELS[m] for m in missing)
+            return _security_redirect(error=f"Zuerst einrichten: {labels}")
+        before = auth.mode(s)
+        auth.save_settings(s, new)
+        if new.level != "none":
+            row = s.get(AuthSession, getattr(request.state, "auth_session", "") or "")
+            if before != "session" or row is None:
+                # switching protection on: keep the current user logged in
+                token = auth.login_directly(s, _webapp().client_ip(request), request.headers.get("user-agent", ""))
+    _webapp().auth_log.info("protection level set to %s", new.level)
+    resp = _security_redirect(saved="1")
+    if token:
+        set_cookie(request, resp, token, new)
+    return resp
+
+
+@router.post("/settings/security/password")
+async def security_password(request: Request):
+    gate = _guard(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+    pw, pw2 = str(form.get("password") or ""), str(form.get("password2") or "")
+    if pw != pw2:
+        return _security_redirect(error="Die Passwörter stimmen nicht überein.")
+    try:
+        with session_scope(_factory(request)) as s:
+            await run_in_threadpool(auth.set_password, s, pw)
+    except ValueError as exc:
+        return _security_redirect(error=str(exc))
+    return _security_redirect(saved="1")
+
+
+@router.post("/settings/security/totp/start")
+async def security_totp_start(request: Request):
+    gate = _guard(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+    with session_scope(_factory(request)) as s:
+        row = auth.start_totp(s, str(form.get("name") or ""))
+        cred_id = row.id
+    return RedirectResponse(f"/settings/security?totp={cred_id}#totp", status_code=303)
+
+
+@router.post("/settings/security/totp/confirm")
+async def security_totp_confirm(request: Request):
+    gate = _guard(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+    cred_id = int(form.get("id") or 0)
+    with session_scope(_factory(request)) as s:
+        ok = auth.confirm_totp(s, cred_id, str(form.get("code") or ""))
+    if not ok:
+        return RedirectResponse(f"/settings/security?totp={cred_id}&" + urlencode(
+            {"error": "Code ungültig – Uhrzeit des Geräts prüfen und erneut versuchen."}) + "#totp",
+            status_code=303)
+    return _security_redirect(saved="1")
+
+
+def _can_remove(s, cred: AuthCredential) -> str | None:
+    settings = auth.load_settings(s)
+    if settings is None or settings.level == "none":
+        return None
+    if cred.kind not in settings.required_factors():
+        return None
+    others = s.scalar(select(AuthCredential.id).where(AuthCredential.kind == cred.kind,
+                                                      AuthCredential.pending.is_(False),
+                                                      AuthCredential.id != cred.id).limit(1))
+    if others is None and auth.missing_factors(s, settings, auth.configured_factors(s) - {cred.kind}):
+        return f"Die gewählte Schutzstufe braucht diesen {FACTOR_LABELS[cred.kind]} – zuerst Schutzstufe ändern."
+    return None
+
+
+@router.post("/settings/security/credentials/{cred_id}/delete")
+def security_delete_credential(request: Request, cred_id: int):
+    gate = _guard(request)
+    if gate is not None:
+        return gate
+    with session_scope(_factory(request)) as s:
+        cred = s.get(AuthCredential, cred_id)
+        if cred is None or cred.kind not in ("totp", "passkey"):
+            raise HTTPException(404, "not found")
+        problem = _can_remove(s, cred)
+        if problem:
+            return _security_redirect(error=problem)
+        s.delete(cred)
+    return _security_redirect(saved="1")
+
+
+@router.post("/settings/security/credentials/{cred_id}/rename")
+async def security_rename_credential(request: Request, cred_id: int):
+    gate = _guard(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+    name = " ".join(str(form.get("name") or "").split())[:64]
+    with session_scope(_factory(request)) as s:
+        cred = s.get(AuthCredential, cred_id)
+        if cred is None or cred.kind not in ("totp", "passkey"):
+            raise HTTPException(404, "not found")
+        if name:
+            cred.name = name
+    return _security_redirect(saved="1")
+
+
+@router.post("/settings/security/passkey/options")
+def security_passkey_options(request: Request):
+    gate = _guard(request)
+    if gate is not None:
+        return gate
+    origin, rp_id = origin_and_rp(request)
+    with session_scope(_factory(request)) as s:
+        options, challenge = auth.registration_options(s, rp_id, "mail-analyzer")
+        row = s.get(Setting, REG_CHALLENGE) or Setting(key=REG_CHALLENGE)
+        row.value, row.updated_at = {"challenge": auth._b64(challenge), "at": utcnow().isoformat()}, utcnow()
+        s.add(row)
+    return Response(options, media_type="application/json")
+
+
+@router.post("/settings/security/passkey")
+def security_passkey_register(request: Request, payload: dict = Body(...)):
+    gate = _guard(request)
+    if gate is not None:
+        return gate
+    origin, rp_id = origin_and_rp(request)
+    with session_scope(_factory(request)) as s:
+        row = s.get(Setting, REG_CHALLENGE)
+        value = (row.value or {}) if row else {}
+        if row is not None:
+            s.delete(row)
+        if not value.get("challenge"):
+            return JSONResponse({"error": "Vorgang abgelaufen – bitte erneut starten"}, status_code=400)
+        from datetime import datetime
+        if utcnow() - datetime.fromisoformat(value["at"]) > timedelta(minutes=5):
+            return JSONResponse({"error": "Vorgang abgelaufen – bitte erneut starten"}, status_code=400)
+        try:
+            auth.register_passkey(s, payload.get("credential") or {}, auth._unb64(value["challenge"]),
+                                  rp_id, origin, str(payload.get("name") or ""))
+        except Exception as exc:
+            return JSONResponse({"error": f"Passkey nicht registriert: {exc}"}, status_code=400)
+    return {"ok": True}
+
+
+@router.post("/settings/security/recovery", response_class=HTMLResponse)
+def security_recovery(request: Request):
+    gate = _guard(request)
+    if gate is not None:
+        return gate
+    with session_scope(_factory(request)) as s:
+        codes = auth.new_recovery_codes(s)
+    webapp = _webapp()
+    with _factory(request)() as s:
+        return webapp.templates.TemplateResponse(request, "recovery.html", {
+            "ui": webapp.effective_ui(s, request.app.state.config), "codes": codes})
+
+
+@router.post("/settings/security/sessions/{session_id}/revoke")
+def security_revoke(request: Request, session_id: str):
+    gate = _guard(request)
+    if gate is not None:
+        return gate
+    with session_scope(_factory(request)) as s:
+        row = s.get(AuthSession, session_id)
+        if row is not None and row.id != getattr(request.state, "auth_session", None):
+            row.revoked_at = utcnow()
+    return _security_redirect(saved="1")
+
+
+@router.post("/settings/security/sessions/revoke-others")
+def security_revoke_others(request: Request):
+    gate = _guard(request)
+    if gate is not None:
+        return gate
+    with session_scope(_factory(request)) as s:
+        auth.revoke_all(s, except_id=getattr(request.state, "auth_session", None))
+    return _security_redirect(saved="1")
+
+
+def status_info(request: Request) -> dict:
+    """For the status page: which protection is active."""
+    with _factory(request)() as s:
+        settings = auth.load_settings(s)
+        m = auth.mode(s)
+        return {"mode": m, "level": settings.level if settings else ("basic" if m == "basic" else "none"),
+                "label": auth.LEVEL_LABELS.get(settings.level, "") if settings else ""}
+
+

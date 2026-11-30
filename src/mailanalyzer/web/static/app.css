@@ -386,3 +386,56 @@ kbd { font-family: var(--mono); font-size: 12px; display: inline-block; min-widt
 .messages li.picked .sel { opacity: 1; }
 .placeholder.multi { flex-direction: column; gap: 6px; }
 .multi-count { font-size: 18px; font-weight: 600; color: var(--fg); }
+
+/* login, security */
+.topnav .logout { display: inline; margin: 0; }
+.topnav .logout button { padding: 0; }
+.page.login { max-width: 420px; margin: 40px auto; }
+.login-step form, .recovery form { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 14px; }
+.login-step label, .recovery label { display: flex; flex-direction: column; gap: 4px; }
+.login-step input, .recovery input, .settings input[type=password], .settings input[name=name],
+.settings input[name=code], .settings input.passkey-name {
+  font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
+.login-step button:not(.link), .recovery button, .passkey-login button, .settings .passkey-add {
+  font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; align-self: flex-start; }
+.login-step.alt { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
+.settings .inline-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.settings .inline-form label { margin: 0; }
+.settings label.indent { margin-left: 22px; }
+.security .qr svg { display: block; background: #fff; padding: 8px; border-radius: 6px; margin: 8px 0; }
+.codes { columns: 2; font-size: 15px; max-width: 360px; }
+.st.bad, .sidebar .count.bad { color: var(--err); font-weight: 600; }
+
+/* compose */
+.page.compose { max-width: 900px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 6px; }
+.compose-form { display: flex; flex-direction: column; gap: 8px; }
+.compose-bar { display: flex; gap: 12px; align-items: center; }
+.compose-bar .discard { margin-left: auto; }
+button.primary { font: inherit; padding: 6px 18px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+button.primary:disabled { opacity: .5; cursor: default; }
+.compose .fields { display: grid; gap: 4px; }
+.compose .fields label { display: grid; grid-template-columns: 80px 1fr; align-items: center; gap: 8px; color: var(--muted); }
+.compose .fields input, .compose .fields select, .compose textarea {
+  font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+.compose textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.45; resize: vertical; }
+.compose .ref { margin: 0; }
+.compose-sending { display: flex; gap: 12px; align-items: center; background: var(--accent-bg); padding: 8px 12px; border-radius: 6px; }
+.compose-sending button, .compose-warnings button:not(.link) { font: inherit; padding: 3px 12px; border-radius: 6px; border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; }
+.compose-warnings ul { margin: 6px 0; padding-left: 18px; }
+.compose .attachments { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.compose .att-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.compose .att-list li { background: var(--bg2); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; }
+.compose .att-add { cursor: pointer; color: var(--accent); }
+.compose .att-add input { display: none; }
+.suggest { position: absolute; left: var(--x); top: var(--y); width: var(--w); list-style: none; margin: 2px 0 0; padding: 4px 0;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.15); z-index: 20; max-height: 260px; overflow-y: auto; }
+.suggest li { padding: 4px 10px; cursor: pointer; }
+.suggest li.active, .suggest li:hover { background: var(--accent-bg); }
+.toolbar a.btn { font-size: 12px; padding: 3px 9px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); white-space: nowrap; }
+.toolbar a.btn:hover { border-color: var(--accent); }
+.outbox td.actions form { display: inline; }
+.outbox .small { font-size: 12px; }
+.outbox tr.state-failed td, .outbox tr.state-uncertain td { background: var(--warn-bg); }
+
+[hidden] { display: none !important; }
+.login-step input, .recovery input { width: 100%; box-sizing: border-box; }

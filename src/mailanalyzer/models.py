@@ -22,6 +22,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -100,7 +101,7 @@ class Message(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     sha256: Mapped[str] = mapped_column(String(64), unique=True)
     size: Mapped[int] = mapped_column(Integer)
-    source: Mapped[str] = mapped_column(String(16), default="imap")  # imap | upload
+    source: Mapped[str] = mapped_column(String(16), default="imap")  # imap | upload | sent
     message_id: Mapped[str | None] = mapped_column(String(998), index=True)
     subject: Mapped[str | None] = mapped_column(Text)
     from_name: Mapped[str | None] = mapped_column(String(512))
@@ -297,3 +298,103 @@ class SyncRun(Base):
     status: Mapped[str] = mapped_column(String(16), default="running")  # running|ok|error
     stats: Mapped[dict | None] = mapped_column(JSON)
     error: Mapped[str | None] = mapped_column(Text)
+
+
+class AuthCredential(Base):
+    """Login factors: password hash, TOTP secrets, passkeys, recovery codes."""
+
+    __tablename__ = "auth_credential"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16), index=True)  # password | totp | passkey | recovery
+    name: Mapped[str] = mapped_column(String(64), default="")
+    data: Mapped[dict | None] = mapped_column(JSON)
+    pending: Mapped[bool] = mapped_column(Boolean, default=False)  # TOTP not confirmed yet
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AuthSession(Base):
+    """A browser session. ``id`` is the SHA-256 of the cookie token. auth_at is
+    None while the login is still in progress."""
+
+    __tablename__ = "auth_session"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    auth_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    flow: Mapped[dict | None] = mapped_column(JSON)  # running login/re-auth: factors done, challenge
+    ip: Mapped[str | None] = mapped_column(String(64))
+    user_agent: Mapped[str | None] = mapped_column(String(255))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Draft(Base):
+    """A mail being written (local only, never stored on the server)."""
+
+    __tablename__ = "draft"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    account_id: Mapped[str] = mapped_column(String(64), index=True)
+    identity: Mapped[str] = mapped_column(String(512))
+    to_addrs: Mapped[str] = mapped_column(Text, default="")
+    cc_addrs: Mapped[str] = mapped_column(Text, default="")
+    bcc_addrs: Mapped[str] = mapped_column(Text, default="")
+    subject: Mapped[str] = mapped_column(Text, default="")
+    body: Mapped[str] = mapped_column(Text, default="")
+    # new | reply | reply_all | forward | forward_attachments | forward_attachment
+    mode: Mapped[str] = mapped_column(String(24), default="new")
+    ref_message_id: Mapped[int | None] = mapped_column(ForeignKey("message.id"))
+    in_reply_to: Mapped[str | None] = mapped_column(String(998))
+    references: Mapped[str | None] = mapped_column(Text)
+    state: Mapped[str] = mapped_column(String(16), default="editing")  # editing | queued
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class DraftAttachment(Base):
+    __tablename__ = "draft_attachment"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    draft_id: Mapped[int] = mapped_column(ForeignKey("draft.id"), index=True)
+    filename: Mapped[str] = mapped_column(String(255))
+    content_type: Mapped[str] = mapped_column(String(128), default="application/octet-stream")
+    size: Mapped[int] = mapped_column(Integer, default=0)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Outgoing(Base):
+    """Outbox: one row per mail to send.
+
+    state: queued → sending → sent | failed | cancelled | uncertain.
+    ``uncertain`` = the connection broke after DATA; the mail may or may not
+    have been delivered – never retried automatically.
+    """
+
+    __tablename__ = "outgoing"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    account_id: Mapped[str] = mapped_column(String(64), index=True)
+    kind: Mapped[str] = mapped_column(String(16), default="mail")  # mail | test
+    draft_id: Mapped[int | None] = mapped_column(Integer)
+    message_id: Mapped[int] = mapped_column(ForeignKey("message.id"))   # stored copy (with Bcc)
+    header_message_id: Mapped[str | None] = mapped_column(String(998), index=True)
+    envelope_from: Mapped[str] = mapped_column(String(512))
+    rcpt_to: Mapped[list] = mapped_column(JSON)
+    subject: Mapped[str | None] = mapped_column(Text)
+    state: Mapped[str] = mapped_column(String(16), default="queued", index=True)
+    send_after: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    last_error: Mapped[str | None] = mapped_column(Text)
+    smtp_response: Mapped[str | None] = mapped_column(Text)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # copy in the server's Sent folder: pending | done | failed | skipped
+    append_state: Mapped[str] = mapped_column(String(16), default="pending")
+    append_error: Mapped[str | None] = mapped_column(Text)
+    # the mail that was answered/forwarded – gets \Answered / $Forwarded
+    ref_message_id: Mapped[int | None] = mapped_column(Integer)
+    ref_flag: Mapped[str | None] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

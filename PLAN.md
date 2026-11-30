@@ -263,6 +263,7 @@ Konten können zusätzlich in der UI angelegt werden; `config.yaml` bleibt die Q
 | **2 – Analyse & Backup** | DKIM/SPF/DMARC/ARC-Module, Received-Timeline, `.eml`-Upload, mehrere Konten, Volltextsuche, **Backup-Modul mit 7z + Manifest**, iCloud-Ziel |
 | **3 – Pflege** | `read_write`-Modus, Spam/Archiv/Verschieben mit Rückgängig, Tags, gespeicherte Suchen, Layout-Einstellungen |
 | **4 – Ausbau & Release** | Links/Anhänge/Sender-Module, Header-Diff, OAuth2, eigene Anmeldung (Passkeys), Plugin-Schnittstelle dokumentiert, CI + GHCR-Image, Doku, erstes öffentliches Release |
+| **5 – Schreiben & Senden** | Neue Mail, Antworten, Weiterleiten (auch als Anhang), Postausgang mit Rückgängig, Gesendet-Ablage – Details in [PLAN_SENDEN.md](PLAN_SENDEN.md) |
 | später | Regeln, `.mbox`/`.msg`-Import, DMARC-Aggregate-Reports, ggf. rspamd/DNSBL als optionale Module |
 
 ---
@@ -279,3 +280,4 @@ Konten können zusätzlich in der UI angelegt werden; `config.yaml` bleibt die Q
 - **Phase 3: umgesetzt.** `mode: read_write` pro Konto; Archivieren, Spam, Papierkorb, Verschieben, Gelesen/Ungelesen, Markieren – einzeln, per Mehrfachauswahl und Tastenkürzel, mit Rückgängig; Zielordner über SPECIAL-USE oder `special_folders`; optional „beim Öffnen als gelesen markieren“; Aktionsprotokoll (Tabelle `action`) und Einträge im Verlauf; lokale Tags, gespeicherte Suchen, Einstellungsseite (Layout, Theme, Dichte, Tabs, Badges).
   Sicherheit: vor jeder Aktion Abgleich UIDVALIDITY + byte-gleicher Header-Block auf dem Server; MOVE bzw. COPY + UID EXPUNGE nur mit UIDPLUS; kein endgültiges Löschen.
   Abweichung vom Plan: Aktionen laufen sofort (eigene, gepoolte IMAP-Verbindung je Konto) statt über eine Warteschlange – jede Aktion wird trotzdem protokolliert und ist rückgängig machbar.
+- **Phase 5 (Anmeldung, Schreiben & Senden): umgesetzt.** Details, Entscheidungen und Abweichungen in [PLAN_SENDEN.md](PLAN_SENDEN.md): Schutzstufen von „kein Schutz“ bis Passwort + Einmalcode + Passkey bzw. nur Passkey, erneute Anmeldung beim Senden/Einstellungen; Klartext-Mails mit lokalen Entwürfen, Postausgang mit Rückgängig-Frist, Gesendet-Ablage durch die App, Limits und Vorab-Warnungen; Senden zunächst nur für WEB.DE und GMX.

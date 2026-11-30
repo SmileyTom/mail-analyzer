@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ d.subject or _("Neue E-Mail") }} – mail-analyzer{% endblock %}
+{% block scripts %}<script src="/static/compose.js" defer></script>{% endblock %}
+{% block content %}
+<main class="page compose" data-draft="{{ d.id }}" data-autosave="{{ autosave }}" data-undo="{{ undo_seconds }}"
+      data-max-mb="{{ limits.max_attachment_mb }}" {% if pending %}data-pending="{{ pending.id }}"{% endif %}>
+  <form class="compose-form" autocomplete="off">
+    <div class="compose-bar">
+      <button type="submit" class="primary send" title="{{ _("Senden (⌘↩ / Strg+↩)") }}">{{ _("Senden") }}</button>
+      <span class="compose-status muted" aria-live="polite"></span>
+      <button type="button" class="link discard">{{ _("Entwurf löschen") }}</button>
+    </div>
+    <div class="compose-sending" hidden>
+      <span class="sending-text"></span>
+      <button type="button" class="undo-send">{{ _("Rückgängig") }}</button>
+    </div>
+    <div class="compose-warnings warn" hidden>
+      <strong>{{ _("Bitte prüfen:") }}</strong>
+      <ul></ul>
+      <button type="button" class="send-anyway">{{ _("Trotzdem senden") }}</button>
+      <button type="button" class="link back-to-edit">{{ _("Weiter bearbeiten") }}</button>
+    </div>
+    <div class="compose-error warn" role="alert" hidden></div>
+    {% if ref %}<p class="muted ref">
+      {% if d.mode in ("reply", "reply_all") %}{{ _("Antwort auf") }}{% else %}{{ _("Weiterleitung von") }}{% endif %}:
+      <a href="/mail?view=all&amp;msg={{ ref.id }}" target="_blank" rel="noopener">{{ ref.subject or _("(kein Betreff)") }}</a> · {{ ref.from_addr or "" }}
+      {% if ref.auth_dmarc == "fail" %}<span class="st s-fail">DMARC fail</span>{% endif %}
+      {% if d.mode == "forward_attachment" %}<br>{{ _("Das Original wird unverändert als .eml angehängt (alle Header und Signaturen bleiben erhalten).") }}{% endif %}
+    </p>{% endif %}
+    <div class="fields">
+      <label>{{ _("Von") }}
+        <select name="identity">
+          {% for i in identities %}<option value="{{ i.value }}" {% if i.value == current_identity %}selected{% endif %}>{{ i.label }}{% if identities|map(attribute="account")|unique|list|length > 1 %} – {{ i.account_name }}{% endif %}</option>{% endfor %}
+        </select></label>
+      <label>{{ _("An") }} <input name="to" class="addr" value="{{ d.to_addrs }}" autofocus></label>
+      <label>{{ _("Kopie") }} <input name="cc" class="addr" value="{{ d.cc_addrs }}"></label>
+      <label>{{ _("Blindkopie") }} <input name="bcc" class="addr" value="{{ d.bcc_addrs }}"></label>
+      <label>{{ _("Betreff") }} <input name="subject" value="{{ d.subject }}" maxlength="2000"></label>
+    </div>
+    <ul class="suggest" hidden role="listbox"></ul>
+    <textarea name="body" rows="22" spellcheck="true">{{ d.body }}</textarea>
+    <div class="attachments">
+      <ul class="att-list">
+        {% for a in attachments %}<li data-id="{{ a.id }}">{{ a.filename }} <span class="muted">{{ a.size_label }}</span> <button type="button" class="link att-remove" title="{{ _("Anhang entfernen") }}">×</button></li>{% endfor %}
+      </ul>
+      <label class="att-add">{{ _("Dateien anhängen …") }} <input type="file" multiple></label>
+      <span class="muted">{{ _("höchstens") }} {{ limits.max_attachment_mb|round(1) }} MB · {{ limits.max_attachments }} {{ _("Dateien") }}</span>
+    </div>
+  </form>
+  <p class="muted hint">{{ _("Entwürfe werden nur in der App gespeichert, nicht auf dem Server.") }}</p>
+</main>
+{% endblock %}

@@ -35,7 +35,8 @@ from ..models import (Account, BackupState, Event, Folder, Location, Message, Me
                       Setting, SyncRun, Tag, utcnow)
 from ..worker_control import RETRY_PREFIX
 from ..backup import REQUEST_KEY as BACKUP_REQUEST, STATUS_KEY as BACKUP_STATUS, VERIFY_KEY as BACKUP_VERIFY
-from ..settings import effective_ui, reset_ui, save_ui
+from ..settings import (compose_limits, effective_ui, reset_compose_limits, reset_ui,
+                        save_compose_limits, save_ui)
 from ..parsing import (body_text, decode_header_value, extract_body, mime_parts, mime_tree,
                        raw_headers, summarize)
 from ..storage import RawStore
@@ -138,9 +139,17 @@ def _same_origin(request: Request) -> bool:
 
 @app.middleware("http")
 async def security(request: Request, call_next):
+    from . import authweb
+    path = request.url.path
+    mode = await run_in_threadpool(authweb.current_mode, request)
+    request.state.auth_mode = mode
+    if mode == "session" and path not in PUBLIC_PATHS and not path.startswith(authweb.OPEN_PREFIXES):
+        denied = await run_in_threadpool(authweb.check_session, request)
+        if denied is not None:
+            return _with_security_headers(denied)
     user = os.environ.get("MA_AUTH_USER", "admin")
     password = os.environ.get("MA_AUTH_PASSWORD")
-    if password and request.url.path not in PUBLIC_PATHS:
+    if mode == "basic" and password and path not in PUBLIC_PATHS:
         ip = client_ip(request)
         now = time.monotonic()
         if _blocked(ip, now):
@@ -172,6 +181,10 @@ async def security(request: Request, call_next):
     if request.method not in ("GET", "HEAD", "OPTIONS") and not _same_origin(request):
         return Response("Cross-origin request blocked", status_code=403)
     response = await call_next(request)
+    return _with_security_headers(response)
+
+
+def _with_security_headers(response: Response) -> Response:
     response.headers.setdefault("Content-Security-Policy", APP_CSP)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
@@ -451,6 +464,7 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
                  "tags": _tags_of(s, [msg.id]).get(msg.id, []),
                  "thread": _thread_of(s, msg),
                  "all_tags": list(s.scalars(select(Tag).order_by(Tag.name))),
+                 "compose": bool(config.sending_accounts),
                  "tabs": [(k, label) for k, label in TABS if k in ui.visible_tabs]}
     headers = raw_headers(raw)
     by_name: dict[str, list[str]] = {}
@@ -585,6 +599,7 @@ def mail(
                 Message.deleted_on_server_at.is_not(None))),
             "upload_count": s.scalar(select(func.count()).where(Message.source == "upload")),
             "upload_enabled": config.upload.enabled,
+            "compose_counts": composeweb.counts(s) if config.sending_accounts else None,
             "search_errors": search_errors,
             "search_help": search.HELP,
         })
@@ -673,7 +688,8 @@ def status(request: Request):
             "analysis_enabled": config.analysis.enabled,
             "backup_enabled": config.backup.enabled,
             "backup": _backup_overview(s, config),
-            "auth_enabled": bool(os.environ.get("MA_AUTH_PASSWORD")),
+            "compose_counts": composeweb.counts(s) if config.sending_accounts else None,
+            "auth": authweb.status_info(request),
         })
 
 
@@ -919,6 +935,9 @@ async def analyze(request: Request, message_id: int):
 # -------------------------------------------------------------------- actions
 @app.post("/actions")
 async def actions(request: Request, payload: dict = Body(...)):
+    gate = authweb.require_fresh(request, "actions")
+    if gate is not None:
+        return gate
     purpose = str(payload.get("purpose", ""))
     items = [(int(i["message_id"]), int(i["location_id"]) if i.get("location_id") else None)
              for i in payload.get("items", [])][:500]
@@ -942,6 +961,9 @@ def _localized(request: Request, data: dict) -> dict:
 
 @app.post("/actions/{batch_id}/undo")
 async def undo(request: Request, batch_id: str):
+    gate = authweb.require_fresh(request, "actions")
+    if gate is not None:
+        return gate
     try:
         result = await run_in_threadpool(request.app.state.actions.undo, batch_id)
     except ActionError as exc:
@@ -1043,22 +1065,30 @@ def help_page(request: Request):
 
 @app.get("/settings", response_class=HTMLResponse)
 def settings_page(request: Request, saved: int = 0, error: str = ""):
+    gate = authweb.require_fresh(request, "settings", "/settings")
+    if gate is not None:
+        return gate
     config: AppConfig = request.app.state.config
     with _session(request) as s:
         return templates.TemplateResponse(request, "settings.html", {
             "ui": effective_ui(s, config), "defaults": config.ui, "all_tabs": ALL_TABS,
             "tab_labels": TAB_LABELS, "saved": saved, "error": error,
-            "accounts": config.accounts,
+            "accounts": config.accounts, "compose_enabled": config.compose.enabled,
+            "limits": compose_limits(s, config), "limit_defaults": config.compose.limits,
         })
 
 
 @app.post("/settings")
 async def settings_save(request: Request):
+    gate = authweb.require_fresh(request, "settings", "/settings")
+    if gate is not None:
+        return gate
     form = await request.form()
     config: AppConfig = request.app.state.config
     if form.get("reset"):
         with session_scope(request.app.state.factory) as s:
             reset_ui(s)
+            reset_compose_limits(s)
         return RedirectResponse("/settings?saved=1", status_code=303)
     values = {
         "layout": form.get("layout"), "theme": form.get("theme"), "density": form.get("density"),
@@ -1073,6 +1103,19 @@ async def settings_save(request: Request):
     try:
         with session_scope(request.app.state.factory) as s:
             save_ui(s, config, values)
+            if config.compose.enabled and form.get("max_attachment_mb") is not None:
+                save_compose_limits(s, config, {
+                    "max_attachment_mb": str(form.get("max_attachment_mb") or "").replace(",", "."),
+                    "max_attachments": form.get("max_attachments")})
     except ValueError as exc:
         return RedirectResponse("/settings?" + urlencode({"error": str(exc)[:300]}), status_code=303)
     return RedirectResponse("/settings?saved=1", status_code=303)
+
+
+# --------------------------------------------------------------- login routes
+from . import authweb, composeweb  # noqa: E402  (need templates & helpers defined above)
+
+app.include_router(authweb.router)
+app.include_router(composeweb.router)
+templates.env.globals["compose_on"] = lambda: bool(
+    getattr(app.state, "config", None) is not None and composeweb.enabled(app.state.config))

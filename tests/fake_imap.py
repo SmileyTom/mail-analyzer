@@ -20,7 +20,7 @@ class FakeFolder:
 
 
 class FakeIMAP:
-    SPECIAL = {"Spam": b"\\Junk", "Archiv": b"\\Archive", "Papierkorb": b"\\Trash"}
+    SPECIAL = {"Spam": b"\\Junk", "Archiv": b"\\Archive", "Papierkorb": b"\\Trash", "Gesendet": b"\\Sent"}
 
     def __init__(self, condstore: bool = False, writable: bool = False, copyuid: bool = True,
                  move: bool = True):
@@ -162,6 +162,14 @@ class FakeIMAP:
         for u in uids:
             if b"\\Deleted" in self.folders[self.selected].messages[u][1]:
                 del self.folders[self.selected].messages[u]
+
+    def append(self, folder, msg, flags=(), msg_time=None):
+        self._w()
+        if folder not in self.folders:
+            raise Exception(f"NO [TRYCREATE] no such folder {folder}")
+        self.write_log.append(("append", folder, tuple(flags)))
+        uid = self.add(folder, msg, tuple(flags))
+        return f"[APPENDUID {self.folders[folder].uidvalidity} {uid}] Append done".encode()
 
     def add_flags(self, uids, flags, silent=False):
         self._w()

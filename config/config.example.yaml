@@ -23,6 +23,31 @@ upload:
   max_size_mb: 50
   retention_days: 0         # 0 = keep uploads forever
 
+compose:                    # writing and sending mail (phase 5)
+  enabled: false            # global switch; each account also needs send.enabled
+  undo_seconds: 10          # "undo send" period (0 = send immediately)
+  draft_autosave_seconds: 5
+  draft_retention_days: 0   # 0 = keep drafts
+  x_mailer: ""              # empty = no X-Mailer header
+  limits:                   # safety limits – a hijacked session cannot send unlimited mail
+    max_recipients: 50          # To + Cc + Bcc per mail
+    max_attachment_mb: 25       # all attachments of one mail
+    max_attachments: 20
+    per_hour: 30                # per account
+    per_day: 200                # per account
+    global_per_hour: 60         # all accounts together
+    max_new_recipients_per_mail: 10   # never mailed with before; 0 = no limit
+  retry:                    # temporary SMTP errors (4xx)
+    attempts: 5
+    backoff_minutes: [1, 5, 15, 60]
+  warnings:                 # shown before sending, each can be switched off
+    lookalike_domain: true
+    reply_to_differs: true
+    original_failed_dmarc: true
+    missing_attachment: true
+    empty_subject: true
+    many_visible_recipients: 10   # suggest Bcc from this many To/Cc (0 = off)
+
 backup:
   enabled: false
   target_dir: /backup       # mounted from MA_BACKUP_DIR (e.g. iCloud Drive)
@@ -42,6 +67,7 @@ accounts:
     #   archive: "Archiv"
     #   junk: "Spam"
     #   trash: "Papierkorb"
+    #   sent: "Gesendet"      # where sent mail is stored (sending only)
     mark_read_on_open: false  # true: opening a mail in the app marks it read on the server
     folders:
       include: ["*"]
@@ -58,6 +84,22 @@ accounts:
     preset: webde             # IMAP must be enabled in the WEB.DE web settings
     username: me@web.de
     password_env: IMAP_PASSWORD_WEBDE
+    # Sending (needs compose.enabled above and mode: read_write). Supported so
+    # far: webde, gmx. SMTP host/port come from the preset; the IMAP password
+    # is used unless send.password_env is set.
+    # mode: read_write
+    # send:
+    #   enabled: true
+    #   save_sent: true         # the app stores a copy in the Sent folder
+    # identities:               # allowed sender addresses (default: username)
+    #   - address: me@web.de
+    #     name: "Max Mustermann"
+    #     signature: |
+    #       --
+    #       Max Mustermann
+    #   - address: alias@web.de # an alias set up at the provider
+    #     name: "Max"
+    #     reply_to: me@web.de
 
   - id: gmx
     name: "GMX"

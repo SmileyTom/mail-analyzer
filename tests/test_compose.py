@@ -1,0 +1,509 @@
+from __future__ import annotations
+
+import smtplib
+from datetime import timedelta
+from email import message_from_bytes, policy
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from mailanalyzer import compose
+from mailanalyzer.actions import ImapPool
+from mailanalyzer.compose import build, parse_addresses, remove_header
+from mailanalyzer.config import AccountConfig, AppConfig, ComposeConfig, Identity
+from mailanalyzer.db import session_scope
+from mailanalyzer.models import Draft, Event, Location, Message, Outgoing, utcnow
+from mailanalyzer.outbox import Outbox, SendRejected
+from mailanalyzer.smtp import SendError, submit
+from mailanalyzer.sync import AccountSyncer
+
+from fake_imap import FakeFolder, FakeIMAP, make_raw
+
+ORIGIN = {"origin": "http://testserver"}
+ME = Identity(address="me@web.de", name="Thomas")
+
+ORIGINAL = (b"From: Bob <bob@example.org>\r\nTo: me@web.de, Carl <carl@example.com>\r\n"
+            b"Cc: me2@gmx.de\r\nReply-To: Bob Office <office@example.org>\r\n"
+            b"Subject: AW: Re: Rechnung\r\nMessage-ID: <abc@example.org>\r\nReferences: <root@example.org>\r\n"
+            b"Date: Tue, 4 Mar 2025 08:00:00 +0000\r\n"
+            b"DKIM-Signature: v=1; a=rsa-sha256; d=example.org; s=s1;\r\n b=AAAABBBB\r\n"
+            b"MIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nHallo,\r\nanbei die Rechnung.\r\n")
+
+
+# ------------------------------------------------------------------ config
+def test_sending_only_for_supported_presets_and_read_write(monkeypatch):
+    ok = AccountConfig(id="w", preset="webde", username="me@web.de", password_env="X",
+                       mode="read_write", send={"enabled": True})
+    assert ok.send.smtp.host == "smtp.web.de" and ok.send.smtp.security == "starttls"
+    assert ok.identities[0].address == "me@web.de"
+    with pytest.raises(ValueError, match="WEB.DE and GMX"):
+        AccountConfig(id="i", preset="ionos", username="me@x.de", password_env="X", mode="read_write",
+                      send={"enabled": True})
+    exp = AccountConfig(id="i", preset="ionos", username="me@x.de", password_env="X", mode="read_write",
+                        send={"enabled": True, "experimental": True})
+    assert exp.send.smtp.port == 465
+    with pytest.raises(ValueError, match="read_write"):
+        AccountConfig(id="g", preset="gmx", username="me@gmx.de", password_env="X", send={"enabled": True})
+    cfg = ComposeConfig()
+    assert cfg.undo_seconds == 10 and cfg.limits.per_hour == 30 and not cfg.enabled
+
+
+# ------------------------------------------------------------------- build
+def test_addresses():
+    ok, bad = parse_addresses('Max <max@münchen.de>; bad@@x, "Doe, John" <j@d.org>, j@d.org, ü@x.de')
+    assert ok == [("Max", "max@xn--mnchen-3ya.de"), ("Doe, John", "j@d.org")]
+    assert bad == ["bad@@x", "ü@x.de"]
+
+
+def test_subjects():
+    assert compose.reply_subject("AW: Re: Rechnung") == "Re: Rechnung"
+    assert compose.forward_subject("WG: Fwd: Info") == "Fwd: Info"
+    assert compose.reply_subject("Re[2]: Test") == "Re: Test"
+
+
+def test_reply_all_recipients_and_threading():
+    p = compose.reply_prefill(ORIGINAL, "reply_all", {"me@web.de", "me2@gmx.de"}, "de")
+    assert p.to == "Bob Office <office@example.org>"          # Reply-To wins
+    assert p.cc == "Bob <bob@example.org>, Carl <carl@example.com>" or "carl@example.com" in p.cc
+    assert "me2@gmx.de" not in p.cc and "me@web.de" not in p.cc
+    assert p.in_reply_to == "<abc@example.org>"
+    assert p.references == "<root@example.org> <abc@example.org>"
+    assert p.subject == "Re: Rechnung" and p.identity_hint == "me@web.de"
+    assert "schrieb Bob <bob@example.org>:" in p.body and "> anbei die Rechnung." in p.body
+    en = compose.reply_prefill(ORIGINAL, "reply", set(), "en")
+    assert "wrote:" in en.body and en.cc == ""
+
+
+def test_reply_to_own_sent_mail_goes_to_its_recipients():
+    sent = b"From: me@web.de\r\nTo: Anna <anna@example.net>\r\nSubject: Hi\r\nMessage-ID: <x@web.de>\r\n\r\nHi\r\n"
+    p = compose.reply_prefill(sent, "reply", {"me@web.de"}, "de")
+    assert p.to == "Anna <anna@example.net>" and p.identity_hint == "me@web.de"
+
+
+def test_build_plain_text_with_bcc_copy():
+    to, _ = parse_addresses("Bob <bob@example.org>")
+    bcc, _ = parse_addresses("secret@example.net")
+    b = build(ME, to, [], bcc, "Grüße", "Hallo Bob ✓\n\n-- \nThomas", attachments=[("r.pdf", "application/pdf", b"%PDF")])
+    head = b.data.split(b"\r\n\r\n", 1)[0]
+    assert b"Bcc: secret@example.net" in head
+    assert b.rcpts == ["bob@example.org", "secret@example.net"]
+    assert b.msgid.endswith("@web.de>") and b.envelope_from == "me@web.de"
+    wire = remove_header(b.data, "Bcc")
+    assert b"secret@example.net" not in wire
+    m = message_from_bytes(wire, policy=policy.default)
+    assert m["Subject"] == "Grüße" and m["X-Mailer"] is None
+    assert m.get_body(("plain",)).get_content().startswith("Hallo Bob ✓")
+    assert [p.get_filename() for p in m.iter_attachments()] == ["r.pdf"]
+
+
+def test_header_injection_is_impossible():
+    to, bad = parse_addresses("x@example.org\r\nBcc: victim@example.net")
+    b = build(ME, to or [("", "x@example.org")], [], [], "Hi\r\nBcc: evil@example.net", "x")
+    head = b.data.split(b"\r\n\r\n", 1)[0]
+    assert b"\r\nBcc:" not in head
+
+
+def test_forward_as_attachment_keeps_original_bytes():
+    to, _ = parse_addresses("abuse@provider.example")
+    b = build(ME, to, [], [], "Fwd: Rechnung", "Phishing, siehe Anhang", forward_raw=ORIGINAL)
+    assert ORIGINAL.rstrip(b"\r\n") in b.data       # byte for byte, incl. DKIM-Signature folding
+    m = message_from_bytes(b.data, policy=policy.default)
+    parts = [p.get_content_type() for p in m.walk()]
+    assert "message/rfc822" in parts
+
+
+def test_forward_with_attachments_prefill():
+    raw = (b"From: a@example.org\r\nSubject: Doc\r\nMIME-Version: 1.0\r\n"
+           b"Content-Type: multipart/mixed; boundary=XX\r\n\r\n--XX\r\nContent-Type: text/plain\r\n\r\nsee file\r\n"
+           b"--XX\r\nContent-Type: application/pdf; name=a.pdf\r\nContent-Disposition: attachment; filename=a.pdf\r\n"
+           b"Content-Transfer-Encoding: base64\r\n\r\nJVBERg==\r\n--XX--\r\n")
+    p = compose.forward_prefill(raw, "forward_attachments", "de")
+    assert p.attachments == [("a.pdf", "application/pdf", b"%PDF")]
+    assert "Weitergeleitete Nachricht" in p.body and p.subject == "Fwd: Doc"
+    assert compose.forward_prefill(raw, "forward", "de").attachments == []
+
+
+def test_lookalike_detection():
+    known = {"paypal.com", "sparkasse.de", "example.org"}
+    assert compose.lookalike_of("paypa1.com", known) == "paypal.com"
+    assert compose.lookalike_of("sparkase.de", known) == "sparkasse.de"
+    assert compose.lookalike_of("paypal.com", known) is None
+    assert compose.lookalike_of("totally-different.de", known) is None
+
+
+# -------------------------------------------------------------------- smtp
+class FakeSMTP:
+    """smtplib.SMTP stand-in; ``fail`` = (phase, code or exception)."""
+
+    def __init__(self, fail=None, refuse=()):
+        self.fail, self.refuse = fail, set(refuse)
+        self.sent: list[tuple[str, list[str], bytes]] = []
+        self.rcpts: list[str] = []
+
+    def has_extn(self, name):
+        return name == "8bitmime"
+
+    def mail(self, sender, options=()):
+        self.sender = sender
+        if self.fail and self.fail[0] == "mail":
+            return self.fail[1], b"try later"
+        return 250, b"ok"
+
+    def rcpt(self, r):
+        if r in self.refuse:
+            return 550, b"no such user"
+        self.rcpts.append(r)
+        return 250, b"ok"
+
+    def data(self, data):
+        if self.fail and self.fail[0] == "data":
+            if isinstance(self.fail[1], Exception):
+                raise self.fail[1]
+            return self.fail[1], b"rejected"
+        self.sent.append((self.sender, list(self.rcpts), data))
+        return 250, b"2.0.0 queued as 4711"
+
+    def quit(self):
+        pass
+
+
+def _acc(monkeypatch) -> AccountConfig:
+    monkeypatch.setenv("TEST_PW", "secret")
+    return AccountConfig(id="test", preset="webde", username="me@web.de", password_env="TEST_PW",
+                         mode="read_write", send={"enabled": True},
+                         identities=[{"address": "me@web.de", "name": "Thomas"}])
+
+
+def test_submit_classifies_errors(monkeypatch):
+    acc = _acc(monkeypatch)
+    ok = FakeSMTP()
+    r = submit(acc, "me@web.de", ["a@example.org"], b"x", connector=lambda c: ok)
+    assert r.response.startswith("250") and ok.sent[0][1] == ["a@example.org"]
+    part = FakeSMTP(refuse={"b@example.org"})
+    r = submit(acc, "me@web.de", ["a@example.org", "b@example.org"], b"x", connector=lambda c: part)
+    assert "b@example.org" in r.refused
+    cases = [(("mail", 451), "temporary"), (("data", 554), "permanent"),
+             (("data", smtplib.SMTPServerDisconnected("gone")), "uncertain")]
+    for fail, kind in cases:
+        with pytest.raises(SendError) as e:
+            submit(acc, "me@web.de", ["a@example.org"], b"x", connector=lambda c, f=fail: FakeSMTP(fail=f))
+        assert e.value.kind == kind
+    with pytest.raises(SendError) as e:
+        submit(acc, "me@web.de", ["b@example.org"], b"x", connector=lambda c: FakeSMTP(refuse={"b@example.org"}))
+    assert e.value.kind == "permanent"
+
+    def down(c):
+        raise ConnectionRefusedError("nope")
+    with pytest.raises(SendError) as e:
+        submit(acc, "me@web.de", ["a@example.org"], b"x", connector=down)
+    assert e.value.kind == "temporary"
+
+
+def test_submit_against_real_smtp_server(monkeypatch):
+    """aiosmtpd as a local SMTP server – checks the real smtplib dialogue."""
+    aiosmtpd = pytest.importorskip("aiosmtpd.controller")
+    received = []
+
+    class Handler:
+        async def handle_DATA(self, server, session, envelope):
+            received.append((envelope.mail_from, envelope.rcpt_tos, envelope.content))
+            return "250 OK"
+
+    import socket
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    ctl = aiosmtpd.Controller(Handler(), hostname="127.0.0.1", port=port)
+    ctl.start()
+    try:
+        acc = _acc(monkeypatch)
+        b = build(ME, [("", "bob@example.org")], [], [("", "hidden@example.org")], "Test ä", "Hallo ✓")
+        wire = remove_header(b.data, "Bcc")
+        r = submit(acc, b.envelope_from, b.rcpts, wire,
+                   connector=lambda c: smtplib.SMTP("127.0.0.1", port, timeout=5))
+        assert r.response.startswith("250")
+    finally:
+        ctl.stop()
+    frm, rcpts, content = received[0]
+    assert frm == "me@web.de" and rcpts == ["bob@example.org", "hidden@example.org"]
+    assert b"hidden@example.org" not in content
+    assert message_from_bytes(content, policy=policy.default)["Subject"] == "Test ä"
+
+
+# ------------------------------------------------------------------ outbox
+@pytest.fixture
+def env(monkeypatch, factory, store, clock):
+    acc = _acc(monkeypatch)
+    cfg = AppConfig(data_dir="/tmp", accounts=[acc], compose={"enabled": True})
+    server = FakeIMAP(writable=True)
+    server.folders["Gesendet"] = FakeFolder()
+    server.add("INBOX", ORIGINAL)
+    reader = FakeIMAP()
+    reader.folders = server.folders
+    AccountSyncer(acc, factory, store, clock=clock).run(reader)
+    smtp = FakeSMTP()
+    calls = []
+
+    def fake_submit(a, sender, rcpts, data):
+        calls.append(data)
+        return submit(a, sender, rcpts, data, connector=lambda c: smtp)
+
+    box = Outbox(cfg, factory, store, ImapPool(lambda c: server), submit=fake_submit, clock=clock)
+    box.server, box.smtp, box.calls, box.cfg, box.clock = server, smtp, calls, cfg, clock
+    return box
+
+
+def _queue(box, rcpts=("bob@example.org",), bcc=(), mode="reply", ref=1, delay=None):
+    built = build(ME, [("", r) for r in rcpts], [], [("", r) for r in bcc], "Re: Rechnung", "Danke!",
+                  in_reply_to="<abc@example.org>")
+    with session_scope(box.factory) as s:
+        d = Draft(account_id="test", identity="me@web.de", to_addrs=", ".join(rcpts), mode=mode,
+                  ref_message_id=ref, state="editing", subject="Re: Rechnung", body="Danke!")
+        s.add(d)
+        s.flush()
+        row = box.enqueue(s, "test", built, draft_id=d.id, ref_message_id=ref,
+                          ref_flag="answered" if mode == "reply" else None, delay=delay)
+        return row.id, d.id
+
+
+def test_outbox_undo_window_send_append_and_flag(env):
+    oid, did = _queue(env, bcc=("hidden@example.org",))
+    assert env.run_due() == 0                         # still within the undo period
+    env.clock.advance(11)
+    assert env.run_due() == 1
+    sender, rcpts, data = env.smtp.sent[0]
+    assert rcpts == ["bob@example.org", "hidden@example.org"] and b"hidden@example.org" not in data
+    with env.factory() as s:
+        row = s.get(Outgoing, oid)
+        assert row.state == "sent" and row.append_state == "done" and row.smtp_response.startswith("250")
+        assert s.get(Draft, did) is None
+        types = [e.type for e in s.scalars(select(Event).where(Event.message_id == row.message_id))]
+        assert {"send_queued", "sent", "appended"} <= set(types)
+        loc = s.scalar(select(Location).where(Location.message_id == 1))
+        assert "\\Answered" in loc.flags
+    appended_raw, flags = list(env.server.folders["Gesendet"].messages.values())[0]
+    assert flags == (b"\\Seen",) and b"Bcc: hidden@example.org" in appended_raw   # like Apple Mail
+    assert b"\\Answered" in env.server.folders["INBOX"].messages[1][1]
+
+
+def test_outbox_cancel_reopens_draft(env):
+    oid, did = _queue(env)
+    assert env.cancel(oid) == did
+    env.clock.advance(60)
+    assert env.run_due() == 0 and env.smtp.sent == []
+    with env.factory() as s:
+        assert s.get(Draft, did).state == "editing" and s.get(Outgoing, oid).state == "cancelled"
+    assert env.cancel(oid) is None
+
+
+def test_outbox_temporary_error_retries_then_fails(env):
+    env.smtp.fail = ("mail", 451)
+    oid, did = _queue(env, delay=0)
+    for _ in range(5):
+        env.run_due()
+        env.clock.advance(3600)
+    with env.factory() as s:
+        row = s.get(Outgoing, oid)
+        assert row.state == "failed" and row.attempts == 5 and "451" in row.last_error
+        assert s.get(Draft, did).state == "editing"     # the user can fix and resend
+
+
+def test_outbox_uncertain_is_never_resent(env):
+    env.smtp.fail = ("data", smtplib.SMTPServerDisconnected("connection lost"))
+    oid, _ = _queue(env, delay=0)
+    env.run_due()
+    env.clock.advance(3600)
+    env.run_due()
+    assert len(env.calls) == 1
+    with env.factory() as s:
+        assert s.get(Outgoing, oid).state == "uncertain"
+    env.smtp.fail = None
+    assert env.mark_sent(oid)
+    with env.factory() as s:
+        assert s.get(Outgoing, oid).append_state == "done"
+
+
+def test_recover_marks_sending_as_uncertain(env):
+    oid, _ = _queue(env, delay=0)
+    with session_scope(env.factory) as s:
+        s.get(Outgoing, oid).state = "sending"
+    assert env.recover() == 1
+    with env.factory() as s:
+        assert s.get(Outgoing, oid).state == "uncertain"
+
+
+def test_limits(env):
+    lim = env.cfg.compose.limits
+    with env.factory() as s:
+        with pytest.raises(SendRejected, match="Empfänger"):
+            env.check_limits(s, "test", [f"a{i}@example.org" for i in range(lim.max_recipients + 1)], [])
+        with pytest.raises(SendRejected, match="MB"):
+            env.check_limits(s, "test", ["bob@example.org"], [int(lim.max_attachment_mb * 1024 * 1024) + 1])
+        with pytest.raises(SendRejected, match="neue Empfänger"):
+            env.check_limits(s, "test", [f"new{i}@example.org" for i in range(11)], [])
+        env.check_limits(s, "test", ["bob@example.org"], [])    # known sender → fine
+    lim.per_hour = 2
+    _queue(env)
+    _queue(env)
+    with env.factory() as s, pytest.raises(SendRejected, match="pro Stunde"):
+        env.check_limits(s, "test", ["bob@example.org"], [])
+
+
+def test_warnings(env):
+    with env.factory() as s:
+        ref = s.get(Message, 1)
+        ref.auth_dmarc = "fail"
+        w = compose.warnings(s, env.cfg.compose, rcpts=["office@example.org"], to_cc_count=12, subject="",
+                             body="Siehe Anhang.\n> anbei", has_attachments=False, mode="reply", ref=ref,
+                             ref_raw=ORIGINAL)
+    codes = {x["code"] for x in w}
+    assert {"dmarc_fail", "attachment", "subject", "visible"} <= codes
+    env.cfg.compose.warnings.missing_attachment = False
+    with env.factory() as s:
+        w = compose.warnings(s, env.cfg.compose, rcpts=["a@xn--mnchen-3ya.de"], to_cc_count=1, subject="x",
+                             body="Anhang", has_attachments=False, mode="new", ref=None, ref_raw=None)
+    assert [x["code"] for x in w] == ["punycode"]
+
+
+# --------------------------------------------------------------------- web
+@pytest.fixture
+def web(tmp_path, monkeypatch, factory, store, clock):
+    monkeypatch.delenv("MA_AUTH_PASSWORD", raising=False)
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/test.db")
+    acc = _acc(monkeypatch)
+    cfg = AppConfig(data_dir=str(tmp_path), accounts=[acc], compose={"enabled": True})
+    server = FakeIMAP(writable=True)
+    server.folders["Gesendet"] = FakeFolder()
+    server.add("INBOX", ORIGINAL)
+    server.add("INBOX", make_raw(2))
+    reader = FakeIMAP()
+    reader.folders = server.folders
+    AccountSyncer(acc, factory, store).run(reader)
+    from mailanalyzer.actions import ActionService
+    from mailanalyzer.web import app as webapp
+    webapp.app.state.config = cfg
+    webapp.app.state.actions = ActionService(cfg, factory, ImapPool(lambda c: server), store)
+    smtp = FakeSMTP()
+    with TestClient(webapp.app) as c:
+        webapp.app.state.outbox = Outbox(cfg, factory, store, webapp.app.state.actions.pool,
+                                         submit=lambda a, f, r, d: submit(a, f, r, d, connector=lambda x: smtp))
+        c.smtp, c.server, c.factory = smtp, server, factory
+        yield c
+    del webapp.app.state.actions
+    del webapp.app.state.outbox
+
+
+def test_pane_shows_reply_buttons_and_compose_link(web):
+    pane = web.get("/messages/1/pane").text
+    assert "/compose?reply=1" in pane and "mode=forward_attachment" in pane
+    assert "Neue E-Mail" in web.get("/mail").text
+    assert "Postausgang" in web.get("/mail").text
+
+
+def test_reply_compose_send_flow(web):
+    r = web.get("/compose?reply_all=1", follow_redirects=False)
+    assert r.status_code == 303
+    url = r.headers["location"]
+    draft_id = int(url.rsplit("/", 1)[1])
+    page = web.get(url).text
+    assert "Re: Rechnung" in page and "office@example.org" in page and "Antwort auf" in page
+    fields = {"identity": "test|me@web.de", "to": "office@example.org", "cc": "", "bcc": "",
+              "subject": "Re: Rechnung", "body": "Danke!\n"}
+    assert web.post(f"/compose/{draft_id}/save", headers=ORIGIN, json=fields).status_code == 200
+    # unknown identity is refused
+    r = web.post(f"/compose/{draft_id}/send", headers=ORIGIN, json={**fields, "identity": "test|ceo@web.de"})
+    assert r.status_code == 400 and "Absender" in r.json()["error"]
+    # warnings first (no attachment despite "Anhang")
+    r = web.post(f"/compose/{draft_id}/send", headers=ORIGIN,
+                 json={**fields, "identity": "test|me@web.de", "body": "Anbei der Anhang.\n"})
+    assert r.status_code == 409 and r.json()["warnings"][0]["code"] == "attachment"
+    r = web.post(f"/compose/{draft_id}/send", headers=ORIGIN, json={**fields, "confirm": True})
+    assert r.status_code == 200
+    data = r.json()
+    assert data["undo_seconds"] == 10
+    assert web.post(f"/compose/{draft_id}/save", headers=ORIGIN, json=fields).status_code == 409
+    assert web.get(f"/outbox/{data['outgoing_id']}").json()["state"] == "queued"
+    assert "wartet" in web.get("/outbox").text
+    box = web.app.state.outbox
+    with session_scope(web.factory) as s:
+        s.get(Outgoing, data["outgoing_id"]).send_after = utcnow() - timedelta(seconds=1)
+    assert box.run_due() == 1
+    assert web.smtp.sent and web.get(f"/outbox/{data['outgoing_id']}").json()["state"] == "sent"
+    assert len(web.server.folders["Gesendet"].messages) == 1
+
+
+def test_undo_send_via_web(web):
+    draft_id = int(web.get("/compose", follow_redirects=False).headers["location"].rsplit("/", 1)[1])
+    fields = {"identity": "test|me@web.de", "to": "sender2@example.org", "subject": "Hallo", "body": "Hi"}
+    oid = web.post(f"/compose/{draft_id}/send", headers=ORIGIN, json=fields).json()["outgoing_id"]
+    r = web.post(f"/outbox/{oid}/cancel", headers={**ORIGIN, "accept": "application/json"})
+    assert r.json() == {"ok": True, "draft_id": draft_id}
+    assert web.post(f"/compose/{draft_id}/save", headers=ORIGIN, json=fields).status_code == 200
+
+
+def test_attachments_upload_and_limits(web):
+    web.app.state.config.compose.limits.max_attachment_mb = 0.001   # ~1 KB
+    draft_id = int(web.get("/compose", follow_redirects=False).headers["location"].rsplit("/", 1)[1])
+    r = web.post(f"/compose/{draft_id}/attachments", headers=ORIGIN, files={"files": ("a.txt", b"x" * 100)})
+    assert r.json()["attachments"][0]["filename"] == "a.txt"
+    r = web.post(f"/compose/{draft_id}/attachments", headers=ORIGIN, files={"files": ("b.bin", b"x" * 2000)})
+    assert r.status_code == 413
+    aid = web.post(f"/compose/{draft_id}/attachments", headers=ORIGIN,
+                   files={"files": ("c.txt", b"y")}).json()["attachments"][-1]["id"]
+    r = web.post(f"/compose/{draft_id}/attachments/{aid}/delete", headers=ORIGIN)
+    assert [a["filename"] for a in r.json()["attachments"]] == ["a.txt"]
+
+
+def test_send_requires_fresh_login(web):
+    from mailanalyzer.models import AuthSession
+    pw = "correct horse battery"
+    web.post("/settings/security/password", headers=ORIGIN, data={"password": pw, "password2": pw})
+    web.post("/settings/security/level", headers=ORIGIN, data={"level": "password", "reauth_send": "120"})
+    draft_id = int(web.get("/compose", follow_redirects=False).headers["location"].rsplit("/", 1)[1])
+    with session_scope(web.factory) as s:
+        row = s.scalar(select(AuthSession).where(AuthSession.auth_at.is_not(None)))
+        row.auth_at = utcnow() - timedelta(hours=3)
+    fields = {"identity": "test|me@web.de", "to": "sender2@example.org", "subject": "Hallo", "body": "Text"}
+    r = web.post(f"/compose/{draft_id}/send", headers=ORIGIN, json=fields)
+    assert r.status_code == 401 and r.json()["reauth"].startswith("/login?reauth=send")
+    with web.factory() as s:
+        assert s.get(Draft, draft_id).body == "Text"      # typed text kept
+    web.post("/login/password", headers=ORIGIN, data={"password": pw, "reauth": "send",
+                                                      "next": f"/compose/{draft_id}"})
+    assert web.post(f"/compose/{draft_id}/send", headers=ORIGIN, json=fields).status_code == 200
+
+
+def test_testmail_and_contacts(web):
+    r = web.post("/compose/testmail", headers=ORIGIN, data={"identity": "test|me@web.de"}, follow_redirects=False)
+    assert r.headers["location"] == "/outbox?saved=test"
+    with web.factory() as s:
+        row = s.scalar(select(Outgoing).where(Outgoing.kind == "test"))
+        assert row.rcpt_to == ["me@web.de"] and row.send_after <= utcnow().replace(tzinfo=None) + timedelta(seconds=1) \
+            if row.send_after.tzinfo is None else row.send_after <= utcnow() + timedelta(seconds=1)
+    sugg = web.get("/compose-contacts?q=bob").json()["suggestions"]
+    assert sugg[0]["address"] == "bob@example.org"
+
+
+def test_compose_disabled_is_404(web):
+    web.app.state.config.compose.enabled = False
+    assert web.get("/compose", follow_redirects=False).status_code == 404
+    assert "/compose?reply" not in web.get("/messages/1/pane").text
+
+
+def test_attachment_limit_editable_in_settings(web):
+    page = web.get("/settings").text
+    assert 'name="max_attachment_mb"' in page and 'value="25.0"' in page
+    r = web.post("/settings", headers=ORIGIN, data={
+        "layout": "three_column", "theme": "system", "density": "comfortable", "page_size": "100",
+        "visible_tabs": ["message"], "max_attachment_mb": "0,001", "max_attachments": "3"})
+    assert "Gespeichert" in r.text
+    draft_id = int(web.get("/compose", follow_redirects=False).headers["location"].rsplit("/", 1)[1])
+    assert "3 Dateien" in web.get(f"/compose/{draft_id}").text
+    r = web.post(f"/compose/{draft_id}/attachments", headers=ORIGIN, files={"files": ("b.bin", b"x" * 2000)})
+    assert r.status_code == 413
+    r = web.post("/settings", headers=ORIGIN, data={"visible_tabs": ["message"], "max_attachment_mb": "-1",
+                                                    "max_attachments": "3"})
+    assert "Nicht gespeichert" in r.text
+    web.post("/settings", headers=ORIGIN, data={"reset": "1"})
+    assert 'value="25.0"' in web.get("/settings").text
