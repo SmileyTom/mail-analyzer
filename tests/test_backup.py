@@ -8,7 +8,11 @@ from datetime import datetime, timezone
 
 import pytest
 
-from mailanalyzer.backup import BackupRunner, collect, next_run, period_of, safe_folder
+import random
+import threading
+
+from mailanalyzer.backup import (REQUEST_KEY, STATUS_KEY, VERIFY_KEY, BackupRunner, collect, get_setting,
+                                 next_run, period_of, safe_folder, serve, update_setting)
 from mailanalyzer.config import AppConfig, BackupConfig
 
 from fake_imap import FakeIMAP, make_raw
@@ -75,3 +79,68 @@ def test_backup_writes_encrypted_archives_incrementally(syncer, factory, store, 
     # new mail -> archive rewritten
     imap.add("INBOX", make_raw(3)); clock.advance(60); syncer.run(imap)
     assert runner.run()["written"] == 1
+
+
+@pytest.mark.skipif(not HAS_7Z, reason="7-Zip not installed")
+def test_run_records_status_and_verify_finds_corruption(syncer, factory, store, tmp_path,
+                                                         monkeypatch, account_cfg):
+    imap = FakeIMAP()
+    for i in range(1, 8):
+        imap.add("INBOX", make_raw(i))
+    syncer.run(imap)
+    monkeypatch.setenv("MA_BACKUP_PASSWORD", PW)
+    cfg = AppConfig(accounts=[account_cfg], backup=BackupConfig(enabled=True, target_dir=str(tmp_path / "bk")))
+    runner = BackupRunner(cfg, factory, store, clock=lambda: datetime(2026, 6, 1, tzinfo=timezone.utc))
+    runner.run()
+    st = get_setting(factory, STATUS_KEY)
+    assert st["ok"] is True and st["running"] is False and st["stats"]["written"] == 1
+    r = runner.verify(sample=3, rng=random.Random(1))
+    assert r["ok"] and r["accounts"][0]["checked"] == 3
+    assert get_setting(factory, VERIFY_KEY)["ok"] is True
+    # damaged archive -> verification reports it
+    archive = tmp_path / "bk" / "test" / "2025.7z"
+    data = bytearray(archive.read_bytes())
+    data[len(data) // 2] ^= 0xFF
+    archive.write_bytes(bytes(data))
+    r = runner.verify(sample=3, rng=random.Random(1))
+    assert not r["ok"] and r["accounts"][0]["error"]
+    archive.unlink()
+    r = runner.verify()
+    assert not r["ok"] and "Kein Archiv" in r["accounts"][0]["error"]
+
+
+def test_failed_run_is_recorded(factory, store, tmp_path, monkeypatch, account_cfg):
+    monkeypatch.delenv("MA_BACKUP_PASSWORD", raising=False)
+    cfg = AppConfig(accounts=[account_cfg], backup=BackupConfig(enabled=True, target_dir=str(tmp_path / "bk")))
+    with pytest.raises(Exception):
+        BackupRunner(cfg, factory, store).run()
+    st = get_setting(factory, STATUS_KEY)
+    assert st["ok"] is False and st["error"] and st["running"] is False
+
+
+def test_serve_handles_requests_and_heartbeat(factory, store, tmp_path, account_cfg):
+    cfg = AppConfig(accounts=[account_cfg], backup=BackupConfig(enabled=True, target_dir=str(tmp_path / "bk")))
+    runner = BackupRunner(cfg, factory, store)
+    calls = []
+    runner.run = lambda: calls.append("run")
+    runner.verify = lambda: calls.append("verify")
+    update_setting(factory, REQUEST_KEY, kind="run")   # stale request from before the start
+    stop = threading.Event()
+    t = threading.Thread(target=serve, args=(runner, "03:00", stop), kwargs={"poll": 0.02})
+    t.start()
+    try:
+        for _ in range(200):
+            if get_setting(factory, STATUS_KEY):
+                break
+            stop.wait(0.01)
+        update_setting(factory, REQUEST_KEY, kind="verify")
+        for _ in range(200):
+            if calls:
+                break
+            stop.wait(0.01)
+    finally:
+        stop.set()
+        t.join(5)
+    assert calls == ["verify"]                            # stale "run" was dropped
+    st = get_setting(factory, STATUS_KEY)
+    assert st["heartbeat_at"] and st["next_run_at"]

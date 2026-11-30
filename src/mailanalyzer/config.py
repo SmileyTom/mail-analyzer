@@ -144,6 +144,7 @@ class UIConfig(BaseModel):
     list_badges: bool = True          # DKIM/SPF/DMARC pills in the message list
     visible_tabs: list[str] = Field(default_factory=lambda: list(ALL_TABS))
     language: Literal["de", "en"] = "de"
+    threads: bool = False             # group the message list by conversation
 
     @field_validator("visible_tabs")
     @classmethod

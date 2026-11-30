@@ -29,6 +29,7 @@
           <option value="compact" {% if ui.density == "compact" %}selected{% endif %}>{{ _("kompakt") }}</option>
         </select></label>
       <label>{{ _("Mails pro Seite") }} <input type="number" name="page_size" min="10" max="500" value="{{ ui.page_size }}"></label>
+      <label class="check"><input type="checkbox" name="threads" {% if ui.threads %}checked{% endif %}> {{ _("Mails nach Unterhaltung gruppieren") }}</label>
       <label class="check"><input type="checkbox" name="list_badges" {% if ui.list_badges %}checked{% endif %}> {{ _("DKIM/SPF/DMARC-Badges in der Liste") }}</label>
       <label class="check"><input type="checkbox" name="block_remote_content" {% if ui.block_remote_content %}checked{% endif %}> {{ _("Externe Inhalte (Tracking-Pixel) standardmäßig blockieren") }}</label>
     </fieldset>

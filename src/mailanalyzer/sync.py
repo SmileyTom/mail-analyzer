@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from .config import AccountConfig
 from .db import session_scope
 from .models import Account, Action, Event, Folder, Location, Message, SyncRun, utcnow
+from .threads import key_from_raw
 from .parsing import Summary, body_text, summarize
 from .storage import RawStore
 
@@ -295,6 +296,7 @@ class AccountSyncer:
                 to_addrs=sm.to_addrs or None, date=sm.date,
                 has_attachments=sm.has_attachments, snippet=sm.snippet or None,
                 body_text=None if minimal else body_text(raw),
+                thread_key=key_from_raw(raw),
                 first_seen_at=now,
             )
             s.add(msg)

@@ -46,6 +46,8 @@
     <tr><td>Häkchen links an einer Mail (erscheint beim Darüberfahren)</td><td>Mehrfachauswahl per Maus ohne Tasten – darüber erscheint die Aktionsleiste</td></tr>
     <tr><td>genau zwei Mails auswählen → „Vergleichen“</td><td>Header, Authentifizierung, Route und Aufbau nebeneinander</td></tr>
     <tr><td>.eml-Dateien ins Fenster ziehen</td><td>fremde Mails zur Analyse hochladen (erscheinen unter „Hochgeladen“)</td></tr>
+    <tr><td>„Unterhaltungen“ rechts über der Liste</td><td>Mails nach Unterhaltung gruppieren (an/aus, auch unter Einstellungen). Die Zahl zeigt, wie viele Mails der Unterhaltung in dieser Ansicht liegen; im Lesebereich listet „Unterhaltung“ alle Mails des Verlaufs, auch aus anderen Ordnern. Aktionen gelten für die angezeigte Mail.</td></tr>
+    <tr><td>Handy / schmales Fenster</td><td>eine Spalte: ☰ öffnet die Postfächer (oder vom linken Rand nach rechts wischen), „‹ Zurück“ bzw. nach rechts wischen führt von der Mail zur Liste.</td></tr>
     <tr><td>„Suche speichern“ neben dem Listentitel</td><td>aktuelle Suche als Eintrag in der Seitenleiste ablegen</td></tr>
     <tr><td>„+ Tag“ in der geöffneten Mail</td><td>lokale Schlagworte (nur in dieser App, nicht auf dem Server)</td></tr>
   </table>
@@ -64,7 +66,9 @@
   <p>Freitext durchsucht Betreff, Absender, Empfänger und Text. Dazu Filter der Form <code>schlüssel:wert</code>;
     Werte mit Leerzeichen in Anführungszeichen, ein vorangestelltes <code>-</code> verneint.
     Gesucht wird wie in Apple Mail überall – in allen Konten, auch in hochgeladenen und auf dem Server gelöschten Mails.
-    Über „Suchen in:“ oberhalb der Liste schränkst du die Suche auf den aktuellen Ordner ein.</p>
+    Über „Suchen in:“ oberhalb der Liste schränkst du die Suche auf den aktuellen Ordner ein.
+    Treffer sind nach Relevanz sortiert (Betreff und Absender zählen mehr als der Text), alternativ nach Datum;
+    Suchbegriffe werden in der Liste markiert, bei Treffern im Text erscheint die passende Textstelle.</p>
   <table class="grid">
     <tr><td><code>from:paypal.com</code> · <code>to:ich@x.de</code> · <code>subject:"Ihre Rechnung"</code></td><td>Absender, Empfänger, Betreff (Teilstring)</td></tr>
     <tr><td><code>dkim:fail</code> · <code>spf:softfail</code> · <code>dmarc:none</code> · <code>arc:pass</code></td><td>Ergebnis der eigenen Prüfung</td></tr>

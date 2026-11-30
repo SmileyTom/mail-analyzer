@@ -16,6 +16,7 @@ import threading
 from imapclient import IMAPClient
 from imapclient.exceptions import LoginError
 
+from .threads import backfill as threads_backfill
 from .config import AccountConfig, AppConfig, ConfigError, load_config
 from .db import init_db, make_engine, make_session_factory
 from .analysis import AnalysisRunner
@@ -161,6 +162,9 @@ def run(config: AppConfig) -> None:
         threads.append(t)
     if not threads:
         log.warning("no enabled accounts configured")
+    t = threading.Thread(target=threads_backfill, args=(factory, store, stop), name="threads",
+                         daemon=True)
+    t.start()
     runner = AnalysisRunner(config, factory, store)
     t = threading.Thread(target=runner.run_forever, args=(stop,), name="analysis", daemon=True)
     t.start()

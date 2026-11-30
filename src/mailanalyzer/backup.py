@@ -31,12 +31,14 @@ import hashlib
 import io
 import logging
 import os
+import random
 import re
 import shutil
 import signal
 import subprocess
 import tempfile
 import threading
+import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -46,10 +48,18 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .config import AppConfig, BackupConfig, ConfigError, load_config
 from .db import init_db, make_engine, make_session_factory, session_scope
-from .models import BackupState, Folder, Location, Message, utcnow
+from .models import BackupState, Folder, Location, Message, Setting, utcnow
 from .storage import RawStore
 
 log = logging.getLogger("mailanalyzer.backup")
+
+# Web <-> backup service, via Setting rows (the web container has neither the
+# backup folder nor the password).
+STATUS_KEY = "backup:status"     # heartbeat, last run, next run (written by the service)
+VERIFY_KEY = "backup:verify"     # result of the last verification
+REQUEST_KEY = "backup:request"   # {"kind": "run"|"verify"} (written by the web UI)
+POLL_SECONDS = 10
+HEARTBEAT_SECONDS = 60
 
 ARCHIVE_RE = re.compile(r"^(\d{4})(?:-(\d{2}))?\.7z$")
 INDEX_NAME = "_index.7z"
@@ -220,6 +230,38 @@ def write_archive(files: dict[str, bytes | Path], target: Path, password: str, l
     return target.stat().st_size
 
 
+def get_setting(factory: sessionmaker[Session], key: str) -> dict | None:
+    with factory() as s:
+        row = s.get(Setting, key)
+        return dict(row.value) if row and row.value else None
+
+
+def update_setting(factory: sessionmaker[Session], key: str, **values) -> None:
+    with session_scope(factory) as s:
+        row = s.get(Setting, key) or Setting(key=key)
+        row.value = {**(row.value or {}), **values}
+        row.updated_at = utcnow()
+        s.add(row)
+
+
+def take_request(factory: sessionmaker[Session]) -> str | None:
+    with session_scope(factory) as s:
+        row = s.get(Setting, REQUEST_KEY)
+        if row is None:
+            return None
+        kind = (row.value or {}).get("kind")
+        s.delete(row)
+        return kind if kind in ("run", "verify") else None
+
+
+def _extract(exe: str, archive: Path, member: str, password: str) -> bytes:
+    proc = subprocess.run([exe, "x", "-so", "-bd", "-bsp0", str(archive), member],
+                          input=f"{password}\n".encode(), capture_output=True)
+    if proc.returncode != 0:
+        raise RuntimeError(f"{member}: {proc.stderr.decode(errors='replace').strip()[:300]}")
+    return proc.stdout
+
+
 class BackupRunner:
     def __init__(self, config: AppConfig, factory: sessionmaker[Session], store: RawStore,
                  clock=utcnow):
@@ -231,6 +273,69 @@ class BackupRunner:
         self.target = Path(self.bcfg.target_dir)
 
     def run(self) -> dict:
+        started = self.clock()
+        update_setting(self.factory, STATUS_KEY, running=True, started_at=started.isoformat())
+        try:
+            stats = self._run()
+        except Exception as exc:
+            update_setting(self.factory, STATUS_KEY, running=False, ok=False,
+                           error=f"{type(exc).__name__}: {exc}"[:500],
+                           finished_at=self.clock().isoformat())
+            raise
+        update_setting(self.factory, STATUS_KEY, running=False, ok=True, error=None, stats=stats,
+                       finished_at=self.clock().isoformat(),
+                       last_success_at=self.clock().isoformat())
+        return stats
+
+    def verify(self, sample: int = 5, rng: random.Random | None = None) -> dict:
+        """Restore test: per account pick one archive, test it completely with
+        7-Zip, extract a few messages and compare them with the originals
+        (SHA-256 from the manifest)."""
+        rng = rng or random.Random()
+        password = self.bcfg.password()
+        exe = seven_zip()
+        result = {"at": self.clock().isoformat(), "ok": True, "accounts": []}
+        with self.factory() as s:
+            states = list(s.scalars(select(BackupState).order_by(BackupState.account_id,
+                                                                 BackupState.period)))
+        by_acc: dict[str, list[BackupState]] = {}
+        for st in states:
+            by_acc.setdefault(st.account_id, []).append(st)
+        if not by_acc:
+            result.update(ok=False, error="Noch keine Archive vorhanden")
+        for account_id, rows in sorted(by_acc.items()):
+            rows = [r for r in rows if (self.target / account_id / r.archive_name).exists()]
+            entry = {"account": account_id, "archive": None, "checked": 0, "ok": False, "error": None}
+            result["accounts"].append(entry)
+            if not rows:
+                entry["error"] = "Kein Archiv im Zielordner gefunden"
+                result["ok"] = False
+                continue
+            row = rng.choice(rows)
+            archive = self.target / account_id / row.archive_name
+            entry["archive"] = row.archive_name
+            try:
+                test = subprocess.run([exe, "t", "-bd", "-bso0", "-bsp0", str(archive)],
+                                      input=f"{password}\n", text=True, capture_output=True)
+                if test.returncode != 0:
+                    raise RuntimeError(f"Archivtest fehlgeschlagen: {test.stderr.strip()[:300]}")
+                manifest = list(csv.DictReader(io.StringIO(
+                    _extract(exe, archive, "manifest.csv", password).decode("utf-8"))))
+                picks = rng.sample(manifest, min(sample, len(manifest)))
+                for m in picks:
+                    data = _extract(exe, archive, m["path"], password)
+                    if hashlib.sha256(data).hexdigest() != m["sha256"]:
+                        raise RuntimeError(f"{m['path']}: Inhalt weicht vom Original ab")
+                    entry["checked"] += 1
+                entry["ok"] = True
+            except Exception as exc:
+                entry["error"] = str(exc)[:400]
+                result["ok"] = False
+        update_setting(self.factory, VERIFY_KEY, **result)
+        log.info("backup verification: %s", "ok" if result["ok"] else result)
+        return result
+
+    def _run(self) -> dict:
         password = self.bcfg.password()
         now = self.clock()
         self.target.mkdir(parents=True, exist_ok=True)
@@ -336,17 +441,36 @@ def main() -> None:
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     signal.signal(signal.SIGINT, lambda *_: stop.set())
-    if config.backup.run_on_start:
-        runner.run()
+    serve(runner, config.backup.run_at, stop, run_now=config.backup.run_on_start)
+
+
+def serve(runner: BackupRunner, run_at: str, stop: threading.Event, run_now: bool = False,
+          poll: float | None = None) -> None:
+    """Scheduled runs plus on-demand runs/verifications requested in the web UI."""
+    factory = runner.factory
+    take_request(factory)  # drop requests from before this start
+    nxt = next_run(datetime.now().astimezone(), run_at)
+    last_beat = 0.0
+    log.info("next backup at %s", nxt.isoformat(timespec="minutes"))
     while not stop.is_set():
-        nxt = next_run(datetime.now().astimezone(), config.backup.run_at)
-        log.info("next backup at %s", nxt.isoformat(timespec="minutes"))
-        if stop.wait((nxt - datetime.now().astimezone()).total_seconds()):
-            break
-        try:
-            runner.run()
-        except Exception:
-            log.exception("backup failed – retrying at the next scheduled time")
+        kind = "run" if run_now else take_request(factory)
+        run_now = False
+        if kind is None and datetime.now().astimezone() >= nxt:
+            kind = "run"
+        if kind:
+            try:
+                runner.run() if kind == "run" else runner.verify()
+            except Exception:
+                log.exception("backup %s failed", kind)
+            if datetime.now().astimezone() >= nxt:
+                nxt = next_run(datetime.now().astimezone(), run_at)
+                log.info("next backup at %s", nxt.isoformat(timespec="minutes"))
+            last_beat = 0.0
+        if time.monotonic() - last_beat >= HEARTBEAT_SECONDS:
+            update_setting(factory, STATUS_KEY, heartbeat_at=utcnow().isoformat(),
+                           next_run_at=nxt.isoformat())
+            last_beat = time.monotonic()
+        stop.wait(POLL_SECONDS if poll is None else poll)
 
 
 if __name__ == "__main__":

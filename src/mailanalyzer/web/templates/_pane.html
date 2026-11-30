@@ -5,6 +5,7 @@
      data-writable="{{ 1 if p.writable else 0 }}" data-seen="{{ 1 if p.seen else 0 }}"
      data-flagged="{{ 1 if p.flagged else 0 }}" {% if p.mark_read %}data-mark-read="1"{% endif %}>
   <div class="msg-head">
+    <button type="button" class="pane-back">‹ {{ _("Zurück") }}</button>
     <h1>{{ m.subject or _("(kein Betreff)") }}</h1>
     <div class="meta">
       <div><strong>{{ m.from_name or "" }}</strong> {% if m.from_addr %}&lt;{{ m.from_addr }}&gt;{% endif %}</div>
@@ -32,6 +33,21 @@
       <span class="muted" title="{{ _("In config.yaml: mode: read_write") }}">{{ _("Konto nur lesend") }}</span>
       {% endif %}
     </div>
+    {% endif %}
+    {% if p.thread %}
+    <details class="thread-strip" {% if p.thread|length <= 6 %}open{% endif %}>
+      <summary>{{ _("Unterhaltung") }} · {{ p.thread|length }} {{ _("Mails") }}</summary>
+      <ol>
+        {% for t in p.thread %}
+        <li class="{% if t.current %}current{% endif %}">
+          {% if t.current %}<span class="t-from">{{ t.m.from_name or t.m.from_addr or "?" }}</span>
+          {% else %}<a href="/mail?view=all&msg={{ t.m.id }}" data-pane="/messages/{{ t.m.id }}/pane" data-id="{{ t.m.id }}"><span class="t-from">{{ t.m.from_name or t.m.from_addr or "?" }}</span></a>{% endif %}
+          <span class="t-snippet muted">{{ (t.m.snippet or t.m.subject or "")|truncate(90) }}</span>
+          <span class="t-date muted">{{ t.m.date|dt(true) }}</span>
+        </li>
+        {% endfor %}
+      </ol>
+    </details>
     {% endif %}
     <div class="tagbar">
       {% for t in p.tags %}<span class="tag" data-tag-color="{{ t.color }}">{{ t.name }}<button type="button" class="tag-remove" data-tag-id="{{ t.id }}" title="{{ _("Tag entfernen") }}">×</button></span>{% endfor %}

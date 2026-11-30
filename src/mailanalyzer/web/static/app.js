@@ -126,6 +126,7 @@
     if (token !== paneToken) return;
     pane.innerHTML = html;
     pane.scrollTop = 0;
+    showPane(true);
     lastPaneHref = href;
     $$(".messages li").forEach(function (li) {
       li.classList.toggle("selected", li.dataset.id === String(id));
@@ -569,9 +570,62 @@
     else if (btn) { btn.disabled = false; btn.textContent = T("Fehler – erneut versuchen"); }
   });
 
+  // ------------------------------------------------- narrow screens (phone)
+  const mobileMq = window.matchMedia("(max-width: 760px)");
+  function mailEl() { return $("main.mail"); }
+  function showPane(on) {
+    const m = mailEl();
+    if (m) m.classList.toggle("show-pane", on);
+  }
+  function backToList() {
+    const url = new URL(window.location.href);
+    showPane(false);
+    url.searchParams.delete("msg"); url.searchParams.delete("tab"); url.searchParams.delete("loc");
+    history.replaceState(null, "", url.pathname + url.search);
+  }
+  function setNav(open) {
+    const m = mailEl();
+    if (!m) return;
+    m.classList.toggle("nav-open", open);
+    const bd = $(".nav-backdrop");
+    if (bd) bd.hidden = !open;
+    const btn = $(".nav-toggle");
+    if (btn) btn.setAttribute("aria-expanded", String(open));
+  }
+  document.addEventListener("click", function (ev) {
+    if (ev.target.closest(".pane-back")) { ev.preventDefault(); backToList(); return; }
+    if (ev.target.closest(".nav-toggle")) { setNav(!(mailEl() && mailEl().classList.contains("nav-open"))); return; }
+    if (ev.target.closest(".nav-backdrop")) setNav(false);
+  });
+  // Swipe right on the open message: back to the list. Swipe right from the
+  // left edge of the list: open the mailboxes; swipe left: close them.
+  let touch = null;
+  document.addEventListener("touchstart", function (ev) {
+    if (!mobileMq.matches || ev.touches.length !== 1) { touch = null; return; }
+    const t = ev.touches[0];
+    touch = { x: t.clientX, y: t.clientY, time: Date.now(),
+              inPane: !!ev.target.closest(".pane"), inNav: !!ev.target.closest(".sidebar"),
+              scroller: ev.target.closest("pre, .tabs, table.grid, .body-frame") };
+  }, { passive: true });
+  document.addEventListener("touchend", function (ev) {
+    if (!touch || touch.scroller) { touch = null; return; }
+    const t = ev.changedTouches[0];
+    const dx = t.clientX - touch.x, dy = t.clientY - touch.y;
+    const quick = Date.now() - touch.time < 600;
+    const start = touch;
+    touch = null;
+    if (!quick || Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+    const m = mailEl();
+    if (!m) return;
+    if (m.classList.contains("nav-open")) { if (dx < 0) setNav(false); return; }
+    if (dx > 0 && start.inPane && m.classList.contains("show-pane")) backToList();
+    else if (dx > 0 && start.x < 30 && !m.classList.contains("show-pane")) setNav(true);
+  }, { passive: true });
+
   window.addEventListener("popstate", function () {
     const url = new URL(window.location.href);
     const id = url.searchParams.get("msg");
+    if (!id) showPane(false);
     if (id) {
       const tab = url.searchParams.get("tab") || "message";
       const loc = url.searchParams.get("loc");

@@ -137,13 +137,20 @@ Shortcuts: `e` archive · `!` spam · `Del`/`#` trash · `v` move · `u` read/un
 1. Generate a long password and store it in your password manager:
    `openssl rand -base64 32`
 2. In `.env`: `MA_BACKUP_PASSWORD='…'`, `MA_BACKUP_DIR="/Users/<you>/Library/Mobile Documents/com~apple~CloudDocs/MailBackup"`
-   and `COMPOSE_PROFILES=backup`
+   and `COMPOSE_PROFILES=backup`. Quote the path and do **not** escape spaces or `~`
+   with backslashes – Docker would create a folder with a backslash in its name.
 3. In `config.yaml`: `backup.enabled: true`
 4. `docker compose up -d` – runs daily at `backup.run_at`; run once now with
    `docker compose run --rm backup mail-analyzer-backup --now`
 
 Archives are rewritten only when their content changed. Without the password the
 backup cannot be opened – not even the file names are visible.
+
+The status page shows the target folder, the last and next run and warnings
+(service not reporting, failed run, suspicious path). **Back up now** starts a
+run, **Verify backup** is a restore test: per account one random archive is
+tested completely and a few messages are decrypted and compared with the
+originals (SHA-256).
 
 ## Search syntax
 

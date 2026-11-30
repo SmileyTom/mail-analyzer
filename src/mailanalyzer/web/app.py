@@ -6,11 +6,12 @@ import asyncio
 import base64
 import logging
 import os
+import re
 import secrets
 import threading
 import time
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import unquote, urlencode
 
@@ -21,7 +22,8 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
-from sqlalchemy import func, select
+from markupsafe import Markup
+from sqlalchemy import String, case, cast, func, literal, select
 from sqlalchemy.orm import Session
 
 from .. import __version__, search
@@ -32,10 +34,12 @@ from ..db import init_db, make_engine, make_session_factory, session_scope
 from ..models import (Account, BackupState, Event, Folder, Location, Message, MessageTag, SavedSearch,
                       Setting, SyncRun, Tag, utcnow)
 from ..worker_control import RETRY_PREFIX
+from ..backup import REQUEST_KEY as BACKUP_REQUEST, STATUS_KEY as BACKUP_STATUS, VERIFY_KEY as BACKUP_VERIFY
 from ..settings import effective_ui, reset_ui, save_ui
 from ..parsing import (body_text, decode_header_value, extract_body, mime_parts, mime_tree,
                        raw_headers, summarize)
 from ..storage import RawStore
+from ..threads import key_from_raw
 from .sanitize import frame_csp, render_frame, render_plain, sanitize_html
 from ..i18n import t as translate
 
@@ -228,6 +232,40 @@ def _gettext(ctx, text, **kwargs) -> str:
 
 templates.env.globals["_"] = _gettext
 templates.env.filters["dt"] = fmt_dt
+
+
+def _highlight(text: str | None, words: list[str]) -> Markup:
+    """Escape text and wrap search words in <mark>."""
+    text = text or ""
+    if not words:
+        return Markup.escape(text)
+    pat = re.compile("|".join(re.escape(w) for w in sorted(words, key=len, reverse=True)), re.I)
+    out, pos = [], 0
+    for m in pat.finditer(text):
+        out.append(Markup.escape(text[pos:m.start()]))
+        out.append(Markup("<mark>") + Markup.escape(m.group(0)) + Markup("</mark>"))
+        pos = m.end()
+    out.append(Markup.escape(text[pos:]))
+    return Markup("").join(out)
+
+
+def _excerpt(msg, words: list[str], width: int = 70) -> Markup:
+    """Snippet for the list; while searching, the passage of the body that
+    contains a search word when the normal snippet does not."""
+    snippet = msg.snippet or ""
+    if words and not any(w in snippet.lower() for w in words) and msg.body_text:
+        body = " ".join(msg.body_text.split())
+        low = body.lower()
+        hits = [i for i in (low.find(w) for w in words) if i >= 0]
+        if hits:
+            i = min(hits)
+            start = max(0, i - width)
+            snippet = ("… " if start else "") + body[start:i + width * 2] + " …"
+    return _highlight(snippet, words)
+
+
+templates.env.filters["hl"] = _highlight
+templates.env.filters["excerpt"] = _excerpt
 templates.env.filters["size"] = fmt_size
 templates.env.globals["event_label"] = lambda t: EVENT_LABELS.get(t, t)
 templates.env.globals["version"] = __version__
@@ -297,9 +335,11 @@ def _url(**params) -> str:
 
 
 def _message_list(s: Session, view: str, folder: Folder | None, q: str, page: int, size: int,
-                  dialect: str = "postgresql"):
+                  dialect: str = "postgresql", threads: bool = False, order: str = "relevance"):
+    """Rows (message, location or None, number of messages in the conversation)."""
     loc_date = func.coalesce(Location.internaldate, Message.date)
-    if folder is not None or view == "inbox":
+    with_loc = folder is not None or view == "inbox"
+    if with_loc:
         stmt = (select(Message, Location)
                 .join(Location, Location.message_id == Message.id)
                 .where(Location.removed_at.is_(None)))
@@ -308,21 +348,61 @@ def _message_list(s: Session, view: str, folder: Folder | None, q: str, page: in
         else:
             stmt = stmt.join(Folder, Location.folder_id == Folder.id).where(
                 Folder.special_use == "INBOX", Folder.removed_at.is_(None))
-        stmt = stmt.order_by(loc_date.desc().nulls_last(), Message.id.desc())
+        sort = loc_date
     elif view == "deleted":
-        stmt = (select(Message).where(Message.deleted_on_server_at.is_not(None))
-                .order_by(Message.deleted_on_server_at.desc(), Message.id.desc()))
+        stmt = select(Message).where(Message.deleted_on_server_at.is_not(None))
+        sort = Message.deleted_on_server_at
     elif view == "uploads":
-        stmt = (select(Message).where(Message.source == "upload")
-                .order_by(Message.first_seen_at.desc(), Message.id.desc()))
+        stmt = select(Message).where(Message.source == "upload")
+        sort = Message.first_seen_at
     else:  # all
-        stmt = select(Message).order_by(Message.date.desc().nulls_last(), Message.id.desc())
+        stmt = select(Message)
+        sort = Message.date
     pq = None
     if q:
         stmt, pq = search.apply(stmt, q, dialect)
-    rows = s.execute(stmt.offset(page * size).limit(size + 1)).all()
-    return ([(r[0], r[1] if len(r) > 1 else None) for r in rows[:size]], len(rows) > size,
-            pq.errors if pq else [])
+    errors = pq.errors if pq else []
+    score = search.rank(pq) if pq and order == "relevance" else None
+
+    if not threads:
+        if score is not None:
+            stmt = stmt.order_by(score.desc(), sort.desc().nulls_last(), Message.id.desc())
+        else:
+            stmt = stmt.order_by(sort.desc().nulls_last(), Message.id.desc())
+        rows = s.execute(stmt.offset(page * size).limit(size + 1)).all()
+        return ([(r[0], r[1] if with_loc else None, 1) for r in rows[:size]], len(rows) > size, errors)
+
+    # Conversations: one row per thread – its newest message in this view –
+    # plus the number of the thread's messages in this view.
+    key = case((func.coalesce(Message.thread_key, "") == "", "m" + cast(Message.id, String)),
+               else_=Message.thread_key)
+    within = (sort.desc().nulls_last(), Message.id.desc())
+    sub = stmt.with_only_columns(
+        Message.id.label("mid"),
+        (Location.id if with_loc else literal(None)).label("lid"),
+        sort.label("sortdate"),
+        func.row_number().over(partition_by=key, order_by=within).label("rn"),
+        func.count().over(partition_by=key).label("n"),
+        # a conversation ranks by its best-matching message
+        (func.max(score).over(partition_by=key) if score is not None else literal(0)).label("score"),
+    ).subquery()
+    top = s.execute(select(sub.c.mid, sub.c.lid, sub.c.n).where(sub.c.rn == 1)
+                    .order_by(sub.c.score.desc(), sub.c.sortdate.desc().nulls_last(), sub.c.mid.desc())
+                    .offset(page * size).limit(size + 1)).all()
+    msgs = {m.id: m for m in s.scalars(select(Message).where(Message.id.in_([t.mid for t in top])))}
+    locs = ({l.id: l for l in s.scalars(select(Location).where(Location.id.in_([t.lid for t in top])))}
+            if with_loc else {})
+    out = [(msgs[t.mid], locs.get(t.lid), t.n) for t in top[:size] if t.mid in msgs]
+    return out, len(top) > size, errors
+
+
+def _thread_of(s: Session, msg: Message, limit: int = 200) -> list[dict]:
+    """All archived messages of the conversation, oldest first (for the pane)."""
+    if not msg.thread_key:
+        return []
+    rows = list(s.scalars(select(Message).where(Message.thread_key == msg.thread_key)
+                          .order_by(Message.date.asc().nulls_last(), Message.id).limit(limit)))
+    return [{"m": m, "current": m.id == msg.id} for m in rows] if len(rows) > 1 else []
 
 
 def _message_or_404(s: Session, message_id: int) -> Message:
@@ -369,6 +449,7 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
                  "mark_read": bool(writable and account and account.mark_read_on_open
                                    and "\\Seen" not in flags),
                  "tags": _tags_of(s, [msg.id]).get(msg.id, []),
+                 "thread": _thread_of(s, msg),
                  "all_tags": list(s.scalars(select(Tag).order_by(Tag.name))),
                  "tabs": [(k, label) for k, label in TABS if k in ui.visible_tabs]}
     headers = raw_headers(raw)
@@ -449,6 +530,7 @@ def mail(
     tab: str = "message",
     loc: int | None = None,
     scope: str = "all",
+    order: str = "relevance",
 ):
     config: AppConfig = request.app.state.config
     with _session(request) as s:
@@ -462,7 +544,9 @@ def mail(
         search_all = scopable and scope != "here"
         messages, has_more, search_errors = _message_list(
             s, "all" if search_all else view, None if search_all else current_folder,
-            q.strip(), page, ui.page_size, request.app.state.dialect)
+            q.strip(), page, ui.page_size, request.app.state.dialect, threads=ui.threads,
+            order="date" if order == "date" else "relevance")
+        hl_terms = search.terms(search.parse(q.strip())) if q.strip() else []
         selected = s.get(Message, msg) if msg else None
         pane = _pane_context(request, s, selected, tab, loc) if selected else None
         if current_folder:
@@ -471,12 +555,13 @@ def mail(
             title = {"inbox": "Alle Posteingänge", "deleted": "Auf Server gelöscht",
                      "all": "Alle Nachrichten", "uploads": "Hochgeladen"}.get(view, view)
         base = {"view": None if current_folder else view, "folder": folder, "q": q,
-                "scope": "here" if scopable and not search_all else None}
+                "scope": "here" if scopable and not search_all else None,
+                "order": "date" if (hl_terms and order == "date") else None}
         return templates.TemplateResponse(request, "mail.html", {
             "ui": ui,
             "sidebar": _sidebar(s, config, _folded(request), current_folder),
             **_sidebar_extras(s),
-            "list_tags": _tags_of(s, [m.id for m, _ in messages]),
+            "list_tags": _tags_of(s, [m.id for m, _, _ in messages]),
             "any_writable": any(a.mode == "read_write" for a in config.accounts),
             "messages": messages,
             "has_more": has_more,
@@ -486,6 +571,11 @@ def mail(
             "current_folder": current_folder,
             "q": q,
             "scopable": scopable,
+            "hl_terms": hl_terms,
+            # sidebar highlight follows what the list shows: a search "everywhere"
+            # marks "All messages" (or the saved search), not the folder it came from
+            "active_view": "all" if search_all else (None if current_folder else view),
+            "active_folder_id": None if search_all or not current_folder else current_folder.id,
             "search_all": search_all,
             "base": base,
             "url": _url,
@@ -582,10 +672,109 @@ def status(request: Request):
                 Message.analysis_version < PIPELINE_VERSION)),
             "analysis_enabled": config.analysis.enabled,
             "backup_enabled": config.backup.enabled,
-            "backups": list(s.scalars(select(BackupState).order_by(BackupState.account_id,
-                                                                    BackupState.period))),
+            "backup": _backup_overview(s, config),
             "auth_enabled": bool(os.environ.get("MA_AUTH_PASSWORD")),
         })
+
+
+def _parse_ts(value) -> datetime | None:
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def _backup_overview(s: Session, config: AppConfig) -> dict:
+    """Backup section of the status page: per-account summary, the service's
+    heartbeat/last run, the last verification and warnings."""
+    rows = list(s.scalars(select(BackupState).order_by(BackupState.account_id, BackupState.period)))
+    per_acc: dict[str, dict] = {}
+    for b in rows:
+        a = per_acc.setdefault(b.account_id, {"account": b.account_id, "archives": 0, "messages": 0,
+                                              "size": 0, "written_at": None, "rows": []})
+        a["archives"] += 1
+        a["messages"] += b.message_count
+        a["size"] += b.archive_size or 0
+        written = _parse_ts(b.written_at.isoformat()) if b.written_at else None
+        if written and (a["written_at"] is None or written > a["written_at"]):
+            a["written_at"] = written
+        a["rows"].append(b)
+    names = {a.id: a.display_name for a in config.accounts}
+    for a in per_acc.values():
+        a["name"] = names.get(a["account"], a["account"])
+
+    def setting(key):
+        row = s.get(Setting, key)
+        return dict(row.value) if row and row.value else {}
+
+    status, verify = setting(BACKUP_STATUS), setting(BACKUP_VERIFY)
+    for k in ("heartbeat_at", "started_at", "finished_at", "last_success_at", "next_run_at"):
+        status[k] = _parse_ts(status.get(k))
+    verify["at"] = _parse_ts(verify.get("at"))
+    request_row = s.get(Setting, BACKUP_REQUEST)
+    host_dir = os.environ.get("MA_BACKUP_DIR", "")
+    now = utcnow()
+    warnings: list[str] = []
+    if config.backup.enabled:
+        beat = status.get("heartbeat_at")
+        if beat is None or now - beat > timedelta(minutes=10):
+            warnings.append("Der Backup-Dienst meldet sich nicht. Läuft der Container? "
+                            "(COMPOSE_PROFILES=backup in .env, dann docker compose up -d)")
+        if "\\" in host_dir:
+            warnings.append("MA_BACKUP_DIR enthält einen Backslash. Docker legt dann einen Ordner mit "
+                            "Backslash im Namen an statt den gemeinten. Pfad in .env in Anführungszeichen "
+                            "und ohne \\ schreiben.")
+        if status.get("ok") is False:
+            warnings.append("Letzter Backup-Lauf fehlgeschlagen: " + str(status.get("error") or ""))
+        last_ok = status.get("last_success_at")
+        if rows and last_ok and now - last_ok > timedelta(hours=26):
+            warnings.append("Das letzte erfolgreiche Backup ist älter als einen Tag.")
+        if verify.get("ok") is False:
+            warnings.append("Die letzte Backup-Prüfung hat Fehler gefunden (Details unten).")
+    return {
+        "accounts": list(per_acc.values()),
+        "total": {"archives": len(rows), "messages": sum(a["messages"] for a in per_acc.values()),
+                  "size": sum(a["size"] for a in per_acc.values())},
+        "status": status, "verify": verify,
+        "pending": (request_row.value or {}).get("kind") if request_row else None,
+        "host_dir": host_dir,
+        "in_icloud": "Mobile Documents/com~apple~CloudDocs" in host_dir,
+        "warnings": warnings,
+    }
+
+
+@app.post("/settings/threads")
+async def toggle_threads(request: Request):
+    """Quick switch in the list header: conversations on/off."""
+    form = await request.form()
+    back = str(form.get("back") or "/mail")
+    if not back.startswith("/mail"):
+        back = "/mail"
+    config: AppConfig = request.app.state.config
+    with session_scope(request.app.state.factory) as s:
+        ui = effective_ui(s, config)
+        save_ui(s, config, {**ui.model_dump(), "threads": not ui.threads})
+    return RedirectResponse(back, status_code=303)
+
+
+@app.post("/backup/request")
+async def backup_request(request: Request):
+    """Ask the backup service for a run now or a restore test (see backup.serve)."""
+    form = await request.form()
+    kind = form.get("kind")
+    if kind not in ("run", "verify"):
+        raise HTTPException(400, "unknown request")
+    if not request.app.state.config.backup.enabled:
+        raise HTTPException(400, "backup disabled")
+    with session_scope(request.app.state.factory) as s:
+        row = s.get(Setting, BACKUP_REQUEST) or Setting(key=BACKUP_REQUEST)
+        row.value = {"kind": kind, "requested_at": utcnow().isoformat()}
+        row.updated_at = utcnow()
+        s.add(row)
+    return RedirectResponse("/status#backup", status_code=303)
 
 
 # ------------------------------------------------------------------- stats
@@ -689,7 +878,8 @@ def _store_upload(request: Request, raw: bytes, filename: str | None) -> int:
                           from_name=sm.from_name or None, from_addr=sm.from_addr or None,
                           to_addrs=sm.to_addrs or None, date=sm.date,
                           has_attachments=sm.has_attachments, snippet=sm.snippet or None,
-                          body_text=body_text(raw), first_seen_at=now)
+                          body_text=body_text(raw), thread_key=key_from_raw(raw),
+                          first_seen_at=now)
             s.add(msg)
             s.flush()
         s.add(Event(message_id=msg.id, type="uploaded", details={"filename": filename},
@@ -875,6 +1065,7 @@ async def settings_save(request: Request):
         "page_size": form.get("page_size"),
         "block_remote_content": form.get("block_remote_content") == "on",
         "list_badges": form.get("list_badges") == "on",
+        "threads": form.get("threads") == "on",
         "visible_tabs": form.getlist("visible_tabs"),
     }
     if form.get("language"):

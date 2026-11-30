@@ -1,10 +1,12 @@
 {% extends "base.html" %}
 {% block title %}{{ _(title) }} {{ _("– mail-analyzer") }}{% endblock %}
 {% block topbar %}
+<button type="button" class="nav-toggle" aria-label="{{ _("Postfächer") }}" aria-expanded="false">☰</button>
 <form class="search" method="get" action="/mail">
   {% if current_folder %}<input type="hidden" name="folder" value="{{ current_folder.id }}">
   {% else %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
   {% if base.scope %}<input type="hidden" name="scope" value="{{ base.scope }}">{% endif %}
+  {% if base.order %}<input type="hidden" name="order" value="{{ base.order }}">{% endif %}
   <input type="search" name="q" value="{{ q }}" placeholder="{{ _("Suchen … z. B. dmarc:fail d:paypal.com has:attachment") }}" title="{{ search_help }}">
 </form>
 {% if upload_enabled %}
@@ -16,15 +18,16 @@
 {% endif %}
 {% endblock %}
 {% block content %}
-<main class="mail density-{{ ui.density }}" {% if upload_enabled %}data-upload="1"{% endif %}>
+<main class="mail density-{{ ui.density }}{% if pane %} show-pane{% endif %}" {% if upload_enabled %}data-upload="1"{% endif %}>
   <div class="dropzone" hidden>{{ _(".eml-Dateien hier ablegen zur Analyse") }}</div>
+  <div class="nav-backdrop" hidden></div>
   <aside class="sidebar">
     <div class="group">
-      <a class="nav {% if not current_folder and view == 'inbox' %}active{% endif %}" href="/mail?view=inbox">{{ _("Alle Posteingänge") }}</a>
-      <a class="nav {% if not current_folder and view == 'all' %}active{% endif %}" href="/mail?view=all">{{ _("Alle Nachrichten") }}</a>
-      <a class="nav {% if not current_folder and view == 'deleted' %}active{% endif %}" href="/mail?view=deleted">{{ _("Auf Server gelöscht") }}
+      <a class="nav {% if active_view == 'inbox' %}active{% endif %}" href="/mail?view=inbox">{{ _("Alle Posteingänge") }}</a>
+      <a class="nav {% if active_view == 'all' and not (q and saved_searches and saved_searches|selectattr('query', 'equalto', q)|list) %}active{% endif %}" href="/mail?view=all">{{ _("Alle Nachrichten") }}</a>
+      <a class="nav {% if active_view == 'deleted' %}active{% endif %}" href="/mail?view=deleted">{{ _("Auf Server gelöscht") }}
         {% if deleted_count %}<span class="count">{{ deleted_count }}</span>{% endif %}</a>
-      {% if upload_enabled %}<a class="nav {% if not current_folder and view == 'uploads' %}active{% endif %}" href="/mail?view=uploads">{{ _("Hochgeladen") }}
+      {% if upload_enabled %}<a class="nav {% if active_view == 'uploads' %}active{% endif %}" href="/mail?view=uploads">{{ _("Hochgeladen") }}
         {% if upload_count %}<span class="count">{{ upload_count }}</span>{% endif %}</a>{% endif %}
     </div>
     {% if saved_searches %}
@@ -54,7 +57,7 @@
       <div class="folders">
       {% for item in entry.folders %}
         {% if item.folder.selectable %}
-        <a class="nav depth-{{ [item.depth, 6]|min }} {% if current_folder and current_folder.id == item.folder.id %}active{% endif %}"
+        <a class="nav depth-{{ [item.depth, 6]|min }} {% if active_folder_id == item.folder.id %}active{% endif %}"
            href="/mail?folder={{ item.folder.id }}" title="{{ item.folder.name }}">
           {{ item.label }}
           {% if item.unseen %}<span class="count unseen">{{ item.unseen }}</span>
@@ -74,14 +77,30 @@
        title="{{ _("Ziehen zum Ändern der Breite, Doppelklick setzt zurück") }}"></div>
 
   <section class="list">
-    <div class="list-head">{% if search_all %}{{ _("Alle Nachrichten") }}{% else %}{{ _(title) }}{% endif %}{% if q %} · „{{ q }}“
+    <div class="list-head">
+      <form class="thread-toggle" method="post" action="/settings/threads">
+        <input type="hidden" name="back" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+        <button type="submit" class="{% if ui.threads %}on{% endif %}" aria-pressed="{{ 'true' if ui.threads else 'false' }}"
+                title="{{ _("Nach Unterhaltung gruppieren – ein/aus") }}">{{ _("Unterhaltungen") }}</button>
+      </form>{% if search_all %}{{ _("Alle Nachrichten") }}{% else %}{{ _(title) }}{% endif %}{% if q %} · „{{ q }}“
       <button type="button" class="link save-search" data-query="{{ q }}" title="{{ _("Diese Suche in der Seitenleiste speichern") }}">{{ _("Suche speichern") }}</button>{% endif %}
+      {% if scopable or hl_terms %}
+      <div class="scope-rows">
       {% if scopable %}
       <nav class="scope-bar" aria-label="{{ _("Suchen in") }}">
         <span class="muted">{{ _("Suchen in:") }}</span>
-        <a class="scope {% if search_all %}on{% endif %}" href="{{ url(view=base.view, folder=base.folder, q=q) }}">{{ _("Überall") }}</a>
-        <a class="scope {% if not search_all %}on{% endif %}" href="{{ url(view=base.view, folder=base.folder, q=q, scope='here') }}">{{ _(title) }}</a>
+        <a class="scope {% if search_all %}on{% endif %}" href="{{ url(view=base.view, folder=base.folder, q=q, order=base.order) }}">{{ _("Überall") }}</a>
+        <a class="scope {% if not search_all %}on{% endif %}" href="{{ url(view=base.view, folder=base.folder, q=q, scope='here', order=base.order) }}">{{ _(title) }}</a>
       </nav>
+      {% endif %}
+      {% if hl_terms %}
+      <nav class="scope-bar" aria-label="{{ _("Sortierung") }}">
+        <span class="muted">{{ _("Sortieren:") }}</span>
+        <a class="scope {% if not base.order %}on{% endif %}" href="{{ url(view=base.view, folder=base.folder, q=q, scope=base.scope) }}">{{ _("Relevanz") }}</a>
+        <a class="scope {% if base.order %}on{% endif %}" href="{{ url(view=base.view, folder=base.folder, q=q, scope=base.scope, order='date') }}">{{ _("Datum") }}</a>
+      </nav>
+      {% endif %}
+      </div>
       {% endif %}</div>
     <div class="selbar" hidden>
       <span class="selcount"></span>
@@ -99,14 +118,14 @@
     </div>
     {% for e in search_errors %}<div class="notice">{{ e }}</div>{% endfor %}
     <ul class="messages">
-      {% for m, loc in messages %}
+      {% for m, loc, n in messages %}
       {% set lq = ("?loc=" ~ loc.id) if loc else "" %}
       <li class="msg {% if loc and not loc.is_seen %}unread{% endif %} {% if m.id == selected_id %}selected{% endif %}"
           data-id="{{ m.id }}" data-loc="{{ loc.id if loc else '' }}" data-account="{{ loc.folder.account_id if loc else '' }}">
         <input type="checkbox" class="sel" aria-label="{{ _("auswählen") }}">
         <a href="{{ url(msg=m.id, page=page, loc=loc.id if loc else None, **base) }}" data-pane="/messages/{{ m.id }}/pane{{ lq }}" data-id="{{ m.id }}">
           <div class="row1">
-            <span class="from">{{ m.from_name or m.from_addr or _("(kein Absender)") }}</span>
+            <span class="from">{% if hl_terms and (m.from_name or m.from_addr) %}{{ (m.from_name or m.from_addr)|hl(hl_terms) }}{% else %}{{ m.from_name or m.from_addr or _("(kein Absender)") }}{% endif %}{% if n > 1 %} <span class="thread-count" title="{{ _("Mails in dieser Unterhaltung") }}">{{ n }}</span>{% endif %}</span>
             <span class="date">{{ (loc.internaldate if loc and loc.internaldate else m.date)|dt(true) }}</span>
           </div>
           <div class="subject">
@@ -114,9 +133,9 @@
             {% if loc and "\\Flagged" in loc.flags %}<span class="badge flag" title="{{ _("markiert") }}">★</span>{% endif %}
             {% if m.has_attachments %}<span class="badge att" title="{{ _("Anhang") }}">📎</span>{% endif %}
             {% if m.content_risk == "high" %}<span class="badge risk" title="{{ _("Auffälligkeiten: kritisch (Links/Anhänge/Absender)") }}">⚠</span>{% endif %}
-            {{ m.subject or _("(kein Betreff)") }}
+            {% if hl_terms and m.subject %}{{ m.subject|hl(hl_terms) }}{% else %}{{ m.subject or _("(kein Betreff)") }}{% endif %}
           </div>
-          <div class="snippet">{{ m.snippet or "" }}</div>
+          <div class="snippet">{% if hl_terms %}{{ m|excerpt(hl_terms) }}{% else %}{{ m.snippet or "" }}{% endif %}</div>
           {% if list_tags.get(m.id) %}<div class="mini">{% for t in list_tags[m.id] %}<span class="tag small" data-tag-color="{{ t.color }}">{{ t.name }}</span>{% endfor %}</div>{% endif %}
           {% if ui.list_badges and (m.auth_dkim or m.auth_spf or m.auth_dmarc) %}<div class="mini">{% for k, v in [("D", m.auth_dkim), ("S", m.auth_spf), ("M", m.auth_dmarc)] if v %}<span class="st s-{{ v }}" title="{{ {'D':'DKIM','S':'SPF','M':'DMARC'}[k] }} {{ v }}">{{ {'D':'DKIM','S':'SPF','M':'DMARC'}[k] }}</span>{% endfor %}</div>{% endif %}
         </a>

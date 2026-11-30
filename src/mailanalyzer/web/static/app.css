@@ -28,6 +28,15 @@ a { color: var(--accent); text-decoration: none; }
 .mono { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
 .warn { background: var(--warn-bg); color: var(--warn); padding: 6px 10px; border-radius: 6px; margin: 6px 0; }
 .err, .err-text { color: var(--err); }
+.ok-text { color: #2e9e4f; }
+.backup-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 10px 0; }
+.bcard { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--bg2); }
+.bcard-label { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 4px; }
+.bcard-path { word-break: break-all; font-size: 12px; }
+.backup-actions { display: flex; gap: 8px; align-items: center; margin: 6px 0 12px; }
+.backup-actions button { font: inherit; padding: 4px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); cursor: pointer; }
+.backup-actions button:hover { border-color: var(--accent); }
+tr.total td { font-weight: 600; }
 
 /* top bar */
 .topbar { display: flex; align-items: center; gap: 16px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--bg2); }
@@ -80,6 +89,24 @@ body.resizing iframe { pointer-events: none; }
 
 .list { overflow-y: auto; min-height: 0; min-width: 0; }
 .list-head { position: sticky; top: 0; background: var(--bg); padding: 8px 12px; font-weight: 600; border-bottom: 1px solid var(--line); z-index: 1; }
+.thread-toggle { float: right; margin: -2px 0 0 8px; }
+.thread-toggle button { font: inherit; font-size: 11px; font-weight: 500; padding: 2px 9px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--muted); cursor: pointer; }
+.thread-toggle button.on { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+.thread-count { display: inline-block; min-width: 16px; padding: 0 5px; border-radius: 999px; background: var(--bg3);
+  color: var(--muted); font-size: 11px; font-weight: 600; text-align: center; line-height: 16px; }
+.thread-strip { margin: 8px 0 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg2); }
+.thread-strip summary { cursor: pointer; padding: 5px 10px; font-size: 12px; font-weight: 600; }
+.thread-strip ol { list-style: none; margin: 0; padding: 0 0 4px; max-height: 220px; overflow-y: auto; }
+.thread-strip li { display: grid; grid-template-columns: minmax(80px, 160px) 1fr auto; gap: 8px; padding: 3px 10px;
+  font-size: 12px; align-items: baseline; }
+.thread-strip li.current { background: var(--accent-bg); }
+.thread-strip li.current .t-from { font-weight: 600; }
+.thread-strip .t-from { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thread-strip .t-snippet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thread-strip a { color: var(--accent); text-decoration: none; }
+.messages mark { background: color-mix(in srgb, #ffd60a 55%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+.scope-rows { display: flex; flex-wrap: wrap; gap: 0 14px; }
 .scope-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; font-weight: 400; font-size: 12px; }
 .scope-bar .muted { margin-right: 2px; }
 .scope-bar .scope { padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--fg);
@@ -160,10 +187,46 @@ table.route td.n { color: var(--muted); }
 .dropzone { position: fixed; inset: 60px 40px 40px; border: 3px dashed var(--accent); border-radius: 16px; background: color-mix(in srgb, var(--bg) 85%, transparent); display: flex; align-items: center; justify-content: center; font-size: 20px; z-index: 50; }
 .dropzone[hidden] { display: none; }
 
-@media (max-width: 900px) {
-  .mail { grid-template-columns: 1fr; grid-template-rows: auto; }
-  .sidebar, .resizer { display: none; }
-  .list, .pane { grid-column: 1 !important; }
+.nav-toggle, .pane-back, .nav-backdrop { display: none; }
+
+/* ------------------------------------------------ narrow screens / phones
+   One column: list, or the open message (with a back button). The sidebar
+   becomes a drawer (☰, swipe from the left edge). */
+@media (max-width: 760px) {
+  .topbar { flex-wrap: wrap; gap: 8px 10px; padding: 8px 10px; }
+  .topbar .brand { font-size: 0; gap: 0; }
+  .topbar .brand-icon { width: 24px; height: 24px; }
+  .nav-toggle { display: inline-block; font-size: 20px; line-height: 1; padding: 4px 8px; border: none;
+    background: none; color: var(--fg); cursor: pointer; }
+  .search { order: 10; flex: 1 0 100%; max-width: none; }
+  .search input { font-size: 16px; padding: 7px 10px; }   /* 16px: no zoom-in on iOS */
+  .upload { display: none; }
+  .topnav { gap: 12px; overflow-x: auto; font-size: 13px; }
+  .mail, .layout-preview_below .mail { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr); }
+  .resizer { display: none; }
+  .list, .pane, .layout-preview_below .list, .layout-preview_below .pane { grid-column: 1 !important; grid-row: 1 !important; }
+  .pane { display: none; }
+  .mail.show-pane .pane { display: block; }
+  .mail.show-pane .list { display: none; }
+  .pane-back { display: inline-block; margin: 0 0 6px -4px; padding: 4px 6px; border: none; background: none;
+    color: var(--accent); font: inherit; font-size: 15px; cursor: pointer; }
+  .sidebar { display: block; position: fixed; z-index: 40; top: 0; bottom: 0; left: 0; width: min(300px, 85vw);
+    transform: translateX(-105%); transition: transform .2s ease; box-shadow: 0 0 30px rgba(0,0,0,.3);
+    overflow-y: auto; background: var(--bg2); }
+  .mail.nav-open .sidebar { transform: none; }
+  .nav-backdrop { position: fixed; inset: 0; z-index: 39; background: rgba(0,0,0,.35); }
+  .mail.nav-open .nav-backdrop { display: block; }
+  .nav-backdrop[hidden] { display: none !important; }
+  .messages li a { padding-top: 10px; padding-bottom: 10px; }
+  .messages li .sel { opacity: .55; top: 14px; width: 18px; height: 18px; }
+  .messages li .sel:checked { opacity: 1; }
+  .toolbar button { padding: 6px 10px; font-size: 13px; }
+  .pane .msg-head h1 { font-size: 18px; }
+  .tabs { overflow-x: auto; white-space: nowrap; }
+  .thread-strip li { grid-template-columns: 1fr auto; }
+  .thread-strip .t-snippet { display: none; }
+  .page { padding: 12px; }
+  table.grid { display: block; overflow-x: auto; }
 }
 
 /* ---------------------------------------------------------------- phase 3 */

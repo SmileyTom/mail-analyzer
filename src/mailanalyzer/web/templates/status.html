@@ -37,17 +37,58 @@
   </table>
   {% endif %}
 
-  <h2>{{ _("Backup") }}</h2>
-  {% if not backup_enabled %}<p class="muted">{{ _("Backup ist deaktiviert (backup.enabled in config.yaml).") }}</p>{% endif %}
-  {% if backups %}
+  <h2 id="backup">{{ _("Backup") }}</h2>
+  {% if not backup_enabled %}<p class="muted">{{ _("Backup ist deaktiviert (backup.enabled in config.yaml).") }}</p>
+  {% else %}
+  {% set st = backup.status %}{% set vf = backup.verify %}
+  {% for w in backup.warnings %}<div class="warn">{{ _(w) }}</div>{% endfor %}
+  <div class="backup-cards">
+    <div class="bcard">
+      <div class="bcard-label">{{ _("Zielordner auf dem Mac") }}</div>
+      <div class="mono bcard-path">{{ backup.host_dir or _("(nicht gesetzt – ./backup)") }}</div>
+      <div class="muted">{% if backup.in_icloud %}☁︎ {{ _("liegt in iCloud Drive") }}{% else %}{{ _("liegt nicht in iCloud Drive") }}{% endif %}</div>
+    </div>
+    <div class="bcard">
+      <div class="bcard-label">{{ _("Letzter Lauf") }}</div>
+      {% if st.running %}<div>{{ _("läuft gerade …") }}</div>
+      {% elif st.finished_at %}<div class="{% if st.ok %}ok-text{% else %}err-text{% endif %}">{{ "✓" if st.ok else "✗" }} {{ st.finished_at|dt }}</div>
+        {% if st.stats %}<div class="muted">{{ st.stats.written }} {{ _("geschrieben") }} · {{ st.stats.unchanged }} {{ _("unverändert") }} · {{ st.stats.messages }} {{ _("Mails") }}</div>{% endif %}
+      {% else %}<div class="muted">{{ _("noch keiner seit dem Update") }}</div>{% endif %}
+      {% if st.next_run_at %}<div class="muted">{{ _("Nächster Lauf:") }} {{ st.next_run_at|dt }}</div>{% endif %}
+    </div>
+    <div class="bcard">
+      <div class="bcard-label">{{ _("Letzte Prüfung") }}</div>
+      {% if vf.at %}<div class="{% if vf.ok %}ok-text{% else %}err-text{% endif %}">{{ "✓" if vf.ok else "✗" }} {{ vf.at|dt }}</div>
+        <div class="muted">{% if vf.ok %}{{ _("Stichprobe entschlüsselt und mit den Originalen verglichen") }}{% else %}{{ vf.error or _("Fehler – siehe unten") }}{% endif %}</div>
+      {% else %}<div class="muted">{{ _("noch nie geprüft") }}</div>{% endif %}
+    </div>
+  </div>
+  <div class="backup-actions">
+    {% if backup.pending %}<span class="muted">{{ _("Angefordert:") }} {{ _("Jetzt sichern") if backup.pending == "run" else _("Backup prüfen") }} – {{ _("der Backup-Dienst startet innerhalb von 10 Sekunden. Seite neu laden für das Ergebnis.") }}</span>
+    {% else %}
+    <form method="post" action="/backup/request"><input type="hidden" name="kind" value="run"><button type="submit">{{ _("Jetzt sichern") }}</button></form>
+    <form method="post" action="/backup/request"><input type="hidden" name="kind" value="verify"><button type="submit" title="{{ _("Pro Konto ein zufälliges Archiv komplett testen und einige Mails entschlüsseln und mit den Originalen vergleichen") }}">{{ _("Backup prüfen") }}</button></form>
+    {% endif %}
+  </div>
+  {% if vf.accounts %}
   <table class="grid">
-    <tr><th>{{ _("Konto") }}</th><th>{{ _("Archiv") }}</th><th>{{ _("Nachrichten") }}</th><th>{{ _("Größe") }}</th><th>{{ _("Geschrieben") }}</th></tr>
-    {% for b in backups %}
-    <tr><td>{{ b.account_id }}</td><td class="mono">{{ b.archive_name }}</td><td>{{ b.message_count }}</td>
-      <td>{{ b.archive_size|size }}</td><td>{{ b.written_at|dt }}</td></tr>
-    {% endfor %}
+    <tr><th>{{ _("Konto") }}</th><th>{{ _("Geprüftes Archiv") }}</th><th>{{ _("Mails verglichen") }}</th><th>{{ _("Ergebnis") }}</th></tr>
+    {% for a in vf.accounts %}<tr><td>{{ a.account }}</td><td class="mono">{{ a.archive or "–" }}</td><td>{{ a.checked }}</td>
+      <td class="{% if a.ok %}ok-text{% else %}err-text{% endif %}">{{ "✓ ok" if a.ok else "✗ " ~ (a.error or "") }}</td></tr>{% endfor %}
   </table>
-  {% elif backup_enabled %}<p class="muted">{{ _("Noch kein Backup gelaufen.") }}</p>{% endif %}
+  {% endif %}
+  {% if backup.accounts %}
+  <table class="grid">
+    <tr><th>{{ _("Konto") }}</th><th>{{ _("Archive") }}</th><th>{{ _("Nachrichten") }}</th><th>{{ _("Größe") }}</th><th>{{ _("Zuletzt geschrieben") }}</th></tr>
+    {% for a in backup.accounts %}
+    <tr><td>{{ a.name }} <span class="muted">({{ a.account }})</span></td>
+      <td><details><summary>{{ a.archives }}</summary><span class="mono muted">{% for b in a.rows %}{{ b.archive_name }}{% if not loop.last %} · {% endif %}{% endfor %}</span></details></td>
+      <td>{{ a.messages }}</td><td>{{ a.size|size }}</td><td>{{ a.written_at|dt }}</td></tr>
+    {% endfor %}
+    <tr class="total"><td>{{ _("Gesamt") }}</td><td>{{ backup.total.archives }}</td><td>{{ backup.total.messages }}</td><td>{{ backup.total.size|size }}</td><td></td></tr>
+  </table>
+  {% else %}<p class="muted">{{ _("Noch kein Backup gelaufen.") }}</p>{% endif %}
+  {% endif %}
 
   <h2>{{ _("Letzte Synchronisationen") }}</h2>
   <table class="grid">

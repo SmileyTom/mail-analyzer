@@ -68,10 +68,65 @@ def test_search_covers_uploads_unless_narrowed(web, factory):  # noqa: F811
         s.commit()
     # default view is "Alle Posteingänge": the search still covers everything
     page = web.get("/mail", params={"q": "Rechnung"}).text
-    assert "Hochgeladene Rechnung" in page and "scope-bar" in page
+    assert "Hochgeladene <mark>Rechnung</mark>" in page and "scope-bar" in page
     # narrowed to the inbox view: uploads are not in any inbox
     page = web.get("/mail", params={"q": "Rechnung", "scope": "here"}).text
-    assert "Hochgeladene Rechnung" not in page
+    assert "Hochgeladene" not in page
     assert 'name="scope" value="here"' in page   # next search keeps the scope
+    # sidebar highlight follows the list: "All messages" while searching everywhere
+    page = web.get("/mail", params={"q": "Rechnung"}).text
+    assert 'nav active" href="/mail?view=all"' in page and 'nav active" href="/mail?view=inbox"' not in page
+    page = web.get("/mail", params={"q": "Rechnung", "scope": "here"}).text
+    assert 'nav active" href="/mail?view=inbox"' in page
     # no scope bar where the view already is "all"
-    assert "scope-bar" not in web.get("/mail", params={"q": "Rechnung", "view": "all"}).text
+    assert "Suchen in:" not in web.get("/mail", params={"q": "Rechnung", "view": "all"}).text
+
+
+def test_backup_section_warnings_and_requests(web, factory, monkeypatch):  # noqa: F811
+    from mailanalyzer.backup import REQUEST_KEY, STATUS_KEY, get_setting, update_setting
+    from mailanalyzer.models import utcnow
+    from mailanalyzer.web import app as webapp
+    monkeypatch.setattr(webapp.app.state.config.backup, "enabled", True)
+    monkeypatch.setenv("MA_BACKUP_DIR", "/Users/x/Library/Mobile\\ Documents/com\\~apple\\~CloudDocs/B")
+    page = web.get("/status").text
+    assert "meldet sich nicht" in page and "Backslash" in page
+    update_setting(factory, STATUS_KEY, heartbeat_at=utcnow().isoformat(), ok=False, error="7z kaputt",
+                   finished_at=utcnow().isoformat())
+    monkeypatch.setenv("MA_BACKUP_DIR", "/Users/x/Library/Mobile Documents/com~apple~CloudDocs/B")
+    page = web.get("/status").text
+    assert "meldet sich nicht" not in page and "Backslash" not in page
+    assert "fehlgeschlagen: 7z kaputt" in page and "liegt in iCloud Drive" in page
+    r = web.post("/backup/request", headers=ORIGIN, data={"kind": "verify"}, follow_redirects=False)
+    assert r.status_code == 303 and get_setting(factory, REQUEST_KEY)["kind"] == "verify"
+    assert "Angefordert" in web.get("/status").text
+    assert web.post("/backup/request", headers=ORIGIN, data={"kind": "rm"}).status_code == 400
+
+
+def test_search_relevance_order_and_highlight(web, factory):  # noqa: F811
+    from mailanalyzer.models import Message, utcnow
+    from datetime import timedelta
+    now = utcnow()
+    with factory() as s:
+        # newer mail mentions the word only in the body, older one in the subject
+        s.add(Message(sha256="a" * 64, size=1, source="upload", subject="Allgemeines", date=now,
+                      snippet="Hallo", body_text="Lorem ipsum " * 30 + "die Steuererklärung liegt bei",
+                      first_seen_at=now))
+        s.add(Message(sha256="b" * 64, size=1, source="upload", subject="Steuererklärung 2025",
+                      date=now - timedelta(days=30), first_seen_at=now))
+        s.commit()
+    page = web.get("/mail", params={"q": "steuererklärung"}).text
+    # subject hit ranks above the newer body-only hit
+    assert page.index("<mark>Steuererklärung</mark> 2025") < page.index("Allgemeines")
+    # the body passage with the word is shown instead of the plain snippet
+    assert "die <mark>Steuererklärung</mark> liegt bei" in page
+    assert "Relevanz" in page
+    by_date = web.get("/mail", params={"q": "steuererklärung", "order": "date"}).text
+    assert by_date.index("Allgemeines") < by_date.index("<mark>Steuererklärung</mark> 2025")
+    assert 'name="order" value="date"' in by_date
+    # HTML in mail data stays escaped
+    with factory() as s:
+        s.add(Message(sha256="c" * 64, size=1, source="upload", subject="<b>x</b> steuererklärung",
+                      first_seen_at=now))
+        s.commit()
+    page = web.get("/mail", params={"q": "steuererklärung"}).text
+    assert "&lt;b&gt;x&lt;/b&gt; <mark>steuererklärung</mark>" in page

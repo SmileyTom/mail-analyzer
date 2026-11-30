@@ -20,7 +20,7 @@ import shlex
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
-from sqlalchemy import Select, and_, exists, func, literal_column, not_, or_, select
+from sqlalchemy import Select, and_, case, exists, func, literal, literal_column, not_, or_, select
 
 from .models import Folder, Location, Message, MessageTag, Tag
 
@@ -115,6 +115,37 @@ def _condition(key: str, value: str, pq: ParsedQuery):
         return Message.date >= d if key == "after" else Message.date < d
     pq.errors.append(f"Unbekannter Filter: {key}:{value}")
     return None
+
+
+def terms(pq: ParsedQuery) -> list[str]:
+    """Free-text words to rank and highlight (negated words excluded)."""
+    out = []
+    for t in pq.text:
+        t = t.strip()
+        if t and not t.startswith("-") and t.upper() not in ("OR", "AND") and len(t) >= 2:
+            out.append(t.lower())
+    return out[:10]
+
+
+# Where a word is found matters: subject and sender count more than the body.
+RANK_WEIGHTS = ((Message.subject, 8), (Message.from_name, 5), (Message.from_addr, 5),
+                (Message.to_addrs, 2), (Message.body_text, 1))
+
+
+def rank(pq: ParsedQuery):
+    """Relevance score (higher = better) or None without free text. Works the
+    same on Postgres and SQLite; only evaluated for rows that already match."""
+    words = terms(pq)
+    if not words:
+        return None
+    score = literal(0)
+    for w in words:
+        pat = f"%{w}%"
+        for col, weight in RANK_WEIGHTS:
+            score = score + case((col.ilike(pat), weight), else_=0)
+        # whole subject equals the search: best hit
+        score = score + case((func.lower(Message.subject) == w, 10), else_=0)
+    return score
 
 
 def apply(stmt: Select, q: str, dialect: str) -> tuple[Select, ParsedQuery]:

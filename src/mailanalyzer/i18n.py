@@ -39,6 +39,33 @@ EN: dict[str, str] = {
     "Der Ordner wird auf dem IMAP-Server angelegt und ist danach auch in Apple Mail, im Webmail und auf dem Handy sichtbar.":
         "The folder is created on the IMAP server and then also shows up in Apple Mail, webmail and on your phone.",
     "Vorhandenen Ordner wählen …": "Choose existing folder …",
+    "(nicht gesetzt – ./backup)": "(not set – ./backup)", "Angefordert:": "Requested:",
+    "Archive": "Archives", "Backup prüfen": "Verify backup", "Fehler – siehe unten": "Errors – see below",
+    "Geprüftes Archiv": "Archive checked", "Gesamt": "Total", "Jetzt sichern": "Back up now",
+    "Letzte Prüfung": "Last verification", "Letzter Lauf": "Last run", "Mails verglichen": "Messages compared",
+    "Nächster Lauf:": "Next run:",
+    "Pro Konto ein zufälliges Archiv komplett testen und einige Mails entschlüsseln und mit den Originalen vergleichen":
+        "Per account, fully test one random archive and decrypt a few messages to compare them with the originals",
+    "Stichprobe entschlüsselt und mit den Originalen verglichen": "Sample decrypted and compared with the originals",
+    "Zielordner auf dem Mac": "Target folder on the Mac", "Zuletzt geschrieben": "Last written",
+    "der Backup-Dienst startet innerhalb von 10 Sekunden. Seite neu laden für das Ergebnis.":
+        "the backup service starts within 10 seconds. Reload the page for the result.",
+    "geschrieben": "written", "liegt in iCloud Drive": "is in iCloud Drive",
+    "liegt nicht in iCloud Drive": "is not in iCloud Drive", "läuft gerade …": "running …",
+    "noch keiner seit dem Update": "none since the update", "noch nie geprüft": "never verified",
+    "unverändert": "unchanged",
+    "Der Backup-Dienst meldet sich nicht. Läuft der Container? (COMPOSE_PROFILES=backup in .env, dann docker compose up -d)":
+        "The backup service does not report. Is the container running? (COMPOSE_PROFILES=backup in .env, then docker compose up -d)",
+    "Das letzte erfolgreiche Backup ist älter als einen Tag.": "The last successful backup is older than one day.",
+    "Die letzte Backup-Prüfung hat Fehler gefunden (Details unten).": "The last backup verification found errors (details below).",
+    "MA_BACKUP_DIR enthält einen Backslash. Docker legt dann einen Ordner mit Backslash im Namen an statt den gemeinten. Pfad in .env in Anführungszeichen und ohne \\ schreiben.":
+        "MA_BACKUP_DIR contains a backslash. Docker then creates a folder with a backslash in its name instead of the intended one. Write the path in .env in quotes and without \\.",
+    "Mails in dieser Unterhaltung": "Messages in this conversation",
+    "Nach Unterhaltung gruppieren – ein/aus": "Group by conversation – on/off",
+    "Unterhaltungen": "Conversations", "Unterhaltung": "Conversation",
+    "Mails nach Unterhaltung gruppieren": "Group messages by conversation",
+    "Zurück": "Back", "Postfächer": "Mailboxes",
+    "Sortieren:": "Sort:", "Relevanz": "Relevance",
     "Suchen in": "Search in", "Suchen in:": "Search in:", "Überall": "Everywhere",
     "{n} Nachrichten ausgewählt": "{n} messages selected",
     # ------------------------------------------------------------- message pane
@@ -207,6 +234,7 @@ EN: dict[str, str] = {
 
 # texts that carry a variable part after a fixed German prefix
 EN_PREFIX: dict[str, str] = {
+    "Letzter Backup-Lauf fehlgeschlagen: ": "Last backup run failed: ",
     "Ausführbarer Dateityp ": "Executable file type ",
 }
 
