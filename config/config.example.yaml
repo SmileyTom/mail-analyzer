@@ -57,11 +57,11 @@ backup:
   compression_level: 5      # 0-9
 
 accounts:
-  - id: ionos
-    name: "IONOS"
-    preset: ionos             # ionos | webde | gmx | mailcom | gmail | icloud  (or set host/port)
+  - id: private
+    name: "Private"
+    preset: gmail             # gmail | gmx | icloud | ionos | mailcom | webde  (or set host/port)
     username: me@example.org
-    password_env: IMAP_PASSWORD_IONOS
+    password_env: IMAP_PASSWORD_PRIVATE
     mode: read_only           # read_only | read_write (enables archive/spam/move/flags)
     # special_folders:        # default: detected via IMAP SPECIAL-USE
     #   archive: "Archiv"
@@ -74,47 +74,37 @@ accounts:
       exclude: []
     sync_interval: 300        # seconds between full scans; INBOX also uses IDLE
     deletion_grace: 900       # seconds before a vanished mail counts as deleted
-    # trust_boundary: hostnames of your provider's MTAs (preset default shown);
-    # add forwarders you trust, e.g. "*.web.de", so SPF is checked at the right hop
-    # trust_boundary: ["*.kundenserver.de", "*.perfora.net", "*.ionos.de"]
+    # trust_boundary: hostnames of your provider's MTAs (the preset fills them in);
+    # add forwarders you trust, e.g. "*.forwarder.example", so SPF is checked at the right hop
+    # trust_boundary: ["*.mx.example.net"]
     include_in_backup: true
-
-  - id: webde
-    name: "WEB.DE"
-    preset: webde             # IMAP must be enabled in the WEB.DE web settings
-    username: me@web.de
-    password_env: IMAP_PASSWORD_WEBDE
-    # Sending (needs compose.enabled above and mode: read_write). Supported so
-    # far: webde, gmx. SMTP host/port come from the preset; the IMAP password
-    # is used unless send.password_env is set.
+    # Sending (needs compose.enabled above and mode: read_write). Only presets
+    # tested with real mail can send so far; SMTP host/port come from the
+    # preset, the IMAP password is used unless send.password_env is set.
     # mode: read_write
     # send:
     #   enabled: true
     #   save_sent: true         # the app stores a copy in the Sent folder
     # identities:               # allowed sender addresses (default: username)
-    #   - address: me@web.de
+    #   - address: me@example.org
     #     name: "Max Mustermann"
     #     signature: |
     #       --
     #       Max Mustermann
-    #   - address: alias@web.de # an alias set up at the provider
+    #   - address: alias@example.org # an alias set up at the provider
     #     name: "Max"
-    #     reply_to: me@web.de
+    #     reply_to: me@example.org
 
-  - id: gmx
-    name: "GMX"
-    preset: gmx               # IMAP must be enabled in the GMX web settings
-    username: me@gmx.de
-    password_env: IMAP_PASSWORD_GMX
-
-  # - id: mailcom
-  #   preset: mailcom         # login with the full address (also alias domains)
-  #   username: me@mail.com
-  #   password_env: IMAP_PASSWORD_MAILCOM
+  - id: work
+    name: "Work"
+    host: imap.example.net    # any IMAP server without a preset
+    port: 993
+    username: me@example.net
+    password_env: IMAP_PASSWORD_WORK
 
   # - id: gmail
   #   preset: gmail           # needs an app password (2FA required)
-  #   username: me@gmail.com
+  #   username: me@gmail.example
   #   password_env: IMAP_PASSWORD_GMAIL
   #   # Keep "[Gmail]/All Mail" (localized: "[Gmail]/Alle Nachrichten") in the sync:
   #   # Gmail "archive" only removes the INBOX label, so archived mail lives there.

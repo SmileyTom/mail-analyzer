@@ -39,6 +39,8 @@
       {% if m.deleted_on_server_at %}<div class="warn">{{ _("Auf dem Server gelöscht am") }} {{ m.deleted_on_server_at|dt }} {{ _("– nur noch im Archiv.") }}</div>{% endif %}
     </div>
     <div class="actions">
+      <a href="/messages/{{ m.id }}/report" target="_blank" rel="noopener" title="{{ _("Analysebericht zum Weitergeben oder Melden – im Browser als PDF drucken") }}">{{ _("Bericht") }}</a>
+      <a href="/messages/{{ m.id }}/report?download=1" title="{{ _("Bericht als HTML-Datei speichern") }}">↓</a>
       <a href="/messages/{{ m.id }}/raw?download=1">{{ _(".eml laden") }}</a>
     </div>
     {% if p.compose %}
@@ -47,7 +49,7 @@
       <a class="btn reply-all" href="/compose?reply_all={{ m.id }}" target="_blank" rel="noopener" title="{{ _("Allen antworten (a)") }}">{{ _("↩↩ Allen antworten") }}</a>
       <a class="btn forward" href="/compose?forward={{ m.id }}&amp;mode=forward" target="_blank" rel="noopener" title="{{ _("Weiterleiten (f)") }}">{{ _("→ Weiterleiten") }}</a>
       <a class="btn" href="/compose?forward={{ m.id }}&amp;mode=forward_attachments" target="_blank" rel="noopener">{{ _("Weiterleiten mit Anhängen") }}</a>
-      <a class="btn" href="/compose?forward={{ m.id }}&amp;mode=forward_attachment" target="_blank" rel="noopener" title="{{ _("Original unverändert als .eml-Anhang – mit allen Headern und Signaturen (z. B. für Abuse-Meldungen)") }}">{{ _("Als Anhang weiterleiten") }}</a>
+      <a class="btn" href="/compose?forward={{ m.id }}&amp;mode=forward_attachment" target="_blank" rel="noopener" title="{{ _("Original unverändert als .eml-Anhang – mit allen Headern und Signaturen (z. B. zum Melden von Spam und Phishing)") }}">{{ _("Als Anhang weiterleiten") }}</a>
     </div>
     {% endif %}
     {% if p.loc %}

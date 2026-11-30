@@ -8,6 +8,8 @@
     <a href="#search">Search</a> · <a href="#analysis">Analysis</a> · <a href="#accounts">Accounts &amp; status</a>
   </nav>
 
+  <div class="help-grid">
+  <section class="help-sec wide">
   <h2 id="keyboard">Keyboard shortcuts</h2>
   <p class="muted">Active in the mail view while no input field has focus. If messages are selected,
     actions apply to the selection, otherwise to the open message.</p>
@@ -42,7 +44,8 @@
       <tr><td><kbd>⌘</kbd> + <kbd>↩</kbd></td><td>in the editor: send</td></tr>
     </table>
   </div>
-
+  </section>
+  <section class="help-sec">
   <h2 id="mouse">Mouse &amp; view</h2>
   <table class="grid">
     <tr><td>Click an account name</td><td>collapse/expand the account in the sidebar (collapsed: number of unread inbox messages)</td></tr>
@@ -61,7 +64,8 @@
     <tr><td>“+ Tag” in the open message</td><td>local tags (only in this app, not on the server)</td></tr>
   </table>
   <p class="muted">Language (German/English), layout, density, theme and visible tabs are set under <a href="/settings">Settings</a>.</p>
-
+  </section>
+  <section class="help-sec">
   <h2 id="actions">What actions do on the server</h2>
   <ul>
     <li>Archive, junk, trash and move move the message on the IMAP server – Apple Mail and your phone see the change immediately.</li>
@@ -70,26 +74,29 @@
     <li>Target folders (archive/junk/trash) are detected automatically – from the server's flags or common names such as “Archive”/“Archiv”; on Gmail the app archives to “All Mail”. If the folder is missing, the app asks whether to create it. Fixed names can also be set in <code>config.yaml</code> under <code>special_folders</code>.</li>
     <li>Messages deleted on the server stay in this app's archive: “Deleted on server”.</li>
   </ul>
-
+  </section>
+  <section class="help-sec">
   <h2 id="sending">Writing &amp; sending</h2>
   <ul>
-    <li>Sending is switched on in <code>config.yaml</code> (<code>compose.enabled</code> and <code>send.enabled</code> per account, account with <code>mode: read_write</code>). For now WEB.DE and GMX are supported.</li>
+    <li>Sending is switched on under <a href="/settings?tab=features">Settings → Features</a> and per mailbox in the mailbox form (needs “read and tidy up”). So far this is only possible for providers that have been tested.</li>
     <li>Messages are plain text. Drafts are saved automatically – only in the app, not in the server's drafts folder.</li>
     <li>After “Send” there is a short period (default 10 seconds) to undo. Then the worker sends; the message is stored in the server's Sent folder and the original gets the replied/forwarded arrow (like Apple Mail).</li>
-    <li>“Forward as attachment” attaches the original unchanged as .eml – with all headers and DKIM signatures, e.g. for abuse reports.</li>
+    <li>“Forward as attachment” attaches the original unchanged as .eml – with all headers and DKIM signatures, e.g. to report spam and phishing.</li>
     <li>Before sending, the app warns about look-alike recipient domains, a diverging Reply-To, an original that failed DMARC, a mentioned but missing attachment, an empty subject and many visible recipients.</li>
     <li>Limits (mails per hour/day, recipients, new recipients, attachments) are set in <code>config.yaml</code> under <code>compose.limits</code>; the attachment limits can also be changed under <a href="/settings">Settings</a>.</li>
     <li>The <a href="/outbox">outbox</a> lists waiting, sent and failed messages. “unclear” means the connection broke during the transfer – such messages are never resent automatically.</li>
     <li>“Test mail to …” under Settings → Accounts sends a message to your own address; once it arrives, the outbox links to its analysis (DKIM/SPF/DMARC of your own mail).</li>
   </ul>
-
+  </section>
+  <section class="help-sec">
   <h2 id="login">Login &amp; security</h2>
   <ul>
     <li>Under <a href="/settings/security">Settings → Security</a> choose the protection level: none, password only, password + one-time code, password + passkey or one-time code (recommended: Touch ID on the Mac, the code elsewhere), password + one-time code + passkey (order selectable), password + passkey or passkey only (optionally with password + one-time code as a fallback).</li>
     <li>There you also set after how many hours of inactivity you are signed out and when signing in again is required – when sending, for mailbox actions, settings and security settings.</li>
     <li>Recovery codes replace the one-time code or passkey step once. Locked out? On the server run <code>docker compose exec web mail-analyzer-admin auth-reset</code>.</li>
   </ul>
-
+  </section>
+  <section class="help-sec">
   <h2 id="search">Search</h2>
   <p>Free text searches subject, sender, recipients and body. Add filters of the form <code>key:value</code>;
     quote values containing spaces, a leading <code>-</code> negates.
@@ -108,7 +115,8 @@
     <tr><td><code>after:2025-01-01</code> · <code>before:2025-02-01</code></td><td>period</td></tr>
     <tr><td><code>dmarc:fail -from:newsletter</code></td><td>example combining filters with negation</td></tr>
   </table>
-
+  </section>
+  <section class="help-sec">
   <h2 id="analysis">Reading the analysis</h2>
   <table class="grid">
     <tr><td><span class="st s-pass">pass</span> <span class="st s-fail">fail</span> <span class="st s-softfail">softfail</span> <span class="st s-none">none</span></td>
@@ -122,14 +130,20 @@
   <p class="muted">Links are never opened, logos and remote images only on request (“Load remote content”).
     <a href="/stats">Statistics</a> summarises the results per sender domain.
     Texts produced by the analysis itself (summaries, route anomalies, server messages) are in German.</p>
-
+  </section>
+  <section class="help-sec">
   <h2 id="accounts">Accounts &amp; status</h2>
   <ul>
     <li>🔒 next to an account: read-only (<code>mode: read_only</code>), no actions possible.</li>
     <li><span class="err">!</span> next to an account: last sync failed – details on the <a href="/status">status page</a>.</li>
     <li>If the login is rejected the account is paused (protects against a lockout by the provider). After fixing it: “Retry” on the status page.</li>
-    <li>After changing <code>config.yaml</code>: <code>docker compose restart worker web</code>.
+    <li>Mailboxes are set up under <a href="/settings">Settings → Mailboxes</a> – changes apply immediately, without restart.</li>
+    <li>Only for installs with <code>config.yaml</code>: apply changes to the file with <code>docker compose restart worker web</code>.
       After changing <code>.env</code>: <code>docker compose up -d --force-recreate worker web</code>.</li>
   </ul>
+  </section>
+  </div>
+<p class="muted">Version, diagnostics export and update notice: <a href="/about">About mail-analyzer</a> · Report of a message to pass on or report: “Report” at the top of the message (print it as PDF in the browser).</p>
+
 </main>
 {% endblock %}

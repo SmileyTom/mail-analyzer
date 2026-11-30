@@ -740,6 +740,43 @@ async def toggle_view(request: Request):
     return RedirectResponse(back, status_code=303)
 
 
+REPORT_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
+
+
+@app.get("/messages/{message_id}/report", response_class=HTMLResponse)
+def message_report(request: Request, message_id: int, download: int = 0):
+    """Self-contained analysis report (one HTML file, prints nicely as PDF) –
+    to pass on or report. Never contains the message body."""
+    import hashlib
+    with _session(request) as s:
+        msg = _message_or_404(s, message_id)
+        raw = request.app.state.store.get(msg.sha256)
+        ui = effective_ui(s, request.app.state.config)
+        results = latest_results(s, msg.id)
+        ind = results.get("indicators")
+        data = ind.result if ind is not None and isinstance(ind.result, dict) else {}
+        v = verdict_of(s, msg, data.get("findings") or [], pending=msg.analysis_version < PIPELINE_VERSION,
+                       strict=ui.simple_strict, known_senders=False)
+        headers = raw_headers(raw)
+        by_name: dict[str, list[str]] = {}
+        for name, value in headers:
+            by_name.setdefault(name.lower(), []).append(decode_header_value(value))
+        attachments = [{"name": p_.filename or p_.content_type, "type": p_.content_type, "size": p_.size,
+                        "sha256": hashlib.sha256(p_.payload()).hexdigest() if p_.size <= 50_000_000 else None}
+                       for p_ in mime_parts(raw) if p_.is_attachment]
+        page = templates.get_template("report.html").render({
+            "request": request, "ui": ui, "m": msg, "v": v, "R": results, "data": data,
+            "key_headers": [(n, by_name[n]) for n in KEY_HEADERS if n in by_name],
+            "raw_header_text": raw.split(b"\r\n\r\n", 1)[0].split(b"\n\n", 1)[0].decode("utf-8", "replace"),
+            "attachments": attachments, "version": __version__, "now": utcnow(),
+        })
+    headers_out = {"Content-Security-Policy": REPORT_CSP}
+    if download:
+        stamp = (msg.date or msg.first_seen_at or utcnow()).strftime("%Y-%m-%d")
+        headers_out["Content-Disposition"] = f'attachment; filename="mail-analyse-{stamp}-{msg.id}.html"'
+    return HTMLResponse(page, headers=headers_out)
+
+
 @app.get("/messages/{message_id}/raw")
 def message_raw(request: Request, message_id: int, download: int = 0):
     with _session(request) as s:
@@ -1226,16 +1263,24 @@ def help_page(request: Request):
                                           {"ui": ui})
 
 
+SETTINGS_TABS = [("accounts", "Postfächer", "✉"), ("display", "Darstellung", "◐"),
+                 ("features", "Funktionen", "⚙"), ("backup", "Backup", "⛁")]
+GROUP_TAB = {"display": "display", "view": "display", "features": "features", "backup": "backup"}
+
+
 @app.get("/settings", response_class=HTMLResponse)
-def settings_page(request: Request, saved: int = 0, error: str = "", deleted: int | None = None):
+def settings_page(request: Request, saved: int = 0, error: str = "", deleted: int | None = None,
+                  tab: str = "accounts"):
     gate = authweb.require_fresh(request, "settings", "/settings")
     if gate is not None:
         return gate
     config: AppConfig = request.app.state.config
+    if tab not in {k for k, _, _ in SETTINGS_TABS}:
+        tab = "accounts"
     with _session(request) as s:
         return templates.TemplateResponse(request, "settings.html", {
             "ui": effective_ui(s, config), "defaults": config.ui, "all_tabs": ALL_TABS,
-            "tab_labels": TAB_LABELS, "saved": saved, "error": error,
+            "tab_labels": TAB_LABELS, "saved": saved, "error": error, "tab": tab, "tabs": SETTINGS_TABS,
             "accounts": config.accounts, "compose_enabled": config.compose.enabled,
             "limits": compose_limits(s, config), "limit_defaults": config.compose.limits,
             "upload_enabled": config.upload.enabled, "upload_retention": upload_retention(s, config),
@@ -1248,21 +1293,11 @@ def settings_page(request: Request, saved: int = 0, error: str = "", deleted: in
         })
 
 
-@app.post("/settings")
-async def settings_save(request: Request):
-    gate = authweb.require_fresh(request, "settings", "/settings")
-    if gate is not None:
-        return gate
-    form = await request.form()
-    config: AppConfig = request.app.state.config
-    if form.get("reset"):
-        with session_scope(request.app.state.factory) as s:
-            reset_ui(s)
-            reset_compose_limits(s)
-            reset_upload_retention(s)
-            appconfig.reset_sections(s)
-        reload_config(request, force=True)
-        return RedirectResponse("/settings?saved=1", status_code=303)
+VIEW_FLAGS = ("simple_traffic_light", "simple_explanations", "simple_link_confirm", "simple_known_senders",
+              "simple_hide_tabs", "simple_strict", "light_in_expert")
+
+
+def _display_values(form) -> dict:
     values = {
         "layout": form.get("layout"), "theme": form.get("theme"), "density": form.get("density"),
         "page_size": form.get("page_size"),
@@ -1273,38 +1308,98 @@ async def settings_save(request: Request):
     }
     if form.get("language"):
         values["language"] = form.get("language")
-    if form.get("view"):
-        values["view"] = form.get("view")
-        for k in ("simple_traffic_light", "simple_explanations", "simple_link_confirm", "simple_known_senders",
-                  "simple_hide_tabs", "simple_strict", "light_in_expert"):
-            values[k] = form.get(k) == "on"
+    return values
+
+
+def _view_values(form) -> dict:
+    return {"view": form.get("view") or "expert", **{k: form.get(k) == "on" for k in VIEW_FLAGS}}
+
+
+def _short_error(exc: Exception) -> str:
+    from pydantic import ValidationError
+    if isinstance(exc, ValidationError):
+        return "; ".join(f"{'.'.join(str(x) for x in e.get('loc', ()))}: {e.get('msg', '')}"
+                         .removeprefix(": ").replace("Value error, ", "") for e in exc.errors())[:300]
+    return str(exc)[:300]
+
+
+@app.post("/settings")
+async def settings_save(request: Request):
+    """Saves one group of settings (the page saves automatically on every change)
+    or – without ``group`` – the whole form at once."""
+    gate = authweb.require_fresh(request, "settings", "/settings")
+    if gate is not None:
+        return gate
+    form = await request.form()
+    config: AppConfig = request.app.state.config
+    group = str(form.get("group") or "")
+    json_reply = _wants_json(request)
+    tab = GROUP_TAB.get(group, "display")
+    if form.get("reset"):
+        with session_scope(request.app.state.factory) as s:
+            reset_ui(s)
+            reset_compose_limits(s)
+            reset_upload_retention(s)
+            appconfig.reset_sections(s)
+        reload_config(request, force=True)
+        return RedirectResponse("/settings?tab=display&saved=1", status_code=303)
+    file_cfg = request.app.state.live.file_cfg
     try:
         with session_scope(request.app.state.factory) as s:
-            # fields not on the form (e.g. view when saved from elsewhere) keep their value
-            save_ui(s, config, {**effective_ui(s, config).model_dump(), **values})
-            if config.compose.enabled and form.get("max_attachment_mb") is not None:
-                save_compose_limits(s, config, {
-                    "max_attachment_mb": str(form.get("max_attachment_mb") or "").replace(",", "."),
-                    "max_attachments": form.get("max_attachments")})
-            if config.upload.enabled and form.get("upload_retention_days") is not None:
-                save_upload_retention(s, form.get("upload_retention_days"))
-            if form.get("sections"):
-                file_cfg = request.app.state.live.file_cfg
+            current = effective_ui(s, config).model_dump()
+            if group == "display":
+                save_ui(s, config, {**current, **_display_values(form)})
+            elif group == "view":
+                save_ui(s, config, {**current, **_view_values(form)})
+            elif group == "features":
                 appconfig.save_sections(s, file_cfg, {
                     "compose": {"enabled": form.get("compose_enabled") == "on",
                                 "undo_seconds": form.get("undo_seconds") or config.compose.undo_seconds},
-                    "upload": {"enabled": form.get("upload_enabled") == "on"},
-                    "backup": {"enabled": form.get("backup_enabled") == "on",
-                               "run_at": form.get("backup_run_at") or config.backup.run_at,
-                               "target_dir": form.get("backup_target_dir") or config.backup.target_dir},
-                })
+                    "upload": {"enabled": form.get("upload_enabled") == "on"}})
+                if config.compose.enabled and form.get("max_attachment_mb") is not None:
+                    save_compose_limits(s, config, {
+                        "max_attachment_mb": str(form.get("max_attachment_mb") or "").replace(",", "."),
+                        "max_attachments": form.get("max_attachments")})
+                if form.get("upload_retention_days") is not None:
+                    save_upload_retention(s, form.get("upload_retention_days"))
+            elif group == "backup":
+                appconfig.save_sections(s, file_cfg, {"backup": {
+                    "enabled": form.get("backup_enabled") == "on",
+                    "run_at": form.get("backup_run_at") or config.backup.run_at,
+                    "target_dir": form.get("backup_target_dir") or config.backup.target_dir}})
                 if form.get("backup_password"):
-                    appconfig.save_backup_password(s, appconfig.key_for(file_cfg),
-                                                   str(form.get("backup_password")))
+                    appconfig.save_backup_password(s, appconfig.key_for(file_cfg), str(form.get("backup_password")))
+            else:   # whole form (older clients, tests)
+                values = _display_values(form)
+                if form.get("view"):
+                    values.update(_view_values(form))
+                save_ui(s, config, {**current, **values})
+                if config.compose.enabled and form.get("max_attachment_mb") is not None:
+                    save_compose_limits(s, config, {
+                        "max_attachment_mb": str(form.get("max_attachment_mb") or "").replace(",", "."),
+                        "max_attachments": form.get("max_attachments")})
+                if config.upload.enabled and form.get("upload_retention_days") is not None:
+                    save_upload_retention(s, form.get("upload_retention_days"))
+                if form.get("sections"):
+                    appconfig.save_sections(s, file_cfg, {
+                        "compose": {"enabled": form.get("compose_enabled") == "on",
+                                    "undo_seconds": form.get("undo_seconds") or config.compose.undo_seconds},
+                        "upload": {"enabled": form.get("upload_enabled") == "on"},
+                        "backup": {"enabled": form.get("backup_enabled") == "on",
+                                   "run_at": form.get("backup_run_at") or config.backup.run_at,
+                                   "target_dir": form.get("backup_target_dir") or config.backup.target_dir},
+                    })
+                    if form.get("backup_password"):
+                        appconfig.save_backup_password(s, appconfig.key_for(file_cfg),
+                                                       str(form.get("backup_password")))
     except ValueError as exc:
-        return RedirectResponse("/settings?" + urlencode({"error": str(exc)[:300]}), status_code=303)
+        if json_reply:
+            return JSONResponse({"ok": False, "error": _short_error(exc)}, status_code=422)
+        return RedirectResponse("/settings?" + urlencode({"tab": tab, "error": _short_error(exc)}), status_code=303)
     reload_config(request, force=True)
-    return RedirectResponse("/settings?saved=1", status_code=303)
+    if json_reply:
+        return JSONResponse({"ok": True})
+    return RedirectResponse(f"/settings?tab={tab}&saved=1", status_code=303)
 
 
 def _backup_password_set(config: AppConfig) -> bool:
@@ -1315,9 +1410,10 @@ def _backup_password_set(config: AppConfig) -> bool:
 
 
 # --------------------------------------------------------------- login routes
-from . import accountsweb, authweb, composeweb, setupweb  # noqa: E402  (need templates & helpers defined above)
+from . import aboutweb, accountsweb, authweb, composeweb, setupweb  # noqa: E402  (need templates & helpers defined above)
 
 app.include_router(setupweb.router)
+app.include_router(aboutweb.router)
 app.include_router(authweb.router)
 app.include_router(composeweb.router)
 app.include_router(accountsweb.router)

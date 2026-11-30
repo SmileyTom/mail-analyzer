@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Über") }} {{ _("– mail-analyzer") }}{% endblock %}
+{% block content %}
+<main class="page settings about">
+  <h1>{{ _("Über mail-analyzer") }}</h1>
+  {% if newer %}<div class="notice ok">{{ _("Neue Version verfügbar:") }} <strong>{{ upd.latest }}</strong> – <a href="https://github.com/{{ repo }}/releases/latest" target="_blank" rel="noopener noreferrer">{{ _("Neuerungen ansehen") }}</a>. {{ _("Aktualisieren:") }} <code>docker compose pull &amp;&amp; docker compose up -d</code></div>{% endif %}
+  <table class="grid kv">
+    <tr><th>{{ _("Version") }}</th><td>{{ f.version }} <span class="muted">(Python {{ f.python }}, {{ f.platform }})</span></td></tr>
+    <tr><th>{{ _("Datenbank") }}</th><td>{{ f.database }}{% if f.migration %} <span class="muted">· {{ _("Schema") }} {{ f.migration }}</span>{% endif %}</td></tr>
+    <tr><th>{{ _("Mails") }}</th><td>{{ f.messages }} {% if f.uploads %}<span class="muted">({{ _("davon hochgeladen:") }} {{ f.uploads }})</span>{% endif %} · {{ f.storage_bytes|size }}</td></tr>
+    <tr><th>{{ _("Postfächer") }}</th><td>{{ f.accounts_app }} {{ _("in der App") }} · {{ f.accounts_file }} {{ _("aus config.yaml") }}</td></tr>
+    <tr><th>{{ _("Anmeldung") }}</th><td>{{ f.auth_level }}</td></tr>
+    <tr><th>{{ _("Schlüssel für Passwörter") }}</th><td><code>{{ f.secret_key }}</code> <span class="muted">{{ _("– zusammen mit der Datenbank sichern") }}</span></td></tr>
+    <tr><th>{{ _("Datenordner") }}</th><td><code>{{ f.data_dir }}</code></td></tr>
+  </table>
+
+  <h2>{{ _("Hilfe und Dokumentation") }}</h2>
+  <ul>
+    <li><a href="/help">{{ _("Bedienung und Tastaturkürzel") }}</a></li>
+    <li><a href="https://github.com/{{ repo }}/blob/main/docs/ANLEITUNG.md" target="_blank" rel="noopener noreferrer">{{ _("Anleitung für Einsteiger (Installation, Phishing erkennen)") }}</a></li>
+    <li><a href="https://github.com/{{ repo }}/blob/main/docs/ANALYSIS.md" target="_blank" rel="noopener noreferrer">{{ _("Analyse im Detail (für Fachleute, englisch)") }}</a></li>
+    <li><a href="https://github.com/{{ repo }}/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">{{ _("Sicherheit und Meldung von Schwachstellen") }}</a></li>
+  </ul>
+
+  <h2>{{ _("Diagnose") }}</h2>
+  <p>{{ _("Für Support-Anfragen: Versionen, Einstellungen und letzte Fehler als Zip – ohne Passwörter, ohne Mail-Inhalte, E-Mail-Adressen und Kontonamen entfernt.") }}</p>
+  <p><a class="btn-link" href="/about/diagnostics">↓ {{ _("Diagnose herunterladen") }}</a></p>
+
+  <h2>{{ _("Updates") }}</h2>
+  <form method="post" action="/about/update-check" class="inline-form autosave">
+    <label class="check"><input type="checkbox" name="enabled" data-reload="1" {% if upd.enabled %}checked{% endif %}> {{ _("Einmal täglich auf GitHub nach einer neuen Version schauen") }}</label>
+    <span class="save-state muted" aria-live="polite"></span>
+  </form>
+  <p class="muted">{{ _("Standardmäßig aus: Dabei fragt die App bei GitHub nach – sonst nimmt sie von sich aus keinen Kontakt nach außen auf (außer DNS-Abfragen für die Analyse und den Postfächern).") }}</p>
+  {% if upd.enabled %}<p class="muted">{% if upd.checked_at %}{{ _("Zuletzt geprüft:") }} {{ upd.checked_at[:16]|replace("T", " ") }} UTC · {% endif %}{% if upd.error %}{{ _("Fehler:") }} {{ upd.error }}{% elif upd.latest %}{{ _("Neueste Version:") }} {{ upd.latest }}{% endif %} · <a href="/about?checked=1">{{ _("Jetzt prüfen") }}</a></p>{% endif %}
+  <footer class="credits" id="credits">
+    <p>{{ _("mail-analyzer ist ein Open-Source-Projekt von") }} <a href="{{ author_url }}" target="_blank" rel="noopener noreferrer">{{ author }}</a> · <a href="https://github.com/{{ repo }}" target="_blank" rel="noopener noreferrer">GitHub</a> · {{ _("MIT-Lizenz") }}</p>
+    {% if support_url %}<p>{{ _("Gefällt dir die App?") }} <a class="coffee" href="{{ support_url }}" target="_blank" rel="noopener noreferrer">☕ {{ _("Spendier mir einen Kaffee") }}</a></p>{% endif %}
+  </footer>
+</main>
+{% endblock %}

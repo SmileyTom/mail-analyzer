@@ -5,7 +5,7 @@ Outlook .msg is recognised and rejected with a hint (no MIT-compatible
 parser; a reconstructed message would also break DKIM).
 
 Messages attached to a mail (message/rfc822 or *.eml attachments, the usual
-"forward as attachment" of an abuse report) can be extracted byte for byte
+"forward as attachment" of a suspicious message) can be extracted byte for byte
 with ``attached_messages`` so their signatures still verify.
 """
 

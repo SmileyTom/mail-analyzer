@@ -391,7 +391,7 @@ svg.chart .tick { fill: var(--muted); font-size: 10px; }
 .small { font-size: 11px; }
 
 /* help */
-.help-page { max-width: 1100px; }
+.help-page { max-width: 1600px; width: 100%; box-sizing: border-box; }
 .help-toc { margin-bottom: 8px; }
 .help-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
 .help-page td:first-child { white-space: nowrap; }
@@ -567,3 +567,57 @@ button.danger { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1p
 .choice-cards .mock .verdict-head { font-size: 13px; }
 .mock-line.mono { font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; color: var(--muted); }
 .mock code.fake { color: #d93025; font-weight: 600; }
+
+/* settings: side navigation, panels, autosave state */
+.settings-wide { max-width: 1400px; width: 100%; box-sizing: border-box; }
+.settings-head { display: flex; align-items: baseline; gap: 16px; }
+.save-state { font-size: 13px; }
+.save-state.ok { color: #1e8e3e; } .save-state.bad { color: #d93025; }
+.settings-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
+.settings-nav { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; }
+.settings-nav a { padding: 8px 12px; border-radius: 8px; color: var(--fg); display: flex; align-items: center; gap: 8px; }
+.settings-nav a:hover { background: var(--bg2); }
+.settings-nav a.active { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+.settings-nav .setup-restart { margin: 10px 0 0 4px; }
+.settings-body h2 { margin-top: 0; }
+.settings-wide fieldset { max-width: none; }
+.fieldset-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 16px; align-items: start; }
+.fieldset-grid > form > fieldset + fieldset { margin-top: 16px; }
+.settings .invalid { border-color: #d93025 !important; outline: 1px solid #d93025; }
+.reset-form { margin-top: 16px; }
+.empty-state { border: 1px dashed var(--line); border-radius: 12px; padding: 12px 16px; margin-bottom: 14px; background: var(--bg2); }
+.account-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.account-card { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; background: var(--bg); }
+.account-card.off { opacity: .6; }
+.account-card .ac-user { font-size: 13px; overflow-wrap: anywhere; }
+.account-card .ac-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag-pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--bg2); border: 1px solid var(--line); }
+.account-card .ac-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: auto; padding-top: 6px; }
+.account-card .ac-actions .btn { padding: 4px 12px; border-radius: 6px; border: 1px solid var(--line); color: var(--fg); }
+.account-card.add { border-style: dashed; align-items: center; justify-content: center; text-align: center; min-height: 130px; color: var(--fg); }
+.account-card.add:hover { border-color: var(--accent); background: var(--accent-bg); }
+.account-card.add .plus { font-size: 28px; color: var(--accent); line-height: 1; }
+.small { font-size: 12px; }
+@media (max-width: 760px) {
+  .settings-layout { grid-template-columns: 1fr; gap: 12px; }
+  .settings-nav { position: static; flex-direction: row; flex-wrap: wrap; }
+  .settings-nav a { padding: 6px 10px; }
+  .fieldset-grid { grid-template-columns: 1fr; }
+}
+
+/* help: sections side by side on wide screens */
+.help-grid { columns: 2 520px; column-gap: 36px; }
+.help-sec { break-inside: avoid; margin-bottom: 8px; }
+.help-sec.wide { column-span: all; }
+.help-sec h2 { margin-top: 18px; }
+
+/* setup: welcome pitch */
+.tagline { font-size: 19px; font-weight: 600; color: var(--accent); margin: 0 0 14px; }
+.pitch { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 0 0 18px; }
+.pitch-item { display: flex; flex-direction: column; gap: 4px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg2); }
+.pitch-icon { font-size: 26px; line-height: 1; }
+
+.credits { margin-top: 32px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.credits p { margin: 4px 0; }
+.credits .coffee { font-weight: 600; }
+.settings-nav .nav-credit { font-size: 12px; margin-top: 16px; padding: 4px 12px; }

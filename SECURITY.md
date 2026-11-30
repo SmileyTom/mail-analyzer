@@ -1,0 +1,61 @@
+# Security
+
+mail-analyzer processes untrusted and possibly malicious e-mail and, depending on the setup,
+holds credentials for your mailboxes. Please read this before exposing it beyond your own
+computer.
+
+## Reporting a vulnerability
+
+Please **do not open a public issue**. Use GitHub's private reporting instead:
+*Security → Report a vulnerability* on <https://github.com/SmileyTom/mail-analyzer>.
+Include the version (*Settings → About*), steps to reproduce and, if possible, a sample
+message (remove personal data). You will get an answer as soon as possible; fixes are
+released as a new version and mentioned in the CHANGELOG.
+
+## Threat model
+
+**Protected against**
+
+* *Malicious message content*: HTML is sanitised (nh3), rendered in a sandboxed iframe
+  without scripts, with a CSP that blocks scripts and – unless the user allows it – any
+  remote content (tracking pixels). Links are inert in the expert view and go through a check
+  page in the simple view. Attachments are always downloads, never rendered.
+* *Other people on the network / other websites*: the quick start publishes the port on
+  `127.0.0.1` only. CSRF protection via `Sec-Fetch-Site`/Origin, `SameSite=Lax` session
+  cookies, strict CSP and `X-Frame-Options`. A fresh, not yet set-up instance only accepts
+  requests via `localhost` or with the setup token from the log – this also blocks DNS
+  rebinding.
+* *Account takeover of the app*: optional login with password (scrypt), TOTP and passkeys
+  (WebAuthn), recovery codes, rate limiting, configurable idle timeout and re-authentication
+  for sending, settings, security and mailbox actions.
+* *Leaked database dumps*: mailbox and backup passwords set up in the app are encrypted
+  (AES-256-GCM) with a key outside the database (`data/secret.key` or `MA_SECRET_KEY`).
+* *Accidental changes to mailboxes*: accounts are read-only unless explicitly switched to
+  read-write; nothing is ever deleted permanently on the server; actions re-verify the
+  message on the server before touching it.
+
+**Not protected against**
+
+* Someone with access to the **host or the Docker volumes** (database *and* `secret.key`):
+  they can read all mail and decrypt stored passwords. Use full-disk encryption and protect
+  your user account.
+* A compromised browser or operating system on the client.
+* Content you choose to open: "open anyway" on a link or a downloaded attachment leaves the
+  app's protection.
+
+## Recommendations
+
+* Keep the default `127.0.0.1` binding. For access from other devices use a VPN (e.g.
+  WireGuard, Tailscale) or a reverse proxy with TLS – **never expose the app directly to the
+  internet**, and set up the login (password + one-time code or passkey) first.
+* Use app passwords where providers offer them (Gmail, iCloud) and read-only mode unless you
+  need actions or sending.
+* Back up `data/secret.key` together with the database; keep the backup password in a
+  password manager.
+* Update regularly: `docker compose pull && docker compose up -d`.
+* The app makes no outside connections on its own except to your mail servers and DNS (for
+  the analysis). The optional update check (off by default) asks the GitHub API.
+
+## Supported versions
+
+Security fixes are made for the latest release.

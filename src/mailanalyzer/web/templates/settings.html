@@ -1,123 +1,174 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Einstellungen – mail-analyzer") }}{% endblock %}
 {% block content %}
-<main class="page settings">
-  <h1>{{ _("Einstellungen") }}</h1>
-  <p><a href="/settings/security">{{ _("Sicherheit: Anmeldung, Passkeys, Einmalcodes …") }} ›</a>
-    <form method="post" action="/setup/restart" class="inline-form setup-restart"><button type="submit" class="link">{{ _("Einrichtung erneut ausführen") }} ›</button></form></p>
-  {% if deleted is not none %}<div class="notice ok">{{ deleted }} {{ _("hochgeladene Mail(s) gelöscht.") }}</div>
-  {% elif saved %}<div class="notice ok">{{ _("Gespeichert.") }}</div>{% endif %}
+<main class="page settings settings-wide" data-tab="{{ tab }}">
+  <div class="settings-head">
+    <h1>{{ _("Einstellungen") }}</h1>
+    <span class="save-state muted" aria-live="polite">{% if saved %}{{ _("Gespeichert") }} ✓{% endif %}</span>
+  </div>
+  {% if deleted is not none %}<div class="notice ok">{{ deleted }} {{ _("hochgeladene Mail(s) gelöscht.") }}</div>{% endif %}
   {% if error %}<div class="warn">{{ _("Nicht gespeichert:") }} {{ error }}</div>{% endif %}
-  <form method="post" action="/settings">
-    <fieldset>
-      <legend>{{ _("Darstellung") }}</legend>
-      <label>{{ _("Sprache") }}
-        <select name="language">
-          {% for v, l in [("de", "Deutsch"), ("en", "English")] %}
-          <option value="{{ v }}" {% if ui.language == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
-        </select></label>
-      <label>{{ _("Layout") }}
-        <select name="layout">
-          <option value="three_column" {% if ui.layout == "three_column" %}selected{% endif %}>{{ _("3 Spalten (wie Apple Mail)") }}</option>
-          <option value="preview_below" {% if ui.layout == "preview_below" %}selected{% endif %}>{{ _("Liste oben, Vorschau unten") }}</option>
-        </select></label>
-      <label>{{ _("Theme") }}
-        <select name="theme">
-          {% for v, l in [("system", _("wie System")), ("light", _("hell")), ("dark", _("dunkel"))] %}
-          <option value="{{ v }}" {% if ui.theme == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
-        </select></label>
-      <label>{{ _("Dichte") }}
-        <select name="density">
-          <option value="comfortable" {% if ui.density == "comfortable" %}selected{% endif %}>{{ _("normal") }}</option>
-          <option value="compact" {% if ui.density == "compact" %}selected{% endif %}>{{ _("kompakt") }}</option>
-        </select></label>
-      <label>{{ _("Mails pro Seite") }} <input type="number" name="page_size" min="10" max="500" value="{{ ui.page_size }}"></label>
-      <label class="check"><input type="checkbox" name="threads" {% if ui.threads %}checked{% endif %}> {{ _("Mails nach Unterhaltung gruppieren") }}</label>
-      <label class="check"><input type="checkbox" name="list_badges" {% if ui.list_badges %}checked{% endif %}> {{ _("DKIM/SPF/DMARC-Badges in der Liste") }}</label>
-      <label class="check"><input type="checkbox" name="block_remote_content" {% if ui.block_remote_content %}checked{% endif %}> {{ _("Externe Inhalte (Tracking-Pixel) standardmäßig blockieren") }}</label>
-    </fieldset>
-    <fieldset id="view">
-      <legend>{{ _("Ansicht") }}</legend>
-      <label class="check"><input type="radio" name="view" value="simple" {% if ui.view == "simple" %}checked{% endif %}> {{ _("Einfach – Ampel, echte Absenderadresse, Erklärungen in Alltagssprache") }}</label>
-      <label class="check"><input type="radio" name="view" value="expert" {% if ui.view != "simple" %}checked{% endif %}> {{ _("Experte – alle Prüfergebnisse, Header, DKIM/SPF/DMARC im Detail") }}</label>
-      <p class="muted">{{ _("In der einfachen Ansicht:") }}</p>
-      <label class="check indent"><input type="checkbox" name="simple_traffic_light" {% if ui.simple_traffic_light %}checked{% endif %}> {{ _("Ampel in Liste und Mail") }}</label>
-      <label class="check indent"><input type="checkbox" name="simple_explanations" {% if ui.simple_explanations %}checked{% endif %}> {{ _("Begründungen in Alltagssprache") }}</label>
-      <label class="check indent"><input type="checkbox" name="simple_link_confirm" {% if ui.simple_link_confirm %}checked{% endif %}> {{ _("Links erst nach Anzeige des echten Ziels öffnen") }}</label>
-      <label class="check indent"><input type="checkbox" name="simple_known_senders" {% if ui.simple_known_senders %}checked{% endif %}> {{ _("Bekannte Absender kennzeichnen, Nachahmer warnen") }}</label>
-      <label class="check indent"><input type="checkbox" name="simple_hide_tabs" {% if ui.simple_hide_tabs %}checked{% endif %}> {{ _("Technische Reiter nur auf Wunsch zeigen") }}</label>
-      <label class="check indent"><input type="checkbox" name="simple_strict" {% if ui.simple_strict %}checked{% endif %}> {{ _("Vorsichtig: Absender ohne Bestätigung (DMARC) gelb statt grün") }}</label>
-      <label class="check"><input type="checkbox" name="light_in_expert" {% if ui.light_in_expert %}checked{% endif %}> {{ _("Ampel auch in der Expertenansicht zeigen") }}</label>
-    </fieldset>
-    <fieldset>
-      <legend>{{ _("Sichtbare Tabs") }}</legend>
-      {% for t in all_tabs %}
-      <label class="check"><input type="checkbox" name="visible_tabs" value="{{ t }}" {% if t in ui.visible_tabs %}checked{% endif %} {% if t == "message" %}disabled checked{% endif %}> {{ _(tab_labels[t]) }}</label>
+
+  <div class="settings-layout">
+    <nav class="settings-nav" aria-label="{{ _("Bereiche") }}">
+      {% for key, label, icon in tabs %}
+      <a href="/settings?tab={{ key }}" data-settings-tab="{{ key }}" class="{% if tab == key %}active{% endif %}"><span aria-hidden="true">{{ icon }}</span> {{ _(label) }}{% if key == "accounts" and not account_rows %} <span class="badge-rec">{{ _("einrichten") }}</span>{% endif %}</a>
       {% endfor %}
-      <input type="hidden" name="visible_tabs" value="message">
-    </fieldset>
-    <input type="hidden" name="sections" value="1">
-    <fieldset id="features">
-      <legend>{{ _("Funktionen") }}</legend>
-      <label class="check"><input type="checkbox" name="upload_enabled" {% if upload_enabled %}checked{% endif %}> {{ _("Mails hochladen und analysieren") }}</label>
-      <label class="check"><input type="checkbox" name="compose_enabled" {% if compose_enabled %}checked{% endif %}> {{ _("Mails schreiben und senden (für Postfächer, bei denen Senden eingeschaltet ist)") }}</label>
-      <label class="indent">{{ _("Rückgängig-Frist beim Senden (Sekunden)") }} <input type="number" name="undo_seconds" min="0" max="600" value="{{ undo_seconds }}"></label>
-    </fieldset>
-    <fieldset id="backup">
-      <legend>{{ _("Backup") }}</legend>
-      <label class="check"><input type="checkbox" name="backup_enabled" {% if backup.enabled %}checked{% endif %}> {{ _("Verschlüsseltes Backup aller Postfächer (7z, auch ohne diese App lesbar)") }}</label>
-      <label class="indent">{{ _("Täglich um") }} <input type="time" name="backup_run_at" value="{{ backup.run_at }}"></label>
-      <label class="indent">{{ _("Zielordner (im Container)") }} <input name="backup_target_dir" value="{{ backup.target_dir }}"></label>
-      <label class="indent">{{ _("Neues Backup-Passwort") }} <input type="password" name="backup_password" minlength="16" autocomplete="new-password" placeholder="{{ _("gespeichert – leer lassen") if backup_password_set else _("mindestens 16 Zeichen") }}"></label>
-      <p class="muted">{{ _("Das Passwort im Passwortmanager aufbewahren – ohne es lässt sich das Backup nicht öffnen. Der Zielordner muss ein eingebundener Ordner sein, sonst geht das Backup mit dem Container verloren. Fortschritt und Wiederherstellungstest: Seite Status.") }}</p>
-    </fieldset>
-    {% if compose_enabled %}
-    <fieldset>
-      <legend>{{ _("Senden") }}</legend>
-      <label>{{ _("Anhänge zusammen höchstens (MB)") }} <input type="number" name="max_attachment_mb" min="0.1" max="500" step="0.1" value="{{ limits.max_attachment_mb|round(1) }}"></label>
-      <label>{{ _("Anhänge pro Mail höchstens") }} <input type="number" name="max_attachments" min="0" max="500" value="{{ limits.max_attachments }}"></label>
-      <p class="muted">{{ _("Standard aus config.yaml:") }} {{ limit_defaults.max_attachment_mb|round(1) }} MB · {{ limit_defaults.max_attachments }}. {{ _("Der Provider hat eigene Grenzen (GMX und WEB.DE nehmen meist nicht mehr als rund 20–50 MB an); Anhänge werden beim Senden um etwa ein Drittel größer (Base64).") }}</p>
-    </fieldset>
-    {% endif %}
-    {% if upload_enabled %}
-    <fieldset>
-      <legend>{{ _("Hochgeladene Mails") }}</legend>
-      <label>{{ _("Automatisch löschen nach (Tagen)") }} <input type="number" name="upload_retention_days" min="0" max="36500" value="{{ upload_retention }}"></label>
-      <p class="muted">{{ _("0 = nicht automatisch löschen. Gilt nur für hochgeladene Mails, nicht für Mails aus Postfächern.") }} {{ _("Derzeit gespeichert:") }} {{ upload_count }}.</p>
-    </fieldset>
-    {% endif %}
-    <div class="form-actions">
-      <button type="submit">{{ _("Speichern") }}</button>
-      <button type="submit" name="reset" value="1" class="link">{{ _("Auf Werte aus config.yaml zurücksetzen") }}</button>
+      <a href="/settings/security"><span aria-hidden="true">🔒</span> {{ _("Sicherheit") }} <span class="muted">›</span></a>
+      <a href="/about"><span aria-hidden="true">ⓘ</span> {{ _("Über") }} <span class="muted">›</span></a>
+      <form method="post" action="/setup/restart" class="setup-restart"><button type="submit" class="link">↺ {{ _("Einrichtung erneut ausführen") }}</button></form>
+      <a class="nav-credit muted" href="/about#credits">{{ _("von") }} SmileyTom ♥</a>
+    </nav>
+
+    <div class="settings-body">
+      {# ---------------------------------------------------------------- mailboxes #}
+      <section class="settings-panel" data-panel="accounts" {% if tab != "accounts" %}hidden{% endif %}>
+        <h2 id="accounts">{{ _("Postfächer") }}</h2>
+        {% if not account_rows %}
+        <div class="empty-state">
+          <p><strong>{{ _("Noch kein Postfach verbunden.") }}</strong> {{ _("Die App läuft bisher nur zum Hochladen und Analysieren. Verbinde ein Postfach, damit neue Mails automatisch geprüft werden – nur lesend, Apple Mail und Handy bleiben unberührt.") }}</p>
+        </div>
+        {% endif %}
+        <div class="account-cards">
+          {% for row in account_rows %}{% set a = row.acc %}
+          <div class="account-card{% if not a.enabled %} off{% endif %}">
+            <div class="ac-title"><strong>{{ a.display_name }}</strong>{% if not a.enabled %} <span class="muted">· {{ _("inaktiv") }}</span>{% endif %}</div>
+            <div class="muted ac-user">{{ a.username }}</div>
+            <div class="ac-tags">
+              <span class="tag-pill">{{ _("lesen + aufräumen") if a.mode == "read_write" else _("nur lesen") }}</span>
+              {% if a.can_send and compose_enabled %}<span class="tag-pill">✉ {{ _("Senden") }}</span>{% endif %}
+              <span class="tag-pill">{% if row.source == "app" %}{{ _("App") }}{% else %}config.yaml{% endif %}</span>
+            </div>
+            {% if row.app_copy %}<p class="muted small">{{ _("Kopie in der App – gilt, sobald das Konto aus config.yaml entfernt ist") }}</p>{% endif %}
+            <div class="ac-actions">
+              {% if row.source == "app" %}<a class="btn" href="/settings/accounts/{{ a.id }}">{{ _("Bearbeiten") }}</a>
+              {% elif row.app_copy %}<a class="btn" href="/settings/accounts/{{ a.id }}">{{ _("Kopie bearbeiten") }}</a>
+              {% else %}<form method="post" action="/settings/accounts/{{ a.id }}/import" class="inline-form ask-confirm" data-confirm="{{ _("Konto samt Passwort in die App übernehmen? Danach kann es aus config.yaml und .env entfernt werden.") }}"><button type="submit" class="link">{{ _("In die App übernehmen") }}</button></form>{% endif %}
+              {% if a.can_send and compose_enabled %}{% for i in a.identities[:1] %}<form method="post" action="/compose/testmail" class="inline-form"><input type="hidden" name="identity" value="{{ a.id }}|{{ i.address }}"><button type="submit" class="link" title="{{ _("Testmail an diese Adresse senden und danach Authentifizierung prüfen") }}">{{ _("Testmail") }}</button></form>{% endfor %}{% endif %}
+            </div>
+          </div>
+          {% endfor %}
+          <a class="account-card add" href="/settings/accounts/new"><span class="plus">＋</span><strong>{{ _("Postfach hinzufügen") }}</strong><span class="muted">{{ _("jeder Anbieter mit IMAP") }}</span></a>
+        </div>
+      </section>
+
+      {# ---------------------------------------------------------------- display #}
+      <section class="settings-panel" data-panel="display" {% if tab != "display" %}hidden{% endif %}>
+        <h2>{{ _("Darstellung") }}</h2>
+        <div class="fieldset-grid">
+          <form method="post" action="/settings" class="autosave">
+            <input type="hidden" name="group" value="display">
+            <fieldset>
+              <legend>{{ _("Allgemein") }}</legend>
+              <label>{{ _("Sprache") }}
+                <select name="language" data-reload="1">
+                  {% for v, l in [("de", "Deutsch"), ("en", "English")] %}
+                  <option value="{{ v }}" {% if ui.language == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                </select></label>
+              <label>{{ _("Theme") }}
+                <select name="theme" data-reload="1">
+                  {% for v, l in [("system", _("wie System")), ("light", _("hell")), ("dark", _("dunkel"))] %}
+                  <option value="{{ v }}" {% if ui.theme == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                </select></label>
+              <label>{{ _("Layout") }}
+                <select name="layout">
+                  <option value="three_column" {% if ui.layout == "three_column" %}selected{% endif %}>{{ _("3 Spalten (wie Apple Mail)") }}</option>
+                  <option value="preview_below" {% if ui.layout == "preview_below" %}selected{% endif %}>{{ _("Liste oben, Vorschau unten") }}</option>
+                </select></label>
+              <label>{{ _("Dichte") }}
+                <select name="density">
+                  <option value="comfortable" {% if ui.density == "comfortable" %}selected{% endif %}>{{ _("normal") }}</option>
+                  <option value="compact" {% if ui.density == "compact" %}selected{% endif %}>{{ _("kompakt") }}</option>
+                </select></label>
+              <label>{{ _("Mails pro Seite") }} <input type="number" name="page_size" min="10" max="500" value="{{ ui.page_size }}"></label>
+              <label class="check"><input type="checkbox" name="threads" {% if ui.threads %}checked{% endif %}> {{ _("Mails nach Unterhaltung gruppieren") }}</label>
+              <label class="check"><input type="checkbox" name="list_badges" {% if ui.list_badges %}checked{% endif %}> {{ _("DKIM/SPF/DMARC-Badges in der Liste") }}</label>
+              <label class="check"><input type="checkbox" name="block_remote_content" {% if ui.block_remote_content %}checked{% endif %}> {{ _("Externe Inhalte (Tracking-Pixel) standardmäßig blockieren") }}</label>
+            </fieldset>
+            <fieldset>
+              <legend>{{ _("Sichtbare Tabs") }}</legend>
+              {% for t in all_tabs %}
+              <label class="check"><input type="checkbox" name="visible_tabs" value="{{ t }}" {% if t in ui.visible_tabs %}checked{% endif %} {% if t == "message" %}disabled checked{% endif %}> {{ _(tab_labels[t]) }}</label>
+              {% endfor %}
+              <input type="hidden" name="visible_tabs" value="message">
+            </fieldset>
+          </form>
+          <form method="post" action="/settings" class="autosave">
+            <input type="hidden" name="group" value="view">
+            <fieldset id="view">
+              <legend>{{ _("Ansicht") }}</legend>
+              <label class="check"><input type="radio" name="view" value="simple" {% if ui.view == "simple" %}checked{% endif %}> {{ _("Einfach – Ampel, echte Absenderadresse, Erklärungen in Alltagssprache") }}</label>
+              <label class="check"><input type="radio" name="view" value="expert" {% if ui.view != "simple" %}checked{% endif %}> {{ _("Experte – alle Prüfergebnisse, Header, DKIM/SPF/DMARC im Detail") }}</label>
+              <p class="muted">{{ _("In der einfachen Ansicht:") }}</p>
+              <label class="check indent"><input type="checkbox" name="simple_traffic_light" {% if ui.simple_traffic_light %}checked{% endif %}> {{ _("Ampel in Liste und Mail") }}</label>
+              <label class="check indent"><input type="checkbox" name="simple_explanations" {% if ui.simple_explanations %}checked{% endif %}> {{ _("Begründungen in Alltagssprache") }}</label>
+              <label class="check indent"><input type="checkbox" name="simple_link_confirm" {% if ui.simple_link_confirm %}checked{% endif %}> {{ _("Links erst nach Anzeige des echten Ziels öffnen") }}</label>
+              <label class="check indent"><input type="checkbox" name="simple_known_senders" {% if ui.simple_known_senders %}checked{% endif %}> {{ _("Bekannte Absender kennzeichnen, Nachahmer warnen") }}</label>
+              <label class="check indent"><input type="checkbox" name="simple_hide_tabs" {% if ui.simple_hide_tabs %}checked{% endif %}> {{ _("Technische Reiter nur auf Wunsch zeigen") }}</label>
+              <label class="check indent"><input type="checkbox" name="simple_strict" {% if ui.simple_strict %}checked{% endif %}> {{ _("Vorsichtig: Absender ohne Bestätigung (DMARC) gelb statt grün") }}</label>
+              <label class="check"><input type="checkbox" name="light_in_expert" {% if ui.light_in_expert %}checked{% endif %}> {{ _("Ampel auch in der Expertenansicht zeigen") }}</label>
+            </fieldset>
+          </form>
+        </div>
+        <form method="post" action="/settings" class="ask-confirm reset-form" data-confirm="{{ _("Darstellung, Funktionen und Backup-Einstellungen auf die Werte aus config.yaml zurücksetzen?") }}">
+          <button type="submit" name="reset" value="1" class="link">{{ _("Auf Werte aus config.yaml zurücksetzen") }}</button>
+        </form>
+      </section>
+
+      {# ---------------------------------------------------------------- features #}
+      <section class="settings-panel" data-panel="features" {% if tab != "features" %}hidden{% endif %}>
+        <h2>{{ _("Funktionen") }}</h2>
+        <form method="post" action="/settings" class="autosave fieldset-grid">
+          <input type="hidden" name="group" value="features">
+          <fieldset id="features">
+            <legend>{{ _("Ein- und ausschalten") }}</legend>
+            <label class="check"><input type="checkbox" name="upload_enabled" data-reload="1" {% if upload_enabled %}checked{% endif %}> {{ _("Mails hochladen und analysieren") }}</label>
+            <label class="check"><input type="checkbox" name="compose_enabled" data-reload="1" {% if compose_enabled %}checked{% endif %}> {{ _("Mails schreiben und senden (für Postfächer, bei denen Senden eingeschaltet ist)") }}</label>
+            <label class="indent">{{ _("Rückgängig-Frist beim Senden (Sekunden)") }} <input type="number" name="undo_seconds" min="0" max="600" value="{{ undo_seconds }}"></label>
+          </fieldset>
+          {% if compose_enabled %}
+          <fieldset>
+            <legend>{{ _("Senden") }}</legend>
+            <label>{{ _("Anhänge zusammen höchstens (MB)") }} <input type="number" name="max_attachment_mb" min="0.1" max="500" step="0.1" value="{{ limits.max_attachment_mb|round(1) }}"></label>
+            <label>{{ _("Anhänge pro Mail höchstens") }} <input type="number" name="max_attachments" min="0" max="500" value="{{ limits.max_attachments }}"></label>
+            <p class="muted">{{ _("Standard aus config.yaml:") }} {{ limit_defaults.max_attachment_mb|round(1) }} MB · {{ limit_defaults.max_attachments }}. {{ _("Der Provider hat eigene Grenzen (GMX und WEB.DE nehmen meist nicht mehr als rund 20–50 MB an); Anhänge werden beim Senden um etwa ein Drittel größer (Base64).") }}</p>
+          </fieldset>
+          {% endif %}
+          {% if upload_enabled %}
+          <fieldset>
+            <legend>{{ _("Hochgeladene Mails") }}</legend>
+            <label>{{ _("Automatisch löschen nach (Tagen)") }} <input type="number" name="upload_retention_days" min="0" max="36500" value="{{ upload_retention }}"></label>
+            <p class="muted">{{ _("0 = nicht automatisch löschen. Gilt nur für hochgeladene Mails, nicht für Mails aus Postfächern.") }} {{ _("Derzeit gespeichert:") }} {{ upload_count }}.</p>
+          </fieldset>
+          {% endif %}
+        </form>
+        {% if upload_enabled and upload_count %}
+        <form method="post" action="/uploads/delete" class="ask-confirm inline-form" data-confirm="{{ _("Alle hochgeladenen Mails endgültig löschen?") }}">
+          <button type="submit" class="danger">{{ _("Alle hochgeladenen Mails löschen") }}</button>
+        </form>
+        {% endif %}
+      </section>
+
+      {# ---------------------------------------------------------------- backup #}
+      <section class="settings-panel" data-panel="backup" {% if tab != "backup" %}hidden{% endif %}>
+        <h2>{{ _("Backup") }}</h2>
+        <form method="post" action="/settings" class="autosave fieldset-grid">
+          <input type="hidden" name="group" value="backup">
+          <fieldset id="backup">
+            <legend>{{ _("Verschlüsseltes Backup") }}</legend>
+            <label class="check"><input type="checkbox" name="backup_enabled" {% if backup.enabled %}checked{% endif %}> {{ _("Verschlüsseltes Backup aller Postfächer (7z, auch ohne diese App lesbar)") }}</label>
+            <label class="indent">{{ _("Täglich um") }} <input type="time" name="backup_run_at" value="{{ backup.run_at }}"></label>
+            <label class="indent">{{ _("Zielordner (im Container)") }} <input name="backup_target_dir" value="{{ backup.target_dir }}"></label>
+            <label class="indent">{{ _("Neues Backup-Passwort") }} <input type="password" name="backup_password" minlength="16" autocomplete="new-password" data-clear="1" placeholder="{{ _("gespeichert – leer lassen") if backup_password_set else _("mindestens 16 Zeichen") }}"></label>
+          </fieldset>
+          <fieldset>
+            <legend>{{ _("Hinweise") }}</legend>
+            <p class="muted">{{ _("Das Passwort im Passwortmanager aufbewahren – ohne es lässt sich das Backup nicht öffnen. Der Zielordner muss ein eingebundener Ordner sein, sonst geht das Backup mit dem Container verloren. Fortschritt und Wiederherstellungstest: Seite Status.") }}</p>
+            <p><a href="/status">{{ _("Zum Backup-Status") }} ›</a></p>
+          </fieldset>
+        </form>
+      </section>
     </div>
-  </form>
-  {% if upload_enabled and upload_count %}
-  <form method="post" action="/uploads/delete" class="ask-confirm inline-form" data-confirm="{{ _("Alle hochgeladenen Mails endgültig löschen?") }}">
-    <button type="submit" class="danger">{{ _("Alle hochgeladenen Mails löschen") }}</button>
-  </form>
-  {% endif %}
-
-  <h2 id="accounts">{{ _("Postfächer") }}</h2>
-  <p><a class="btn-link" href="/settings/accounts/new">＋ {{ _("Postfach hinzufügen") }}</a></p>
-  {% if account_rows %}
-  <table class="grid">
-    <tr><th>{{ _("Postfach") }}</th><th>{{ _("Zugriff") }}</th><th>{{ _("Senden") }}</th><th>{{ _("Verwaltet in") }}</th><th></th></tr>
-    {% for row in account_rows %}{% set a = row.acc %}
-    <tr><td>{{ a.display_name }} <span class="muted">({{ a.username }}){% if not a.enabled %} · {{ _("inaktiv") }}{% endif %}</span></td>
-      <td>{{ _("lesen + aufräumen") if a.mode == "read_write" else _("nur lesen") }}{% if a.mark_read_on_open %} · {{ _("gelesen beim Öffnen") }}{% endif %}</td>
-      <td>{% if a.can_send and compose_enabled %}{{ a.send.smtp.host }}
-        {% for i in a.identities %}<form method="post" action="/compose/testmail" class="inline-form"><input type="hidden" name="identity" value="{{ a.id }}|{{ i.address }}"><button type="submit" class="link" title="{{ _("Testmail an diese Adresse senden und danach Authentifizierung prüfen") }}">{{ _("Testmail an") }} {{ i.address }}</button></form>{% endfor %}
-        {% elif a.send.enabled %}{{ _("aus (Funktion Senden)") }}{% else %}{{ _("aus") }}{% endif %}</td>
-      <td>{% if row.source == "app" %}{{ _("App") }}{% else %}<code>config.yaml</code>{% if row.app_copy %}<br><span class="muted">{{ _("Kopie in der App – gilt, sobald das Konto aus config.yaml entfernt ist") }}</span>{% endif %}{% endif %}</td>
-      <td>{% if row.source == "app" %}<a href="/settings/accounts/{{ a.id }}">{{ _("Bearbeiten") }}</a>
-        {% elif row.app_copy %}<a href="/settings/accounts/{{ a.id }}">{{ _("Kopie bearbeiten") }}</a>
-        {% else %}<form method="post" action="/settings/accounts/{{ a.id }}/import" class="inline-form ask-confirm" data-confirm="{{ _("Konto samt Passwort in die App übernehmen? Danach kann es aus config.yaml und .env entfernt werden.") }}"><button type="submit" class="link">{{ _("In die App übernehmen") }}</button></form>{% endif %}</td></tr>
-    {% endfor %}
-  </table>
-  {% else %}
-  <p class="muted">{{ _("Noch kein Postfach eingerichtet – die App läuft nur zum Hochladen und Analysieren.") }}</p>
-  {% endif %}
-
-  <p class="muted">{{ _("Tastaturkürzel und Bedienung:") }} <a href="/help">{{ _("Hilfe") }}</a></p>
+  </div>
 </main>
 {% endblock %}

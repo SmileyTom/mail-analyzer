@@ -47,7 +47,7 @@ def test_switch_ui_to_english(web):  # noqa: F811
     r = web.post("/settings", headers=ORIGIN, data={
         "language": "en", "layout": "three_column", "theme": "system", "density": "comfortable",
         "page_size": "50", "visible_tabs": ["message", "indicators", "auth"]})
-    assert r.status_code == 200 and "Saved." in r.text
+    assert r.status_code == 200 and "Saved ✓" in r.text
     page = web.get("/mail?view=inbox").text
     assert '<html lang="en"' in page and "All inboxes" in page and "Alle Posteingänge" not in page
     pane = web.get("/messages/1/pane").text

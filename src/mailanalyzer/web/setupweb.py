@@ -36,8 +36,8 @@ router = APIRouter()
 KEY = "setup"
 TOKEN_COOKIE = "ma_setup"
 PROFILES = {
-    "upload": ("Nur analysieren", "Mails hochladen und prüfen – keine Postfächer. Für Kollegen, Support, Abuse-Desk."),
-    "read": ("Postfächer lesen", "Wie oben, dazu eigene Postfächer nur lesend verbinden – Apple Mail und Handy bleiben unberührt."),
+    "upload": ("Nur analysieren", "Einzelne Mails hochladen und prüfen – ganz ohne Postfach."),
+    "read": ("Postfächer lesen", "Wie oben, dazu eigene Postfächer nur lesend verbinden – andere Mail-Programme und das Handy bleiben unberührt."),
     "client": ("Mail-Client", "Postfächer lesen, aufräumen (Archiv, Spam, Papierkorb) und Mails schreiben."),
 }
 STEPS = {  # profile → steps

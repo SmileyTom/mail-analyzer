@@ -8,6 +8,8 @@
     <a href="#suche">Suche</a> · <a href="#analyse">Analyse</a> · <a href="#konten">Konten &amp; Status</a>
   </nav>
 
+  <div class="help-grid">
+  <section class="help-sec wide">
   <h2 id="tastatur">Tastaturkürzel</h2>
   <p class="muted">Gelten in der Mail-Ansicht, solange kein Eingabefeld aktiv ist. Sind Mails per Häkchen ausgewählt,
     wirken die Aktionen auf die Auswahl, sonst auf die geöffnete Mail.</p>
@@ -42,7 +44,8 @@
       <tr><td><kbd>⌘</kbd> + <kbd>↩</kbd></td><td>im Editor: senden</td></tr>
     </table>
   </div>
-
+  </section>
+  <section class="help-sec">
   <h2 id="maus">Maus &amp; Ansicht</h2>
   <table class="grid">
     <tr><td>Klick auf einen Kontonamen</td><td>Postfach in der Seitenleiste auf-/zuklappen (zugeklappt: Zahl der ungelesenen Mails im Posteingang)</td></tr>
@@ -61,7 +64,8 @@
     <tr><td>„+ Tag“ in der geöffneten Mail</td><td>lokale Schlagworte (nur in dieser App, nicht auf dem Server)</td></tr>
   </table>
   <p class="muted">Sprache (Deutsch/Englisch), Layout, Dichte, Farbschema und sichtbare Reiter stellst du unter <a href="/settings">Einstellungen</a> ein.</p>
-
+  </section>
+  <section class="help-sec">
   <h2 id="aktionen">Was Aktionen auf dem Server bewirken</h2>
   <ul>
     <li>Archivieren, Spam, Papierkorb und Verschieben verschieben die Mail auf dem IMAP-Server – Apple Mail und das Handy sehen die Änderung sofort.</li>
@@ -70,26 +74,29 @@
     <li>Zielordner (Archiv/Spam/Papierkorb) werden automatisch erkannt – über die Kennzeichnung des Servers oder übliche Namen wie „Archiv“/„Archive“; bei Gmail archiviert die App nach „Alle Nachrichten“. Fehlt der Ordner, fragt die App, ob sie ihn anlegen soll. Feste Namen gehen auch in <code>config.yaml</code> unter <code>special_folders</code>.</li>
     <li>Mails, die auf dem Server gelöscht wurden, bleiben im Archiv dieser App: „Auf Server gelöscht“.</li>
   </ul>
-
+  </section>
+  <section class="help-sec">
   <h2 id="senden">Schreiben &amp; Senden</h2>
   <ul>
-    <li>Senden wird in <code>config.yaml</code> eingeschaltet (<code>compose.enabled</code> und pro Konto <code>send.enabled</code>, Konto mit <code>mode: read_write</code>). Unterstützt sind zunächst WEB.DE und GMX.</li>
+    <li>Senden schaltest du unter <a href="/settings?tab=features">Einstellungen → Funktionen</a> ein und pro Postfach im Postfach-Formular (braucht „Lesen und aufräumen“). Bisher ist das nur für bereits getestete Anbieter möglich.</li>
     <li>Mails werden als Klartext geschrieben. Entwürfe speichert die App automatisch – nur lokal, nicht im Entwürfe-Ordner des Servers.</li>
     <li>Nach „Senden“ bleibt eine kurze Frist (Standard 10 Sekunden) für „Rückgängig“. Danach sendet der Worker; die Mail landet im Gesendet-Ordner des Servers und die Originalmail bekommt den Antwort- bzw. Weiterleitungspfeil (wie in Apple Mail).</li>
-    <li>„Als Anhang weiterleiten“ hängt das Original unverändert als .eml an – mit allen Headern und DKIM-Signaturen, z. B. für Abuse-Meldungen.</li>
+    <li>„Als Anhang weiterleiten“ hängt das Original unverändert als .eml an – mit allen Headern und DKIM-Signaturen, z. B. zum Melden von Spam und Phishing.</li>
     <li>Vor dem Senden warnt die App bei verwechselbaren Empfänger-Domains, abweichendem Reply-To, einer Original-Mail ohne DMARC-„pass“, einem erwähnten, aber fehlenden Anhang, leerem Betreff und vielen sichtbaren Empfängern.</li>
     <li>Limits (Mails pro Stunde/Tag, Empfänger, neue Empfänger, Anhänge) stehen in <code>config.yaml</code> unter <code>compose.limits</code>; die Anhang-Limits lassen sich auch unter <a href="/settings">Einstellungen</a> ändern.</li>
     <li>Der <a href="/outbox">Postausgang</a> zeigt wartende, gesendete und fehlgeschlagene Mails. „unklar“ heißt: Die Verbindung brach während der Übertragung ab – solche Mails werden nie automatisch erneut gesendet.</li>
     <li>„Testmail an …“ unter Einstellungen → Konten schickt eine Mail an die eigene Adresse; sobald sie da ist, zeigt der Postausgang den Link zur Analyse (DKIM/SPF/DMARC der eigenen Mail).</li>
   </ul>
-
+  </section>
+  <section class="help-sec">
   <h2 id="anmeldung">Anmeldung &amp; Sicherheit</h2>
   <ul>
     <li>Unter <a href="/settings/security">Einstellungen → Sicherheit</a> wählst du die Schutzstufe: kein Schutz, nur Passwort, Passwort + Einmalcode, Passwort + Passkey oder Einmalcode (empfohlen: am Mac Touch ID, sonst der Code), Passwort + Einmalcode + Passkey (Reihenfolge wählbar), Passwort + Passkey oder nur Passkey (optional mit Passwort + Einmalcode als Ausweichweg).</li>
     <li>Ebenda: nach wie vielen Stunden Inaktivität abgemeldet wird und wann eine erneute Anmeldung nötig ist – beim Senden, bei Postfach-Aktionen, bei Einstellungen und Sicherheitseinstellungen.</li>
     <li>Wiederherstellungscodes ersetzen einmalig den Einmalcode- oder Passkey-Schritt. Ausgesperrt? Auf dem Server <code>docker compose exec web mail-analyzer-admin auth-reset</code>.</li>
   </ul>
-
+  </section>
+  <section class="help-sec">
   <h2 id="suche">Suche</h2>
   <p>Freitext durchsucht Betreff, Absender, Empfänger und Text. Dazu Filter der Form <code>schlüssel:wert</code>;
     Werte mit Leerzeichen in Anführungszeichen, ein vorangestelltes <code>-</code> verneint.
@@ -108,7 +115,8 @@
     <tr><td><code>after:2025-01-01</code> · <code>before:2025-02-01</code></td><td>Zeitraum</td></tr>
     <tr><td><code>dmarc:fail -from:newsletter</code></td><td>Beispiel für Kombination mit Verneinung</td></tr>
   </table>
-
+  </section>
+  <section class="help-sec">
   <h2 id="analyse">Analyse lesen</h2>
   <table class="grid">
     <tr><td><span class="st s-pass">pass</span> <span class="st s-fail">fail</span> <span class="st s-softfail">softfail</span> <span class="st s-none">none</span></td>
@@ -121,14 +129,20 @@
   </table>
   <p class="muted">Links werden nie aufgerufen, Logos und externe Bilder nur auf Klick („Externe Inhalte laden“).
     <a href="/stats">Statistik</a> fasst die Ergebnisse pro Absender-Domain zusammen.</p>
-
+  </section>
+  <section class="help-sec">
   <h2 id="konten">Konten &amp; Status</h2>
   <ul>
     <li>🔒 neben einem Konto: nur lesend (<code>mode: read_only</code>), keine Aktionen möglich.</li>
     <li><span class="err">!</span> neben einem Konto: letzter Sync fehlgeschlagen – Details auf der <a href="/status">Statusseite</a>.</li>
     <li>Wird die Anmeldung abgelehnt, pausiert das Konto (schützt vor Sperre durch den Provider). Nach dem Korrigieren: „Erneut versuchen“ auf der Statusseite.</li>
-    <li>Änderungen an <code>config.yaml</code>: <code>docker compose restart worker web</code>.
+    <li>Postfächer richtest du unter <a href="/settings">Einstellungen → Postfächer</a> ein – Änderungen gelten sofort, ohne Neustart.</li>
+    <li>Nur bei Installationen mit <code>config.yaml</code>: Änderungen an der Datei mit <code>docker compose restart worker web</code> übernehmen.
       Änderungen an <code>.env</code>: <code>docker compose up -d --force-recreate worker web</code>.</li>
   </ul>
+  </section>
+  </div>
+<p class="muted">Version, Diagnose-Export und Update-Hinweis: <a href="/about">Über mail-analyzer</a> · Bericht einer Mail zum Weitergeben oder Melden: „Bericht“ oben in der Mail (im Browser als PDF drucken).</p>
+
 </main>
 {% endblock %}

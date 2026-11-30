@@ -36,6 +36,9 @@
     "Fehler – erneut versuchen": "Error – try again",
     "Datei(en) werden analysiert …": "file(s) being analysed …",
     "Upload fehlgeschlagen": "Upload failed",
+    "Gib unten die E-Mail-Adresse ein – der Anbieter wird meist automatisch erkannt.": "Enter the e-mail address below – the provider is usually detected automatically.",
+    "Speichere …": "Saving …", "Gespeichert": "Saved", "Nicht gespeichert:": "Not saved:",
+    "Verbindung fehlgeschlagen": "connection failed",
     "Server aus dem DNS der Domain ermittelt – bitte prüfen.": "Server found in the domain's DNS – please check.",
     "Mail(s) übernommen, einige Dateien nicht:": "message(s) imported, some files were not:",
     "Nichts übernommen:": "Nothing imported:",
@@ -793,6 +796,73 @@
     if (text && looksLikeMail(text)) { ev.preventDefault(); uploadText(text); }
   });
 
+  // ------------------------------------------- Settings: tabs and autosave
+  function settingsPage() {
+    if (!document.querySelector("form.autosave")) return;
+    const show = function (tab) {
+      document.querySelectorAll(".settings-panel").forEach(function (p) { p.hidden = p.dataset.panel !== tab; });
+      document.querySelectorAll("[data-settings-tab]").forEach(function (a) { a.classList.toggle("active", a.dataset.settingsTab === tab); });
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", tab);
+      url.searchParams.delete("saved"); url.searchParams.delete("error");
+      history.replaceState(null, "", url.pathname + url.search);
+    };
+    if ($(".settings-wide")) document.addEventListener("click", function (ev) {
+      const a = ev.target.closest("[data-settings-tab]");
+      if (!a) return;
+      ev.preventDefault();
+      show(a.dataset.settingsTab);
+    });
+    const state = $(".save-state");
+    const say = function (text, cls) {
+      if (!state) return;
+      state.textContent = text;
+      state.className = "save-state " + (cls || "muted");
+    };
+    const timers = new WeakMap();
+    async function save(form, field) {
+      say(T("Speichere …"));
+      try {
+        const res = await fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin",
+                                               headers: { "Accept": "application/json" } });
+        let data = {};
+        try { data = await res.json(); } catch (e) { /* not JSON */ }
+        if (res.status === 401 && data.reauth) { window.location.href = data.reauth; return; }
+        if (!res.ok || !data.ok) {
+          say(T("Nicht gespeichert:") + " " + (data.error || res.status), "bad");
+          if (field) field.classList.add("invalid");
+          return;
+        }
+        form.querySelectorAll(".invalid").forEach(function (el) { el.classList.remove("invalid"); });
+        if (field && field.dataset.clear) field.value = "";
+        if (field && field.dataset.reload) { window.location.reload(); return; }
+        say(T("Gespeichert") + " ✓", "ok");
+      } catch (e) {
+        say(T("Nicht gespeichert:") + " " + T("Verbindung fehlgeschlagen"), "bad");
+      }
+    }
+    document.querySelectorAll("form.autosave").forEach(function (form) {
+      form.addEventListener("submit", function (ev) { ev.preventDefault(); save(form); });
+      form.addEventListener("change", function (ev) {
+        clearTimeout(timers.get(form));
+        const el = ev.target;
+        if (el.checkValidity && !el.checkValidity()) {   // browser explains it in the UI language
+          el.classList.add("invalid");
+          say(T("Nicht gespeichert:") + " " + el.validationMessage, "bad");
+          return;
+        }
+        save(form, el);
+      });
+      form.addEventListener("input", function (ev) {
+        const el = ev.target;
+        if (!el.matches("input[type=number], input[type=text], input:not([type])")) return;
+        clearTimeout(timers.get(form));
+        timers.set(form, setTimeout(function () { if (el.checkValidity()) save(form, el); }, 900));
+      });
+    });
+  }
+  settingsPage();
+
   // ------------------------------------------------- Settings → mailbox form
   function accountForm() {
     const form = $(".acc-form");
@@ -801,9 +871,9 @@
       const sel = form.querySelector("input[name=preset]:checked");
       const key = sel ? sel.value : "";
       const hint = $(".provider-hint");
-      if (hint) hint.textContent = sel ? sel.dataset.hint || "" : "";
+      if (hint) hint.textContent = sel ? sel.dataset.hint || "" : T("Gib unten die E-Mail-Adresse ein – der Anbieter wird meist automatisch erkannt.");
       const server = $(".server-fields");
-      if (server) server.hidden = key !== "";
+      if (server) server.hidden = !sel || key !== "";
       const send = $(".send-fields");
       if (send) send.hidden = !(key === "gmx" || key === "webde");
     };

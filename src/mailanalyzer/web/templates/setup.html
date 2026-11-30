@@ -13,7 +13,18 @@
 
   {% if step == "welcome" %}
   <h1>{{ _("Willkommen bei mail-analyzer") }}</h1>
-  <p>{{ _("mail-analyzer zeigt, ob eine E-Mail echt ist: Absender, Signaturen (DKIM, SPF, DMARC), Weg durchs Internet und typische Phishing-Tricks. Alle Daten bleiben auf diesem Rechner.") }}</p>
+  <p class="tagline">{{ _("E-Mails verstehen statt raten.") }}</p>
+  <div class="pitch">
+    <div class="pitch-item"><span class="pitch-icon" aria-hidden="true">🔍</span>
+      <strong>{{ _("Durchschaut jede Mail") }}</strong>
+      <span class="muted">{{ _("Wer hat sie wirklich geschickt? Ist sie echt? Wohin führen die Links? Die App prüft das bei jeder Mail – automatisch.") }}</span></div>
+    <div class="pitch-item"><span class="pitch-icon" aria-hidden="true">🚦</span>
+      <strong>{{ _("Einfach und transparent") }}</strong>
+      <span class="muted">{{ _("Eine Ampel für den schnellen Blick, Erklärungen in klaren Worten – und jedes technische Detail, sobald du es wissen willst.") }}</span></div>
+    <div class="pitch-item"><span class="pitch-icon" aria-hidden="true">🎓</span>
+      <strong>{{ _("Sei der Experte") }}</strong>
+      <span class="muted">{{ _("Dieselben Prüfungen, mit denen Profis arbeiten – so aufbereitet, dass du sie verstehst und anderen erklären kannst.") }}</span></div>
+  </div>
   <p>{{ _("Die Einrichtung dauert ein paar Minuten. Alles lässt sich später in den Einstellungen ändern.") }}</p>
   <form method="post" action="/setup" class="setup-form">
     <input type="hidden" name="step" value="welcome">

@@ -1,6 +1,6 @@
 # Mail Analyzer – Plan: Einfache Installation, Setup-Assistent, Upload-Modus (Phase 6)
 
-Ergänzung zu [PLAN.md](PLAN.md) und [PLAN_SENDEN.md](PLAN_SENDEN.md). Ziel: Aus dem Werkzeug für die eigene Installation wird ein Produkt, das **MailSec-Kollegen** in Minuten starten und das auch **Laien** (z. B. Eltern) als sicheren Mail-Client nutzen können, der Phishing und gefälschte Anzeigenamen sofort sichtbar macht.
+Ergänzung zu [PLAN.md](PLAN.md) und [PLAN_SENDEN.md](PLAN_SENDEN.md). Ziel: Aus dem Werkzeug für die eigene Installation wird ein Produkt, das **Fachleute** in Minuten starten und das auch **Laien** als sicheren Mail-Client nutzen können, der Phishing und gefälschte Anzeigenamen sofort sichtbar macht.
 
 ---
 
@@ -40,9 +40,9 @@ Der Assistent fragt als Erstes: *„Wofür möchtest du mail-analyzer nutzen?“
 
 | Profil | Für wen | Was aktiv ist |
 |---|---|---|
-| **A – Nur analysieren** | MailSec-Kollegen, Support, Abuse-Desk | `.eml`/`.msg`/Quelltext hochladen und analysieren. Keine Konten, kein Backup, keine Hintergrund-Synchronisation. |
-| **B – Postfächer lesen** | Kollegen, die eigene Mails untersuchen; Eltern als „sichere Brille“ | wie A + IMAP-Konten **nur lesend** (Apple Mail/Handy bleiben unberührt) |
-| **C – Mail-Client** | Eltern, Alltagsnutzung | wie B + Postfach-Pflege (Archiv, Spam, Papierkorb) und optional **Senden** |
+| **A – Nur analysieren** | Fachleute, die einzelne Mails prüfen | `.eml`/`.msg`/Quelltext hochladen und analysieren. Keine Konten, kein Backup, keine Hintergrund-Synchronisation. |
+| **B – Postfächer lesen** | wer eigene Mails untersuchen will; Laien als „sichere Brille“ | wie A + IMAP-Konten **nur lesend** (Apple Mail/Handy bleiben unberührt) |
+| **C – Mail-Client** | Laien, Alltagsnutzung | wie B + Postfach-Pflege (Archiv, Spam, Papierkorb) und optional **Senden** |
 | **+ Backup** | jedes Profil mit Konten | verschlüsseltes 7z-Backup |
 
 Das Profil ist später in den Einstellungen änderbar („Funktionen“) und blendet nicht genutzte Teile der Oberfläche aus.
@@ -127,7 +127,7 @@ Umsetzung:
   - `.eml` (vorhanden), **`.msg`** (Outlook – nur, wenn es ohne großen Aufwand geht, siehe Frage 3), **`.mbox`**, **`.zip`** mit Mails darin.
   - **Direkt aus Apple Mail/Thunderbird ziehen** (erzeugt `.eml`) – testen und dokumentieren.
   - **Quelltext einfügen:** Textfeld und `⌘V` überall auf der Seite („Original anzeigen“ in Gmail/Outlook Web kopieren → einfügen).
-  - **„Als Anhang weitergeleitete“ Verdachtsmail:** enthält eine hochgeladene Mail `message/rfc822`-Anhänge, bietet die App an, diese direkt zu analysieren (typischer Fall beim Abuse-Desk).
+  - **„Als Anhang weitergeleitete“ Verdachtsmail:** enthält eine hochgeladene Mail `message/rfc822`-Anhänge, bietet die App an, diese direkt zu analysieren (typischer Fall bei Verdachtsmeldungen).
 - **Sofort Ergebnis:** nach dem Hochladen öffnet sich die Mail mit der Bewertung (Abschnitt 6) statt einer Liste.
 - **Oberfläche ausdünnen:** keine Kontenspalte, kein Sync-Status, kein Backup; Seitenleiste zeigt nur „Hochgeladen“, Suche, Tags, gespeicherte Suchen.
 - **Datenschutz:** automatische Löschung nach X Tagen, Knopf „Alle Uploads löschen“; Hinweis, dass nichts an Dritte geht (DNS-Abfragen ausgenommen, abschaltbar).
@@ -137,7 +137,7 @@ Umsetzung:
 
 ## 6. Darstellung für Laien („Einfache Ansicht“)
 
-Für Eltern zählt nicht DKIM-Detailwissen, sondern eine klare Aussage. Die Expertenansicht bleibt unverändert, die einfache Ansicht ist eine zusätzliche Schicht über denselben Analyse-Ergebnissen.
+Für Laien zählt nicht DKIM-Detailwissen, sondern eine klare Aussage. Die Expertenansicht bleibt unverändert, die einfache Ansicht ist eine zusätzliche Schicht über denselben Analyse-Ergebnissen.
 
 - **Ampel pro Mail** in Liste und Lesebereich: grün „unauffällig“, gelb „Vorsicht“, rot „wahrscheinlich Betrug“ – aus `content_risk`, DMARC, Absender-Prüfungen.
 - **Echte Absenderadresse immer sichtbar** neben dem Anzeigenamen; bei Abweichung deutlich markiert: „Gibt sich als **PayPal** aus – kommt aber von **paypa1-service.top**“.
@@ -174,7 +174,7 @@ Heute läuft der Betrieb auf Postgres. SQLite wird nur in Tests genutzt, die Vol
 | **2 – Immer Postgres, zwei Container** (Compose) | `compose.yaml` herunterladen, `docker compose up -d` | genau das, was heute produktiv läuft und mit großen Postfächern erprobt ist; eine Suchimplementierung; kein Umzug nötig | zwei Container, ca. 100 MB mehr RAM; Postgres-Hauptversions-Updates (z. B. 17 → 18) brauchen einen Dump/Restore, den die App anleiten muss |
 | **3 – Immer Postgres, im selben Container** | ein `docker run` | ein Befehl wie bei 1, Technik wie bei 2 | zwei Dienste in einem Container (Prozess-Aufseher nötig), Hauptversions-Updates muss das Image selbst erledigen – fehleranfällig |
 
-**Entschieden: Variante 2.** Ein Compose-Befehl ist für Kollegen und mit einer Schritt-für-Schritt-Anleitung auch für Laien nicht schwerer als `docker run`; Docker Desktop zeigt beide Container als eine App an. Dafür gibt es nur noch **eine** Datenbank im Betrieb, die heute schon funktioniert. SQLite bleibt nur für Tests und Entwicklung.
+**Entschieden: Variante 2.** Ein Compose-Befehl ist für Fachleute und mit einer Schritt-für-Schritt-Anleitung auch für Laien nicht schwerer als `docker run`; Docker Desktop zeigt beide Container als eine App an. Dafür gibt es nur noch **eine** Datenbank im Betrieb, die heute schon funktioniert. SQLite bleibt nur für Tests und Entwicklung.
 - Postgres-Hauptversion im Compose fest anpinnen (`postgres:17`), Updates nur bewusst mit Anleitung („Datenbank sichern → neue Version → zurückspielen“, als App-Befehl `mail-analyzer db-upgrade`).
 - Das DB-Passwort erzeugt der erste Start selbst (im Volume), der Nutzer sieht es nie.
 
@@ -193,9 +193,9 @@ Das Image läuft überall, wo Linux-Container laufen; nötig ist nur das passend
 | Linux (Ubuntu, Debian, Fedora …) | Docker Engine oder Podman (auch rootless) | Bind-Mount-Ordner müssen für den Container-Benutzer beschreibbar sein (UID im Image fest, z. B. 10001) |
 | NAS / Heimserver (Synology, QNAP, Unraid, Raspberry Pi 4/5 mit 64 Bit) | Container-Manager des Geräts | Zugriff aus dem LAN → Schutzstufe + Einrichtungs-Token; 32-Bit-Raspberry-Pi nicht unterstützt |
 
-- **Lizenz Docker Desktop:** kostenlos privat und für kleine Firmen; in größeren Firmen (ab 250 Beschäftigten oder 10 Mio. $ Umsatz) kostenpflichtig. Für Kollegen daher Podman Desktop oder Rancher Desktop als kostenlose Alternative dokumentieren und testen.
+- **Lizenz Docker Desktop:** kostenlos privat und für kleine Firmen; in größeren Firmen (ab 250 Beschäftigten oder 10 Mio. $ Umsatz) kostenpflichtig. Für Firmenrechner daher Podman Desktop oder Rancher Desktop als kostenlose Alternative dokumentieren und testen.
 - **Passkeys:** über `http://localhost` in allen aktuellen Browsern; Zugriff von anderen Geräten nur mit HTTPS.
-- **Mails per Drag & Drop:** Apple Mail und Thunderbird liefern `.eml`; das klassische Outlook unter Windows liefert `.msg` (nur in Chromium-Browsern als Datei, Firefox testen) – deshalb ist `.msg` für Windows-Kollegen wichtig.
+- **Mails per Drag & Drop:** Apple Mail und Thunderbird liefern `.eml`; das klassische Outlook unter Windows liefert `.msg` (nur in Chromium-Browsern als Datei, Firefox testen) – deshalb wäre `.msg` für Windows-Nutzer hilfreich.
 - In der CI: Image-Start auf Linux; Windows und macOS einmal pro Release von Hand (Checkliste).
 
 ### 7.4 Ersteinrichtung & Sicherheit
@@ -227,7 +227,7 @@ Das Image läuft überall, wo Linux-Container laufen; nötig ist nur das passend
 
 - **README neu gegliedert:** „In 2 Minuten starten“ (ein `docker run`), „Nur Mails analysieren“, „Postfächer verbinden“, „Backup“, dann „Fortgeschritten“ (Compose mit Postgres, Reverse Proxy Apache/nginx/Caddy, config.yaml, Passkeys über HTTPS).
 - **Anleitung für Laien** (deutsch, mit Screenshots): Docker Desktop installieren, Befehl kopieren, Assistent durchlaufen; „Wie erkenne ich Phishing?“ anhand der Ampel.
-- **Anleitung für Kollegen:** Upload-Formate, Bericht-Export, Analyse-Module, Grenzen der Bewertung.
+- **Anleitung für Fachleute:** Upload-Formate, Bericht-Export, Analyse-Module, Grenzen der Bewertung.
 - `SECURITY.md`: Bedrohungsmodell, Empfehlungen (nicht öffentlich ins Internet, nur über VPN/Tailscale).
 
 ---
@@ -240,10 +240,10 @@ Das Image läuft überall, wo Linux-Container laufen; nötig ist nur das passend
 | **6b – Upload-Modus** | Startseite als Ablagefläche, `.msg`/`.mbox`/`.zip`/Quelltext einfügen, angehängte Mails analysieren, Auto-Löschen, ausgedünnte Oberfläche | Profil A sofort nutzbar |
 | **6c – Einstellungen in der DB** | Konten/Funktionen/Backup in der DB, verschlüsselte Passwörter, Konten ohne Neustart, Import aus config.yaml | Grundlage für den Assistenten |
 | **6d – Setup-Assistent** | Schritte 0–6, Anbieter-Erkennung, Verbindungstest, Backup-Einrichtung, Einrichtungs-Token, Screenshots (eigene Oberfläche automatisch per Playwright) | Einrichtung ohne Dateien |
-| **6e – Einfache Ansicht** | Ampel, echte Absenderadresse, Erklärungen in Alltagssprache, entschärfte Links, Bausteine/Schwellen konfigurierbar, Auswahl im Setup mit Vorschau | für Eltern/Laien |
+| **6e – Einfache Ansicht** | Ampel, echte Absenderadresse, Erklärungen in Alltagssprache, entschärfte Links, Bausteine/Schwellen konfigurierbar, Auswahl im Setup mit Vorschau | für Laien |
 | **6f – Doku & Release 1.0** | README neu, Laien-Anleitung, SECURITY.md, Bericht-Export, Diagnose-Export, Versionierung | öffentliches Release |
 
-6a und 6b sind unabhängig und bringen schon für Kollegen den größten Teil des Nutzens (Upload-Analyse per `docker run`). 6c ist Voraussetzung für 6d.
+6a und 6b sind unabhängig und bringen schon für Fachleute den größten Teil des Nutzens (Upload-Analyse per `docker run`). 6c ist Voraussetzung für 6d.
 
 ---
 
@@ -273,4 +273,5 @@ Das Image läuft überall, wo Linux-Container laufen; nötig ist nur das passend
   - Abweichungen: Keine Abfrage von `autoconfig.<domain>` und der Mozilla-ISPDB (DNS deckt die Fälle ab, nichts geht an Dritte). Passkeys werden nicht im Assistenten, sondern danach unter Sicherheit eingerichtet (Hinweis im Assistenten). Die Frage „einfache oder Experten-Ansicht“ und die Screenshots kommen mit 6e – vorher gäbe es nichts Echtes zu zeigen.
 - **6e umgesetzt:** Einfache Ansicht – Ampel in Liste und Lesebereich (rot/gelb/grün/grau aus Auffälligkeiten, DMARC und Absender-Abgleich), echte Absenderadresse unter dem Anzeigenamen, Erkennung vorgetäuschter Firmen im Anzeigenamen („Gibt sich als PayPal aus – kommt aber von …“; Liste von rund 40 oft missbrauchten Marken, authentifizierte Regionalbank-Domains wie sparkasse-….de zählen als echt), Begründungen in Alltagssprache mit „Mehr erfahren“, Links öffnen erst über eine Prüfseite mit echtem Ziel und Warnungen (nur Links, die wirklich in der Mail stehen), gefährliche Anhänge nur nach Rückfrage, bekannte Absender markiert, neue Absender mit ähnlicher Domain gewarnt, technische Reiter auf Wunsch. Alles einzeln abschaltbar, Schwelle „vorsichtig“ (ohne DMARC gelb) einstellbar, Umschalter „Einfach“ über der Liste, Ampel optional auch in der Expertenansicht. Frage im Assistenten mit Vorschau beider Ansichten (Vorauswahl „Einfach“ beim Profil Mail-Client).
   - Abweichung: Statt Bild-Screenshots zeigt der Assistent eine Vorschau aus echten Oberflächen-Bausteinen (bleibt bei Änderungen automatisch aktuell, kein Playwright nötig). Screenshots fremder Webmailer (IMAP freischalten, App-Passwort) sind noch offen – dafür bräuchte es echte Testkonten bei den Anbietern.
+- **6f umgesetzt:** Bericht pro Mail (eigenständige HTML-Datei, als PDF druckbar, ohne Mail-Inhalt; Kopfzeilen, Authentifizierung, Weg, Auffälligkeiten, Links, Anhänge mit SHA-256), Seite „Über“ (Version, Datenbank, Speicher, Schlüssel), Diagnose-Export als Zip (ohne Passwörter und Inhalte, E-Mail-Adressen und Kontonamen ersetzt), Update-Hinweis über die GitHub-Releases (standardmäßig aus), `docs/ANLEITUNG.md` (Laien, deutsch), `docs/ANALYSIS.md` (Fachleute, englisch), `SECURITY.md`, `CHANGELOG.md`, Version 1.0.0. Das Release entsteht mit dem Git-Tag `v1.0.0` (CI baut dann `1.0.0`, `1.0` und `latest`).
 

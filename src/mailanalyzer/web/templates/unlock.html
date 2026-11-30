@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Sicherheitsbereich") }} {{ _("– mail-analyzer") }}{% endblock %}
+{% block scripts %}<script src="/static/auth.js" defer></script>{% endblock %}
+{% block content %}
+<main class="page login">
+  <h1>🔒 {{ _("Sicherheitsbereich") }}</h1>
+  <p class="muted">{{ _("Hier lassen sich Anmeldung, Passkeys und Einmalcodes ändern. Bitte bestätige deshalb jedes Mal mit einem Sicherheitsfaktor.") }}</p>
+  {% if error %}<div class="warn" role="alert">{{ _(error) }}</div>{% endif %}
+  {% for f in factors %}
+  <section class="login-step {% if not loop.first %}alt{% endif %}">
+    {% if not loop.first %}<p class="muted">{{ _("oder") }}</p>{% endif %}
+    {% if f == "passkey" %}
+    <div class="passkey-login" data-next="/settings/security" data-options="/settings/security/unlock/passkey/options" data-verify="/settings/security/unlock/passkey">
+      <button type="button" class="passkey-go">{{ _("Mit Passkey bestätigen") }}</button>
+      <p class="muted passkey-msg" hidden></p>
+    </div>
+    {% elif f == "totp" %}
+    <form method="post" action="/settings/security/unlock/totp">
+      <input class="autofill-user" type="text" name="username" autocomplete="username" value="{{ login_user }}" tabindex="-1" aria-hidden="true">
+      <label>{{ _("Einmalcode aus der Authenticator-App") }} <input type="text" id="totp" name="code" inputmode="numeric" pattern="[0-9 ]*" maxlength="8" autocomplete="one-time-code" required {% if loop.first %}autofocus{% endif %}></label>
+      <button type="submit">{{ _("Bestätigen") }}</button>
+    </form>
+    {% elif f == "password" %}
+    <form method="post" action="/settings/security/unlock/password">
+      <input class="autofill-user" type="text" name="username" autocomplete="username" value="{{ login_user }}" tabindex="-1" aria-hidden="true">
+      <label>{{ _("Passwort") }} <input type="password" id="password" name="password" autocomplete="current-password" required autofocus></label>
+      <button type="submit">{{ _("Bestätigen") }}</button>
+      <p class="muted">{{ _("Tipp: Mit einem Passkey oder Einmalcode ist dieser Bereich besser geschützt.") }}</p>
+    </form>
+    {% endif %}
+  </section>
+  {% endfor %}
+  {% if recovery_possible %}
+  <details class="recovery">
+    <summary>{{ _("Gerät nicht zur Hand? Wiederherstellungscode verwenden") }}</summary>
+    <form method="post" action="/settings/security/unlock/recovery">
+      <label>{{ _("Wiederherstellungscode") }} <input name="code" autocomplete="off" required></label>
+      <button type="submit">{{ _("Bestätigen") }}</button>
+    </form>
+  </details>
+  {% endif %}
+  <p><a href="/settings">‹ {{ _("Zurück zu den Einstellungen") }}</a></p>
+</main>
+{% endblock %}

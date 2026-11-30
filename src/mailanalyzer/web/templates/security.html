@@ -100,7 +100,8 @@
       <label>{{ _("beim Senden") }} <input type="number" name="reauth_send" min="0" value="{{ settings.reauth_send }}"></label>
       <label>{{ _("bei Postfach-Aktionen (Verschieben, Papierkorb …)") }} <input type="number" name="reauth_actions" min="0" value="{{ settings.reauth_actions }}"></label>
       <label>{{ _("bei den Einstellungen") }} <input type="number" name="reauth_settings" min="0" value="{{ settings.reauth_settings }}"></label>
-      <label>{{ _("bei den Sicherheitseinstellungen") }} <input type="number" name="reauth_security" min="0" value="{{ settings.reauth_security }}"></label>
+      <input type="hidden" name="reauth_security" value="{{ settings.reauth_security }}">
+      <p class="muted">{{ _("Diese Seite fragt bei jedem Aufruf einen Sicherheitsfaktor ab (Passkey oder Einmalcode, sonst das Passwort).") }}</p>
     </fieldset>
     <div class="form-actions"><button type="submit">{{ _("Speichern") }}</button></div>
   </form>

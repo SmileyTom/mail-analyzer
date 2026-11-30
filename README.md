@@ -1,8 +1,10 @@
 # mail-analyzer
 
-Self-hosted web mail client for **analysing** your own IMAP mailboxes – built
-for postmasters and mail-security people who want to look under the hood of
-their mail without disturbing their normal clients (Apple Mail, phone, …).
+**Understand your e-mail instead of guessing.** A self-hosted app that shows who
+really sent a message, whether it is genuine and where its links lead – with a
+simple traffic light for everyone and every technical detail for those who want
+to look under the hood. Works next to your normal mail apps without changing
+anything in your mailboxes.
 
 * **Strictly read-only sync** – folders are opened with `EXAMINE`, messages
   fetched with `BODY.PEEK[]`. No flag (not even `\Seen`) is ever changed.
@@ -41,9 +43,11 @@ their mail without disturbing their normal clients (Apple Mail, phone, …).
 * **Statistics** – per sender (org) domain: DMARC/DKIM/SPF pass rates, DMARC
   results per month, third-party DKIM signers without alignment, indicator hits;
   filter by period and account.
+* **Report** – per message a self-contained HTML report (prints as PDF) for tickets and
+  reporting, without the message body.
 * **Upload & analyse** – drag & drop `.eml`, `.mbox` or `.zip` files anywhere in
   the window or paste the message source (⌘V). Mails *forwarded as attachment*
-  (abuse reports) can be extracted and analysed byte for byte. Without any
+  can be extracted and analysed byte for byte. Without any
   mailbox configured the app is a pure analysis tool whose start page is one big
   drop area; uploads are deleted automatically after a configurable number of
   days. Kept apart from mailbox mail, never backed up. Outlook `.msg` is not
@@ -80,23 +84,23 @@ their mail without disturbing their normal clients (Apple Mail, phone, …).
   switches views, the traffic light can also be shown in the expert view.
 * **Writing and sending (opt-in)** – new mail, reply, reply all, forward
   (inline, with attachments, or *as attachment*: the original bytes unchanged as
-  `message/rfc822`, ideal for abuse reports). Plain text, local drafts with
+  `message/rfc822`, ideal for reporting spam and phishing). Plain text, local drafts with
   autosave, "undo send" period, outbox with retries; the app stores the copy in
   the server's Sent folder and sets `\Answered`/`$Forwarded` on the original.
   Pre-send warnings for look-alike recipient domains, a diverging Reply-To,
   originals that failed DMARC and forgotten attachments; configurable sending
   limits. A "test mail" button sends to yourself so you can check DKIM/SPF/DMARC
-  of your own outgoing mail. Supported so far: WEB.DE and GMX.
+  of your own outgoing mail. Sending is enabled for tested providers only so far.
 * **Login** – protection levels from "none" to password + one-time code (TOTP) +
   passkey (WebAuthn, Touch ID / Face ID / security keys) or passkey only, recovery
   codes, session list; configurable idle timeout and re-authentication before
   sending, mailbox actions or settings.
 
-> Status: phases 1–3 of the [plan](PLAN.md), the first part of phase 4
-> (indicators, BIMI, compare, statistics), phase 5 – login and sending
-> ([PLAN_SENDEN.md](PLAN_SENDEN.md)) – and the first stages of phase 6
-> ([PLAN_SETUP.md](PLAN_SETUP.md)): ready-made image, upload mode, mailboxes
-> managed in the app, a setup wizard and a simple view for non-experts.
+**Documentation:** [Guide for beginners (German)](docs/ANLEITUNG.md) ·
+[Analysis in detail](docs/ANALYSIS.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+
+> Version 1.0 – plans and design notes: [PLAN.md](PLAN.md), [PLAN_SENDEN.md](PLAN_SENDEN.md),
+> [PLAN_SETUP.md](PLAN_SETUP.md).
 
 ## Quick start – ready-made image
 
@@ -122,7 +126,8 @@ unfinished setup asks for the token printed in the container log
 (`docker compose logs app`), so nobody else on the network can take over a fresh
 install. `MA_SETUP=off` skips the wizard (installs managed by `config.yaml`).
 
-* Update: `docker compose pull && docker compose up -d`
+* Update: `docker compose pull && docker compose up -d` (Settings → About can show a notice
+  when a new version is out – off by default)
 * Other port: `MA_PORT=8081 docker compose up -d`
 * Remove including all data: `docker compose down -v`
 
@@ -151,12 +156,19 @@ ready-made image runs everything in one process (`mail-analyzer serve`).
 
 | Preset | Host | Notes |
 |---|---|---|
-| `ionos` | imap.ionos.de | mailbox password |
-| `webde` | imap.web.de | enable "POP3/IMAP Abruf" in WEB.DE settings first |
-| `gmx` | imap.gmx.net | enable "POP3/IMAP Abruf" in GMX settings first |
-| `mailcom` | imap.mail.com | full address as login; enable POP3/IMAP in the mail.com settings if access is refused |
-| `gmail` | imap.gmail.com | app password (requires 2FA) |
-| `icloud` | imap.mail.me.com | app-specific password from appleid.apple.com |
+Presets fill in server, port and the provider's mail servers (trust boundary);
+any other IMAP server works with `host`/`port`. Many providers require IMAP to be
+enabled in their webmail first; some require an app password instead of the
+normal one (usually when two-factor authentication is on).
+
+| Preset | IMAP host |
+|---|---|
+| `gmail` | imap.gmail.com |
+| `gmx` | imap.gmx.net |
+| `icloud` | imap.mail.me.com |
+| `ionos` | imap.ionos.de |
+| `mailcom` | imap.mail.com |
+| `webde` | imap.web.de |
 
 ### Behind a reverse proxy
 
@@ -203,21 +215,21 @@ Disabled by default. Enable it with `compose.enabled: true` and per account:
 
 ```yaml
 accounts:
-  - id: webde
-    preset: webde
-    username: me@web.de
-    password_env: IMAP_PASSWORD_WEBDE
+  - id: private
+    preset: <preset>          # SMTP host/port come from the preset
+    username: me@example.org
+    password_env: IMAP_PASSWORD_PRIVATE
     mode: read_write          # needed for the Sent copy and the replied flag
     send:
-      enabled: true           # SMTP smtp.web.de:587 STARTTLS from the preset
+      enabled: true
     identities:               # allowed sender addresses (default: username)
-      - address: me@web.de
+      - address: me@example.org
         name: "Max Mustermann"
 ```
 
-Only the presets `webde` and `gmx` are released for sending so far; other
-providers can be tried with `send.experimental: true` (and `send.smtp` for own
-servers). Messages are queued, sent by the worker after `compose.undo_seconds`
+Sending is released only for presets that have been tested with real mail so
+far (see `SMTP_PRESETS` in `config.py`); other providers can be tried with
+`send.experimental: true` (and `send.smtp` for own servers). Messages are queued, sent by the worker after `compose.undo_seconds`
 (default 10), then appended to the Sent folder. Temporary SMTP errors are
 retried (`compose.retry`); if the connection breaks *during* the transfer the
 message is marked "unclear" and never resent automatically. All limits and

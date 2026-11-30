@@ -9,6 +9,8 @@ lazily inside the handlers because ``app.py`` includes this router at its end.
 from __future__ import annotations
 
 import os
+import threading
+import time
 from datetime import timedelta
 from urllib.parse import urlencode, urlsplit
 
@@ -86,6 +88,8 @@ def check_session(request: Request) -> Response | None:
             auth.touch(row)
             request.state.auth_session = row.id
             request.state.auth_at = row.auth_at
+            if is_navigation(request) and not request.url.path.startswith("/settings/security"):
+                drop_unlock(row.id)
             return None
     target = request.url.path + (("?" + request.url.query) if request.url.query else "")
     login = "/login?" + urlencode({"next": target})
@@ -332,6 +336,143 @@ def logout(request: Request):
     return resp
 
 
+# ------------------------------------------------- security area: step-up
+# Entering the security page always asks for one security factor (passkey or
+# one-time code; the password only if neither is set up). The unlock holds while
+# the user stays on the security pages (max. SEC_GRANT_SECONDS) and is dropped as
+# soon as another page is opened. Kept in memory: a restart simply asks again.
+SEC_GRANT_SECONDS = 600
+UNLOCK_URL = "/settings/security/unlock"
+_sec_grants: dict[str, float] = {}
+_sec_challenges: dict[str, bytes] = {}
+_sec_lock = threading.Lock()
+
+
+def sec_factors(s) -> list[str]:
+    have = auth.configured_factors(s)
+    strong = [f for f in ("passkey", "totp") if f in have]
+    return strong or (["password"] if "password" in have else [])
+
+
+def _sid(request: Request) -> str | None:
+    return getattr(request.state, "auth_session", None)
+
+
+def has_unlock(request: Request) -> bool:
+    sid = _sid(request)
+    with _sec_lock:
+        until = _sec_grants.get(sid or "")
+    return bool(sid and until and until > time.monotonic())
+
+
+def _grant(request: Request) -> None:
+    sid = _sid(request)
+    if sid:
+        with _sec_lock:
+            _sec_grants[sid] = time.monotonic() + SEC_GRANT_SECONDS
+
+
+def drop_unlock(session_id: str | None) -> None:
+    if session_id:
+        with _sec_lock:
+            _sec_grants.pop(session_id, None)
+            _sec_challenges.pop(session_id, None)
+
+
+def require_unlock(request: Request) -> Response | None:
+    if getattr(request.state, "auth_mode", "none") != "session" or has_unlock(request):
+        return None
+    with _factory(request)() as s:
+        if not sec_factors(s):
+            return None
+    if is_navigation(request):
+        return RedirectResponse(UNLOCK_URL, status_code=303)
+    return JSONResponse({"error": "Bitte Sicherheitsfaktor bestätigen", "reauth": UNLOCK_URL}, status_code=401)
+
+
+@router.get(UNLOCK_URL, response_class=HTMLResponse)
+def unlock_page(request: Request, error: str = ""):
+    webapp = _webapp()
+    if getattr(request.state, "auth_mode", "none") != "session" or has_unlock(request):
+        return RedirectResponse("/settings/security", status_code=303)
+    with _factory(request)() as s:
+        factors = sec_factors(s)
+        return webapp.templates.TemplateResponse(request, "unlock.html", {
+            "ui": webapp.effective_ui(s, request.app.state.config), "factors": factors, "error": error,
+            "factor_labels": FACTOR_LABELS,
+            "recovery_possible": auth.recovery_left(s) > 0 and any(f in ("totp", "passkey") for f in factors),
+        })
+
+
+def _unlock_step(request: Request, factor: str, verify, json_reply: bool = False) -> Response:
+    webapp = _webapp()
+    ip = webapp.client_ip(request)
+    if getattr(request.state, "auth_mode", "none") != "session" or not _sid(request):
+        raise HTTPException(400, "keine Anmeldung aktiv")
+    if webapp._blocked(ip, time.monotonic()):
+        msg = "Zu viele fehlgeschlagene Anmeldungen – bitte später erneut versuchen."
+        return (JSONResponse({"error": msg}, status_code=429) if json_reply
+                else RedirectResponse(UNLOCK_URL + "?" + urlencode({"error": msg}), status_code=303))
+    with session_scope(_factory(request)) as s:
+        allowed = sec_factors(s)
+        ok = (factor in allowed or (factor == "recovery" and any(f in ("totp", "passkey") for f in allowed))) \
+            and verify(s)
+    if not ok:
+        webapp._record_failure(ip, time.monotonic())
+        webapp.auth_log.warning("security unlock failed (%s) from %s", factor, ip)
+        msg = {"password": "Passwort falsch.", "passkey": "Passkey wurde nicht akzeptiert."}.get(factor, "Code ungültig.")
+        return (JSONResponse({"error": msg}, status_code=400) if json_reply
+                else RedirectResponse(UNLOCK_URL + "?" + urlencode({"error": msg}), status_code=303))
+    _grant(request)
+    webapp.auth_log.info("security area unlocked (%s) from %s", factor, ip)
+    return (JSONResponse({"ok": True, "next": "/settings/security"}) if json_reply
+            else RedirectResponse("/settings/security", status_code=303))
+
+
+@router.post(UNLOCK_URL + "/password")
+async def unlock_password(request: Request):
+    pw = str((await request.form()).get("password") or "")
+    return await run_in_threadpool(_unlock_step, request, "password", lambda s: auth.check_password(s, pw))
+
+
+@router.post(UNLOCK_URL + "/totp")
+async def unlock_totp(request: Request):
+    code = str((await request.form()).get("code") or "")
+    return await run_in_threadpool(_unlock_step, request, "totp", lambda s: auth.check_totp(s, code))
+
+
+@router.post(UNLOCK_URL + "/recovery")
+async def unlock_recovery(request: Request):
+    code = str((await request.form()).get("code") or "")
+    return await run_in_threadpool(_unlock_step, request, "recovery", lambda s: auth.use_recovery_code(s, code))
+
+
+@router.post(UNLOCK_URL + "/passkey/options")
+def unlock_passkey_options(request: Request):
+    sid = _sid(request)
+    if getattr(request.state, "auth_mode", "none") != "session" or not sid:
+        raise HTTPException(400, "keine Anmeldung aktiv")
+    _, rp_id = origin_and_rp(request)
+    with session_scope(_factory(request)) as s:
+        options, challenge = auth.authentication_options(s, rp_id, True)
+    with _sec_lock:
+        _sec_challenges[sid] = challenge
+    return Response(options, media_type="application/json")
+
+
+@router.post(UNLOCK_URL + "/passkey")
+async def unlock_passkey(request: Request, payload: dict = Body(...)):
+    origin, rp_id = origin_and_rp(request)
+    credential = payload.get("credential") or {}
+    with _sec_lock:
+        challenge = _sec_challenges.pop(_sid(request) or "", None)
+
+    def verify(s):
+        return bool(challenge) and auth.verify_passkey(s, credential, challenge, rp_id, origin, True) is not None
+
+    return await run_in_threadpool(_unlock_step, request, "passkey", verify, True)
+
+
 # ------------------------------------------------------------ security page
 def _security_redirect(**params) -> RedirectResponse:
     return RedirectResponse("/settings/security?" + urlencode({k: v for k, v in params.items() if v}),
@@ -340,7 +481,7 @@ def _security_redirect(**params) -> RedirectResponse:
 
 @router.get("/settings/security", response_class=HTMLResponse)
 def security_page(request: Request, saved: str = "", error: str = "", totp: int = 0):
-    gate = require_fresh(request, "security", "/settings/security")
+    gate = require_unlock(request)
     if gate is not None:
         return gate
     webapp = _webapp()
@@ -374,7 +515,7 @@ def security_page(request: Request, saved: str = "", error: str = "", totp: int 
 
 
 def _guard(request: Request) -> Response | None:
-    return require_fresh(request, "security", "/settings/security")
+    return require_unlock(request)
 
 
 def _num(form, key, default):
@@ -412,6 +553,9 @@ async def security_level(request: Request):
             if before != "session" or row is None:
                 # switching protection on: keep the current user logged in
                 token = auth.login_directly(s, _webapp().client_ip(request), request.headers.get("user-agent", ""))
+    if token:   # the user just set up protection here – stay in the security area
+        with _sec_lock:
+            _sec_grants[auth._hash_token(token)] = time.monotonic() + SEC_GRANT_SECONDS
     _webapp().auth_log.info("protection level set to %s", new.level)
     resp = _security_redirect(saved="1")
     if token:

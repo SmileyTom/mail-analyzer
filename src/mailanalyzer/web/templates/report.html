@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="{{ ui.language }}">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light">
+<title>{{ _("Analysebericht") }} – {{ m.subject or _("(kein Betreff)") }}</title>
+<style>
+  html { background: #fff; color-scheme: light; }
+  body { background: #fff; font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; color: #1d1d1f; max-width: 900px; margin: 24px auto; padding: 0 20px; }
+  h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 22px 0 6px; border-bottom: 1px solid #ddd; padding-bottom: 3px; }
+  .muted { color: #6e6e73; } code, pre, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; }
+  pre { white-space: pre-wrap; word-break: break-all; background: #f5f5f7; padding: 8px; border-radius: 6px; }
+  table { border-collapse: collapse; width: 100%; } th, td { text-align: left; vertical-align: top; padding: 3px 8px 3px 0; border-bottom: 1px solid #eee; }
+  th { width: 170px; font-weight: 600; } td { word-break: break-word; }
+  .verdict { border: 2px solid #ccc; border-radius: 8px; padding: 8px 12px; margin: 12px 0; }
+  .v-red { border-color: #d93025; background: #fdecea; } .v-yellow { border-color: #f2a600; background: #fff6dc; }
+  .v-green { border-color: #1e8e3e; background: #e8f5ec; }
+  .st { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 600; background: #e8e8ed; }
+  .s-pass, .s-ok { background: #1e8e3e; color: #fff; } .s-fail, .s-high, .s-permerror { background: #d93025; color: #fff; }
+  .s-softfail, .s-warn, .s-temperror { background: #f2a600; color: #000; }
+  .lv-high { color: #d93025; font-weight: 600; } .lv-warn { color: #a86e00; font-weight: 600; }
+  @media print { body { margin: 0; } a { color: inherit; text-decoration: none; } h2 { break-after: avoid; } tr { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<h1>{{ _("Analysebericht") }}: {{ m.subject or _("(kein Betreff)") }}</h1>
+<p class="muted">{{ _("Erstellt") }} {{ now|dt }} {{ _("mit") }} mail-analyzer {{ version }} · {{ _("Der Inhalt der Mail ist nicht enthalten.") }}</p>
+
+<div class="verdict v-{{ v.level }}"><strong>{{ _(v.headline) }}</strong>
+  <ul>{% for r in v.reasons if r.level != "info" %}<li>{{ _(r.text, **r.params) }}</li>{% endfor %}</ul></div>
+
+<h2>{{ _("Absender und Kopfzeilen") }}</h2>
+<table>
+  <tr><th>From</th><td>{{ m.from_name or "" }} &lt;{{ m.from_addr or "" }}&gt;</td></tr>
+  {% for name, values in key_headers if name not in ("from", "dkim-signature", "authentication-results", "arc-authentication-results") %}
+  <tr><th>{{ name|title }}</th><td class="mono">{{ values|join(" | ") }}</td></tr>
+  {% endfor %}
+  <tr><th>{{ _("Größe") }}</th><td>{{ m.size|size }}</td></tr>
+  <tr><th>SHA-256 (.eml)</th><td class="mono">{{ m.sha256 }}</td></tr>
+</table>
+
+<h2>{{ _("Authentifizierung") }}</h2>
+<table>
+  {% for meth in ["dkim", "spf", "dmarc", "arc", "bimi"] if meth in R %}
+  <tr><th>{{ meth|upper }}</th><td><span class="st s-{{ R[meth].status }}">{{ R[meth].status }}</span> {{ R[meth].summary or "" }}</td></tr>
+  {% endfor %}
+  {% if R.auth_results %}<tr><th>{{ _("Provider") }}</th><td>{{ R.auth_results.summary or "" }}</td></tr>{% endif %}
+</table>
+{% if R.dkim and R.dkim.result and R.dkim.result.signatures %}
+<table>{% for sig in R.dkim.result.signatures %}
+  <tr><th>DKIM d={{ sig.d }}</th><td><span class="st s-{{ sig.result }}">{{ sig.result }}</span> s={{ sig.s }} a={{ sig.a }}{% if sig.reason %} – {{ sig.reason }}{% endif %}</td></tr>
+{% endfor %}</table>
+{% endif %}
+
+{% if R.received and R.received.result %}
+<h2>{{ _("Weg der Mail") }}</h2>
+<p>{{ R.received.summary }}</p>
+<table>
+  {% for h in R.received.result.hops %}
+  <tr><th>{{ loop.index }}. {{ h.date[:19]|replace("T", " ") if h.date else "–" }}</th>
+    <td class="mono">{{ h.from_helo or "–" }}{% if h.from_ip %} [{{ h.from_ip }}]{% endif %} → {{ h.by_host or "–" }}{% if h.tls %} · {{ h.tls }}{% endif %}</td></tr>
+  {% endfor %}
+</table>
+{% for a in R.received.result.anomalies %}<p class="lv-warn">⚠ {{ a.text if a.text is defined else a }}</p>{% endfor %}
+{% endif %}
+
+<h2>{{ _("Auffälligkeiten") }}</h2>
+{% if data.findings %}
+<table>{% for f in data.findings %}
+  <tr><th class="lv-{{ f.level }}">{{ f.level }}</th><td><strong>{{ f.title }}</strong>{% if f.detail %}<br><span class="mono">{{ f.detail }}</span>{% endif %}</td></tr>
+{% endfor %}</table>
+{% else %}<p class="muted">{{ _("keine") }}</p>{% endif %}
+
+{% if data.links %}
+<h2>{{ _("Links") }} ({{ data.link_count }})</h2>
+<table>{% for l in data.links[:100] %}
+  <tr><th class="mono">{{ l.host or "–" }}</th><td class="mono">{{ l.href }}{% if l.text and l.text != l.href %}<br><span class="muted">{{ _("angezeigt:") }} {{ l.text }}</span>{% endif %}{% if l.findings %}<br><span class="lv-high">{{ l.findings|join(", ") }}</span>{% endif %}</td></tr>
+{% endfor %}</table>
+{% endif %}
+
+{% if attachments %}
+<h2>{{ _("Anhänge") }}</h2>
+<table>{% for a in attachments %}
+  <tr><th>{{ a.name }}</th><td>{{ a.type }} · {{ a.size|size }}{% if a.sha256 %}<br><span class="mono">SHA-256 {{ a.sha256 }}</span>{% endif %}</td></tr>
+{% endfor %}</table>
+{% endif %}
+
+<h2>{{ _("Vollständige Kopfzeilen") }}</h2>
+<pre>{{ raw_header_text }}</pre>
+</body>
+</html>

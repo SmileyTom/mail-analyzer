@@ -22,12 +22,13 @@ log = logging.getLogger("mailanalyzer.accounts")
 router = APIRouter()
 
 PROVIDERS = [  # (preset, label, hint shown in the form)
-    ("gmx", "GMX", "Im GMX-Webmail unter Einstellungen → POP3/IMAP Abruf den Zugriff erlauben."),
-    ("webde", "WEB.DE", "Im WEB.DE-Webmail unter Einstellungen → POP3/IMAP Abruf den Zugriff erlauben."),
-    ("mailcom", "mail.com", "Die vollständige Adresse als Benutzername; IMAP ggf. in den Einstellungen freischalten."),
-    ("ionos", "IONOS", "Das Passwort des Postfachs."),
+    # alphabetical – no provider is preferred
     ("gmail", "Gmail", "App-Passwort nötig (Google-Konto → Sicherheit → Bestätigung in zwei Schritten → App-Passwörter)."),
+    ("gmx", "GMX", "IMAP-Zugriff vorher im Webmail unter Einstellungen → POP3/IMAP Abruf erlauben."),
     ("icloud", "iCloud", "App-spezifisches Passwort von account.apple.com nötig."),
+    ("ionos", "IONOS", "Das Passwort des Postfachs."),
+    ("mailcom", "mail.com", "Die vollständige Adresse als Benutzername; IMAP ggf. in den Einstellungen freischalten."),
+    ("webde", "WEB.DE", "IMAP-Zugriff vorher im Webmail unter Einstellungen → POP3/IMAP Abruf erlauben."),
     ("", "Anderer Anbieter", "Server, Port und Verschlüsselung beim Anbieter nachsehen."),
 ]
 SEND_PRESETS = [k for k, v in SMTP_PRESETS.items() if v["supported"]]
@@ -150,7 +151,8 @@ def _form(request: Request, account_id: str | None, data: dict, error: str, has_
         "presets": PROVIDER_PRESETS, "ident": ident, "compose_enabled": config.compose.enabled,
         "exclude": "\n".join((data.get("folders") or {}).get("exclude") or []),
         "shadowed": shadowed,
-        "selected": (data.get("preset") or "") if (account_id or data.get("username")) else "gmx",
+        # new mailbox: nothing preselected – the provider is detected from the address
+        "selected": (data.get("preset") or "") if (account_id or data.get("username")) else None,
         "setup": setup,
     }, status_code=status_code)
 

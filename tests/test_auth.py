@@ -337,3 +337,33 @@ def test_either_level_needs_one_second_factor(web):
     web.post("/settings/security/password", headers=ORIGIN, data={"password": PW, "password2": PW})
     r = web.post("/settings/security/level", headers=ORIGIN, data={"level": "password_passkey_or_totp"})
     assert "Zuerst einrichten" in r.text
+
+
+def test_security_area_always_asks_for_a_factor(web):
+    secret = _setup_password_totp(web)
+    web.post("/settings/security/level", headers=ORIGIN, data={"level": "password_totp"})
+    nav = {"sec-fetch-mode": "navigate"}
+    assert "Schutzstufe" in web.get("/settings/security", headers=nav).text   # unlocked right after setup
+    web.get("/mail", headers=nav)                                             # leaving the area …
+    r = web.get("/settings/security", headers=nav, follow_redirects=False)
+    assert r.headers["location"] == "/settings/security/unlock"                # … locks it again
+    page = web.get("/settings/security/unlock").text
+    assert "Einmalcode" in page and 'name="password"' not in page              # a real second factor
+    r = web.post("/settings/security/unlock/totp", headers=ORIGIN, data={"code": "000000"})
+    assert "Code ungültig" in r.text
+    # actions need the unlock as well
+    assert web.post("/settings/security/recovery", headers=ORIGIN).status_code == 401
+    code = auth.totp_code(secret, int(time.time() // 30))
+    r = web.post("/settings/security/unlock/totp", headers=ORIGIN, data={"code": code})
+    assert r.url.path == "/settings/security" and "Schutzstufe" in r.text
+    assert web.post("/settings/security/recovery", headers=ORIGIN).status_code == 200
+
+
+def test_security_unlock_with_password_when_no_second_factor(web):
+    assert web.post("/settings/security/password", headers=ORIGIN,
+                    data={"password": PW, "password2": PW}).status_code == 200
+    web.post("/settings/security/level", headers=ORIGIN, data={"level": "password"})
+    web.get("/stats", headers={"sec-fetch-mode": "navigate"})
+    assert 'name="password"' in web.get("/settings/security", headers={"sec-fetch-mode": "navigate"}).text
+    r = web.post("/settings/security/unlock/password", headers=ORIGIN, data={"password": PW})
+    assert r.url.path == "/settings/security"

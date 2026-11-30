@@ -32,7 +32,7 @@
       <legend>{{ _("Anmeldung") }}</legend>
       <label>{{ _("E-Mail-Adresse / Benutzername") }} <input name="username" value="{{ data.username or '' }}" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>
       <label>{{ _("Passwort") }} <input type="password" name="password" autocomplete="new-password" {% if not has_password %}required{% endif %} placeholder="{{ _("unverändert lassen") if has_password else '' }}"></label>
-      <label>{{ _("Anzeigename in der Seitenleiste") }} <input name="name" value="{{ data.name or '' }}" placeholder="{{ _("z. B. GMX privat") }}"></label>
+      <label>{{ _("Anzeigename in der Seitenleiste") }} <input name="name" value="{{ data.name or '' }}" placeholder="{{ _("z. B. Privat") }}"></label>
       <p class="muted">{{ _("Das Passwort wird verschlüsselt in der Datenbank gespeichert.") }}</p>
     </fieldset>
 
@@ -49,7 +49,7 @@
     <fieldset class="send-fields">
       <legend>{{ _("Senden") }}</legend>
       <label class="check"><input type="checkbox" name="send" {% if data.send and data.send.enabled %}checked{% endif %}> {{ _("Mails aus diesem Postfach senden") }}</label>
-      <p class="muted">{{ _("Bisher nur für GMX und WEB.DE. Braucht „Lesen und aufräumen“, weil die App die gesendete Mail in „Gesendet“ ablegt.") }}{% if not compose_enabled %} {{ _("Senden ist in den Einstellungen unter „Funktionen“ noch ausgeschaltet.") }}{% endif %}</p>
+      <p class="muted">{{ _("Bisher nur für bereits getestete Anbieter möglich. Braucht „Lesen und aufräumen“, weil die App die gesendete Mail in „Gesendet“ ablegt.") }}{% if not compose_enabled %} {{ _("Senden ist in den Einstellungen unter „Funktionen“ noch ausgeschaltet.") }}{% endif %}</p>
       <label>{{ _("Absendername") }} <input name="sender_name" value="{{ ident.name or '' }}"></label>
       <label>{{ _("Signatur") }} <textarea name="signature" rows="3">{{ ident.signature or '' }}</textarea></label>
     </fieldset>

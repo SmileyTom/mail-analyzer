@@ -2,7 +2,7 @@
 
 Messages are plain text only (UTF-8, quoted-printable). Forwarding "as
 attachment" embeds the original bytes unchanged as message/rfc822, so all
-headers and DKIM signatures survive (abuse reports).
+headers and DKIM signatures survive (reporting spam/phishing).
 """
 
 from __future__ import annotations

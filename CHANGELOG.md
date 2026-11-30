@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes. Versions follow [semantic versioning](https://semver.org); container
+images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
+
+## 1.0.0 – 2026-11-30
+
+First public release.
+
+### Install and setup
+- Ready-made image for amd64 and arm64 (Apple Silicon, Raspberry Pi 4/5) on GHCR; quick start
+  with one `compose.yaml` (app + PostgreSQL, database password generated on first start).
+- `mail-analyzer serve`: web UI and background services in one process
+  (`--role web|worker|backup` for split setups).
+- Setup wizard: use (analysis only / read mailboxes / mail client), login (password,
+  one-time code, recovery codes), mailboxes with provider detection and connection test,
+  encrypted backup, display. Setup token for access not via localhost.
+- Mailboxes, features and backup managed in the app; passwords encrypted (AES-256-GCM);
+  changes apply without restart. `config.yaml` remains supported ("managed by file").
+
+### Analysis
+- Upload `.eml`, `.mbox`, `.zip`, pasted source; mails forwarded as attachment are extracted
+  byte for byte. Start page as a drop area when no mailbox is connected.
+- Independent DKIM, ARC, SPF (trust boundary), DMARC, BIMI checks; route view with
+  anomalies; phishing/malware indicators; compare two messages; statistics per sender domain.
+- Analysis report per message (HTML, printable as PDF; without the message body).
+
+### For non-experts
+- Simple view: traffic light, real sender address, detection of display names pretending to
+  be well-known companies, plain-language reasons, link check page before opening, warnings
+  for dangerous attachments, known senders and look-alikes. Every part configurable.
+
+### Mail client
+- Read-only IMAP sync with history (moves, deletions), immutable archive, full-text search
+  with filters, tags, saved searches, conversations.
+- Mailbox actions (archive, junk, trash, move, flags) with undo.
+- Writing and sending (providers tested so far): drafts, undo send, outbox, pre-send warnings, limits.
+- Login with password, TOTP and passkeys; re-authentication for sensitive actions.
+
+### Operations
+- Encrypted 7z backup (AES-256, readable without the app) with restore test.
+- About page with diagnostics export (no passwords, addresses removed) and an optional,
+  off-by-default update check.
+- German and English UI.

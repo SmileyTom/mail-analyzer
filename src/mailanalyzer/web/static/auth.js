@@ -83,9 +83,9 @@
       if (!window.PublicKeyCredential) { say(login, T("Passkeys werden von diesem Browser nicht unterstützt.")); return; }
       say(login, T("Warte auf Passkey …"));
       try {
-        const opts = await post("/login/passkey/options");
+        const opts = await post(login.dataset.options || "/login/passkey/options");
         const cred = await navigator.credentials.get({ publicKey: requestOptions(opts) });
-        const r = await post("/login/passkey", {
+        const r = await post(login.dataset.verify || "/login/passkey", {
           credential: credentialJSON(cred), next: login.dataset.next, reauth: login.dataset.reauth,
         });
         window.location.href = r.next;
