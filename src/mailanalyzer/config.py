@@ -143,6 +143,7 @@ class UIConfig(BaseModel):
     block_remote_content: bool = True
     list_badges: bool = True          # DKIM/SPF/DMARC pills in the message list
     visible_tabs: list[str] = Field(default_factory=lambda: list(ALL_TABS))
+    language: Literal["de", "en"] = "de"
 
     @field_validator("visible_tabs")
     @classmethod

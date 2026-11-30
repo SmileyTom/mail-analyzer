@@ -1,73 +1,73 @@
 {% extends "base.html" %}
-{% block title %}Vergleich – mail-analyzer{% endblock %}
+{% block title %}{{ _("Vergleich – mail-analyzer") }}{% endblock %}
 {% block content %}
 <main class="page compare-page">
-  <h1>Vergleich</h1>
+  <h1>{{ _("Vergleich") }}</h1>
   <table class="grid cmp-head">
     <tr><th></th><th>A</th><th>B</th></tr>
     {% for label, fa, fb in [
-        ("Betreff", A.msg.subject, B.msg.subject),
-        ("Von", (A.msg.from_name ~ " <" ~ A.msg.from_addr ~ ">") if A.msg.from_addr else "", (B.msg.from_name ~ " <" ~ B.msg.from_addr ~ ">") if B.msg.from_addr else ""),
-        ("Datum", A.msg.date|dt, B.msg.date|dt),
-        ("Größe", A.msg.size|size, B.msg.size|size)] %}
+        (_("Betreff"), A.msg.subject, B.msg.subject),
+        (_("Von"), (A.msg.from_name ~ " <" ~ A.msg.from_addr ~ ">") if A.msg.from_addr else "", (B.msg.from_name ~ " <" ~ B.msg.from_addr ~ ">") if B.msg.from_addr else ""),
+        (_("Datum"), A.msg.date|dt, B.msg.date|dt),
+        (_("Größe"), A.msg.size|size, B.msg.size|size)] %}
     <tr><th>{{ label }}</th><td>{{ fa or "–" }}</td><td class="{% if fa != fb %}cmp-diff{% endif %}">{{ fb or "–" }}</td></tr>
     {% endfor %}
-    <tr><th></th><td><a href="/mail?view=all&msg={{ A.msg.id }}">öffnen</a></td><td><a href="/mail?view=all&msg={{ B.msg.id }}">öffnen</a></td></tr>
+    <tr><th></th><td><a href="/mail?view=all&msg={{ A.msg.id }}">{{ _("öffnen") }}</a></td><td><a href="/mail?view=all&msg={{ B.msg.id }}">{{ _("öffnen") }}</a></td></tr>
   </table>
 
-  <h2>Authentifizierung</h2>
+  <h2>{{ _("Authentifizierung") }}</h2>
   <table class="grid">
-    <tr><th>Methode</th><th>A eigene / Provider</th><th>B eigene / Provider</th></tr>
+    <tr><th>{{ _("Methode") }}</th><th>{{ _("A eigene / Provider") }}</th><th>{{ _("B eigene / Provider") }}</th></tr>
     {% for m in ["dkim", "spf", "dmarc", "arc", "bimi", "indicators"] %}
     {% set oa, ob = A.own[m], B.own[m] %}
     {% set pa, pb = A.prov.get(m), B.prov.get(m) %}
     {% if oa or ob or pa or pb %}
-    <tr class="{% if oa != ob or pa != pb %}cmp-row-diff{% endif %}"><th>{{ "Auffälligkeiten" if m == "indicators" else m|upper }}</th>
+    <tr class="{% if oa != ob or pa != pb %}cmp-row-diff{% endif %}"><th>{{ _("Auffälligkeiten") if m == "indicators" else m|upper }}</th>
       <td>{% if oa %}<span class="st s-{{ oa }}">{{ oa }}</span>{% else %}–{% endif %} / {% if pa %}<span class="st s-{{ pa }}">{{ pa }}</span>{% else %}–{% endif %}</td>
       <td>{% if ob %}<span class="st s-{{ ob }}">{{ ob }}</span>{% else %}–{% endif %} / {% if pb %}<span class="st s-{{ pb }}">{{ pb }}</span>{% else %}–{% endif %}</td></tr>
     {% endif %}
     {% endfor %}
   </table>
 
-  <h2>DKIM-Signaturen</h2>
+  <h2>{{ _("DKIM-Signaturen") }}</h2>
   <div class="cmp-cols">
     {% for side in [A, B] %}
     <div>{% for sig in side.dkim %}<div class="card mono"><span class="st s-{{ sig.result }}">{{ sig.result }}</span> d={{ sig.d }} s={{ sig.s }} a={{ sig.a }} c={{ sig.c }}
-      <div class="muted">h={{ sig.h|join(":") }}</div></div>{% else %}<p class="muted">keine</p>{% endfor %}</div>
+      <div class="muted">h={{ sig.h|join(":") }}</div></div>{% else %}<p class="muted">{{ _("keine") }}</p>{% endfor %}</div>
     {% endfor %}
   </div>
 
-  <h2>Header <span class="muted">{{ stats.same }} gleich · {{ stats.diff }} abweichend · {{ stats.only }} nur in einer Mail</span></h2>
-  <label class="check"><input type="checkbox" class="only-diff" checked> nur Unterschiede</label>
+  <h2>{{ _("Header") }} <span class="muted">{{ stats.same }} {{ _("gleich ·") }} {{ stats.diff }} {{ _("abweichend ·") }} {{ stats.only }} {{ _("nur in einer Mail") }}</span></h2>
+  <label class="check"><input type="checkbox" class="only-diff" checked> {{ _("nur Unterschiede") }}</label>
   <table class="grid cmp-headers only-diff-on">
-    <tr><th>Header</th><th>A</th><th>B</th></tr>
+    <tr><th>{{ _("Header") }}</th><th>A</th><th>B</th></tr>
     {% for r in rows %}
     <tr class="st-{{ r.state }}"><th class="mono">{{ r.name }}{% if r.n %} <span class="muted">#{{ r.n + 1 }}</span>{% endif %}</th>
       <td class="mono">{{ r.a if r.a is not none else "—" }}</td><td class="mono">{{ r.b if r.b is not none else "—" }}</td></tr>
     {% endfor %}
   </table>
 
-  <h2>Header-Reihenfolge <span class="muted">{{ "identisch" if same_order else "unterschiedlich" }} – typischer Fingerabdruck des Versandsystems</span></h2>
+  <h2>{{ _("Header-Reihenfolge") }} <span class="muted">{{ _("identisch") if same_order else _("unterschiedlich") }} {{ _("– typischer Fingerabdruck des Versandsystems") }}</span></h2>
   <div class="cmp-cols mono small">
     {% for side, other in [(A, B), (B, A)] %}
     <ol>{% for n in side.names %}<li class="{% if n.lower() not in other.names|map('lower')|list %}cmp-diff{% endif %}">{{ n }}</li>{% endfor %}</ol>
     {% endfor %}
   </div>
 
-  <h2>Route</h2>
+  <h2>{{ _("Route") }}</h2>
   <div class="cmp-cols">
     {% for side in [A, B] %}
     <table class="grid route">
-      <tr><th>#</th><th>Von</th><th>An</th><th>TLS</th></tr>
+      <tr><th>#</th><th>{{ _("Von") }}</th><th>{{ _("An") }}</th><th>{{ _("TLS") }}</th></tr>
       {% for h in side.hops %}<tr><td class="n">{{ loop.index }}</td>
         <td class="mono">{{ h.from_helo or "–" }}{% if h.from_ip %}<div class="muted">{{ h.from_ip }}</div>{% endif %}</td>
         <td class="mono">{{ h.by_host or "–" }}</td><td class="mono">{{ h.tls or "–" }}</td></tr>
-      {% else %}<tr><td colspan="4" class="muted">keine Received-Header</td></tr>{% endfor %}
+      {% else %}<tr><td colspan="4" class="muted">{{ _("keine Received-Header") }}</td></tr>{% endfor %}
     </table>
     {% endfor %}
   </div>
 
-  <h2>MIME-Teile</h2>
+  <h2>{{ _("MIME-Teile") }}</h2>
   <div class="cmp-cols mono small">
     {% for side in [A, B] %}
     <ul>{% for ct, fn in side.parts %}<li>{{ ct }}{% if fn %} · „{{ fn }}“{% endif %}</li>{% endfor %}</ul>

@@ -5,37 +5,37 @@
      data-writable="{{ 1 if p.writable else 0 }}" data-seen="{{ 1 if p.seen else 0 }}"
      data-flagged="{{ 1 if p.flagged else 0 }}" {% if p.mark_read %}data-mark-read="1"{% endif %}>
   <div class="msg-head">
-    <h1>{{ m.subject or "(kein Betreff)" }}</h1>
+    <h1>{{ m.subject or _("(kein Betreff)") }}</h1>
     <div class="meta">
       <div><strong>{{ m.from_name or "" }}</strong> {% if m.from_addr %}&lt;{{ m.from_addr }}&gt;{% endif %}</div>
-      {% if m.to_addrs %}<div class="muted">An: {{ m.to_addrs }}</div>{% endif %}
-      <div class="muted">{{ m.date|dt }} · {{ m.size|size }} · {{ p.received_count }} Received · {{ p.dkim_count }} DKIM-Signatur(en)</div>
+      {% if m.to_addrs %}<div class="muted">{{ _("An:") }} {{ m.to_addrs }}</div>{% endif %}
+      <div class="muted">{{ m.date|dt }} · {{ m.size|size }} · {{ p.received_count }} {{ _("Received ·") }} {{ p.dkim_count }} {{ _("DKIM-Signatur(en)") }}</div>
       {% if m.auth_dkim or m.auth_spf or m.auth_dmarc or m.content_risk in ("warn", "high") %}<div class="badges">{% for k, v in [("DKIM", m.auth_dkim), ("SPF", m.auth_spf), ("DMARC", m.auth_dmarc)] if v %}<span class="st s-{{ v }}">{{ k }} {{ v }}</span>{% endfor %}
-        {% if m.content_risk in ("warn", "high") %}<a class="st s-{{ m.content_risk }}" href="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-pane="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-id="{{ m.id }}" data-tab="indicators">{{ "⚠ auffällig" if m.content_risk == "high" else "Hinweise" }}</a>{% endif %}</div>{% endif %}
-      {% if m.source == "upload" %}<div class="muted">Hochgeladen{% if m.upload_name %}: {{ m.upload_name }}{% endif %}</div>{% endif %}
-      {% if m.deleted_on_server_at %}<div class="warn">Auf dem Server gelöscht am {{ m.deleted_on_server_at|dt }} – nur noch im Archiv.</div>{% endif %}
+        {% if m.content_risk in ("warn", "high") %}<a class="st s-{{ m.content_risk }}" href="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-pane="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-id="{{ m.id }}" data-tab="indicators">{{ _("⚠ auffällig") if m.content_risk == "high" else _("Hinweise") }}</a>{% endif %}</div>{% endif %}
+      {% if m.source == "upload" %}<div class="muted">{{ _("Hochgeladen") }}{% if m.upload_name %}: {{ m.upload_name }}{% endif %}</div>{% endif %}
+      {% if m.deleted_on_server_at %}<div class="warn">{{ _("Auf dem Server gelöscht am") }} {{ m.deleted_on_server_at|dt }} {{ _("– nur noch im Archiv.") }}</div>{% endif %}
     </div>
     <div class="actions">
-      <a href="/messages/{{ m.id }}/raw?download=1">.eml laden</a>
+      <a href="/messages/{{ m.id }}/raw?download=1">{{ _(".eml laden") }}</a>
     </div>
     {% if p.loc %}
     <div class="toolbar" role="toolbar">
       <span class="muted where">{{ p.loc.folder.account_id }} / {{ p.loc.folder.name }}</span>
       {% if p.writable %}
-      <button type="button" data-act="archive" title="Archivieren (e)">Archivieren</button>
-      <button type="button" data-act="junk" title="Als Spam markieren (!)">Spam</button>
-      <button type="button" data-act="trash" title="In den Papierkorb (Entf)">Papierkorb</button>
-      <button type="button" data-act="move" title="Verschieben (v)">Verschieben …</button>
-      <button type="button" data-act="{{ 'unseen' if p.seen else 'seen' }}" title="Gelesen/ungelesen (u)">{{ "Ungelesen" if p.seen else "Gelesen" }}</button>
-      <button type="button" data-act="{{ 'unflag' if p.flagged else 'flag' }}" title="Markieren (s)">{{ "★ Markiert" if p.flagged else "☆ Markieren" }}</button>
+      <button type="button" data-act="archive" title="{{ _("Archivieren (e)") }}">{{ _("Archivieren") }}</button>
+      <button type="button" data-act="junk" title="{{ _("Als Spam markieren (!)") }}">{{ _("Spam") }}</button>
+      <button type="button" data-act="trash" title="{{ _("In den Papierkorb (Entf)") }}">{{ _("Papierkorb") }}</button>
+      <button type="button" data-act="move" title="{{ _("Verschieben (v)") }}">{{ _("Verschieben …") }}</button>
+      <button type="button" data-act="{{ 'unseen' if p.seen else 'seen' }}" title="{{ _("Gelesen/ungelesen (u)") }}">{{ _("Ungelesen") if p.seen else _("Gelesen") }}</button>
+      <button type="button" data-act="{{ 'unflag' if p.flagged else 'flag' }}" title="{{ _("Markieren (s)") }}">{{ _("★ Markiert") if p.flagged else _("☆ Markieren") }}</button>
       {% else %}
-      <span class="muted" title="In config.yaml: mode: read_write">Konto nur lesend</span>
+      <span class="muted" title="{{ _("In config.yaml: mode: read_write") }}">{{ _("Konto nur lesend") }}</span>
       {% endif %}
     </div>
     {% endif %}
     <div class="tagbar">
-      {% for t in p.tags %}<span class="tag" data-tag-color="{{ t.color }}">{{ t.name }}<button type="button" class="tag-remove" data-tag-id="{{ t.id }}" title="Tag entfernen">×</button></span>{% endfor %}
-      <form class="tag-add"><input name="tag" list="all-tags" placeholder="+ Tag" maxlength="64" autocomplete="off"></form>
+      {% for t in p.tags %}<span class="tag" data-tag-color="{{ t.color }}">{{ t.name }}<button type="button" class="tag-remove" data-tag-id="{{ t.id }}" title="{{ _("Tag entfernen") }}">×</button></span>{% endfor %}
+      <form class="tag-add"><input name="tag" list="all-tags" placeholder="{{ _("+ Tag") }}" maxlength="64" autocomplete="off"></form>
       <datalist id="all-tags">{% for t in p.all_tags %}<option value="{{ t.name }}">{% endfor %}</datalist>
     </div>
   </div>
@@ -43,15 +43,15 @@
   <nav class="tabs">
     {% for key, label in p.tabs %}
     <a href="/messages/{{ m.id }}/pane?tab={{ key }}{{ locq }}" data-pane="/messages/{{ m.id }}/pane?tab={{ key }}{{ locq }}"
-       data-id="{{ m.id }}" data-tab="{{ key }}" class="{% if p.tab == key %}active{% endif %}">{{ label }}</a>
+       data-id="{{ m.id }}" data-tab="{{ key }}" class="{% if p.tab == key %}active{% endif %}">{{ _(label) }}</a>
     {% endfor %}
   </nav>
 
   <div class="tab-body">
   {% if p.tab == "message" %}
     {% if p.remote_count and p.block_remote %}
-    <div class="notice">{{ p.remote_count }} externe Inhalte blockiert (Tracking-Schutz).
-      <button type="button" class="load-remote" data-src="/messages/{{ m.id }}/body?remote=1">Externe Inhalte laden</button></div>
+    <div class="notice">{{ p.remote_count }} {{ _("externe Inhalte blockiert (Tracking-Schutz).") }}
+      <button type="button" class="load-remote" data-src="/messages/{{ m.id }}/body?remote=1">{{ _("Externe Inhalte laden") }}</button></div>
     {% endif %}
     {% if p.attachments %}
     <div class="attachments">
@@ -73,7 +73,7 @@
     {% include "_route.html" %}
 
   {% elif p.tab == "headers" %}
-    <h2>Wichtige Header</h2>
+    <h2>{{ _("Wichtige Header") }}</h2>
     <table class="kv">
       {% for name, values in p.key_headers %}
         {% for v in values %}
@@ -81,7 +81,7 @@
         {% endfor %}
       {% endfor %}
     </table>
-    <h2>Alle Header <span class="muted">(Originalreihenfolge, oben = zuletzt hinzugefügt)</span></h2>
+    <h2>{{ _("Alle Header") }} <span class="muted">{{ _("(Originalreihenfolge, oben = zuletzt hinzugefügt)") }}</span></h2>
     <table class="headers">
       {% for h in p.header_rows %}
       <tr class="{% if h.auth %}auth{% endif %}">
@@ -100,42 +100,42 @@
         {% if part.filename %} · „{{ part.filename }}“{% endif %}
         {% if part.disposition %} · {{ part.disposition }}{% endif %}
         {% if part.charset %} · {{ part.charset }}{% endif %}
-        {% if part.content_id %} · cid:{{ part.content_id }}{% endif %}
+        {% if part.content_id %} {{ _("· cid:") }}{{ part.content_id }}{% endif %}
         {% if not part.children %} · {{ part.size|size }}
-          {% if part.path %}<a href="/messages/{{ mid }}/parts/{{ part.path }}">laden</a>{% endif %}{% endif %}
+          {% if part.path %}<a href="/messages/{{ mid }}/parts/{{ part.path }}">{{ _("laden") }}</a>{% endif %}{% endif %}
         {% if part.children %}<ul>{% for c in part.children %}{{ node(c, mid) }}{% endfor %}</ul>{% endif %}
       </li>
     {% endmacro %}
     <ul class="mime">{{ node(p.tree, m.id) }}</ul>
 
   {% elif p.tab == "raw" %}
-    {% if p.raw_truncated %}<div class="notice">Gekürzt auf 2 MB – <a href="/messages/{{ m.id }}/raw">vollständig anzeigen</a></div>{% endif %}
+    {% if p.raw_truncated %}<div class="notice">{{ _("Gekürzt auf 2 MB –") }} <a href="/messages/{{ m.id }}/raw">{{ _("vollständig anzeigen") }}</a></div>{% endif %}
     <pre class="raw">{{ p.raw_text }}</pre>
 
   {% elif p.tab == "history" %}
-    <h2>Ereignisse</h2>
+    <h2>{{ _("Ereignisse") }}</h2>
     <table class="kv">
       {% for e in p.events %}
       <tr><th>{{ e.created_at|dt }}</th>
-        <td><strong>{{ event_label(e.type) }}</strong>
+        <td><strong>{{ _(event_label(e.type)) }}</strong>
           {% if e.account_id %}<span class="muted">[{{ e.account_id }}]</span>{% endif %}
           {% if e.folder_from %} {{ e.folder_from }}{% endif %}
           {% if e.folder_from and e.folder_to %} → {% endif %}
           {% if e.folder_to %} {{ e.folder_to }}{% endif %}
-          {% if e.details and e.details.still_in %}<span class="muted">(noch in: {{ e.details.still_in|join(", ") }})</span>{% endif %}
+          {% if e.details and e.details.still_in %}<span class="muted">{{ _("(noch in:") }} {{ e.details.still_in|join(", ") }})</span>{% endif %}
         </td></tr>
-      {% else %}<tr><td>Keine Ereignisse.</td></tr>{% endfor %}
+      {% else %}<tr><td>{{ _("Keine Ereignisse.") }}</td></tr>{% endfor %}
     </table>
-    <h2>Fundorte</h2>
+    <h2>{{ _("Fundorte") }}</h2>
     <table class="kv">
-      <tr><th>Konto / Ordner</th><td>UID · Flags · zuerst gesehen · Status</td></tr>
+      <tr><th>{{ _("Konto / Ordner") }}</th><td>{{ _("UID · Flags · zuerst gesehen · Status") }}</td></tr>
       {% for l in p.locations %}
       <tr><th>{{ l.folder.account_id }} / {{ l.folder.name }}</th>
         <td class="mono">{{ l.uid }} · {{ l.flags or "–" }} · {{ l.first_seen_at|dt }} ·
-          {% if l.removed_at %}entfernt {{ l.removed_at|dt }}{% elif l.missing_since %}fehlt seit {{ l.missing_since|dt }}{% else %}vorhanden{% endif %}</td></tr>
+          {% if l.removed_at %}{{ _("entfernt") }} {{ l.removed_at|dt }}{% elif l.missing_since %}{{ _("fehlt seit") }} {{ l.missing_since|dt }}{% else %}{{ _("vorhanden") }}{% endif %}</td></tr>
       {% endfor %}
     </table>
-    <p class="muted mono">SHA-256 {{ m.sha256 }}</p>
+    <p class="muted mono">{{ _("SHA-256") }} {{ m.sha256 }}</p>
   {% endif %}
   </div>
 </div>

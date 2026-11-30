@@ -273,3 +273,18 @@ svg.chart .tick { fill: var(--muted); font-size: 10px; }
 .stackbar span { background: var(--k); }
 .domains-table td { white-space: nowrap; }
 .small { font-size: 11px; }
+
+/* help */
+.help-page { max-width: 1100px; }
+.help-toc { margin-bottom: 8px; }
+.help-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+.help-page td:first-child { white-space: nowrap; }
+.help-page code { font-family: var(--mono); font-size: 12px; background: var(--bg2); padding: 0 4px; border-radius: 4px; }
+kbd { font-family: var(--mono); font-size: 12px; display: inline-block; min-width: 20px; text-align: center;
+  padding: 0 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--bg2); }
+
+/* multi-selection (Cmd/Shift like Apple Mail) */
+.messages li.picked a { background: var(--accent-bg); }
+.messages li.picked .sel { opacity: 1; }
+.placeholder.multi { flex-direction: column; gap: 6px; }
+.multi-count { font-size: 18px; font-weight: 600; color: var(--fg); }

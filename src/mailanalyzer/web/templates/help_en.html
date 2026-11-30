@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Help – mail-analyzer{% endblock %}
+{% block content %}
+<main class="page help-page">
+  <h1>Help</h1>
+  <nav class="help-toc">
+    <a href="#keyboard">Keyboard</a> · <a href="#mouse">Mouse &amp; view</a> · <a href="#actions">Actions</a> ·
+    <a href="#search">Search</a> · <a href="#analysis">Analysis</a> · <a href="#accounts">Accounts &amp; status</a>
+  </nav>
+
+  <h2 id="keyboard">Keyboard shortcuts</h2>
+  <p class="muted">Active in the mail view while no input field has focus. If messages are selected,
+    actions apply to the selection, otherwise to the open message.</p>
+  <div class="help-cols">
+    <table class="grid keys">
+      <tr><th colspan="2">Navigation</th></tr>
+      <tr><td><kbd>j</kbd> / <kbd>↓</kbd></td><td>open next message</td></tr>
+      <tr><td><kbd>k</kbd> / <kbd>↑</kbd></td><td>open previous message</td></tr>
+      <tr><td><kbd>x</kbd></td><td>select/deselect the open message (multi-selection)</td></tr>
+      <tr><td><kbd>⇧</kbd> + <kbd>↓</kbd> / <kbd>↑</kbd></td><td>extend the selection down/up</td></tr>
+      <tr><td><kbd>⌘</kbd> + <kbd>A</kbd></td><td>select all messages on the page</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>clear the selection</td></tr>
+      <tr><td><kbd>/</kbd></td><td>jump to the search field</td></tr>
+      <tr><td><kbd>?</kbd></td><td>open this help</td></tr>
+    </table>
+    <table class="grid keys">
+      <tr><th colspan="2">Actions <span class="muted">(only accounts with <code>mode: read_write</code>)</span></th></tr>
+      <tr><td><kbd>e</kbd></td><td>archive</td></tr>
+      <tr><td><kbd>!</kbd></td><td>mark as junk (move to the junk folder)</td></tr>
+      <tr><td><kbd>#</kbd> / <kbd>Del</kbd> / <kbd>⌫</kbd></td><td>move to trash</td></tr>
+      <tr><td><kbd>v</kbd></td><td>move … (folder picker, type to filter)</td></tr>
+      <tr><td><kbd>u</kbd></td><td>toggle read / unread</td></tr>
+      <tr><td><kbd>s</kbd></td><td>toggle flag (star)</td></tr>
+      <tr><td><kbd>z</kbd></td><td>undo the last action</td></tr>
+    </table>
+  </div>
+
+  <h2 id="mouse">Mouse &amp; view</h2>
+  <table class="grid">
+    <tr><td>Click an account name</td><td>collapse/expand the account in the sidebar (collapsed: number of unread inbox messages)</td></tr>
+    <tr><td><kbd>⌥</kbd>-click an account name</td><td>collapse/expand all accounts</td></tr>
+    <tr><td>Drag the line between columns</td><td>resize the sidebar or the message list; double-click resets</td></tr>
+    <tr><td><kbd>⌘</kbd>-click a message</td><td>add it to / remove it from the selection (like Apple Mail)</td></tr>
+    <tr><td><kbd>⇧</kbd>-click a message</td><td>select everything from the last clicked message to this one; <kbd>⌘</kbd><kbd>⇧</kbd> adds the range</td></tr>
+    <tr><td>Plain click</td><td>clear the selection and open this message</td></tr>
+    <tr><td>Checkbox left of a message (appears on hover)</td><td>multi-selection with the mouse only – the action bar appears above the list</td></tr>
+    <tr><td>Select exactly two messages → “Compare”</td><td>headers, authentication, route and structure side by side</td></tr>
+    <tr><td>Drop .eml files on the window</td><td>upload foreign messages for analysis (listed under “Uploaded”)</td></tr>
+    <tr><td>“Save search” next to the list title</td><td>keep the current search as a sidebar entry</td></tr>
+    <tr><td>“+ Tag” in the open message</td><td>local tags (only in this app, not on the server)</td></tr>
+  </table>
+  <p class="muted">Language (German/English), layout, density, theme and visible tabs are set under <a href="/settings">Settings</a>.</p>
+
+  <h2 id="actions">What actions do on the server</h2>
+  <ul>
+    <li>Archive, junk, trash and move move the message on the IMAP server – Apple Mail and your phone see the change immediately.</li>
+    <li>After every action “Undo” appears at the bottom (also <kbd>z</kbd>). Nothing is ever deleted permanently.</li>
+    <li>Before every action the app checks that exactly this message is still stored under the saved UID. If another device moved it meanwhile, the action is aborted instead of hitting the wrong message.</li>
+    <li>Target folders (archive/junk/trash) are detected automatically; set different names in <code>config.yaml</code> under <code>special_folders</code>.</li>
+    <li>Messages deleted on the server stay in this app's archive: “Deleted on server”.</li>
+  </ul>
+
+  <h2 id="search">Search</h2>
+  <p>Free text searches subject, sender, recipients and body. Add filters of the form <code>key:value</code>;
+    quote values containing spaces, a leading <code>-</code> negates.</p>
+  <table class="grid">
+    <tr><td><code>from:paypal.com</code> · <code>to:me@x.de</code> · <code>subject:"Your invoice"</code></td><td>sender, recipient, subject (substring)</td></tr>
+    <tr><td><code>dkim:fail</code> · <code>spf:softfail</code> · <code>dmarc:none</code> · <code>arc:pass</code></td><td>result of the own check</td></tr>
+    <tr><td><code>d:example.org</code></td><td>DKIM-signed by this domain</td></tr>
+    <tr><td><code>risk:high</code> · <code>risk:warn</code> · <code>is:suspicious</code></td><td>indicators (links, attachments, sender)</td></tr>
+    <tr><td><code>has:attachment</code> · <code>is:unread</code> · <code>is:flagged</code></td><td>attachment, unread, flagged</td></tr>
+    <tr><td><code>is:deleted</code> · <code>is:upload</code> · <code>is:unanalyzed</code></td><td>deleted on server, uploaded, not analysed yet</td></tr>
+    <tr><td><code>tag:phishing</code> · <code>account:gmx</code></td><td>local tag, account (id from config.yaml)</td></tr>
+    <tr><td><code>after:2025-01-01</code> · <code>before:2025-02-01</code></td><td>period</td></tr>
+    <tr><td><code>dmarc:fail -from:newsletter</code></td><td>example combining filters with negation</td></tr>
+  </table>
+
+  <h2 id="analysis">Reading the analysis</h2>
+  <table class="grid">
+    <tr><td><span class="st s-pass">pass</span> <span class="st s-fail">fail</span> <span class="st s-softfail">softfail</span> <span class="st s-none">none</span></td>
+      <td>Results of DKIM/SPF/DMARC/ARC/BIMI. “Authentication” shows your provider's verdict next to the own re-check; differences are highlighted.</td></tr>
+    <tr><td><span class="st s-high">critical</span> <span class="st s-warn">hint</span> <span class="st s-ok">clean</span></td>
+      <td>Tab “Indicators”: typical phishing/malware traits. “Hint” is often legitimate (e.g. click tracking of newsletter services).</td></tr>
+    <tr><td>Route</td><td>Received chain in chronological order; “Entry at the provider” marks the server that accepted the message.</td></tr>
+    <tr><td>Checked afterwards</td><td>DKIM/SPF are checked with today's DNS. For old messages rotated keys can cause “fail” although the message was valid on receipt.</td></tr>
+    <tr><td>“Re-check now”</td><td>repeat the complete analysis of one message immediately.</td></tr>
+  </table>
+  <p class="muted">Links are never opened, logos and remote images only on request (“Load remote content”).
+    <a href="/stats">Statistics</a> summarises the results per sender domain.
+    Texts produced by the analysis itself (summaries, route anomalies, server messages) are in German.</p>
+
+  <h2 id="accounts">Accounts &amp; status</h2>
+  <ul>
+    <li>🔒 next to an account: read-only (<code>mode: read_only</code>), no actions possible.</li>
+    <li><span class="err">!</span> next to an account: last sync failed – details on the <a href="/status">status page</a>.</li>
+    <li>If the login is rejected the account is paused (protects against a lockout by the provider). After fixing it: “Retry” on the status page.</li>
+    <li>After changing <code>config.yaml</code>: <code>docker compose restart worker web</code>.
+      After changing <code>.env</code>: <code>docker compose up -d --force-recreate worker web</code>.</li>
+  </ul>
+</main>
+{% endblock %}

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Hilfe – mail-analyzer{% endblock %}
+{% block content %}
+<main class="page help-page">
+  <h1>Hilfe</h1>
+  <nav class="help-toc">
+    <a href="#tastatur">Tastatur</a> · <a href="#maus">Maus &amp; Ansicht</a> · <a href="#aktionen">Aktionen</a> ·
+    <a href="#suche">Suche</a> · <a href="#analyse">Analyse</a> · <a href="#konten">Konten &amp; Status</a>
+  </nav>
+
+  <h2 id="tastatur">Tastaturkürzel</h2>
+  <p class="muted">Gelten in der Mail-Ansicht, solange kein Eingabefeld aktiv ist. Sind Mails per Häkchen ausgewählt,
+    wirken die Aktionen auf die Auswahl, sonst auf die geöffnete Mail.</p>
+  <div class="help-cols">
+    <table class="grid keys">
+      <tr><th colspan="2">Navigation</th></tr>
+      <tr><td><kbd>j</kbd> / <kbd>↓</kbd></td><td>nächste Mail öffnen</td></tr>
+      <tr><td><kbd>k</kbd> / <kbd>↑</kbd></td><td>vorherige Mail öffnen</td></tr>
+      <tr><td><kbd>x</kbd></td><td>geöffnete Mail aus-/abwählen (Mehrfachauswahl)</td></tr>
+      <tr><td><kbd>⇧</kbd> + <kbd>↓</kbd> / <kbd>↑</kbd></td><td>Auswahl nach unten/oben erweitern</td></tr>
+      <tr><td><kbd>⌘</kbd> + <kbd>A</kbd></td><td>alle Mails der Seite auswählen</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Auswahl aufheben</td></tr>
+      <tr><td><kbd>/</kbd></td><td>in die Suche springen</td></tr>
+      <tr><td><kbd>?</kbd></td><td>diese Hilfe öffnen</td></tr>
+    </table>
+    <table class="grid keys">
+      <tr><th colspan="2">Aktionen <span class="muted">(nur Konten mit <code>mode: read_write</code>)</span></th></tr>
+      <tr><td><kbd>e</kbd></td><td>archivieren</td></tr>
+      <tr><td><kbd>!</kbd></td><td>als Spam markieren (in den Spam-Ordner)</td></tr>
+      <tr><td><kbd>#</kbd> / <kbd>Entf</kbd> / <kbd>⌫</kbd></td><td>in den Papierkorb</td></tr>
+      <tr><td><kbd>v</kbd></td><td>verschieben … (Ordnerauswahl, tippen zum Filtern)</td></tr>
+      <tr><td><kbd>u</kbd></td><td>gelesen / ungelesen umschalten</td></tr>
+      <tr><td><kbd>s</kbd></td><td>markieren (Stern) umschalten</td></tr>
+      <tr><td><kbd>z</kbd></td><td>letzte Aktion rückgängig machen</td></tr>
+    </table>
+  </div>
+
+  <h2 id="maus">Maus &amp; Ansicht</h2>
+  <table class="grid">
+    <tr><td>Klick auf einen Kontonamen</td><td>Postfach in der Seitenleiste auf-/zuklappen (zugeklappt: Zahl der ungelesenen Mails im Posteingang)</td></tr>
+    <tr><td><kbd>⌥</kbd>-Klick auf einen Kontonamen</td><td>alle Postfächer auf- bzw. zuklappen</td></tr>
+    <tr><td>Trennstrich zwischen den Spalten ziehen</td><td>Breite von Seitenleiste bzw. Mail-Liste ändern; Doppelklick setzt zurück</td></tr>
+    <tr><td><kbd>⌘</kbd>-Klick auf eine Mail</td><td>Mail zur Auswahl hinzufügen bzw. entfernen (wie in Apple Mail)</td></tr>
+    <tr><td><kbd>⇧</kbd>-Klick auf eine Mail</td><td>alle Mails von der zuletzt angeklickten bis hierher auswählen; mit <kbd>⌘</kbd><kbd>⇧</kbd> zur Auswahl hinzufügen</td></tr>
+    <tr><td>Klick ohne Taste</td><td>Auswahl aufheben und diese Mail öffnen</td></tr>
+    <tr><td>Häkchen links an einer Mail (erscheint beim Darüberfahren)</td><td>Mehrfachauswahl per Maus ohne Tasten – darüber erscheint die Aktionsleiste</td></tr>
+    <tr><td>genau zwei Mails auswählen → „Vergleichen“</td><td>Header, Authentifizierung, Route und Aufbau nebeneinander</td></tr>
+    <tr><td>.eml-Dateien ins Fenster ziehen</td><td>fremde Mails zur Analyse hochladen (erscheinen unter „Hochgeladen“)</td></tr>
+    <tr><td>„Suche speichern“ neben dem Listentitel</td><td>aktuelle Suche als Eintrag in der Seitenleiste ablegen</td></tr>
+    <tr><td>„+ Tag“ in der geöffneten Mail</td><td>lokale Schlagworte (nur in dieser App, nicht auf dem Server)</td></tr>
+  </table>
+  <p class="muted">Sprache (Deutsch/Englisch), Layout, Dichte, Farbschema und sichtbare Reiter stellst du unter <a href="/settings">Einstellungen</a> ein.</p>
+
+  <h2 id="aktionen">Was Aktionen auf dem Server bewirken</h2>
+  <ul>
+    <li>Archivieren, Spam, Papierkorb und Verschieben verschieben die Mail auf dem IMAP-Server – Apple Mail und das Handy sehen die Änderung sofort.</li>
+    <li>Nach jeder Aktion erscheint unten „Rückgängig“ (auch per <kbd>z</kbd>). Endgültig gelöscht wird nie etwas.</li>
+    <li>Vor jeder Aktion prüft die App, ob unter der gespeicherten UID noch genau diese Mail liegt. Hat ein anderes Gerät sie inzwischen verschoben, wird abgebrochen statt die falsche Mail zu treffen.</li>
+    <li>Zielordner (Archiv/Spam/Papierkorb) werden automatisch erkannt; abweichende Namen in <code>config.yaml</code> unter <code>special_folders</code> eintragen.</li>
+    <li>Mails, die auf dem Server gelöscht wurden, bleiben im Archiv dieser App: „Auf Server gelöscht“.</li>
+  </ul>
+
+  <h2 id="suche">Suche</h2>
+  <p>Freitext durchsucht Betreff, Absender, Empfänger und Text. Dazu Filter der Form <code>schlüssel:wert</code>;
+    Werte mit Leerzeichen in Anführungszeichen, ein vorangestelltes <code>-</code> verneint.</p>
+  <table class="grid">
+    <tr><td><code>from:paypal.com</code> · <code>to:ich@x.de</code> · <code>subject:"Ihre Rechnung"</code></td><td>Absender, Empfänger, Betreff (Teilstring)</td></tr>
+    <tr><td><code>dkim:fail</code> · <code>spf:softfail</code> · <code>dmarc:none</code> · <code>arc:pass</code></td><td>Ergebnis der eigenen Prüfung</td></tr>
+    <tr><td><code>d:example.org</code></td><td>mit DKIM signiert von dieser Domain</td></tr>
+    <tr><td><code>risk:high</code> · <code>risk:warn</code> · <code>is:suspicious</code></td><td>Auffälligkeiten (Links, Anhänge, Absender)</td></tr>
+    <tr><td><code>has:attachment</code> · <code>is:unread</code> · <code>is:flagged</code></td><td>Anhang, ungelesen, markiert</td></tr>
+    <tr><td><code>is:deleted</code> · <code>is:upload</code> · <code>is:unanalyzed</code></td><td>auf Server gelöscht, hochgeladen, noch nicht analysiert</td></tr>
+    <tr><td><code>tag:phishing</code> · <code>account:gmx</code></td><td>lokales Tag, Konto (id aus config.yaml)</td></tr>
+    <tr><td><code>after:2025-01-01</code> · <code>before:2025-02-01</code></td><td>Zeitraum</td></tr>
+    <tr><td><code>dmarc:fail -from:newsletter</code></td><td>Beispiel für Kombination mit Verneinung</td></tr>
+  </table>
+
+  <h2 id="analyse">Analyse lesen</h2>
+  <table class="grid">
+    <tr><td><span class="st s-pass">pass</span> <span class="st s-fail">fail</span> <span class="st s-softfail">softfail</span> <span class="st s-none">none</span></td>
+      <td>Ergebnisse von DKIM/SPF/DMARC/ARC/BIMI. „Authentifizierung“ zeigt die Bewertung deines Providers neben der eigenen Nachprüfung; Abweichungen sind markiert.</td></tr>
+    <tr><td><span class="st s-high">kritisch</span> <span class="st s-warn">Hinweis</span> <span class="st s-ok">unauffällig</span></td>
+      <td>Reiter „Auffälligkeiten“: typische Phishing-/Malware-Merkmale. „Hinweis“ ist oft legitim (z. B. Klick-Tracking von Newsletter-Diensten).</td></tr>
+    <tr><td>Route</td><td>Received-Kette in zeitlicher Reihenfolge; „Einlieferung beim Provider“ markiert den Server, der die Mail angenommen hat.</td></tr>
+    <tr><td>Nachträgliche Prüfung</td><td>DKIM/SPF werden mit dem heutigen DNS geprüft. Bei alten Mails können rotierte Schlüssel zu „fail“ führen, obwohl die Mail beim Empfang gültig war.</td></tr>
+    <tr><td>„Jetzt neu prüfen“</td><td>Analyse einer Mail sofort komplett wiederholen.</td></tr>
+  </table>
+  <p class="muted">Links werden nie aufgerufen, Logos und externe Bilder nur auf Klick („Externe Inhalte laden“).
+    <a href="/stats">Statistik</a> fasst die Ergebnisse pro Absender-Domain zusammen.</p>
+
+  <h2 id="konten">Konten &amp; Status</h2>
+  <ul>
+    <li>🔒 neben einem Konto: nur lesend (<code>mode: read_only</code>), keine Aktionen möglich.</li>
+    <li><span class="err">!</span> neben einem Konto: letzter Sync fehlgeschlagen – Details auf der <a href="/status">Statusseite</a>.</li>
+    <li>Wird die Anmeldung abgelehnt, pausiert das Konto (schützt vor Sperre durch den Provider). Nach dem Korrigieren: „Erneut versuchen“ auf der Statusseite.</li>
+    <li>Änderungen an <code>config.yaml</code>: <code>docker compose restart worker web</code>.
+      Änderungen an <code>.env</code>: <code>docker compose up -d --force-recreate worker web</code>.</li>
+  </ul>
+</main>
+{% endblock %}

@@ -6,24 +6,24 @@
 <p>{{ RR.summary }}</p>
 {% for a in RR.result.anomalies %}<div class="notice {{ 'info' if a.level is defined and a.level == 'info' else '' }}">{{ a.text if a.text is defined else a }}</div>{% endfor %}
 <table class="grid route">
-  <tr><th>#</th><th>Zeit</th><th>+</th><th>Von</th><th>An</th><th>Protokoll / TLS</th></tr>
+  <tr><th>#</th><th>{{ _("Zeit") }}</th><th>+</th><th>{{ _("Von") }}</th><th>{{ _("An") }}</th><th>{{ _("Protokoll / TLS") }}</th></tr>
   {% for h in RR.result.hops %}
   <tr class="{% if boundary.hop_index is not none and boundary.hop_index == h.index %}boundary{% endif %}">
     <td class="n">{{ loop.index }}</td>
     <td class="mono">{{ h.date[11:19] if h.date else "–" }}<div class="muted">{{ h.date[:10] if h.date else "" }}</div></td>
     <td class="mono">{% if h.delay is not none %}{{ h.delay|int }} s{% endif %}</td>
     <td class="mono">{{ h.from_helo or "–" }}
-      {% if h.from_rdns and h.from_rdns != h.from_helo %}<div class="muted">rDNS {{ h.from_rdns }}</div>{% endif %}
-      {% if h.from_ip %}<div>{{ h.from_ip }}{% if not h.public_ip %} <span class="muted">(intern)</span>{% endif %}</div>{% endif %}
-      {% if boundary.hop_index is not none and boundary.hop_index == h.index %}<span class="st s-info">Absender laut Trust-Boundary</span>
-      {% elif entry_index is not none and entry_index == h.index %}<span class="st s-info">Einlieferung beim Provider</span>{% endif %}</td>
-    <td class="mono">{{ h.by_host or "–" }}{% if h.trusted_by %} <span class="st s-pass" title="in Trust-Boundary">Provider</span>{% endif %}</td>
+      {% if h.from_rdns and h.from_rdns != h.from_helo %}<div class="muted">{{ _("rDNS") }} {{ h.from_rdns }}</div>{% endif %}
+      {% if h.from_ip %}<div>{{ h.from_ip }}{% if not h.public_ip %} <span class="muted">{{ _("(intern)") }}</span>{% endif %}</div>{% endif %}
+      {% if boundary.hop_index is not none and boundary.hop_index == h.index %}<span class="st s-info">{{ _("Absender laut Trust-Boundary") }}</span>
+      {% elif entry_index is not none and entry_index == h.index %}<span class="st s-info">{{ _("Einlieferung beim Provider") }}</span>{% endif %}</td>
+    <td class="mono">{{ h.by_host or "–" }}{% if h.trusted_by %} <span class="st s-pass" title="{{ _("in Trust-Boundary") }}">{{ _("Provider") }}</span>{% endif %}</td>
     <td class="mono">{{ h.protocol or "–" }}{% if h.tls %}<div>{{ h.tls }}{% if h.cipher %} {{ h.cipher }}{% endif %}</div>{% endif %}</td>
   </tr>
   {% endfor %}
 </table>
-<details><summary>Rohe Received-Header</summary>
+<details><summary>{{ _("Rohe Received-Header") }}</summary>
 {% for h in RR.result.hops|reverse %}<div class="mono ar">{{ h.raw }}</div>{% endfor %}
 </details>
-{% elif p.pending %}<p class="muted">Analyse steht noch aus.</p>
-{% else %}<p class="muted">Keine Received-Header.</p>{% endif %}
+{% elif p.pending %}<p class="muted">{{ _("Analyse steht noch aus.") }}</p>
+{% else %}<p class="muted">{{ _("Keine Received-Header.") }}</p>{% endif %}

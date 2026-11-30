@@ -20,6 +20,7 @@ from fastapi.responses import (HTMLResponse, JSONResponse, PlainTextResponse, Re
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from fastapi.templating import Jinja2Templates
+from jinja2 import pass_context
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -36,6 +37,7 @@ from ..parsing import (body_text, decode_header_value, extract_body, mime_parts,
                        raw_headers, summarize)
 from ..storage import RawStore
 from .sanitize import frame_csp, render_frame, render_plain, sanitize_html
+from ..i18n import t as translate
 
 HERE = Path(__file__).parent
 auth_log = logging.getLogger("mailanalyzer.auth")
@@ -115,6 +117,21 @@ def _record_failure(ip: str, now: float) -> None:
                 _failures.pop(k, None)
 
 
+def _same_origin(request: Request) -> bool:
+    """CSRF protection for state-changing requests.
+
+    Modern browsers send ``Sec-Fetch-Site`` (cannot be set by page scripts).
+    With our ``Referrer-Policy: no-referrer`` Chrome sends ``Origin: null`` on
+    plain form posts, so the header is checked first; Origin/Referer is the
+    fallback for clients without fetch metadata."""
+    site = request.headers.get("sec-fetch-site")
+    if site:
+        return site in ("same-origin", "none")
+    origin = request.headers.get("origin") or request.headers.get("referer") or ""
+    host = request.headers.get("host", "")
+    return bool(origin) and origin != "null" and origin.split("://", 1)[-1].split("/", 1)[0] == host
+
+
 @app.middleware("http")
 async def security(request: Request, call_next):
     user = os.environ.get("MA_AUTH_USER", "admin")
@@ -148,12 +165,8 @@ async def security(request: Request, call_next):
                             headers={"WWW-Authenticate": 'Basic realm="mail-analyzer"'})
         with _failures_lock:
             _failures.pop(ip, None)
-    if request.method not in ("GET", "HEAD", "OPTIONS"):
-        # CSRF protection: browsers send Origin on POST; it must be this host.
-        origin = request.headers.get("origin") or request.headers.get("referer") or ""
-        host = request.headers.get("host", "")
-        if not origin or origin.split("://", 1)[-1].split("/", 1)[0] != host:
-            return Response("Cross-origin request blocked", status_code=403)
+    if request.method not in ("GET", "HEAD", "OPTIONS") and not _same_origin(request):
+        return Response("Cross-origin request blocked", status_code=403)
     response = await call_next(request)
     response.headers.setdefault("Content-Security-Policy", APP_CSP)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -204,6 +217,16 @@ EVENT_LABELS = {
     "folder_reset": "Ordner neu indiziert",
 }
 
+@pass_context
+def _gettext(ctx, text, **kwargs) -> str:
+    """Jinja ``_()``: translate into the language of the current UI settings."""
+    ui = ctx.get("ui")
+    if ui is None and isinstance(ctx.get("p"), dict):
+        ui = ctx["p"].get("ui")
+    return translate(text or "", getattr(ui, "language", "de"), **kwargs)
+
+
+templates.env.globals["_"] = _gettext
 templates.env.filters["dt"] = fmt_dt
 templates.env.filters["size"] = fmt_size
 templates.env.globals["event_label"] = lambda t: EVENT_LABELS.get(t, t)
@@ -339,7 +362,7 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
     account = config.account(loc.folder.account_id) if loc else None
     writable = bool(loc and request.app.state.actions.writable(loc.folder.account_id))
     flags = set(loc.flags.split()) if loc else set()
-    ctx: dict = {"msg": msg, "tab": tab, "loc": loc, "writable": writable,
+    ctx: dict = {"msg": msg, "tab": tab, "loc": loc, "writable": writable, "ui": ui,
                  "seen": "\\Seen" in flags, "flagged": "\\Flagged" in flags,
                  "mark_read": bool(writable and account and account.mark_read_on_open
                                    and "\\Seen" not in flags),
@@ -472,8 +495,8 @@ def message_pane(request: Request, message_id: int, tab: str = "message", loc: i
         tab = "message"
     with _session(request) as s:
         msg = _message_or_404(s, message_id)
-        return templates.TemplateResponse(request, "_pane.html",
-                                          {"p": _pane_context(request, s, msg, tab, loc)})
+        p = _pane_context(request, s, msg, tab, loc)
+        return templates.TemplateResponse(request, "_pane.html", {"p": p, "ui": p["ui"]})
 
 
 @app.get("/messages/{message_id}/body", response_class=HTMLResponse)
@@ -705,7 +728,15 @@ async def actions(request: Request, payload: dict = Body(...)):
                                          payload.get("target"))
     except ActionError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
-    return result.as_dict()
+    return _localized(request, result.as_dict())
+
+
+def _localized(request: Request, data: dict) -> dict:
+    with _session(request) as s:
+        lang = effective_ui(s, request.app.state.config).language
+    if "label" in data:
+        data["label"] = translate(data["label"], lang)
+    return data
 
 
 @app.post("/actions/{batch_id}/undo")
@@ -714,7 +745,7 @@ async def undo(request: Request, batch_id: str):
         result = await run_in_threadpool(request.app.state.actions.undo, batch_id)
     except ActionError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
-    return result.as_dict()
+    return _localized(request, result.as_dict())
 
 
 @app.get("/accounts/{account_id}/folders")
@@ -787,6 +818,14 @@ def delete_search(request: Request, search_id: int):
 TAB_LABELS = dict(TABS)
 
 
+@app.get("/help", response_class=HTMLResponse)
+def help_page(request: Request):
+    with _session(request) as s:
+        ui = effective_ui(s, request.app.state.config)
+        return templates.TemplateResponse(request, "help_en.html" if ui.language == "en" else "help.html",
+                                          {"ui": ui})
+
+
 @app.get("/settings", response_class=HTMLResponse)
 def settings_page(request: Request, saved: int = 0, error: str = ""):
     config: AppConfig = request.app.state.config
@@ -813,6 +852,8 @@ async def settings_save(request: Request):
         "list_badges": form.get("list_badges") == "on",
         "visible_tabs": form.getlist("visible_tabs"),
     }
+    if form.get("language"):
+        values["language"] = form.get("language")
     try:
         with session_scope(request.app.state.factory) as s:
             save_ui(s, config, values)

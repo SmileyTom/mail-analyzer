@@ -1,0 +1,58 @@
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from mailanalyzer import i18n
+from mailanalyzer.actions import PURPOSE_LABELS
+from mailanalyzer.analysis import indicators
+from mailanalyzer.web import app as webapp
+
+from test_web_actions import ORIGIN, web  # noqa: F401  (fixture)
+
+TEMPLATES = Path(webapp.__file__).parent / "templates"
+
+
+def template_keys() -> set[str]:
+    keys = set()
+    for f in TEMPLATES.glob("*.html"):
+        for m in re.finditer(r'_\("((?:[^"\\]|\\.)*)"\)', f.read_text()):
+            keys.add(m.group(1).replace('\\"', '"'))
+    return keys
+
+
+def finding_titles() -> set[str]:
+    src = Path(indicators.__file__).read_text()
+    titles = set(re.findall(r'Finding\("(?:high|warn|info)", "\w+",\s*"([^"]+)"', src))
+    titles |= {v for v in indicators.RISKY_EXT.values()}
+    return titles
+
+
+def test_every_ui_text_has_an_english_translation():
+    needed = (template_keys() | {label for _, label in webapp.TABS} | set(webapp.EVENT_LABELS.values())
+              | set(PURPOSE_LABELS.values()) | finding_titles()
+              | {"Alle Posteingänge", "Auf Server gelöscht", "Alle Nachrichten", "Hochgeladen"})
+    missing = sorted(k for k in needed if k not in i18n.EN and i18n.t(k, "en") == k)
+    assert missing == []
+
+
+def test_translate_with_placeholders():
+    assert i18n.t("{n} Nachrichten ausgewählt", "en", n=3) == "3 messages selected"
+    assert i18n.t("Unbekannt", "en") == "Unbekannt"     # fallback to German
+    assert i18n.t("Archivieren", "de") == "Archivieren"
+    assert i18n.t("Ausführbarer Dateityp .exe", "en") == "Executable file type .exe"
+
+
+def test_switch_ui_to_english(web):  # noqa: F811
+    r = web.post("/settings", headers=ORIGIN, data={
+        "language": "en", "layout": "three_column", "theme": "system", "density": "comfortable",
+        "page_size": "50", "visible_tabs": ["message", "indicators", "auth"]})
+    assert r.status_code == 200 and "Saved." in r.text
+    page = web.get("/mail?view=inbox").text
+    assert '<html lang="en"' in page and "All inboxes" in page and "Alle Posteingänge" not in page
+    pane = web.get("/messages/1/pane").text
+    assert "Archive" in pane and "Indicators" in pane and "Archivieren" not in pane
+    assert "Keyboard shortcuts" in web.get("/help").text
+    r = web.post("/actions", headers=ORIGIN, json={"purpose": "flag", "items": [{"message_id": 1}]}).json()
+    assert r["label"] == "Flagged"
+    assert web.post("/settings", headers=ORIGIN, data={"language": "xx"}).text.count("Not saved") == 1

@@ -1,69 +1,62 @@
 {% extends "base.html" %}
-{% block title %}Einstellungen – mail-analyzer{% endblock %}
+{% block title %}{{ _("Einstellungen – mail-analyzer") }}{% endblock %}
 {% block content %}
 <main class="page settings">
-  <h1>Einstellungen</h1>
-  {% if saved %}<div class="notice ok">Gespeichert.</div>{% endif %}
-  {% if error %}<div class="warn">Nicht gespeichert: {{ error }}</div>{% endif %}
+  <h1>{{ _("Einstellungen") }}</h1>
+  {% if saved %}<div class="notice ok">{{ _("Gespeichert.") }}</div>{% endif %}
+  {% if error %}<div class="warn">{{ _("Nicht gespeichert:") }} {{ error }}</div>{% endif %}
   <form method="post" action="/settings">
     <fieldset>
-      <legend>Darstellung</legend>
-      <label>Layout
-        <select name="layout">
-          <option value="three_column" {% if ui.layout == "three_column" %}selected{% endif %}>3 Spalten (wie Apple Mail)</option>
-          <option value="preview_below" {% if ui.layout == "preview_below" %}selected{% endif %}>Liste oben, Vorschau unten</option>
+      <legend>{{ _("Darstellung") }}</legend>
+      <label>{{ _("Sprache") }}
+        <select name="language">
+          {% for v, l in [("de", "Deutsch"), ("en", "English")] %}
+          <option value="{{ v }}" {% if ui.language == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
         </select></label>
-      <label>Theme
+      <label>{{ _("Layout") }}
+        <select name="layout">
+          <option value="three_column" {% if ui.layout == "three_column" %}selected{% endif %}>{{ _("3 Spalten (wie Apple Mail)") }}</option>
+          <option value="preview_below" {% if ui.layout == "preview_below" %}selected{% endif %}>{{ _("Liste oben, Vorschau unten") }}</option>
+        </select></label>
+      <label>{{ _("Theme") }}
         <select name="theme">
-          {% for v, l in [("system", "wie System"), ("light", "hell"), ("dark", "dunkel")] %}
+          {% for v, l in [("system", _("wie System")), ("light", _("hell")), ("dark", _("dunkel"))] %}
           <option value="{{ v }}" {% if ui.theme == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
         </select></label>
-      <label>Dichte
+      <label>{{ _("Dichte") }}
         <select name="density">
-          <option value="comfortable" {% if ui.density == "comfortable" %}selected{% endif %}>normal</option>
-          <option value="compact" {% if ui.density == "compact" %}selected{% endif %}>kompakt</option>
+          <option value="comfortable" {% if ui.density == "comfortable" %}selected{% endif %}>{{ _("normal") }}</option>
+          <option value="compact" {% if ui.density == "compact" %}selected{% endif %}>{{ _("kompakt") }}</option>
         </select></label>
-      <label>Mails pro Seite <input type="number" name="page_size" min="10" max="500" value="{{ ui.page_size }}"></label>
-      <label class="check"><input type="checkbox" name="list_badges" {% if ui.list_badges %}checked{% endif %}> DKIM/SPF/DMARC-Badges in der Liste</label>
-      <label class="check"><input type="checkbox" name="block_remote_content" {% if ui.block_remote_content %}checked{% endif %}> Externe Inhalte (Tracking-Pixel) standardmäßig blockieren</label>
+      <label>{{ _("Mails pro Seite") }} <input type="number" name="page_size" min="10" max="500" value="{{ ui.page_size }}"></label>
+      <label class="check"><input type="checkbox" name="list_badges" {% if ui.list_badges %}checked{% endif %}> {{ _("DKIM/SPF/DMARC-Badges in der Liste") }}</label>
+      <label class="check"><input type="checkbox" name="block_remote_content" {% if ui.block_remote_content %}checked{% endif %}> {{ _("Externe Inhalte (Tracking-Pixel) standardmäßig blockieren") }}</label>
     </fieldset>
     <fieldset>
-      <legend>Sichtbare Tabs</legend>
+      <legend>{{ _("Sichtbare Tabs") }}</legend>
       {% for t in all_tabs %}
-      <label class="check"><input type="checkbox" name="visible_tabs" value="{{ t }}" {% if t in ui.visible_tabs %}checked{% endif %} {% if t == "message" %}disabled checked{% endif %}> {{ tab_labels[t] }}</label>
+      <label class="check"><input type="checkbox" name="visible_tabs" value="{{ t }}" {% if t in ui.visible_tabs %}checked{% endif %} {% if t == "message" %}disabled checked{% endif %}> {{ _(tab_labels[t]) }}</label>
       {% endfor %}
       <input type="hidden" name="visible_tabs" value="message">
     </fieldset>
     <div class="form-actions">
-      <button type="submit">Speichern</button>
-      <button type="submit" name="reset" value="1" class="link">Auf Werte aus config.yaml zurücksetzen</button>
+      <button type="submit">{{ _("Speichern") }}</button>
+      <button type="submit" name="reset" value="1" class="link">{{ _("Auf Werte aus config.yaml zurücksetzen") }}</button>
     </div>
   </form>
 
-  <h2>Konten</h2>
-  <p class="muted">Schreibzugriff, Sonderordner und „beim Öffnen als gelesen markieren“ werden pro Konto in <code>config/config.yaml</code> festgelegt.</p>
+  <h2>{{ _("Konten") }}</h2>
+  <p class="muted">{{ _("Schreibzugriff, Sonderordner und „beim Öffnen als gelesen markieren“ werden pro Konto in") }} <code>{{ _("config/config.yaml") }}</code> {{ _("festgelegt.") }}</p>
   <table class="grid">
-    <tr><th>Konto</th><th>Modus</th><th>Beim Öffnen gelesen</th><th>Sonderordner (überschrieben)</th></tr>
+    <tr><th>{{ _("Konto") }}</th><th>{{ _("Modus") }}</th><th>{{ _("Beim Öffnen gelesen") }}</th><th>{{ _("Sonderordner (überschrieben)") }}</th></tr>
     {% for a in accounts %}
     <tr><td>{{ a.display_name }} <span class="muted">({{ a.id }})</span></td>
-      <td>{{ "lesen + schreiben" if a.mode == "read_write" else "nur lesen" }}</td>
-      <td>{{ "ja" if a.mark_read_on_open else "nein" }}</td>
-      <td class="mono">{% for k, v in a.special_folders.items() %}{{ k }}={{ v }} {% else %}automatisch{% endfor %}</td></tr>
+      <td>{{ _("lesen + schreiben") if a.mode == "read_write" else _("nur lesen") }}</td>
+      <td>{{ _("ja") if a.mark_read_on_open else _("nein") }}</td>
+      <td class="mono">{% for k, v in a.special_folders.items() %}{{ k }}={{ v }} {% else %}{{ _("automatisch") }}{% endfor %}</td></tr>
     {% endfor %}
   </table>
 
-  <h2>Tastenkürzel</h2>
-  <table class="kv">
-    <tr><th>j / k, ↓ / ↑</th><td>nächste / vorherige Mail</td></tr>
-    <tr><th>x</th><td>aktuelle Mail auswählen (Mehrfachauswahl)</td></tr>
-    <tr><th>e</th><td>archivieren</td></tr>
-    <tr><th>!</th><td>als Spam markieren</td></tr>
-    <tr><th>Entf / #</th><td>in den Papierkorb</td></tr>
-    <tr><th>v</th><td>verschieben …</td></tr>
-    <tr><th>u</th><td>gelesen / ungelesen</td></tr>
-    <tr><th>s</th><td>markieren (Fähnchen)</td></tr>
-    <tr><th>z</th><td>letzte Aktion rückgängig</td></tr>
-    <tr><th>/</th><td>Suche</td></tr>
-  </table>
+  <p class="muted">{{ _("Tastaturkürzel und Bedienung:") }} <a href="/help">{{ _("Hilfe") }}</a></p>
 </main>
 {% endblock %}

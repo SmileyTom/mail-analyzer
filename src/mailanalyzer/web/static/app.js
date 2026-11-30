@@ -9,6 +9,36 @@
   const MOVES = ["archive", "junk", "trash", "move"];
   let lastPaneHref = null;
   let lastBatch = null;
+  let anchorLi = null;   // start of a Shift range (last plainly/Cmd-clicked message)
+  let cursorLi = null;   // moving end of a Shift+Arrow range
+
+  // ------------------------------------------------------------- i18n
+  // German is the source language; English texts keyed by the German original.
+  const LANG = document.documentElement.lang || "de";
+  const EN = {
+    "Rückgängig": "Undo",
+    "ausgewählt": "selected",
+    "Nachrichten ausgewählt": "messages selected",
+    "Fehler beim Laden": "Error while loading",
+    "Fehlgeschlagen": "Failed",
+    "Keine Nachricht ausgewählt": "No message selected",
+    "markiert": "flagged",
+    "fehlgeschlagen": "failed",
+    "Nichts rückgängig zu machen": "Nothing to undo",
+    "Rückgängig gemacht": "Undone",
+    "Rückgängig fehlgeschlagen": "Undo failed",
+    "Konto unbekannt – Mail im Ordner öffnen": "Unknown account – open the message from its folder",
+    "Verschieben geht nur innerhalb eines Kontos": "Moving only works within one account",
+    "Konto ist nur lesend (mode: read_only)": "Account is read-only (mode: read_only)",
+    "Name für die gespeicherte Suche:": "Name for the saved search:",
+    "Gespeicherte Suche löschen?": "Delete saved search?",
+    "Prüfe …": "Checking …",
+    "Fehler – erneut versuchen": "Error – try again",
+    "Datei(en) werden analysiert …": "file(s) being analysed …",
+    "Upload fehlgeschlagen": "Upload failed",
+    "Aktionen gelten für die Auswahl": "Actions apply to the selection",
+  };
+  function T(text) { return (LANG === "en" && EN[text]) || text; }
 
   // ------------------------------------------------------------- helpers
   async function postJSON(url, body) {
@@ -40,7 +70,7 @@
     if (opts && opts.undo) {
       const b = document.createElement("button");
       b.type = "button";
-      b.textContent = "Rückgängig";
+      b.textContent = T("Rückgängig");
       b.addEventListener("click", function () { undo(opts.undo); });
       el.appendChild(b);
     }
@@ -59,12 +89,25 @@
     history.pushState({}, "", url);
   }
 
+  let paneToken = 0;  // newer pane loads / multi-selection win over slower responses
+
+  function markOpen(id) {
+    $$(".messages li").forEach(function (li) {
+      li.classList.toggle("selected", li.dataset.id === String(id));
+    });
+  }
+
   async function loadPane(href, id, tab, push) {
     const pane = document.getElementById("pane");
     if (!pane) { window.location.href = href; return; }
+    const token = ++paneToken;
+    markOpen(id);  // immediately, so Cmd-click right afterwards sees the open message
     const res = await fetch(new URL(href, window.location.origin), { credentials: "same-origin" });
-    if (!res.ok) { pane.textContent = "Fehler beim Laden (" + res.status + ")"; return; }
-    pane.innerHTML = await res.text();
+    if (token !== paneToken) return;
+    if (!res.ok) { pane.textContent = T("Fehler beim Laden") + " (" + res.status + ")"; return; }
+    const html = await res.text();
+    if (token !== paneToken) return;
+    pane.innerHTML = html;
     pane.scrollTop = 0;
     lastPaneHref = href;
     $$(".messages li").forEach(function (li) {
@@ -128,9 +171,44 @@
     if (!bar) return;
     const n = selectedItems().length;
     bar.hidden = n === 0;
-    $(".selcount", bar).textContent = n + " ausgewählt";
+    $(".selcount", bar).textContent = n + " " + T("ausgewählt");
     const cmp = $(".compare-btn", bar);
     if (cmp) cmp.hidden = n !== 2;
+    $$(".messages li").forEach(function (li) {
+      const cb = $(".sel", li);
+      li.classList.toggle("picked", !!(cb && cb.checked));
+    });
+  }
+
+  function listLis() { return $$(".messages li").filter(function (li) { return $(".sel", li); }); }
+  function setSel(li, on) { const cb = li && $(".sel", li); if (cb) cb.checked = on; }
+  function isSel(li) { const cb = li && $(".sel", li); return !!(cb && cb.checked); }
+  function clearSel() { $$(".messages .sel").forEach(function (cb) { cb.checked = false; }); }
+  function openLi() { return $(".messages li.selected"); }
+  function selectRange(a, b) {
+    const lis = listLis();
+    let i = lis.indexOf(a), j = lis.indexOf(b);
+    if (i < 0) i = j;
+    if (i > j) { const t = i; i = j; j = t; }
+    for (let x = i; x <= j; x++) setSel(lis[x], true);
+  }
+  // Apple Mail shows a summary instead of one message when several are selected
+  function showMultiSummary() {
+    const n = selectedItems().length;
+    const pane = document.getElementById("pane");
+    if (!pane || n < 2) return;
+    paneToken++;  // drop pane responses still in flight
+    pane.textContent = "";
+    const div = document.createElement("div");
+    div.className = "placeholder multi";
+    const big = document.createElement("div");
+    big.className = "multi-count";
+    big.textContent = n + " " + T("Nachrichten ausgewählt");
+    const hint = document.createElement("div");
+    hint.className = "muted";
+    hint.textContent = T("Aktionen gelten für die Auswahl");
+    div.appendChild(big); div.appendChild(hint);
+    pane.appendChild(div);
   }
 
   function itemsFromLis(lis) {
@@ -147,7 +225,7 @@
     try {
       r = await postJSON("/actions", { purpose: purpose, items: items, target: target });
     } catch (e) {
-      toast("Fehlgeschlagen: " + e.message, { error: true });
+      toast(T("Fehlgeschlagen") + ": " + e.message, { error: true });
       return;
     }
     const done = new Set(r.done.map(String));
@@ -167,7 +245,7 @@
         if (nextLi && nextLi.dataset.id) {
           $("a[data-pane]", nextLi).click();
         } else {
-          document.getElementById("pane").innerHTML = '<div class="placeholder">Keine Nachricht ausgewählt</div>';
+          document.getElementById("pane").innerHTML = '<div class="placeholder">' + T("Keine Nachricht ausgewählt") + '</div>';
         }
       }
     } else {
@@ -181,7 +259,7 @@
           if (purpose === "unflag" && star) star.remove();
           if (purpose === "flag" && !star && subj) {
             const b = document.createElement("span");
-            b.className = "badge flag"; b.title = "markiert"; b.textContent = "★";
+            b.className = "badge flag"; b.title = T("markiert"); b.textContent = "★";
             subj.prepend(b);
           }
         }
@@ -194,27 +272,27 @@
     let msg = r.label + (r.done.length > 1 ? " (" + r.done.length + ")" : "") +
       (r.target && MOVES.includes(purpose) ? " → " + r.target : "");
     if (r.failed.length) {
-      msg = (r.done.length ? msg + " · " : "") + r.failed.length + " fehlgeschlagen: " + r.failed[0].error;
+      msg = (r.done.length ? msg + " · " : "") + r.failed.length + " " + T("fehlgeschlagen") + ": " + r.failed[0].error;
     }
     toast(msg, { undo: r.undoable ? r.batch_id : null, error: r.failed.length > 0 && !r.done.length });
   }
 
   async function undo(batchId) {
-    if (!batchId) { toast("Nichts rückgängig zu machen"); return; }
+    if (!batchId) { toast(T("Nichts rückgängig zu machen")); return; }
     try {
       const r = await postJSON("/actions/" + batchId + "/undo", {});
       lastBatch = null;
-      toast("Rückgängig gemacht" + (r.failed.length ? " – " + r.failed.length + " fehlgeschlagen: " + r.failed[0].error : ""),
+      toast(T("Rückgängig gemacht") + (r.failed.length ? " – " + r.failed.length + " " + T("fehlgeschlagen") + ": " + r.failed[0].error : ""),
             { error: r.failed.length > 0 });
       setTimeout(function () { window.location.reload(); }, 700);
     } catch (e) {
-      toast("Rückgängig fehlgeschlagen: " + e.message, { error: true });
+      toast(T("Rückgängig fehlgeschlagen") + ": " + e.message, { error: true });
     }
   }
 
   async function chooseFolder(account) {
     const dlg = $(".move-dialog");
-    if (!dlg || !account) { toast("Konto unbekannt – Mail im Ordner öffnen", { error: true }); return null; }
+    if (!dlg || !account) { toast(T("Konto unbekannt – Mail im Ordner öffnen"), { error: true }); return null; }
     const res = await fetch(new URL("/accounts/" + encodeURIComponent(account) + "/folders", window.location.origin),
                             { credentials: "same-origin" });
     const data = await res.json();
@@ -249,13 +327,13 @@
       const accounts = new Set(lis.map(function (li) { return li.dataset.account; }));
       account = accounts.size === 1 ? lis[0].dataset.account : null;
       if (purpose === "move" && accounts.size !== 1) {
-        toast("Verschieben geht nur innerhalb eines Kontos", { error: true });
+        toast(T("Verschieben geht nur innerhalb eines Kontos"), { error: true });
         return;
       }
     } else {
       const inner = $(".pane-inner");
       if (!inner) return;
-      if (inner.dataset.writable !== "1") { toast("Konto ist nur lesend (mode: read_only)", { error: true }); return; }
+      if (inner.dataset.writable !== "1") { toast(T("Konto ist nur lesend (mode: read_only)"), { error: true }); return; }
       items = [paneItem()];
       account = inner.dataset.account;
     }
@@ -303,19 +381,53 @@
     }
     const save = t.closest(".save-search");
     if (save) {
-      const name = window.prompt("Name für die gespeicherte Suche:", save.dataset.query);
+      const name = window.prompt(T("Name für die gespeicherte Suche:"), save.dataset.query);
       if (name) { await postJSON("/searches", { name: name, query: save.dataset.query }); window.location.reload(); }
       return;
     }
     const del = t.closest(".del-search");
     if (del) {
-      if (window.confirm("Gespeicherte Suche löschen?")) {
+      if (window.confirm(T("Gespeicherte Suche löschen?"))) {
         await postJSON("/searches/" + del.dataset.id + "/delete", {});
         window.location.reload();
       }
       return;
     }
-    if (t.matches(".messages .sel")) { updateSelbar(); return; }
+    if (t.matches(".messages .sel")) {
+      const li = t.closest("li");
+      if (ev.shiftKey && anchorLi && anchorLi !== li) selectRange(anchorLi, li);
+      anchorLi = cursorLi = li;
+      updateSelbar();
+      return;
+    }
+    const rowLink = t.closest(".messages a[data-pane]");
+    if (rowLink && ev.button === 0 && (ev.metaKey || ev.ctrlKey || ev.shiftKey)) {
+      // Cmd/Ctrl-click toggles, Shift-click selects a range (like Apple Mail)
+      ev.preventDefault();
+      const li = rowLink.closest("li");
+      const open = openLi();
+      if (!selectedItems().length && open) setSel(open, true);
+      if (ev.shiftKey) {
+        if (!(ev.metaKey || ev.ctrlKey)) clearSel();
+        selectRange(anchorLi || open || li, li);
+        cursorLi = li;
+      } else {
+        setSel(li, !isSel(li));
+        anchorLi = cursorLi = li;
+      }
+      updateSelbar();
+      const picked = selectedItems();
+      if (picked.length >= 2) showMultiSummary();
+      else if (picked.length === 1) {
+        clearSel(); updateSelbar();
+        $("a[data-pane]", picked[0]).click();
+      }
+      return;
+    }
+    if (rowLink && ev.button === 0) {
+      clearSel(); updateSelbar();
+      anchorLi = cursorLi = rowLink.closest("li");
+    }
     const link = t.closest("a[data-pane]");
     if (!link || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return;
     ev.preventDefault();
@@ -341,11 +453,11 @@
     if (!form) return;
     ev.preventDefault();
     const btn = $("button", form);
-    if (btn) { btn.disabled = true; btn.textContent = "Prüfe …"; }
+    if (btn) { btn.disabled = true; btn.textContent = T("Prüfe …"); }
     const res = await fetch(new URL(form.action, window.location.origin), { method: "POST", credentials: "same-origin" });
     const pane = document.getElementById("pane");
     if (pane && res.ok) { pane.innerHTML = await res.text(); afterPaneLoad(); }
-    else if (btn) { btn.disabled = false; btn.textContent = "Fehler – erneut versuchen"; }
+    else if (btn) { btn.disabled = false; btn.textContent = T("Fehler – erneut versuchen"); }
   });
 
   window.addEventListener("popstate", function () {
@@ -360,9 +472,39 @@
 
   // ------------------------------------------------------------- keyboard
   document.addEventListener("keydown", function (ev) {
-    if (ev.target.matches("input, textarea, select") || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (ev.target.matches("input, textarea, select")) return;
     if ($(".move-dialog[open]")) return;
+    if ((ev.metaKey || ev.ctrlKey) && !ev.altKey && ev.key.toLowerCase() === "a" && listLis().length) {
+      ev.preventDefault();   // Cmd/Ctrl+A: select all messages on this page
+      listLis().forEach(function (li) { setSel(li, true); });
+      updateSelbar(); showMultiSummary();
+      return;
+    }
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
     const k = ev.key;
+    if (k === "Escape" && selectedItems().length) {
+      clearSel(); updateSelbar();
+      const open = openLi();
+      if (open) $("a[data-pane]", open).click();
+      return;
+    }
+    if (ev.shiftKey && ["ArrowDown", "ArrowUp", "J", "K"].includes(k)) {
+      // Shift+Arrow extends the selection from the anchor
+      const lis = listLis();
+      if (!lis.length) return;
+      ev.preventDefault();
+      const start = cursorLi || openLi() || lis[0];
+      if (!anchorLi) anchorLi = start;
+      const down = k === "ArrowDown" || k === "J";
+      const idx = lis.indexOf(start);
+      const next = lis[Math.max(0, Math.min(lis.length - 1, idx + (down ? 1 : -1)))];
+      clearSel();
+      selectRange(anchorLi, next);
+      cursorLi = next;
+      next.scrollIntoView({ block: "nearest" });
+      updateSelbar(); showMultiSummary();
+      return;
+    }
     const items = $$(".messages a[data-id]");
     const cur = items.findIndex(function (a) { return a.closest("li").classList.contains("selected"); });
     if (["j", "k", "ArrowDown", "ArrowUp"].includes(k)) {
@@ -385,6 +527,7 @@
       if (cb) { cb.checked = !cb.checked; updateSelbar(); }
       return;
     }
+    if (k === "?") { ev.preventDefault(); window.location.href = "/help"; return; }
     if (k === "/") { const s = $(".search input"); if (s) { ev.preventDefault(); s.focus(); } }
   });
 
@@ -395,10 +538,10 @@
     const fd = new FormData();
     list.forEach(function (f) { fd.append("files", f, f.name); });
     const zone = $(".dropzone");
-    if (zone) { zone.hidden = false; zone.textContent = list.length + " Datei(en) werden analysiert …"; }
+    if (zone) { zone.hidden = false; zone.textContent = list.length + " " + T("Datei(en) werden analysiert …"); }
     const res = await fetch(new URL("/upload", window.location.origin), { method: "POST", body: fd, credentials: "same-origin" });
     if (res.ok) { window.location.href = res.url; }
-    else if (zone) { zone.textContent = "Upload fehlgeschlagen (" + res.status + ")"; }
+    else if (zone) { zone.textContent = T("Upload fehlgeschlagen") + " (" + res.status + ")"; }
   }
 
   document.addEventListener("change", function (ev) {

@@ -1,57 +1,57 @@
 {% extends "base.html" %}
-{% block title %}Status – mail-analyzer{% endblock %}
+{% block title %}{{ _("Status – mail-analyzer") }}{% endblock %}
 {% block content %}
 <main class="page">
-  <h1>Status</h1>
+  <h1>{{ _("Status") }}</h1>
   {% if not auth_enabled %}
-  <div class="warn">Keine Anmeldung aktiv (MA_AUTH_PASSWORD ist nicht gesetzt). Die App nur lokal oder hinter einem geschützten Proxy betreiben.</div>
+  <div class="warn">{{ _("Keine Anmeldung aktiv (MA_AUTH_PASSWORD ist nicht gesetzt). Die App nur lokal oder hinter einem geschützten Proxy betreiben.") }}</div>
   {% endif %}
-  <p class="muted">Nachrichten im Archiv gesamt: {{ total_messages }} · Analyse ausstehend: {{ analysis_pending }}{% if not analysis_enabled %} (Analyse deaktiviert){% endif %} · Version {{ version }}</p>
+  <p class="muted">{{ _("Nachrichten im Archiv gesamt:") }} {{ total_messages }} {{ _("· Analyse ausstehend:") }} {{ analysis_pending }}{% if not analysis_enabled %} {{ _("(Analyse deaktiviert)") }}{% endif %} {{ _("· Version") }} {{ version }}</p>
 
-  <h2>Konten</h2>
+  <h2>{{ _("Konten") }}</h2>
   <table class="grid">
-    <tr><th>Konto</th><th>Server</th><th>Modus</th><th>Ordner</th><th>Nachrichten</th><th>Letzter Sync</th><th>Fehler</th></tr>
+    <tr><th>{{ _("Konto") }}</th><th>{{ _("Server") }}</th><th>{{ _("Modus") }}</th><th>{{ _("Ordner") }}</th><th>{{ _("Nachrichten") }}</th><th>{{ _("Letzter Sync") }}</th><th>{{ _("Fehler") }}</th></tr>
     {% for a in accounts %}
     <tr>
       <td>{{ a.cfg.display_name }} <span class="muted">({{ a.cfg.id }})</span></td>
       <td class="mono">{{ a.cfg.username }} @ {{ a.cfg.host }}:{{ a.cfg.port }}</td>
-      <td>{{ a.cfg.mode }}{% if not a.cfg.enabled %} · deaktiviert{% endif %}</td>
+      <td>{{ a.cfg.mode }}{% if not a.cfg.enabled %} {{ _("· deaktiviert") }}{% endif %}</td>
       <td>{{ a.folders }}</td>
       <td>{{ a.messages }}</td>
-      <td>{{ a.db.last_sync_at|dt if a.db else "noch nie" }}</td>
+      <td>{{ a.db.last_sync_at|dt if a.db else _("noch nie") }}</td>
       <td class="err-text" title="{{ a.db.last_error if a.db and a.db.last_error else '' }}">{{ (a.db.last_error|truncate(140)) if a.db and a.db.last_error else "" }}
         {% if a.db and a.db.last_error and a.db.last_error.startswith("Anmeldung abgelehnt") %}
-          {% if a.cfg.id in retry_pending %}<div class="muted">Erneuter Versuch angefordert …</div>
-          {% else %}<form method="post" action="/accounts/{{ a.cfg.id }}/retry"><button type="submit">Erneut versuchen</button></form>{% endif %}
+          {% if a.cfg.id in retry_pending %}<div class="muted">{{ _("Erneuter Versuch angefordert …") }}</div>
+          {% else %}<form method="post" action="/accounts/{{ a.cfg.id }}/retry"><button type="submit">{{ _("Erneut versuchen") }}</button></form>{% endif %}
         {% endif %}</td>
     </tr>
     {% endfor %}
   </table>
 
   {% if orphans %}
-  <h2>Nicht mehr konfigurierte Konten</h2>
-  <p class="muted">Diese Konten stehen nicht mehr in config.yaml und werden nicht mehr synchronisiert. Ihre Mails bleiben im Archiv (Suche, „Alle Nachrichten“, Backup-Bestand).</p>
+  <h2>{{ _("Nicht mehr konfigurierte Konten") }}</h2>
+  <p class="muted">{{ _("Diese Konten stehen nicht mehr in config.yaml und werden nicht mehr synchronisiert. Ihre Mails bleiben im Archiv (Suche, „Alle Nachrichten“, Backup-Bestand).") }}</p>
   <table class="grid">
-    <tr><th>Konto</th><th>Nachrichten im Archiv</th><th>Letzter Sync</th></tr>
-    {% for o in orphans %}<tr><td>{{ o.db.name }} <span class="muted">({{ o.db.id }})</span></td><td>{{ o.messages }}</td><td>{{ o.db.last_sync_at|dt if o.db.last_sync_at else "noch nie" }}</td></tr>{% endfor %}
+    <tr><th>{{ _("Konto") }}</th><th>{{ _("Nachrichten im Archiv") }}</th><th>{{ _("Letzter Sync") }}</th></tr>
+    {% for o in orphans %}<tr><td>{{ o.db.name }} <span class="muted">({{ o.db.id }})</span></td><td>{{ o.messages }}</td><td>{{ o.db.last_sync_at|dt if o.db.last_sync_at else _("noch nie") }}</td></tr>{% endfor %}
   </table>
   {% endif %}
 
-  <h2>Backup</h2>
-  {% if not backup_enabled %}<p class="muted">Backup ist deaktiviert (backup.enabled in config.yaml).</p>{% endif %}
+  <h2>{{ _("Backup") }}</h2>
+  {% if not backup_enabled %}<p class="muted">{{ _("Backup ist deaktiviert (backup.enabled in config.yaml).") }}</p>{% endif %}
   {% if backups %}
   <table class="grid">
-    <tr><th>Konto</th><th>Archiv</th><th>Nachrichten</th><th>Größe</th><th>Geschrieben</th></tr>
+    <tr><th>{{ _("Konto") }}</th><th>{{ _("Archiv") }}</th><th>{{ _("Nachrichten") }}</th><th>{{ _("Größe") }}</th><th>{{ _("Geschrieben") }}</th></tr>
     {% for b in backups %}
     <tr><td>{{ b.account_id }}</td><td class="mono">{{ b.archive_name }}</td><td>{{ b.message_count }}</td>
       <td>{{ b.archive_size|size }}</td><td>{{ b.written_at|dt }}</td></tr>
     {% endfor %}
   </table>
-  {% elif backup_enabled %}<p class="muted">Noch kein Backup gelaufen.</p>{% endif %}
+  {% elif backup_enabled %}<p class="muted">{{ _("Noch kein Backup gelaufen.") }}</p>{% endif %}
 
-  <h2>Letzte Synchronisationen</h2>
+  <h2>{{ _("Letzte Synchronisationen") }}</h2>
   <table class="grid">
-    <tr><th>Konto</th><th>Start</th><th>Ende</th><th>Status</th><th>Änderungen</th></tr>
+    <tr><th>{{ _("Konto") }}</th><th>{{ _("Start") }}</th><th>{{ _("Ende") }}</th><th>{{ _("Status") }}</th><th>{{ _("Änderungen") }}</th></tr>
     {% for r in runs %}
     <tr>
       <td>{{ r.account_id }}</td>
@@ -60,7 +60,7 @@
       <td class="{% if r.status == 'error' %}err-text{% endif %}">{{ r.status }}{% if r.error %}: <span title="{{ r.error }}">{{ r.error|truncate(120) }}</span>{% endif %}</td>
       <td class="mono">{% if r.stats %}{% for k, v in r.stats.items() %}{{ k }}={{ v }} {% endfor %}{% endif %}</td>
     </tr>
-    {% else %}<tr><td colspan="5">Noch keine Läufe.</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="5">{{ _("Noch keine Läufe.") }}</td></tr>{% endfor %}
   </table>
 </main>
 {% endblock %}

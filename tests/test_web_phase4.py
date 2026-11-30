@@ -48,3 +48,9 @@ def test_compare_stats_and_indicators_tab(web):  # noqa: F811
     assert web.get("/stats?days=5&sort=x&group=y").status_code == 200  # bad params fall back
     assert "Analyse steht noch aus" in web.get("/messages/1/pane?tab=indicators").text
     assert "Vergleichen" in web.get("/mail?view=inbox").text
+
+
+def test_help_page(web):  # noqa: F811
+    r = web.get("/help")
+    assert r.status_code == 200 and "Tastaturkürzel" in r.text and "<kbd>e</kbd>" in r.text
+    assert 'href="/help"' in web.get("/mail?view=inbox").text

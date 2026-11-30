@@ -80,6 +80,14 @@ def test_move_target_list_and_flags(web):
 def test_actions_require_same_origin(web):
     r = web.post("/actions", json={"purpose": "trash", "items": [{"message_id": 1}]})
     assert r.status_code == 403
+    evil = {"origin": "https://evil.example"}
+    assert web.post("/actions", headers=evil, json={"purpose": "trash", "items": []}).status_code == 403
+    assert web.post("/settings", headers={"origin": "null"}, data={"reset": "1"}).status_code == 403
+    cross = {"sec-fetch-site": "cross-site", "origin": "http://testserver"}
+    assert web.post("/settings", headers=cross, data={"reset": "1"}).status_code == 403
+    # Chrome form post under Referrer-Policy no-referrer: Origin null, but same-origin fetch metadata
+    ok = {"sec-fetch-site": "same-origin", "origin": "null"}
+    assert web.post("/settings", headers=ok, data={"reset": "1"}).status_code == 200
 
 
 def test_tags_and_saved_searches(web):

@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="de" class="theme-{{ ui.theme }}">
+<html lang="{{ ui.language }}" class="theme-{{ ui.theme }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>{% block title %}mail-analyzer{% endblock %}</title>
+  <title>{% block title %}{{ _("mail-analyzer") }}{% endblock %}</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/static/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
@@ -15,9 +15,9 @@
 </head>
 <body class="layout-{{ ui.layout }}">
   <header class="topbar">
-    <a class="brand" href="/mail?view=inbox"><img class="brand-icon" src="/static/favicon.svg" alt="">mail-analyzer</a>
+    <a class="brand" href="/mail?view=inbox"><img class="brand-icon" src="/static/favicon.svg" alt="">{{ _("mail-analyzer") }}</a>
     {% block topbar %}{% endblock %}
-    <nav class="topnav"><a href="/mail?view=inbox">Mail</a><a href="/stats">Statistik</a><a href="/status">Status</a><a href="/settings">Einstellungen</a></nav>
+    <nav class="topnav"><a href="/mail?view=inbox">{{ _("Mail") }}</a><a href="/stats">{{ _("Statistik") }}</a><a href="/status">{{ _("Status") }}</a><a href="/help" title="{{ _("Hilfe und Tastaturkürzel (?)") }}">{{ _("Hilfe") }}</a><a href="/settings">{{ _("Einstellungen") }}</a></nav>
   </header>
   {% block content %}{% endblock %}
 </body>

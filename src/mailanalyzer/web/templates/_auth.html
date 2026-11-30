@@ -2,103 +2,103 @@
 {% set R = p.results %}
 <div class="auth-head">
   <form class="js-pane-post" method="post" action="/messages/{{ m.id }}/analyze">
-    <button type="submit">Jetzt neu prüfen</button>
+    <button type="submit">{{ _("Jetzt neu prüfen") }}</button>
   </form>
-  {% if p.pending %}<span class="muted">Analyse steht noch aus (läuft im Hintergrund).</span>
-  {% elif m.analyzed_at %}<span class="muted">Geprüft {{ m.analyzed_at|dt }}</span>{% endif %}
+  {% if p.pending %}<span class="muted">{{ _("Analyse steht noch aus (läuft im Hintergrund).") }}</span>
+  {% elif m.analyzed_at %}<span class="muted">{{ _("Geprüft") }} {{ m.analyzed_at|dt }}</span>{% endif %}
 </div>
 
 {% if R %}
 {% set prov = (R.auth_results.result.provider if R.auth_results and R.auth_results.result else {}) %}
-<h2>Vergleich</h2>
+<h2>{{ _("Vergleich") }}</h2>
 <table class="grid compare">
-  <tr><th>Methode</th><th>Provider{% if prov.authserv_id %} <span class="muted">({{ prov.authserv_id }}{% if not prov.trusted %}, nicht in Trust-Boundary{% endif %})</span>{% endif %}</th><th>Eigene Prüfung (jetzt)</th><th></th></tr>
+  <tr><th>{{ _("Methode") }}</th><th>{{ _("Provider") }}{% if prov.authserv_id %} <span class="muted">({{ prov.authserv_id }}{% if not prov.trusted %}{{ _(", nicht in Trust-Boundary") }}{% endif %})</span>{% endif %}</th><th>{{ _("Eigene Prüfung (jetzt)") }}</th><th></th></tr>
   {% for meth in ["dkim", "spf", "dmarc", "arc"] %}
   {% set own = R[meth] if meth in R else None %}
   {% set pv = prov[meth] if meth in prov else None %}
   <tr>
     <td><strong>{{ meth|upper }}</strong></td>
     <td>{% if pv %}<span class="st s-{{ pv }}">{{ pv }}</span>{% else %}<span class="muted">–</span>{% endif %}</td>
-    <td>{% if own %}<span class="st s-{{ own.status }}">{{ own.status }}</span> <span class="muted">{{ own.summary }}</span>{% else %}<span class="muted">nicht aktiviert</span>{% endif %}</td>
-    <td>{% if own and pv and own.status != pv and own.status not in ("none",) %}<span class="diff">abweichend</span>{% endif %}</td>
+    <td>{% if own %}<span class="st s-{{ own.status }}">{{ own.status }}</span> <span class="muted">{{ own.summary }}</span>{% else %}<span class="muted">{{ _("nicht aktiviert") }}</span>{% endif %}</td>
+    <td>{% if own and pv and own.status != pv and own.status not in ("none",) %}<span class="diff">{{ _("abweichend") }}</span>{% endif %}</td>
   </tr>
   {% endfor %}
 </table>
 
 {% if R.dkim and R.dkim.result %}{% set D = R.dkim.result %}
-<h2>DKIM</h2>
-{% if D.late_verification_days %}<div class="notice">Nachträglich geprüft: Mail ist {{ D.late_verification_days }} Tage alt. Rotierte oder entfernte Keys führen zu „fail“, obwohl die Signatur beim Empfang gültig gewesen sein kann.</div>{% endif %}
+<h2>{{ _("DKIM") }}</h2>
+{% if D.late_verification_days %}<div class="notice">{{ _("Nachträglich geprüft: Mail ist") }} {{ D.late_verification_days }} {{ _("Tage alt. Rotierte oder entfernte Keys führen zu „fail“, obwohl die Signatur beim Empfang gültig gewesen sein kann.") }}</div>{% endif %}
 {% for sig in D.signatures %}
 <div class="card">
   <div class="card-head"><span class="st s-{{ sig.result }}">{{ sig.result }}</span>
     <strong>d={{ sig.d }}</strong> s={{ sig.s }} <span class="muted">a={{ sig.a }} c={{ sig.c }}</span></div>
   <table class="kv">
-    {% if sig.reason %}<tr><th>Grund</th><td class="mono">{{ sig.reason }}</td></tr>{% endif %}
-    {% if sig.body_hash_mismatch %}<tr><th></th><td class="warn-text">Body-Hash stimmt nicht – der Inhalt wurde nach dem Signieren verändert (z. B. Footer, Link-Umschreibung, Mailingliste).</td></tr>{% endif %}
+    {% if sig.reason %}<tr><th>{{ _("Grund") }}</th><td class="mono">{{ sig.reason }}</td></tr>{% endif %}
+    {% if sig.body_hash_mismatch %}<tr><th></th><td class="warn-text">{{ _("Body-Hash stimmt nicht – der Inhalt wurde nach dem Signieren verändert (z. B. Footer, Link-Umschreibung, Mailingliste).") }}</td></tr>{% endif %}
     {% if sig.i %}<tr><th>i=</th><td class="mono">{{ sig.i }}</td></tr>{% endif %}
-    <tr><th>Signierte Header</th><td class="mono">{{ sig.h|join(" : ") }}</td></tr>
-    {% if not sig.signs_from %}<tr><th></th><td class="warn-text">From ist nicht signiert!</td></tr>{% endif %}
-    {% if sig.oversigned %}<tr><th>Übersigniert</th><td class="mono">{{ sig.oversigned|join(", ") }} <span class="muted">(schützt gegen nachträglich hinzugefügte Header)</span></td></tr>{% endif %}
-    {% if sig.unsigned_present %}<tr><th>Vorhanden, nicht signiert</th><td class="mono">{{ sig.unsigned_present|join(", ") }}</td></tr>{% endif %}
-    {% if sig.l %}<tr><th>l=</th><td class="mono">{{ sig.l }}{% if sig.l_warning %} <span class="warn-text">– Body länger als signiert, Inhalt kann angehängt werden</span>{% endif %}</td></tr>{% endif %}
+    <tr><th>{{ _("Signierte Header") }}</th><td class="mono">{{ sig.h|join(" : ") }}</td></tr>
+    {% if not sig.signs_from %}<tr><th></th><td class="warn-text">{{ _("From ist nicht signiert!") }}</td></tr>{% endif %}
+    {% if sig.oversigned %}<tr><th>{{ _("Übersigniert") }}</th><td class="mono">{{ sig.oversigned|join(", ") }} <span class="muted">{{ _("(schützt gegen nachträglich hinzugefügte Header)") }}</span></td></tr>{% endif %}
+    {% if sig.unsigned_present %}<tr><th>{{ _("Vorhanden, nicht signiert") }}</th><td class="mono">{{ sig.unsigned_present|join(", ") }}</td></tr>{% endif %}
+    {% if sig.l %}<tr><th>l=</th><td class="mono">{{ sig.l }}{% if sig.l_warning %} <span class="warn-text">{{ _("– Body länger als signiert, Inhalt kann angehängt werden") }}</span>{% endif %}</td></tr>{% endif %}
     {% if sig.t or sig.x %}<tr><th>t= / x=</th><td class="mono">{{ sig.t or "–" }} / {{ sig.x or "–" }}</td></tr>{% endif %}
-    {% if sig.key_lookup %}<tr><th>Key</th><td class="mono">{{ sig.key_lookup.name }}
-      {% if sig.key and sig.key.bits %} · {{ sig.key.bits }} Bit {{ sig.key.k }}{% endif %}
-      {% if sig.key and sig.key.revoked %} · <span class="warn-text">widerrufen (p= leer)</span>{% endif %}
+    {% if sig.key_lookup %}<tr><th>{{ _("Key") }}</th><td class="mono">{{ sig.key_lookup.name }}
+      {% if sig.key and sig.key.bits %} · {{ sig.key.bits }} {{ _("Bit") }} {{ sig.key.k }}{% endif %}
+      {% if sig.key and sig.key.revoked %} · <span class="warn-text">{{ _("widerrufen (p= leer)") }}</span>{% endif %}
       {% if sig.key_lookup.error %} · <span class="err-text">{{ sig.key_lookup.error }}</span>{% endif %}
-      {% if sig.key_lookup.at %} <span class="muted">abgerufen {{ sig.key_lookup.at }}</span>{% endif %}
-      {% if sig.key and sig.key.record %}<details><summary>DNS-Record</summary><div class="mono">{{ sig.key.record }}</div></details>{% endif %}
+      {% if sig.key_lookup.at %} <span class="muted">{{ _("abgerufen") }} {{ sig.key_lookup.at }}</span>{% endif %}
+      {% if sig.key and sig.key.record %}<details><summary>{{ _("DNS-Record") }}</summary><div class="mono">{{ sig.key.record }}</div></details>{% endif %}
     </td></tr>{% endif %}
   </table>
 </div>
-{% else %}<p class="muted">Keine DKIM-Signatur.</p>{% endfor %}
+{% else %}<p class="muted">{{ _("Keine DKIM-Signatur.") }}</p>{% endfor %}
 {% endif %}
 
 {% if R.spf and R.spf.result %}{% set S = R.spf.result %}
-<h2>SPF</h2>
+<h2>{{ _("SPF") }}</h2>
 <table class="kv">
-  <tr><th>Ergebnis</th><td><span class="st s-{{ R.spf.status }}">{{ R.spf.status }}</span> <span class="mono">{{ S.explanation or "" }}</span>{% if S.cached %} <span class="muted">(Cache)</span>{% endif %}</td></tr>
-  {% if S.boundary %}<tr><th>Verbindende IP</th><td class="mono">{{ S.boundary.ip or "–" }} <span class="muted">via {{ S.boundary.method or "–" }}: {{ S.boundary.explanation }}</span></td></tr>{% endif %}
-  {% if S.ptr is defined %}<tr><th>rDNS</th><td class="mono">{{ S.ptr or "kein PTR" }}{% if S.ptr %} · FCrDNS {{ "bestätigt" if S.fcrdns else "nicht bestätigt" }}{% endif %}</td></tr>{% endif %}
-  <tr><th>MAIL FROM</th><td class="mono">{{ S.mail_from }}{% if S.mail_from_source %} <span class="muted">({{ S.mail_from_source }})</span>{% endif %}</td></tr>
-  <tr><th>HELO</th><td class="mono">{{ S.helo or "–" }}</td></tr>
-  {% if S.domain %}<tr><th>Geprüfte Domain</th><td class="mono">{{ S.domain }} <span class="muted">({{ S.scope }})</span></td></tr>{% endif %}
-  {% if S.record is defined %}<tr><th>SPF-Record</th><td class="mono">{{ S.record or ("– " ~ (S.record_error or "kein v=spf1")) }}</td></tr>{% endif %}
+  <tr><th>{{ _("Ergebnis") }}</th><td><span class="st s-{{ R.spf.status }}">{{ R.spf.status }}</span> <span class="mono">{{ S.explanation or "" }}</span>{% if S.cached %} <span class="muted">{{ _("(Cache)") }}</span>{% endif %}</td></tr>
+  {% if S.boundary %}<tr><th>{{ _("Verbindende IP") }}</th><td class="mono">{{ S.boundary.ip or "–" }} <span class="muted">{{ _("via") }} {{ S.boundary.method or "–" }}: {{ S.boundary.explanation }}</span></td></tr>{% endif %}
+  {% if S.ptr is defined %}<tr><th>{{ _("rDNS") }}</th><td class="mono">{{ S.ptr or _("kein PTR") }}{% if S.ptr %} {{ _("· FCrDNS") }} {{ _("bestätigt") if S.fcrdns else _("nicht bestätigt") }}{% endif %}</td></tr>{% endif %}
+  <tr><th>{{ _("MAIL FROM") }}</th><td class="mono">{{ S.mail_from }}{% if S.mail_from_source %} <span class="muted">({{ S.mail_from_source }})</span>{% endif %}</td></tr>
+  <tr><th>{{ _("HELO") }}</th><td class="mono">{{ S.helo or "–" }}</td></tr>
+  {% if S.domain %}<tr><th>{{ _("Geprüfte Domain") }}</th><td class="mono">{{ S.domain }} <span class="muted">({{ S.scope }})</span></td></tr>{% endif %}
+  {% if S.record is defined %}<tr><th>{{ _("SPF-Record") }}</th><td class="mono">{{ S.record or ("– " ~ (S.record_error or _("kein v=spf1"))) }}</td></tr>{% endif %}
 </table>
-<p class="muted">Ausgewertet mit dem heutigen DNS. Trust-Boundary: {{ p.trust_boundary|join(", ") if p.trust_boundary else "keine (Heuristik)" }}</p>
+<p class="muted">{{ _("Ausgewertet mit dem heutigen DNS. Trust-Boundary:") }} {{ p.trust_boundary|join(", ") if p.trust_boundary else _("keine (Heuristik)") }}</p>
 {% endif %}
 
 {% if R.dmarc and R.dmarc.result %}{% set M = R.dmarc.result %}
-<h2>DMARC</h2>
+<h2>{{ _("DMARC") }}</h2>
 <table class="kv">
-  <tr><th>Ergebnis</th><td><span class="st s-{{ R.dmarc.status }}">{{ R.dmarc.status }}</span> {{ R.dmarc.summary }}</td></tr>
-  <tr><th>From-Domain</th><td class="mono">{{ M.from_domain }} <span class="muted">(Org-Domain {{ M.org_domain }})</span></td></tr>
-  {% if M.record %}<tr><th>Record</th><td class="mono">_dmarc.{{ M.record_domain }}: {{ M.record }}</td></tr>
-  <tr><th>Policy</th><td class="mono">p={{ M.p }}{% if M.sp %} sp={{ M.sp }}{% endif %} pct={{ M.pct }} → angewendet: {{ M.effective_policy }}</td></tr>{% endif %}
-  {% if M.adkim %}<tr><th>Alignment</th><td class="mono">adkim={{ M.adkim }} aspf={{ M.aspf }}</td></tr>
-  <tr><th>DKIM aligned</th><td class="mono">{{ M.dkim_aligned_domains|join(", ") or "nein" }} <span class="muted">(signiert: {{ M.dkim_domains|join(", ") or "–" }})</span></td></tr>
-  <tr><th>SPF aligned</th><td class="mono">{{ "ja" if M.spf_aligned else "nein" }} <span class="muted">({{ M.spf_domain or "–" }}, SPF {{ "pass" if M.spf_pass else "nicht pass" }})</span></td></tr>{% endif %}
-  {% if M.rua %}<tr><th>rua</th><td class="mono">{{ M.rua }}</td></tr>{% endif %}
+  <tr><th>{{ _("Ergebnis") }}</th><td><span class="st s-{{ R.dmarc.status }}">{{ R.dmarc.status }}</span> {{ R.dmarc.summary }}</td></tr>
+  <tr><th>{{ _("From-Domain") }}</th><td class="mono">{{ M.from_domain }} <span class="muted">{{ _("(Org-Domain") }} {{ M.org_domain }})</span></td></tr>
+  {% if M.record %}<tr><th>{{ _("Record") }}</th><td class="mono">{{ _("_dmarc.") }}{{ M.record_domain }}: {{ M.record }}</td></tr>
+  <tr><th>{{ _("Policy") }}</th><td class="mono">p={{ M.p }}{% if M.sp %} {{ _("sp=") }}{{ M.sp }}{% endif %} {{ _("pct=") }}{{ M.pct }} {{ _("→ angewendet:") }} {{ M.effective_policy }}</td></tr>{% endif %}
+  {% if M.adkim %}<tr><th>{{ _("Alignment") }}</th><td class="mono">{{ _("adkim=") }}{{ M.adkim }} {{ _("aspf=") }}{{ M.aspf }}</td></tr>
+  <tr><th>{{ _("DKIM aligned") }}</th><td class="mono">{{ M.dkim_aligned_domains|join(", ") or _("nein") }} <span class="muted">{{ _("(signiert:") }} {{ M.dkim_domains|join(", ") or "–" }})</span></td></tr>
+  <tr><th>{{ _("SPF aligned") }}</th><td class="mono">{{ _("ja") if M.spf_aligned else _("nein") }} <span class="muted">({{ M.spf_domain or "–" }}{{ _(", SPF") }} {{ "pass" if M.spf_pass else _("nicht pass") }})</span></td></tr>{% endif %}
+  {% if M.rua %}<tr><th>{{ _("rua") }}</th><td class="mono">{{ M.rua }}</td></tr>{% endif %}
 </table>
 {% endif %}
 
 {% if R.bimi and R.bimi.result %}{% set B = R.bimi.result %}
-<h2>BIMI</h2>
+<h2>{{ _("BIMI") }}</h2>
 <table class="kv">
-  <tr><th>Ergebnis</th><td><span class="st s-{{ R.bimi.status }}">{{ R.bimi.status }}</span> {{ R.bimi.summary }}</td></tr>
-  {% if B.record %}<tr><th>Record</th><td class="mono">{{ B.selector }}._bimi.{{ B.record_domain }}: {{ B.record }}</td></tr>{% endif %}
-  {% if B.logo %}<tr><th>Logo (l=)</th><td class="mono">{{ B.logo }} <span class="muted">(nicht geladen – externer Inhalt)</span></td></tr>{% endif %}
-  {% if B.vmc %}<tr><th>Zertifikat (a=)</th><td class="mono">{{ B.vmc }}</td></tr>{% endif %}
-  {% if B.dmarc_policy is defined %}<tr><th>DMARC-Voraussetzung</th><td class="mono">p={{ B.dmarc_policy or "–" }} pct={{ B.dmarc_pct }} → {{ "erfüllt" if B.dmarc_enforced else "nicht erfüllt" }}</td></tr>{% endif %}
-  {% if B.selector_header %}<tr><th>BIMI-Selector</th><td class="mono">{{ B.selector_header }}</td></tr>{% endif %}
-  {% if B.location_header %}<tr><th>BIMI-Location</th><td class="mono">{{ B.location_header }} <span class="muted">(vom Provider gesetzt)</span></td></tr>{% endif %}
+  <tr><th>{{ _("Ergebnis") }}</th><td><span class="st s-{{ R.bimi.status }}">{{ R.bimi.status }}</span> {{ R.bimi.summary }}</td></tr>
+  {% if B.record %}<tr><th>{{ _("Record") }}</th><td class="mono">{{ B.selector }}{{ _("._bimi.") }}{{ B.record_domain }}: {{ B.record }}</td></tr>{% endif %}
+  {% if B.logo %}<tr><th>{{ _("Logo (l=)") }}</th><td class="mono">{{ B.logo }} <span class="muted">{{ _("(nicht geladen – externer Inhalt)") }}</span></td></tr>{% endif %}
+  {% if B.vmc %}<tr><th>{{ _("Zertifikat (a=)") }}</th><td class="mono">{{ B.vmc }}</td></tr>{% endif %}
+  {% if B.dmarc_policy is defined %}<tr><th>{{ _("DMARC-Voraussetzung") }}</th><td class="mono">p={{ B.dmarc_policy or "–" }} {{ _("pct=") }}{{ B.dmarc_pct }} → {{ _("erfüllt") if B.dmarc_enforced else _("nicht erfüllt") }}</td></tr>{% endif %}
+  {% if B.selector_header %}<tr><th>{{ _("BIMI-Selector") }}</th><td class="mono">{{ B.selector_header }}</td></tr>{% endif %}
+  {% if B.location_header %}<tr><th>{{ _("BIMI-Location") }}</th><td class="mono">{{ B.location_header }} <span class="muted">{{ _("(vom Provider gesetzt)") }}</span></td></tr>{% endif %}
 </table>
 {% endif %}
 
 {% if R.arc and R.arc.status != "none" %}
-<h2>ARC</h2>
+<h2>{{ _("ARC") }}</h2>
 <table class="kv">
-  <tr><th>Kette</th><td><span class="st s-{{ R.arc.status }}">cv={{ R.arc.status }}</span> {{ R.arc.result.reason or "" }}</td></tr>
+  <tr><th>{{ _("Kette") }}</th><td><span class="st s-{{ R.arc.status }}">{{ _("cv=") }}{{ R.arc.status }}</span> {{ R.arc.result.reason or "" }}</td></tr>
   {% for inst in R.arc.result.instances %}
   <tr><th>i={{ inst.instance }}</th><td class="mono">{% for k, v in inst.items() if k != "instance" %}{{ k }}={{ v }} {% endfor %}</td></tr>
   {% endfor %}
@@ -106,15 +106,15 @@
 {% endif %}
 
 {% if R.auth_results and R.auth_results.result %}{% set A = R.auth_results.result %}
-<h2>Authentication-Results <span class="muted">(oben = zuletzt hinzugefügt; nur vom eigenen Provider vertrauenswürdig)</span></h2>
+<h2>{{ _("Authentication-Results") }} <span class="muted">{{ _("(oben = zuletzt hinzugefügt; nur vom eigenen Provider vertrauenswürdig)") }}</span></h2>
 {% for h in A.headers %}
 <div class="mono ar {% if h.authserv_id == prov.authserv_id %}chosen{% endif %}">{{ h.raw }}</div>
-{% else %}<p class="muted">Keine.</p>{% endfor %}
-{% for h in A.received_spf %}<div class="mono ar">Received-SPF: {{ h.raw }}</div>{% endfor %}
+{% else %}<p class="muted">{{ _("Keine.") }}</p>{% endfor %}
+{% for h in A.received_spf %}<div class="mono ar">{{ _("Received-SPF:") }} {{ h.raw }}</div>{% endfor %}
 {% endif %}
 
 {% if R.dns and R.dns.result %}
-<details class="dnslog"><summary>DNS-Abfragen ({{ R.dns.result.lookups|length }})</summary>
+<details class="dnslog"><summary>{{ _("DNS-Abfragen (") }}{{ R.dns.result.lookups|length }})</summary>
 <table class="grid">
   {% for l in R.dns.result.lookups %}
   <tr><td class="mono">{{ l.type }}</td><td class="mono">{{ l.name }}</td>
@@ -124,5 +124,5 @@
 </table></details>
 {% endif %}
 {% else %}
-<p class="muted">Noch keine Analyse vorhanden.</p>
+<p class="muted">{{ _("Noch keine Analyse vorhanden.") }}</p>
 {% endif %}
