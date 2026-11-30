@@ -14,6 +14,17 @@ from sqlalchemy.engine import URL, Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 
+def _postgres_password() -> str | None:
+    """POSTGRES_PASSWORD, or the file named by POSTGRES_PASSWORD_FILE (the
+    quick-start compose generates the password into a shared volume)."""
+    if os.environ.get("POSTGRES_PASSWORD"):
+        return os.environ["POSTGRES_PASSWORD"]
+    path = os.environ.get("POSTGRES_PASSWORD_FILE")
+    if path:
+        return Path(path).read_text().strip()
+    return None
+
+
 def database_url() -> str | URL:
     """DATABASE_URL wins; otherwise build a Postgres URL from POSTGRES_*.
 
@@ -26,7 +37,7 @@ def database_url() -> str | URL:
         return URL.create(
             "postgresql+psycopg",
             username=os.environ.get("POSTGRES_USER", "mailanalyzer"),
-            password=os.environ.get("POSTGRES_PASSWORD"),
+            password=_postgres_password(),
             host=os.environ["POSTGRES_HOST"],
             port=int(os.environ.get("POSTGRES_PORT", "5432")),
             database=os.environ.get("POSTGRES_DB", "mailanalyzer"),

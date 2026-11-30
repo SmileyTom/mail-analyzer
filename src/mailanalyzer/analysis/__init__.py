@@ -14,12 +14,12 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from ..config import AppConfig
 from ..db import session_scope
-from ..models import AnalysisResult, Event, Folder, Location, Message, utcnow
+from ..models import AnalysisResult, Draft, Event, Folder, Location, Message, MessageTag, utcnow
 from ..parsing import body_text, raw_headers
 from ..storage import RawStore
 from .authresults import AuthResultsModule
@@ -184,21 +184,26 @@ class AnalysisRunner:
                                          created_at=utcnow()))
                     msg.analysis_version = PIPELINE_VERSION
 
-    def cleanup_uploads(self) -> int:
-        days = self.config.upload.retention_days
-        if days <= 0:
-            return 0
-        cutoff = utcnow() - timedelta(days=days)
+    def cleanup_uploads(self, everything: bool = False) -> int:
+        """Delete uploads older than the retention period – or all of them."""
+        from ..settings import upload_retention
         removed = 0
         with session_scope(self.factory) as s:
-            old = s.scalars(select(Message).where(Message.source == "upload",
-                                                  Message.first_seen_at < cutoff)).all()
+            stmt = select(Message).where(Message.source == "upload")
+            if not everything:
+                days = upload_retention(s, self.config)
+                if days <= 0:
+                    return 0
+                stmt = stmt.where(Message.first_seen_at < utcnow() - timedelta(days=days))
+            old = s.scalars(stmt).all()
             for msg in old:
                 if s.scalar(select(Location.id).where(Location.message_id == msg.id).limit(1)):
                     msg.source = "imap"  # also arrived via IMAP meanwhile – keep it
                     continue
                 s.execute(delete(AnalysisResult).where(AnalysisResult.message_id == msg.id))
                 s.execute(delete(Event).where(Event.message_id == msg.id))
+                s.execute(delete(MessageTag).where(MessageTag.message_id == msg.id))
+                s.execute(update(Draft).where(Draft.ref_message_id == msg.id).values(ref_message_id=None))
                 sha = msg.sha256
                 s.delete(msg)
                 s.flush()

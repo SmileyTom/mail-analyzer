@@ -160,6 +160,32 @@ def outbox_loop(config: AppConfig, factory, store: RawStore, stop: threading.Eve
             log.exception("outbox loop failed")
 
 
+def start(config: AppConfig, factory, store: RawStore, stop: threading.Event) -> list[threading.Thread]:
+    """Start the background threads (sync per account, threads backfill,
+    analysis, outbox). Used by the worker process and by `mail-analyzer serve`."""
+    threads = []
+
+    def spawn(target, args, name):
+        t = threading.Thread(target=target, args=args, name=name, daemon=True)
+        t.start()
+        threads.append(t)
+
+    for acc in config.accounts:
+        if not acc.enabled:
+            continue
+        spawn(account_loop, (acc, AccountSyncer(acc, factory, store), stop), f"acc-{acc.id}")
+    if not config.accounts:
+        log.info("no accounts configured – upload mode")
+    elif not threads:
+        log.warning("no enabled accounts configured")
+    spawn(threads_backfill, (factory, store, stop), "threads")
+    runner = AnalysisRunner(config, factory, store)
+    spawn(runner.run_forever, (stop,), "analysis")
+    if config.sending_accounts:
+        spawn(outbox_loop, (config, factory, store, stop), "outbox")
+    return threads
+
+
 def run(config: AppConfig) -> None:
     engine = make_engine()
     init_db(engine)
@@ -173,30 +199,7 @@ def run(config: AppConfig) -> None:
 
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
-
-    threads = []
-    for acc in config.accounts:
-        if not acc.enabled:
-            continue
-        syncer = AccountSyncer(acc, factory, store)
-        t = threading.Thread(target=account_loop, args=(acc, syncer, stop), name=f"acc-{acc.id}",
-                             daemon=True)
-        t.start()
-        threads.append(t)
-    if not threads:
-        log.warning("no enabled accounts configured")
-    t = threading.Thread(target=threads_backfill, args=(factory, store, stop), name="threads",
-                         daemon=True)
-    t.start()
-    runner = AnalysisRunner(config, factory, store)
-    t = threading.Thread(target=runner.run_forever, args=(stop,), name="analysis", daemon=True)
-    t.start()
-    threads.append(t)
-    if config.sending_accounts:
-        t = threading.Thread(target=outbox_loop, args=(config, factory, store, stop), name="outbox",
-                             daemon=True)
-        t.start()
-        threads.append(t)
+    threads = start(config, factory, store, stop)
     stop.wait()
     for t in threads:
         t.join(timeout=30)

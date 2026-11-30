@@ -15,13 +15,18 @@
     {% if f == "password" %}
     <form method="post" action="/login/password">
       <input type="hidden" name="next" value="{{ next }}"><input type="hidden" name="reauth" value="{{ reauth }}">
-      <label>{{ _("Passwort") }} <input type="password" name="password" autocomplete="current-password" required {% if loop.first %}autofocus{% endif %}></label>
+      {# Password managers on iOS (AutoFill providers such as Passbolt) only offer
+         credentials when a username field sits next to the password field. The app
+         has no user names, so the field is only there for them (ignored by the server). #}
+      <input class="autofill-user" type="text" name="username" autocomplete="username" value="{{ login_user }}" tabindex="-1" aria-hidden="true">
+      <label>{{ _("Passwort") }} <input type="password" id="password" name="password" autocomplete="current-password" required {% if loop.first %}autofocus{% endif %}></label>
       <button type="submit">{{ _("Weiter") }}</button>
     </form>
     {% elif f == "totp" %}
     <form method="post" action="/login/totp">
       <input type="hidden" name="next" value="{{ next }}"><input type="hidden" name="reauth" value="{{ reauth }}">
-      <label>{{ _("Einmalcode aus der Authenticator-App") }} <input name="code" inputmode="numeric" pattern="[0-9 ]*" maxlength="8" autocomplete="one-time-code" required {% if loop.first %}autofocus{% endif %}></label>
+      <input class="autofill-user" type="text" name="username" autocomplete="username" value="{{ login_user }}" tabindex="-1" aria-hidden="true">
+      <label>{{ _("Einmalcode aus der Authenticator-App") }} <input type="text" id="totp" name="code" inputmode="numeric" pattern="[0-9 ]*" maxlength="8" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false" required {% if loop.first %}autofocus{% endif %}></label>
       <button type="submit">{{ _("Weiter") }}</button>
     </form>
     {% elif f == "passkey" %}

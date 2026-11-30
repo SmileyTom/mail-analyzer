@@ -354,10 +354,26 @@ class AppConfig(BaseModel):
         return [a for a in self.accounts if a.can_send] if self.compose.enabled else []
 
 
+# Without a config file the app starts in upload mode: no accounts, uploads
+# are deleted after 30 days (privacy default for "analysis only" installs).
+DEFAULT_UPLOAD_RETENTION_DAYS = 30
+
+
+def default_config() -> AppConfig:
+    return AppConfig(upload=UploadConfig(retention_days=DEFAULT_UPLOAD_RETENTION_DAYS))
+
+
 def load_config(path: str | os.PathLike | None = None) -> AppConfig:
+    """Read config.yaml. A missing file is fine (defaults, see default_config)
+    unless MA_CONFIG_REQUIRED=1 – useful for installs managed by file."""
     path = Path(path or os.environ.get("MA_CONFIG", "/config/config.yaml"))
     if not path.is_file():
-        raise ConfigError(f"config file not found: {path}")
+        if os.environ.get("MA_CONFIG_REQUIRED", "").lower() in ("1", "true", "yes"):
+            raise ConfigError(f"config file not found: {path}")
+        import logging
+        logging.getLogger("mailanalyzer.config").info(
+            "no config file at %s – starting without accounts (upload mode)", path)
+        return default_config()
     data = yaml.safe_load(path.read_text()) or {}
     try:
         return AppConfig.model_validate(data)

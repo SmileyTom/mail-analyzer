@@ -41,8 +41,13 @@ their mail without disturbing their normal clients (Apple Mail, phone, …).
 * **Statistics** – per sender (org) domain: DMARC/DKIM/SPF pass rates, DMARC
   results per month, third-party DKIM signers without alignment, indicator hits;
   filter by period and account.
-* **`.eml` upload** – drag & drop foreign messages for analysis (kept apart, never
-  backed up).
+* **Upload & analyse** – drag & drop `.eml`, `.mbox` or `.zip` files anywhere in
+  the window or paste the message source (⌘V). Mails *forwarded as attachment*
+  (abuse reports) can be extracted and analysed byte for byte. Without any
+  mailbox configured the app is a pure analysis tool whose start page is one big
+  drop area; uploads are deleted automatically after a configurable number of
+  days. Kept apart from mailbox mail, never backed up. Outlook `.msg` is not
+  supported (save as `.eml` instead).
 * **Search** – full text (Postgres FTS) plus filters such as `dmarc:fail`,
   `d:example.org`, `spf:softfail`, `has:attachment`, `is:deleted`, `after:2025-01-01`,
   negation with `-`.
@@ -81,10 +86,39 @@ their mail without disturbing their normal clients (Apple Mail, phone, …).
   sending, mailbox actions or settings.
 
 > Status: phases 1–3 of the [plan](PLAN.md), the first part of phase 4
-> (indicators, BIMI, compare, statistics) and phase 5 – login and sending
-> ([PLAN_SENDEN.md](PLAN_SENDEN.md)). OAuth2 and a release follow.
+> (indicators, BIMI, compare, statistics), phase 5 – login and sending
+> ([PLAN_SENDEN.md](PLAN_SENDEN.md)) – and the first stages of phase 6
+> ([PLAN_SETUP.md](PLAN_SETUP.md)): ready-made image and upload mode. A setup
+> wizard follows.
 
-## Quick start (Docker)
+## Quick start – ready-made image
+
+Needs Docker (Docker Desktop on macOS/Windows, Docker Engine or Podman on Linux).
+Images exist for Intel/AMD and ARM (Apple Silicon, Raspberry Pi 4/5 with a
+64-bit OS).
+
+```bash
+mkdir mail-analyzer && cd mail-analyzer
+curl -fsSLO https://raw.githubusercontent.com/SmileyTom/mail-analyzer/main/deploy/quickstart/compose.yaml
+docker compose up -d
+```
+
+Open <http://localhost:8080> and drop a message onto the window. That's it: two
+containers (app + PostgreSQL), the database password is generated on the first
+start, everything is kept in Docker volumes.
+
+* Update: `docker compose pull && docker compose up -d`
+* Other port: `MA_PORT=8081 docker compose up -d`
+* Remove including all data: `docker compose down -v`
+
+Without configuration the app runs in **upload mode** (analysis only, no
+mailboxes). Connecting mailboxes currently still needs a `config.yaml` (see the
+advanced setup below); a setup wizard in the app is planned.
+
+The app is only reachable from this computer. Before opening it to other
+devices, set up the login under **Settings → Security**.
+
+## Advanced setup – mailboxes, built from source
 
 ```bash
 cp config/config.example.yaml config/config.yaml   # configure accounts
@@ -94,7 +128,9 @@ docker compose up -d --build
 
 Open <http://127.0.0.1:8080>. Sync progress and errors are on `/status`.
 The first sync of a large mailbox (tens of thousands of messages) takes a while;
-the list fills up as it goes.
+the list fills up as it goes. This setup runs web UI, worker and backup in
+separate containers (`mail-analyzer serve --role web|worker|backup`); the
+ready-made image runs everything in one process (`mail-analyzer serve`).
 
 ### Provider notes
 
@@ -253,7 +289,8 @@ an excluded folder (e.g. Trash) therefore shows up as a deletion.
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/pytest
 # run locally against SQLite:
-MA_CONFIG=config/config.yaml .venv/bin/mail-analyzer-worker
+MA_CONFIG=config/config.yaml .venv/bin/mail-analyzer serve      # web + background services
+# or only the web UI with auto-reload:
 MA_CONFIG=config/config.yaml .venv/bin/uvicorn mailanalyzer.web.app:app --reload
 ```
 

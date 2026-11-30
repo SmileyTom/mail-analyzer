@@ -1,4 +1,6 @@
-# mail-analyzer – docker compose
+# mail-analyzer – docker compose, "advanced" setup: build from source,
+# config.yaml + .env, web/worker/backup in separate containers.
+# For the quick start with the ready-made image see deploy/quickstart/.
 #
 #   cp config/config.example.yaml config/config.yaml   # edit accounts
 #   cp .env.example .env                               # set passwords
@@ -33,6 +35,7 @@ x-app: &app
 services:
   web:
     <<: *app
+    command: ["mail-analyzer", "serve", "--role", "web"]
     ports:
       - "127.0.0.1:${MA_PORT:-8080}:8080"
     healthcheck:
@@ -44,6 +47,8 @@ services:
   worker:
     <<: *app
     command: ["mail-analyzer-worker"]
+    healthcheck:
+      disable: true   # no web server in this container
 
   # Encrypted .eml backup. Enable in config.yaml (backup.enabled: true),
   # set MA_BACKUP_PASSWORD and MA_BACKUP_DIR in .env, then start with
@@ -53,6 +58,8 @@ services:
     <<: *app
     command: ["mail-analyzer-backup"]
     profiles: ["backup"]
+    healthcheck:
+      disable: true
     volumes:
       - ./config:/config:ro
       - ${MA_DATA_DIR:-./data}/raw:/data/raw:ro

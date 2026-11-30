@@ -1,0 +1,69 @@
+# mail-analyzer – quick start with the ready-made image.
+#
+#   mkdir mail-analyzer && cd mail-analyzer
+#   curl -fsSLO https://raw.githubusercontent.com/SmileyTom/mail-analyzer/main/deploy/quickstart/compose.yaml
+#   docker compose up -d
+#
+# Then open http://localhost:8080
+#
+# Nothing else to configure: the database password is generated on the first
+# start and stays inside the "secrets" volume. All data lives in the volumes
+# "data" (mails) and "pgdata" (database) – `docker compose down` keeps them,
+# `docker compose down -v` deletes everything.
+#
+# Update:  docker compose pull && docker compose up -d
+# Other port:  MA_PORT=8081 docker compose up -d
+#
+# The app is only reachable from this computer (127.0.0.1). Do not publish it
+# on 0.0.0.0 without setting up the login (Settings → Security) first.
+
+name: mail-analyzer
+
+services:
+  app:
+    image: ghcr.io/smileytom/mail-analyzer:${MA_VERSION:-latest}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MA_PORT:-8080}:8080"
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PASSWORD_FILE: /run/ma-secrets/db-password
+      TZ: ${TZ:-Europe/Berlin}
+    volumes:
+      - data:/data
+      - secrets:/run/ma-secrets:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17-alpine   # major version pinned on purpose – upgrades need a dump/restore
+    restart: unless-stopped
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        f=/run/ma-secrets/db-password
+        if [ ! -s "$$f" ]; then
+          umask 077
+          head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$$f"
+        fi
+        chown 10001:70 "$$f" && chmod 0440 "$$f"
+        export POSTGRES_PASSWORD_FILE="$$f"
+        exec docker-entrypoint.sh postgres
+    environment:
+      POSTGRES_USER: mailanalyzer
+      POSTGRES_DB: mailanalyzer
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - secrets:/run/ma-secrets
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mailanalyzer -d mailanalyzer"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  data:
+  pgdata:
+  secrets:

@@ -39,12 +39,14 @@ a { color: var(--accent); text-decoration: none; }
 tr.total td { font-weight: 600; }
 
 /* top bar */
-.topbar { display: flex; align-items: center; gap: 16px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--bg2); }
+.topbar { display: flex; align-items: center; gap: 16px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--bg2); position: relative; }
 .brand { font-weight: 600; color: var(--fg); display: inline-flex; align-items: center; gap: 7px; }
 .brand-icon { width: 20px; height: 20px; }
 .search { flex: 1; max-width: 520px; }
 .search input { width: 100%; padding: 5px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--fg); }
-.topnav { margin-left: auto; display: flex; gap: 14px; }
+.topright { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+.topnav { display: flex; gap: 14px; }
+.more-toggle { display: none; }
 
 /* three-column mail layout */
 .mail { flex: 1; display: grid; min-height: 0;
@@ -198,10 +200,22 @@ table.route td.n { color: var(--muted); }
   .topbar .brand-icon { width: 24px; height: 24px; }
   .nav-toggle { display: inline-block; font-size: 20px; line-height: 1; padding: 4px 8px; border: none;
     background: none; color: var(--fg); cursor: pointer; }
-  .search { order: 10; flex: 1 0 100%; max-width: none; }
-  .search input { font-size: 16px; padding: 7px 10px; }   /* 16px: no zoom-in on iOS */
+  /* one row: icon · ☰ · search · ✎ · ⋯ (the other links in a drop-down) */
+  .topbar { flex-wrap: nowrap; }
+  .search { flex: 1 1 auto; min-width: 0; max-width: none; }
+  .search input { font-size: 16px; padding: 6px 10px; }   /* 16px: no zoom-in on iOS */
   .upload { display: none; }
-  .topnav { gap: 12px; overflow-x: auto; font-size: 13px; }
+  .topright { gap: 4px; flex: 0 0 auto; }
+  .compose-link { font-size: 20px; line-height: 1; padding: 4px 6px; }
+  .compose-link .label { display: none; }
+  .more-toggle { display: inline-block; font-size: 22px; line-height: 1; padding: 2px 8px; border: none;
+    background: none; color: var(--fg); cursor: pointer; }
+  .topnav { display: none; position: absolute; top: calc(100% + 4px); right: 8px; z-index: 60;
+    flex-direction: column; gap: 0; min-width: 180px; padding: 6px 0; font-size: 16px;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
+  .topnav.open { display: flex; }
+  .topnav > a, .topnav .logout button { display: block; padding: 10px 16px; text-align: left; width: 100%; }
+  .topnav .logout { display: block; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
   .mail, .layout-preview_below .mail { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr); }
   .resizer { display: none; }
   .list, .pane, .layout-preview_below .list, .layout-preview_below .pane { grid-column: 1 !important; grid-row: 1 !important; }
@@ -439,3 +453,32 @@ button.primary:disabled { opacity: .5; cursor: default; }
 
 [hidden] { display: none !important; }
 .login-step input, .recovery input { width: 100%; box-sizing: border-box; }
+
+/* --- upload mode: start page as drop target ------------------------------ */
+.dropstart { max-width: 640px; margin: 32px auto; padding: 0 20px 40px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+.drop-target { border: 2px dashed var(--line); border-radius: 16px; padding: 36px 24px; text-align: center; background: var(--bg2); }
+.drop-target h2 { margin: 6px 0 2px; font-size: 22px; }
+.drop-target p { margin: 6px 0; }
+.drop-icon { font-size: 44px; line-height: 1; color: var(--accent); }
+.drop-target label.btn.primary { display: inline-block; padding: 8px 20px; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
+.drop-target .formats { font-size: 13px; margin-top: 14px; }
+.dropstart details { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+.dropstart summary { cursor: pointer; font-weight: 600; }
+.dropstart textarea { width: 100%; box-sizing: border-box; margin-top: 8px; font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
+.dropstart dl { margin: 8px 0 0; }
+.dropstart dt { font-weight: 600; margin-top: 8px; }
+.dropstart dd { margin: 2px 0 0; color: var(--muted); }
+.dropstart .privacy { font-size: 12px; }
+.dropzone.result { font-size: 15px; }
+.upload-result { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; max-width: 560px; display: flex; flex-direction: column; gap: 8px; }
+.upload-result ul { margin: 0; padding-left: 18px; color: var(--muted); max-height: 40vh; overflow-y: auto; }
+.upload-result button { align-self: flex-end; }
+.attached-mails { margin-top: 6px; flex-wrap: wrap; }
+.attached-mails button { margin-left: auto; }
+form.inline-form { margin: 8px 0 0; }
+button.danger { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid #c0392b; background: transparent; color: #c0392b; cursor: pointer; }
+
+/* username field only for password managers (see login.html): present for
+   autofill heuristics, invisible for people */
+.autofill-user { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); border: 0; white-space: nowrap; opacity: 0; }

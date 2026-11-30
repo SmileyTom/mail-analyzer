@@ -11,22 +11,24 @@
 </form>
 {% if upload_enabled %}
 <form class="upload" method="post" action="/upload" enctype="multipart/form-data">
-  <label class="upload-btn" title="{{ _(".eml-Dateien zur Analyse hochladen (oder auf das Fenster ziehen)") }}">{{ _(".eml hochladen") }}
-    <input type="file" name="files" accept=".eml,message/rfc822" multiple hidden>
+  <label class="upload-btn" title="{{ _("Mails zur Analyse hochladen: .eml, .mbox, .zip (oder auf das Fenster ziehen)") }}">{{ _("Mail hochladen") }}
+    <input type="file" name="files" accept=".eml,.mbox,.zip,.msg,.txt,message/rfc822" multiple hidden>
   </label>
 </form>
 {% endif %}
 {% endblock %}
 {% block content %}
 <main class="mail density-{{ ui.density }}{% if pane %} show-pane{% endif %}" {% if upload_enabled %}data-upload="1"{% endif %}>
-  <div class="dropzone" hidden>{{ _(".eml-Dateien hier ablegen zur Analyse") }}</div>
+  <div class="dropzone" hidden>{{ _("Mails hier ablegen zur Analyse (.eml, .mbox, .zip)") }}</div>
   <div class="nav-backdrop" hidden></div>
   <aside class="sidebar">
     <div class="group">
+      {% if not upload_only %}
       <a class="nav {% if active_view == 'inbox' %}active{% endif %}" href="/mail?view=inbox">{{ _("Alle Posteingänge") }}</a>
       <a class="nav {% if active_view == 'all' and not (q and saved_searches and saved_searches|selectattr('query', 'equalto', q)|list) %}active{% endif %}" href="/mail?view=all">{{ _("Alle Nachrichten") }}</a>
       <a class="nav {% if active_view == 'deleted' %}active{% endif %}" href="/mail?view=deleted">{{ _("Auf Server gelöscht") }}
         {% if deleted_count %}<span class="count">{{ deleted_count }}</span>{% endif %}</a>
+      {% endif %}
       {% if upload_enabled %}<a class="nav {% if active_view == 'uploads' %}active{% endif %}" href="/mail?view=uploads">{{ _("Hochgeladen") }}
         {% if upload_count %}<span class="count">{{ upload_count }}</span>{% endif %}</a>{% endif %}
       {% if compose_counts %}<a class="nav" href="/drafts">{{ _("Entwürfe") }}{% if compose_counts.drafts %}<span class="count">{{ compose_counts.drafts }}</span>{% endif %}</a>
@@ -72,7 +74,7 @@
       </div>
     </div>
     {% else %}
-    <p class="hint">{{ _("Noch keine Konten synchronisiert. Status siehe") }} <a href="/status">{{ _("Status") }}</a>.</p>
+    {% if not upload_only %}<p class="hint">{{ _("Noch keine Konten synchronisiert. Status siehe") }} <a href="/status">{{ _("Status") }}</a>.</p>{% endif %}
     {% endfor %}
   </aside>
   <div class="resizer" data-resize="sidebar" role="separator" aria-orientation="vertical"
@@ -156,6 +158,7 @@
 
   <section class="pane" id="pane">
     {% if pane %}{% with p=pane %}{% include "_pane.html" with context %}{% endwith %}
+    {% elif upload_enabled and (view == "uploads" or upload_only) and not current_folder %}{% include "_dropstart.html" %}
     {% else %}<div class="placeholder">{{ _("Keine Nachricht ausgewählt") }}</div>{% endif %}
   </section>
 </main>

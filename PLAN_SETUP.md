@@ -256,3 +256,14 @@ Das Image läuft überall, wo Linux-Container laufen; nötig ist nur das passend
 5. ~~Einfache Ansicht als Standard für Profil C?~~ → entschieden: wird im Setup abgefragt (Schritt 5), Vorauswahl je Profil, später in den Einstellungen änderbar.
 6. ~~Datenbank~~ → entschieden: immer Postgres (Abschnitt 7.2a).
 7. **Mehrere Benutzer:** vorerst nicht; die neuen Tabellen in 6c bekommen aber schon eine Besitzer-Spalte, damit ein späterer Umbau einfacher wird. Bis dahin: pro Person eine eigene Installation.
+
+---
+
+## 12. Umsetzungsstand
+
+- **6a umgesetzt:** `mail-analyzer serve` (alle Rollen in einem Prozess, `--role web|worker|backup` für den getrennten Betrieb), Start ohne `config.yaml` (Upload-Modus, Uploads nach 30 Tagen gelöscht; `MA_CONFIG_REQUIRED=1` erzwingt die Datei), `deploy/quickstart/compose.yaml` mit Postgres und beim ersten Start erzeugtem DB-Passwort (`POSTGRES_PASSWORD_FILE`), Health-Check im Image, GitHub Actions (Tests; Image für amd64 + arm64 nach GHCR: `edge` von `main`, `x.y.z`/`x.y`/`latest` von Tags `v*`), README mit Schnellstart.
+  - Abweichung: Die Schnellstart-Datei liegt unter `deploy/quickstart/`, nicht im Wurzelverzeichnis – sonst würde `docker compose` im Repo `compose.yaml` statt der bestehenden `docker-compose.yml` nehmen.
+  - Offen: Test auf Windows und Linux (Checkliste je Release); GHCR-Paket nach dem ersten Build einmal auf „öffentlich“ stellen.
+- **6b umgesetzt:** `.mbox`, `.zip` (mit Grenzen gegen Zip-Bomben), Quelltext einfügen (Textfeld und ⌘V überall), angehängte Mails (message/rfc822 und `.eml`-Anhänge) byteidentisch übernehmen, Startseite als Ablagefläche mit Anleitung je Mail-Programm, ausgedünnte Oberfläche ohne Konten, Fehlerliste beim Upload, Aufbewahrung in den Einstellungen änderbar, „Alle hochgeladenen Mails löschen“.
+  - `.msg` nicht umgesetzt (keine MIT-kompatible Bibliothek, kein Testmaterial, DKIM wäre nach der Umwandlung nicht prüfbar); beim Hochladen erscheint eine Anleitung, wie man aus Outlook `.eml` bzw. die Internetkopfzeilen bekommt.
+

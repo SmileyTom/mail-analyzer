@@ -1,0 +1,39 @@
+<div class="dropstart">
+  <div class="drop-target">
+    <div class="drop-icon" aria-hidden="true">✉︎</div>
+    <h2>{{ _("Mail hierher ziehen") }}</h2>
+    <p class="muted">{{ _("oder") }}</p>
+    <label class="btn primary">{{ _("Datei auswählen …") }}
+      <input type="file" class="drop-input" accept=".eml,.mbox,.zip,.msg,.txt,message/rfc822" multiple hidden>
+    </label>
+    <p class="muted formats">{{ _("Unterstützt: .eml, .mbox und .zip mit Mails darin. Quelltext einfügen geht auch: einfach ⌘V bzw. Strg+V drücken.") }}</p>
+  </div>
+
+  <details class="paste-box">
+    <summary>{{ _("Quelltext einfügen") }}</summary>
+    <textarea class="paste-source" rows="8" spellcheck="false" placeholder="{{ _("Kompletten Quelltext der Mail hier einfügen (beginnt meist mit Received: oder Return-Path:)") }}"></textarea>
+    <p class="muted">{{ _("Eingefügter Text kann Zeilenumbrüche verlieren – dann schlägt die DKIM-Prüfung fehl, obwohl die Mail echt ist. Für ein sicheres Ergebnis die Mail als Datei speichern.") }}</p>
+    <button type="button" class="paste-submit primary">{{ _("Analysieren") }}</button>
+  </details>
+
+  <details class="howto">
+    <summary>{{ _("Wie bekomme ich eine Mail als Datei?") }}</summary>
+    <dl>
+      <dt>{{ _("Apple Mail") }}</dt>
+      <dd>{{ _("Mail aus der Liste direkt in dieses Fenster ziehen – oder Ablage → Sichern unter … → Format „Rohdaten der E-Mail“.") }}</dd>
+      <dt>{{ _("Thunderbird") }}</dt>
+      <dd>{{ _("Mail in dieses Fenster ziehen – oder Datei → Speichern als → Datei (.eml).") }}</dd>
+      <dt>{{ _("Outlook (neu) und Outlook im Web") }}</dt>
+      <dd>{{ _("Mail öffnen → „…“ → Speichern unter bzw. Herunterladen → .eml.") }}</dd>
+      <dt>{{ _("Outlook (klassisch)") }}</dt>
+      <dd>{{ _("Speichert nur .msg, das wird nicht unterstützt. Stattdessen die Mail als Anlage an dich selbst weiterleiten und die Anlage als .eml speichern – oder Datei → Eigenschaften → „Internetkopfzeilen“ kopieren und hier einfügen (nur Header).") }}</dd>
+      <dt>{{ _("Gmail") }}</dt>
+      <dd>{{ _("Mail öffnen → ⋮ → „Original anzeigen“ → „Original herunterladen“.") }}</dd>
+      <dt>{{ _("GMX, WEB.DE und andere Webmailer") }}</dt>
+      <dd>{{ _("In der Mail „Quelltext“ bzw. „Nachrichtenquelle anzeigen“ öffnen, alles kopieren und hier einfügen.") }}</dd>
+      <dt>{{ _("Weitergeleitete Verdachtsmail") }}</dt>
+      <dd>{{ _("Wurde die Mail „als Anhang“ weitergeleitet, die Weiterleitung hochladen – die App bietet dann an, die angehängte Mail direkt zu analysieren.") }}</dd>
+    </dl>
+  </details>
+  <p class="muted privacy">{{ _("Die Mails bleiben auf diesem Rechner. Für die Prüfung von DKIM, SPF und DMARC fragt die App öffentliche DNS-Einträge ab.") }}{% if upload_retention %} {{ _("Hochgeladene Mails werden nach") }} {{ upload_retention }} {{ _("Tagen automatisch gelöscht (änderbar in den Einstellungen).") }}{% endif %}</p>
+</div>

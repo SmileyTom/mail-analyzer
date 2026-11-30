@@ -26,7 +26,7 @@ from markupsafe import Markup
 from sqlalchemy import String, case, cast, func, literal, select
 from sqlalchemy.orm import Session
 
-from .. import __version__, search
+from .. import __version__, importing, search
 from ..actions import ActionError, ActionService, ImapPool
 from ..analysis import PIPELINE_VERSION, AnalysisRunner, latest_results
 from ..config import ALL_TABS, AppConfig, get_config
@@ -36,7 +36,8 @@ from ..models import (Account, BackupState, Event, Folder, Location, Message, Me
 from ..worker_control import RETRY_PREFIX
 from ..backup import REQUEST_KEY as BACKUP_REQUEST, STATUS_KEY as BACKUP_STATUS, VERIFY_KEY as BACKUP_VERIFY
 from ..settings import (compose_limits, effective_ui, reset_compose_limits, reset_ui,
-                        save_compose_limits, save_ui)
+                        reset_upload_retention, save_compose_limits, save_ui, save_upload_retention,
+                        upload_retention)
 from ..parsing import (body_text, decode_header_value, extract_body, mime_parts, mime_tree,
                        raw_headers, summarize)
 from ..storage import RawStore
@@ -474,6 +475,7 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
         (name, [decode_header_value(v) for v in by_name[name]]) for name in KEY_HEADERS if name in by_name
     ]
     ctx["received_count"] = len(by_name.get("received", []))
+    ctx["attached_count"] = importing.count_attached(raw) if config.upload.enabled else 0
     ctx["dkim_count"] = len(by_name.get("dkim-signature", []))
     if tab == "message":
         body = extract_body(raw)
@@ -528,8 +530,15 @@ def favicon() -> Response:
                     headers={"Cache-Control": "public, max-age=604800"})
 
 
+def upload_only(config: AppConfig) -> bool:
+    """No mailboxes configured: the app is a pure analysis tool."""
+    return config.upload.enabled and not config.accounts
+
+
 @app.get("/")
-def index() -> RedirectResponse:
+def index(request: Request) -> RedirectResponse:
+    if upload_only(request.app.state.config):
+        return RedirectResponse("/mail?view=uploads")
     return RedirectResponse("/mail?view=inbox")
 
 
@@ -599,6 +608,8 @@ def mail(
                 Message.deleted_on_server_at.is_not(None))),
             "upload_count": s.scalar(select(func.count()).where(Message.source == "upload")),
             "upload_enabled": config.upload.enabled,
+            "upload_only": upload_only(config),
+            "upload_retention": upload_retention(s, config),
             "compose_counts": composeweb.counts(s) if config.sending_accounts else None,
             "search_errors": search_errors,
             "search_help": search.HELP,
@@ -903,25 +914,77 @@ def _store_upload(request: Request, raw: bytes, filename: str | None) -> int:
         return msg.id
 
 
+SYNC_ANALYZE = 10   # analyse at most this many uploads right away, the rest in the background
+
+
+def _wants_json(request: Request) -> bool:
+    return "application/json" in request.headers.get("accept", "")
+
+
+async def _import(request: Request, items) -> list[int]:
+    ids = []
+    for item in items:
+        mid = await run_in_threadpool(_store_upload, request, item.raw, item.name)
+        if len(ids) < SYNC_ANALYZE:
+            await run_in_threadpool(request.app.state.runner.analyze_message, mid)
+        ids.append(mid)
+    return ids
+
+
 @app.post("/upload")
 async def upload(request: Request, files: list[UploadFile] = File(...)):
     config: AppConfig = request.app.state.config
     if not config.upload.enabled:
         raise HTTPException(404, "upload disabled")
     limit = config.upload.max_size_mb * 1024 * 1024
-    ids = []
+    ids: list[int] = []
+    errors: list[str] = []
+    too_large = False
     for f in files:
         raw = await f.read(limit + 1)
         if len(raw) > limit:
-            raise HTTPException(413, f"{f.filename}: größer als {config.upload.max_size_mb} MB")
+            errors.append(f"{f.filename}: größer als {config.upload.max_size_mb} MB")
+            too_large = True
+            continue
         if not raw.strip():
             continue
-        mid = await run_in_threadpool(_store_upload, request, raw, f.filename)
-        await run_in_threadpool(request.app.state.runner.analyze_message, mid)
-        ids.append(mid)
+        res = await run_in_threadpool(importing.split_upload, f.filename or "", raw, limit * 4)
+        errors.extend(res.errors)
+        ids.extend(await _import(request, res.items))
+    if ids:
+        url = f"/mail?view=uploads&msg={ids[0]}&tab=auth"
+    else:
+        url = "/mail?view=uploads"
+    status = 200 if ids or not errors else (413 if too_large else 422)
+    if _wants_json(request):
+        return JSONResponse({"url": url, "count": len(ids), "errors": errors}, status_code=status)
+    if status != 200:
+        raise HTTPException(status, "; ".join(errors))
+    return RedirectResponse(url, status_code=303)
+
+
+@app.post("/messages/{message_id}/attached")
+async def import_attached(request: Request, message_id: int):
+    """Analyse the mails attached to this one (e.g. a forwarded phishing mail)."""
+    with _session(request) as s:
+        msg = _message_or_404(s, message_id)
+        raw = request.app.state.store.get(msg.sha256)
+        subject = msg.subject or ""
+    found = await run_in_threadpool(importing.attached_messages, raw)
+    items = [importing.Item(f"Anhang von „{subject[:80]}“: {name}", data) for name, data in found]
+    ids = await _import(request, items)
     if not ids:
-        return RedirectResponse("/mail?view=uploads", status_code=303)
-    return RedirectResponse(f"/mail?view=uploads&msg={ids[-1]}&tab=auth", status_code=303)
+        raise HTTPException(404, "keine angehängte Mail gefunden")
+    return RedirectResponse(f"/mail?view=uploads&msg={ids[0]}&tab=auth", status_code=303)
+
+
+@app.post("/uploads/delete")
+async def delete_uploads(request: Request):
+    gate = authweb.require_fresh(request, "settings", "/settings")
+    if gate is not None:
+        return gate
+    n = await run_in_threadpool(request.app.state.runner.cleanup_uploads, True)
+    return RedirectResponse("/settings?" + urlencode({"saved": 1, "deleted": n}), status_code=303)
 
 
 @app.post("/messages/{message_id}/analyze")
@@ -1064,7 +1127,7 @@ def help_page(request: Request):
 
 
 @app.get("/settings", response_class=HTMLResponse)
-def settings_page(request: Request, saved: int = 0, error: str = ""):
+def settings_page(request: Request, saved: int = 0, error: str = "", deleted: int | None = None):
     gate = authweb.require_fresh(request, "settings", "/settings")
     if gate is not None:
         return gate
@@ -1075,6 +1138,9 @@ def settings_page(request: Request, saved: int = 0, error: str = ""):
             "tab_labels": TAB_LABELS, "saved": saved, "error": error,
             "accounts": config.accounts, "compose_enabled": config.compose.enabled,
             "limits": compose_limits(s, config), "limit_defaults": config.compose.limits,
+            "upload_enabled": config.upload.enabled, "upload_retention": upload_retention(s, config),
+            "upload_count": s.scalar(select(func.count()).where(Message.source == "upload")),
+            "deleted": deleted,
         })
 
 
@@ -1089,6 +1155,7 @@ async def settings_save(request: Request):
         with session_scope(request.app.state.factory) as s:
             reset_ui(s)
             reset_compose_limits(s)
+            reset_upload_retention(s)
         return RedirectResponse("/settings?saved=1", status_code=303)
     values = {
         "layout": form.get("layout"), "theme": form.get("theme"), "density": form.get("density"),
@@ -1107,6 +1174,8 @@ async def settings_save(request: Request):
                 save_compose_limits(s, config, {
                     "max_attachment_mb": str(form.get("max_attachment_mb") or "").replace(",", "."),
                     "max_attachments": form.get("max_attachments")})
+            if config.upload.enabled and form.get("upload_retention_days") is not None:
+                save_upload_retention(s, form.get("upload_retention_days"))
     except ValueError as exc:
         return RedirectResponse("/settings?" + urlencode({"error": str(exc)[:300]}), status_code=303)
     return RedirectResponse("/settings?saved=1", status_code=303)
@@ -1117,5 +1186,10 @@ from . import authweb, composeweb  # noqa: E402  (need templates & helpers defin
 
 app.include_router(authweb.router)
 app.include_router(composeweb.router)
+# user name offered to password managers on the login page (the app itself has
+# no user names; matches the old HTTP Basic user so existing entries still fit)
+templates.env.globals["login_user"] = os.environ.get("MA_AUTH_USER") or "admin"
+templates.env.globals["upload_only_mode"] = lambda: bool(
+    getattr(app.state, "config", None) is not None and upload_only(app.state.config))
 templates.env.globals["compose_on"] = lambda: bool(
     getattr(app.state, "config", None) is not None and composeweb.enabled(app.state.config))

@@ -4,7 +4,8 @@
 <main class="page settings">
   <h1>{{ _("Einstellungen") }}</h1>
   <p><a href="/settings/security">{{ _("Sicherheit: Anmeldung, Passkeys, Einmalcodes …") }} ›</a></p>
-  {% if saved %}<div class="notice ok">{{ _("Gespeichert.") }}</div>{% endif %}
+  {% if deleted is not none %}<div class="notice ok">{{ deleted }} {{ _("hochgeladene Mail(s) gelöscht.") }}</div>
+  {% elif saved %}<div class="notice ok">{{ _("Gespeichert.") }}</div>{% endif %}
   {% if error %}<div class="warn">{{ _("Nicht gespeichert:") }} {{ error }}</div>{% endif %}
   <form method="post" action="/settings">
     <fieldset>
@@ -49,11 +50,23 @@
       <p class="muted">{{ _("Standard aus config.yaml:") }} {{ limit_defaults.max_attachment_mb|round(1) }} MB · {{ limit_defaults.max_attachments }}. {{ _("Der Provider hat eigene Grenzen (GMX und WEB.DE nehmen meist nicht mehr als rund 20–50 MB an); Anhänge werden beim Senden um etwa ein Drittel größer (Base64).") }}</p>
     </fieldset>
     {% endif %}
+    {% if upload_enabled %}
+    <fieldset>
+      <legend>{{ _("Hochgeladene Mails") }}</legend>
+      <label>{{ _("Automatisch löschen nach (Tagen)") }} <input type="number" name="upload_retention_days" min="0" max="36500" value="{{ upload_retention }}"></label>
+      <p class="muted">{{ _("0 = nicht automatisch löschen. Gilt nur für hochgeladene Mails, nicht für Mails aus Postfächern.") }} {{ _("Derzeit gespeichert:") }} {{ upload_count }}.</p>
+    </fieldset>
+    {% endif %}
     <div class="form-actions">
       <button type="submit">{{ _("Speichern") }}</button>
       <button type="submit" name="reset" value="1" class="link">{{ _("Auf Werte aus config.yaml zurücksetzen") }}</button>
     </div>
   </form>
+  {% if upload_enabled and upload_count %}
+  <form method="post" action="/uploads/delete" class="ask-confirm inline-form" data-confirm="{{ _("Alle hochgeladenen Mails endgültig löschen?") }}">
+    <button type="submit" class="danger">{{ _("Alle hochgeladenen Mails löschen") }}</button>
+  </form>
+  {% endif %}
 
   <h2>{{ _("Konten") }}</h2>
   <p class="muted">{{ _("Schreibzugriff, Sonderordner und „beim Öffnen als gelesen markieren“ werden pro Konto in") }} <code>{{ _("config/config.yaml") }}</code> {{ _("festgelegt.") }}</p>

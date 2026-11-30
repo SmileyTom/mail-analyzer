@@ -36,6 +36,12 @@
     "Fehler – erneut versuchen": "Error – try again",
     "Datei(en) werden analysiert …": "file(s) being analysed …",
     "Upload fehlgeschlagen": "Upload failed",
+    "Mail(s) übernommen, einige Dateien nicht:": "message(s) imported, some files were not:",
+    "Nichts übernommen:": "Nothing imported:",
+    "Ergebnis öffnen": "Open result",
+    "Schließen": "Close",
+    "eingefügt": "pasted",
+    "Das sieht nicht nach dem Quelltext einer Mail aus – er beginnt mit Kopfzeilen wie „Received:“ oder „From:“.": "This does not look like the source of a message – it starts with header lines such as “Received:” or “From:”.",
     "Aktionen gelten für die Auswahl": "Actions apply to the selection",
     "Archiv-Ordner fehlt": "No archive folder",
     "Spam-Ordner fehlt": "No junk folder",
@@ -706,20 +712,104 @@
   });
 
   // --------------------------------------------------------------- upload
+  function showUploadResult(zone, data) {
+    zone.hidden = false;
+    zone.classList.add("result");
+    zone.textContent = "";
+    const box = document.createElement("div");
+    box.className = "upload-result";
+    const h = document.createElement("strong");
+    h.textContent = data.count ? data.count + " " + T("Mail(s) übernommen, einige Dateien nicht:") : T("Nichts übernommen:");
+    box.appendChild(h);
+    const ul = document.createElement("ul");
+    data.errors.forEach(function (e) { const li = document.createElement("li"); li.textContent = e; ul.appendChild(li); });
+    box.appendChild(ul);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "primary";
+    btn.textContent = data.count ? T("Ergebnis öffnen") : T("Schließen");
+    btn.addEventListener("click", function () {
+      if (data.count) window.location.href = data.url;
+      else { zone.hidden = true; zone.classList.remove("result"); }
+    });
+    box.appendChild(btn);
+    zone.appendChild(box);
+  }
+
   async function uploadFiles(files) {
     const list = Array.from(files).filter(function (f) { return f.size > 0; });
     if (!list.length) return;
     const fd = new FormData();
     list.forEach(function (f) { fd.append("files", f, f.name); });
     const zone = $(".dropzone");
-    if (zone) { zone.hidden = false; zone.textContent = list.length + " " + T("Datei(en) werden analysiert …"); }
-    const res = await fetch(new URL("/upload", window.location.origin), { method: "POST", body: fd, credentials: "same-origin" });
-    if (res.ok) { window.location.href = res.url; }
-    else if (zone) { zone.textContent = T("Upload fehlgeschlagen") + " (" + res.status + ")"; }
+    if (zone) { zone.hidden = false; zone.classList.remove("result"); zone.textContent = list.length + " " + T("Datei(en) werden analysiert …"); }
+    let res;
+    try {
+      res = await fetch(new URL("/upload", window.location.origin),
+        { method: "POST", body: fd, credentials: "same-origin", headers: { "Accept": "application/json" } });
+    } catch (e) {
+      if (zone) zone.textContent = T("Upload fehlgeschlagen");
+      return;
+    }
+    let data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (data && data.errors && data.errors.length) { if (zone) showUploadResult(zone, data); return; }
+    if (res.ok && data) { window.location.href = data.url; return; }
+    if (zone) zone.textContent = T("Upload fehlgeschlagen") + " (" + res.status + ")";
+  }
+
+  function looksLikeMail(text) {
+    const head = text.replace(/^[\s﻿]+/, "").slice(0, 4000).split(/\r?\n/).slice(0, 60);
+    if (!head.length || !/^[!-9;-~]+:/.test(head[0])) return false;
+    return head.some(function (l) { return /^(from|received|subject|message-id|return-path|date|dkim-signature|authentication-results):/i.test(l); });
+  }
+
+  function uploadText(text) {
+    uploadFiles([new File([text], T("eingefügt") + ".eml", { type: "message/rfc822" })]);
   }
 
   document.addEventListener("change", function (ev) {
-    if (ev.target.matches(".upload input[type=file]")) uploadFiles(ev.target.files);
+    if (ev.target.matches(".upload input[type=file], .drop-input")) uploadFiles(ev.target.files);
+  });
+
+  document.addEventListener("click", function (ev) {
+    if (!ev.target.matches(".paste-submit")) return;
+    const ta = $(".paste-source");
+    if (!ta || !ta.value.trim()) return;
+    if (!looksLikeMail(ta.value)) { window.alert(T("Das sieht nicht nach dem Quelltext einer Mail aus – er beginnt mit Kopfzeilen wie „Received:“ oder „From:“.")); return; }
+    uploadText(ta.value);
+  });
+
+  // Paste anywhere on the mail page (not into a text field): mail source or files.
+  document.addEventListener("paste", function (ev) {
+    if (!$("[data-upload]")) return;
+    const t = ev.target;
+    if (t && t.closest && t.closest("input, textarea, select, [contenteditable]")) return;
+    const dt = ev.clipboardData;
+    if (!dt) return;
+    if (dt.files && dt.files.length) { ev.preventDefault(); uploadFiles(dt.files); return; }
+    const text = dt.getData("text/plain");
+    if (text && looksLikeMail(text)) { ev.preventDefault(); uploadText(text); }
+  });
+
+  // Phone header: the links behind "⋯"
+  document.addEventListener("click", function (ev) {
+    const nav = $("#topnav");
+    const btn = $(".more-toggle");
+    if (!nav || !btn) return;
+    if (ev.target.closest(".more-toggle")) {
+      const open = !nav.classList.contains("open");
+      nav.classList.toggle("open", open);
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+    } else if (!ev.target.closest("#topnav")) {
+      nav.classList.remove("open");
+      btn.setAttribute("aria-expanded", "false");
+    }
+  });
+
+  document.addEventListener("submit", function (ev) {
+    const f = ev.target;
+    if (f.matches("form.ask-confirm") && !window.confirm(f.dataset.confirm || "?")) ev.preventDefault();
   });
 
   let dragDepth = 0;

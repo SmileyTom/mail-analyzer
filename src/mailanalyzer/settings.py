@@ -71,3 +71,35 @@ def reset_compose_limits(s: Session) -> None:
     row = s.get(Setting, LIMITS_KEY)
     if row is not None:
         s.delete(row)
+
+
+UPLOAD_KEY = "upload"
+
+
+def upload_retention(s: Session, config: AppConfig) -> int:
+    """Days after which uploaded mails are deleted (0 = keep). Saved in the
+    app on top of config.yaml."""
+    row = s.get(Setting, UPLOAD_KEY)
+    if row and isinstance(row.value, dict) and isinstance(row.value.get("retention_days"), int):
+        return max(0, row.value["retention_days"])
+    return config.upload.retention_days
+
+
+def save_upload_retention(s: Session, days) -> int:
+    try:
+        days = int(str(days).strip() or 0)
+    except ValueError:
+        raise ValueError("Aufbewahrung: ganze Zahl von Tagen angeben (0 = nicht löschen)")
+    if not 0 <= days <= 36500:
+        raise ValueError("Aufbewahrung: 0 bis 36500 Tage")
+    row = s.get(Setting, UPLOAD_KEY) or Setting(key=UPLOAD_KEY)
+    row.value = {"retention_days": days}
+    row.updated_at = utcnow()
+    s.add(row)
+    return days
+
+
+def reset_upload_retention(s: Session) -> None:
+    row = s.get(Setting, UPLOAD_KEY)
+    if row is not None:
+        s.delete(row)
