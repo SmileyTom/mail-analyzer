@@ -12,7 +12,7 @@ import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import unquote, urlencode
 
 from fastapi import Body, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import (HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse,
@@ -238,7 +238,9 @@ FOLD_COOKIE = "ma_fold"
 
 def _folded(request: Request) -> set[str]:
     """Account ids the user collapsed in the sidebar (cookie set by app.js)."""
-    raw = request.cookies.get(FOLD_COOKIE, "")
+    # app.js writes the value with encodeURIComponent ("a%2Cb"); Starlette
+    # does not percent-decode cookies.
+    raw = unquote(request.cookies.get(FOLD_COOKIE, ""))
     return {p for p in raw.split(",") if p and len(p) <= 64}
 
 
@@ -746,6 +748,20 @@ async def undo(request: Request, batch_id: str):
     except ActionError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
     return _localized(request, result.as_dict())
+
+
+@app.post("/accounts/{account_id}/special-folders")
+async def create_special_folder(request: Request, account_id: str, payload: dict = Body(...)):
+    """Create the missing archive/junk/trash folder after the user confirmed it."""
+    if request.app.state.config.account(account_id) is None:
+        raise HTTPException(404, "unknown account")
+    try:
+        name = await run_in_threadpool(request.app.state.actions.create_special_folder, account_id,
+                                       str(payload.get("purpose", "")), str(payload.get("name", "")),
+                                       bool(payload.get("existing")))
+    except ActionError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return {"account": account_id, "name": name}
 
 
 @app.get("/accounts/{account_id}/folders")

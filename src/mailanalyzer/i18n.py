@@ -35,6 +35,10 @@ EN: dict[str, str] = {
     "Keine Nachrichten.": "No messages.", "← Neuere": "← Newer", "Ältere →": "Older →",
     "Keine Nachricht ausgewählt": "No message selected", "Verschieben nach …": "Move to …",
     "Ordner filtern": "Filter folders", "Abbrechen": "Cancel",
+    "Name des neuen Ordners": "Name of the new folder",
+    "Der Ordner wird auf dem IMAP-Server angelegt und ist danach auch in Apple Mail, im Webmail und auf dem Handy sichtbar.":
+        "The folder is created on the IMAP server and then also shows up in Apple Mail, webmail and on your phone.",
+    "Vorhandenen Ordner wählen …": "Choose existing folder …",
     "{n} Nachrichten ausgewählt": "{n} messages selected",
     # ------------------------------------------------------------- message pane
     "An:": "To:", "Received ·": "Received ·", "DKIM-Signatur(en)": "DKIM signature(s)",

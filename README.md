@@ -123,8 +123,10 @@ recreated, because `restart` keeps the old environment:
 
 Accounts are read-only by default. To enable archive/spam/move/flags for an
 account set `mode: read_write` in `config.yaml`. Target folders are detected via
-IMAP SPECIAL-USE (`\Archive`, `\Junk`, `\Trash`); override them with
-`special_folders`. `mark_read_on_open: true` marks a message as read on the
+IMAP SPECIAL-USE (`\Archive`, `\Junk`, `\Trash`), then by common names
+(`Archive`, `Archiv`, `Spam`, `Trash`, `Papierkorb` …); Gmail archives to
+"All Mail". If no folder is found, the UI offers to create it on the server.
+Override them with `special_folders`. `mark_read_on_open: true` marks a message as read on the
 server when you open it in the app (default: off).
 
 Shortcuts: `e` archive · `!` spam · `Del`/`#` trash · `v` move · `u` read/unread ·

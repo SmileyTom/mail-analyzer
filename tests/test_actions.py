@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
-from mailanalyzer.actions import ActionService, ImapPool, parse_copyuid
+from mailanalyzer.actions import ActionError, ActionService, ImapPool, parse_copyuid
 from mailanalyzer.config import AccountConfig, AppConfig
 from mailanalyzer.models import Action, Event, Folder, Location, Message
 from mailanalyzer.sync import AccountSyncer
@@ -140,13 +140,58 @@ def test_fallback_copy_expunge_without_move(setup, factory):
     assert list(reader.folders["INBOX"].messages) == [2]  # the other \\Deleted mail survives
 
 
-def test_missing_special_folder_gives_clear_error(setup, factory):
+def test_missing_special_folder_can_be_created(setup, factory):
     reader, writer, syncer, svc = setup()
     del reader.folders["Archiv"]
     reader.add("INBOX", make_raw(1))
     syncer.run(reader)
     r = svc.perform("archive", [(1, None)])
-    assert "special_folders.archive" in r.failed[0]["error"]
+    f = r.failed[0]
+    assert "special_folders.archive" in f["error"]
+    assert (f["code"], f["account"], f["purpose"]) == ("missing_folder", "test", "archive")
+    assert svc.create_special_folder("test", "archive", "Ablage") == "Ablage"
+    assert "Ablage" in reader.folders and ("subscribe", "Ablage") in writer.write_log
+    r = svc.perform("archive", [(1, None)])          # found immediately, before the next sync
+    assert r.done == [1] and r.target == "Ablage"
+    syncer.run(reader)                                # sync keeps the folder (no duplicate)
+    assert locations(factory) == [("Ablage", 1)]
+
+
+def test_create_special_folder_uses_namespace_prefix_and_checks_mode(setup):
+    reader, writer, syncer, svc = setup()
+    writer.prefix = "INBOX."
+    assert svc.create_special_folder("test", "junk", "Spam2") == "INBOX.Spam2"
+    with pytest.raises(ActionError):
+        svc.create_special_folder("test", "junk", "  ")
+    _, _, _, ro = setup(mode="read_only")
+    with pytest.raises(ActionError):
+        ro.create_special_folder("test", "archive", "Archive")
+
+
+def test_unflagged_folder_found_by_name(setup, factory):
+    """Folders created by hand often carry no SPECIAL-USE flag."""
+    reader, writer, syncer, svc = setup()
+    del reader.folders["Archiv"]
+    reader.folders["Archive"] = FakeFolder()          # no \\Archive flag in FakeIMAP
+    reader.add("INBOX", make_raw(1))
+    syncer.run(reader)
+    r = svc.perform("archive", [(1, None)])
+    assert r.done == [1] and r.target == "Archive"
+
+
+def test_gmail_archives_to_all_mail(monkeypatch, factory, store, clock):
+    monkeypatch.setenv("TEST_PW", "secret")
+    acc = AccountConfig(id="g", preset="gmail", username="me@gmail.com", password_env="TEST_PW",
+                        mode="read_write")
+    reader = FakeIMAP()
+    reader.folders["[Gmail]/Alle Nachrichten"] = FakeFolder(flags=(b"\\HasNoChildren", b"\\All"))
+    reader.add("INBOX", make_raw(1))
+    AccountSyncer(acc, factory, store, clock=clock).run(reader)
+    writer = FakeIMAP(writable=True)
+    writer.folders = reader.folders
+    svc = ActionService(AppConfig(accounts=[acc]), factory, ImapPool(lambda c: writer), store, clock=clock)
+    r = svc.perform("archive", [(1, None)])
+    assert r.done == [1] and r.target == "[Gmail]/Alle Nachrichten"
 
 
 def test_refuses_when_other_message_sits_at_uid(setup, factory):

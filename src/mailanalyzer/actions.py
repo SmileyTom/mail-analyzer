@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .config import AccountConfig, AppConfig
 from .db import session_scope
-from .models import Action, Event, Folder, Location, Message, utcnow
+from .models import Action, Event, Folder, Location, Message, Setting, utcnow
 from .storage import RawStore
 
 log = logging.getLogger(__name__)
@@ -57,8 +57,58 @@ def header_block(raw: bytes) -> bytes:
     return head.replace(b"\r\n", b"\n").rstrip()
 
 
+SPECIAL_PREFIX = "special:"  # Setting key special:<account>:<purpose> → {"name": folder}
+
+# Folder names (last path segment, case-insensitive) used when the server sets
+# no SPECIAL-USE flag – typical for folders created by hand.
+FOLDER_NAME_HINTS = {
+    "archive": {"archive", "archiv", "archives", "archived", "archivio", "archivo", "archief"},
+    "junk": {"junk", "spam", "junk e-mail", "junk-e-mail", "junk email", "junk mail", "bulk mail",
+             "unerwünscht", "werbung"},
+    "trash": {"trash", "papierkorb", "deleted items", "deleted messages", "gelöscht",
+              "gelöschte objekte", "gelöschte elemente", "bin"},
+}
+
+
+def _leaf(folder: Folder) -> str:
+    if folder.delimiter and folder.delimiter in folder.name:
+        return folder.name.rsplit(folder.delimiter, 1)[1]
+    return folder.name
+
+
+def _is_gmail(acc: AccountConfig) -> bool:
+    host = (acc.host or "").lower()
+    return acc.preset == "gmail" or host.endswith(("gmail.com", "googlemail.com"))
+
+
+def _with_personal_prefix(client, name: str) -> str:
+    """Some servers only allow folders below a prefix such as "INBOX."."""
+    try:
+        personal = client.namespace().personal or []
+    except Exception:
+        return name
+    if not personal:
+        return name
+    prefix = personal[0][0]
+    prefix = prefix.decode() if isinstance(prefix, bytes) else (prefix or "")
+    if prefix and not name.startswith(prefix):
+        return prefix + name
+    return name
+
+
 class ActionError(Exception):
     pass
+
+
+class MissingFolder(ActionError):
+    """No archive/junk/trash folder – the UI offers to create one."""
+
+    LABELS = {"archive": "Archiv", "junk": "Spam", "trash": "Papierkorb"}
+
+    def __init__(self, account_id: str, purpose: str):
+        self.account_id, self.purpose = account_id, purpose
+        super().__init__(f"Kein {self.LABELS[purpose]}-Ordner gefunden – in config.yaml unter "
+                         f"special_folders.{purpose} festlegen oder in der App anlegen")
 
 
 def expand_uid_set(text: str) -> list[int]:
@@ -164,18 +214,72 @@ class ActionService:
         return bool(acc and acc.enabled and acc.mode == "read_write")
 
     def target_folder(self, s: Session, account_id: str, purpose: str) -> str:
+        """Target folder for archive/junk/trash. Order: config.yaml, folder created
+        or chosen in the app, SPECIAL-USE flag, Gmail's "All Mail" for archive,
+        then a folder with a well-known name (many servers don't flag folders
+        that were created by hand)."""
         acc = self.config.account(account_id)
         if acc and purpose in acc.special_folders:
             return acc.special_folders[purpose]  # type: ignore[index]
+        folders = list(s.scalars(select(Folder).where(Folder.account_id == account_id,
+                                                      Folder.removed_at.is_(None),
+                                                      Folder.selectable.is_(True))))
+        by_name = {f.name: f for f in folders}
+        chosen = s.get(Setting, SPECIAL_PREFIX + account_id + ":" + purpose)
+        if chosen and chosen.value and chosen.value.get("name") in by_name:
+            return chosen.value["name"]
         flag = MOVE_PURPOSES[purpose]
-        name = s.scalar(select(Folder.name).where(Folder.account_id == account_id,
-                                                  Folder.special_use == flag,
-                                                  Folder.removed_at.is_(None)))
-        if not name:
-            labels = {"archive": "Archiv", "junk": "Spam", "trash": "Papierkorb"}
-            raise ActionError(f"Kein {labels[purpose]}-Ordner gefunden – in config.yaml unter "
-                              f"special_folders.{purpose} festlegen")
-        return name
+        flagged = sorted(f.name for f in folders if f.special_use == flag)
+        if flagged:
+            return flagged[0]
+        if purpose == "archive" and acc and _is_gmail(acc):
+            all_mail = sorted(f.name for f in folders if f.special_use == "\\All")
+            if all_mail:
+                return all_mail[0]  # Gmail: archiving = removing the INBOX label
+        hints = FOLDER_NAME_HINTS[purpose]
+        named = [f.name for f in folders if _leaf(f).casefold() in hints]
+        if named:
+            return min(named, key=lambda n: (len(n), n))  # prefer top level
+        raise MissingFolder(account_id, purpose)
+
+    def create_special_folder(self, account_id: str, purpose: str, name: str,
+                              existing: bool = False) -> str:
+        """Create the archive/junk/trash folder on the server (after the user
+        confirmed it in the UI) and remember it as the target. existing=True:
+        use a folder the user picked from the server's list as it is."""
+        if purpose not in FOLDER_NAME_HINTS:
+            raise ActionError(f"Unbekannter Ordnertyp: {purpose}")
+        if not self.writable(account_id):
+            raise ActionError(f"Konto {account_id} ist nur lesend (mode: read_only)")
+        name = str(name).strip() if existing else " ".join(str(name).split())
+        if not name or len(name) > 200 or any(ord(c) < 32 for c in name) or name.upper() == "INBOX":
+            raise ActionError("Ungültiger Ordnername")
+        cfg = self.config.account(account_id)
+        with self.pool.session(cfg) as client:
+            full = name if existing else _with_personal_prefix(client, name)
+            if existing and not client.folder_exists(full):
+                raise ActionError(f"Ordner {full} gibt es auf dem Server nicht")
+            if not client.folder_exists(full):
+                client.create_folder(full)
+                log.info("[%s] created folder %r for %s", account_id, full, purpose)
+            try:
+                client.subscribe_folder(full)
+            except Exception:  # not every server supports/needs subscriptions
+                pass
+            delim = None
+            for _flags, d, n in client.list_folders("", full):
+                delim = (d.decode() if isinstance(d, bytes) else d) if d else None
+        with session_scope(self.factory) as s:
+            f = s.scalar(select(Folder).where(Folder.account_id == account_id, Folder.name == full))
+            if f is None:
+                s.add(Folder(account_id=account_id, name=full, delimiter=delim, selectable=True))
+            else:
+                f.removed_at = None
+            key = SPECIAL_PREFIX + account_id + ":" + purpose
+            row = s.get(Setting, key) or Setting(key=key)
+            row.value, row.updated_at = {"name": full}, self.clock()
+            s.add(row)
+        return full
 
     def resolve(self, s: Session, message_id: int, location_id: int | None) -> Location:
         """The location to act on: the given one, else the best active one in a
@@ -227,6 +331,12 @@ class ActionService:
                     s.flush()
                     groups.setdefault((account_id, loc.folder_id), []).append(act.id)
                     result.target = result.target or dest
+                except MissingFolder as exc:
+                    result.failed.append({"message_id": message_id, "location_id": location_id,
+                                          "error": str(exc), "code": "missing_folder",
+                                          "account": exc.account_id, "purpose": exc.purpose,
+                                          "account_name": (self.config.account(exc.account_id).name
+                                                           or exc.account_id)})
                 except ActionError as exc:
                     result.failed.append({"message_id": message_id, "error": str(exc)})
         # 2) execute per account/folder on one connection

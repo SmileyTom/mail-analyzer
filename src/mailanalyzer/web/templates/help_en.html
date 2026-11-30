@@ -56,7 +56,7 @@
     <li>Archive, junk, trash and move move the message on the IMAP server – Apple Mail and your phone see the change immediately.</li>
     <li>After every action “Undo” appears at the bottom (also <kbd>z</kbd>). Nothing is ever deleted permanently.</li>
     <li>Before every action the app checks that exactly this message is still stored under the saved UID. If another device moved it meanwhile, the action is aborted instead of hitting the wrong message.</li>
-    <li>Target folders (archive/junk/trash) are detected automatically; set different names in <code>config.yaml</code> under <code>special_folders</code>.</li>
+    <li>Target folders (archive/junk/trash) are detected automatically – from the server's flags or common names such as “Archive”/“Archiv”; on Gmail the app archives to “All Mail”. If the folder is missing, the app asks whether to create it. Fixed names can also be set in <code>config.yaml</code> under <code>special_folders</code>.</li>
     <li>Messages deleted on the server stay in this app's archive: “Deleted on server”.</li>
   </ul>
 

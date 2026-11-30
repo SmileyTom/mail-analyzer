@@ -115,3 +115,22 @@ def test_settings_roundtrip(web):
     assert "layout-three_column" in web.get("/mail?view=inbox").text
     bad = web.post("/settings", headers=ORIGIN, data={"layout": "x", "page_size": "5"})
     assert "Nicht gespeichert" in bad.text
+
+
+def test_create_missing_folder_via_api(web):
+    del web.reader.folders["Archiv"]
+    # the folder row still exists in the DB until the next sync; drop it there too
+    from mailanalyzer.web import app as webapp
+    from mailanalyzer.models import Folder, utcnow
+    from sqlalchemy import update
+    with webapp.app.state.actions.factory() as s:
+        s.execute(update(Folder).where(Folder.name == "Archiv").values(removed_at=utcnow()))
+        s.commit()
+    r = web.post("/actions", headers=ORIGIN, json={"purpose": "archive", "items": [{"message_id": 1}]}).json()
+    assert r["failed"][0]["code"] == "missing_folder"
+    c = web.post("/accounts/test/special-folders", headers=ORIGIN, json={"purpose": "archive", "name": "Archiv neu"})
+    assert c.status_code == 200 and c.json()["name"] == "Archiv neu"
+    r = web.post("/actions", headers=ORIGIN, json={"purpose": "archive", "items": [{"message_id": 1}]}).json()
+    assert r["done"] == [1] and r["target"] == "Archiv neu"
+    bad = web.post("/accounts/other/special-folders", headers=ORIGIN, json={"purpose": "archive", "name": "X"})
+    assert bad.status_code == 400

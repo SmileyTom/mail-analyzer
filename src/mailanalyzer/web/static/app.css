@@ -210,6 +210,35 @@ button.link { background: none; border: none; color: var(--accent); cursor: poin
 .folder-list button:hover { background: var(--accent-bg); }
 .dialog-actions { display: flex; justify-content: flex-end; }
 
+.folder-dialog { border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px 18px; width: min(460px, 92vw);
+  background: var(--bg); color: var(--fg); box-shadow: 0 18px 50px rgba(0,0,0,.25); }
+.folder-dialog::backdrop { background: rgba(0,0,0,.35); backdrop-filter: blur(2px); }
+.folder-dialog[open] { animation: fd-in .14s ease-out; }
+@keyframes fd-in { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
+.fd-head { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 16px; }
+.fd-icon { flex: none; width: 44px; height: 44px; padding: 9px; border-radius: 11px; background: var(--accent-bg); }
+.fd-icon .fd-folder { fill: var(--accent); opacity: .9; }
+.fd-icon .fd-plus { fill: none; stroke: var(--bg); stroke-width: 2; stroke-linecap: round; }
+.fd-title { margin: 2px 0 4px; font-size: 16px; }
+.fd-text { margin: 0; color: var(--muted); line-height: 1.45; }
+.fd-text strong { color: var(--fg); font-weight: 600; }
+.fd-label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 5px; }
+.fd-name { width: 100%; box-sizing: border-box; font: inherit; padding: 7px 10px; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--bg); color: var(--fg); }
+.fd-name:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
+.fd-note { margin: 8px 0 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
+.fd-error { margin: 10px 0 0; padding: 7px 10px; border-radius: 8px; font-size: 12px; color: var(--err);
+  background: color-mix(in srgb, var(--err) 10%, transparent); }
+.fd-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; }
+.fd-actions button { white-space: nowrap; }
+.fd-actions .fd-spacer { flex: 1; }
+.fd-actions .link { padding: 0; font-size: 13px; }
+.fd-actions button:not(.link) { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--bg2); color: var(--fg); cursor: pointer; }
+.fd-actions button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.fd-actions button.primary:hover { filter: brightness(1.08); }
+.fd-actions button:disabled { opacity: .6; cursor: progress; }
+
 /* density */
 .density-compact .messages li a { padding-top: 4px; padding-bottom: 4px; }
 .density-compact .messages .snippet { display: none; }

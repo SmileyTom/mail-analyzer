@@ -25,6 +25,10 @@ def test_folded_accounts_from_cookie(web):  # noqa: F811
     folder = page.split('href="/mail?folder=')[1].split('"')[0]
     page = web.get(f"/mail?folder={folder}").text
     assert page.count("acc-group folded") == 1
+    # app.js stores the list URL-encoded ("test%2Cother")
+    web.cookies.set("ma_fold", "test%2Cother")
+    page = web.get(f"/mail?folder={folder}").text
+    assert page.count("acc-group folded") == 1
 
 
 def test_retry_button_writes_request(web, factory):  # noqa: F811

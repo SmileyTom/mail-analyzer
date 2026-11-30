@@ -37,6 +37,23 @@
     "Datei(en) werden analysiert …": "file(s) being analysed …",
     "Upload fehlgeschlagen": "Upload failed",
     "Aktionen gelten für die Auswahl": "Actions apply to the selection",
+    "Archiv-Ordner fehlt": "No archive folder",
+    "Spam-Ordner fehlt": "No junk folder",
+    "Papierkorb fehlt": "No trash folder",
+    "für archivierte Mails": "for archived messages",
+    "für Spam": "for junk",
+    "für gelöschte Mails": "for deleted messages",
+    "Im Konto": "Account",
+    "gibt es noch keinen Ordner": "has no folder",
+    "Soll die App ihn anlegen?": "Should the app create it?",
+    "Anlegen und archivieren": "Create and archive",
+    "Anlegen und verschieben": "Create and move",
+    "Wird angelegt …": "Creating …",
+    "Ordner angelegt": "Folder created",
+    "Ordner gewählt": "Folder chosen",
+    "Mail": "message", "Mails": "messages",
+    "Danach wird die Aktion für": "The action is then carried out for",
+    "ausgeführt.": ".",
   };
   function T(text) { return (LANG === "en" && EN[text]) || text; }
 
@@ -268,13 +285,105 @@
     }
     updateSelbar();
     if (r.done.length) lastBatch = r.batch_id;
-    if (opts && opts.silent && !r.failed.length) return;
-    let msg = r.label + (r.done.length > 1 ? " (" + r.done.length + ")" : "") +
-      (r.target && MOVES.includes(purpose) ? " → " + r.target : "");
-    if (r.failed.length) {
-      msg = (r.done.length ? msg + " · " : "") + r.failed.length + " " + T("fehlgeschlagen") + ": " + r.failed[0].error;
+    const missing = r.failed.filter(function (f) { return f.code === "missing_folder"; });
+    const failed = r.failed.filter(function (f) { return f.code !== "missing_folder"; });
+    if (!(opts && opts.silent && !failed.length) && (r.done.length || failed.length)) {
+      let msg = r.label + (r.done.length > 1 ? " (" + r.done.length + ")" : "") +
+        (r.target && MOVES.includes(purpose) ? " → " + r.target : "");
+      if (failed.length) {
+        msg = (r.done.length ? msg + " · " : "") + failed.length + " " + T("fehlgeschlagen") + ": " + failed[0].error;
+      }
+      toast(msg, { undo: r.undoable ? r.batch_id : null, error: failed.length > 0 && !r.done.length });
     }
-    toast(msg, { undo: r.undoable ? r.batch_id : null, error: r.failed.length > 0 && !r.done.length });
+    if (missing.length) await offerFolder(purpose, missing, target, opts);
+  }
+
+  // No archive/junk/trash folder on the server: ask in a dialog, create it
+  // (or let the user pick an existing one), then repeat the action.
+  const FOLDER_DEFAULTS = {
+    de: { archive: "Archiv", junk: "Spam", trash: "Papierkorb" },
+    en: { archive: "Archive", junk: "Junk", trash: "Trash" },
+  };
+  const FOLDER_TEXT = {
+    archive: { title: "Archiv-Ordner fehlt", what: "für archivierte Mails", button: "Anlegen und archivieren" },
+    junk: { title: "Spam-Ordner fehlt", what: "für Spam", button: "Anlegen und verschieben" },
+    trash: { title: "Papierkorb fehlt", what: "für gelöschte Mails", button: "Anlegen und verschieben" },
+  };
+
+  function askFolder(purpose, account, accountName, count) {
+    const dlg = $(".folder-dialog");
+    if (!dlg) return Promise.resolve(null);
+    const txt = FOLDER_TEXT[purpose];
+    const form = $(".fd-form", dlg);
+    const input = $(".fd-name", dlg);
+    const err = $(".fd-error", dlg);
+    const create = $(".fd-create", dlg);
+    $(".fd-title", dlg).textContent = T(txt.title);
+    const p = $(".fd-text", dlg);
+    p.textContent = T("Im Konto") + " ";
+    const strong = document.createElement("strong");
+    strong.textContent = accountName;
+    p.appendChild(strong);
+    p.appendChild(document.createTextNode(" " + T("gibt es noch keinen Ordner") + " " + T(txt.what) + ". " +
+      T("Soll die App ihn anlegen?") + (count > 1
+        ? " " + T("Danach wird die Aktion für") + " " + count + " " + T("Mails") + " " + T("ausgeführt.") : "")));
+    create.textContent = T(txt.button);
+    input.value = (FOLDER_DEFAULTS[LANG] || FOLDER_DEFAULTS.de)[purpose];
+    err.hidden = true;
+    create.disabled = false;
+
+    return new Promise(function (resolve) {
+      let result = null;
+      async function save(name, existing) {
+        err.hidden = true;
+        create.disabled = true;
+        create.textContent = T("Wird angelegt …");
+        try {
+          const r = await postJSON("/accounts/" + encodeURIComponent(account) + "/special-folders",
+                                   { purpose: purpose, name: name, existing: existing });
+          result = { name: r.name, existing: existing };
+          dlg.close();
+        } catch (e) {
+          err.textContent = e.message;
+          err.hidden = false;
+          create.disabled = false;
+          create.textContent = T(txt.button);
+          if (!dlg.open) dlg.showModal();
+          input.focus();
+        }
+      }
+      form.onsubmit = function (ev) {
+        ev.preventDefault();
+        const name = input.value.trim();
+        if (name) save(name, false);
+      };
+      $(".fd-cancel", dlg).onclick = function () { dlg.close(); };
+      $(".fd-existing", dlg).onclick = async function () {
+        dlg.onclose = null;
+        dlg.close();
+        const picked = await chooseFolder(account);
+        dlg.onclose = function () { resolve(result); };
+        if (picked) { dlg.showModal(); save(picked, true); }
+        else resolve(null);
+      };
+      dlg.onclose = function () { resolve(result); };
+      dlg.showModal();
+      input.select();
+    });
+  }
+
+  async function offerFolder(purpose, missing, target, opts) {
+    const byAccount = {};
+    missing.forEach(function (f) { (byAccount[f.account] = byAccount[f.account] || []).push(f); });
+    for (const account of Object.keys(byAccount)) {
+      const items = byAccount[account];
+      const done = await askFolder(purpose, account, items[0].account_name || account, items.length);
+      if (!done) continue;
+      toast(T(done.existing ? "Ordner gewählt" : "Ordner angelegt") + ": " + done.name);
+      await runAction(purpose, items.map(function (f) {
+        return { message_id: f.message_id, location_id: f.location_id };
+      }), target, opts);
+    }
   }
 
   async function undo(batchId) {
@@ -473,7 +582,7 @@
   // ------------------------------------------------------------- keyboard
   document.addEventListener("keydown", function (ev) {
     if (ev.target.matches("input, textarea, select")) return;
-    if ($(".move-dialog[open]")) return;
+    if ($("dialog[open]")) return;
     if ((ev.metaKey || ev.ctrlKey) && !ev.altKey && ev.key.toLowerCase() === "a" && listLis().length) {
       ev.preventDefault();   // Cmd/Ctrl+A: select all messages on this page
       listLis().forEach(function (li) { setSel(li, true); });

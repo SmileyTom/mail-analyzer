@@ -30,6 +30,7 @@ class FakeIMAP:
         self.writable = writable      # only action tests may write
         self.copyuid = copyuid
         self.has_move = move
+        self.prefix = ""              # personal namespace, e.g. "INBOX."
         self.fetch_log: list[tuple] = []
         self.write_log: list[tuple] = []
 
@@ -59,9 +60,24 @@ class FakeIMAP:
         caps = (b"IMAP4REV1", b"IDLE", b"UIDPLUS") + ((b"MOVE",) if self.has_move else ())
         return caps + ((b"CONDSTORE", b"ENABLE") if self.condstore else ())
 
-    def list_folders(self):
+    def list_folders(self, directory="", pattern="*"):
         return [(f.flags + ((self.SPECIAL[name],) if name in self.SPECIAL else ()), b"/", name)
-                for name, f in self.folders.items()]
+                for name, f in self.folders.items() if pattern in ("*", name)]
+
+    def namespace(self):
+        from types import SimpleNamespace
+        return SimpleNamespace(personal=[(self.prefix, "/")] if self.prefix else [], other=None, shared=None)
+
+    def folder_exists(self, name):
+        return name in self.folders
+
+    def create_folder(self, name):
+        self._w()
+        self.write_log.append(("create", name))
+        self.folders[name] = FakeFolder()
+
+    def subscribe_folder(self, name):
+        self.write_log.append(("subscribe", name))
 
     def folder_status(self, name, what):
         f = self.folders[name]
