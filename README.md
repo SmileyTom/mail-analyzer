@@ -84,6 +84,11 @@ app processes untrusted, potentially malicious mail.
 
 Both files are git-ignored.
 
+Applying changes: after editing `config.yaml` run
+`docker compose restart worker web`. After editing `.env` the containers must be
+recreated, because `restart` keeps the old environment:
+`docker compose up -d --force-recreate worker web`.
+
 ## Write actions
 
 Accounts are read-only by default. To enable archive/spam/move/flags for an

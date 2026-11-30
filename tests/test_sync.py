@@ -255,3 +255,37 @@ def test_mailcom_preset(monkeypatch):
     a = AccountConfig(id="mc", preset="mailcom", username="me@mail.com", password_env="X_PW")
     assert (a.host, a.port) == ("imap.mail.com", 993)
     assert "*.mail.com" in a.trust_boundary
+
+
+def test_login_error_pauses_account(account_cfg, factory, store, monkeypatch):
+    import threading
+    from imapclient.exceptions import LoginError
+    from mailanalyzer import worker
+    from mailanalyzer.models import Account
+    from mailanalyzer.sync import AccountSyncer
+    calls = []
+
+    def bad_connect(cfg):
+        calls.append(1)
+        raise LoginError("authentication failed")
+    monkeypatch.setattr(worker, "connect", bad_connect)
+    syncer = AccountSyncer(account_cfg, factory, store)
+    t = threading.Thread(target=worker.account_loop, args=(account_cfg, syncer, threading.Event()))
+    t.start(); t.join(timeout=5)
+    assert not t.is_alive() and calls == [1]          # tried once, then stopped
+    with factory() as s:
+        assert "Anmeldung abgelehnt" in s.get(Account, "test").last_error
+
+
+def test_condstore_flag_refresh_with_explicit_uids(syncer, factory, clock):
+    """Gmail/CONDSTORE path: second sync must not use '1:*' (IMAPClient rejects it)."""
+    imap = FakeIMAP(condstore=True)
+    uid = imap.add("INBOX", make_raw(1))
+    syncer.run(imap)
+    raw, _ = imap.folders["INBOX"].messages[uid]
+    imap.folders["INBOX"].messages[uid] = (raw, (b"\\Seen",))
+    imap.folders["INBOX"].modseq += 1
+    clock.advance(60)
+    syncer.run(imap)
+    with factory() as s:
+        assert s.scalar(select(Location)).is_seen

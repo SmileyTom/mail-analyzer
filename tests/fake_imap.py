@@ -16,6 +16,7 @@ class FakeFolder:
     uidnext: int = 1
     messages: dict[int, tuple[bytes, tuple]] = field(default_factory=dict)  # uid -> (raw, flags)
     flags: tuple = (b"\\HasNoChildren",)
+    modseq: int = 1
 
 
 class FakeIMAP:
@@ -38,6 +39,7 @@ class FakeIMAP:
         uid = f.uidnext
         f.uidnext += 1
         f.messages[uid] = (raw, flags)
+        f.modseq += 1
         return uid
 
     def delete(self, folder: str, uid: int) -> None:
@@ -64,6 +66,8 @@ class FakeIMAP:
     def folder_status(self, name, what):
         f = self.folders[name]
         out = {b"MESSAGES": len(f.messages), b"UIDNEXT": f.uidnext, b"UIDVALIDITY": f.uidvalidity}
+        if self.condstore:
+            out[b"HIGHESTMODSEQ"] = f.modseq
         return {k: v for k, v in out.items() if k in what}
 
     def select_folder(self, name, readonly=False):
@@ -80,8 +84,9 @@ class FakeIMAP:
         assert b"BODY[]" not in items and b"RFC822" not in items, "must use BODY.PEEK[]"
         self.fetch_log.append((self.selected, tuple(items)))
         f = self.folders[self.selected]
-        if uids == "1:*":
-            uids = list(f.messages)
+        if isinstance(uids, (str, bytes)):
+            # like IMAPClient 3: fetch() only works with explicit UIDs
+            raise ValueError(f"invalid literal for int() with base 10: {uids!r}")
         out = {}
         for uid in uids:
             if uid not in f.messages:
@@ -148,6 +153,7 @@ class FakeIMAP:
         for u in uids:
             raw, fl = f.messages[u]
             f.messages[u] = (raw, tuple(sorted(set(fl) | set(flags))))
+        f.modseq += 1
 
     def remove_flags(self, uids, flags, silent=False):
         self._w()
@@ -155,6 +161,7 @@ class FakeIMAP:
         for u in uids:
             raw, fl = f.messages[u]
             f.messages[u] = (raw, tuple(sorted(set(fl) - set(flags))))
+        f.modseq += 1
 
 
 def make_raw(n: int, subject: str | None = None, extra: str = "") -> bytes:

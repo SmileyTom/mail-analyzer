@@ -14,6 +14,7 @@ import ssl
 import threading
 
 from imapclient import IMAPClient
+from imapclient.exceptions import LoginError
 
 from .config import AccountConfig, AppConfig, ConfigError, load_config
 from .db import init_db, make_engine, make_session_factory
@@ -83,6 +84,15 @@ def account_loop(cfg: AccountConfig, syncer: AccountSyncer, stop: threading.Even
                 wait_for_changes(client, cfg, stop)
         except ConfigError as exc:
             log.error("[%s] %s – account disabled until restart", cfg.id, exc)
+            _record_error(syncer, f"Konfiguration: {exc}")
+            return
+        except LoginError as exc:
+            # Wrong credentials are not transient. Retrying would only risk a
+            # lockout by the provider (GMX/mail.com lock after failed logins).
+            msg = (f"Anmeldung abgelehnt ({exc}). Passwort/App-Passwort und IMAP-Freigabe "
+                   "beim Provider prüfen. Konto pausiert bis zum Neustart des Workers.")
+            log.error("[%s] %s", cfg.id, msg)
+            _record_error(syncer, msg)
             return
         except Exception as exc:
             log.warning("[%s] %s: %s – retry in %ss", cfg.id, type(exc).__name__, exc, backoff)
@@ -94,6 +104,18 @@ def account_loop(cfg: AccountConfig, syncer: AccountSyncer, stop: threading.Even
                     client.logout()
                 except Exception:
                     pass
+
+
+def _record_error(syncer: AccountSyncer, message: str) -> None:
+    """Show the problem on the status page."""
+    try:
+        from .db import session_scope
+        from .models import Account
+        with session_scope(syncer.factory) as s:
+            syncer._ensure_account(s)
+            s.get(Account, syncer.cfg.id).last_error = message
+    except Exception:
+        log.exception("could not record account error")
 
 
 def run(config: AppConfig) -> None:

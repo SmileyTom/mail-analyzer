@@ -74,8 +74,13 @@ accounts:
   #   preset: gmail           # needs an app password (2FA required)
   #   username: me@gmail.com
   #   password_env: IMAP_PASSWORD_GMAIL
-  #   folders:
-  #     exclude: ["[Gmail]/All Mail"]   # optional: avoid the duplicate "All Mail" view
+  #   # Keep "[Gmail]/All Mail" (localized: "[Gmail]/Alle Nachrichten") in the sync:
+  #   # Gmail "archive" only removes the INBOX label, so archived mail lives there.
+  #   # Excluding it would make archived mail look deleted.
+  #   # Gmail archive target for write actions (folder name is localized):
+  #   # mode: read_write
+  #   # special_folders:
+  #   #   archive: "[Gmail]/Alle Nachrichten"
 
   # - id: icloud
   #   preset: icloud          # needs an app-specific password (appleid.apple.com)

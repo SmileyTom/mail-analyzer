@@ -39,6 +39,7 @@ from .storage import RawStore
 log = logging.getLogger(__name__)
 
 FETCH_BATCH = 50
+FLAG_CHUNK = 1000
 # BODY.PEEK keeps the \Seen flag untouched. Never use BODY[] / RFC822 here.
 FETCH_ITEMS = [b"BODY.PEEK[]", b"FLAGS", b"INTERNALDATE", b"RFC822.SIZE"]
 
@@ -235,12 +236,15 @@ class AccountSyncer:
 
         # Flag changes of already known messages (read/unread, flagged, ...).
         existing_uids = sorted(current & known.keys())
-        if existing_uids:
-            if condstore and hms is not None and folder.highestmodseq:
-                resp = client.fetch("1:*", [b"FLAGS"],
+        # IMAPClient only accepts explicit UIDs (no "1:*" ranges); chunks keep
+        # the command line short for folders with tens of thousands of mails.
+        use_changedsince = condstore and hms is not None and folder.highestmodseq
+        for chunk in _chunks(existing_uids, FLAG_CHUNK):
+            if use_changedsince:
+                resp = client.fetch(chunk, [b"FLAGS"],
                                     modifiers=[f"CHANGEDSINCE {folder.highestmodseq}"])
             else:
-                resp = client.fetch(existing_uids, [b"FLAGS"])
+                resp = client.fetch(chunk, [b"FLAGS"])
             for uid, data in resp.items():
                 loc = known.get(uid)
                 if loc is not None and b"FLAGS" in data:
