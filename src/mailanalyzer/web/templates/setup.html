@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Einrichtung") }} {{ _("– mail-analyzer") }}{% endblock %}
+{% block nav %}{% endblock %}
+{% block content %}
+<main class="page setup">
+  <ol class="setup-steps" aria-label="{{ _("Schritte") }}">
+    {% set cur = steps.index(step) if step in steps else -1 %}
+    {% for s in steps %}<li class="{% if s == step %}current{% elif loop.index0 < cur %}done{% endif %}">{{ _(step_labels[s]) }}</li>{% endfor %}
+  </ol>
+  {% if error %}<div class="warn" role="alert">{{ _(error) }}</div>{% endif %}
+
+  {% set prev = steps[steps.index(step) - 1] if step in steps and steps.index(step) > 0 else None %}
+
+  {% if step == "welcome" %}
+  <h1>{{ _("Willkommen bei mail-analyzer") }}</h1>
+  <p>{{ _("mail-analyzer zeigt, ob eine E-Mail echt ist: Absender, Signaturen (DKIM, SPF, DMARC), Weg durchs Internet und typische Phishing-Tricks. Alle Daten bleiben auf diesem Rechner.") }}</p>
+  <p>{{ _("Die Einrichtung dauert ein paar Minuten. Alles lässt sich später in den Einstellungen ändern.") }}</p>
+  <form method="post" action="/setup" class="setup-form">
+    <input type="hidden" name="step" value="welcome">
+    <fieldset><legend>{{ _("Sprache") }}</legend>
+      <label class="check"><input type="radio" name="language" value="de" {% if ui.language != "en" %}checked{% endif %}> Deutsch</label>
+      <label class="check"><input type="radio" name="language" value="en" {% if ui.language == "en" %}checked{% endif %}> English</label>
+    </fieldset>
+    <div class="form-actions"><button type="submit" class="primary">{{ _("Los geht’s") }}</button></div>
+  </form>
+
+  {% elif step == "profile" %}
+  <h1>{{ _("Wofür möchtest du mail-analyzer nutzen?") }}</h1>
+  <form method="post" action="/setup" class="setup-form">
+    <input type="hidden" name="step" value="profile">
+    <div class="choice-cards">
+      {% for key, (title, text) in profiles.items() %}
+      <label class="card"><input type="radio" name="profile" value="{{ key }}" {% if (st.profile or "upload") == key %}checked{% endif %}>
+        <strong>{{ _(title) }}</strong><span class="muted">{{ _(text) }}</span></label>
+      {% endfor %}
+    </div>
+    <div class="form-actions"><a href="/setup?step={{ prev }}">‹ {{ _("Zurück") }}</a><button type="submit" class="primary">{{ _("Weiter") }}</button></div>
+  </form>
+
+  {% elif step == "protection" %}
+  <h1>{{ _("Schutz der App") }}</h1>
+  {% if totp %}
+  <p>{{ _("Scanne den QR-Code mit einer Authenticator-App (z. B. im Passwortmanager, Google Authenticator, Microsoft Authenticator) und gib den angezeigten Code ein.") }}</p>
+  <div class="totp-qr">{{ totp.qr|safe }}</div>
+  <p class="muted">{{ _("Code zum Abtippen:") }} <code>{{ totp.secret }}</code></p>
+  <form method="post" action="/setup" class="setup-form">
+    <input type="hidden" name="step" value="protection"><input type="hidden" name="action" value="totp_confirm">
+    <label>{{ _("Code aus der App") }} <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required autofocus></label>
+    <div class="form-actions"><button type="submit" class="primary">{{ _("Bestätigen") }}</button></div>
+  </form>
+  {% elif recovery_codes %}
+  <div class="notice ok">{{ _("Einmalcode eingerichtet.") }}</div>
+  <p>{{ _("Diese Wiederherstellungscodes helfen, falls das Handy verloren geht. Jeder funktioniert einmal. Jetzt in den Passwortmanager kopieren oder ausdrucken – sie werden nicht wieder angezeigt.") }}</p>
+  <ul class="codes">{% for c in recovery_codes %}<li><code>{{ c }}</code></li>{% endfor %}</ul>
+  <p class="muted">{{ _("Einen Passkey (Touch ID, Face ID, Windows Hello) kannst du später unter Einstellungen → Sicherheit hinzufügen.") }}</p>
+  <form method="post" action="/setup" class="setup-form">
+    <input type="hidden" name="step" value="protection"><input type="hidden" name="action" value="keep">
+    <label class="check"><input type="checkbox" required> {{ _("Ich habe die Codes gespeichert") }}</label>
+    <div class="form-actions"><button type="submit" class="primary">{{ _("Weiter") }}</button></div>
+  </form>
+  {% else %}
+  {% if auth_level and auth_level != "none" %}
+  <div class="notice ok">{{ _("Die Anmeldung ist bereits eingerichtet.") }} <a href="/settings/security">{{ _("Sicherheit ansehen") }}</a></div>
+  <form method="post" action="/setup" class="setup-form">
+    <input type="hidden" name="step" value="protection"><input type="hidden" name="action" value="keep">
+    <div class="form-actions"><a href="/setup?step={{ prev }}">‹ {{ _("Zurück") }}</a><button type="submit" class="primary">{{ _("So lassen und weiter") }}</button></div>
+  </form>
+  {% else %}
+  <p>{{ _("Die App verarbeitet fremde, womöglich bösartige Mails und – je nach Nutzung – deine Postfächer. Ein Passwort verhindert, dass andere sie benutzen.") }}</p>
+  <form method="post" action="/setup" class="setup-form">
+    <input type="hidden" name="step" value="protection">
+    <div class="choice-cards">
+      <label class="card"><input type="radio" name="choice" value="2fa" {% if st.profile != "upload" %}checked{% endif %}>
+        <strong>{{ _("Passwort + Einmalcode") }} {% if st.profile != "upload" %}<span class="badge-rec">{{ _("empfohlen") }}</span>{% endif %}</strong>
+        <span class="muted">{{ _("Zusätzlich ein Code aus einer Authenticator-App. Passkeys lassen sich später ergänzen.") }}</span></label>
+      <label class="card"><input type="radio" name="choice" value="password" {% if st.profile == "upload" %}checked{% endif %}>
+        <strong>{{ _("Nur Passwort") }}</strong><span class="muted">{{ _("Einfach, aber nur so gut wie das Passwort.") }}</span></label>
+      {% if st.profile == "upload" and local %}
+      <label class="card"><input type="radio" name="choice" value="none">
+        <strong>{{ _("Kein Schutz") }}</strong><span class="muted">{{ _("Nur sinnvoll, wenn außer dir niemand an diesen Rechner kommt. Die App ist ohnehin nur von hier erreichbar.") }}</span></label>
+      {% endif %}
+    </div>
+    <div class="pw-fields">
+      <input class="autofill-user" type="text" name="username" autocomplete="username" value="{{ login_user }}" tabindex="-1" aria-hidden="true">
+      <label>{{ _("Passwort") }} <input type="password" name="password" minlength="{{ password_min }}" autocomplete="new-password"></label>
+      <label>{{ _("Wiederholen") }} <input type="password" name="password2" minlength="{{ password_min }}" autocomplete="new-password"></label>
+      <p class="muted">{{ _("Mindestens {n} Zeichen. Am besten aus dem Passwortmanager erzeugen.", n=password_min) }}</p>
+    </div>
+    <div class="form-actions"><a href="/setup?step={{ prev }}">‹ {{ _("Zurück") }}</a><button type="submit" class="primary">{{ _("Weiter") }}</button></div>
+  </form>
+  {% endif %}
+  {% endif %}
+
+  {% elif step == "accounts" %}
+  <h1>{{ _("Postfächer verbinden") }}</h1>
+  <p>{{ _("Füge die Postfächer hinzu, die die App prüfen soll. Der Anbieter wird aus der Adresse erkannt; „Verbindung testen“ prüft die Anmeldung, bevor gespeichert wird.") }}</p>
+  {% if account_rows %}
+  <ul class="setup-list">{% for row in account_rows %}<li>✓ {{ row.acc.display_name }} <span class="muted">({{ row.acc.username }})</span>{% if row.source == "app" %} · <a href="/settings/accounts/{{ row.acc.id }}?setup=1">{{ _("Bearbeiten") }}</a>{% endif %}</li>{% endfor %}</ul>
+  {% endif %}
+  <p><a class="btn-link big" href="/settings/accounts/new?setup=1">＋ {{ _("Postfach hinzufügen") }}</a></p>
+  <form method="post" action="/setup" class="setup-form">
+    <input type="hidden" name="step" value="accounts">
+    <div class="form-actions"><a href="/setup?step={{ prev }}">‹ {{ _("Zurück") }}</a><button type="submit" class="primary">{{ _("Weiter") if account_rows else _("Später – weiter") }}</button></div>
+  </form>
+
+  {% elif step == "backup" %}
+  <h1>{{ _("Backup") }}</h1>
+  <p>{{ _("Die App kann jede Nacht eine verschlüsselte Kopie aller Mails anlegen (7z mit AES-256). Sie lässt sich auch ohne diese App öffnen – mit dem Backup-Passwort.") }}</p>
+  {% if backup_pw %}
+  <p>{{ _("Dein Backup-Passwort – jetzt im Passwortmanager speichern. Ohne dieses Passwort ist das Backup wertlos, es lässt sich nicht wiederherstellen.") }}</p>
+  <p class="secret-box"><code>{{ backup_pw }}</code></p>
+  <form method="post" action="/setup" class="setup-form">
+    <input type="hidden" name="step" value="backup"><input type="hidden" name="action" value="confirm">
+    <label class="check"><input type="checkbox" name="stored" required> {{ _("Ich habe das Passwort sicher gespeichert") }}</label>
+    <label>{{ _("Zur Kontrolle: die letzten 4 Zeichen") }} <input name="last4" maxlength="4" required autocomplete="off"></label>
+    <label>{{ _("Täglich um") }} <input type="time" name="run_at" value="{{ backup.run_at }}"></label>
+    <label>{{ _("Zielordner (im Container)") }} <input name="target_dir" value="{{ backup.target_dir }}"></label>
+    <details class="muted"><summary>{{ _("Backup in einen Ordner auf meinem Rechner (z. B. iCloud Drive, OneDrive)") }}</summary>
+      <p>{{ _("Standardmäßig landet das Backup im Docker-Volume „backup“. Für einen Ordner auf deinem Rechner in der compose.yaml beim Dienst „app“ die Zeile mit /backup ersetzen und neu starten:") }}</p>
+      <pre>      - "/Users/DEIN-NAME/Library/Mobile Documents/com~apple~CloudDocs/MailBackup:/backup"</pre>
+      <p>{{ _("Windows: z. B. \"C:/Users/DEIN-NAME/OneDrive/MailBackup:/backup\". Danach: docker compose up -d") }}</p>
+    </details>
+    <div class="form-actions"><button type="submit" class="primary">{{ _("Backup einschalten") }}</button></div>
+  </form>
+  {% else %}
+  <form method="post" action="/setup" class="setup-form">
+    <input type="hidden" name="step" value="backup">
+    <div class="form-actions"><a href="/setup?step={{ prev }}">‹ {{ _("Zurück") }}</a>
+      <button type="submit" name="action" value="skip">{{ _("Ohne Backup weiter") }}</button>
+      <button type="submit" name="action" value="generate" class="primary">{{ _("Backup einrichten") }}</button></div>
+  </form>
+  {% endif %}
+
+  {% elif step == "display" %}
+  <h1>{{ _("Darstellung") }}</h1>
+  <form method="post" action="/setup" class="setup-form">
+    <input type="hidden" name="step" value="display">
+    <fieldset><legend>{{ _("Aufteilung") }}</legend>
+      <label class="check"><input type="radio" name="layout" value="three_column" {% if ui.layout != "preview_below" %}checked{% endif %}> {{ _("Drei Spalten (Ordner, Liste, Mail)") }}</label>
+      <label class="check"><input type="radio" name="layout" value="preview_below" {% if ui.layout == "preview_below" %}checked{% endif %}> {{ _("Mail unter der Liste") }}</label>
+    </fieldset>
+    <label class="check"><input type="checkbox" name="block_remote_content" {% if ui.block_remote_content %}checked{% endif %}> {{ _("Externe Inhalte (Bilder, Tracking-Pixel) blockieren – empfohlen") }}</label>
+    {% if config.upload.enabled %}
+    <label>{{ _("Hochgeladene Mails automatisch löschen nach (Tagen, 0 = nie)") }} <input type="number" name="retention_days" min="0" max="36500" value="{{ retention }}"></label>
+    {% endif %}
+    <div class="form-actions"><a href="/setup?step={{ prev }}">‹ {{ _("Zurück") }}</a><button type="submit" class="primary">{{ _("Weiter") }}</button></div>
+  </form>
+
+  {% elif step == "done" %}
+  <h1>{{ _("Fertig eingerichtet") }}</h1>
+  <ul class="setup-list">
+    <li>{{ _("Nutzung:") }} {{ _(profiles[st.profile][0]) if st.profile in profiles else "–" }}</li>
+    <li>{{ _("Schutz:") }} {{ _(level_label) }}</li>
+    <li>{{ _("Postfächer:") }} {{ config.accounts|length }}</li>
+    <li>{{ _("Backup:") }} {{ _("an") if config.backup.enabled else _("aus") }}</li>
+    <li>{{ _("Senden:") }} {{ _("an") if config.compose.enabled else _("aus") }}</li>
+  </ul>
+  {% if auth_level == "none" and st.profile != "upload" %}<div class="warn">{{ _("Die App ist nicht geschützt, obwohl sie Postfächer verwaltet. Bitte unter „Schutz“ ein Passwort festlegen.") }} <a href="/setup?step=protection">{{ _("Zum Schutz") }}</a></div>{% endif %}
+  {% if config.accounts %}<p class="muted">{{ _("Die erste Synchronisation großer Postfächer dauert eine Weile – der Fortschritt steht auf der Seite Status.") }}</p>{% endif %}
+  <p class="muted">{{ _("Alles lässt sich später in den Einstellungen ändern; dort kann die Einrichtung auch erneut gestartet werden.") }}</p>
+  <form method="post" action="/setup" class="setup-form">
+    <input type="hidden" name="step" value="done">
+    <div class="form-actions"><a href="/setup?step={{ prev }}">‹ {{ _("Zurück") }}</a><button type="submit" class="primary">{{ _("Los geht’s") }}</button></div>
+  </form>
+  {% endif %}
+</main>
+{% endblock %}

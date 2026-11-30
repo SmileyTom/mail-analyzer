@@ -21,6 +21,12 @@ class Clock:
         self.now += timedelta(seconds=seconds)
 
 
+@pytest.fixture(autouse=True)
+def _no_setup_wizard(monkeypatch):
+    """Fresh test databases would start the setup wizard; its own tests turn it on."""
+    monkeypatch.setenv("MA_SETUP", "off")
+
+
 @pytest.fixture
 def factory(tmp_path):
     engine = make_engine(f"sqlite:///{tmp_path}/test.db")

@@ -383,7 +383,8 @@ DEFAULT_UPLOAD_RETENTION_DAYS = 30
 
 
 def default_config() -> AppConfig:
-    return AppConfig(upload=UploadConfig(retention_days=DEFAULT_UPLOAD_RETENTION_DAYS))
+    return AppConfig(data_dir=os.environ.get("MA_DATA_DIR", "/data"),
+                     upload=UploadConfig(retention_days=DEFAULT_UPLOAD_RETENTION_DAYS))
 
 
 def load_config(path: str | os.PathLike | None = None) -> AppConfig:

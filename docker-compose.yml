@@ -59,6 +59,11 @@ services:
     <<: *app
     command: ["mail-analyzer-backup"]
     profiles: ["backup"]
+    depends_on:   # the web container creates data/secret.key, this one only reads it
+      db:
+        condition: service_healthy
+      web:
+        condition: service_healthy
     healthcheck:
       disable: true
     volumes:

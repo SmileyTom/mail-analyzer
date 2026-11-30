@@ -496,3 +496,33 @@ button.danger { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1p
 .acc-test-result.ok { color: #1e8e3e; }
 .acc-test-result.bad { color: #c0392b; }
 .form-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+/* setup wizard */
+.setup { max-width: 720px; margin: 0 auto; }
+.setup h1 { margin-top: 6px; }
+.setup-steps { display: flex; flex-wrap: wrap; gap: 4px 6px; list-style: none; padding: 0; margin: 4px 0 18px; font-size: 13px; }
+.setup-steps li { padding: 3px 10px; border-radius: 999px; background: var(--bg2); color: var(--muted); }
+.setup-steps li.done { color: var(--fg); }
+.setup-steps li.current { background: var(--accent); color: #fff; font-weight: 600; }
+.setup-form fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; margin: 0 0 12px; }
+.setup-form label { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin: 8px 0; max-width: 560px; }
+.setup-form label.check { justify-content: flex-start; }
+.setup-form input:not([type=checkbox]):not([type=radio]) { font: inherit; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); min-width: 220px; }
+.choice-cards { display: grid; gap: 10px; margin: 10px 0 16px; }
+.choice-cards label.card { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: start; justify-content: start;
+  max-width: none; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; margin: 0; }
+.choice-cards label.card input { grid-row: span 2; margin-top: 3px; }
+.choice-cards label.card:has(input:checked) { border-color: var(--accent); background: var(--accent-bg); }
+.badge-rec { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: #1e8e3e; color: #fff; margin-left: 6px; }
+.setup .form-actions { margin-top: 16px; gap: 14px; }
+.setup .form-actions a { margin-right: auto; }
+.setup .form-actions button { font: inherit; padding: 7px 18px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg2); color: var(--fg); cursor: pointer; }
+.setup .form-actions button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.secret-box code { font-size: 20px; padding: 10px 14px; display: inline-block; border-radius: 8px; background: var(--bg2); border: 1px solid var(--line); user-select: all; }
+.setup .codes { columns: 2; list-style: none; padding: 0; }
+.setup pre { white-space: pre-wrap; font-size: 12px; background: var(--bg2); padding: 8px; border-radius: 6px; }
+.setup-list { list-style: none; padding: 0; }
+.setup-list li { padding: 4px 0; }
+.btn-link.big { display: inline-block; padding: 8px 16px; border: 1px solid var(--accent); border-radius: 8px; }
+.totp-qr svg { width: 200px; height: 200px; background: #fff; padding: 8px; border-radius: 8px; }
+.setup-restart { display: inline; margin-left: 16px; }

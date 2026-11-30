@@ -2,13 +2,14 @@
 {% block title %}{{ _("Postfach") }} {{ _("– mail-analyzer") }}{% endblock %}
 {% block content %}
 <main class="page settings account-form">
-  <p><a href="/settings#accounts">‹ {{ _("Einstellungen") }}</a></p>
+  <p>{% if setup %}<a href="/setup?step=accounts">‹ {{ _("Einrichtung") }}</a>{% else %}<a href="/settings#accounts">‹ {{ _("Einstellungen") }}</a>{% endif %}</p>
   <h1>{{ _("Postfach bearbeiten") if account_id else _("Postfach hinzufügen") }}</h1>
   {% if error %}<div class="warn" role="alert">{{ _("Nicht gespeichert:") }} {{ error }}</div>{% endif %}
   {% if shadowed %}<div class="notice">{{ _("Dieses Konto steht auch in config.yaml – solange es dort steht, gilt die Datei. Diese Kopie wird wirksam, sobald es aus config.yaml entfernt ist.") }}</div>{% endif %}
 
   <form method="post" action="/settings/accounts/save" class="acc-form" autocomplete="off">
     <input type="hidden" name="account_id" value="{{ account_id or '' }}">
+    {% if setup %}<input type="hidden" name="setup" value="1">{% endif %}
     <fieldset>
       <legend>{{ _("Anbieter") }}</legend>
       <div class="provider-tiles">

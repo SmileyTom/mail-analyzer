@@ -36,6 +36,7 @@
     "Fehler – erneut versuchen": "Error – try again",
     "Datei(en) werden analysiert …": "file(s) being analysed …",
     "Upload fehlgeschlagen": "Upload failed",
+    "Server aus dem DNS der Domain ermittelt – bitte prüfen.": "Server found in the domain's DNS – please check.",
     "Mail(s) übernommen, einige Dateien nicht:": "message(s) imported, some files were not:",
     "Nichts übernommen:": "Nothing imported:",
     "Ergebnis öffnen": "Open result",
@@ -808,6 +809,26 @@
     };
     form.addEventListener("change", sync);
     sync();
+    // Pick the provider from the address – unless one was chosen by hand.
+    let chosen = !!form.account_id.value;
+    form.addEventListener("change", function (ev) { if (ev.target.name === "preset") chosen = true; });
+    if (form.username) form.username.addEventListener("change", async function () {
+      if (chosen || !/@.+\./.test(form.username.value)) return;
+      try {
+        const res = await fetch("/settings/accounts/detect?address=" + encodeURIComponent(form.username.value), { credentials: "same-origin" });
+        const d = await res.json();
+        const hint = $(".provider-hint");
+        if (d.preset !== undefined) {
+          const tile = form.querySelector("input[name=preset][value='" + d.preset + "']");
+          if (tile) { tile.checked = true; sync(); }
+        } else if (d.host) {
+          form.querySelector("input[name=preset][value='']").checked = true;
+          form.host.value = d.host; form.port.value = d.port; form.tls.value = d.tls;
+          sync();
+          if (hint) hint.textContent = T("Server aus dem DNS der Domain ermittelt – bitte prüfen.");
+        }
+      } catch (e) { /* keep manual choice */ }
+    });
     const btn = $(".acc-test");
     const out = $(".acc-test-result");
     if (btn && out) btn.addEventListener("click", async function () {

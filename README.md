@@ -88,8 +88,8 @@ their mail without disturbing their normal clients (Apple Mail, phone, …).
 > Status: phases 1–3 of the [plan](PLAN.md), the first part of phase 4
 > (indicators, BIMI, compare, statistics), phase 5 – login and sending
 > ([PLAN_SENDEN.md](PLAN_SENDEN.md)) – and the first stages of phase 6
-> ([PLAN_SETUP.md](PLAN_SETUP.md)): ready-made image and upload mode. A setup
-> wizard follows.
+> ([PLAN_SETUP.md](PLAN_SETUP.md)): ready-made image, upload mode, mailboxes
+> managed in the app and a setup wizard. A simplified view for non-experts follows.
 
 ## Quick start – ready-made image
 
@@ -103,17 +103,25 @@ curl -fsSLO https://raw.githubusercontent.com/SmileyTom/mail-analyzer/main/deplo
 docker compose up -d
 ```
 
-Open <http://localhost:8080> and drop a message onto the window. That's it: two
-containers (app + PostgreSQL), the database password is generated on the first
-start, everything is kept in Docker volumes.
+Open <http://localhost:8080>: a **setup wizard** asks what the app is for (only
+analysing uploads, reading mailboxes, or a full mail client), sets up the login
+(password, optionally a one-time code), connects mailboxes (provider detected
+from the address, connection test) and the encrypted backup. Two containers
+(app + PostgreSQL), the database password is generated on the first start,
+everything is kept in Docker volumes.
+
+Opened from another address than `localhost` (e.g. another computer), the
+unfinished setup asks for the token printed in the container log
+(`docker compose logs app`), so nobody else on the network can take over a fresh
+install. `MA_SETUP=off` skips the wizard (installs managed by `config.yaml`).
 
 * Update: `docker compose pull && docker compose up -d`
 * Other port: `MA_PORT=8081 docker compose up -d`
 * Remove including all data: `docker compose down -v`
 
-Without configuration the app runs in **upload mode** (analysis only, no
-mailboxes). Mailboxes, sending and the backup are set up in the app under
-**Settings** (a guided setup wizard is planned).
+Without mailboxes the app runs in **upload mode** (analysis only). Everything
+the wizard sets up can be changed later under **Settings**, where the wizard can
+also be run again.
 
 The app is only reachable from this computer. Before opening it to other
 devices, set up the login under **Settings → Security**.

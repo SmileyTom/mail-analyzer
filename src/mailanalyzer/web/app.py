@@ -78,6 +78,7 @@ async def lifespan(app: FastAPI):
     if not hasattr(app.state, "actions"):  # tests may inject a service with a fake IMAP
         from ..worker import connect
         app.state.actions = ActionService(config, app.state.factory, ImapPool(connect), app.state.store)
+    setupweb.init(app)
     yield
     engine.dispose()
 
@@ -165,6 +166,10 @@ async def security(request: Request, call_next):
     path = request.url.path
     if path != "/healthz":
         await run_in_threadpool(reload_config, request)
+    if getattr(request.app.state, "setup_pending", False):
+        blocked = await run_in_threadpool(setupweb.guard, request)
+        if blocked is not None:
+            return _with_security_headers(blocked)
     mode = await run_in_threadpool(authweb.current_mode, request)
     request.state.auth_mode = mode
     if mode == "session" and path not in PUBLIC_PATHS and not path.startswith(authweb.OPEN_PREFIXES):
@@ -560,6 +565,8 @@ def upload_only(config: AppConfig) -> bool:
 
 @app.get("/")
 def index(request: Request) -> RedirectResponse:
+    if getattr(request.app.state, "setup_pending", False):
+        return RedirectResponse("/setup")
     if upload_only(request.app.state.config):
         return RedirectResponse("/mail?view=uploads")
     return RedirectResponse("/mail?view=inbox")
@@ -1232,8 +1239,9 @@ def _backup_password_set(config: AppConfig) -> bool:
 
 
 # --------------------------------------------------------------- login routes
-from . import accountsweb, authweb, composeweb  # noqa: E402  (need templates & helpers defined above)
+from . import accountsweb, authweb, composeweb, setupweb  # noqa: E402  (need templates & helpers defined above)
 
+app.include_router(setupweb.router)
 app.include_router(authweb.router)
 app.include_router(composeweb.router)
 app.include_router(accountsweb.router)

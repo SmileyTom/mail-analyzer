@@ -3,7 +3,8 @@
 {% block content %}
 <main class="page settings">
   <h1>{{ _("Einstellungen") }}</h1>
-  <p><a href="/settings/security">{{ _("Sicherheit: Anmeldung, Passkeys, Einmalcodes …") }} ›</a></p>
+  <p><a href="/settings/security">{{ _("Sicherheit: Anmeldung, Passkeys, Einmalcodes …") }} ›</a>
+    <form method="post" action="/setup/restart" class="inline-form setup-restart"><button type="submit" class="link">{{ _("Einrichtung erneut ausführen") }} ›</button></form></p>
   {% if deleted is not none %}<div class="notice ok">{{ deleted }} {{ _("hochgeladene Mail(s) gelöscht.") }}</div>
   {% elif saved %}<div class="notice ok">{{ _("Gespeichert.") }}</div>{% endif %}
   {% if error %}<div class="warn">{{ _("Nicht gespeichert:") }} {{ error }}</div>{% endif %}

@@ -196,12 +196,17 @@ def reset_sections(s: Session) -> None:
 
 
 # ----------------------------------------------------------- merge & live
+def needs_key(s: Session) -> bool:
+    return bool(s.scalar(select(AccountRecord.id).limit(1))) or BACKUP_SECRET in overlay(s)
+
+
 def effective(file_cfg: AppConfig, s: Session) -> AppConfig:
-    try:
-        key = key_for(file_cfg)
-    except secretbox.SecretError as exc:
-        log.error("%s", exc)
-        key = None
+    key = None
+    if needs_key(s):   # don't create/read the key before anything is stored
+        try:
+            key = key_for(file_cfg)
+        except secretbox.SecretError as exc:
+            log.error("%s", exc)
     file_ids = {a.id for a in file_cfg.accounts}
     accounts = list(file_cfg.accounts)
     for rec in s.scalars(select(AccountRecord).order_by(AccountRecord.created_at, AccountRecord.id)):
@@ -245,9 +250,17 @@ class Live:
         with session_scope(factory) as s:
             self._version = version(s)
             self._config = effective(file_cfg, s)
+            self._key_missing = needs_key(s) and not self._key_ok()
 
     def get(self) -> AppConfig:
         return self._config
+
+    def _key_ok(self) -> bool:
+        try:
+            key_for(self.file_cfg)
+            return True
+        except secretbox.SecretError:
+            return False
 
     def refresh(self, force: bool = False) -> bool:
         """Rebuild if the stored version changed. True if it did."""
@@ -258,11 +271,15 @@ class Live:
             self._checked = now
             with session_scope(self.factory) as s:
                 v = version(s)
-                if v == self._version and not force:
+                if v == self._version and not force and not self._key_missing:
                     return False
                 changed = v != self._version
                 self._config = effective(self.file_cfg, s)
                 self._version = v
+                was_missing = self._key_missing
+                self._key_missing = needs_key(s) and not self._key_ok()
+                if was_missing and not self._key_missing:
+                    changed = True   # e.g. the web container created secret.key meanwhile
         (log.info if changed else log.debug)("configuration reloaded (version %s, %s accounts)",
                                              v, len(self._config.accounts))
         return True

@@ -1,0 +1,348 @@
+"""Setup wizard (/setup): guides through the first configuration.
+
+Shown on the first start of a fresh install (no accounts, no login, no mails,
+no config.yaml). Existing installs are marked as set up automatically.
+``MA_SETUP=off`` disables the automatic start (installs managed by file).
+
+First-run takeover protection: as long as the setup is not finished, requests
+that do not come via ``localhost`` need the setup token from the log
+(``/setup?token=…``). This also blocks DNS-rebinding attacks on a fresh
+instance (their Host header is a foreign domain).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import os
+import secrets
+from pathlib import Path
+from urllib.parse import urlencode
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from sqlalchemy import select
+
+from .. import appconfig, auth, secretbox
+from ..config import AppConfig
+from ..db import session_scope
+from ..models import Message, Setting, utcnow
+from ..settings import effective_ui, save_ui, save_upload_retention, upload_retention
+from . import authweb
+
+log = logging.getLogger("mailanalyzer.setup")
+router = APIRouter()
+
+KEY = "setup"
+TOKEN_COOKIE = "ma_setup"
+PROFILES = {
+    "upload": ("Nur analysieren", "Mails hochladen und prüfen – keine Postfächer. Für Kollegen, Support, Abuse-Desk."),
+    "read": ("Postfächer lesen", "Wie oben, dazu eigene Postfächer nur lesend verbinden – Apple Mail und Handy bleiben unberührt."),
+    "client": ("Mail-Client", "Postfächer lesen, aufräumen (Archiv, Spam, Papierkorb) und Mails schreiben."),
+}
+STEPS = {  # profile → steps
+    "upload": ["welcome", "profile", "protection", "display", "done"],
+    "read": ["welcome", "profile", "protection", "accounts", "backup", "display", "done"],
+    "client": ["welcome", "profile", "protection", "accounts", "backup", "display", "done"],
+}
+STEP_LABELS = {"welcome": "Willkommen", "profile": "Nutzung", "protection": "Schutz",
+               "accounts": "Postfächer", "backup": "Backup", "display": "Darstellung", "done": "Fertig"}
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "[::1]"}
+PW_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # no l/1/O/0
+
+
+# -------------------------------------------------------------------- state
+def _state(s) -> dict:
+    row = s.get(Setting, KEY)
+    return dict(row.value) if row and isinstance(row.value, dict) else {}
+
+
+def _save(s, **values) -> dict:
+    row = s.get(Setting, KEY) or Setting(key=KEY)
+    row.value = {**(dict(row.value) if isinstance(row.value, dict) else {}), **values}
+    row.updated_at = utcnow()
+    s.add(row)
+    return row.value
+
+
+def disabled() -> bool:
+    return os.environ.get("MA_SETUP", "").lower() in ("off", "0", "false", "no")
+
+
+def existing_install(s, config: AppConfig) -> bool:
+    cfg_file = Path(os.environ.get("MA_CONFIG", "/config/config.yaml"))
+    return bool(config.accounts or auth.load_settings(s) is not None or os.environ.get("MA_AUTH_PASSWORD")
+                or s.scalar(select(Message.id).limit(1)) or cfg_file.is_file())
+
+
+def init(app) -> None:
+    """At startup: decide whether the wizard is pending; print the token."""
+    app.state.setup_pending = False
+    if disabled():
+        return
+    with session_scope(app.state.factory) as s:
+        st = _state(s)
+        if st.get("done"):
+            return
+        if existing_install(s, app.state.config):
+            _save(s, done=True, auto=True)
+            return
+        token = os.environ.get("MA_SETUP_TOKEN") or secrets.token_urlsafe(18)
+        _save(s, token_hash=_hash(token))
+    app.state.setup_pending = True
+    log.warning("Erstes Starten – Einrichtung unter http://localhost:8080/setup . Aufruf nicht über "
+                "localhost (z. B. andere Adresse oder anderer Rechner): /setup?token=%s", token)
+
+
+def _hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def is_local(request: Request) -> bool:
+    host = request.headers.get("host", "").lower()
+    if host.startswith("["):
+        host = host.split("]")[0] + "]"
+    else:
+        host = host.rsplit(":", 1)[0] if host.count(":") == 1 else host
+    return host in LOCAL_HOSTS or host.endswith(".localhost")
+
+
+def guard(request: Request) -> Response | None:
+    """Middleware helper while the setup is pending: non-local requests need
+    the token (query once, then the cookie)."""
+    path = request.url.path
+    if path == "/healthz" or path.startswith("/static/") or is_local(request):
+        return None
+    given = request.query_params.get("token") or request.cookies.get(TOKEN_COOKIE) or ""
+    with request.app.state.factory() as s:
+        expected = _state(s).get("token_hash")
+    if expected and given and secrets.compare_digest(_hash(given), expected):
+        if request.query_params.get("token"):
+            resp = RedirectResponse(path, status_code=303)
+            resp.set_cookie(TOKEN_COOKIE, given, httponly=True, samesite="lax", path="/",
+                            secure=request.url.scheme == "https")
+            return resp
+        return None
+    return HTMLResponse(
+        "<!doctype html><meta charset=utf-8><title>mail-analyzer</title>"
+        "<body style='font-family:system-ui;max-width:560px;margin:60px auto;line-height:1.5'>"
+        "<h1>Einrichtung geschützt</h1><p>Diese neue Installation ist noch nicht eingerichtet. "
+        "Öffne sie auf dem Rechner, auf dem sie läuft, unter <code>http://localhost:8080</code> – "
+        "oder hänge das Einrichtungs-Token aus dem Container-Log an: <code>/setup?token=…</code></p>"
+        "<p lang=en><i>This new installation is not set up yet. Open it via localhost on the "
+        "computer it runs on, or use the setup token from the container log.</i></p></body>",
+        status_code=403)
+
+
+# ----------------------------------------------------------------- helpers
+def _webapp():
+    from . import app as webapp
+    return webapp
+
+
+def _ctx(request: Request, s, st: dict, step: str, **extra) -> dict:
+    config: AppConfig = request.app.state.config
+    steps = STEPS.get(st.get("profile") or "read")
+    return {"ui": effective_ui(s, config), "step": step, "st": st, "steps": steps,
+            "step_labels": STEP_LABELS, "profiles": PROFILES, "config": config, **extra}
+
+
+def _next(st: dict, step: str) -> str:
+    steps = STEPS.get(st.get("profile") or "read")
+    i = steps.index(step) if step in steps else 0
+    return steps[min(i + 1, len(steps) - 1)]
+
+
+def _go(step: str, error: str = "") -> RedirectResponse:
+    q = {"step": step, **({"error": error} if error else {})}
+    return RedirectResponse("/setup?" + urlencode(q), status_code=303)
+
+
+def _require_open(request: Request) -> Response | None:
+    """Re-running the wizard on a set-up install needs a fresh login like the settings."""
+    if getattr(request.app.state, "setup_pending", False):
+        return None
+    return authweb.require_fresh(request, "settings", "/setup")
+
+
+# ------------------------------------------------------------------- routes
+@router.get("/setup", response_class=HTMLResponse)
+def setup_page(request: Request, step: str = "", error: str = ""):
+    gate = _require_open(request)
+    if gate is not None:
+        return gate
+    webapp = _webapp()
+    with session_scope(request.app.state.factory) as s:
+        st = _state(s)
+        steps = STEPS.get(st.get("profile") or "read")
+        step = step if step in steps or step in STEP_LABELS else st.get("step") or "welcome"
+        extra: dict = {"error": error}
+        if step == "protection":
+            settings = auth.load_settings(s)
+            extra["auth_level"] = settings.level if settings else None
+            extra["has_password"] = "password" in auth.configured_factors(s)
+            extra["local"] = is_local(request)
+            totp_id = st.get("totp_pending")
+            if totp_id:
+                from ..models import AuthCredential
+                cred = s.get(AuthCredential, totp_id)
+                if cred is not None and cred.pending:
+                    uri = auth.otpauth_uri(cred.data["secret"], "mail-analyzer")
+                    extra["totp"] = {"id": cred.id, "qr": auth.qr_svg(uri), "secret": cred.data["secret"]}
+            extra["password_min"] = auth.PASSWORD_MIN
+        elif step == "accounts":
+            from .accountsweb import list_accounts
+            extra["account_rows"] = list_accounts(request)
+        elif step == "backup":
+            extra["backup"] = request.app.state.config.backup
+            pending = st.get("backup_pw")
+            if pending:
+                try:
+                    extra["backup_pw"] = secretbox.decrypt(appconfig.key_for(request.app.state.live.file_cfg),
+                                                           pending, "setup-backup")
+                except secretbox.SecretError:
+                    extra["backup_pw"] = None
+        elif step == "display":
+            extra["retention"] = upload_retention(s, request.app.state.config)
+        elif step == "done":
+            settings = auth.load_settings(s)
+            extra["auth_level"] = settings.level if settings else "none"
+            extra["level_label"] = auth.LEVEL_LABELS.get(extra["auth_level"], extra["auth_level"])
+        _save(s, step=step)
+        ctx = _ctx(request, s, st, step, **extra)
+    return webapp.templates.TemplateResponse(request, "setup.html", ctx)
+
+
+@router.post("/setup")
+async def setup_post(request: Request):
+    gate = _require_open(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+    step = str(form.get("step") or "")
+    webapp = _webapp()
+    config: AppConfig = request.app.state.config
+    file_cfg = request.app.state.live.file_cfg
+    resp: Response | None = None
+    with session_scope(request.app.state.factory) as s:
+        st = _state(s)
+        if step == "welcome":
+            lang = "en" if form.get("language") == "en" else "de"
+            save_ui(s, config, {**effective_ui(s, config).model_dump(), "language": lang})
+        elif step == "profile":
+            profile = str(form.get("profile") or "")
+            if profile not in PROFILES:
+                return _go("profile")
+            st = _save(s, profile=profile)
+            appconfig.save_sections(s, file_cfg, {"upload": {"enabled": True},
+                                                  "compose": {"enabled": profile == "client"}})
+        elif step == "protection":
+            resp = _protection(request, s, st, form)
+            if resp is not None:
+                return resp
+        elif step == "backup":
+            resp = _backup(request, s, st, form, file_cfg)
+            if resp is not None:
+                return resp
+        elif step == "display":
+            ui = effective_ui(s, config).model_dump()
+            ui.update(block_remote_content=form.get("block_remote_content") == "on",
+                      layout="preview_below" if form.get("layout") == "preview_below" else "three_column")
+            save_ui(s, config, ui)
+            if form.get("retention_days") is not None:
+                try:
+                    save_upload_retention(s, form.get("retention_days"))
+                except ValueError as exc:
+                    return _go("display", str(exc))
+        elif step == "done":
+            _save(s, done=True, step="done", backup_pw=None, token_hash=None)
+            request.app.state.setup_pending = False
+            target = "/mail?view=uploads" if st.get("profile") == "upload" else "/status"
+            resp = RedirectResponse(target, status_code=303)
+            resp.delete_cookie(TOKEN_COOKIE, path="/")
+            return resp
+        nxt = _next(st, step)
+    webapp.reload_config(request, force=True)
+    return _go(nxt)
+
+
+def _protection(request: Request, s, st: dict, form) -> Response | None:
+    choice = str(form.get("choice") or "")
+    action = str(form.get("action") or "")
+    ip, ua = _webapp().client_ip(request), request.headers.get("user-agent", "")
+    if action == "keep":
+        return None
+    if action == "totp_confirm":
+        cred_id = int(st.get("totp_pending") or 0)
+        if not auth.confirm_totp(s, cred_id, str(form.get("code") or "")):
+            return _go("protection", "Code ungültig – Uhrzeit des Handys prüfen und erneut versuchen.")
+        settings = auth.load_settings(s) or auth.AuthSettings(level="password")
+        settings.level = "password_passkey_or_totp"
+        auth.save_settings(s, settings)
+        codes = auth.new_recovery_codes(s)
+        _save(s, totp_pending=None)
+        ctx = _ctx(request, s, st, "protection", recovery_codes=codes, error="", local=is_local(request))
+        return _webapp().templates.TemplateResponse(request, "setup.html", ctx)
+    if choice == "none":
+        if st.get("profile") != "upload" or not is_local(request):
+            return _go("protection", "Ohne Schutz geht es nur bei „Nur analysieren“ und Aufruf über localhost.")
+        auth.save_settings(s, auth.AuthSettings(level="none"))
+        return None
+    if choice not in ("password", "2fa"):
+        return _go("protection")
+    pw, pw2 = str(form.get("password") or ""), str(form.get("password2") or "")
+    if pw != pw2:
+        return _go("protection", "Die Passwörter stimmen nicht überein.")
+    try:
+        auth.set_password(s, pw)
+    except ValueError as exc:
+        return _go("protection", str(exc))
+    settings = auth.load_settings(s) or auth.AuthSettings(level="password")
+    settings.level = "password"
+    auth.save_settings(s, settings)
+    token = auth.login_directly(s, ip, ua)       # stay logged in
+    if choice == "2fa":
+        cred = auth.start_totp(s, "Authenticator")
+        _save(s, totp_pending=cred.id)
+        resp: Response = _go("protection")
+    else:
+        resp = _go(_next(st, "protection"))
+    authweb.set_cookie(request, resp, token, settings)
+    return resp
+
+
+def _backup(request: Request, s, st: dict, form, file_cfg) -> Response | None:
+    action = str(form.get("action") or "")
+    key = appconfig.key_for(file_cfg)
+    if action == "skip":
+        appconfig.save_sections(s, file_cfg, {"backup": {"enabled": False}})
+        _save(s, backup_pw=None)
+        return None
+    if action == "generate":
+        pw = "-".join("".join(secrets.choice(PW_ALPHABET) for _ in range(5)) for _ in range(5))
+        _save(s, backup_pw=secretbox.encrypt(key, pw, "setup-backup"))
+        return _go("backup")
+    if action == "confirm":
+        try:
+            pw = secretbox.decrypt(key, st.get("backup_pw") or "", "setup-backup")
+        except secretbox.SecretError:
+            return _go("backup")
+        if str(form.get("last4") or "").strip() != pw[-4:] or form.get("stored") != "on":
+            return _go("backup", "Bitte bestätigen und die letzten 4 Zeichen des Passworts eintippen.")
+        appconfig.save_sections(s, file_cfg, {"backup": {
+            "enabled": True, "run_at": str(form.get("run_at") or "03:00"),
+            "target_dir": str(form.get("target_dir") or "/backup")}})
+        appconfig.save_backup_password(s, key, pw)
+        _save(s, backup_pw=None)
+        return None
+    return _go("backup")
+
+
+@router.post("/setup/restart")
+async def setup_restart(request: Request):
+    gate = authweb.require_fresh(request, "settings", "/settings")
+    if gate is not None:
+        return gate
+    with session_scope(request.app.state.factory) as s:
+        _save(s, step="welcome")
+    return _go("welcome")

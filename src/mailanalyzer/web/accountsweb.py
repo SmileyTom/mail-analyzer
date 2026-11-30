@@ -109,27 +109,34 @@ def _error_text(exc: Exception) -> str:
     return str(exc)
 
 
+@router.get("/settings/accounts/detect")
+async def account_detect(request: Request, address: str = ""):
+    """Provider/server for an e-mail address (DNS only)."""
+    from ..detect import detect
+    return JSONResponse(await run_in_threadpool(detect, address) or {})
+
+
 @router.get("/settings/accounts/new", response_class=HTMLResponse)
-def account_new(request: Request):
+def account_new(request: Request, setup: int = 0):
     gate = _gate(request, "/settings/accounts/new")
     if gate is not None:
         return gate
-    return _form(request, None, {}, "")
+    return _form(request, None, {}, "", setup=bool(setup))
 
 
 @router.get("/settings/accounts/{account_id}", response_class=HTMLResponse)
-def account_edit(request: Request, account_id: str, error: str = ""):
+def account_edit(request: Request, account_id: str, error: str = "", setup: int = 0):
     gate = _gate(request, f"/settings/accounts/{account_id}")
     if gate is not None:
         return gate
     rec = _record(request, account_id)
     if rec is None:
         raise HTTPException(404, "Konto nicht in der App angelegt")
-    return _form(request, account_id, rec.data, error, has_password=bool(rec.imap_secret))
+    return _form(request, account_id, rec.data, error, has_password=bool(rec.imap_secret), setup=bool(setup))
 
 
 def _form(request: Request, account_id: str | None, data: dict, error: str, has_password: bool = False,
-          status_code: int = 200):
+          status_code: int = 200, setup: bool = False):
     webapp = _webapp()
     config: AppConfig = request.app.state.config
     with request.app.state.factory() as s:
@@ -144,6 +151,7 @@ def _form(request: Request, account_id: str | None, data: dict, error: str, has_
         "exclude": "\n".join((data.get("folders") or {}).get("exclude") or []),
         "shadowed": shadowed,
         "selected": (data.get("preset") or "") if (account_id or data.get("username")) else "gmx",
+        "setup": setup,
     }, status_code=status_code)
 
 
@@ -171,8 +179,11 @@ async def account_save(request: Request):
     except (ValueError, ValidationError, ConfigError) as exc:
         data = form_to_data(form, existing.data if existing else None, account_id or "neu")
         return _form(request, account_id if existing else None, data, _error_text(exc),
-                     has_password=bool(existing and existing.imap_secret), status_code=422)
+                     has_password=bool(existing and existing.imap_secret), status_code=422,
+                     setup=bool(form.get("setup")))
     _webapp().reload_config(request, force=True)
+    if form.get("setup"):
+        return RedirectResponse("/setup?step=accounts", status_code=303)
     return RedirectResponse("/settings?" + urlencode({"saved": 1}) + "#accounts", status_code=303)
 
 
