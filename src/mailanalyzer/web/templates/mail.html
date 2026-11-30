@@ -86,6 +86,10 @@
         <input type="hidden" name="back" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
         <button type="submit" class="{% if ui.threads %}on{% endif %}" aria-pressed="{{ 'true' if ui.threads else 'false' }}"
                 title="{{ _("Nach Unterhaltung gruppieren – ein/aus") }}">{{ _("Unterhaltungen") }}</button>
+      </form><form class="thread-toggle" method="post" action="/settings/view">
+        <input type="hidden" name="back" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+        <button type="submit" class="{% if ui.view == 'simple' %}on{% endif %}" aria-pressed="{{ 'true' if ui.view == 'simple' else 'false' }}"
+                title="{{ _("Einfache Ansicht mit Ampel und Erklärungen – ein/aus") }}">{{ _("Einfach") }}</button>
       </form>{% if search_all %}{{ _("Alle Nachrichten") }}{% else %}{{ _(title) }}{% endif %}{% if q %} · „{{ q }}“
       <button type="button" class="link save-search" data-query="{{ q }}" title="{{ _("Diese Suche in der Seitenleiste speichern") }}">{{ _("Suche speichern") }}</button>{% endif %}
       {% if scopable or hl_terms %}
@@ -129,19 +133,19 @@
         <input type="checkbox" class="sel" aria-label="{{ _("auswählen") }}">
         <a href="{{ url(msg=m.id, page=page, loc=loc.id if loc else None, **base) }}" data-pane="/messages/{{ m.id }}/pane{{ lq }}" data-id="{{ m.id }}">
           <div class="row1">
-            <span class="from">{% if hl_terms and (m.from_name or m.from_addr) %}{{ (m.from_name or m.from_addr)|hl(hl_terms) }}{% else %}{{ m.from_name or m.from_addr or _("(kein Absender)") }}{% endif %}{% if n > 1 %} <span class="thread-count" title="{{ _("Mails in dieser Unterhaltung") }}">{{ n }}</span>{% endif %}</span>
+            <span class="from">{% if light %}<span class="light l-{{ m|light(ui.simple_strict) }}" title="{{ _({"red": "Wahrscheinlich Betrug", "yellow": "Vorsicht", "green": "Unauffällig", "grey": "Wird noch geprüft"}[m|light(ui.simple_strict)]) }}"></span>{% endif %}{% if hl_terms and (m.from_name or m.from_addr) %}{{ (m.from_name or m.from_addr)|hl(hl_terms) }}{% else %}{{ m.from_name or m.from_addr or _("(kein Absender)") }}{% endif %}{% if n > 1 %} <span class="thread-count" title="{{ _("Mails in dieser Unterhaltung") }}">{{ n }}</span>{% endif %}</span>
             <span class="date">{{ (loc.internaldate if loc and loc.internaldate else m.date)|dt(true) }}</span>
           </div>
           <div class="subject">
             {% if m.deleted_on_server_at %}<span class="badge del">{{ _("gelöscht") }}</span>{% endif %}
             {% if loc and "\\Flagged" in loc.flags %}<span class="badge flag" title="{{ _("markiert") }}">★</span>{% endif %}
             {% if m.has_attachments %}<span class="badge att" title="{{ _("Anhang") }}">📎</span>{% endif %}
-            {% if m.content_risk == "high" %}<span class="badge risk" title="{{ _("Auffälligkeiten: kritisch (Links/Anhänge/Absender)") }}">⚠</span>{% endif %}
+            {% if m.content_risk == "high" and not light %}<span class="badge risk" title="{{ _("Auffälligkeiten: kritisch (Links/Anhänge/Absender)") }}">⚠</span>{% endif %}
             {% if hl_terms and m.subject %}{{ m.subject|hl(hl_terms) }}{% else %}{{ m.subject or _("(kein Betreff)") }}{% endif %}
           </div>
           <div class="snippet">{% if hl_terms %}{{ m|excerpt(hl_terms) }}{% else %}{{ m.snippet or "" }}{% endif %}</div>
           {% if list_tags.get(m.id) %}<div class="mini">{% for t in list_tags[m.id] %}<span class="tag small" data-tag-color="{{ t.color }}">{{ t.name }}</span>{% endfor %}</div>{% endif %}
-          {% if ui.list_badges and (m.auth_dkim or m.auth_spf or m.auth_dmarc) %}<div class="mini">{% for k, v in [("D", m.auth_dkim), ("S", m.auth_spf), ("M", m.auth_dmarc)] if v %}<span class="st s-{{ v }}" title="{{ {'D':'DKIM','S':'SPF','M':'DMARC'}[k] }} {{ v }}">{{ {'D':'DKIM','S':'SPF','M':'DMARC'}[k] }}</span>{% endfor %}</div>{% endif %}
+          {% if ui.list_badges and ui.view != "simple" and (m.auth_dkim or m.auth_spf or m.auth_dmarc) %}<div class="mini">{% for k, v in [("D", m.auth_dkim), ("S", m.auth_spf), ("M", m.auth_dmarc)] if v %}<span class="st s-{{ v }}" title="{{ {'D':'DKIM','S':'SPF','M':'DMARC'}[k] }} {{ v }}">{{ {'D':'DKIM','S':'SPF','M':'DMARC'}[k] }}</span>{% endfor %}</div>{% endif %}
         </a>
       </li>
       {% else %}

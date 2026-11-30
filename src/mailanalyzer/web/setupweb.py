@@ -204,6 +204,10 @@ def setup_page(request: Request, step: str = "", error: str = ""):
                     extra["backup_pw"] = None
         elif step == "display":
             extra["retention"] = upload_retention(s, request.app.state.config)
+            ui_now = effective_ui(s, request.app.state.config)
+            # first time: simple view preselected for the mail client profile (laypeople)
+            extra["view_default"] = ui_now.view if st.get("view_chosen") else (
+                "simple" if st.get("profile") == "client" else "expert")
         elif step == "done":
             settings = auth.load_settings(s)
             extra["auth_level"] = settings.level if settings else "none"
@@ -247,8 +251,10 @@ async def setup_post(request: Request):
         elif step == "display":
             ui = effective_ui(s, config).model_dump()
             ui.update(block_remote_content=form.get("block_remote_content") == "on",
-                      layout="preview_below" if form.get("layout") == "preview_below" else "three_column")
+                      layout="preview_below" if form.get("layout") == "preview_below" else "three_column",
+                      view="simple" if form.get("view") == "simple" else "expert")
             save_ui(s, config, ui)
+            _save(s, view_chosen=True)
             if form.get("retention_days") is not None:
                 try:
                     save_upload_retention(s, form.get("retention_days"))

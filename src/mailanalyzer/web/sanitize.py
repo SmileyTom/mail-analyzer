@@ -7,11 +7,15 @@ Defence in depth – each layer alone should be enough:
    user explicitly allows it, any remote request (tracking pixels, CSS).
 3. The page is shown in an ``<iframe sandbox>`` without ``allow-scripts``
    and without ``allow-popups`` – links are visible (hover) but inert.
+   In the simple view every link is rewritten to ``/go`` (same frame), which
+   shows the real target before anything is opened.
 """
 
 from __future__ import annotations
 
 import html as html_lib
+import re
+from urllib.parse import quote
 
 import nh3
 
@@ -42,8 +46,9 @@ FRAME_STYLE = (
 )
 
 
-def sanitize_html(html: str, inline_images: dict[str, str]) -> tuple[str, int]:
-    """Return (clean_html, number_of_remote_references)."""
+def sanitize_html(html: str, inline_images: dict[str, str], go_prefix: str | None = None) -> tuple[str, int]:
+    """Return (clean_html, number_of_remote_references). With ``go_prefix``
+    every link points to the link check page instead of its target."""
     remote = 0
 
     def attribute_filter(tag: str, attr: str, value: str) -> str | None:
@@ -61,6 +66,10 @@ def sanitize_html(html: str, inline_images: dict[str, str]) -> tuple[str, int]:
             return None
         if attr == "href" and low.startswith(("data:", "cid:")):
             return None
+        if attr == "href" and go_prefix:
+            return go_prefix + quote(v, safe="")
+        if attr == "target" and go_prefix:
+            return "_self"
         if attr == "style" and "url(" in low:
             remote += 1  # CSP blocks it unless remote content is allowed
         return value
@@ -78,17 +87,29 @@ def sanitize_html(html: str, inline_images: dict[str, str]) -> tuple[str, int]:
     return cleaned, remote
 
 
-def render_frame(body_html: str) -> str:
+def render_frame(body_html: str, same_frame: bool = False) -> str:
+    target = "_self" if same_frame else "_blank"
     return (
         "<!doctype html><html><head><meta charset=\"utf-8\">"
         "<meta name=\"referrer\" content=\"no-referrer\">"
-        "<base target=\"_blank\">"
+        f"<base target=\"{target}\">"
         f"<style>{FRAME_STYLE}</style></head><body>{body_html}</body></html>"
     )
 
 
-def render_plain(text: str) -> str:
-    return render_frame(f"<pre class=\"plain\">{html_lib.escape(text)}</pre>")
+_URL = re.compile(r"\bhttps?://[^\s<>\"'()]+", re.I)
+
+
+def render_plain(text: str, go_prefix: str | None = None) -> str:
+    escaped = html_lib.escape(text)
+    if go_prefix:
+        def link(m: re.Match) -> str:
+            url = html_lib.unescape(m.group(0)).rstrip(".,;:")
+            rest = m.group(0)[len(html_lib.escape(url)):]
+            href = html_lib.escape(go_prefix + quote(url, safe=""))
+            return f'<a href="{href}">{html_lib.escape(url)}</a>{rest}'
+        escaped = _URL.sub(link, escaped)
+    return render_frame(f"<pre class=\"plain\">{escaped}</pre>", same_frame=bool(go_prefix))
 
 
 def frame_csp(allow_remote: bool) -> str:

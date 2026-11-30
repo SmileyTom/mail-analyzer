@@ -71,6 +71,13 @@ their mail without disturbing their normal clients (Apple Mail, phone, …).
   range, Shift+↑/↓ extends, Cmd+A selects the page, Esc clears. Built-in help
   page with all shortcuts (`?`).
 
+* **Simple view for non-experts** – a traffic light per message (red "probably
+  fraud", yellow "caution", green "looks fine"), the real sender address next to
+  the display name ("pretends to be PayPal – but comes from paypa1-service.top"),
+  reasons in plain language, links that first show where they really lead,
+  dangerous attachments behind a warning, known senders marked and look-alikes of
+  them flagged. Each part can be switched off; "Simple" above the message list
+  switches views, the traffic light can also be shown in the expert view.
 * **Writing and sending (opt-in)** – new mail, reply, reply all, forward
   (inline, with attachments, or *as attachment*: the original bytes unchanged as
   `message/rfc822`, ideal for abuse reports). Plain text, local drafts with
@@ -89,7 +96,7 @@ their mail without disturbing their normal clients (Apple Mail, phone, …).
 > (indicators, BIMI, compare, statistics), phase 5 – login and sending
 > ([PLAN_SENDEN.md](PLAN_SENDEN.md)) – and the first stages of phase 6
 > ([PLAN_SETUP.md](PLAN_SETUP.md)): ready-made image, upload mode, mailboxes
-> managed in the app and a setup wizard. A simplified view for non-experts follows.
+> managed in the app, a setup wizard and a simple view for non-experts.
 
 ## Quick start – ready-made image
 

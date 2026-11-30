@@ -246,6 +246,15 @@ class UIConfig(BaseModel):
     visible_tabs: list[str] = Field(default_factory=lambda: list(ALL_TABS))
     language: Literal["de", "en"] = "de"
     threads: bool = False             # group the message list by conversation
+    # Simple view for non-experts: traffic light, real sender, plain language.
+    view: Literal["expert", "simple"] = "expert"
+    simple_traffic_light: bool = True   # traffic light in list and message
+    simple_explanations: bool = True    # reasons in plain language
+    simple_link_confirm: bool = True    # links open only after showing the real target
+    simple_known_senders: bool = True   # mark known senders / look-alikes of known ones
+    simple_hide_tabs: bool = True       # technical tabs only on request
+    simple_strict: bool = True          # unauthenticated sender (no DMARC pass) → yellow
+    light_in_expert: bool = False       # traffic light also in the expert view
 
     @field_validator("visible_tabs")
     @classmethod

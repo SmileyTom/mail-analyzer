@@ -526,3 +526,44 @@ button.danger { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1p
 .btn-link.big { display: inline-block; padding: 8px 16px; border: 1px solid var(--accent); border-radius: 8px; }
 .totp-qr svg { width: 200px; height: 200px; background: #fff; padding: 8px; border-radius: 8px; }
 .setup-restart { display: inline; margin-left: 16px; }
+
+/* simple view: traffic light, verdict, real sender */
+.light { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; flex: none; }
+.l-red { background: #d93025; } .l-yellow { background: #f2a600; } .l-green { background: #1e8e3e; } .l-grey { background: #9aa0a6; }
+.verdict { border-radius: 10px; padding: 10px 14px; margin: 4px 0 10px; border: 1px solid var(--line); }
+.verdict-head { display: flex; align-items: center; gap: 4px; font-size: 17px; }
+.verdict .light { width: 14px; height: 14px; }
+.v-red { background: #d930251a; border-color: #d93025; }
+.v-yellow { background: #f2a6001f; border-color: #f2a600; }
+.v-green { background: #1e8e3e14; border-color: #1e8e3e66; }
+.reasons { margin: 6px 0 0; padding-left: 20px; }
+.reasons li { margin: 4px 0; }
+.reasons li.r-red::marker { color: #d93025; } .reasons li.r-yellow::marker { color: #c98a00; } .reasons li.r-green::marker { color: #1e8e3e; }
+.reasons details { display: inline; margin-left: 6px; font-size: 12px; }
+.reasons summary { display: inline; cursor: pointer; color: var(--accent); }
+.sender-simple { font-size: 15px; }
+.real-sender { margin-top: 2px; }
+.real-sender code { font-size: 14px; font-weight: 600; }
+.real-sender.fake code { color: #d93025; }
+.real-sender .known { color: #1e8e3e; font-size: 12px; margin-left: 6px; }
+.impersonation { color: #d93025; margin-top: 2px; }
+.att-risky { color: #d93025 !important; border-color: #d93025 !important; }
+.details-link { font-size: 13px; }
+/* link check page inside the message frame */
+.go-page { background: var(--bg); color: var(--fg); margin: 0; }
+.go { max-width: 640px; margin: 24px auto; padding: 0 18px; font-size: 15px; }
+.go-host { font-size: 24px; font-weight: 700; margin: 0 0 12px; overflow-wrap: anywhere; }
+.go-problem { color: #d93025; }
+.go-url code { overflow-wrap: anywhere; font-size: 12px; }
+.go-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+.go-actions .btn { padding: 8px 16px; border-radius: 8px; border: 1px solid var(--line); color: var(--fg); background: var(--bg2); }
+.go-actions .btn.danger { border-color: #d93025; color: #d93025; }
+
+.choice-cards.two { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.choice-cards label.card.preview { grid-template-columns: auto 1fr; }
+.choice-cards .mock { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding: 10px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: 12px; pointer-events: none; }
+.choice-cards .mock .verdict { margin: 0; padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; }
+.choice-cards .mock .verdict-head { font-size: 13px; }
+.mock-line.mono { font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; color: var(--muted); }
+.mock code.fake { color: #d93025; font-weight: 600; }

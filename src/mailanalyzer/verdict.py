@@ -1,0 +1,252 @@
+"""Plain-language verdict for the simple view ("traffic light").
+
+Built on top of the analysis results – nothing is checked twice:
+
+* **red** – probably fraud (critical indicator, failed DMARC, a display name
+  that pretends to be a well-known company or another address)
+* **yellow** – caution (hints, sender not authenticated, new sender that
+  looks like a known one, …)
+* **green** – nothing suspicious and the sender is authenticated
+* **grey** – not analysed yet
+
+``level_for_list`` works on the message row alone (cheap, for the list);
+``verdict`` adds the findings, known senders and explanations for the pane.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from .analysis.dmarccheck import org_domain
+from .models import Message
+
+# Companies that phishing mails like to pretend to be: name in the display
+# name → organisational domains that may legitimately send as them.
+BRANDS: dict[str, tuple[str, ...]] = {
+    "PayPal": ("paypal.com", "paypal.de", "paypal-communication.com"),
+    "Amazon": ("amazon.de", "amazon.com", "amazon.co.uk", "amazon.fr", "amazon.it", "amazon.es",
+               "amazon.nl", "amazon.at", "amazonses.com", "amazonaws.com"),
+    "Apple": ("apple.com", "icloud.com", "me.com"),
+    "Microsoft": ("microsoft.com", "outlook.com", "office.com", "live.com", "microsoftonline.com"),
+    "Google": ("google.com", "gmail.com", "youtube.com"),
+    "Netflix": ("netflix.com",),
+    "Sparkasse": ("sparkasse.de", "s-payment.com", "sparkasse-online.de", "f-i.de"),
+    "Volksbank": ("vr.de", "volksbank.de", "fiduciagad.de", "atruvia.de"),
+    "Postbank": ("postbank.de",),
+    "Commerzbank": ("commerzbank.de", "commerzbank.com"),
+    "Deutsche Bank": ("db.com", "deutsche-bank.de"),
+    "DKB": ("dkb.de",),
+    "N26": ("n26.com",),
+    "comdirect": ("comdirect.de",),
+    "Consorsbank": ("consorsbank.de",),
+    "Klarna": ("klarna.com", "klarna.de"),
+    "DHL": ("dhl.de", "dhl.com", "deutschepost.de"),
+    "Deutsche Post": ("deutschepost.de", "dhl.de"),
+    "DPD": ("dpd.de", "dpd.com"),
+    "Hermes": ("myhermes.de", "hermesworld.com", "hermes-europe.eu"),
+    "UPS": ("ups.com",),
+    "FedEx": ("fedex.com",),
+    "eBay": ("ebay.de", "ebay.com"),
+    "Telekom": ("telekom.de", "t-online.de", "telekom.com"),
+    "Vodafone": ("vodafone.de", "vodafone.com"),
+    "O2": ("o2online.de", "telefonica.de"),
+    "1&1": ("1und1.de", "1and1.com", "ionos.de"),
+    "GMX": ("gmx.net", "gmx.de", "gmx.at", "gmx.ch"),
+    "WEB.DE": ("web.de",),
+    "Booking.com": ("booking.com",),
+    "Zalando": ("zalando.de", "zalando.com"),
+    "Check24": ("check24.de",),
+    "Finanzamt": ("elster.de", "bzst.de"),
+    "Bundesagentur für Arbeit": ("arbeitsagentur.de",),
+    "Instagram": ("instagram.com", "facebookmail.com"),
+    "Facebook": ("facebook.com", "facebookmail.com", "meta.com"),
+    "WhatsApp": ("whatsapp.com",),
+}
+_BRAND_RE = {name: re.compile(r"(?<![a-z0-9])" + re.escape(name.lower()).replace(r"\ ", r"[\s._-]*") + r"(?![a-z0-9])")
+             for name in BRANDS}
+
+# technical finding title → plain-language explanation
+PLAIN: dict[str, str] = {
+    "Angezeigter Link ≠ echtes Ziel": "Ein Link zeigt eine andere Adresse an, als er tatsächlich öffnet – ein typischer Trick, um auf gefälschte Seiten zu locken.",
+    "Link auf eine IP-Adresse statt Domain": "Ein Link führt zu einer bloßen Zahlenadresse statt zu einem Firmennamen – seriöse Firmen machen das nicht.",
+    "Link mit „user@“-Teil (verschleiert das echte Ziel)": "Ein Link ist so gebaut, dass er auf den ersten Blick wie eine bekannte Adresse aussieht, aber woanders hinführt.",
+    "URL-Kürzer verschleiert das Ziel": "Ein Link ist gekürzt – wohin er führt, sieht man erst nach dem Klick.",
+    "Internationalisierte Domain (Punycode)": "Ein Link enthält Sonderzeichen, die bekannten Buchstaben zum Verwechseln ähnlich sehen.",
+    "Gefährliches Link-Schema": "Ein Link würde etwas anderes als eine Webseite öffnen.",
+    "Formular in der Mail mit Passwortfeld": "Die Mail enthält ein Formular, das nach einem Passwort fragt. Seriöse Firmen fragen nie per E-Mail nach Passwörtern.",
+    "Formular in der Mail": "Die Mail enthält ein Eingabeformular – Daten bitte nie direkt in eine Mail eingeben.",
+    "Formular sendet unverschlüsselt (http)": "Eingaben würden unverschlüsselt übertragen.",
+    "Anzeigename enthält eine andere E-Mail-Adresse": "Der angezeigte Name enthält eine E-Mail-Adresse – die Mail kommt aber von einer ganz anderen Adresse.",
+    "Anzeigename nennt eine fremde Domain": "Der angezeigte Name nennt eine Internetadresse, von der die Mail gar nicht kommt.",
+    "Absender-Domain in Punycode": "Die Absenderadresse enthält Sonderzeichen, die bekannten Buchstaben zum Verwechseln ähnlich sehen.",
+    "Reply-To führt zu anderer Domain (Freemail)": "Antworten würden an eine private Freemail-Adresse gehen, nicht an den angeblichen Absender – typisch für Betrug.",
+    "Reply-To führt zu anderer Domain": "Antworten würden an eine andere Adresse gehen als die des Absenders.",
+    "Mehrere From-Header": "Die Mail gibt mehrere Absender an – ein Fälschungsversuch.",
+    "Doppelte Endung": "Ein Anhang tarnt sich mit einer doppelten Endung als harmlose Datei. Nicht öffnen!",
+    "Windows-Programm mit harmloser Endung": "Ein Anhang ist in Wahrheit ein Programm. Nicht öffnen!",
+    "Unsichtbare Richtungszeichen im Dateinamen": "Der Name eines Anhangs ist manipuliert, um die echte Dateiart zu verstecken. Nicht öffnen!",
+    "Archiv enthält ausführbare Dateien": "Ein Archiv im Anhang enthält Programme. Nicht öffnen!",
+    "Passwortgeschütztes Archiv (Virenscanner sehen nichts)": "Ein Anhang ist ein Archiv mit Passwort – so umgehen Betrüger Virenscanner.",
+    "Office-Datei mit Makros": "Ein Office-Anhang enthält Makros (kleine Programme). Makros nie aktivieren!",
+    "HTML-Anhang (HTML-Smuggling, gefälschte Login-Seiten)": "Ein Anhang ist eine Webseite – oft eine gefälschte Anmeldeseite.",
+}
+PREFIX_PLAIN = [
+    ("Ausführbarer Dateityp", "Ein Anhang ist ein Programm. Nicht öffnen!"),
+    ("Archiv enthält riskante", "Ein Archiv im Anhang enthält riskante Dateien."),
+]
+
+HEADLINES = {
+    "red": "Wahrscheinlich Betrug",
+    "yellow": "Vorsicht",
+    "green": "Unauffällig",
+    "grey": "Wird noch geprüft",
+}
+
+
+@dataclass
+class Reason:
+    level: str          # red | yellow | green | info
+    text: str           # German text with {placeholders} (translated in the template)
+    detail: str = ""
+    params: dict = field(default_factory=dict)
+
+
+@dataclass
+class Verdict:
+    level: str
+    headline: str
+    reasons: list[Reason] = field(default_factory=list)
+    impersonates: str | None = None     # brand the display name claims
+    sender: str = ""                     # real address
+    sender_domain: str = ""
+    known_sender: bool = False
+
+
+def _domain(addr: str | None) -> str:
+    return (addr or "").rpartition("@")[2].lower().strip(">. ") if addr and "@" in addr else ""
+
+
+def claimed_brand(name: str | None, addr: str | None, dmarc_pass: bool = False) -> str | None:
+    """A well-known company named in the display name (or the address' local
+    part) although the mail does not come from one of its domains.
+
+    Regional banks use many own domains (sparkasse-koelnbonn.de, vr-bank-….de):
+    an authenticated (DMARC pass) domain that contains the brand name counts
+    as the brand."""
+    domain = _domain(addr)
+    if not domain:
+        return None
+    org = org_domain(domain)
+    text = f"{name or ''} {(addr or '').split('@')[0]}".lower()
+    for brand, rx in _BRAND_RE.items():
+        if rx.search(text):
+            allowed = {org_domain(d) for d in BRANDS[brand]}
+            if org in allowed:
+                return None
+            key = re.sub(r"[^a-z0-9]", "", brand.lower())
+            if dmarc_pass and key in re.sub(r"[^a-z0-9]", "", org.split(".")[0]):
+                return None
+            return brand
+    return None
+
+
+def level_for_list(m: Message, strict: bool = True) -> str:
+    if m.analysis_version == 0 and not (m.auth_dmarc or m.content_risk):
+        return "grey"
+    if (m.content_risk == "high" or m.auth_dmarc == "fail"
+            or claimed_brand(m.from_name, m.from_addr, m.auth_dmarc == "pass")):
+        return "red"
+    if m.content_risk == "warn" or (strict and m.auth_dmarc not in ("pass",)):
+        return "yellow"
+    return "green"
+
+
+def _plain(title: str) -> str:
+    if title in PLAIN:
+        return PLAIN[title]
+    for prefix, text in PREFIX_PLAIN:
+        if title.startswith(prefix):
+            return text
+    return title
+
+
+def is_known_sender(s: Session, addr: str | None, before_id: int | None = None) -> bool:
+    """Mail from this address came in before (at least twice) or was sent to it."""
+    if not addr:
+        return False
+    from .compose import known_addresses
+    low = addr.lower()
+    stmt = select(func.count()).select_from(Message).where(func.lower(Message.from_addr) == low)
+    if before_id is not None:
+        stmt = stmt.where(Message.id != before_id)
+    if (s.scalar(stmt) or 0) >= 2:
+        return True
+    return low in known_addresses(s, [low]) and (s.scalar(stmt) or 0) >= 1
+
+
+def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict: bool = True,
+            known_senders: bool = True) -> Verdict:
+    sender = m.from_addr or ""
+    domain = _domain(sender)
+    org = org_domain(domain) if domain else ""
+    v = Verdict(level="green", headline="", sender=sender, sender_domain=domain)
+    reasons = v.reasons
+
+    brand = claimed_brand(m.from_name, m.from_addr, m.auth_dmarc == "pass")
+    if brand:
+        v.impersonates = brand
+        reasons.append(Reason("red", "Gibt sich als {brand} aus – kommt aber von {domain}.",
+                              "Echte Mails von {brand} kommen von {domains}.",
+                              {"brand": brand, "domain": domain or "?", "domains": ", ".join(BRANDS[brand][:3])}))
+
+    dmarc = m.auth_dmarc
+    if dmarc == "pass":
+        reasons.append(Reason("green", "Absender bestätigt: Die Mail kommt wirklich von {org}.",
+                              "DMARC bestanden – der Server ist von der Domain dafür freigegeben.", {"org": org}))
+    elif dmarc == "fail":
+        reasons.append(Reason("red", "Absender nicht bestätigt: Die Mail stammt nicht von einem Server, den {org} dafür freigegeben hat.",
+                              "DMARC nicht bestanden – die Absenderadresse ist sehr wahrscheinlich gefälscht.",
+                              {"org": org or "?"}))
+    elif not pending and strict:
+        reasons.append(Reason("yellow", "Der Absender lässt sich nicht sicher bestätigen.",
+                              "Die Domain veröffentlicht keine DMARC-Regel, oder die Prüfung war nicht möglich."))
+
+    seen: set[str] = set()
+    for f in findings:
+        if f.get("level") not in ("high", "warn"):
+            continue
+        text = _plain(f.get("title", ""))
+        if text in seen:
+            continue
+        seen.add(text)
+        reasons.append(Reason("red" if f["level"] == "high" else "yellow", text, "{detail}",
+                              {"detail": f.get("detail", "")} if f.get("detail") else {}))
+
+    if known_senders and sender:
+        v.known_sender = is_known_sender(s, sender, m.id)
+        if v.known_sender:
+            reasons.append(Reason("info", "Von dieser Adresse hast du schon früher Mails bekommen oder an sie geschrieben."))
+        elif domain:
+            from .compose import known_domains, lookalike_of
+            similar = lookalike_of(domain, known_domains(s))
+            if similar:
+                reasons.append(Reason("red", "Neuer Absender, dessen Adresse {similar} zum Verwechseln ähnlich sieht.",
+                                      "{domain} ≠ {similar}", {"similar": similar, "domain": domain}))
+
+    levels = {r.level for r in reasons}
+    if pending and not levels & {"red", "yellow"}:
+        v.level = "grey"
+    elif "red" in levels:
+        v.level = "red"
+    elif "yellow" in levels:
+        v.level = "yellow"
+    else:
+        v.level = "green"
+    v.headline = HEADLINES[v.level]
+    order = {"red": 0, "yellow": 1, "green": 2, "info": 3}
+    reasons.sort(key=lambda r: order[r.level])
+    return v

@@ -36,6 +36,19 @@
       <label class="check"><input type="checkbox" name="list_badges" {% if ui.list_badges %}checked{% endif %}> {{ _("DKIM/SPF/DMARC-Badges in der Liste") }}</label>
       <label class="check"><input type="checkbox" name="block_remote_content" {% if ui.block_remote_content %}checked{% endif %}> {{ _("Externe Inhalte (Tracking-Pixel) standardmäßig blockieren") }}</label>
     </fieldset>
+    <fieldset id="view">
+      <legend>{{ _("Ansicht") }}</legend>
+      <label class="check"><input type="radio" name="view" value="simple" {% if ui.view == "simple" %}checked{% endif %}> {{ _("Einfach – Ampel, echte Absenderadresse, Erklärungen in Alltagssprache") }}</label>
+      <label class="check"><input type="radio" name="view" value="expert" {% if ui.view != "simple" %}checked{% endif %}> {{ _("Experte – alle Prüfergebnisse, Header, DKIM/SPF/DMARC im Detail") }}</label>
+      <p class="muted">{{ _("In der einfachen Ansicht:") }}</p>
+      <label class="check indent"><input type="checkbox" name="simple_traffic_light" {% if ui.simple_traffic_light %}checked{% endif %}> {{ _("Ampel in Liste und Mail") }}</label>
+      <label class="check indent"><input type="checkbox" name="simple_explanations" {% if ui.simple_explanations %}checked{% endif %}> {{ _("Begründungen in Alltagssprache") }}</label>
+      <label class="check indent"><input type="checkbox" name="simple_link_confirm" {% if ui.simple_link_confirm %}checked{% endif %}> {{ _("Links erst nach Anzeige des echten Ziels öffnen") }}</label>
+      <label class="check indent"><input type="checkbox" name="simple_known_senders" {% if ui.simple_known_senders %}checked{% endif %}> {{ _("Bekannte Absender kennzeichnen, Nachahmer warnen") }}</label>
+      <label class="check indent"><input type="checkbox" name="simple_hide_tabs" {% if ui.simple_hide_tabs %}checked{% endif %}> {{ _("Technische Reiter nur auf Wunsch zeigen") }}</label>
+      <label class="check indent"><input type="checkbox" name="simple_strict" {% if ui.simple_strict %}checked{% endif %}> {{ _("Vorsichtig: Absender ohne Bestätigung (DMARC) gelb statt grün") }}</label>
+      <label class="check"><input type="checkbox" name="light_in_expert" {% if ui.light_in_expert %}checked{% endif %}> {{ _("Ampel auch in der Expertenansicht zeigen") }}</label>
+    </fieldset>
     <fieldset>
       <legend>{{ _("Sichtbare Tabs") }}</legend>
       {% for t in all_tabs %}

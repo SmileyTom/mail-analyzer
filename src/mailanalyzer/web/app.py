@@ -42,6 +42,7 @@ from ..settings import (compose_limits, effective_ui, reset_compose_limits, rese
 from ..parsing import (body_text, decode_header_value, extract_body, mime_parts, mime_tree,
                        raw_headers, summarize)
 from ..storage import RawStore
+from ..verdict import level_for_list, verdict as verdict_of, _plain as verdict_plain
 from ..threads import key_from_raw
 from .sanitize import frame_csp, render_frame, render_plain, sanitize_html
 from ..i18n import t as translate
@@ -88,6 +89,9 @@ app = FastAPI(title="mail-analyzer", lifespan=lifespan, docs_url=None, redoc_url
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 templates = Jinja2Templates(directory=HERE / "templates")
 
+# /go is shown inside the sandboxed message frame: no scripts, no remote content
+GO_CSP = ("default-src 'none'; style-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'; "
+          "frame-ancestors 'self'")
 APP_CSP = (
     "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
     "frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'self'"
@@ -307,6 +311,7 @@ def _excerpt(msg, words: list[str], width: int = 70) -> Markup:
 
 
 templates.env.filters["hl"] = _highlight
+templates.env.filters["light"] = lambda m, strict=True: level_for_list(m, strict)
 templates.env.filters["excerpt"] = _excerpt
 templates.env.filters["size"] = fmt_size
 templates.env.globals["event_label"] = lambda t: EVENT_LABELS.get(t, t)
@@ -495,6 +500,18 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
                  "all_tags": list(s.scalars(select(Tag).order_by(Tag.name))),
                  "compose": bool(config.sending_accounts),
                  "tabs": [(k, label) for k, label in TABS if k in ui.visible_tabs]}
+    simple = ui.view == "simple"
+    ctx["simple"] = simple
+    if simple and ui.simple_hide_tabs and tab == "message":
+        ctx["tabs_hidden"] = True
+    if (simple and (ui.simple_traffic_light or ui.simple_explanations)) or ui.light_in_expert:
+        ind = latest_results(s, msg.id).get("indicators")
+        data = ind.result if ind is not None and isinstance(ind.result, dict) else {}
+        ctx["verdict"] = verdict_of(s, msg, data.get("findings") or [],
+                                    pending=msg.analysis_version < PIPELINE_VERSION, strict=ui.simple_strict,
+                                    known_senders=simple and ui.simple_known_senders)
+        ctx["risky_attachments"] = {a.get("name") for a in data.get("attachments") or [] if a.get("findings")}
+    ctx["link_confirm"] = simple and ui.simple_link_confirm
     headers = raw_headers(raw)
     by_name: dict[str, list[str]] = {}
     for name, value in headers:
@@ -639,6 +656,7 @@ def mail(
             "upload_count": s.scalar(select(func.count()).where(Message.source == "upload")),
             "upload_enabled": config.upload.enabled,
             "upload_only": upload_only(config),
+            "light": (ui.view == "simple" and ui.simple_traffic_light) or ui.light_in_expert,
             "upload_retention": upload_retention(s, config),
             "compose_counts": composeweb.counts(s) if config.sending_accounts else None,
             "search_errors": search_errors,
@@ -657,17 +675,69 @@ def message_pane(request: Request, message_id: int, tab: str = "message", loc: i
 
 
 @app.get("/messages/{message_id}/body", response_class=HTMLResponse)
-def message_body(request: Request, message_id: int, remote: int = 0):
+def message_body(request: Request, message_id: int, remote: int = 0, links: int = 0):
+    """The message body for the sandboxed iframe. ``links=1`` (simple view):
+    every link first opens a page that shows where it really leads."""
     with _session(request) as s:
         msg = _message_or_404(s, message_id)
         raw = request.app.state.store.get(msg.sha256)
     body = extract_body(raw)
+    go = f"/go?m={message_id}&r={int(bool(remote))}&u=" if links else None
     if body.html:
-        clean, _ = sanitize_html(body.html, body.inline_images)
-        page = render_frame(clean)
+        clean, _ = sanitize_html(body.html, body.inline_images, go_prefix=go)
+        page = render_frame(clean, same_frame=bool(go))
     else:
-        page = render_plain(body.text or "")
+        page = render_plain(body.text or "", go_prefix=go)
     return HTMLResponse(page, headers={"Content-Security-Policy": frame_csp(bool(remote))})
+
+
+@app.get("/go", response_class=HTMLResponse)
+def go_link(request: Request, m: int, u: str, r: int = 0):
+    """Shown inside the message frame before a link is opened (simple view)."""
+    from urllib.parse import urlsplit
+    with _session(request) as s:
+        msg = _message_or_404(s, m)
+        raw = request.app.state.store.get(msg.sha256)
+        ind = latest_results(s, m).get("indicators")
+        ui = effective_ui(s, request.app.state.config)
+    data = ind.result if ind is not None and isinstance(ind.result, dict) else {}
+    body = extract_body(raw)
+    import html as _html
+    in_mail = u in _html.unescape(body.html or "") or u in (body.text or "")
+    parts = urlsplit(u)
+    host = (parts.hostname or "").lower()
+    try:
+        shown_host = host.encode("ascii").decode("idna") if "xn--" in host else host
+    except UnicodeError:
+        shown_host = host
+    link = next((l for l in data.get("links") or [] if l.get("href") == u[:500]), None)
+    problems = [(verdict_plain(f), {}) for f in (link or {}).get("findings") or []]
+    if link and link.get("text") and link.get("text").strip() and host:
+        from ..analysis.indicators import shown_domain
+        shown = shown_domain(link["text"])
+        if shown and shown.lower() != host and not host.endswith("." + shown.lower()):
+            problems.insert(0, ("Der Link zeigt „{shown}“ an, führt aber zu {host}.",
+                                {"shown": shown, "host": shown_host}))
+    openable = in_mail and parts.scheme in ("http", "https", "mailto")
+    return templates.TemplateResponse(request, "go.html", {
+        "ui": ui, "url": u, "host": shown_host, "punycode": host if shown_host != host else None,
+        "scheme": parts.scheme, "problems": problems, "openable": openable, "in_mail": in_mail,
+        "back": f"/messages/{m}/body?links=1" + ("&remote=1" if r else ""),
+    }, headers={"Content-Security-Policy": GO_CSP})
+
+
+@app.post("/settings/view")
+async def toggle_view(request: Request):
+    """Quick switch: simple ↔ expert view."""
+    form = await request.form()
+    back = str(form.get("back") or "/mail")
+    if not back.startswith("/mail"):
+        back = "/mail"
+    config: AppConfig = request.app.state.config
+    with session_scope(request.app.state.factory) as s:
+        ui = effective_ui(s, config)
+        save_ui(s, config, {**ui.model_dump(), "view": "expert" if ui.view == "simple" else "simple"})
+    return RedirectResponse(back, status_code=303)
 
 
 @app.get("/messages/{message_id}/raw")
@@ -1203,9 +1273,15 @@ async def settings_save(request: Request):
     }
     if form.get("language"):
         values["language"] = form.get("language")
+    if form.get("view"):
+        values["view"] = form.get("view")
+        for k in ("simple_traffic_light", "simple_explanations", "simple_link_confirm", "simple_known_senders",
+                  "simple_hide_tabs", "simple_strict", "light_in_expert"):
+            values[k] = form.get(k) == "on"
     try:
         with session_scope(request.app.state.factory) as s:
-            save_ui(s, config, values)
+            # fields not on the form (e.g. view when saved from elsewhere) keep their value
+            save_ui(s, config, {**effective_ui(s, config).model_dump(), **values})
             if config.compose.enabled and form.get("max_attachment_mb") is not None:
                 save_compose_limits(s, config, {
                     "max_attachment_mb": str(form.get("max_attachment_mb") or "").replace(",", "."),

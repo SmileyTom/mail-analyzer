@@ -862,6 +862,11 @@
     }
   });
 
+  document.addEventListener("click", function (ev) {
+    const a = ev.target.closest && ev.target.closest("a[data-confirm]");
+    if (a && !window.confirm(a.dataset.confirm)) ev.preventDefault();
+  });
+
   document.addEventListener("submit", function (ev) {
     const f = ev.target;
     if (f.matches("form.ask-confirm") && !window.confirm(f.dataset.confirm || "?")) ev.preventDefault();

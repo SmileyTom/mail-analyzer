@@ -135,6 +135,27 @@
   <h1>{{ _("Darstellung") }}</h1>
   <form method="post" action="/setup" class="setup-form">
     <input type="hidden" name="step" value="display">
+    <p><strong>{{ _("Wie soll die App Mails anzeigen?") }}</strong> <span class="muted">{{ _("Beispiel: dieselbe Phishing-Mail in beiden Ansichten.") }}</span></p>
+    <div class="choice-cards two">
+      <label class="card preview"><input type="radio" name="view" value="simple" {% if view_default == "simple" %}checked{% endif %}>
+        <strong>{{ _("Einfach") }}</strong>
+        <span class="muted">{{ _("Ampel, echte Absenderadresse, Erklärungen in Alltagssprache. Links öffnen erst nach Anzeige des echten Ziels.") }}</span>
+        <span class="mock">
+          <span class="verdict v-red"><span class="verdict-head"><span class="light l-red"></span><strong>{{ _("Wahrscheinlich Betrug") }}</strong></span>
+            <span class="mock-line">• {{ _("Gibt sich als PayPal aus – kommt aber von paypa1-service.top.") }}</span>
+            <span class="mock-line">• {{ _("Ein Link zeigt eine andere Adresse an, als er tatsächlich öffnet.") }}</span></span>
+          <span class="mock-line"><b>PayPal Service</b><br>{{ _("Echte Absenderadresse:") }} <code class="fake">konto@paypa1-service.top</code></span>
+        </span></label>
+      <label class="card preview"><input type="radio" name="view" value="expert" {% if view_default != "simple" %}checked{% endif %}>
+        <strong>{{ _("Experte") }}</strong>
+        <span class="muted">{{ _("Alle Prüfergebnisse: Header, DKIM, SPF, DMARC, Weg der Mail, MIME-Struktur.") }}</span>
+        <span class="mock">
+          <span class="mock-line"><b>PayPal Service</b> &lt;konto@paypa1-service.top&gt;</span>
+          <span class="mock-line"><span class="st s-none">DKIM none</span> <span class="st s-fail">SPF fail</span> <span class="st s-fail">DMARC fail</span> <span class="st s-high">⚠ {{ _("auffällig") }}</span></span>
+          <span class="mock-line mono">Received: from mx.paypa1-service.top (185.…)<br>Authentication-Results: mx.example.net; spf=fail …</span>
+        </span></label>
+    </div>
+    <p class="muted">{{ _("Umschalten geht jederzeit über „Einfach“ über der Mail-Liste oder in den Einstellungen.") }}</p>
     <fieldset><legend>{{ _("Aufteilung") }}</legend>
       <label class="check"><input type="radio" name="layout" value="three_column" {% if ui.layout != "preview_below" %}checked{% endif %}> {{ _("Drei Spalten (Ordner, Liste, Mail)") }}</label>
       <label class="check"><input type="radio" name="layout" value="preview_below" {% if ui.layout == "preview_below" %}checked{% endif %}> {{ _("Mail unter der Liste") }}</label>

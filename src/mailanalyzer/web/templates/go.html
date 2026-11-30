@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="{{ ui.language }}" class="theme-{{ ui.theme }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <title>{{ _("Link prüfen") }}</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="go-page">
+  <main class="go">
+    <p class="muted">{{ _("Dieser Link führt zu:") }}</p>
+    {% if scheme == "mailto" %}
+    <p class="go-host">✉ {{ url[7:].split("?")[0] }}</p>
+    {% else %}
+    <p class="go-host">{{ host or url }}</p>
+    {% endif %}
+    {% if punycode %}<p class="go-problem">{{ _("Achtung: Die Adresse enthält Sonderzeichen, die bekannten Buchstaben zum Verwechseln ähnlich sehen.") }} <code>{{ punycode }}</code></p>{% endif %}
+    {% for text, params in problems %}<p class="go-problem">⚠ {{ _(text, **params) }}</p>{% endfor %}
+    {% if not in_mail %}<p class="go-problem">{{ _("Dieser Link steht nicht in der Mail – er wird nicht geöffnet.") }}</p>{% endif %}
+    <p class="go-url"><span class="muted">{{ _("Vollständige Adresse:") }}</span><br><code>{{ url }}</code></p>
+    <p class="muted">{{ _("Passt die Adresse zum angeblichen Absender? Im Zweifel nicht öffnen, sondern die Seite selbst über ein Lesezeichen oder die Suche aufrufen – und nie Passwörter oder Kontodaten über Links aus Mails eingeben.") }}</p>
+    <div class="go-actions">
+      <a class="btn" href="{{ back }}">‹ {{ _("Zurück zur Mail") }}</a>
+      {% if openable %}<a class="btn {% if problems or punycode %}danger{% endif %}" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ _("Trotzdem öffnen") if problems or punycode else _("Seite öffnen") }}</a>{% endif %}
+    </div>
+  </main>
+</body>
+</html>

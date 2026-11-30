@@ -7,11 +7,29 @@
   <div class="msg-head">
     <button type="button" class="pane-back">‹ {{ _("Zurück") }}</button>
     <h1>{{ m.subject or _("(kein Betreff)") }}</h1>
+    {% set v = p.verdict %}
+    {% if v and (p.ui.simple_traffic_light or not p.simple) %}
+    <section class="verdict v-{{ v.level }}" aria-label="{{ _("Bewertung") }}">
+      <div class="verdict-head"><span class="light l-{{ v.level }}" aria-hidden="true"></span><strong>{{ _(v.headline) }}</strong></div>
+      {% if p.simple and p.ui.simple_explanations and v.reasons %}
+      <ul class="reasons">
+        {% for r in v.reasons %}<li class="r-{{ r.level }}">{{ _(r.text, **r.params) }}{% if r.detail and (r.detail != "{detail}" or r.params.detail) %}<details><summary>{{ _("Mehr erfahren") }}</summary><span class="muted">{{ _(r.detail, **r.params) }}</span></details>{% endif %}</li>{% endfor %}
+      </ul>
+      {% endif %}
+    </section>
+    {% endif %}
     <div class="meta">
+      {% if p.simple %}
+      <div class="sender-simple"><strong>{{ m.from_name or m.from_addr or _("(kein Absender)") }}</strong>
+        {% if m.from_addr %}<div class="real-sender {% if v and v.impersonates %}fake{% endif %}">{{ _("Echte Absenderadresse:") }} <code>{{ m.from_addr }}</code>{% if v and v.known_sender %} <span class="known">✓ {{ _("bekannt") }}</span>{% endif %}</div>{% endif %}
+        {% if v and v.impersonates %}<div class="impersonation">{{ _("Gibt sich als") }} <strong>{{ v.impersonates }}</strong> {{ _("aus – kommt aber von") }} <strong>{{ v.sender_domain }}</strong></div>{% endif %}
+      </div>
+      {% else %}
       <div><strong>{{ m.from_name or "" }}</strong> {% if m.from_addr %}&lt;{{ m.from_addr }}&gt;{% endif %}</div>
+      {% endif %}
       {% if m.to_addrs %}<div class="muted">{{ _("An:") }} {{ m.to_addrs }}</div>{% endif %}
       <div class="muted">{{ m.date|dt }} · {{ m.size|size }} · {{ p.received_count }} {{ _("Received ·") }} {{ p.dkim_count }} {{ _("DKIM-Signatur(en)") }}</div>
-      {% if m.auth_dkim or m.auth_spf or m.auth_dmarc or m.content_risk in ("warn", "high") %}<div class="badges">{% for k, v in [("DKIM", m.auth_dkim), ("SPF", m.auth_spf), ("DMARC", m.auth_dmarc)] if v %}<span class="st s-{{ v }}">{{ k }} {{ v }}</span>{% endfor %}
+      {% if not p.simple and (m.auth_dkim or m.auth_spf or m.auth_dmarc or m.content_risk in ("warn", "high")) %}<div class="badges">{% for k, v in [("DKIM", m.auth_dkim), ("SPF", m.auth_spf), ("DMARC", m.auth_dmarc)] if v %}<span class="st s-{{ v }}">{{ k }} {{ v }}</span>{% endfor %}
         {% if m.content_risk in ("warn", "high") %}<a class="st s-{{ m.content_risk }}" href="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-pane="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-id="{{ m.id }}" data-tab="indicators">{{ _("⚠ auffällig") if m.content_risk == "high" else _("Hinweise") }}</a>{% endif %}</div>{% endif %}
       {% if m.source == "upload" %}<div class="muted">{{ _("Hochgeladen") }}{% if m.upload_name %}: {{ m.upload_name }}{% endif %}</div>{% endif %}
       {% if p.attached_count %}<form method="post" action="/messages/{{ m.id }}/attached" class="attached-mails notice">
@@ -69,28 +87,43 @@
     </div>
   </div>
 
+  {% if p.tabs_hidden %}
+  <nav class="tabs"><a href="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-pane="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-id="{{ m.id }}" data-tab="indicators" class="details-link">{{ _("Technische Details anzeigen") }} ›</a></nav>
+  {% else %}
   <nav class="tabs">
     {% for key, label in p.tabs %}
     <a href="/messages/{{ m.id }}/pane?tab={{ key }}{{ locq }}" data-pane="/messages/{{ m.id }}/pane?tab={{ key }}{{ locq }}"
        data-id="{{ m.id }}" data-tab="{{ key }}" class="{% if p.tab == key %}active{% endif %}">{{ _(label) }}</a>
     {% endfor %}
   </nav>
+  {% endif %}
 
   <div class="tab-body">
   {% if p.tab == "message" %}
     {% if p.remote_count and p.block_remote %}
     <div class="notice">{{ p.remote_count }} {{ _("externe Inhalte blockiert (Tracking-Schutz).") }}
-      <button type="button" class="load-remote" data-src="/messages/{{ m.id }}/body?remote=1">{{ _("Externe Inhalte laden") }}</button></div>
+      <button type="button" class="load-remote" data-src="/messages/{{ m.id }}/body?remote=1{% if p.link_confirm %}&amp;links=1{% endif %}">{{ _("Externe Inhalte laden") }}</button></div>
     {% endif %}
     {% if p.attachments %}
     <div class="attachments">
       {% for a in p.attachments %}
+      {% if p.simple and a.filename in (p.risky_attachments or []) %}
+      <a class="att-risky" href="/messages/{{ m.id }}/parts/{{ a.path }}" title="{{ a.content_type }}"
+         data-confirm="{{ _("Dieser Anhang ist gefährlich und kann deinen Rechner infizieren. Wirklich herunterladen?") }}">⚠ {{ a.filename or a.content_type }} <span class="muted">({{ a.size|size }}) · {{ _("gefährlich – nicht öffnen") }}</span></a>
+      {% else %}
       <a href="/messages/{{ m.id }}/parts/{{ a.path }}" title="{{ a.content_type }}">📎 {{ a.filename or a.content_type }} <span class="muted">({{ a.size|size }})</span></a>
+      {% endif %}
       {% endfor %}
     </div>
     {% endif %}
+    {% if p.link_confirm %}
+    {# links lead to /go first; only its "open" button may open a new tab #}
+    <iframe class="body-frame" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"
+            src="/messages/{{ m.id }}/body?links=1{% if not p.block_remote %}&amp;remote=1{% endif %}"></iframe>
+    {% else %}
     <iframe class="body-frame" sandbox="allow-same-origin" referrerpolicy="no-referrer"
             src="/messages/{{ m.id }}/body{% if not p.block_remote %}?remote=1{% endif %}"></iframe>
+    {% endif %}
 
   {% elif p.tab == "indicators" %}
     {% include "_indicators.html" %}
