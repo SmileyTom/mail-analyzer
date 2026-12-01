@@ -3,7 +3,7 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
-## Unreleased
+## 1.1.0 – 2026-12-01
 
 - Sending works with every provider; own servers get SMTP host, port and encryption in the
   mailbox form. Gmail keeps its own copy in "Sent", the app adds none.
