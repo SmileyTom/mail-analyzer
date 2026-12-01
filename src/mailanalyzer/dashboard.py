@@ -1,0 +1,357 @@
+"""Statistics dashboard: security situation, authentication, mailbox overview.
+
+Everything is derived from what the analysis already stored – no new network
+lookups. Results are cached for a few minutes per filter combination because
+the per-message analysis results (DKIM keys, route) can be many rows.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+import threading
+import time
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from email.parser import BytesHeaderParser
+from email.policy import compat32
+from statistics import median
+
+from sqlalchemy import case, exists, func, select
+from sqlalchemy.orm import Session, sessionmaker
+
+from .analysis.dmarccheck import org_domain
+from .db import session_scope
+from .models import AnalysisResult, Folder, Location, Message
+from .storage import RawStore
+from .verdict import _plain, claimed_brand
+
+log = logging.getLogger("mailanalyzer.dashboard")
+
+CACHE_SECONDS = 300
+_cache: dict[tuple, tuple[float, "Dashboard"]] = {}
+_cache_lock = threading.Lock()
+
+WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+DELAY_BUCKETS = [(10, "< 10 s"), (60, "< 1 min"), (300, "< 5 min"), (3600, "< 1 h"), (None, "≥ 1 h")]
+KEY_BUCKETS = ["RSA < 1024", "RSA 1024", "RSA 2048", "RSA ≥ 3072", "Ed25519", "unbekannt"]
+POLICIES = ["reject", "quarantine", "none", "kein DMARC"]
+
+
+@dataclass
+class Dashboard:
+    total: int = 0
+    analyzed: int = 0
+    days: int = 90
+    # 1. security situation
+    lights_by_month: list[tuple[str, Counter]] = field(default_factory=list)
+    lights: Counter = field(default_factory=Counter)
+    tricks: list[tuple[str, int, str]] = field(default_factory=list)     # text, messages, search query
+    brands: list[tuple[str, int, list[str]]] = field(default_factory=list)  # brand, count, sender domains
+    # 2. authentication
+    auth_by_month: list[tuple[str, dict]] = field(default_factory=list)  # month → {dmarc,dkim,spf: pct}
+    policies: Counter = field(default_factory=Counter)                   # per sender domain
+    policy_messages: Counter = field(default_factory=Counter)            # per message
+    weak_policy_domains: list[tuple[str, int]] = field(default_factory=list)
+    keys: Counter = field(default_factory=Counter)                       # per (d, s) key
+    weak_keys: list[tuple[str, str]] = field(default_factory=list)       # (d, bucket)
+    tls: Counter = field(default_factory=Counter)                        # all / partly / none / unknown
+    tls_versions: Counter = field(default_factory=Counter)
+    # 3. mailbox overview
+    heatmap: list[list[int]] = field(default_factory=lambda: [[0] * 24 for _ in range(7)])
+    heat_peak: int = 0
+    delay_buckets: Counter = field(default_factory=Counter)
+    delay_median: float | None = None
+    delay_p90: float | None = None
+    top_senders: list[tuple[str, int, int]] = field(default_factory=list)   # domain, mails, newsletters
+    newsletter_share: float | None = None
+    storage: list[dict] = field(default_factory=list)
+    generated_at: datetime | None = None
+
+
+def _aware(d: datetime | None) -> datetime | None:
+    if d is not None and d.tzinfo is None:
+        return d.replace(tzinfo=timezone.utc)
+    return d
+
+
+def _light(auth_dmarc, risk, analysis_version, from_name, from_addr) -> str:
+    if not analysis_version and not (auth_dmarc or risk):
+        return "grey"
+    if risk == "high" or auth_dmarc == "fail" or claimed_brand(from_name, from_addr, auth_dmarc == "pass"):
+        return "red"
+    if risk == "warn" or auth_dmarc != "pass":
+        return "yellow"
+    return "green"
+
+
+def _tls_version(value: str) -> str:
+    v = value.upper().replace("_", ".").replace("V", "")
+    m = re.search(r"TLS\s*1\.?([0-3])", v)
+    if m:
+        return f"TLS 1.{m.group(1)}"
+    if "SSL" in v:
+        return "SSL"
+    return "TLS (Version unbekannt)"
+
+
+def _key_bucket(key: dict | None) -> str:
+    if not key:
+        return "unbekannt"
+    if key.get("k") == "ed25519":
+        return "Ed25519"
+    bits = key.get("bits")
+    if not bits:
+        return "unbekannt"
+    if bits < 1024:
+        return "RSA < 1024"
+    if bits < 2048:
+        return "RSA 1024"
+    if bits < 3072:
+        return "RSA 2048"
+    return "RSA ≥ 3072"
+
+
+def _latest(s: Session, module: str, ids_stmt) -> dict[int, AnalysisResult]:
+    out: dict[int, AnalysisResult] = {}
+    rows = s.execute(select(AnalysisResult.message_id, AnalysisResult.status, AnalysisResult.result)
+                     .where(AnalysisResult.module == module, AnalysisResult.message_id.in_(ids_stmt))
+                     .order_by(AnalysisResult.id).execution_options(yield_per=2000))
+    for mid, status, result in rows:
+        out[mid] = (status, result)   # later rows win
+    return out
+
+
+def build(s: Session, days: int = 90, account: str = "", now: datetime | None = None) -> Dashboard:
+    now = now or datetime.now(timezone.utc)
+    d = Dashboard(days=days, generated_at=now)
+    base = select(Message.id).where(Message.source != "upload")
+    if days > 0:
+        base = base.where(Message.date >= now - timedelta(days=days))
+    if account:
+        base = base.where(exists(select(Location.id).join(Folder, Location.folder_id == Folder.id)
+                                 .where(Location.message_id == Message.id, Folder.account_id == account)))
+    ids_stmt = base
+
+    lights_month: dict[str, Counter] = defaultdict(Counter)
+    auth_month: dict[str, Counter] = defaultdict(Counter)
+    brand_count: Counter = Counter()
+    brand_domains: dict[str, Counter] = defaultdict(Counter)
+    sender_count: Counter = Counter()
+    sender_lists: Counter = Counter()
+    lists = known_lists = 0
+    rows = s.execute(select(Message.id, Message.date, Message.from_name, Message.from_addr, Message.auth_dkim,
+                            Message.auth_spf, Message.auth_dmarc, Message.content_risk,
+                            Message.analysis_version, Message.is_list)
+                     .where(Message.id.in_(ids_stmt)).execution_options(yield_per=5000))
+    local_tz = datetime.now().astimezone().tzinfo
+    for mid, date, name, addr, dk, sp, dm, risk, av, is_list in rows:
+        d.total += 1
+        light = _light(dm, risk, av, name, addr)
+        d.lights[light] += 1
+        date = _aware(date)
+        month = date.strftime("%Y-%m") if date else None
+        if month:
+            lights_month[month][light] += 1
+        if dm is not None:
+            d.analyzed += 1
+            if month:
+                c = auth_month[month]
+                c["n"] += 1
+                c["dmarc"] += dm == "pass"
+                c["dkim"] += dk == "pass"
+                c["spf"] += sp == "pass"
+        brand = claimed_brand(name, addr, dm == "pass")
+        dom = (addr or "").rpartition("@")[2].lower().strip(">. ")
+        if brand:
+            brand_count[brand] += 1
+            brand_domains[brand][dom] += 1
+        if dom:
+            org = org_domain(dom)
+            sender_count[org] += 1
+            if is_list:
+                sender_lists[org] += 1
+        if is_list is not None:
+            known_lists += 1
+            lists += bool(is_list)
+        if date:
+            loc = date.astimezone(local_tz)
+            d.heatmap[loc.weekday()][loc.hour] += 1
+
+    d.lights_by_month = sorted(lights_month.items())[-12:]
+    d.auth_by_month = [(m, {k: (100.0 * c[k] / c["n"] if c["n"] else 0.0) for k in ("dmarc", "dkim", "spf")}
+                        | {"n": c["n"]}) for m, c in sorted(auth_month.items())[-12:]]
+    d.heat_peak = max((v for row in d.heatmap for v in row), default=0)
+    d.brands = [(b, n, [x for x, _ in brand_domains[b].most_common(3)]) for b, n in brand_count.most_common(10)]
+    d.top_senders = [(org, n, sender_lists[org]) for org, n in sender_count.most_common(10)]
+    d.newsletter_share = 100.0 * lists / known_lists if known_lists else None
+
+    # tricks: indicator findings (one count per message and finding)
+    tricks: Counter = Counter()
+    for _mid, (status, result) in _latest(s, "indicators", ids_stmt).items():
+        if status not in ("warn", "high") or not isinstance(result, dict):
+            continue
+        seen = set()
+        for f in result.get("findings") or []:
+            if f.get("level") in ("high", "warn") and f.get("title") not in seen:
+                seen.add(f.get("title"))
+                tricks[(f.get("title"), f.get("level"))] += 1
+    d.tricks = [(_plain(title), n, level) for (title, level), n in tricks.most_common(10)]
+
+    # DMARC policy of the sender domains
+    per_domain: dict[str, str] = {}
+    for _mid, (status, result) in _latest(s, "dmarc", ids_stmt).items():
+        if not isinstance(result, dict) or not result.get("from_domain"):
+            continue
+        pol = "kein DMARC" if status == "none" else (result.get("effective_policy") or result.get("p") or "none")
+        pol = pol if pol in POLICIES else "none"
+        d.policy_messages[pol] += 1
+        per_domain[result.get("org_domain") or org_domain(result["from_domain"])] = pol
+    d.policies = Counter(per_domain.values())
+    weak = Counter()
+    for org, pol in per_domain.items():
+        if pol in ("none", "kein DMARC"):
+            weak[org] = sender_count.get(org, 0)
+    d.weak_policy_domains = weak.most_common(8)
+
+    # DKIM keys (per signing key d/s)
+    seen_keys: dict[tuple[str, str], str] = {}
+    for _mid, (_status, result) in _latest(s, "dkim", ids_stmt).items():
+        for sig in (result or {}).get("signatures") or []:
+            if sig.get("d") and sig.get("s"):
+                seen_keys[(sig["d"].lower(), sig["s"])] = _key_bucket(sig.get("key"))
+    d.keys = Counter(seen_keys.values())
+    weak_doms = {dd: b for (dd, _s), b in seen_keys.items() if b in ("RSA < 1024", "RSA 1024")}
+    d.weak_keys = sorted(weak_doms.items())[:12]
+
+    # route: TLS and delivery time
+    delays: list[float] = []
+    for _mid, (_status, result) in _latest(s, "received", ids_stmt).items():
+        if not isinstance(result, dict):
+            continue
+        hops = [h for h in result.get("hops") or [] if h.get("from_ip") and h.get("public_ip")]
+        if not hops:
+            d.tls["unknown"] += 1
+        else:
+            with_tls = [h for h in hops if h.get("tls")]
+            d.tls["all" if len(with_tls) == len(hops) else "partly" if with_tls else "none"] += 1
+            for h in with_tls:
+                d.tls_versions[_tls_version(h["tls"])] += 1
+        total = result.get("total_seconds")
+        if isinstance(total, (int, float)) and 0 <= total < 7 * 86400:
+            delays.append(float(total))
+    if delays:
+        delays.sort()
+        d.delay_median = median(delays)
+        d.delay_p90 = delays[min(len(delays) - 1, int(len(delays) * 0.9))]
+        for v in delays:
+            label = next(lbl for limit, lbl in DELAY_BUCKETS if limit is None or v < limit)
+            d.delay_buckets[label] += 1
+
+    # storage per account (all time, not filtered by period)
+    accounts = s.execute(
+        select(Folder.account_id, func.count(func.distinct(Message.id)))
+        .join(Location, Location.folder_id == Folder.id).join(Message, Message.id == Location.message_id)
+        .group_by(Folder.account_id)).all()
+    for acc_id, count in accounts:
+        sub = (select(Message.id, Message.size, Message.has_attachments)
+               .join(Location, Location.message_id == Message.id).join(Folder, Folder.id == Location.folder_id)
+               .where(Folder.account_id == acc_id).distinct().subquery())
+        has_att = case((sub.c.has_attachments.is_(True), 1), else_=0)
+        size, att, att_size = s.execute(select(
+            func.coalesce(func.sum(sub.c.size), 0),
+            func.coalesce(func.sum(has_att), 0),
+            func.coalesce(func.sum(has_att * sub.c.size), 0))).one()
+        d.storage.append({"account": acc_id, "messages": count, "bytes": int(size or 0),
+                          "with_attachments": int(att or 0), "attachment_bytes": int(att_size or 0)})
+    uploads = s.execute(select(func.count(), func.coalesce(func.sum(Message.size), 0))
+                        .where(Message.source == "upload")).one()
+    if uploads[0]:
+        d.storage.append({"account": None, "messages": uploads[0], "bytes": int(uploads[1] or 0),
+                          "with_attachments": None, "attachment_bytes": None})
+    d.storage.sort(key=lambda r: -r["bytes"])
+    return d
+
+
+TLS_LABELS = {"all": "alle Stationen verschlüsselt", "partly": "teilweise verschlüsselt",
+              "none": "unverschlüsselt", "unknown": "keine Angabe"}
+
+
+def rows(d: Dashboard, search: str = "/mail?view=all&q=") -> dict:
+    """Ready-made bar rows (label, value, link, css class) for the template."""
+    from urllib.parse import quote
+    q = lambda text: search + quote(text, safe="")  # noqa: E731
+    return {
+        "lights_peak": max((sum(c.values()) for _, c in d.lights_by_month), default=0),
+        "trick_rows": [(text, n, None, "lv-high" if level == "high" else "lv-warn") for text, n, level in d.tricks],
+        "brand_rows": [(brand, n, q("from:" + doms[0]) if doms else None, "lv-high") for brand, n, doms in d.brands],
+        "policy_rows": [(p, d.policies[p], None, "pol-" + p.replace(" ", "-")) for p in POLICIES if d.policies[p]],
+        "key_rows": [(k, d.keys[k], None, "key-weak" if k in ("RSA < 1024", "RSA 1024") else "key-ok")
+                     for k in KEY_BUCKETS if d.keys[k]],
+        "tls_rows": [(TLS_LABELS[k], d.tls[k], None, "tls-" + k) for k in ("all", "partly", "none", "unknown")
+                     if d.tls[k]],
+        "delay_rows": [(lbl, d.delay_buckets[lbl], None, "neutral") for _, lbl in DELAY_BUCKETS
+                       if d.delay_buckets[lbl]],
+        "sender_rows": [(org, n, q("from:" + org), "neutral") for org, n, _lists in d.top_senders],
+    }
+
+
+def cached(factory: sessionmaker[Session], days: int, account: str) -> Dashboard:
+    with factory() as s:
+        stamp = s.scalar(select(func.max(Message.id))), s.scalar(select(func.max(AnalysisResult.id)))
+    key = (days, account, stamp)
+    with _cache_lock:
+        hit = _cache.get(key)
+        if hit and time.monotonic() - hit[0] < CACHE_SECONDS:
+            return hit[1]
+    with factory() as s:
+        result = build(s, days, account)
+    with _cache_lock:
+        if len(_cache) > 20:
+            _cache.clear()
+        _cache[key] = (time.monotonic(), result)
+    return result
+
+
+# ------------------------------------------------------- newsletter flag
+def is_list_raw(raw: bytes) -> bool:
+    end = raw.find(b"\r\n\r\n")
+    if end < 0:
+        end = raw.find(b"\n\n")
+    head = raw if end < 0 else raw[:end + 2]
+    try:
+        msg = BytesHeaderParser(policy=compat32).parsebytes(head)
+    except Exception:
+        return False
+    return bool(msg.get("List-Unsubscribe") or msg.get("List-Id"))
+
+
+def backfill_lists(factory: sessionmaker[Session], store: RawStore, stop: threading.Event | None = None,
+                   batch: int = 500) -> int:
+    done = 0
+    while not (stop and stop.is_set()):
+        with session_scope(factory) as s:
+            msgs = list(s.scalars(select(Message).where(Message.is_list.is_(None)).order_by(Message.id).limit(batch)))
+            if not msgs:
+                break
+            for m in msgs:
+                try:
+                    m.is_list = is_list_raw(store.get(m.sha256)[:200_000])
+                except Exception:
+                    m.is_list = False
+            done += len(msgs)
+    return done
+
+
+def lists_loop(factory: sessionmaker[Session], store: RawStore, stop: threading.Event) -> None:
+    """Fill ``is_list`` for new and old messages – cheap, runs every few minutes."""
+    while True:
+        try:
+            n = backfill_lists(factory, store, stop)
+            if n:
+                log.info("newsletter flag set for %s messages", n)
+        except Exception:
+            log.exception("newsletter flag backfill failed")
+        if stop.wait(300):
+            return

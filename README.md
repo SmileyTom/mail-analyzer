@@ -40,9 +40,12 @@ anything in your mailboxes.
   prerequisites; the logo is not fetched.
 * **Compare** – select two messages and compare headers (only differences by
   default), header order, DKIM signatures, route and MIME structure side by side.
-* **Statistics** – per sender (org) domain: DMARC/DKIM/SPF pass rates, DMARC
-  results per month, third-party DKIM signers without alignment, indicator hits;
-  filter by period and account.
+* **Statistics** – a dashboard: traffic light per month, most common tricks,
+  impersonated companies, DMARC/DKIM/SPF over time, DMARC policy of your senders,
+  DKIM key strength, TLS in transit, when mail arrives (weekday × hour), delivery
+  time, top senders and newsletter share, storage per mailbox; below it the
+  per-domain table (pass rates, third-party DKIM signers). Filter by period and
+  account; every bar links to the matching messages.
 * **Report** – per message a self-contained HTML report (prints as PDF) for tickets and
   reporting, without the message body.
 * **Upload & analyse** – drag & drop `.eml`, `.mbox` or `.zip` files anywhere in

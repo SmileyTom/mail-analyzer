@@ -117,6 +117,8 @@ class Message(Base):
     upload_name: Mapped[str | None] = mapped_column(String(512))
     # Plain text of the body (truncated) for full-text search.
     body_text: Mapped[str | None] = mapped_column(Text)
+    # List-Unsubscribe / List-Id present (newsletter, mailing list); filled in the background
+    is_list: Mapped[bool | None] = mapped_column(Boolean)
     # Summary of the latest analysis – for list badges and search filters.
     # Values: pass | fail | none | neutral | softfail | temperror | permerror | error
     auth_dkim: Mapped[str | None] = mapped_column(String(16), index=True)

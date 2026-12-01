@@ -1,0 +1,145 @@
+{# Statistics dashboard (see dashboard.py). Bars are SVG – no inline styles (CSP). #}
+{% macro bars(items, cls="") %}{# items: (label, value, href or None, css class) #}
+{% set peak = (items|map(attribute=1)|max) if items else 0 %}
+<ul class="hbars {{ cls }}">
+  {% for label, value, href, c in items %}
+  <li><span class="hb-label" title="{{ _(label) }}">{% if href %}<a href="{{ href }}">{{ _(label) }}</a>{% else %}{{ _(label) }}{% endif %}</span>
+    <svg class="hb-bar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect class="{{ c }}" x="0" y="0" height="10" width="{{ (100 * value / peak) if peak else 0 }}"/></svg>
+    <span class="hb-n">{{ value }}</span></li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+{% set q = "/mail?view=all&q=" %}
+
+<h2 class="dash-h">{{ _("Sicherheitslage") }}</h2>
+<div class="dash-grid">
+  <section class="dash-card wide2">
+    <h3>{{ _("Ampel pro Monat") }}</h3>
+    {% if d.lights_by_month %}
+    {% set peak = lights_peak %}
+    {% set W = 44 %}{% set H = 120 %}
+    <svg class="chart" viewBox="0 0 {{ d.lights_by_month|length * W + 10 }} {{ H + 22 }}" role="img" aria-label="{{ _("Ampel pro Monat") }}">
+      {% for month, c in d.lights_by_month %}
+      {% set x = loop.index0 * W + 6 %}{% set ns = namespace(y=H) %}
+      <g><title>{{ month }}: {% for l in ["red", "yellow", "green", "grey"] if c[l] %}{{ _(LIGHT[l]) }} {{ c[l] }}{{ ", " if not loop.last }}{% endfor %}</title>
+      {% for l in ["green", "yellow", "red", "grey"] %}{% set h = (H * c[l] / peak) if peak else 0 %}{% set ns.y = ns.y - h %}
+      {% if c[l] %}<rect class="seg l-{{ l }}" x="{{ x }}" y="{{ ns.y }}" width="{{ W - 12 }}" height="{{ [h - 1, 1]|max }}"/>{% endif %}{% endfor %}
+      <text class="tick" x="{{ x + (W - 12) / 2 }}" y="{{ H + 16 }}" text-anchor="middle">{{ month[5:] }}/{{ month[2:4] }}</text></g>
+      {% endfor %}
+    </svg>
+    <div class="legend">{% for l in ["red", "yellow", "green"] %}<span><span class="light l-{{ l }}"></span>{{ _(LIGHT[l]) }} {{ d.lights[l] }}</span>{% endfor %}</div>
+    {% else %}<p class="muted">{{ _("Keine Daten im gewählten Zeitraum.") }}</p>{% endif %}
+  </section>
+
+  <section class="dash-card">
+    <h3>{{ _("Häufigste Tricks") }}</h3>
+    {% if d.tricks %}{{ bars(trick_rows) }}
+    <p class="muted small">{{ _("Anzahl Mails je Auffälligkeit.") }} <a href="{{ q }}{{ 'risk:high'|urlencode }}">{{ _("Kritische Mails ansehen") }} ›</a></p>
+    {% else %}<p class="muted">{{ _("Keine Auffälligkeiten gefunden.") }}</p>{% endif %}
+  </section>
+
+  <section class="dash-card">
+    <h3>{{ _("Vorgetäuschte Firmen") }}</h3>
+    {% if d.brands %}
+    {{ bars(brand_rows, "red") }}
+    <p class="muted small">{{ _("Mails, deren Anzeigename eine bekannte Firma nennt, die aber nicht von deren Domains kommen.") }}</p>
+    {% else %}<p class="muted">{{ _("Keine gefunden – gut so.") }}</p>{% endif %}
+  </section>
+</div>
+
+<h2 class="dash-h">{{ _("Authentifizierung") }}</h2>
+<div class="dash-grid">
+  <section class="dash-card">
+    <h3>{{ _("DMARC, DKIM und SPF im Verlauf") }} <span class="muted small">{{ _("Anteil „pass“") }}</span></h3>
+    {% if d.auth_by_month|length > 0 %}
+    {% set W = 60 %}{% set H = 120 %}{% set n = d.auth_by_month|length %}
+    <svg class="chart lines" viewBox="0 0 {{ [n, 2]|max * W }} {{ H + 34 }}" role="img" aria-label="{{ _("DMARC, DKIM und SPF im Verlauf") }}">
+      {% for pct in [0, 50, 100] %}<line class="grid-line" x1="0" x2="{{ [n, 2]|max * W }}" y1="{{ H - H * pct / 100 + 12 }}" y2="{{ H - H * pct / 100 + 12 }}"/>
+      <text class="tick" x="2" y="{{ H - H * pct / 100 + 10 }}">{{ pct }} %</text>{% endfor %}
+      {% for key in ["dmarc", "dkim", "spf"] %}
+      <polyline class="line ln-{{ key }}" points="{% for m, v in d.auth_by_month %}{{ loop.index0 * W + W / 2 }},{{ H - H * v[key] / 100 + 12 }} {% endfor %}"/>
+      {% for m, v in d.auth_by_month %}<circle class="dot ln-{{ key }}" cx="{{ loop.index0 * W + W / 2 }}" cy="{{ H - H * v[key] / 100 + 12 }}" r="3"><title>{{ m }} {{ key|upper }}: {{ "%.0f"|format(v[key]) }} % ({{ v.n }})</title></circle>{% endfor %}
+      {% endfor %}
+      {% for m, v in d.auth_by_month %}<text class="tick" x="{{ loop.index0 * W + W / 2 }}" y="{{ H + 28 }}" text-anchor="middle">{{ m[5:] }}/{{ m[2:4] }}</text>{% endfor %}
+    </svg>
+    <div class="legend"><span><span class="key ln-dmarc"></span>DMARC</span><span><span class="key ln-dkim"></span>DKIM</span><span><span class="key ln-spf"></span>SPF</span></div>
+    {% else %}<p class="muted">{{ _("Keine Daten im gewählten Zeitraum.") }}</p>{% endif %}
+  </section>
+
+  <section class="dash-card">
+    <h3>{{ _("Schutzniveau der Absender") }}</h3>
+    {% if d.policies %}
+    {{ bars(policy_rows) }}
+    <p class="muted small">{{ _("DMARC-Policy je Absender-Domain. „reject“ schützt am besten vor gefälschten Absendern.") }}</p>
+    {% if d.weak_policy_domains %}<p class="small">{{ _("Häufige Absender ohne Schutz:") }}
+      {% for dom, n in d.weak_policy_domains %}<a class="mono" href="{{ q }}{{ ('from:' ~ dom)|urlencode }}">{{ dom }}</a>{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
+    {% else %}<p class="muted">{{ _("Keine Daten im gewählten Zeitraum.") }}</p>{% endif %}
+  </section>
+
+  <section class="dash-card">
+    <h3>{{ _("DKIM-Schlüssel") }}</h3>
+    {% if d.keys %}
+    {{ bars(key_rows) }}
+    <p class="muted small">{{ _("Je signierendem Schlüssel. Unter 2048 Bit gilt RSA als schwach.") }}</p>
+    {% if d.weak_keys %}<p class="small">{{ _("Schwache Schlüssel:") }} {% for dom, b in d.weak_keys %}<span class="mono">{{ dom }}</span>{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
+    {% else %}<p class="muted">{{ _("Keine Daten im gewählten Zeitraum.") }}</p>{% endif %}
+  </section>
+
+  <section class="dash-card">
+    <h3>{{ _("Verschlüsselung beim Transport") }}</h3>
+    {% if d.tls %}
+    {{ bars(tls_rows) }}
+    {% if d.tls_versions %}<p class="small">{% for v, n in d.tls_versions.most_common() %}<span class="tag-pill">{{ _(v) }} · {{ n }}</span> {% endfor %}</p>{% endif %}
+    <p class="muted small">{{ _("Laut Received-Kopfzeilen der Stationen im Internet (ohne interne Weiterleitungen).") }}</p>
+    {% else %}<p class="muted">{{ _("Keine Daten im gewählten Zeitraum.") }}</p>{% endif %}
+  </section>
+</div>
+
+<h2 class="dash-h">{{ _("Postfächer") }}</h2>
+<div class="dash-grid">
+  <section class="dash-card wide2">
+    <h3>{{ _("Wann kommen Mails?") }} <span class="muted small">{{ _("Wochentag × Uhrzeit") }}</span></h3>
+    {% if d.heat_peak %}
+    <svg class="heatmap" viewBox="0 0 {{ 24 * 18 + 28 }} {{ 7 * 18 + 18 }}" role="img" aria-label="{{ _("Wann kommen Mails?") }}">
+      {% for row in d.heatmap %}{% set wd = loop.index0 %}
+      <text class="tick" x="0" y="{{ wd * 18 + 13 }}">{{ _(WEEKDAYS[wd]) }}</text>
+      {% for v in row %}<rect class="cell" x="{{ 26 + loop.index0 * 18 }}" y="{{ wd * 18 }}" width="16" height="16" rx="3"
+        fill-opacity="{{ (0.08 + 0.92 * v / d.heat_peak) if v else 0.04 }}"><title>{{ _(WEEKDAYS[wd]) }} {{ loop.index0 }}–{{ loop.index0 + 1 }} {{ _("Uhr") }}: {{ v }}</title></rect>{% endfor %}
+      {% endfor %}
+      {% for h in [0, 6, 12, 18, 23] %}<text class="tick" x="{{ 26 + h * 18 + 8 }}" y="{{ 7 * 18 + 14 }}" text-anchor="middle">{{ h }}</text>{% endfor %}
+    </svg>
+    {% else %}<p class="muted">{{ _("Keine Daten im gewählten Zeitraum.") }}</p>{% endif %}
+  </section>
+
+  <section class="dash-card">
+    <h3>{{ _("Zustelldauer") }}</h3>
+    {% if d.delay_buckets %}
+    <p class="kpi-inline"><strong>{{ d.delay_median|duration }}</strong> <span class="muted">{{ _("typisch (Median)") }}</span> · <strong>{{ d.delay_p90|duration }}</strong> <span class="muted">{{ _("bei 9 von 10 Mails höchstens") }}</span></p>
+    {{ bars(delay_rows) }}
+    <p class="muted small">{{ _("Vom ersten Server bis zum Postfach, laut Received-Kopfzeilen.") }}</p>
+    {% else %}<p class="muted">{{ _("Keine Daten im gewählten Zeitraum.") }}</p>{% endif %}
+  </section>
+
+  <section class="dash-card">
+    <h3>{{ _("Größte Absender") }}</h3>
+    {% if d.top_senders %}
+    {{ bars(sender_rows) }}
+    {% if d.newsletter_share is not none %}<p class="muted small">{{ "%.0f"|format(d.newsletter_share) }} % {{ _("aller Mails sind Newsletter oder Verteiler (mit Abmelde-Link oder List-Id).") }}</p>{% endif %}
+    {% else %}<p class="muted">{{ _("Keine Daten im gewählten Zeitraum.") }}</p>{% endif %}
+  </section>
+
+  <section class="dash-card full">
+    <h3>{{ _("Speicher") }} <span class="muted small">{{ _("gesamt, unabhängig vom Zeitraum") }}</span></h3>
+    {% if d.storage %}
+    <table class="grid">
+      <tr><th>{{ _("Postfach") }}</th><th>{{ _("Mails") }}</th><th>{{ _("Größe") }}</th><th>{{ _("mit Anhängen") }}</th><th>{{ _("davon Anhänge") }}</th></tr>
+      {% for r_ in d.storage %}
+      <tr><td>{{ account_names.get(r_.account, r_.account) if r_.account else _("Hochgeladen") }}</td>
+        <td>{{ r_.messages }}</td><td>{{ r_.bytes|size }}</td>
+        <td>{% if r_.with_attachments is not none %}{{ r_.with_attachments }} ({{ "%.0f"|format(100 * r_.with_attachments / r_.messages) if r_.messages else 0 }} %){% else %}–{% endif %}</td>
+        <td>{% if r_.attachment_bytes is not none %}{{ r_.attachment_bytes|size }}{% else %}–{% endif %}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="muted">{{ _("Noch keine Mails gespeichert.") }}</p>{% endif %}
+  </section>
+</div>

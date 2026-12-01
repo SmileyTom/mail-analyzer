@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Statistik – mail-analyzer") }}{% endblock %}
+{% set LIGHT = {"red": "Wahrscheinlich Betrug", "yellow": "Vorsicht", "green": "Unauffällig", "grey": "Wird noch geprüft"} %}
+{% set WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"] %}
 {% set LABEL = {"pass": _("DMARC pass"), "fail": _("DMARC fail"), "none": _("kein DMARC"), "other": _("Fehler (temp/perm)"), "pending": _("nicht analysiert")} %}
 {% block content %}
-<main class="page stats-page">
-  <h1>{{ _("Statistik nach Absender-Domain") }}</h1>
+<main class="page stats-page dash">
+  <h1>{{ _("Statistik") }}</h1>
   <form class="filters" method="get" action="/stats">
     <label>{{ _("Zeitraum") }} <select name="days">
       {% for v, t in [(7, _("7 Tage")), (30, _("30 Tage")), (90, _("90 Tage")), (365, _("1 Jahr")), (0, _("alles"))] %}
@@ -30,8 +32,11 @@
     {% endfor %}
   </div>
 
+  {% include "_dashboard.html" %}
+
+  <h2 class="dash-h">{{ _("Absender-Domains im Detail") }}</h2>
   {% if r.months %}
-  <h2>{{ _("DMARC-Ergebnisse pro Monat") }}</h2>
+  <h3>{{ _("DMARC-Ergebnisse pro Monat") }}</h3>
   {% set W = 34 %}{% set H = 140 %}
   <svg class="chart" viewBox="0 0 {{ r.months|length * W + 40 }} {{ H + 34 }}"
        width="{{ r.months|length * W + 40 }}" height="{{ H + 34 }}" role="img"
@@ -61,7 +66,7 @@
     </table></details>
   {% endif %}
 
-  <h2>{{ _("Domains") }} <span class="muted">({{ r.domains|length }} {{ _("mit mindestens") }} {{ f.min }} {{ _("Mails)") }}</span></h2>
+  <h3>{{ _("Domains") }} <span class="muted">({{ r.domains|length }} {{ _("mit mindestens") }} {{ f.min }} {{ _("Mails)") }}</span></h3>
   <table class="grid domains-table">
     <tr><th>{{ _("Domain") }}</th><th>{{ _("Mails") }}</th><th>{{ _("DMARC") }}</th><th>{{ _("pass") }}</th><th>{{ _("fail") }}</th><th>{{ _("kein DMARC") }}</th><th>{{ _("DKIM pass") }}</th><th>{{ _("SPF pass") }}</th><th>⚠</th><th>{{ _("Fremde DKIM-Signer") }}</th><th>{{ _("zuletzt") }}</th></tr>
     {% for d in r.domains %}

@@ -24,6 +24,9 @@ First public release.
 - Independent DKIM, ARC, SPF (trust boundary), DMARC, BIMI checks; route view with
   anomalies; phishing/malware indicators; compare two messages; statistics per sender domain.
 - Analysis report per message (HTML, printable as PDF; without the message body).
+- Statistics dashboard: traffic light per month, most common tricks, impersonated companies,
+  DMARC/DKIM/SPF over time, DMARC policy of senders, DKIM key strength, TLS in transit,
+  arrival heatmap, delivery time, top senders and newsletter share, storage per mailbox.
 
 ### For non-experts
 - Simple view: traffic light, real sender address, detection of display names pretending to

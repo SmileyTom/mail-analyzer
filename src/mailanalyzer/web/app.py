@@ -310,6 +310,18 @@ def _excerpt(msg, words: list[str], width: int = 70) -> Markup:
     return _highlight(snippet, words)
 
 
+def _duration(seconds) -> str:
+    if seconds is None:
+        return "–"
+    s = float(seconds)
+    if s < 120:
+        return f"{s:.0f} s"
+    if s < 7200:
+        return f"{s / 60:.0f} min"
+    return f"{s / 3600:.1f} h"
+
+
+templates.env.filters["duration"] = _duration
 templates.env.filters["hl"] = _highlight
 templates.env.filters["light"] = lambda m, strict=True: level_for_list(m, strict)
 templates.env.filters["excerpt"] = _excerpt
@@ -943,22 +955,25 @@ async def backup_request(request: Request):
 
 # ------------------------------------------------------------------- stats
 @app.get("/stats", response_class=HTMLResponse)
-def stats_page(request: Request, days: int = 90, account: str = "", group: str = "org",
-               min: int = Query(3, ge=1, le=1000), sort: str = "count"):
+async def stats_page(request: Request, days: int = 90, account: str = "", group: str = "org",
+                     min: int = Query(3, ge=1, le=1000), sort: str = "count"):
+    from .. import dashboard
     from .. import stats as stats_mod
     config: AppConfig = request.app.state.config
     if days not in (7, 30, 90, 365, 0):
         days = 90
     group = group if group in ("org", "domain") else "org"
     sort = sort if sort in ("count", "fail", "none", "risk") else "count"
+    dash = await run_in_threadpool(dashboard.cached, request.app.state.factory, days, account)
     with _session(request) as s:
         report = stats_mod.build(s, days, account, group, min, sort)
         months = report.months
         peak = max((sum(c.values()) for _, c in months), default=0)
         return templates.TemplateResponse(request, "stats.html", {
-            "ui": effective_ui(s, config), "r": report, "peak": peak,
+            "ui": effective_ui(s, config), "r": report, "peak": peak, "d": dash, **dashboard.rows(dash),
             "f": {"days": days, "account": account, "group": group, "min": min, "sort": sort},
             "accounts": config.accounts, "buckets": stats_mod.DMARC_BUCKETS,
+            "account_names": {a.id: a.display_name for a in config.accounts},
         })
 
 

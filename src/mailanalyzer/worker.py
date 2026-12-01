@@ -202,6 +202,8 @@ class Supervisor:
         config = self.live.get()
         if self.services:
             self.threads.append(self._spawn(threads_backfill, (self.factory, self.store, self.stop), "threads"))
+            from .dashboard import lists_loop
+            self.threads.append(self._spawn(lists_loop, (self.factory, self.store, self.stop), "lists"))
             self.runner = AnalysisRunner(config, self.factory, self.store)
             self.threads.append(self._spawn(self.runner.run_forever, (self.stop,), "analysis"))
             self.threads.append(self._spawn(outbox_loop, (self.live.get, self.factory, self.store, self.stop),
