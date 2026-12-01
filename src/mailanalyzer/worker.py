@@ -204,6 +204,8 @@ class Supervisor:
             self.threads.append(self._spawn(threads_backfill, (self.factory, self.store, self.stop), "threads"))
             from .dashboard import lists_loop
             self.threads.append(self._spawn(lists_loop, (self.factory, self.store, self.stop), "lists"))
+            from .bimilogo import refresh_loop as bimi_loop
+            self.threads.append(self._spawn(bimi_loop, (self.live, self.factory, self.stop), "bimi"))
             self.runner = AnalysisRunner(config, self.factory, self.store)
             self.threads.append(self._spawn(self.runner.run_forever, (self.stop,), "analysis"))
             self.threads.append(self._spawn(outbox_loop, (self.live.get, self.factory, self.store, self.stop),

@@ -85,6 +85,13 @@
               <label class="check"><input type="checkbox" name="list_badges" {% if ui.list_badges %}checked{% endif %}> {{ _("DKIM/SPF/DMARC-Badges in der Liste") }}</label>
               <label class="check"><input type="checkbox" name="block_remote_content" {% if ui.block_remote_content %}checked{% endif %}> {{ _("Externe Inhalte (Tracking-Pixel) standardmäßig blockieren") }}</label>
               <label class="check indent"><input type="checkbox" name="contact_remote_content" {% if ui.contact_remote_content %}checked{% endif %}> {{ _("Externe Inhalte von bestätigten Adressbuchkontakten immer laden") }}</label>
+              <label>{{ _("Markenlogos (BIMI)") }}
+                <select name="bimi_logos">
+                  {% for v, l in [("vmc", "Nur mit geprüftem Markenzertifikat (empfohlen)"), ("any", "Auch ohne Zertifikat bei strenger DMARC-Regel"), ("off", "Aus")] %}
+                  <option value="{{ v }}" {% if ui.bimi_logos == v %}selected{% endif %}>{{ _(l) }}</option>{% endfor %}
+                </select></label>
+              <label class="check indent"><input type="checkbox" name="bimi_in_list" {% if ui.bimi_in_list %}checked{% endif %}> {{ _("Markenlogos auch in der Mail-Liste") }}</label>
+              <p class="muted small">{{ _("Logos erscheinen nur bei bestätigten, unauffälligen Mails. Die App lädt sie selbst, einmal pro Absender-Domain – der Absender erfährt nicht, ob du eine Mail öffnest. Jedes Logo wird von Skripten und externen Verweisen bereinigt.") }}</p>
             </fieldset>
             <fieldset>
               <legend>{{ _("Sichtbare Tabs") }}</legend>

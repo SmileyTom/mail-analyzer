@@ -1,8 +1,9 @@
 """BIMI (Brand Indicators for Message Identification).
 
 Looks up ``<selector>._bimi.<domain>`` (falling back to the organisational
-domain) and checks the DMARC prerequisites. The logo itself is NOT fetched:
-it is remote content and would tell the sender that the mail was opened.
+domain) and checks the DMARC prerequisites. The logo is not fetched here
+(that would tell the sender the mail was processed): bimilogo.py loads logos
+separately, once per domain and with the default selector only.
 """
 
 from __future__ import annotations

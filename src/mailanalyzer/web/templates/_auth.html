@@ -92,6 +92,13 @@
   {% if B.dmarc_policy is defined %}<tr><th>{{ _("DMARC-Voraussetzung") }}</th><td class="mono">p={{ B.dmarc_policy or "–" }} {{ _("pct=") }}{{ B.dmarc_pct }} → {{ _("erfüllt") if B.dmarc_enforced else _("nicht erfüllt") }}</td></tr>{% endif %}
   {% if B.selector_header %}<tr><th>{{ _("BIMI-Selector") }}</th><td class="mono">{{ B.selector_header }}</td></tr>{% endif %}
   {% if B.location_header %}<tr><th>{{ _("BIMI-Location") }}</th><td class="mono">{{ B.location_header }} <span class="muted">{{ _("(vom Provider gesetzt)") }}</span></td></tr>{% endif %}
+  {% set L = p.bimi_row %}
+  {% if L %}<tr><th>{{ _("Logo in der App") }}</th><td>
+    {% if L.status == "ok" %}<img class="bimi-preview" src="/bimi/{{ L.sha256 }}.svg" alt="">
+      {% if L.source == "vmc" %}{{ _("aus dem geprüften Markenzertifikat von") }} {{ L.issuer }}{% if L.expires_at %}, {{ _("gültig bis") }} {{ L.expires_at|dt }}{% endif %}{% else %}{{ _("ohne Zertifikat (l=)") }}{% endif %}
+      <div class="muted small">{{ _("Geprüft am") }} {{ L.fetched_at|dt }}{% if not p.bimi %} · {{ _("bei dieser Mail nicht angezeigt (nur bei bestätigten, unauffälligen Mails bzw. je nach Einstellung)") }}{% endif %}</div>
+    {% else %}<span class="muted">{{ _(L.error or "kein Logo") }} · {{ _("geprüft am") }} {{ L.fetched_at|dt }}</span>{% endif %}
+  </td></tr>{% endif %}
 </table>
 {% endif %}
 

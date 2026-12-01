@@ -5,6 +5,12 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- BIMI brand logos in the reading pane and the message list – only for confirmed (DMARC pass,
+  checked in time), green messages. Default: only with a verified mark certificate (VMC/CMC) from
+  an approved BIMI authority; the logo comes from the certificate. Fetched by the app once per
+  sender domain (default selector only, so no tracking), HTTPS to public addresses only, SVG
+  rebuilt from an allowlist. Settings → Display; the BIMI section of the analysis shows the logo
+  and the certificate check.
 - AI access via the Model Context Protocol (MCP), read-only: AI programs such as Claude Desktop or
   Claude Code can search and analyse the archive (search, message details, conversation,
   statistics, domain report, mailboxes, contacts). Off by default; Settings → AI & MCP sets what

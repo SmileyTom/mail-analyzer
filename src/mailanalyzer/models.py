@@ -493,3 +493,21 @@ class McpCall(Base):
     result_count: Mapped[int | None] = mapped_column(Integer)
     duration_ms: Mapped[int | None] = mapped_column(Integer)
     error: Mapped[str | None] = mapped_column(String(500))
+
+
+class BimiLogo(Base):
+    """BIMI logo of a sender domain, fetched in the background (bimilogo.py)."""
+
+    __tablename__ = "bimi_logo"
+
+    domain: Mapped[str] = mapped_column(String(255), primary_key=True)  # From domain, lower case
+    status: Mapped[str] = mapped_column(String(16))          # ok | none | error
+    source: Mapped[str | None] = mapped_column(String(8))    # vmc | self
+    sha256: Mapped[str | None] = mapped_column(String(64), index=True)
+    svg: Mapped[str | None] = mapped_column(Text)            # cleaned SVG
+    issuer: Mapped[str | None] = mapped_column(String(255))
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    record_domain: Mapped[str | None] = mapped_column(String(255))
+    checked_mode: Mapped[str | None] = mapped_column(String(8))   # setting the check ran with
+    error: Mapped[str | None] = mapped_column(String(255))
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

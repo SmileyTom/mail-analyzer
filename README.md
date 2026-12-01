@@ -51,7 +51,12 @@ client when you want it (tidy up, write, send), a careful observer when you don'
   Overall level `ok` / `warn` / `high`, shown in the list and searchable with
   `risk:high`.
 * **BIMI** – record lookup (selector aware), VMC presence and the DMARC
-  prerequisites; the logo is not fetched.
+  prerequisites. Brand logos are shown only where it is safe: for confirmed, unremarkable messages;
+  by default only with a mark certificate (VMC/CMC) whose chain leads to an approved BIMI
+  authority (DigiCert, GlobalSign, SSL.com), the logo taken from the certificate itself. The app
+  fetches logos itself, once per sender domain and with the default selector only (no tracking),
+  over HTTPS to public addresses only, and rebuilds every SVG from an allowlist. Settings →
+  Display: off / with certificate only / also without certificate; in the list or not.
 * **Address book with expected authentication** – add a sender from a message
   and the app remembers how its mail is normally authenticated (DMARC, DKIM
   signer). A later message that claims to be that contact but is not confirmed

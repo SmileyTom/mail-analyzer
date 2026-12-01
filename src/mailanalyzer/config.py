@@ -250,6 +250,9 @@ class UIConfig(BaseModel):
     block_remote_content: bool = True
     # ...except for contacts whose mail is authenticated as expected (contacts.py)
     contact_remote_content: bool = True
+    # BIMI brand logos: off | vmc (only with a verified mark certificate) | any
+    bimi_logos: Literal["off", "vmc", "any"] = "vmc"
+    bimi_in_list: bool = True         # also in the message list (always in the reading pane)
     list_badges: bool = True          # DKIM/SPF/DMARC pills in the message list
     visible_tabs: list[str] = Field(default_factory=lambda: list(ALL_TABS))
     language: Literal["de", "en"] = "de"

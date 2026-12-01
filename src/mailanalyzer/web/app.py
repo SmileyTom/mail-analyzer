@@ -30,6 +30,7 @@ from .. import __version__, appconfig, importing, search
 from ..actions import ActionError, ActionService, ImapPool
 from ..analysis import PIPELINE_VERSION, AnalysisRunner, latest_results
 from ..colors import PALETTE, TAG_AUTO, account_colors, norm_color
+from ..bimilogo import logos_for
 from ..contacts import contact_addresses
 from ..config import ALL_TABS, AppConfig, get_config
 from ..folderroles import folder_roles, sort_key as folder_sort_key
@@ -588,6 +589,7 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
     ctx["link_confirm"] = simple and ui.simple_link_confirm
     from ..contacts import find_address
     ctx["contact"] = find_address(s, msg.from_addr)
+    ctx["bimi"] = logos_for(s, [msg], ui.bimi_logos, ui.simple_strict).get(msg.id)
     headers = raw_headers(raw)
     by_name: dict[str, list[str]] = {}
     for name, value in headers:
@@ -627,6 +629,10 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
         ctx["results"] = {k: v for k, v in results.items()}
         ctx["pending"] = msg.analysis_version < PIPELINE_VERSION
         ctx["trust_boundary"] = request.app.state.runner.trust_for(s, msg)
+        if tab == "auth":
+            from ..models import BimiLogo
+            dom = (msg.from_addr or "").rpartition("@")[2].strip(">").lower()
+            ctx["bimi_row"] = s.get(BimiLogo, dom) if dom else None
     elif tab == "history":
         ctx["events"] = list(s.scalars(select(Event).where(Event.message_id == msg.id)
                                        .order_by(Event.created_at, Event.id)))
@@ -713,6 +719,8 @@ def mail(
             "list_tags": _tags_of(s, [m.id for m, _, _ in messages]),
             "palette": PALETTE,
             "contact_addrs": contact_addresses(s),
+            "bimi": logos_for(s, [m for m, _, _ in messages], ui.bimi_logos, ui.simple_strict)
+            if ui.bimi_in_list else {},
             "acc_colors": (acc_colors := account_colors(s, config)),
             "row_acc": _row_accounts(s, [m.id for m, loc, _ in messages if loc is None]) if acc_colors else {},
             "any_writable": any(a.mode == "read_write" for a in config.accounts),
@@ -759,6 +767,25 @@ def mail_stamp(request: Request) -> dict:
                  s.scalar(select(func.max(SyncRun.id))), s.scalar(select(func.max(SyncRun.finished_at))),
                  s.scalar(select(func.max(Action.id))))
     return {"stamp": "|".join(str(x) for x in parts)}
+
+
+BIMI_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+
+
+@app.get("/bimi/{digest}.svg")
+def bimi_svg(request: Request, digest: str):
+    """A cleaned BIMI logo, addressed by its hash (see bimilogo.py)."""
+    from ..models import BimiLogo
+    if not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise HTTPException(404)
+    with _session(request) as s:
+        svg = s.scalar(select(BimiLogo.svg).where(BimiLogo.sha256 == digest, BimiLogo.status == "ok").limit(1))
+    if not svg:
+        raise HTTPException(404)
+    return Response(svg.encode("utf-8"), media_type="image/svg+xml", headers={
+        "Content-Security-Policy": BIMI_CSP, "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, max-age=604800, immutable",
+        "Content-Disposition": "inline; filename=logo.svg"})
 
 
 @app.get("/messages/{message_id}/pane", response_class=HTMLResponse)
@@ -1454,6 +1481,8 @@ def _display_values(form) -> dict:
         "page_size": form.get("page_size"),
         "block_remote_content": form.get("block_remote_content") == "on",
         "contact_remote_content": form.get("contact_remote_content") == "on",
+        "bimi_logos": form.get("bimi_logos") or "vmc",
+        "bimi_in_list": form.get("bimi_in_list") == "on",
         "list_badges": form.get("list_badges") == "on",
         "threads": form.get("threads") == "on",
         "visible_tabs": form.getlist("visible_tabs"),
