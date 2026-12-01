@@ -25,11 +25,11 @@ from .analysis.dmarccheck import org_domain
 from .db import session_scope
 from .models import AnalysisResult, Folder, Location, Message
 from .storage import RawStore
-from .verdict import _plain, claimed_brand
+from .verdict import _plain, claimed_brand, hard_fail
 
 log = logging.getLogger("mailanalyzer.dashboard")
 
-CACHE_SECONDS = 300
+CACHE_SECONDS = 600
 _cache: dict[tuple, tuple[float, "Dashboard"]] = {}
 _cache_lock = threading.Lock()
 
@@ -76,10 +76,11 @@ def _aware(d: datetime | None) -> datetime | None:
     return d
 
 
-def _light(auth_dmarc, risk, analysis_version, from_name, from_addr) -> str:
+def _light(auth_dmarc, risk, analysis_version, from_name, from_addr, date=None, analyzed_at=None) -> str:
     if not analysis_version and not (auth_dmarc or risk):
         return "grey"
-    if risk == "high" or auth_dmarc == "fail" or claimed_brand(from_name, from_addr, auth_dmarc == "pass"):
+    if risk == "high" or hard_fail(auth_dmarc, date, analyzed_at) \
+            or claimed_brand(from_name, from_addr, auth_dmarc == "pass"):
         return "red"
     if risk == "warn" or auth_dmarc != "pass":
         return "yellow"
@@ -113,13 +114,23 @@ def _key_bucket(key: dict | None) -> str:
     return "RSA ≥ 3072"
 
 
-def _latest(s: Session, module: str, ids_stmt) -> dict[int, AnalysisResult]:
-    out: dict[int, AnalysisResult] = {}
-    rows = s.execute(select(AnalysisResult.message_id, AnalysisResult.status, AnalysisResult.result)
-                     .where(AnalysisResult.module == module, AnalysisResult.message_id.in_(ids_stmt))
-                     .order_by(AnalysisResult.id).execution_options(yield_per=2000))
-    for mid, status, result in rows:
-        out[mid] = (status, result)   # later rows win
+# only the parts of the stored results the dashboard needs (less JSON to decode)
+FIELDS = {"indicators": ("findings",), "dmarc": ("from_domain", "org_domain", "effective_policy", "p"),
+          "dkim": ("signatures",), "received": ("hops", "total_seconds")}
+CHUNK = 2000
+
+
+def _latest(s: Session, module: str, ids: list[int]) -> dict[int, tuple]:
+    """Newest result of ``module`` per message: {id: (status, {field: value})}."""
+    cols = [AnalysisResult.result[f_] for f_ in FIELDS[module]]
+    out: dict[int, tuple] = {}
+    for i in range(0, len(ids), CHUNK):
+        stmt = (select(AnalysisResult.message_id, AnalysisResult.status, *cols)
+                .where(AnalysisResult.module == module, AnalysisResult.message_id.in_(ids[i:i + CHUNK]))
+                .order_by(AnalysisResult.id))
+        rows = s.execute(stmt)
+        for mid, status, *values in rows:
+            out[mid] = (status, dict(zip(FIELDS[module], values)))   # later rows win
     return out
 
 
@@ -143,12 +154,17 @@ def build(s: Session, days: int = 90, account: str = "", now: datetime | None = 
     lists = known_lists = 0
     rows = s.execute(select(Message.id, Message.date, Message.from_name, Message.from_addr, Message.auth_dkim,
                             Message.auth_spf, Message.auth_dmarc, Message.content_risk,
-                            Message.analysis_version, Message.is_list)
+                            Message.analysis_version, Message.is_list, Message.analyzed_at)
                      .where(Message.id.in_(ids_stmt)).execution_options(yield_per=5000))
     local_tz = datetime.now().astimezone().tzinfo
-    for mid, date, name, addr, dk, sp, dm, risk, av, is_list in rows:
+    ids: list[int] = []
+    risky: list[int] = []   # current indicator status warn/high – only these have findings
+    for mid, date, name, addr, dk, sp, dm, risk, av, is_list, analyzed_at in rows:
+        ids.append(mid)
+        if risk in ("warn", "high"):
+            risky.append(mid)
         d.total += 1
-        light = _light(dm, risk, av, name, addr)
+        light = _light(dm, risk, av, name, addr, _aware(date), analyzed_at)
         d.lights[light] += 1
         date = _aware(date)
         month = date.strftime("%Y-%m") if date else None
@@ -189,7 +205,7 @@ def build(s: Session, days: int = 90, account: str = "", now: datetime | None = 
 
     # tricks: indicator findings (one count per message and finding)
     tricks: Counter = Counter()
-    for _mid, (status, result) in _latest(s, "indicators", ids_stmt).items():
+    for _mid, (status, result) in _latest(s, "indicators", risky).items():
         if status not in ("warn", "high") or not isinstance(result, dict):
             continue
         seen = set()
@@ -201,7 +217,7 @@ def build(s: Session, days: int = 90, account: str = "", now: datetime | None = 
 
     # DMARC policy of the sender domains
     per_domain: dict[str, str] = {}
-    for _mid, (status, result) in _latest(s, "dmarc", ids_stmt).items():
+    for _mid, (status, result) in _latest(s, "dmarc", ids).items():
         if not isinstance(result, dict) or not result.get("from_domain"):
             continue
         pol = "kein DMARC" if status == "none" else (result.get("effective_policy") or result.get("p") or "none")
@@ -217,7 +233,7 @@ def build(s: Session, days: int = 90, account: str = "", now: datetime | None = 
 
     # DKIM keys (per signing key d/s)
     seen_keys: dict[tuple[str, str], str] = {}
-    for _mid, (_status, result) in _latest(s, "dkim", ids_stmt).items():
+    for _mid, (_status, result) in _latest(s, "dkim", ids).items():
         for sig in (result or {}).get("signatures") or []:
             if sig.get("d") and sig.get("s"):
                 seen_keys[(sig["d"].lower(), sig["s"])] = _key_bucket(sig.get("key"))
@@ -227,7 +243,7 @@ def build(s: Session, days: int = 90, account: str = "", now: datetime | None = 
 
     # route: TLS and delivery time
     delays: list[float] = []
-    for _mid, (_status, result) in _latest(s, "received", ids_stmt).items():
+    for _mid, (_status, result) in _latest(s, "received", ids).items():
         if not isinstance(result, dict):
             continue
         hops = [h for h in result.get("hops") or [] if h.get("from_ip") and h.get("public_ip")]
@@ -298,9 +314,7 @@ def rows(d: Dashboard, search: str = "/mail?view=all&q=") -> dict:
 
 
 def cached(factory: sessionmaker[Session], days: int, account: str) -> Dashboard:
-    with factory() as s:
-        stamp = s.scalar(select(func.max(Message.id))), s.scalar(select(func.max(AnalysisResult.id)))
-    key = (days, account, stamp)
+    key = (days, account)
     with _cache_lock:
         hit = _cache.get(key)
         if hit and time.monotonic() - hit[0] < CACHE_SECONDS:

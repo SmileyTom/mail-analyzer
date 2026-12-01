@@ -354,6 +354,8 @@ EN: dict[str, str] = {
     "Kein Betreff": "No subject", "Viele sichtbare Empfänger – Bcc verwenden?": "Many visible recipients – use Bcc?",
     "Menü": "Menu",
     # statistics dashboard
+    "Der Absender lässt sich nicht mehr sicher prüfen: Die Mail war bei der Prüfung schon {days} Tage alt.": "The sender can no longer be checked reliably: the message was already {days} days old when it was checked.",
+    "Die eigene DMARC-Prüfung ergibt heute „fail“. Absender wechseln ihre Schlüssel und Einträge regelmäßig – bei älteren Mails ist das kein Beweis für eine Fälschung.": "Our own DMARC check says “fail” today. Senders change their keys and records regularly – for older messages this is no proof of forgery.",
     '< 1 h': '< 1 h',
     '< 1 min': '< 1 min',
     '< 10 s': '< 10 s',

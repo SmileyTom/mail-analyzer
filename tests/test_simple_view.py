@@ -138,3 +138,17 @@ def test_view_settings_saved(client):
     assert not ui.simple_strict and ui.light_in_expert
     page = client.get("/settings").text
     assert 'name="view" value="simple" checked' in page
+
+
+def test_late_dmarc_fail_is_not_red(factory):
+    from datetime import datetime, timedelta, timezone
+    now = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    old = msg(from_addr="a@shop.example", auth_dmarc="fail", content_risk="ok",
+              date=now - timedelta(days=900), analyzed_at=now)
+    fresh = msg(from_addr="a@shop.example", auth_dmarc="fail", content_risk="ok",
+                date=now - timedelta(hours=2), analyzed_at=now)
+    assert level_for_list(old) == "yellow" and level_for_list(fresh) == "red"
+    with factory() as s:
+        v = verdict(s, old, [], pending=False)
+    assert v.level == "yellow" and v.reasons[0].text.startswith("Der Absender lässt sich nicht mehr sicher prüfen")
+    assert v.reasons[0].params["days"] == 900

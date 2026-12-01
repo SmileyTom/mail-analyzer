@@ -46,6 +46,10 @@ the DNS changed.
   whose sender is not DMARC-authenticated.
 * **green** – authenticated sender, nothing found.
 
+A DMARC `fail` of a message that was checked more than three days after it arrived
+counts as yellow ("cannot be confirmed any more"), not red: senders rotate DKIM keys and
+change SPF records, so a late re-verification fails without the message being forged.
+
 Brand check: an authenticated (DMARC pass) domain that contains the brand name counts as the
 brand – regional banks use many own domains (`sparkasse-koelnbonn.de`). This is a heuristic
 for non-experts; the expert view shows the underlying data.

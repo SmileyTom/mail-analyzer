@@ -16,6 +16,8 @@ Built on top of the analysis results – nothing is checked twice:
 from __future__ import annotations
 
 import re
+from functools import lru_cache
+from datetime import datetime, timezone
 from dataclasses import dataclass, field
 
 from sqlalchemy import func, select
@@ -130,6 +132,7 @@ def _domain(addr: str | None) -> str:
     return (addr or "").rpartition("@")[2].lower().strip(">. ") if addr and "@" in addr else ""
 
 
+@lru_cache(maxsize=20_000)   # senders repeat a lot (statistics over many messages)
 def claimed_brand(name: str | None, addr: str | None, dmarc_pass: bool = False) -> str | None:
     """A well-known company named in the display name (or the address' local
     part) although the mail does not come from one of its domains.
@@ -154,10 +157,32 @@ def claimed_brand(name: str | None, addr: str | None, dmarc_pass: bool = False) 
     return None
 
 
+# A message checked long after it arrived can fail DKIM/DMARC only because the
+# sender rotated its keys or changed SPF meanwhile. Such a "fail" is not
+# evidence of forgery – it is shown as "cannot be confirmed any more" (yellow).
+LATE_DAYS = 3
+
+
+def late_days(date: datetime | None, analyzed_at: datetime | None) -> int:
+    """Days between arrival and our check (0 = checked in time)."""
+    if date is None or analyzed_at is None:
+        return 0
+    if date.tzinfo is None:
+        date = date.replace(tzinfo=timezone.utc)
+    if analyzed_at.tzinfo is None:
+        analyzed_at = analyzed_at.replace(tzinfo=timezone.utc)
+    days = (analyzed_at - date).days
+    return days if days >= LATE_DAYS else 0
+
+
+def hard_fail(auth_dmarc: str | None, date: datetime | None, analyzed_at: datetime | None) -> bool:
+    return auth_dmarc == "fail" and not late_days(date, analyzed_at)
+
+
 def level_for_list(m: Message, strict: bool = True) -> str:
     if m.analysis_version == 0 and not (m.auth_dmarc or m.content_risk):
         return "grey"
-    if (m.content_risk == "high" or m.auth_dmarc == "fail"
+    if (m.content_risk == "high" or hard_fail(m.auth_dmarc, m.date, m.analyzed_at)
             or claimed_brand(m.from_name, m.from_addr, m.auth_dmarc == "pass")):
         return "red"
     if m.content_risk == "warn" or (strict and m.auth_dmarc not in ("pass",)):
@@ -207,6 +232,10 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
     if dmarc == "pass":
         reasons.append(Reason("green", "Absender bestätigt: Die Mail kommt wirklich von {org}.",
                               "DMARC bestanden – der Server ist von der Domain dafür freigegeben.", {"org": org}))
+    elif dmarc == "fail" and late_days(m.date, m.analyzed_at):
+        reasons.append(Reason("yellow", "Der Absender lässt sich nicht mehr sicher prüfen: Die Mail war bei der Prüfung schon {days} Tage alt.",
+                              "Die eigene DMARC-Prüfung ergibt heute „fail“. Absender wechseln ihre Schlüssel und Einträge regelmäßig – bei älteren Mails ist das kein Beweis für eine Fälschung.",
+                              {"days": late_days(m.date, m.analyzed_at)}))
     elif dmarc == "fail":
         reasons.append(Reason("red", "Absender nicht bestätigt: Die Mail stammt nicht von einem Server, den {org} dafür freigegeben hat.",
                               "DMARC nicht bestanden – die Absenderadresse ist sehr wahrscheinlich gefälscht.",
