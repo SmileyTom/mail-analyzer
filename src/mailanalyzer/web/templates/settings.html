@@ -84,6 +84,7 @@
               <label class="check"><input type="checkbox" name="threads" {% if ui.threads %}checked{% endif %}> {{ _("Mails nach Unterhaltung gruppieren") }}</label>
               <label class="check"><input type="checkbox" name="list_badges" {% if ui.list_badges %}checked{% endif %}> {{ _("DKIM/SPF/DMARC-Badges in der Liste") }}</label>
               <label class="check"><input type="checkbox" name="block_remote_content" {% if ui.block_remote_content %}checked{% endif %}> {{ _("Externe Inhalte (Tracking-Pixel) standardmäßig blockieren") }}</label>
+              <label class="check indent"><input type="checkbox" name="contact_remote_content" {% if ui.contact_remote_content %}checked{% endif %}> {{ _("Externe Inhalte von bestätigten Adressbuchkontakten immer laden") }}</label>
             </fieldset>
             <fieldset>
               <legend>{{ _("Sichtbare Tabs") }}</legend>

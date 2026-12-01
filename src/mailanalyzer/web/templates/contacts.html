@@ -28,7 +28,7 @@
           {% if a.learned_at %}<div class="muted small">{{ _("gelernt am") }} {{ a.learned_at|dt }}{% if a.learned_from_message_id %} · <a href="/mail?msg={{ a.learned_from_message_id }}&view=all">{{ _("aus dieser Mail") }}</a>{% endif %}</div>{% endif %}
           {% if a.deviation_count %}<div class="small {% if a.last_result == 'mismatch' %}bad{% else %}muted{% endif %}">{{ a.deviation_count }} × {{ _("abweichend") }}</div>{% endif %}
         </td>
-        <td>{{ counts.get(a.address, 0) }}</td>
+        <td>{% if counts.get(a.address) %}<a href="/mail?view=all&q={{ ('from:' ~ a.address)|urlencode }}" title="{{ _("Mails von") }} {{ a.address }}">{{ counts[a.address] }}</a>{% else %}0{% endif %}</td>
         <td><label class="check small"><input type="checkbox" name="drop" value="{{ a.id }}"> {{ _("entfernen") }}</label></td>
       </tr>
       {% endfor %}
@@ -61,7 +61,7 @@
       <td><a href="/contacts/{{ c.id }}">👤 {{ c.name }}</a></td>
       <td>{% for a in c.addresses %}<div>{{ a.address }}{% if a.label %} <span class="muted small">{{ a.label }}</span>{% endif %}</div>{% endfor %}</td>
       <td>{% for a in c.addresses %}<div class="small {% if a.last_result == 'mismatch' %}bad{% elif a.expect_mode == 'learn' %}muted{% endif %}">{{ describe_contact(a) }}{% if a.last_result == "mismatch" %} · ⚠ {{ _("zuletzt abweichend") }}{% endif %}</div>{% endfor %}</td>
-      <td>{% for a in c.addresses %}<div>{{ counts.get(a.address, 0) }}</div>{% endfor %}</td>
+      <td>{% for a in c.addresses %}<div>{% if counts.get(a.address) %}<a href="/mail?view=all&q={{ ('from:' ~ a.address)|urlencode }}" title="{{ _("Mails von") }} {{ a.address }}">{{ counts[a.address] }}</a>{% else %}0{% endif %}</div>{% endfor %}</td>
     </tr>
     {% endfor %}
   </table>

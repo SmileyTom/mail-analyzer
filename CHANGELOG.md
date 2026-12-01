@@ -31,6 +31,9 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   DMARC still passing is yellow. Late-checked and uploaded messages are never compared.
 - Contacts are marked with 👤 in the list; new search filters `is:contact`, `contact:<name>`,
   `contact:mismatch`; a "Contacts" view below "All inboxes" (inboxes, or archived mail too).
+- External content (images) of contacts authenticated as usual loads right away – setting
+  "Always load external content from confirmed contacts" under Settings → Display, on by default.
+- Address book: the message count of each address links to its mail.
 - Writing: contacts come first in the address suggestions, and 👤 next to To/Cc/Bcc opens the
   address book.
 - System folders (inbox, drafts, sent, archive, junk, trash) have icons and a fixed order at the

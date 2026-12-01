@@ -248,6 +248,8 @@ class UIConfig(BaseModel):
     density: Literal["comfortable", "compact"] = "comfortable"
     page_size: int = Field(100, ge=10, le=500)
     block_remote_content: bool = True
+    # ...except for contacts whose mail is authenticated as expected (contacts.py)
+    contact_remote_content: bool = True
     list_badges: bool = True          # DKIM/SPF/DMARC pills in the message list
     visible_tabs: list[str] = Field(default_factory=lambda: list(ALL_TABS))
     language: Literal["de", "en"] = "de"

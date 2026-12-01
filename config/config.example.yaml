@@ -11,6 +11,7 @@ ui:
   theme: system               # system | light | dark
   page_size: 100
   block_remote_content: true  # never load remote images/CSS unless clicked
+  contact_remote_content: true  # ...but load them for contacts authenticated as usual
 
 analysis:
   enabled: true

@@ -598,7 +598,9 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
             _, remote = sanitize_html(body.html, body.inline_images)
         ctx["remote_count"] = remote
         ctx["attachments"] = body.attachments
-        ctx["block_remote"] = ui.block_remote_content
+        # confirmed contacts (authenticated as expected) may load images right away
+        ctx["block_remote"] = ui.block_remote_content and not (
+            ui.contact_remote_content and msg.contact_check == "ok")
     elif tab == "headers":
         rows = []
         for i, (name, value) in enumerate(headers, 1):
@@ -1444,6 +1446,7 @@ def _display_values(form) -> dict:
         "layout": form.get("layout"), "theme": form.get("theme"), "density": form.get("density"),
         "page_size": form.get("page_size"),
         "block_remote_content": form.get("block_remote_content") == "on",
+        "contact_remote_content": form.get("contact_remote_content") == "on",
         "list_badges": form.get("list_badges") == "on",
         "threads": form.get("threads") == "on",
         "visible_tabs": form.getlist("visible_tabs"),

@@ -161,3 +161,22 @@ def test_compose_suggestions_put_contacts_first(factory):
         out = suggestions(s, "anna")
         assert out[0]["address"] == "anna@example.org" and out[0]["contact"] and out[0]["label"] == "privat"
         assert out[1]["address"] == "anna.newsletter@example.org" and not out[1].get("contact")
+
+
+def test_remote_content_for_confirmed_contacts(client):
+    factory, st = client.app.state.factory, client.app.state.store
+    with factory() as s:
+        known = mail(s, addr="bild@example.org", store=st)
+        cs.add_from_message(s, known)
+        stranger = mail(s, addr="fremd@example.org", store=st)
+        s.commit()
+        kid, sid = known.id, stranger.id
+    assert "/body?remote=1" in client.get(f"/messages/{kid}/pane").text
+    assert "/body?remote=1" not in client.get(f"/messages/{sid}/pane").text.replace('data-src="/messages', "")
+    from mailanalyzer.settings import save_ui
+    with factory() as s:   # setting off: images blocked for contacts too
+        save_ui(s, client.app.state.config, {"contact_remote_content": False})
+        s.commit()
+    assert f'src="/messages/{kid}/body"' in client.get(f"/messages/{kid}/pane").text
+    page = client.get("/contacts").text
+    assert '<a href="/mail?view=all&q=from%3Abild%40example.org"' in page
