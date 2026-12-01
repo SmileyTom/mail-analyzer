@@ -156,6 +156,69 @@
     }
   }
 
+  // --------------------------------------------------- live list updates
+  // The worker gets new mail within seconds (IMAP IDLE). The page asks for a
+  // cheap change marker every 20 s and, when it changed, replaces list,
+  // pager and sidebar – keeping the open message, the selection and the
+  // scroll position. Nothing happens while the tab is hidden.
+  const LIVE_SECONDS = 20;
+  let liveStamp = null, liveBusy = false;
+
+  function listSignature(root) {
+    return $$("li.msg", root).map(function (li) {
+      return li.dataset.id + (li.classList.contains("unread") ? "u" : "") + li.textContent.replace(/\s+/g, " ").length;
+    }).join(",");
+  }
+
+  async function liveRefresh() {
+    const list = $(".messages");
+    if (!list) return;
+    let doc;
+    try {
+      const res = await fetch(window.location.href, { credentials: "same-origin", headers: { "X-Background": "1" } });
+      if (!res.ok) return;
+      doc = new DOMParser().parseFromString(await res.text(), "text/html");
+    } catch (e) { return; }
+    const freshList = doc.querySelector(".messages");
+    if (!freshList) return;
+    const side = $(".sidebar"), freshSide = doc.querySelector(".sidebar");
+    if (side && freshSide) { const top = side.scrollTop; side.innerHTML = freshSide.innerHTML; side.scrollTop = top; }
+    if (listSignature(freshList) === listSignature(list)) return;
+    const openRow = openLi();
+    const open = openRow && openRow.dataset.id;
+    const picked = new Set($$(".messages li").filter(isSel).map(function (li) { return li.dataset.id; }));
+    const scroller = list.closest(".list") || list;
+    const top = scroller.scrollTop;
+    list.innerHTML = freshList.innerHTML;
+    const pager = $(".pager"), freshPager = doc.querySelector(".pager");
+    if (pager && freshPager) pager.innerHTML = freshPager.innerHTML;
+    $$(".messages li").forEach(function (li) {
+      li.classList.toggle("selected", !!open && li.dataset.id === open);
+      if (picked.has(li.dataset.id)) setSel(li, true);
+    });
+    updateSelbar();
+    scroller.scrollTop = top;
+  }
+
+  async function liveCheck() {
+    if (liveBusy || document.hidden || !$(".messages")) return;
+    liveBusy = true;
+    try {
+      const res = await fetch("/mail/stamp", { credentials: "same-origin", headers: { "X-Background": "1" } });
+      if (!res.ok) return;
+      const stamp = (await res.json()).stamp;
+      if (liveStamp !== null && stamp !== liveStamp) await liveRefresh();
+      liveStamp = stamp;
+    } catch (e) { /* offline – try again later */ }
+    finally { liveBusy = false; }
+  }
+
+  if ($(".messages")) {
+    liveCheck();
+    setInterval(liveCheck, LIVE_SECONDS * 1000);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) liveCheck(); });
+  }
+
   // After a change in the pane (tags): bring list row and sidebar (tag counts)
   // up to date without reloading the page or losing the selection.
   async function refreshListAndSidebar(ids) {

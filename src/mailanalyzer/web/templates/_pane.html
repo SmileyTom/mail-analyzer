@@ -76,7 +76,7 @@
           {% if t.current %}<span class="t-from">{{ t.m.from_name or t.m.from_addr or "?" }}</span>
           {% else %}<a href="/mail?view=all&msg={{ t.m.id }}" data-pane="/messages/{{ t.m.id }}/pane" data-id="{{ t.m.id }}"><span class="t-from">{{ t.m.from_name or t.m.from_addr or "?" }}</span></a>{% endif %}
           <span class="t-snippet muted">{{ (t.m.snippet or t.m.subject or "")|truncate(90) }}</span>
-          <span class="t-date muted">{{ t.m.date|dt(true) }}</span>
+          <span class="t-date muted">{{ t.m.date|dt(true, true) }}</span>
         </li>
         {% endfor %}
       </ol>

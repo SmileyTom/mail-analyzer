@@ -85,7 +85,9 @@ def check_session(request: Request) -> Response | None:
         settings = auth.load_settings(s) or auth.AuthSettings(level="password")
         row = auth.get_session(s, request.cookies.get(auth.COOKIE))
         if auth.is_active(row, settings):
-            auth.touch(row)
+            # background polling (live list updates) must not keep an idle session alive
+            if not request.headers.get("x-background"):
+                auth.touch(row)
             request.state.auth_session = row.id
             request.state.auth_at = row.auth_at
             if is_navigation(request) and not request.url.path.startswith(("/settings/security", "/setup")):

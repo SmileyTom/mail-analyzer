@@ -12,6 +12,9 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   unfinished one-time code setups.
 - Mailbox form explains the access options.
 - Tags update the message list and the sidebar right away.
+- The message list updates itself: new mail, moves and read status from other devices show up
+  within about 20 seconds, without reloading; the open message and the selection stay.
+- Conversations show the time next to the date.
 
 ## 1.0.0 – 2026-11-30
 

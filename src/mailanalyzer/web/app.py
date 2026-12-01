@@ -32,7 +32,7 @@ from ..analysis import PIPELINE_VERSION, AnalysisRunner, latest_results
 from ..config import ALL_TABS, AppConfig, get_config
 from ..appconfig import Live
 from ..db import init_db, make_engine, make_session_factory, session_scope
-from ..models import (Account, BackupState, Event, Folder, Location, Message, MessageTag, SavedSearch,
+from ..models import (Account, Action, BackupState, Event, Folder, Location, Message, MessageTag, SavedSearch,
                       Setting, SyncRun, Tag, utcnow)
 from ..worker_control import RETRY_PREFIX
 from ..backup import REQUEST_KEY as BACKUP_REQUEST, STATUS_KEY as BACKUP_STATUS, VERIFY_KEY as BACKUP_VERIFY
@@ -231,7 +231,9 @@ def _session(request: Request) -> Session:
     return request.app.state.factory()
 
 
-def fmt_dt(dt: datetime | None, short: bool = False) -> str:
+def fmt_dt(dt: datetime | None, short: bool = False, with_time: bool = False) -> str:
+    """short: like a mail list (time today, otherwise the date); with_time:
+    the short date plus the time (conversations with several mails a day)."""
     if dt is None:
         return ""
     if dt.tzinfo is None:  # SQLite drops the zone; values are stored as UTC
@@ -241,9 +243,8 @@ def fmt_dt(dt: datetime | None, short: bool = False) -> str:
         now = datetime.now().astimezone()
         if local.date() == now.date():
             return local.strftime("%H:%M")
-        if local.year == now.year:
-            return local.strftime("%d.%m.")
-        return local.strftime("%d.%m.%y")
+        day = local.strftime("%d.%m." if local.year == now.year else "%d.%m.%y")
+        return f"{day} {local:%H:%M}" if with_time else day
     return local.strftime("%d.%m.%Y %H:%M:%S %Z")
 
 
@@ -674,6 +675,18 @@ def mail(
             "search_errors": search_errors,
             "search_help": search.HELP,
         })
+
+
+@app.get("/mail/stamp")
+def mail_stamp(request: Request) -> dict:
+    """Cheap change marker for the open mail page: new messages, finished
+    syncs (moves, flags, deletions) and actions. The page polls it and only
+    reloads the list when it changed."""
+    with _session(request) as s:
+        parts = (s.scalar(select(func.max(Message.id))), s.scalar(select(func.max(Location.id))),
+                 s.scalar(select(func.max(SyncRun.id))), s.scalar(select(func.max(SyncRun.finished_at))),
+                 s.scalar(select(func.max(Action.id))))
+    return {"stamp": "|".join(str(x) for x in parts)}
 
 
 @app.get("/messages/{message_id}/pane", response_class=HTMLResponse)
