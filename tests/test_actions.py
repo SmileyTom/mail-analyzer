@@ -204,3 +204,14 @@ def test_refuses_when_other_message_sits_at_uid(setup, factory):
     r = svc.perform("archive", [(1, None)])
     assert r.done == [] and "passt nicht" in r.failed[0]["error"]
     assert reader.folders["Archiv"].messages == {}
+
+
+def test_header_check_ignores_refolding_but_not_changes():
+    from mailanalyzer.actions import same_headers
+    original = (b"Received: from mx.example.org (mx.example.org [192.0.2.1]) by mail.example.net with ESMTPS id 1\r\n"
+                b"Subject: Hallo\r\nDKIM-Signature: v=1; a=rsa-sha256;\r\n\td=example.org; s=s1\r\n\r\nbody\r\n")
+    gmail = (b"Received: from mx.example.org (mx.example.org [192.0.2.1])\r\n        by mail.example.net with ESMTPS id 1\r\n"
+             b"Subject: Hallo\r\nDKIM-Signature: v=1; a=rsa-sha256; d=example.org;\r\n s=s1\r\n\r\n")
+    assert same_headers(gmail, original)
+    assert not same_headers(gmail.replace(b"Hallo", b"Hello"), original)
+    assert not same_headers(gmail.replace(b"Subject", b"X-Subject"), original)

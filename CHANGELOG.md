@@ -38,6 +38,9 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   address book.
 - System folders (inbox, drafts, sent, archive, junk, trash) have icons and a fixed order at the
   top of each mailbox, also in the "Move to" dialog.
+- Fix: actions on Gmail messages (archive, read, flag, …) were always refused with "message on the
+  server does not match": Gmail re-folds header lines when asked for the header only. The safety
+  check now ignores line folding and spacing, but still stops on any other difference.
 - Fix: tag colours stay after the list or sidebar updates itself.
 - Fix: an empty `accounts:` (all accounts commented out after moving them into the app) no longer stops
   the app from starting.

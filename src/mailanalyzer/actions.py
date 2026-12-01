@@ -60,6 +60,15 @@ def header_block(raw: bytes) -> bytes:
     return head.replace(b"\r\n", b"\n").rstrip()
 
 
+def same_headers(a: bytes, b: bytes) -> bool:
+    """Same header section, ignoring how lines are folded and spaced: Gmail
+    returns ``BODY[HEADER]`` re-folded, while ``BODY[]`` keeps the original."""
+    def norm(head: bytes) -> bytes:
+        head = re.sub(rb"\n[ \t]+", b" ", header_block(head))
+        return re.sub(rb"[ \t]+", b" ", head).strip()
+    return norm(a) == norm(b)
+
+
 SPECIAL_PREFIX = "special:"  # Setting key special:<account>:<purpose> → {"name": folder}
 
 # Folder names (last path segment, case-insensitive) used when the server sets
@@ -390,10 +399,10 @@ class ActionService:
                         continue
                     server_head = next((v for k, v in data.items() if k.startswith(b"BODY[HEADER")), None)
                     try:
-                        local_head = header_block(self.store.get(msg.sha256))
+                        local_raw = self.store.get(msg.sha256)
                     except FileNotFoundError:
-                        local_head = None
-                    if server_head is None or local_head is None or header_block(server_head) != local_head:
+                        local_raw = None
+                    if server_head is None or local_raw is None or not same_headers(server_head, local_raw):
                         act.status, act.error = "failed", "Mail auf dem Server passt nicht zur Mail in der App – abgebrochen"
                         continue
                     ok.append(act)
