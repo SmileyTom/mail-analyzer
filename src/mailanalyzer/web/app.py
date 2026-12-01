@@ -1448,6 +1448,9 @@ app.include_router(accountsweb.router)
 # user name offered to password managers on the login page (the app itself has
 # no user names; matches the old HTTP Basic user so existing entries still fit)
 templates.env.globals["login_user"] = os.environ.get("MA_AUTH_USER") or "admin"
+templates.env.globals["settings_tabs"] = SETTINGS_TABS
+templates.env.globals["has_accounts"] = lambda: bool(
+    getattr(app.state, "config", None) is not None and app.state.config.accounts)
 templates.env.globals["upload_only_mode"] = lambda: bool(
     getattr(app.state, "config", None) is not None and upload_only(app.state.config))
 templates.env.globals["compose_on"] = lambda: bool(

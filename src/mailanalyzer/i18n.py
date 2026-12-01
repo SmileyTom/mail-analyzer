@@ -383,6 +383,8 @@ EN: dict[str, str] = {
     'leer lassen = bisheriges Passwort': 'leave empty = current password',
     'Passwort + Passkey': 'Password + passkey',
     # statistics dashboard
+    "Noch keine Version veröffentlicht": "No version published yet",
+    "du bist auf dem neuesten Stand": "you are up to date",
     "Der Absender lässt sich nicht mehr sicher prüfen: Die Mail war bei der Prüfung schon {days} Tage alt.": "The sender can no longer be checked reliably: the message was already {days} days old when it was checked.",
     "Die eigene DMARC-Prüfung ergibt heute „fail“. Absender wechseln ihre Schlüssel und Einträge regelmäßig – bei älteren Mails ist das kein Beweis für eine Fälschung.": "Our own DMARC check says “fail” today. Senders change their keys and records regularly – for older messages this is no proof of forgery.",
     '< 1 h': '< 1 h',

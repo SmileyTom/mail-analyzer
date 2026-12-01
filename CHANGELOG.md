@@ -15,6 +15,10 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - The message list updates itself: new mail, moves and read status from other devices show up
   within about 20 seconds, without reloading; the open message and the selection stay.
 - Conversations show the time next to the date.
+- About and Security open inside the settings navigation.
+- Update check: a failed check is retried after an hour; "no release yet" is not shown as an error.
+- Fix: an empty `accounts:` (all accounts commented out after moving them into the app) no longer stops
+  the app from starting.
 
 ## 1.0.0 – 2026-11-30
 

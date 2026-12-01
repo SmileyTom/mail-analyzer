@@ -406,6 +406,10 @@ def load_config(path: str | os.PathLike | None = None) -> AppConfig:
             "no config file at %s – starting without accounts (upload mode)", path)
         return default_config()
     data = yaml.safe_load(path.read_text()) or {}
+    if not isinstance(data, dict):
+        raise ConfigError(f"invalid config {path}: expected sections like 'accounts:' at the top level")
+    # an empty section ("accounts:" with everything below commented out) means "nothing configured"
+    data = {k: v for k, v in data.items() if v is not None}
     try:
         return AppConfig.model_validate(data)
     except ValueError as exc:  # pydantic.ValidationError is a ValueError

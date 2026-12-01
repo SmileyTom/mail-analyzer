@@ -10,15 +10,8 @@
   {% if error %}<div class="warn">{{ _("Nicht gespeichert:") }} {{ error }}</div>{% endif %}
 
   <div class="settings-layout">
-    <nav class="settings-nav" aria-label="{{ _("Bereiche") }}">
-      {% for key, label, icon in tabs %}
-      <a href="/settings?tab={{ key }}" data-settings-tab="{{ key }}" class="{% if tab == key %}active{% endif %}"><span aria-hidden="true">{{ icon }}</span> {{ _(label) }}{% if key == "accounts" and not account_rows %} <span class="badge-rec">{{ _("einrichten") }}</span>{% endif %}</a>
-      {% endfor %}
-      <a href="/settings/security"><span aria-hidden="true">🔒</span> {{ _("Sicherheit") }} <span class="muted">›</span></a>
-      <a href="/about"><span aria-hidden="true">ⓘ</span> {{ _("Über") }} <span class="muted">›</span></a>
-      <form method="post" action="/setup/restart" class="setup-restart"><button type="submit" class="link">↺ {{ _("Einrichtung erneut ausführen") }}</button></form>
-      <a class="nav-credit muted" href="/about#credits">{{ _("von") }} SmileyTom ♥</a>
-    </nav>
+    {% set nav_active = tab %}{% set in_settings = true %}
+    {% include "_settings_nav.html" %}
 
     <div class="settings-body">
       {# ---------------------------------------------------------------- mailboxes #}

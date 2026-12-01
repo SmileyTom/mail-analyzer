@@ -9,6 +9,7 @@ import os
 import platform
 import re
 import sys
+import urllib.error
 import urllib.request
 import zipfile
 from datetime import timedelta
@@ -110,11 +111,18 @@ async def about(request: Request, checked: int = 0):
         ui = effective_ui(s, request.app.state.config)
         upd = _update_state(s)
     if upd.get("enabled"):
-        stale = not upd.get("checked_at") or upd["checked_at"] < (utcnow() - timedelta(days=1)).isoformat()
+        # once a day; after a failed check (offline, GitHub down) again after an hour
+        wait = timedelta(hours=1) if upd.get("error") else timedelta(days=1)
+        stale = not upd.get("checked_at") or upd["checked_at"] < (utcnow() - wait).isoformat()
         if stale or checked:
             try:
                 latest = await run_in_threadpool(fetch_latest)
                 upd.update(latest=latest, error=None)
+            except urllib.error.HTTPError as exc:
+                if exc.code == 404:   # no release published yet – not an error
+                    upd.update(latest=None, error=None)
+                else:
+                    upd.update(error=f"GitHub antwortet mit {exc.code}")
             except Exception as exc:
                 upd.update(error=str(exc)[:200])
             upd["checked_at"] = utcnow().isoformat()

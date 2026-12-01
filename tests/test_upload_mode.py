@@ -216,3 +216,10 @@ def test_retention_setting_and_delete_all(client):
     r = client.post("/settings", headers=ORIGIN, data={"upload_retention_days": "-3", "layout": "three_column",
                                                         "theme": "system", "density": "compact", "page_size": "50"})
     assert "error=" in str(r.url)
+
+
+def test_empty_sections_in_config_are_ignored(tmp_path):
+    cfg_file = tmp_path / "config.yaml"
+    cfg_file.write_text("compose:\n  enabled: true\nui:\naccounts:\n#  - id: old\n#    preset: gmx\n")
+    cfg = load_config(cfg_file)
+    assert cfg.accounts == [] and cfg.compose.enabled

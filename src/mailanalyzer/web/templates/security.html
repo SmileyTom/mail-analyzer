@@ -2,9 +2,13 @@
 {% block title %}{{ _("Sicherheit – mail-analyzer") }}{% endblock %}
 {% block scripts %}<script src="/static/auth.js" defer></script>{% endblock %}
 {% block content %}
-<main class="page settings security">
-  <p><a href="/settings">‹ {{ _("Einstellungen") }}</a></p>
-  <h1>{{ _("Sicherheit") }}</h1>
+<main class="page settings settings-wide security">
+  <div class="settings-head"><h1>{{ _("Einstellungen") }}</h1></div>
+  <div class="settings-layout">
+    {% set nav_active = "security" %}
+    {% include "_settings_nav.html" %}
+    <div class="settings-body">
+  <h2 class="settings-title">{{ _("Sicherheit") }}</h2>
   {% if saved %}<div class="notice ok">{{ _("Gespeichert.") }}</div>{% endif %}
   {% if error %}<div class="warn" role="alert">{{ _("Nicht gespeichert:") }} {{ _(error) }}</div>{% endif %}
   {% if mode == "none" %}<div class="warn">{{ _("Zurzeit ist kein Schutz aktiv – jeder, der die Adresse erreicht, kann die App benutzen (und Mails senden, falls freigeschaltet).") }}</div>
@@ -119,5 +123,7 @@
   {% endif %}
 
   <p class="muted">{{ _("Ausgesperrt? Auf dem Server:") }} <code>docker compose exec web mail-analyzer-admin auth-reset</code></p>
+    </div>
+  </div>
 </main>
 {% endblock %}

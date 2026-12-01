@@ -1,8 +1,13 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Über") }} {{ _("– mail-analyzer") }}{% endblock %}
 {% block content %}
-<main class="page settings about">
-  <h1>{{ _("Über mail-analyzer") }}</h1>
+<main class="page settings settings-wide about">
+  <div class="settings-head"><h1>{{ _("Einstellungen") }}</h1></div>
+  <div class="settings-layout">
+    {% set nav_active = "about" %}
+    {% include "_settings_nav.html" %}
+    <div class="settings-body">
+  <h2 class="settings-title">{{ _("Über mail-analyzer") }}</h2>
   {% if newer %}<div class="notice ok">{{ _("Neue Version verfügbar:") }} <strong>{{ upd.latest }}</strong> – <a href="https://github.com/{{ repo }}/releases/latest" target="_blank" rel="noopener noreferrer">{{ _("Neuerungen ansehen") }}</a>. {{ _("Aktualisieren:") }} <code>docker compose pull &amp;&amp; docker compose up -d</code></div>{% endif %}
   <table class="grid kv">
     <tr><th>{{ _("Version") }}</th><td>{{ f.version }} <span class="muted">(Python {{ f.python }}, {{ f.platform }})</span></td></tr>
@@ -32,10 +37,12 @@
     <span class="save-state muted" aria-live="polite"></span>
   </form>
   <p class="muted">{{ _("Standardmäßig aus: Dabei fragt die App bei GitHub nach – sonst nimmt sie von sich aus keinen Kontakt nach außen auf (außer DNS-Abfragen für die Analyse und den Postfächern).") }}</p>
-  {% if upd.enabled %}<p class="muted">{% if upd.checked_at %}{{ _("Zuletzt geprüft:") }} {{ upd.checked_at[:16]|replace("T", " ") }} UTC · {% endif %}{% if upd.error %}{{ _("Fehler:") }} {{ upd.error }}{% elif upd.latest %}{{ _("Neueste Version:") }} {{ upd.latest }}{% endif %} · <a href="/about?checked=1">{{ _("Jetzt prüfen") }}</a></p>{% endif %}
+  {% if upd.enabled %}<p class="muted">{% if upd.checked_at %}{{ _("Zuletzt geprüft:") }} {{ upd.checked_at[:16]|replace("T", " ") }} UTC · {% endif %}{% if upd.error %}{{ _("Fehler:") }} {{ upd.error }}{% elif upd.latest %}{{ _("Neueste Version:") }} {{ upd.latest }}{% if not newer %} – {{ _("du bist auf dem neuesten Stand") }}{% endif %}{% elif upd.checked_at %}{{ _("Noch keine Version veröffentlicht") }}{% endif %} · <a href="/about?checked=1">{{ _("Jetzt prüfen") }}</a></p>{% endif %}
   <footer class="credits" id="credits">
     <p>{{ _("mail-analyzer ist ein Open-Source-Projekt von") }} <a href="{{ author_url }}" target="_blank" rel="noopener noreferrer">{{ author }}</a> · <a href="https://github.com/{{ repo }}" target="_blank" rel="noopener noreferrer">GitHub</a> · {{ _("MIT-Lizenz") }}</p>
     {% if support_url %}<p>{{ _("Gefällt dir die App?") }} <a class="coffee" href="{{ support_url }}" target="_blank" rel="noopener noreferrer">☕ {{ _("Spendier mir einen Kaffee") }}</a></p>{% endif %}
   </footer>
+    </div>
+  </div>
 </main>
 {% endblock %}

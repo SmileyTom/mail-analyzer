@@ -98,3 +98,17 @@ def test_credits_and_coffee_link(client):
     page = client.get("/about").text
     assert "SmileyTom" in page and "https://buymeacoffee.com/smileytom" in page
     assert 'href="/about#credits"' in client.get("/settings").text
+
+
+def test_update_check_retries_after_error_and_404_is_no_error(client, monkeypatch):
+    import urllib.error
+    from mailanalyzer.web import aboutweb
+    def not_found(timeout=5.0):
+        raise urllib.error.HTTPError("u", 404, "Not Found", {}, None)
+    monkeypatch.setattr(aboutweb, "fetch_latest", not_found)   # before enabling: never ask the real GitHub
+    client.post("/about/update-check", headers=ORIGIN, data={"enabled": "on"})
+    page = client.get("/about").text
+    assert "Noch keine Version veröffentlicht" in page and "Fehler" not in page.split("Updates")[1]
+    # the about page sits in the settings navigation
+    assert 'class="settings-nav"' in page and 'href="/about" class="active"' in page
+    assert 'href="/settings/security" class="active"' in client.get("/settings/security").text
