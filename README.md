@@ -3,11 +3,25 @@
 **Understand your e-mail instead of guessing.** A self-hosted app that shows who
 really sent a message, whether it is genuine and where its links lead – with a
 simple traffic light for everyone and every technical detail for those who want
-to look under the hood. Works next to your normal mail apps without changing
-anything in your mailboxes.
+to look under the hood. Works alongside your usual mail apps – a full mail
+client when you want it (tidy up, write, send), a careful observer when you don't.
 
-* **Strictly read-only sync** – folders are opened with `EXAMINE`, messages
-  fetched with `BODY.PEEK[]`. No flag (not even `\Seen`) is ever changed.
+![Simple view: a phishing message with the traffic light, the real sender address and plain-language reasons](docs/screenshots/mail-simple.png)
+
+<details>
+<summary>More screenshots: statistics dashboard, expert view</summary>
+
+![Statistics dashboard: traffic light per month, most common tricks, impersonated companies, authentication, DKIM keys, TLS, arrival heatmap, delivery time, top senders](docs/screenshots/statistics.png)
+
+![Expert view in dark mode: provider result and own re-verification side by side](docs/screenshots/mail-expert-dark.png)
+
+</details>
+
+<sub>Screenshots show fictional demo data (`tools/demo_data.py`).</sub>
+
+* **Non-intrusive sync** – folders are opened with `EXAMINE`, messages
+  fetched with `BODY.PEEK[]`; syncing never changes a flag (not even `\Seen`).
+  Changes happen only through actions you trigger.
 * **Immutable archive** – every message is stored byte-for-byte as `.eml`
   (content-addressed by SHA-256). Raw bytes are never modified, so DKIM can be
   verified later.

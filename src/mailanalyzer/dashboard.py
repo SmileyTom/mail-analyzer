@@ -18,7 +18,7 @@ from email.parser import BytesHeaderParser
 from email.policy import compat32
 from statistics import median
 
-from sqlalchemy import case, exists, func, select
+from sqlalchemy import case, exists, func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from .analysis.dmarccheck import org_domain
@@ -137,7 +137,9 @@ def _latest(s: Session, module: str, ids: list[int]) -> dict[int, tuple]:
 def build(s: Session, days: int = 90, account: str = "", now: datetime | None = None) -> Dashboard:
     now = now or datetime.now(timezone.utc)
     d = Dashboard(days=days, generated_at=now)
-    base = select(Message.id).where(Message.source != "upload")
+    # mails dated in the future (broken Date header, e.g. year 2106) would add bogus months
+    base = select(Message.id).where(Message.source != "upload",
+                                    or_(Message.date.is_(None), Message.date <= now + timedelta(days=2)))
     if days > 0:
         base = base.where(Message.date >= now - timedelta(days=days))
     if account:

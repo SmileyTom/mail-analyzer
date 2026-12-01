@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
-from sqlalchemy import exists, select
+from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session
 
 from .analysis.dmarccheck import org_domain
@@ -65,7 +65,8 @@ def build(s: Session, days: int = 90, account: str = "", group: str = "org", min
     now = now or datetime.now(timezone.utc)
     stmt = select(Message.from_addr, Message.auth_dkim, Message.auth_spf, Message.auth_dmarc,
                   Message.dkim_domains, Message.date, Message.content_risk
-                  ).where(Message.source != "upload")
+                  ).where(Message.source != "upload",
+                          or_(Message.date.is_(None), Message.date <= now + timedelta(days=2)))
     if days > 0:
         stmt = stmt.where(Message.date >= now - timedelta(days=days))
     if account:
