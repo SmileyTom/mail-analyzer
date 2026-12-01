@@ -458,3 +458,38 @@ class ContactAddress(Base):
     deviation_count: Mapped[int] = mapped_column(Integer, default=0)
 
     contact: Mapped[Contact] = relationship(back_populates="addresses")
+
+
+class ApiToken(Base):
+    """Access key for the MCP endpoint. Only a hash is stored; the key itself
+    is shown once when it is created."""
+
+    __tablename__ = "api_token"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(64))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    prefix: Mapped[str] = mapped_column(String(16))      # first characters, to recognise it
+    scope: Mapped[str] = mapped_column(String(16), default="mcp")
+    owner_id: Mapped[int | None] = mapped_column(Integer, index=True)  # reserved: multi-user
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class McpCall(Base):
+    """Log of MCP tool calls (no content, only tool, arguments and outcome)."""
+
+    __tablename__ = "mcp_call"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    caller: Mapped[str] = mapped_column(String(64))
+    token_id: Mapped[int | None] = mapped_column(Integer)
+    tool: Mapped[str] = mapped_column(String(64))
+    arguments: Mapped[dict | None] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(16))
+    result_count: Mapped[int | None] = mapped_column(Integer)
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
+    error: Mapped[str | None] = mapped_column(String(500))

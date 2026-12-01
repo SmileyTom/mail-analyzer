@@ -3,6 +3,15 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
+## Unreleased
+
+- AI access via the Model Context Protocol (MCP), read-only: AI programs such as Claude Desktop or
+  Claude Code can search and analyse the archive (search, message details, conversation,
+  statistics, domain report, mailboxes, contacts). Off by default; Settings → AI & MCP sets what
+  the AI may see (metadata only up to complete messages with headers), manages access keys and
+  shows a log of every call. Connect over HTTP (`/mcp`, access key) or stdio
+  (`mail-analyzer mcp`).
+
 ## 1.1.0 – 2026-12-01
 
 - Sending works with every provider; own servers get SMTP host, port and encryption in the

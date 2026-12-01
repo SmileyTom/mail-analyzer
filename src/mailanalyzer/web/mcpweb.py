@@ -1,0 +1,190 @@
+"""MCP over HTTP (POST /mcp) and the "AI & MCP" settings page."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import secrets
+import threading
+import time
+from datetime import timedelta, timezone
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from sqlalchemy import select
+from starlette.concurrency import run_in_threadpool
+
+from ..db import session_scope
+from ..mcpserver import McpServer, _error
+from ..mcptools import LEVELS, SETTING, settings as mcp_settings
+from ..models import ApiToken, McpCall, Setting, utcnow
+from ..settings import effective_ui
+from . import authweb
+
+router = APIRouter()
+
+RATE_PER_MINUTE = 120
+_calls: dict[int, list[float]] = {}
+_calls_lock = threading.Lock()
+LEVEL_LABELS = {
+    "meta": "Nur Metadaten und Prüfergebnisse (Absender, Betreff, Datum, Ampel, DKIM/SPF/DMARC, Auffälligkeiten)",
+    "headers": "Zusätzlich alle Header",
+    "body": "Zusätzlich der Text der Mails",
+    "full": "Vollständige Mails inklusive Header und Quelltext (.eml)",
+}
+
+
+def _hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _rate_ok(token_id: int) -> bool:
+    now = time.monotonic()
+    with _calls_lock:
+        recent = [t for t in _calls.get(token_id, []) if now - t < 60]
+        if len(recent) >= RATE_PER_MINUTE:
+            _calls[token_id] = recent
+            return False
+        recent.append(now)
+        _calls[token_id] = recent
+        return True
+
+
+def _aware(d):
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)   # SQLite drops the zone
+
+
+def _token_for(request: Request) -> ApiToken | None:
+    header = request.headers.get("authorization", "")
+    if not header.lower().startswith("bearer "):
+        return None
+    digest = _hash(header[7:].strip())
+    with session_scope(request.app.state.factory) as s:
+        tok = s.scalar(select(ApiToken).where(ApiToken.token_hash == digest, ApiToken.revoked_at.is_(None)))
+        if tok is None or (tok.expires_at and _aware(tok.expires_at) < utcnow()):
+            return None
+        if not tok.last_used_at or utcnow() - _aware(tok.last_used_at) > timedelta(minutes=1):
+            tok.last_used_at = utcnow()
+            s.flush()
+        s.expunge(tok)
+        return tok
+
+
+# ---------------------------------------------------------------- endpoint
+@router.post("/mcp")
+async def mcp_endpoint(request: Request):
+    from . import app as webapp
+    ip = webapp.client_ip(request)
+    now = time.monotonic()
+    if webapp._blocked(ip, now):
+        return Response("Too many failed attempts", status_code=429, headers={"Retry-After": "900"})
+    tok = await run_in_threadpool(_token_for, request)
+    if tok is None:
+        webapp._record_failure(ip, now)
+        return JSONResponse({"error": "invalid or missing access key"}, status_code=401,
+                            headers={"WWW-Authenticate": 'Bearer realm="mail-analyzer"'})
+    if not _rate_ok(tok.id):
+        return JSONResponse({"error": "rate limit"}, status_code=429, headers={"Retry-After": "60"})
+    try:
+        msg = json.loads(await request.body())
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JSONResponse(_error(None, -32700, "Parse error"), status_code=400)
+    server = McpServer(request.app.state.factory, lambda: request.app.state.config, request.app.state.store,
+                       base_url=str(request.base_url).rstrip("/"), caller=tok.name, token_id=tok.id)
+    reply = await run_in_threadpool(server.handle, msg)
+    if reply is None:            # notifications and responses: accepted, nothing to say
+        return Response(status_code=202)
+    return JSONResponse(reply)
+
+
+@router.get("/mcp")
+@router.delete("/mcp")
+def mcp_other():
+    # no server-initiated stream and no sessions: plain request/response only
+    return Response(status_code=405, headers={"Allow": "POST"})
+
+
+# ----------------------------------------------------------- settings page
+def _page(request: Request, new_token: str | None = None, saved: int = 0, error: str = ""):
+    from . import app as webapp
+    with session_scope(request.app.state.factory) as s:
+        st = mcp_settings(s)
+        tokens = list(s.scalars(select(ApiToken).where(ApiToken.revoked_at.is_(None)).order_by(ApiToken.id)))
+        calls = list(s.scalars(select(McpCall).order_by(McpCall.id.desc()).limit(50)))
+        ui = effective_ui(s, request.app.state.config)
+        for x in tokens + calls:
+            s.expunge(x)
+    service = "app" if os.environ.get("MA_ROLE", "all") == "all" else "web"
+    return webapp.templates.TemplateResponse(request, "settings_ai.html", {
+        "ui": ui, "st": st, "levels": LEVELS, "level_labels": LEVEL_LABELS, "tokens": tokens, "calls": calls,
+        "new_token": new_token, "saved": saved, "error": error,
+        "endpoint": str(request.base_url).rstrip("/") + "/mcp", "service": service,
+    })
+
+
+def _gate(request: Request):
+    return authweb.require_fresh(request, "security", "/settings/ai")
+
+
+@router.get("/settings/ai", response_class=HTMLResponse)
+def ai_settings(request: Request, saved: int = 0, error: str = ""):
+    gate = _gate(request)
+    if gate is not None:
+        return gate
+    return _page(request, saved=saved, error=error)
+
+
+@router.post("/settings/ai")
+async def ai_settings_save(request: Request):
+    gate = _gate(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+    level = str(form.get("level") or "meta")
+    if level not in LEVELS:
+        raise HTTPException(400, "unknown level")
+    with session_scope(request.app.state.factory) as s:
+        row = s.get(Setting, SETTING) or Setting(key=SETTING)
+        row.value = {"enabled": form.get("enabled") == "on", "level": level}
+        row.updated_at = utcnow()
+        s.add(row)
+    if "application/json" in request.headers.get("accept", ""):
+        return {"ok": True}
+    return RedirectResponse("/settings/ai?saved=1", status_code=303)
+
+
+@router.post("/settings/ai/tokens", response_class=HTMLResponse)
+async def ai_token_create(request: Request):
+    gate = _gate(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+    name = " ".join(str(form.get("name") or "").split())[:64] or "KI-Programm"
+    token = "ma_" + secrets.token_urlsafe(32)
+    with session_scope(request.app.state.factory) as s:
+        s.add(ApiToken(name=name, token_hash=_hash(token), prefix=token[:10], scope="mcp", created_at=utcnow()))
+    return _page(request, new_token=token)   # shown once, never stored in clear
+
+
+@router.post("/settings/ai/tokens/{token_id:int}/revoke")
+def ai_token_revoke(request: Request, token_id: int):
+    gate = _gate(request)
+    if gate is not None:
+        return gate
+    with session_scope(request.app.state.factory) as s:
+        tok = s.get(ApiToken, token_id)
+        if tok is not None and tok.revoked_at is None:
+            tok.revoked_at = utcnow()
+    return RedirectResponse("/settings/ai?saved=1", status_code=303)
+
+
+@router.post("/settings/ai/log/clear")
+def ai_log_clear(request: Request):
+    gate = _gate(request)
+    if gate is not None:
+        return gate
+    from sqlalchemy import delete
+    with session_scope(request.app.state.factory) as s:
+        s.execute(delete(McpCall))
+    return RedirectResponse("/settings/ai?saved=1", status_code=303)

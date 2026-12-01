@@ -4,6 +4,7 @@
     mail-analyzer serve --role web      only the web UI      (split setup, see docker-compose.yml)
     mail-analyzer serve --role worker   only sync/analysis/outbox
     mail-analyzer serve --role backup   only the backup scheduler
+    mail-analyzer mcp                   read-only MCP server on stdin/stdout (for AI clients)
 
 The single-process mode is what the ready-made image runs by default: one app
 container next to Postgres, nothing else to configure.
@@ -74,9 +75,13 @@ def main(argv: list[str] | None = None) -> None:
                    default=os.environ.get("MA_ROLE", "all"))
     p.add_argument("--host", default=os.environ.get("MA_HOST", "0.0.0.0"))
     p.add_argument("--port", type=int, default=int(os.environ.get("MA_PORT_INTERNAL", "8080")))
+    sub.add_parser("mcp", help="read-only MCP server on stdin/stdout")
     args = parser.parse_args(argv)
     if args.command == "serve":
         serve(args.role, args.host, args.port)
+    elif args.command == "mcp":
+        from .mcpserver import run_stdio
+        run_stdio()
 
 
 if __name__ == "__main__":

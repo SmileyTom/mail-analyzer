@@ -4,6 +4,7 @@
   {% for key, label, icon in settings_tabs %}
   <a href="/settings?tab={{ key }}" {% if in_settings %}data-settings-tab="{{ key }}"{% endif %} class="{% if nav_active == key %}active{% endif %}"><span aria-hidden="true">{{ icon }}</span> {{ _(label) }}{% if key == "accounts" and not has_accounts() %} <span class="badge-rec">{{ _("einrichten") }}</span>{% endif %}</a>
   {% endfor %}
+  <a href="/settings/ai" class="{% if nav_active == "ai" %}active{% endif %}"><span aria-hidden="true">✦</span> {{ _("KI & MCP") }}</a>
   <a href="/settings/security" class="{% if nav_active == "security" %}active{% endif %}"><span aria-hidden="true">🔒</span> {{ _("Sicherheit") }}</a>
   <a href="/about" class="{% if nav_active == "about" %}active{% endif %}"><span aria-hidden="true">ⓘ</span> {{ _("Über") }}</a>
   <form method="post" action="/setup/restart" class="setup-restart"><button type="submit" class="link">↺ {{ _("Einrichtung erneut ausführen") }}</button></form>

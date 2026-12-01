@@ -322,6 +322,35 @@ run, **Verify backup** is a restore test: per account one random archive is
 tested completely and a few messages are decrypted and compared with the
 originals (SHA-256).
 
+## AI access (MCP, read-only)
+
+An AI program that speaks the [Model Context Protocol](https://modelcontextprotocol.io) – Claude
+Desktop, Claude Code or any other MCP client – can search and analyse the archive. It can only
+read: nothing is sent, moved, deleted or changed. Off by default; switch it on under
+**Settings → AI & MCP** and choose what the AI may see:
+
+| Level | What the AI gets |
+|---|---|
+| metadata (default) | sender, subject, date, traffic light, DKIM/SPF/DMARC, findings, attachment names |
+| headers | plus the complete header section |
+| text | plus the message text |
+| full | plus the raw message (.eml) |
+
+Tools: `search_messages` (the search syntax below), `get_message`, `get_raw_message`, `get_thread`,
+`stats`, `domain_report`, `list_mailboxes`, `list_contacts`. Every call is logged on the settings
+page (tool and arguments, no content). Mail content is handed over as untrusted data.
+
+Two ways to connect:
+
+* **HTTP** – create an access key on the settings page (shown once), then
+  `claude mcp add --transport http mail-analyzer http://localhost:8080/mcp --header "Authorization: Bearer <key>"`.
+  Keys can be revoked at any time; at most 120 calls per minute and key.
+* **stdio via Docker** – for clients that start a local command:
+  `docker compose exec -T app mail-analyzer mcp` (service `web` in the advanced setup).
+
+What the AI requests goes to the provider of the AI program; with a local model it stays on your
+computer.
+
 ## Search syntax
 
 Free text searches subject, sender, recipients and body. Filters:

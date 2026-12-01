@@ -177,6 +177,13 @@ async def security(request: Request, call_next):
         blocked = await run_in_threadpool(setupweb.guard, request)
         if blocked is not None:
             return _with_security_headers(blocked)
+    if path == "/mcp":
+        # AI clients authenticate with their own access key (mcpweb). Browsers
+        # send Origin: a page from elsewhere (or DNS rebinding) is refused.
+        origin = request.headers.get("origin")
+        if origin and origin.split("://", 1)[-1].split("/", 1)[0] != request.headers.get("host", ""):
+            return Response("Cross-origin request blocked", status_code=403)
+        return _with_security_headers(await call_next(request))
     mode = await run_in_threadpool(authweb.current_mode, request)
     request.state.auth_mode = mode
     if mode == "session" and path not in PUBLIC_PATHS and not path.startswith(authweb.OPEN_PREFIXES):
@@ -1555,7 +1562,7 @@ def _backup_password_set(config: AppConfig) -> bool:
 
 
 # --------------------------------------------------------------- login routes
-from . import aboutweb, accountsweb, authweb, composeweb, contactsweb, setupweb  # noqa: E402  (need templates & helpers defined above)
+from . import aboutweb, accountsweb, authweb, composeweb, contactsweb, mcpweb, setupweb  # noqa: E402  (need templates & helpers defined above)
 
 app.include_router(setupweb.router)
 app.include_router(aboutweb.router)
@@ -1563,6 +1570,7 @@ app.include_router(authweb.router)
 app.include_router(composeweb.router)
 app.include_router(accountsweb.router)
 app.include_router(contactsweb.router)
+app.include_router(mcpweb.router)
 # user name offered to password managers on the login page (the app itself has
 # no user names; matches the old HTTP Basic user so existing entries still fit)
 templates.env.globals["login_user"] = os.environ.get("MA_AUTH_USER") or "admin"

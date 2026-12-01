@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}{{ _("KI & MCP") }} {{ _("– mail-analyzer") }}{% endblock %}
+{% block content %}
+<main class="page settings settings-wide ai-settings">
+  <div class="settings-head"><h1>{{ _("Einstellungen") }}</h1></div>
+  <div class="settings-layout">
+    {% set nav_active = "ai" %}
+    {% include "_settings_nav.html" %}
+    <div class="settings-body">
+  <h2 class="settings-title">{{ _("KI & MCP") }}</h2>
+  {% if saved %}<p class="notice ok">{{ _("Gespeichert") }} ✓</p>{% endif %}
+  {% if error %}<p class="notice bad">{{ _(error) }}</p>{% endif %}
+  <p class="muted">{{ _("Über das Model Context Protocol (MCP) kann ein KI-Programm wie Claude Desktop, Claude Code oder ein anderes MCP-fähiges Programm deine Mails durchsuchen und auswerten – nur lesend: Es kann nichts senden, verschieben, löschen oder einstellen.") }}</p>
+
+  <form method="post" action="/settings/ai" class="ai-form">
+    <fieldset>
+      <legend>{{ _("Zugriff") }}</legend>
+      <label class="check"><input type="checkbox" name="enabled" {% if st.enabled %}checked{% endif %}> {{ _("MCP-Zugriff erlauben") }}</label>
+      <p class="muted">{{ _("Was ein KI-Programm sehen darf:") }}</p>
+      {% for lv in levels %}
+      <label class="check indent"><input type="radio" name="level" value="{{ lv }}" {% if st.level == lv %}checked{% endif %}> {{ _(level_labels[lv]) }}</label>
+      {% endfor %}
+      <p class="notice small">{{ _("Achtung: Was die KI abfragt, geht an den Anbieter des KI-Programms (bei Cloud-Modellen ins Internet). Mit einem lokalen Modell bleibt alles auf deinem Rechner. Mail-Inhalte werden der KI immer als fremde, nicht vertrauenswürdige Daten übergeben.") }}</p>
+      <button type="submit" class="primary">{{ _("Speichern") }}</button>
+    </fieldset>
+  </form>
+
+  <h3>{{ _("Zugangsschlüssel") }}</h3>
+  {% if new_token %}
+  <div class="notice ok token-once">
+    <div><strong>{{ _("Neuer Schlüssel – nur jetzt sichtbar, bitte gleich kopieren:") }}</strong></div>
+    <code class="token">{{ new_token }}</code>
+  </div>
+  {% endif %}
+  {% if tokens %}
+  <table class="grid">
+    <tr><th>{{ _("Name") }}</th><th>{{ _("Beginnt mit") }}</th><th>{{ _("Erstellt") }}</th><th>{{ _("Zuletzt benutzt") }}</th><th></th></tr>
+    {% for t in tokens %}
+    <tr><td>{{ t.name }}</td><td><code>{{ t.prefix }}…</code></td><td>{{ t.created_at|dt }}</td><td>{{ t.last_used_at|dt if t.last_used_at else "–" }}</td>
+      <td><form method="post" action="/settings/ai/tokens/{{ t.id }}/revoke" class="ask-confirm" data-confirm="{{ _("Schlüssel widerrufen? Programme, die ihn nutzen, verlieren sofort den Zugriff.") }}"><button type="submit" class="link danger">{{ _("Widerrufen") }}</button></form></td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">{{ _("Noch kein Schlüssel. Für die Anbindung über HTTP braucht jedes KI-Programm einen eigenen Schlüssel.") }}</p>{% endif %}
+  <form method="post" action="/settings/ai/tokens" class="inline-form">
+    <input type="text" name="name" maxlength="64" placeholder="{{ _("z. B. Claude Desktop") }}" aria-label="{{ _("Name") }}">
+    <button type="submit">{{ _("Schlüssel erstellen") }}</button>
+  </form>
+
+  <h3>{{ _("Einrichtung im KI-Programm") }}</h3>
+  <p><strong>{{ _("Über HTTP") }}</strong> – {{ _("Adresse und Schlüssel:") }}</p>
+  <pre class="code">URL:    {{ endpoint }}
+Header: Authorization: Bearer {{ new_token or "<" ~ _("Schlüssel") ~ ">" }}</pre>
+  <p class="muted small">{{ _("Claude Code:") }}</p>
+  <pre class="code">claude mcp add --transport http mail-analyzer {{ endpoint }} --header "Authorization: Bearer {{ new_token or '<' ~ _('Schlüssel') ~ '>' }}"</pre>
+  <p><strong>{{ _("Über Docker (stdio)") }}</strong> – {{ _("ohne Schlüssel, für Programme, die einen lokalen Befehl starten (z. B. Claude Desktop):") }}</p>
+  <pre class="code">{
+  "mcpServers": {
+    "mail-analyzer": {
+      "command": "docker",
+      "args": ["compose", "--project-directory", "{{ _("/Pfad/zum/mail-analyzer-Ordner") }}",
+               "exec", "-T", "{{ service }}", "mail-analyzer", "mcp"]
+    }
+  }
+}</pre>
+  <p class="muted small">{{ _("Beispiel-Fragen: „Welche Mails der letzten Woche gaben sich als meine Bank aus?“, „Welche meiner Absender haben keine DMARC-Regel?“, „Fasse die Phishing-Lage des letzten Quartals zusammen.“") }}</p>
+
+  <h3>{{ _("Protokoll") }}</h3>
+  {% if calls %}
+  <table class="grid small">
+    <tr><th>{{ _("Zeit") }}</th><th>{{ _("Programm") }}</th><th>{{ _("Werkzeug") }}</th><th>{{ _("Parameter") }}</th><th>{{ _("Ergebnis") }}</th></tr>
+    {% for c in calls %}
+    <tr class="{% if c.status != 'ok' %}bad{% endif %}"><td>{{ c.at|dt }}</td><td>{{ c.caller }}</td><td><code>{{ c.tool }}</code></td>
+      <td><code>{% for k, v in (c.arguments or {}).items() %}{{ k }}={{ v }} {% endfor %}</code></td>
+      <td>{% if c.status == "ok" %}{{ c.result_count if c.result_count is not none else "✓" }}{% else %}{{ c.error }}{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+  <form method="post" action="/settings/ai/log/clear" class="ask-confirm" data-confirm="{{ _("Protokoll leeren?") }}"><button type="submit" class="link">{{ _("Protokoll leeren") }}</button></form>
+  {% else %}<p class="muted">{{ _("Noch keine Abfragen.") }}</p>{% endif %}
+    </div>
+  </div>
+</main>
+{% endblock %}
