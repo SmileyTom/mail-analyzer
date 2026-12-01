@@ -117,9 +117,6 @@ client when you want it (tidy up, write, send), a careful observer when you don'
 **Documentation:** [Guide for beginners (German)](docs/ANLEITUNG.md) ·
 [Analysis in detail](docs/ANALYSIS.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
-> Version 1.0 – plans and design notes: [PLAN.md](PLAN.md), [PLAN_SENDEN.md](PLAN_SENDEN.md),
-> [PLAN_SETUP.md](PLAN_SETUP.md).
-
 ## Quick start – ready-made image
 
 Needs Docker (Docker Desktop on macOS/Windows, Docker Engine or Podman on Linux).

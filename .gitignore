@@ -23,3 +23,7 @@ build/
 *.swp
 *.swo
 *~
+
+# Internal planning documents stay on the local machine – never published
+PLAN*.md
+plans/
