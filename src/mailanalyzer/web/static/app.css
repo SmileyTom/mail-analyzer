@@ -760,3 +760,25 @@ button.link.danger { color: var(--err); border: none; padding: 0 4px; }
   background: #fff; border: 1px solid var(--line); }
 .bimi-preview { width: 48px; height: 48px; border-radius: 50%; object-fit: contain; vertical-align: middle; margin-right: 8px;
   background: #fff; border: 1px solid var(--line); }
+
+/* ---------------------------------------------------------- assistant */
+.assistant { max-width: 900px; }
+.ask-form { display: grid; gap: 8px; margin: 12px 0; }
+.ask-form textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.ask-form .ask-btn { justify-self: start; }
+.answer { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--bg2); }
+.answer.refused { border-color: var(--warn); }
+.answer-text { white-space: pre-wrap; line-height: 1.5; }
+.answer-list li a { padding-left: 12px; }
+.ai-provider-form { display: grid; gap: 8px; max-width: 640px; margin: 8px 0 14px; }
+.ai-provider-form label { display: grid; gap: 3px; }
+.ai-provider-form input[type=text], .ai-provider-form input[type=url], .ai-provider-form input[type=password],
+.ai-provider-form select { width: 100%; box-sizing: border-box; }
+.ai-provider-form .check { display: flex; }
+.ai-provider-form .model-row { display: flex; gap: 6px; }
+.ai-provider-form .model-row input { flex: 1; }
+.ai-test-result.ok { color: #1f8a3b; }
+.ai-test-result.bad { color: var(--err); }
+details.pr-edit > summary { cursor: pointer; display: inline; }
+details.pr-new > summary { cursor: pointer; margin: 8px 0; }

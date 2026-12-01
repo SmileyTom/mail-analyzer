@@ -1,0 +1,20 @@
+{# p: AiProvider or none #}
+<form method="post" action="/settings/ai/providers" class="ai-provider-form">
+  {% if p %}<input type="hidden" name="id" value="{{ p.id }}">{% endif %}
+  <label>{{ _("Anbieter") }}
+    <select name="kind" class="ai-kind">
+      {% for k, v in kinds.items() %}<option value="{{ k }}" data-base="{{ v[1] }}" data-model="{{ v[2] }}" data-key="{{ 1 if v[3] else 0 }}" {% if p and p.kind == k %}selected{% endif %}>{{ _(v[0]) }}</option>{% endfor %}
+    </select></label>
+  <label>{{ _("Name") }} <input type="text" name="name" maxlength="64" value="{{ p.name if p else '' }}" placeholder="{{ _("optional") }}"></label>
+  <label class="ai-base">{{ _("Adresse (Basis-URL)") }} <input type="url" name="base_url" maxlength="512" value="{{ p.base_url or '' if p else '' }}" placeholder="https://…"></label>
+  <label>{{ _("API-Schlüssel") }} <input type="password" name="api_key" autocomplete="off" placeholder="{{ _("unverändert lassen") if p and p.api_key else _("bei lokalen Modellen meist leer") }}"></label>
+  {% if p and p.api_key %}<label class="check small"><input type="checkbox" name="clear_key"> {{ _("gespeicherten Schlüssel entfernen") }}</label>{% endif %}
+  <label>{{ _("Modell") }} <span class="model-row"><input type="text" name="model" maxlength="128" value="{{ p.model if p else (kinds.values()|first)[2] }}" list="models-{{ p.id if p else 'new' }}" required>
+    <button type="button" class="ai-test">{{ _("Verbindung testen") }}</button></span>
+    <datalist id="models-{{ p.id if p else 'new' }}"></datalist></label>
+  <p class="ai-test-result small" hidden></p>
+  <label>{{ _("Was der Assistent sehen darf") }}
+    <select name="level">{% for lv in levels %}<option value="{{ lv }}" {% if (p.level if p else 'meta') == lv %}selected{% endif %}>{{ _(level_labels[lv]) }}</option>{% endfor %}</select></label>
+  <p class="muted small">{{ _("Der Schlüssel wird verschlüsselt gespeichert. Bei Cloud-Anbietern gehen die abgefragten Daten an den Anbieter; ein lokales Modell (z. B. Ollama) behält alles auf deinem Rechner.") }}</p>
+  <button type="submit" class="primary">{{ _("Speichern") }}</button>
+</form>

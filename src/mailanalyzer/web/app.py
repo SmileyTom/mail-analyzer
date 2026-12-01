@@ -1591,7 +1591,7 @@ def _backup_password_set(config: AppConfig) -> bool:
 
 
 # --------------------------------------------------------------- login routes
-from . import aboutweb, accountsweb, authweb, composeweb, contactsweb, mcpweb, setupweb  # noqa: E402  (need templates & helpers defined above)
+from . import aboutweb, accountsweb, assistantweb, authweb, composeweb, contactsweb, mcpweb, setupweb  # noqa: E402  (need templates & helpers defined above)
 
 app.include_router(setupweb.router)
 app.include_router(aboutweb.router)
@@ -1600,6 +1600,7 @@ app.include_router(composeweb.router)
 app.include_router(accountsweb.router)
 app.include_router(contactsweb.router)
 app.include_router(mcpweb.router)
+app.include_router(assistantweb.router)
 # user name offered to password managers on the login page (the app itself has
 # no user names; matches the old HTTP Basic user so existing entries still fit)
 templates.env.globals["login_user"] = os.environ.get("MA_AUTH_USER") or "admin"
@@ -1610,3 +1611,19 @@ templates.env.globals["upload_only_mode"] = lambda: bool(
     getattr(app.state, "config", None) is not None and upload_only(app.state.config))
 templates.env.globals["compose_on"] = lambda: bool(
     getattr(app.state, "config", None) is not None and composeweb.enabled(app.state.config))
+
+
+def _assistant_on() -> bool:
+    """A provider for the in-app assistant is set up (nav link)."""
+    factory = getattr(app.state, "factory", None)
+    if factory is None:
+        return False
+    from ..models import AiProvider
+    try:
+        with factory() as s:
+            return s.scalar(select(AiProvider.id).where(AiProvider.active.is_(True)).limit(1)) is not None
+    except Exception:
+        return False
+
+
+templates.env.globals["assistant_on"] = _assistant_on

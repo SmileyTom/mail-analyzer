@@ -327,6 +327,22 @@ run, **Verify backup** is a restore test: per account one random archive is
 tested completely and a few messages are decrypted and compared with the
 originals (SHA-256).
 
+## Ask your mail (AI assistant, optional)
+
+**✦ Ask** in the top bar answers questions about your mail – "Which messages last week pretended to
+be my bank?" – and lists the messages it found. It uses the same read-only tools as the MCP server
+below and only sends requests when you ask a question. Set up a provider under **Settings → AI &
+MCP**, like a mailbox, with a connection test that lists the available models:
+
+* Anthropic (Claude, default model `claude-opus-5-5`)
+* OpenAI, Mistral, and any other OpenAI-compatible endpoint (gateways, vLLM, llama.cpp server)
+* Google Gemini
+* local models via Ollama or LM Studio – nothing leaves your computer
+
+API keys are stored encrypted. Per provider you choose what the assistant may see (the same levels
+as for MCP); every lookup is logged. AI answers can be wrong – the traffic light and the app's own
+checks stay authoritative.
+
 ## AI access (MCP, read-only)
 
 An AI program that speaks the [Model Context Protocol](https://modelcontextprotocol.io) – Claude

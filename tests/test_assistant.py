@@ -1,0 +1,179 @@
+from __future__ import annotations
+
+import json
+import re
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+
+from mailanalyzer import assistant as asst
+from mailanalyzer.config import AppConfig
+from mailanalyzer.mcptools import Tools
+
+from test_contacts import mail
+
+ORIGIN = {"origin": "http://testserver"}
+
+
+@pytest.fixture
+def tools(factory, store, tmp_path):
+    with factory() as s:
+        mail(s, store=store)
+        phish = mail(s, addr="paypal@phish.example", dmarc="fail", dkim=(), name="PayPal Service", store=store)
+        s.commit()
+        pid = phish.id
+    t = Tools(factory, AppConfig(data_dir=str(tmp_path)), store, "meta", "http://localhost:8080")
+    t.phish_id = pid
+    return t
+
+
+# ------------------------------------------------------------- Anthropic
+class FakeAnthropic:
+    def __init__(self, script):
+        self.script = list(script)
+        self.requests = []
+        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._create))
+
+    def _create(self, **kw):
+        self.requests.append(kw)
+        return self.script.pop(0)
+
+
+def block(**kw):
+    return SimpleNamespace(**kw)
+
+
+def test_anthropic_tool_loop(tools, monkeypatch):
+    pid = tools.phish_id
+    fake = FakeAnthropic([
+        SimpleNamespace(stop_reason="tool_use", content=[
+            block(type="text", text="Ich suche."),
+            block(type="tool_use", id="tu1", name="search_messages", input={"query": "dmarc:fail"})]),
+        SimpleNamespace(stop_reason="end_turn", content=[
+            block(type="text", text=f"Eine Mail gab sich als PayPal aus: [#{pid}]. Erfunden: [#999999]")]),
+    ])
+    monkeypatch.setattr(asst, "_anthropic_client", lambda base, key: fake)
+    calls = []
+    ans = asst.ask({"kind": "anthropic", "model": "claude-opus-5-5", "api_key": "k"}, "Phishing?", tools,
+                   on_call=lambda *a: calls.append(a[0]))
+    assert ans.message_ids == [pid]                       # invented ids are dropped
+    assert ans.tool_calls == 1 and calls == ["search_messages"]
+    first, second = fake.requests
+    assert first["model"] == "claude-opus-5-5" and first["output_config"] == {"effort": "medium"}
+    assert first["fallbacks"] == "default" and first["betas"] == ["server-side-fallback-2026-07-01"]
+    assert "tool_choice" not in first and "thinking" not in first
+    assert {t["name"] for t in first["tools"]} >= {"search_messages", "get_message"}
+    result = second["messages"][-1]["content"][0]
+    assert result["type"] == "tool_result" and result["tool_use_id"] == "tu1" and not result["is_error"]
+    assert json.loads(result["content"])["total"] == 1
+    # other models: no fallback parameter
+    fake2 = FakeAnthropic([SimpleNamespace(stop_reason="end_turn", content=[block(type="text", text="ok")])])
+    monkeypatch.setattr(asst, "_anthropic_client", lambda base, key: fake2)
+    asst.ask({"kind": "anthropic", "model": "claude-haiku-4-5", "api_key": "k"}, "hi", tools)
+    assert "fallbacks" not in fake2.requests[0] and "output_config" not in fake2.requests[0]
+
+
+def test_anthropic_refusal(tools, monkeypatch):
+    fake = FakeAnthropic([SimpleNamespace(stop_reason="refusal", content=[])])
+    monkeypatch.setattr(asst, "_anthropic_client", lambda base, key: fake)
+    ans = asst.ask({"kind": "anthropic", "model": "claude-opus-5-5", "api_key": "k"}, "x", tools)
+    assert ans.refused and "abgelehnt" in ans.text
+
+
+def test_level_limits_what_the_model_gets(tools, monkeypatch):
+    fake = FakeAnthropic([
+        SimpleNamespace(stop_reason="tool_use", content=[block(type="tool_use", id="t", name="get_message",
+                                                               input={"id": tools.phish_id, "include_body": True})]),
+        SimpleNamespace(stop_reason="end_turn", content=[block(type="text", text="ok")])])
+    monkeypatch.setattr(asst, "_anthropic_client", lambda base, key: fake)
+    asst.ask({"kind": "anthropic", "model": "claude-opus-5-5"}, "x", tools)
+    res = fake.requests[1]["messages"][-1]["content"][0]
+    assert res["is_error"] and "not enabled" in res["content"]
+
+
+# ------------------------------------------------------ OpenAI-compatible
+def test_openai_compatible_loop(tools, monkeypatch):
+    pid = tools.phish_id
+    replies = [
+        {"choices": [{"message": {"content": None, "tool_calls": [
+            {"id": "c1", "type": "function", "function": {"name": "search_messages",
+                                                          "arguments": json.dumps({"query": "dmarc:fail"})}}]}}]},
+        {"choices": [{"message": {"content": f"Gefunden: #{pid}"}}]},
+    ]
+    sent = []
+
+    def fake_http(method, url, headers, body=None):
+        sent.append((method, url, headers, body))
+        return replies.pop(0)
+
+    monkeypatch.setattr(asst, "_http", fake_http)
+    ans = asst.ask({"kind": "ollama", "base_url": "http://host.docker.internal:11434/v1", "model": "qwen"},
+                   "Phishing?", tools)
+    assert ans.message_ids == [pid]
+    assert sent[0][1] == "http://host.docker.internal:11434/v1/chat/completions" and "Authorization" not in sent[0][2]
+    assert sent[1][3]["messages"][-1]["role"] == "tool" and sent[1][3]["messages"][-1]["tool_call_id"] == "c1"
+
+
+def test_gemini_loop(tools, monkeypatch):
+    replies = [
+        {"candidates": [{"content": {"role": "model", "parts": [
+            {"functionCall": {"name": "stats", "args": {"days": 30}}}]}}]},
+        {"candidates": [{"content": {"role": "model", "parts": [{"text": "Alles ruhig."}]}}]},
+    ]
+    sent = []
+    monkeypatch.setattr(asst, "_http", lambda m, u, h, b=None: (sent.append((u, h, b)), replies.pop(0))[1])
+    ans = asst.ask({"kind": "gemini", "model": "gemini-x", "api_key": "g"}, "Lage?", tools)
+    assert ans.text == "Alles ruhig."
+    url, headers, body = sent[0]
+    assert url.endswith("/models/gemini-x:generateContent") and headers == {"x-goog-api-key": "g"}
+    assert "key=" not in url                               # key never in the URL
+    decl = body["tools"][0]["functionDeclarations"][0]
+    assert "default" not in json.dumps(decl["parameters"])
+    assert "functionResponse" in sent[1][2]["contents"][-1]["parts"][0]
+
+
+# ------------------------------------------------------------------- web
+@pytest.fixture
+def client(tmp_path, monkeypatch, factory, store):
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/test.db")
+    from mailanalyzer.web import app as webapp
+    webapp.app.state.config = AppConfig(data_dir=str(tmp_path))
+    with TestClient(webapp.app) as c:
+        yield c
+
+
+def test_provider_setup_and_assistant_page(client, monkeypatch):
+    assert "Noch kein KI-Anbieter" in client.get("/assistant").text
+    assert "/assistant" not in client.get("/settings/ai").text.split("</header>")[0]
+    r = client.post("/settings/ai/providers", headers=ORIGIN, follow_redirects=False,
+                    data={"kind": "anthropic", "api_key": "sk-test-123", "level": "meta", "model": ""})
+    assert r.status_code == 303
+    page = client.get("/settings/ai").text
+    assert "claude-opus-5-5" in page and "sk-test-123" not in page and "✓ aktiv" in page
+    from mailanalyzer.models import AiProvider
+    with client.app.state.factory() as s:
+        p = s.scalars(__import__("sqlalchemy").select(AiProvider)).one()
+        assert p.api_key and "sk-test-123" not in p.api_key      # stored encrypted
+
+    seen = {}
+
+    def fake_list(cfg):
+        seen.update(cfg)
+        return ["claude-opus-5-5", "claude-sonnet-5-5"]
+
+    monkeypatch.setattr("mailanalyzer.web.assistantweb.list_models", fake_list)
+    t = client.post("/settings/ai/providers/test", headers=ORIGIN, data={"kind": "anthropic", "id": str(p.id)}).json()
+    assert t == {"ok": True, "models": ["claude-opus-5-5", "claude-sonnet-5-5"]} and seen["api_key"] == "sk-test-123"
+
+    def fake_ask(cfg, question, tools, on_call):
+        assert cfg["api_key"] == "sk-test-123" and tools.level == "meta"
+        on_call("search_messages", {"query": "x"}, "ok", 0, 0.0, None)
+        return asst.Answer(text="Keine Treffer.", message_ids=[], tool_calls=1)
+
+    monkeypatch.setattr("mailanalyzer.web.assistantweb.ask", fake_ask)
+    out = client.post("/assistant", headers=ORIGIN, data={"question": "Phishing?"}).text
+    assert "Keine Treffer." in out and 'href="/assistant"' in out
+    assert "Assistent · Anthropic" in client.get("/settings/ai").text            # logged
+    client.post(f"/settings/ai/providers/{p.id}/delete", headers=ORIGIN)
+    assert "Noch kein KI-Anbieter" in client.get("/assistant").text

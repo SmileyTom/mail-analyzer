@@ -18,7 +18,8 @@ from starlette.concurrency import run_in_threadpool
 from ..db import session_scope
 from ..mcpserver import McpServer, _error
 from ..mcptools import LEVELS, SETTING, settings as mcp_settings
-from ..models import ApiToken, McpCall, Setting, utcnow
+from ..assistant import KINDS
+from ..models import AiProvider, ApiToken, McpCall, Setting, utcnow
 from ..settings import effective_ui
 from . import authweb
 
@@ -112,14 +113,16 @@ def _page(request: Request, new_token: str | None = None, saved: int = 0, error:
         st = mcp_settings(s)
         tokens = list(s.scalars(select(ApiToken).where(ApiToken.revoked_at.is_(None)).order_by(ApiToken.id)))
         calls = list(s.scalars(select(McpCall).order_by(McpCall.id.desc()).limit(50)))
+        providers = list(s.scalars(select(AiProvider).order_by(AiProvider.id)))
         ui = effective_ui(s, request.app.state.config)
-        for x in tokens + calls:
+        for x in tokens + calls + providers:
             s.expunge(x)
     service = "app" if os.environ.get("MA_ROLE", "all") == "all" else "web"
     return webapp.templates.TemplateResponse(request, "settings_ai.html", {
         "ui": ui, "st": st, "levels": LEVELS, "level_labels": LEVEL_LABELS, "tokens": tokens, "calls": calls,
         "new_token": new_token, "saved": saved, "error": error,
         "endpoint": str(request.base_url).rstrip("/") + "/mcp", "service": service,
+        "providers": providers, "kinds": KINDS,
     })
 
 

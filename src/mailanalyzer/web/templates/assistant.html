@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Frage an deine Mails") }} {{ _("– mail-analyzer") }}{% endblock %}
+{% block content %}
+<main class="page assistant">
+  <h1>✦ {{ _("Frage an deine Mails") }}</h1>
+  {% if not provider %}
+  <p class="notice">{{ _("Noch kein KI-Anbieter eingerichtet.") }} <a href="/settings/ai#assistant">{{ _("Jetzt einrichten") }}</a></p>
+  {% else %}
+  <p class="muted small">{{ _("Antwortet mit") }} <strong>{{ provider.name }}</strong> ({{ provider.model }}) ·
+    {{ _("darf sehen:") }} {{ _(level_names[provider.level]) }}{% if not provider.local %} · {{ _("die abgefragten Daten gehen an diesen Anbieter") }}{% endif %} ·
+    <a href="/settings/ai#assistant">{{ _("ändern") }}</a></p>
+  <form method="post" action="/assistant" class="ask-form">
+    <textarea name="question" rows="3" maxlength="4000" required placeholder="{{ _("z. B. Welche Mails der letzten Woche gaben sich als meine Bank aus?") }}">{{ question }}</textarea>
+    <button type="submit" class="primary ask-btn">{{ _("Fragen") }}</button>
+    <span class="muted small ask-wait" hidden>{{ _("Die KI sucht … das kann eine Weile dauern.") }}</span>
+  </form>
+  {% endif %}
+  {% if error %}<p class="notice bad">{{ _(error) }}</p>{% endif %}
+  {% if answer %}
+  <section class="answer{% if answer.refused %} refused{% endif %}">
+    <div class="answer-text">{{ answer.text }}</div>
+    <p class="muted small">{{ answer.tool_calls }} {{ _("Abfragen im Archiv") }} · {{ _("KI-Antworten können falsch sein – die Ampel und die Prüfergebnisse der App bleiben maßgeblich.") }}</p>
+  </section>
+  {% if messages %}
+  <h2>{{ _("Genannte Mails") }}</h2>
+  <ul class="messages answer-list">
+    {% for m in messages %}
+    <li class="msg"><a href="/mail?view=all&msg={{ m.id }}">
+      <div class="row1"><span class="from"><span class="light l-{{ m|light(true) }}"></span>{{ m.from_name or m.from_addr }}</span><span class="date">{{ m.date|dt(true) }}</span></div>
+      <div class="subject"><span class="muted">#{{ m.id }}</span> {{ m.subject or _("(kein Betreff)") }}</div>
+    </a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% endif %}
+</main>
+{% endblock %}

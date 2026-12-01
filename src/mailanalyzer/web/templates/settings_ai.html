@@ -12,6 +12,25 @@
   {% if error %}<p class="notice bad">{{ _(error) }}</p>{% endif %}
   <p class="muted">{{ _("Über das Model Context Protocol (MCP) kann ein KI-Programm wie Claude Desktop, Claude Code oder ein anderes MCP-fähiges Programm deine Mails durchsuchen und auswerten – nur lesend: Es kann nichts senden, verschieben, löschen oder einstellen.") }}</p>
 
+  <h3 id="assistant">{{ _("Assistent in der App") }}</h3>
+  <p class="muted">{{ _("Unter") }} <a href="/assistant">✦ {{ _("Frage an deine Mails") }}</a> {{ _("beantwortet eine KI deine Fragen mit denselben nur lesenden Werkzeugen. Sie fragt nur, wenn du eine Frage stellst – nie im Hintergrund.") }}</p>
+  {% if providers %}
+  <table class="grid">
+    <tr><th></th><th>{{ _("Name") }}</th><th>{{ _("Modell") }}</th><th>{{ _("darf sehen") }}</th><th>{{ _("Schlüssel") }}</th><th></th></tr>
+    {% for pr in providers %}
+    <tr><td>{% if pr.active %}<strong>✓ {{ _("aktiv") }}</strong>{% else %}<form method="post" action="/settings/ai/providers/{{ pr.id }}/activate"><button type="submit" class="link">{{ _("Aktivieren") }}</button></form>{% endif %}</td>
+      <td>{{ pr.name }} <span class="muted small">{{ _(kinds[pr.kind][0]) }}</span></td><td><code>{{ pr.model }}</code></td>
+      <td>{{ _(level_labels[pr.level]) }}</td><td>{{ "✓" if pr.api_key else "–" }}</td>
+      <td><details class="pr-edit"><summary class="link">{{ _("Bearbeiten") }}</summary>{% with p = pr %}{% include "_ai_provider_form.html" %}{% endwith %}</details>
+        <form method="post" action="/settings/ai/providers/{{ pr.id }}/delete" class="ask-confirm" data-confirm="{{ _("Anbieter löschen? Der gespeicherte Schlüssel wird entfernt.") }}"><button type="submit" class="link danger">{{ _("Löschen") }}</button></form></td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  <details class="pr-new" {% if not providers %}open{% endif %}><summary><strong>＋ {{ _("KI-Anbieter hinzufügen") }}</strong></summary>
+    {% with p = none %}{% include "_ai_provider_form.html" %}{% endwith %}
+  </details>
+
+  <h3>{{ _("MCP-Zugriff für externe KI-Programme") }}</h3>
   <form method="post" action="/settings/ai" class="ai-form">
     <fieldset>
       <legend>{{ _("Zugriff") }}</legend>

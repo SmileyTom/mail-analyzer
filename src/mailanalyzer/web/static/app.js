@@ -24,6 +24,7 @@
     "Keine Nachricht ausgewählt": "No message selected",
     "markiert": "flagged", "Markieren": "Flag", "Markierung entfernen": "Remove flag",
     "Ins Adressbuch übernommen": "Added to contacts",
+    "Verbindung ok": "Connection ok", "Modelle verfügbar": "models available",
     "Erwartung wird bei der nächsten bestätigten Mail gelernt": "expectation will be learned from the next confirmed message",
     "fehlgeschlagen": "failed",
     "Nichts rückgängig zu machen": "Nothing to undo",
@@ -578,6 +579,46 @@
     }
     return runAction(purpose, items, target);
   }
+
+  // ------------------------------------------------- AI provider form
+  document.addEventListener("change", function (ev) {
+    const sel = ev.target.closest(".ai-kind");
+    if (!sel) return;
+    const opt = sel.selectedOptions[0];
+    const form = sel.closest("form");
+    form.base_url.value = opt.dataset.base || "";
+    if (!form.id || !form.id.value) form.model.value = opt.dataset.model || "";
+  });
+  document.addEventListener("click", async function (ev) {
+    const btn = ev.target.closest(".ai-test");
+    if (!btn) return;
+    const form = btn.closest("form");
+    const out = form.querySelector(".ai-test-result");
+    btn.disabled = true; out.hidden = false; out.textContent = T("Prüfe …"); out.className = "ai-test-result small muted";
+    try {
+      const res = await fetch("/settings/ai/providers/test", { method: "POST", body: new FormData(form), credentials: "same-origin" });
+      const d = await res.json();
+      if (d.ok) {
+        const list = form.querySelector("datalist");
+        list.textContent = "";
+        d.models.forEach(function (m) { const o = document.createElement("option"); o.value = m; list.appendChild(o); });
+        out.textContent = "✓ " + T("Verbindung ok") + " – " + d.models.length + " " + T("Modelle verfügbar");
+        out.className = "ai-test-result small ok";
+      } else {
+        out.textContent = T("Fehlgeschlagen") + ": " + (d.error || res.status);
+        out.className = "ai-test-result small bad";
+      }
+    } catch (e) {
+      out.textContent = T("Fehlgeschlagen") + ": " + e.message; out.className = "ai-test-result small bad";
+    } finally { btn.disabled = false; }
+  });
+  document.addEventListener("submit", function (ev) {
+    const f = ev.target.closest(".ask-form");
+    if (!f) return;
+    const b = f.querySelector(".ask-btn"), w = f.querySelector(".ask-wait");
+    if (b) b.disabled = true;
+    if (w) w.hidden = false;
+  });
 
   // ---------------------------------------------------- tag colour popover
   let popTag = null;

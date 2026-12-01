@@ -5,6 +5,12 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- "Ask your mail": an optional AI assistant (✦ Ask in the top bar) that answers questions about the
+  archive with the read-only tools and lists the messages it refers to. Providers: Anthropic
+  (Claude), OpenAI, Google Gemini, Mistral, local models (Ollama, LM Studio) and any other
+  OpenAI-compatible endpoint – set up under Settings → AI & MCP with a connection test; keys are
+  stored encrypted; per provider a level for what the assistant may see; requests only when you
+  ask. With Claude, a declined request is retried on a suitable model (server-side fallback).
 - BIMI brand logos in the reading pane and the message list – only for confirmed (DMARC pass,
   checked in time), green messages. Default: only with a verified mark certificate (VMC/CMC) from
   an approved BIMI authority; the logo comes from the certificate. Fetched by the app once per

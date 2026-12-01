@@ -511,3 +511,21 @@ class BimiLogo(Base):
     checked_mode: Mapped[str | None] = mapped_column(String(8))   # setting the check ran with
     error: Mapped[str | None] = mapped_column(String(255))
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AiProvider(Base):
+    """An AI provider for the in-app assistant. The API key is encrypted
+    (secretbox, purpose "ai:<id>")."""
+
+    __tablename__ = "ai_provider"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16))           # anthropic | openai | gemini | mistral | ollama | compatible
+    name: Mapped[str] = mapped_column(String(64))
+    base_url: Mapped[str | None] = mapped_column(String(512))
+    model: Mapped[str] = mapped_column(String(128))
+    api_key: Mapped[str | None] = mapped_column(Text)        # encrypted
+    level: Mapped[str] = mapped_column(String(8), default="meta")   # what the assistant may see
+    active: Mapped[bool] = mapped_column(Boolean, default=False)
+    owner_id: Mapped[int | None] = mapped_column(Integer, index=True)  # reserved: multi-user
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
