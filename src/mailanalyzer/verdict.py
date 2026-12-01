@@ -126,6 +126,7 @@ class Verdict:
     sender: str = ""                     # real address
     sender_domain: str = ""
     known_sender: bool = False
+    contact: object | None = None       # ContactAddress of the sender, if in the address book
 
 
 def _domain(addr: str | None) -> str:
@@ -183,9 +184,10 @@ def level_for_list(m: Message, strict: bool = True) -> str:
     if m.analysis_version == 0 and not (m.auth_dmarc or m.content_risk):
         return "grey"
     if (m.content_risk == "high" or hard_fail(m.auth_dmarc, m.date, m.analyzed_at)
+            or m.contact_check == "mismatch"
             or claimed_brand(m.from_name, m.from_addr, m.auth_dmarc == "pass")):
         return "red"
-    if m.content_risk == "warn" or (strict and m.auth_dmarc not in ("pass",)):
+    if m.content_risk == "warn" or m.contact_check == "changed" or (strict and m.auth_dmarc not in ("pass",)):
         return "yellow"
     return "green"
 
@@ -255,7 +257,25 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
         reasons.append(Reason("red" if f["level"] == "high" else "yellow", text, "{detail}",
                               {"detail": f.get("detail", "")} if f.get("detail") else {}))
 
-    if known_senders and sender:
+    from .contacts import describe, find_address
+    ca = find_address(s, sender)
+    if ca is not None:
+        v.contact = ca
+        name = ca.contact.name or ca.address
+        if m.contact_check == "mismatch":
+            reasons.append(Reason("red", "Gibt sich als dein Kontakt {name} aus, ist aber anders bestätigt als sonst.",
+                                  "Erwartet: {expected}. Diese Mail: DMARC {dmarc}.",
+                                  {"name": name, "expected": describe(ca), "dmarc": m.auth_dmarc or "–"}))
+        elif m.contact_check == "changed":
+            reasons.append(Reason("yellow", "Mail von deinem Kontakt {name}, aber anders signiert als sonst.",
+                                  "Erwartet: {expected}. Der Absender ist trotzdem bestätigt (DMARC bestanden) – "
+                                  "oft ein neuer Versanddienst, selten ein Angriff.",
+                                  {"name": name, "expected": describe(ca)}))
+        elif m.contact_check == "ok":
+            reasons.append(Reason("green", "Kontakt {name}: bestätigt wie gewohnt.", "", {"name": name}))
+        else:
+            reasons.append(Reason("info", "Absender steht in deinem Adressbuch: {name}.", "", {"name": name}))
+    if known_senders and sender and ca is None:
         v.known_sender = is_known_sender(s, sender, m.id)
         if v.known_sender:
             reasons.append(Reason("info", "Von dieser Adresse hast du schon früher Mails bekommen oder an sie geschrieben."))

@@ -10,6 +10,9 @@ Filters use ``key:value``; quote values with spaces: ``subject:"Ihre Rechnung"``
     risk:high  risk:warn  risk:ok     Auffälligkeiten (Links, Anhänge, Absender)
     is:suspicious        same as risk:high
     tag:phishing         local tag
+    is:contact           sender is in the address book
+    contact:"Anna Berg"  mail from this contact (name or address)
+    contact:mismatch     contact, but authenticated differently than usual (also: changed, ok)
     account:gmx  after:2025-01-01  before:2025-02-01
     -dkim:pass           negate any filter with a leading "-"
 """
@@ -22,7 +25,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import Select, and_, case, exists, func, literal, literal_column, not_, or_, select
 
-from .models import Folder, Location, Message, MessageTag, Tag
+from .models import Contact, ContactAddress, Folder, Location, Message, MessageTag, Tag
 
 FTS_DOCUMENT = (
     "coalesce(message.subject, '') || ' ' || coalesce(message.from_name, '') || ' ' || "
@@ -41,7 +44,7 @@ class ParsedQuery:
     errors: list[str] = field(default_factory=list)
 
 
-KNOWN = {"from", "to", "subject", "d", "has", "is", "account", "after", "before", "tag", "risk",
+KNOWN = {"from", "to", "subject", "d", "has", "is", "account", "after", "before", "tag", "risk", "contact",
          *AUTH_FIELDS}
 
 
@@ -91,6 +94,8 @@ def _condition(key: str, value: str, pq: ParsedQuery):
             return Message.source == "upload"
         if v == "unanalyzed":
             return Message.analysis_version == 0
+        if v in ("contact", "kontakt"):
+            return func.lower(Message.from_addr).in_(select(ContactAddress.address))
         if v in ("suspicious", "verdächtig", "verdaechtig"):
             return Message.content_risk == "high"
         if v in ("unread", "ungelesen", "read", "gelesen", "flagged", "markiert"):
@@ -99,6 +104,12 @@ def _condition(key: str, value: str, pq: ParsedQuery):
                                                    Location.removed_at.is_(None),
                                                    Location.flags.contains(flag)))
             return not_(has) if v in ("unread", "ungelesen") else has
+    if key == "contact":
+        if v in ("mismatch", "abweichend", "changed", "ok"):
+            return Message.contact_check == {"abweichend": "mismatch"}.get(v, v)
+        return func.lower(Message.from_addr).in_(
+            select(ContactAddress.address).join(Contact, Contact.id == ContactAddress.contact_id)
+            .where(or_(func.lower(Contact.name).like(f"%{v}%"), ContactAddress.address.like(f"%{v}%"))))
     if key == "risk" and v in ("high", "warn", "ok"):
         return Message.content_risk == v
     if key == "tag":

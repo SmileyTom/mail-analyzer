@@ -24,6 +24,17 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   Settings → Display (rename, colour, delete). Without a choice the automatic colour stays.
 - The flag star sits left of the time and can be clicked in the list to flag or unflag a message
   (mailboxes with "read + tidy up"); it shows faintly on hover.
+- Address book: "+ Add to contacts" in the reading pane, an address book page (several addresses
+  per contact, labels, notes) and vCard import/export. For each address the app learns how its
+  mail is authenticated (DMARC, aligned DKIM domain) – or you choose "DMARC must pass". A message
+  that claims to be a contact but is no longer confirmed turns red; another DKIM signer with
+  DMARC still passing is yellow. Late-checked and uploaded messages are never compared.
+- Contacts are marked with 👤 in the list; new search filters `is:contact`, `contact:<name>`,
+  `contact:mismatch`; a "Contacts" view below "All inboxes" (inboxes, or archived mail too).
+- Writing: contacts come first in the address suggestions, and 👤 next to To/Cc/Bcc opens the
+  address book.
+- System folders (inbox, drafts, sent, archive, junk, trash) have icons and a fixed order at the
+  top of each mailbox, also in the "Move to" dialog.
 - Fix: tag colours stay after the list or sidebar updates itself.
 - Fix: an empty `accounts:` (all accounts commented out after moving them into the app) no longer stops
   the app from starting.

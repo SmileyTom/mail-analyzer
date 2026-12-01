@@ -32,12 +32,19 @@
         <select name="identity">
           {% for i in identities %}<option value="{{ i.value }}" {% if i.value == current_identity %}selected{% endif %}>{{ i.label }}{% if identities|map(attribute="account")|unique|list|length > 1 %} – {{ i.account_name }}{% endif %}</option>{% endfor %}
         </select></label>
-      <label>{{ _("An") }} <input name="to" class="addr" value="{{ d.to_addrs }}" autofocus></label>
-      <label>{{ _("Kopie") }} <input name="cc" class="addr" value="{{ d.cc_addrs }}"></label>
-      <label>{{ _("Blindkopie") }} <input name="bcc" class="addr" value="{{ d.bcc_addrs }}"></label>
+      <label>{{ _("An") }} <span class="addr-row"><input name="to" class="addr" value="{{ d.to_addrs }}" autofocus><button type="button" class="pick-contacts" data-for="to" title="{{ _("Aus dem Adressbuch wählen") }}" aria-label="{{ _("Aus dem Adressbuch wählen") }}">👤</button></span></label>
+      <label>{{ _("Kopie") }} <span class="addr-row"><input name="cc" class="addr" value="{{ d.cc_addrs }}"><button type="button" class="pick-contacts" data-for="cc" title="{{ _("Aus dem Adressbuch wählen") }}" aria-label="{{ _("Aus dem Adressbuch wählen") }}">👤</button></span></label>
+      <label>{{ _("Blindkopie") }} <span class="addr-row"><input name="bcc" class="addr" value="{{ d.bcc_addrs }}"><button type="button" class="pick-contacts" data-for="bcc" title="{{ _("Aus dem Adressbuch wählen") }}" aria-label="{{ _("Aus dem Adressbuch wählen") }}">👤</button></span></label>
       <label>{{ _("Betreff") }} <input name="subject" value="{{ d.subject }}" maxlength="2000"></label>
     </div>
     <ul class="suggest" hidden role="listbox"></ul>
+    <dialog class="contact-picker" aria-label="{{ _("Adressbuch") }}">
+      <div class="cpk-head"><strong>{{ _("Adressbuch") }}</strong> <span class="muted small cpk-target"></span></div>
+      <input type="search" class="cpk-filter" placeholder="{{ _("Name oder Adresse suchen") }}" autocomplete="off">
+      <ul class="cpk-list"></ul>
+      <p class="muted small cpk-empty" hidden>{{ _("Keine Kontakte gefunden.") }} <a href="/contacts" target="_blank" rel="noopener">{{ _("Adressbuch öffnen") }}</a></p>
+      <div class="dialog-actions"><button type="button" class="cpk-done primary">{{ _("Fertig") }}</button></div>
+    </dialog>
     <textarea name="body" rows="22" spellcheck="true">{{ d.body }}</textarea>
     <div class="attachments">
       <ul class="att-list">

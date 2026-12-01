@@ -249,7 +249,16 @@
           const li = document.createElement("li");
           li.setAttribute("role", "option");
           li.dataset.value = s.name ? '"' + s.name.replace(/"/g, "") + '" <' + s.address + ">" : s.address;
-          li.textContent = s.name ? s.name + " <" + s.address + ">" : s.address;
+          if (s.contact) {   // address book entries: first, marked, name in bold
+            li.className = "contact";
+            const n = document.createElement("strong");
+            n.textContent = "👤 " + (s.name || s.address);
+            li.appendChild(n);
+            li.appendChild(document.createTextNode(" <" + s.address + ">"));
+            if (s.label) { const l = document.createElement("span"); l.className = "lbl"; l.textContent = s.label; li.appendChild(l); }
+          } else {
+            li.textContent = s.name ? s.name + " <" + s.address + ">" : s.address;
+          }
           li.addEventListener("mousedown", function (ev) { ev.preventDefault(); choose(li); });
           box.append(li);
         });
@@ -268,4 +277,54 @@
     });
     input.addEventListener("blur", function () { setTimeout(function () { box.hidden = true; }, 150); });
   });
+
+  // ---------------------------------------------------- address book picker
+  const picker = $(".contact-picker");
+  let pickFor = null, pickTimer = null;
+  async function loadPicker() {
+    const q = $(".cpk-filter", picker).value;
+    const res = await fetch("/contacts.json?limit=200&q=" + encodeURIComponent(q), { credentials: "same-origin" });
+    if (!res.ok) return;
+    const rows = await res.json();
+    const list = $(".cpk-list", picker);
+    list.textContent = "";
+    const chosen = pickFor.value.toLowerCase();
+    rows.forEach(function (r) {
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.value = r.name ? '"' + r.name.replace(/"/g, "") + '" <' + r.address + ">" : r.address;
+      const n = document.createElement("strong"); n.textContent = r.name || r.address;
+      b.appendChild(n); b.appendChild(document.createTextNode(" " + r.address));
+      if (r.label) { const l = document.createElement("span"); l.className = "lbl"; l.textContent = r.label; b.appendChild(l); }
+      if (chosen.includes(r.address)) b.classList.add("on");
+      li.appendChild(b); list.appendChild(li);
+    });
+    $(".cpk-empty", picker).hidden = rows.length > 0;
+  }
+  if (picker) {
+    form.addEventListener("click", function (ev) {
+      const btn = ev.target.closest(".pick-contacts");
+      if (!btn) return;
+      ev.preventDefault();
+      pickFor = form.elements[btn.dataset.for];
+      $(".cpk-target", picker).textContent = btn.closest("label").firstChild.textContent.trim();
+      $(".cpk-filter", picker).value = "";
+      loadPicker();
+      picker.showModal();
+      $(".cpk-filter", picker).focus();
+    });
+    $(".cpk-filter", picker).addEventListener("input", function () {
+      clearTimeout(pickTimer); pickTimer = setTimeout(loadPicker, 150);
+    });
+    picker.addEventListener("click", function (ev) {
+      const b = ev.target.closest(".cpk-list button");
+      if (b && pickFor && !b.classList.contains("on")) {
+        const v = pickFor.value.trim().replace(/[,;]\s*$/, "");
+        pickFor.value = (v ? v + ", " : "") + b.dataset.value + ", ";
+        b.classList.add("on"); dirty = true;
+      }
+      if (ev.target.closest(".cpk-done")) picker.close();
+    });
+  }
 })();

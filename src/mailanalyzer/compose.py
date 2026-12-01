@@ -352,16 +352,28 @@ def suggestions(s: Session, q: str, limit: int = 10) -> list[dict]:
     if len(q) < 2:
         return []
     like = f"%{q}%"
+    score: dict[str, dict] = {}
+    # contacts first – they rank above everything else and are marked
+    from .models import Contact, ContactAddress
+    for name, addr, label in s.execute(
+            select(Contact.name, ContactAddress.address, ContactAddress.label)
+            .join(ContactAddress, ContactAddress.contact_id == Contact.id)
+            .where(func.lower(Contact.name).like(like) | ContactAddress.address.like(like))
+            .limit(limit)):
+        score[addr] = {"address": addr, "name": name or "", "score": 1_000_000, "contact": True,
+                       "label": label or ""}
     rows = s.execute(
         select(func.lower(Message.from_addr), func.max(Message.from_name), func.count())
         .where(Message.from_addr.is_not(None),
                func.lower(Message.from_addr).like(like) | func.lower(Message.from_name).like(like))
         .group_by(func.lower(Message.from_addr))
         .order_by(func.count().desc()).limit(limit * 3)).all()
-    score: dict[str, dict] = {}
     for addr, name, n in rows:
         if addr and not _NOREPLY.search(addr):
-            score[addr] = {"address": addr, "name": name or "", "score": n}
+            if addr in score:
+                score[addr]["score"] += n
+            else:
+                score[addr] = {"address": addr, "name": name or "", "score": n}
     # addresses I wrote to count much more
     for (rcpts,) in s.execute(select(Outgoing.rcpt_to).where(
             Outgoing.state == "sent", func.lower(cast(Outgoing.rcpt_to, String)).like(like))

@@ -1,0 +1,221 @@
+"""Address book: list, edit, add from a mail, vCard import/export."""
+
+from __future__ import annotations
+
+from urllib.parse import urlencode
+
+from fastapi import APIRouter, Body, File, HTTPException, Request, UploadFile
+from fastapi.responses import JSONResponse, RedirectResponse, Response
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import selectinload
+
+from .. import contacts as cs
+from .. import vcard
+from ..db import session_scope
+from ..models import Contact, ContactAddress, Message, utcnow
+from ..settings import effective_ui
+
+router = APIRouter()
+
+EXPECT_CHOICES = [  # (mode, label) – "learned" only shows when something was learned
+    ("learn", "Automatisch lernen"),
+    ("manual", "DMARC muss bestehen"),
+    ("off", "Keine Erwartung"),
+]
+
+
+def _templates():
+    from . import app as webapp
+    return webapp.templates
+
+
+def _wants_json(request: Request) -> bool:
+    return "application/json" in request.headers.get("accept", "")
+
+
+@router.get("/contacts")
+def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = "", imported: int | None = None):
+    with request.app.state.factory() as s:
+        stmt = select(Contact).options(selectinload(Contact.addresses)).order_by(func.lower(Contact.name))
+        if q.strip():
+            like = f"%{q.strip().lower()}%"
+            stmt = stmt.where(or_(func.lower(Contact.name).like(like),
+                                  Contact.id.in_(select(ContactAddress.contact_id)
+                                                 .where(ContactAddress.address.like(like)))))
+        rows = list(s.scalars(stmt))
+        counts = dict(s.execute(
+            select(func.lower(Message.from_addr), func.count())
+            .where(func.lower(Message.from_addr).in_([a.address for c in rows for a in c.addresses]))
+            .group_by(func.lower(Message.from_addr))).all()) if rows else {}
+        return _templates().TemplateResponse(request, "contacts.html", {
+            "rows": rows, "q": q, "counts": counts, "saved": saved, "error": error, "imported": imported,
+            "choices": EXPECT_CHOICES, "edit": None,
+            "ui": effective_ui(s, request.app.state.config),
+        })
+
+
+@router.get("/contacts/{contact_id:int}")
+def contact_edit(request: Request, contact_id: int, saved: int = 0, error: str = ""):
+    with request.app.state.factory() as s:
+        c = s.get(Contact, contact_id)
+        if c is None:
+            raise HTTPException(404, "Kontakt unbekannt")
+        counts = dict(s.execute(
+            select(func.lower(Message.from_addr), func.count())
+            .where(func.lower(Message.from_addr).in_([a.address for a in c.addresses]))
+            .group_by(func.lower(Message.from_addr))).all()) if c.addresses else {}
+        return _templates().TemplateResponse(request, "contacts.html", {
+            "edit": c, "addresses": list(c.addresses), "counts": counts, "saved": saved, "error": error,
+            "choices": EXPECT_CHOICES, "rows": [], "q": "", "imported": None,
+            "ui": effective_ui(s, request.app.state.config),
+        })
+
+
+def _back(contact_id: int | None, **q) -> RedirectResponse:
+    path = f"/contacts/{contact_id}" if contact_id else "/contacts"
+    q = {k: v for k, v in q.items() if v not in (None, "")}
+    return RedirectResponse(path + ("?" + urlencode(q) if q else ""), status_code=303)
+
+
+@router.post("/contacts")
+async def contact_save(request: Request):
+    """Create (no id) or update a contact: name, notes, addresses with label
+    and expectation. Addresses that are left out are removed."""
+    form = await request.form()
+    cid = int(form.get("id") or 0) or None
+    name = " ".join(str(form.get("name") or "").split())[:256]
+    with session_scope(request.app.state.factory) as s:
+        c = s.get(Contact, cid) if cid else None
+        if cid and c is None:
+            raise HTTPException(404, "Kontakt unbekannt")
+        new_addrs = cs.parse_addresses(str(form.get("new_address") or ""))
+        if c is None:
+            if not new_addrs:
+                return _back(None, error="Bitte mindestens eine gültige E-Mail-Adresse angeben")
+            c = Contact(name=name or new_addrs[0], source="manual")
+            s.add(c)
+        else:
+            c.name = name or c.name
+        c.notes = str(form.get("notes") or "").strip()[:4000] or None
+        c.updated_at = utcnow()
+        touched: set[str] = set()
+        keep = ({int(x) for x in form.getlist("addr_id") if str(x).isdigit()}
+                - {int(x) for x in form.getlist("drop") if str(x).isdigit()})
+        for ca in list(c.addresses):
+            if ca.id not in keep:
+                touched.add(ca.address)
+                c.addresses.remove(ca)
+                continue
+            ca.label = str(form.get(f"label_{ca.id}") or "").strip()[:64] or None
+            mode = str(form.get(f"mode_{ca.id}") or ca.expect_mode)
+            if mode != ca.expect_mode or (mode == "learn" and ca.expect_mode == "learn"):
+                try:
+                    cs.set_expectation(s, ca, mode)
+                except ValueError as exc:
+                    return _back(c.id, error=str(exc))
+                touched.add(ca.address)
+        for a in new_addrs:
+            other = s.scalar(select(ContactAddress).where(ContactAddress.address == a))
+            if other is not None:
+                if other.contact_id != c.id:
+                    return _back(c.id if c.id else None,
+                                 error=f"{a} gehört schon zum Kontakt „{other.contact.name}“")
+                continue
+            ca = ContactAddress(address=a, expect_mode="learn", deviation_count=0)
+            c.addresses.append(ca)
+            s.flush()
+            cs.set_expectation(s, ca, str(form.get("new_mode") or "learn"))
+            touched.add(a)
+        s.flush()
+        if not c.addresses:
+            s.delete(c)
+            for a in touched:
+                cs.clear_address(s, a)
+            return _back(None, saved=1)
+        for a in touched:
+            cs.recheck_address(s, a)
+        cid = c.id
+    return _back(cid, saved=1)
+
+
+@router.post("/contacts/{contact_id:int}/delete")
+def contact_delete(request: Request, contact_id: int):
+    with session_scope(request.app.state.factory) as s:
+        c = s.get(Contact, contact_id)
+        if c is not None:
+            addrs = [a.address for a in c.addresses]
+            s.delete(c)
+            s.flush()
+            for a in addrs:
+                cs.clear_address(s, a)
+    return _back(None, saved=1)
+
+
+@router.post("/messages/{message_id}/contact")
+def contact_from_message(request: Request, message_id: int, payload: dict = Body(default={})):
+    """"+ Add to contacts" in the reading pane."""
+    with session_scope(request.app.state.factory) as s:
+        m = s.get(Message, message_id)
+        if m is None:
+            raise HTTPException(404, "Mail unbekannt")
+        try:
+            ca = cs.add_from_message(s, m, payload.get("name"),
+                                     int(payload["contact_id"]) if payload.get("contact_id") else None)
+        except ValueError as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+        return {"ok": True, "contact_id": ca.contact_id, "mode": ca.expect_mode,
+                "expectation": cs.describe(ca)}
+
+
+@router.get("/contacts.json")
+def contacts_json(request: Request, q: str = "", limit: int = 50):
+    """For the address picker in the compose window."""
+    like = f"%{q.strip().lower()}%"
+    with request.app.state.factory() as s:
+        rows = s.execute(
+            select(Contact.name, ContactAddress.address, ContactAddress.label)
+            .join(ContactAddress, ContactAddress.contact_id == Contact.id)
+            .where(or_(func.lower(Contact.name).like(like), ContactAddress.address.like(like)))
+            .order_by(func.lower(Contact.name), ContactAddress.address).limit(max(1, min(limit, 500)))).all()
+    return [{"name": n, "address": a, "label": lab} for n, a, lab in rows]
+
+
+# ------------------------------------------------------------------- vCard
+@router.get("/contacts/export.vcf")
+def contacts_export(request: Request):
+    with request.app.state.factory() as s:
+        rows = list(s.scalars(select(Contact).options(selectinload(Contact.addresses))
+                              .order_by(func.lower(Contact.name))))
+        body = vcard.dump([(c.name, c.notes, [(a.address, a.label) for a in c.addresses]) for c in rows])
+    return Response(body, media_type="text/vcard; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="mail-analyzer-kontakte.vcf"'})
+
+
+@router.post("/contacts/import")
+async def contacts_import(request: Request, file: UploadFile = File(...)):
+    raw = await file.read(5_000_001)
+    if len(raw) > 5_000_000:
+        return _back(None, error="Datei zu groß (höchstens 5 MB)")
+    try:
+        cards = vcard.parse(raw.decode("utf-8", errors="replace"))
+    except ValueError as exc:
+        return _back(None, error=str(exc))
+    added = 0
+    with session_scope(request.app.state.factory) as s:
+        for name, notes, addrs in cards:
+            fresh = [(a, lab) for a, lab in addrs
+                     if (n := cs.norm_address(a)) and s.scalar(
+                         select(ContactAddress.id).where(ContactAddress.address == n)) is None]
+            if not fresh:
+                continue
+            c = Contact(name=(name or fresh[0][0])[:256], notes=notes, source="import")
+            s.add(c)
+            for a, lab in fresh:
+                c.addresses.append(ContactAddress(address=cs.norm_address(a), label=lab, expect_mode="learn",
+                                                  deviation_count=0))
+            s.flush()
+            for ca in c.addresses:
+                cs.set_expectation(s, ca, "learn")
+                cs.recheck_address(s, ca.address)
+            added += 1
+    return RedirectResponse("/contacts?" + urlencode({"imported": added}), status_code=303)

@@ -185,3 +185,46 @@ def test_tag_color_rename_and_delete(web):
     web.post(f"/tags/{tag['id']}/delete", headers={**ORIGIN, "accept": "application/json"})
     page = web.get("/mail", params={"view": "inbox"}).text
     assert "Rechnungen" not in page and "Bank" in page
+
+
+def test_folder_roles_icons_and_order(factory):
+    from mailanalyzer.folderroles import folder_roles, sort_key
+    from mailanalyzer.models import Account, Folder
+    with factory() as s:
+        s.add(Account(id="x", name="X", host="h", username="u"))
+        names = [("INBOX", "INBOX"), ("INBOX.Projekte", None), ("Archiv", None), ("Gesendete Objekte", None),
+                 ("Werbung", None), ("Zeug", "\\Trash"), ("Alt.Spam", None), ("Entwürfe", "\\Drafts"), ("Kunden", None)]
+        folders = [Folder(account_id="x", name=n, special_use=su, delimiter=".") for n, su in names]
+        s.add_all(folders)
+        s.flush()
+        roles = folder_roles(s, "x", folders)
+        by = {f.name: roles.get(f.id) for f in folders}
+        assert by == {"INBOX": "inbox", "INBOX.Projekte": None, "Archiv": "archive", "Gesendete Objekte": "sent",
+                      "Werbung": "junk", "Zeug": "trash", "Alt.Spam": None, "Entwürfe": "drafts", "Kunden": None}
+        order = [f.name for f in sorted(folders, key=lambda f: sort_key(f, roles.get(f.id)))]
+        assert order == ["INBOX", "INBOX.Projekte", "Entwürfe", "Gesendete Objekte", "Archiv", "Werbung", "Zeug",
+                         "Alt.Spam", "Kunden"]
+
+
+def test_move_dialog_lists_roles(web):
+    data = web.get("/accounts/test/folders").json()
+    assert data["folders"][:4] == ["INBOX", "Archiv", "Spam", "Papierkorb"]
+    assert data["roles"] == {"INBOX": "inbox", "Archiv": "archive", "Spam": "junk", "Papierkorb": "trash"}
+    page = web.get("/mail", params={"view": "inbox"}).text
+    assert '<use href="#fi-trash"/>' in page and 'id="fi-inbox"' in page
+
+
+def test_contacts_view(web):
+    import re
+    assert "view=contacts" not in web.get("/mail", params={"view": "inbox"}).text   # empty address book
+    r = web.post("/contacts", headers=ORIGIN, data={"name": "Zwei", "new_address": "sender2@example.org"})
+    assert r.status_code == 200
+    web.post("/contacts", headers=ORIGIN, data={"name": "Drei", "new_address": "sender3@example.org"})
+    web.post("/actions", headers=ORIGIN, json={"purpose": "archive", "items": [{"message_id": 2}]})
+
+    def ids(view):
+        return re.findall(r'<li class="msg[^"]*"\s+data-id="(\d+)"', web.get("/mail", params={"view": view}).text)
+    page = web.get("/mail", params={"view": "inbox"}).text
+    assert 'href="/mail?view=contacts"' in page and "👤" in page
+    assert ids("contacts") == ["3"]                 # message 2 now sits in the archive
+    assert sorted(ids("contacts_all")) == ["2", "3"]

@@ -27,6 +27,14 @@
       {% else %}
       <div><strong>{{ m.from_name or "" }}</strong> {% if m.from_addr %}&lt;{{ m.from_addr }}&gt;{% endif %}</div>
       {% endif %}
+      {% if p.contact %}<div class="contact-line c-{{ m.contact_check or 'none' }}">
+        <a href="/contacts/{{ p.contact.contact_id }}">👤 {{ p.contact.contact.name or p.contact.address }}</a>
+        {% if m.contact_check == "mismatch" %}<strong>⚠ {{ _("anders bestätigt als sonst") }}</strong>
+        {% elif m.contact_check == "changed" %}<span>{{ _("anders signiert als sonst") }}</span>
+        {% elif m.contact_check == "ok" %}<span class="muted">✓ {{ _("bestätigt wie gewohnt") }}</span>{% endif %}
+        <span class="muted small" title="{{ _("Erwartete Bestätigung") }}">· {{ describe_contact(p.contact) }}</span>
+      </div>
+      {% elif m.from_addr and m.source != "sent" %}<div class="contact-line"><button type="button" class="link add-contact" data-message="{{ m.id }}" title="{{ _("Absender ins Adressbuch übernehmen – die App merkt sich, wie seine Mails bestätigt sind") }}">+ {{ _("Ins Adressbuch") }}</button></div>{% endif %}
       {% if m.to_addrs %}<div class="muted">{{ _("An:") }} {{ m.to_addrs }}</div>{% endif %}
       <div class="muted">{{ m.date|dt }} · {{ m.size|size }} · {{ p.received_count }} {{ _("Received ·") }} {{ p.dkim_count }} {{ _("DKIM-Signatur(en)") }}</div>
       {% if not p.simple and (m.auth_dkim or m.auth_spf or m.auth_dmarc or m.content_risk in ("warn", "high")) %}<div class="badges">{% for k, v in [("DKIM", m.auth_dkim), ("SPF", m.auth_spf), ("DMARC", m.auth_dmarc)] if v %}<span class="st s-{{ v }}">{{ k }} {{ v }}</span>{% endfor %}

@@ -25,6 +25,7 @@
     <div class="group">
       {% if not upload_only %}
       <a class="nav {% if active_view == 'inbox' %}active{% endif %}" href="/mail?view=inbox">{{ _("Alle Posteingänge") }}</a>
+      {% if contacts_unseen is not none %}<a class="nav {% if active_view in ('contacts', 'contacts_all') %}active{% endif %}" href="/mail?view=contacts"><span>👤 {{ _("Kontakte") }}</span>{% if contacts_unseen %}<span class="count unseen">{{ contacts_unseen }}</span>{% endif %}</a>{% endif %}
       <a class="nav {% if active_view == 'all' and not (q and saved_searches and saved_searches|selectattr('query', 'equalto', q)|list) %}active{% endif %}" href="/mail?view=all">{{ _("Alle Nachrichten") }}</a>
       <a class="nav {% if active_view == 'deleted' %}active{% endif %}" href="/mail?view=deleted">{{ _("Auf Server gelöscht") }}
         {% if deleted_count %}<span class="count">{{ deleted_count }}</span>{% endif %}</a>
@@ -63,12 +64,12 @@
         {% if item.folder.selectable %}
         <a class="nav depth-{{ [item.depth, 6]|min }} {% if active_folder_id == item.folder.id %}active{% endif %}"
            href="/mail?folder={{ item.folder.id }}" title="{{ item.folder.name }}">
-          {{ item.label }}
+          <span class="fname"><svg class="ficon" aria-hidden="true"><use href="#fi-{{ item.role or 'folder' }}"/></svg>{{ _(role_labels[item.role]) if item.role else item.label }}</span>
           {% if item.unseen %}<span class="count unseen">{{ item.unseen }}</span>
           {% elif item.count %}<span class="count">{{ item.count }}</span>{% endif %}
         </a>
         {% else %}
-        <span class="nav depth-{{ [item.depth, 6]|min }} noselect">{{ item.label }}</span>
+        <span class="nav depth-{{ [item.depth, 6]|min }} noselect"><span class="fname"><svg class="ficon" aria-hidden="true"><use href="#fi-folder"/></svg>{{ item.label }}</span></span>
         {% endif %}
       {% endfor %}
       </div>
@@ -92,6 +93,12 @@
                 title="{{ _("Einfache Ansicht mit Ampel und Erklärungen – ein/aus") }}">{{ _("Einfach") }}</button>
       </form>{% if search_all %}{{ _("Alle Nachrichten") }}{% else %}{{ _(title) }}{% endif %}{% if q %} · „{{ q }}“
       <button type="button" class="link save-search" data-query="{{ q }}" title="{{ _("Diese Suche in der Seitenleiste speichern") }}">{{ _("Suche speichern") }}</button>{% endif %}
+      {% if view in ("contacts", "contacts_all") and not current_folder and not q %}
+      <nav class="scope-bar" aria-label="{{ _("Kontakte") }}">
+        <a class="scope {% if view == 'contacts' %}on{% endif %}" href="/mail?view=contacts">{{ _("Posteingänge") }}</a>
+        <a class="scope {% if view == 'contacts_all' %}on{% endif %}" href="/mail?view=contacts_all">{{ _("auch archivierte") }}</a>
+      </nav>
+      {% endif %}
       {% if scopable or hl_terms %}
       <div class="scope-rows">
       {% if scopable %}
@@ -134,7 +141,8 @@
         <input type="checkbox" class="sel" aria-label="{{ _("auswählen") }}">
         <a href="{{ url(msg=m.id, page=page, loc=loc.id if loc else None, **base) }}" data-pane="/messages/{{ m.id }}/pane{{ lq }}" data-id="{{ m.id }}">
           <div class="row1">
-            <span class="from">{% if light %}<span class="light l-{{ m|light(ui.simple_strict) }}" title="{{ _({"red": "Wahrscheinlich Betrug", "yellow": "Vorsicht", "green": "Unauffällig", "grey": "Wird noch geprüft"}[m|light(ui.simple_strict)]) }}"></span>{% endif %}{% if hl_terms and (m.from_name or m.from_addr) %}{{ (m.from_name or m.from_addr)|hl(hl_terms) }}{% else %}{{ m.from_name or m.from_addr or _("(kein Absender)") }}{% endif %}{% if n > 1 %} <span class="thread-count" title="{{ _("Mails in dieser Unterhaltung") }}">{{ n }}</span>{% endif %}</span>
+            {% set is_contact = (m.from_addr or "")|lower in contact_addrs %}
+            <span class="from">{% if is_contact %}<span class="contact-mark{% if m.contact_check == 'mismatch' %} bad{% endif %}" title="{{ _("Absender passt nicht zum Kontakt") if m.contact_check == 'mismatch' else _("Kontakt") }}">👤</span>{% endif %}{% if light %}<span class="light l-{{ m|light(ui.simple_strict) }}" title="{{ _({"red": "Wahrscheinlich Betrug", "yellow": "Vorsicht", "green": "Unauffällig", "grey": "Wird noch geprüft"}[m|light(ui.simple_strict)]) }}"></span>{% endif %}{% if hl_terms and (m.from_name or m.from_addr) %}{{ (m.from_name or m.from_addr)|hl(hl_terms) }}{% else %}{{ m.from_name or m.from_addr or _("(kein Absender)") }}{% endif %}{% if n > 1 %} <span class="thread-count" title="{{ _("Mails in dieser Unterhaltung") }}">{{ n }}</span>{% endif %}</span>
             {% set flagged = loc and "\\Flagged" in loc.flags %}
             <span class="when">{% if loc and loc.folder.account_id in writable_ids %}<span class="star{% if flagged %} on{% endif %}" role="button" tabindex="-1" aria-pressed="{{ 'true' if flagged else 'false' }}" title="{{ _("Markierung entfernen") if flagged else _("Markieren") }}">★</span>{% elif flagged %}<span class="star on static" title="{{ _("markiert") }}">★</span>{% endif %}<span class="date">{{ (loc.internaldate if loc and loc.internaldate else m.date)|dt(true) }}</span></span>
           </div>
@@ -168,6 +176,16 @@
   </section>
 </main>
 <div class="toast" hidden></div>
+{# folder icons: one sprite, referenced with <use> (no inline styles needed) #}
+<svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="fi-inbox" viewBox="0 0 16 16"><path d="M2 9.5 3.6 3.6A1 1 0 0 1 4.6 3h6.8a1 1 0 0 1 1 .6L14 9.5V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z M2 9.5h3.5l1 1.5h3l1-1.5H14"/></symbol>
+  <symbol id="fi-drafts" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z M9 4l3 3"/></symbol>
+  <symbol id="fi-sent" viewBox="0 0 16 16"><path d="M2 8 14 2.5 11 14 7.5 9.5z M7.5 9.5 14 2.5"/></symbol>
+  <symbol id="fi-archive" viewBox="0 0 16 16"><path d="M2 3h12v3H2z M3 6v7h10V6 M6.5 8.5h3"/></symbol>
+  <symbol id="fi-junk" viewBox="0 0 16 16"><path d="M8 2 14.5 13.5h-13z M8 6.5v3.5 M8 11.8v.2"/></symbol>
+  <symbol id="fi-trash" viewBox="0 0 16 16"><path d="M2.5 4h11 M6 4V2.5h4V4 M4 4l.7 9.5h6.6L12 4 M6.7 6.5v5 M9.3 6.5v5"/></symbol>
+  <symbol id="fi-folder" viewBox="0 0 16 16"><path d="M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/></symbol>
+</svg>
 <div class="color-pop" hidden role="dialog" aria-label="{{ _("Tag-Farbe") }}" data-palette="{{ palette|join(',') }}">
   <div class="cp-swatches"></div>
   <div class="cp-row">

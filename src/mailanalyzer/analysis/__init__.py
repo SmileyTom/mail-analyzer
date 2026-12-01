@@ -164,6 +164,9 @@ class AnalysisRunner:
             results, dns_log = analyze_raw(raw, self.dns, modules, self.trust_for(s, msg), msg.date,
                                            now, prior)
             store_results(s, msg, results, dns_log, now, earlier_dns)
+            s.flush()
+            from ..contacts import check_message
+            check_message(s, msg)   # sender in the address book: learn / compare
 
     def pending(self, limit: int = 50) -> list[int]:
         with self.factory() as s:

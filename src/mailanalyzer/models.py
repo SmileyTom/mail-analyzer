@@ -134,6 +134,9 @@ class Message(Base):
     # Pipeline version this message was analysed with (0 = pending).
     analysis_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0", index=True)
     analyzed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Sender is a contact with an expected authentication (contacts.py):
+    # ok | changed (other DKIM signer, still confirmed) | mismatch (not confirmed any more)
+    contact_check: Mapped[str | None] = mapped_column(String(16), index=True)
 
     locations: Mapped[list["Location"]] = relationship(back_populates="message")
     events: Mapped[list["Event"]] = relationship(
@@ -415,3 +418,43 @@ class Outgoing(Base):
     ref_flag: Mapped[str | None] = mapped_column(String(32))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Contact(Base):
+    """Address book entry (local, never written to a server)."""
+
+    __tablename__ = "contact"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(256), default="")
+    notes: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(String(16), default="manual")  # mail | manual | import
+    owner_id: Mapped[int | None] = mapped_column(Integer, index=True)  # reserved: multi-user
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    addresses: Mapped[list["ContactAddress"]] = relationship(
+        back_populates="contact", cascade="all, delete-orphan", order_by="ContactAddress.id")
+
+
+class ContactAddress(Base):
+    """One address of a contact and how mail from it is normally authenticated."""
+
+    __tablename__ = "contact_address"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    contact_id: Mapped[int] = mapped_column(ForeignKey("contact.id", ondelete="CASCADE"), index=True)
+    address: Mapped[str] = mapped_column(String(512), unique=True)  # lower case
+    label: Mapped[str | None] = mapped_column(String(64))
+    # learn: take it from the next confirmed mail | learned | manual (DMARC must pass) | off
+    expect_mode: Mapped[str] = mapped_column(String(16), default="learn")
+    expect_dmarc: Mapped[str | None] = mapped_column(String(16))     # "pass" or None
+    expect_dkim: Mapped[list | None] = mapped_column(JSON)            # aligned DKIM domains
+    expect_spf: Mapped[str | None] = mapped_column(String(255))       # aligned SPF domain
+    learned_from_message_id: Mapped[int | None] = mapped_column(Integer)
+    learned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_result: Mapped[str | None] = mapped_column(String(16))      # ok | changed | mismatch
+    deviation_count: Mapped[int] = mapped_column(Integer, default=0)
+
+    contact: Mapped[Contact] = relationship(back_populates="addresses")

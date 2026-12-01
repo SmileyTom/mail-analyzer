@@ -1,0 +1,163 @@
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from fastapi.testclient import TestClient
+
+from mailanalyzer import contacts as cs
+from mailanalyzer import vcard
+from mailanalyzer.config import AppConfig
+from mailanalyzer.models import AnalysisResult, Contact, ContactAddress, Message
+from mailanalyzer.verdict import level_for_list, verdict
+
+NOW = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+ORIGIN = {"origin": "http://testserver"}
+_n = 0
+
+
+def mail(s, addr="anna@example.org", dmarc="pass", dkim=("example.org",), spf=None, late=False,
+         source="imap", name="Anna Berg", store=None):
+    global _n
+    _n += 1
+    date = NOW - timedelta(days=10 if late else 0)
+    sha = f"{_n:064x}"
+    if store is not None:
+        sha = store.put(f"From: {name} <{addr}>\r\nSubject: Mail {_n}\r\n\r\nHallo {_n}\r\n".encode())
+    m = Message(sha256=sha, size=100, source=source, from_addr=addr, from_name=name,
+                subject=f"Mail {_n}", date=date, analyzed_at=NOW, analysis_version=99, auth_dmarc=dmarc)
+    s.add(m)
+    s.flush()
+    s.add(AnalysisResult(message_id=m.id, module="dmarc", status=dmarc, created_at=NOW,
+                         result={"dkim_aligned_domains": list(dkim), "spf_domain": spf, "spf_aligned": bool(spf)}))
+    s.flush()
+    return m
+
+
+def test_add_from_authenticated_mail_learns_and_compares(factory):
+    with factory() as s:
+        first = mail(s)
+        ca = cs.add_from_message(s, first)
+        assert ca.expect_mode == "learned" and ca.expect_dkim == ["example.org"]
+        assert ca.contact.name == "Anna Berg" and ca.contact.source == "mail"
+        assert first.contact_check == "ok"
+
+        assert cs.check_message(s, mail(s)) == "ok"
+        assert cs.check_message(s, mail(s, dkim=("mailer.example",))) == "changed"
+        forged = mail(s, dmarc="fail", dkim=())
+        assert cs.check_message(s, forged) == "mismatch"
+        assert level_for_list(forged) == "red"
+        v = verdict(s, forged, [], pending=False)
+        assert v.level == "red" and any("Kontakt" in r.text for r in v.reasons)
+        # checked late or uploaded: no evidence either way
+        assert cs.check_message(s, mail(s, dmarc="fail", dkim=(), late=True)) is None
+        assert cs.check_message(s, mail(s, dmarc="fail", dkim=(), source="upload")) is None
+        assert ca.deviation_count == 2 and ca.last_result == "mismatch"
+
+
+def test_unauthenticated_mail_learns_from_next_confirmed(factory):
+    with factory() as s:
+        ca = cs.add_from_message(s, mail(s, dmarc="none", dkim=()))
+        assert ca.expect_mode == "learn"
+        assert cs.check_message(s, mail(s, dmarc="none", dkim=())) is None   # nothing learned yet
+        assert cs.check_message(s, mail(s, dmarc="pass", spf="example.org", dkim=())) == "ok"
+        assert ca.expect_mode == "learned" and ca.expect_spf == "example.org"
+        assert cs.check_message(s, mail(s, dmarc="none", dkim=())) == "mismatch"
+
+
+def test_manual_expectation_and_recheck(factory):
+    with factory() as s:
+        bad = mail(s, addr="verein@example.net", dmarc="fail", dkim=())
+        c = Contact(name="Verein", source="manual")
+        ca = ContactAddress(address="verein@example.net", expect_mode="learn", deviation_count=0)
+        c.addresses.append(ca)
+        s.add(c)
+        s.flush()
+        cs.set_expectation(s, ca, "manual")
+        cs.recheck_address(s, ca.address)
+        assert bad.contact_check == "mismatch"
+        cs.set_expectation(s, ca, "off")
+        cs.recheck_address(s, ca.address)
+        assert bad.contact_check is None
+
+
+def test_vcard_roundtrip():
+    text = ("BEGIN:VCARD\r\nVERSION:3.0\r\nN:Berg;Anna;;;\r\nitem1.EMAIL;type=INTERNET;type=HOME:anna@example.org\r\n"
+            "EMAIL;TYPE=WORK:a.berg@firma.example\r\nNOTE:Tennis\\, Verein\r\nEND:VCARD\r\n"
+            "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ohne Mail\r\nEND:VCARD\r\n")
+    cards = vcard.parse(text)
+    assert cards == [("Anna Berg", "Tennis, Verein", [("anna@example.org", "privat"), ("a.berg@firma.example", "Arbeit")])]
+    assert vcard.parse(vcard.dump(cards)) == cards
+    with pytest.raises(ValueError):
+        vcard.parse("name,email\n")
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch, factory, store):
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/test.db")
+    from mailanalyzer.web import app as webapp
+    webapp.app.state.config = AppConfig(data_dir=str(tmp_path))
+    with TestClient(webapp.app) as c:
+        yield c
+
+
+def test_address_book_pages_and_filters(client):
+    factory = client.app.state.factory
+    st = client.app.state.store
+    with factory() as s:
+        good = mail(s, store=st)
+        s.commit()
+        gid = good.id
+    r = client.post(f"/messages/{gid}/contact", headers=ORIGIN, json={}).json()
+    assert r["ok"] and r["mode"] == "learned"
+    page = client.get("/contacts").text
+    assert "Anna Berg" in page and "anna@example.org" in page and "signiert von example.org" in page
+    with factory() as s:
+        bad = mail(s, dmarc="fail", dkim=(), store=st)
+        cs.check_message(s, bad)
+        other = mail(s, addr="fremd@example.com", name="Fremd", store=st)
+        s.commit()
+        bad_id, other_id = bad.id, other.id
+    pane = client.get(f"/messages/{bad_id}/pane").text
+    assert "anders bestätigt als sonst" in pane
+    assert "Ins Adressbuch" in client.get(f"/messages/{other_id}/pane").text
+
+    def hits(q):
+        return [int(x) for x in __import__("re").findall(r'<li class="msg[^"]*"\s+data-id="(\d+)"',
+                                                         client.get("/mail", params={"view": "all", "q": q}).text)]
+    assert sorted(hits("is:contact")) == sorted([gid, bad_id])
+    assert hits("contact:mismatch") == [bad_id]
+    assert sorted(hits('contact:"anna berg"')) == sorted([gid, bad_id])
+    assert other_id in hits("-is:contact") and gid not in hits("-is:contact")
+
+    # manual contact, edit, export, import, delete
+    r = client.post("/contacts", headers=ORIGIN, data={"name": "Verein", "new_address": "kasse@verein.example",
+                                                       "new_mode": "manual"}, follow_redirects=False)
+    assert r.status_code == 303
+    cid = int(r.headers["location"].split("/contacts/")[1].split("?")[0])
+    assert "DMARC muss bestehen" in client.get(f"/contacts/{cid}").text
+    vcf = client.get("/contacts/export.vcf").text
+    assert "EMAIL;TYPE=INTERNET:kasse@verein.example" in vcf and "FN:Anna Berg" in vcf
+    imp = client.post("/contacts/import", headers=ORIGIN, follow_redirects=False,
+                      files={"file": ("k.vcf", vcf.replace("kasse@verein", "neu@verein") .encode(), "text/vcard")})
+    assert imp.headers["location"] == "/contacts?imported=1"
+    client.post(f"/contacts/{cid}/delete", headers=ORIGIN)
+    assert "kasse@verein.example" not in client.get("/contacts").text
+    picker = client.get("/contacts.json", params={"q": "anna"}).json()
+    assert picker == [{"name": "Anna Berg", "address": "anna@example.org", "label": None}]
+
+
+def test_compose_suggestions_put_contacts_first(factory):
+    from mailanalyzer.compose import suggestions
+    with factory() as s:
+        for _ in range(5):
+            mail(s, addr="anna.newsletter@example.org", name="Anna Newsletter")
+        mail(s, addr="anna@example.org", name="Anna Berg")
+        c = Contact(name="Anna Berg", source="manual")
+        c.addresses.append(ContactAddress(address="anna@example.org", label="privat", expect_mode="learn",
+                                          deviation_count=0))
+        s.add(c)
+        s.flush()
+        out = suggestions(s, "anna")
+        assert out[0]["address"] == "anna@example.org" and out[0]["contact"] and out[0]["label"] == "privat"
+        assert out[1]["address"] == "anna.newsletter@example.org" and not out[1].get("contact")

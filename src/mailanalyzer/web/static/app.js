@@ -23,6 +23,8 @@
     "Fehlgeschlagen": "Failed",
     "Keine Nachricht ausgewählt": "No message selected",
     "markiert": "flagged", "Markieren": "Flag", "Markierung entfernen": "Remove flag",
+    "Ins Adressbuch übernommen": "Added to contacts",
+    "Erwartung wird bei der nächsten bestätigten Mail gelernt": "expectation will be learned from the next confirmed message",
     "fehlgeschlagen": "failed",
     "Nichts rückgängig zu machen": "Nothing to undo",
     "Rückgängig gemacht": "Undone",
@@ -530,7 +532,13 @@
       data.folders.filter(function (n) { return n.toLowerCase().includes(f); }).forEach(function (n) {
         const li = document.createElement("li");
         const b = document.createElement("button");
-        b.type = "submit"; b.value = n; b.textContent = n;
+        b.type = "submit"; b.value = n;
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("class", "ficon"); svg.setAttribute("aria-hidden", "true");
+        const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+        use.setAttribute("href", "#fi-" + ((data.roles || {})[n] || "folder"));
+        svg.appendChild(use); b.appendChild(svg);
+        b.appendChild(document.createTextNode(n));
         li.appendChild(b); list.appendChild(li);
       });
     }
@@ -661,6 +669,17 @@
       } else {
         act(bulk.dataset.bulk, "selection");
       }
+      return;
+    }
+    const addContact = t.closest(".add-contact");
+    if (addContact) {
+      addContact.disabled = true;
+      try {
+        const r = await postJSON("/messages/" + addContact.dataset.message + "/contact", {});
+        toast(T("Ins Adressbuch übernommen") + (r.mode === "learn" ? " · " + T("Erwartung wird bei der nächsten bestätigten Mail gelernt") : ""));
+      } catch (e) { toast(T("Fehlgeschlagen") + ": " + e.message, { error: true }); addContact.disabled = false; return; }
+      reloadPane();
+      refreshListAndSidebar([addContact.dataset.message]);
       return;
     }
     const tagRemove = t.closest(".tag-remove");

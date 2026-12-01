@@ -23,17 +23,19 @@ from starlette.concurrency import run_in_threadpool
 from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
 from markupsafe import Markup
-from sqlalchemy import String, case, cast, delete, func, literal, select
+from sqlalchemy import String, case, cast, delete, exists, func, literal, select
 from sqlalchemy.orm import Session
 
 from .. import __version__, appconfig, importing, search
 from ..actions import ActionError, ActionService, ImapPool
 from ..analysis import PIPELINE_VERSION, AnalysisRunner, latest_results
 from ..colors import PALETTE, TAG_AUTO, account_colors, norm_color
+from ..contacts import contact_addresses
 from ..config import ALL_TABS, AppConfig, get_config
+from ..folderroles import folder_roles, sort_key as folder_sort_key
 from ..appconfig import Live
 from ..db import init_db, make_engine, make_session_factory, session_scope
-from ..models import (Account, Action, BackupState, Event, Folder, Location, Message, MessageTag, SavedSearch,
+from ..models import (Account, Action, BackupState, ContactAddress, Event, Folder, Location, Message, MessageTag, SavedSearch,
                       Setting, SyncRun, Tag, utcnow)
 from ..worker_control import RETRY_PREFIX
 from ..backup import REQUEST_KEY as BACKUP_REQUEST, STATUS_KEY as BACKUP_STATUS, VERIFY_KEY as BACKUP_VERIFY
@@ -279,6 +281,16 @@ def _gettext(ctx, text, **kwargs) -> str:
 
 
 templates.env.globals["_"] = _gettext
+
+
+@pass_context
+def _describe_contact(ctx, ca) -> str:
+    """Expected authentication of a contact address, in the UI language."""
+    from ..contacts import describe
+    return describe(ca, lambda text: _gettext(ctx, text))
+
+
+templates.env.globals["describe_contact"] = _describe_contact
 templates.env.filters["dt"] = fmt_dt
 
 
@@ -370,12 +382,14 @@ def _sidebar(s: Session, config: AppConfig, folded: set[str] | None = None,
         folders = list(s.scalars(
             select(Folder).where(Folder.account_id == acc.id, Folder.removed_at.is_(None))
         ))
-        folders.sort(key=lambda f: (f.special_use != "INBOX", f.name.lower()))
+        roles = folder_roles(s, acc.id, folders, config.account(acc.id))
+        folders.sort(key=lambda f: folder_sort_key(f, roles.get(f.id)))
         items = []
         for f in folders:
-            depth = f.name.count(f.delimiter) if f.delimiter else 0
+            role = roles.get(f.id)
+            depth = 0 if role else (f.name.count(f.delimiter) if f.delimiter else 0)
             label = f.name.split(f.delimiter)[-1] if f.delimiter else f.name
-            items.append({"folder": f, "depth": depth, "label": label,
+            items.append({"folder": f, "depth": depth, "label": label, "role": role,
                           "count": counts.get(f.id, 0), "unseen": unseen.get(f.id, 0)})
         inbox_unseen = sum(i["unseen"] for i in items if i["folder"].special_use == "INBOX")
         has_current = bool(current_folder and current_folder.account_id == acc.id)
@@ -398,11 +412,27 @@ def _row_accounts(s: Session, ids: list[int]) -> dict[int, str]:
     return dict(rows)
 
 
+ROLE_LABELS = {"inbox": "Posteingang", "drafts": "Entwürfe", "sent": "Gesendet", "archive": "Archiv",
+               "junk": "Spam", "trash": "Papierkorb"}
+
+
 def _sidebar_extras(s: Session) -> dict:
     tag_counts = dict(s.execute(select(MessageTag.tag_id, func.count()).group_by(MessageTag.tag_id)).all())
-    return {"saved_searches": list(s.scalars(select(SavedSearch).order_by(SavedSearch.position,
+    return {"role_labels": ROLE_LABELS,
+            "saved_searches": list(s.scalars(select(SavedSearch).order_by(SavedSearch.position,
                                                                           SavedSearch.name))),
             "tag_list": [(t, tag_counts.get(t.id, 0)) for t in s.scalars(select(Tag).order_by(Tag.name))]}
+
+
+def _contacts_unseen(s: Session) -> int | None:
+    """Unread mail from contacts in the inboxes – None when the address book is empty."""
+    if s.scalar(select(ContactAddress.id).limit(1)) is None:
+        return None
+    return s.scalar(
+        select(func.count(Location.id)).join(Folder, Location.folder_id == Folder.id)
+        .join(Message, Message.id == Location.message_id)
+        .where(Folder.special_use == "INBOX", Location.removed_at.is_(None), ~Location.flags.contains("\\Seen"),
+               func.lower(Message.from_addr).in_(select(ContactAddress.address)))) or 0
 
 
 def _url(**params) -> str:
@@ -413,7 +443,8 @@ def _message_list(s: Session, view: str, folder: Folder | None, q: str, page: in
                   dialect: str = "postgresql", threads: bool = False, order: str = "relevance"):
     """Rows (message, location or None, number of messages in the conversation)."""
     loc_date = func.coalesce(Location.internaldate, Message.date)
-    with_loc = folder is not None or view == "inbox"
+    with_loc = folder is not None or view in ("inbox", "contacts")
+    from_contact = func.lower(Message.from_addr).in_(select(ContactAddress.address))
     if with_loc:
         stmt = (select(Message, Location)
                 .join(Location, Location.message_id == Message.id)
@@ -423,7 +454,15 @@ def _message_list(s: Session, view: str, folder: Folder | None, q: str, page: in
         else:
             stmt = stmt.join(Folder, Location.folder_id == Folder.id).where(
                 Folder.special_use == "INBOX", Folder.removed_at.is_(None))
+            if view == "contacts":   # mail from contacts in all inboxes
+                stmt = stmt.where(from_contact)
         sort = loc_date
+    elif view == "contacts_all":     # mail from contacts in every folder but junk and trash
+        stmt = select(Message).where(from_contact, exists(
+            select(Location.id).join(Folder, Location.folder_id == Folder.id)
+            .where(Location.message_id == Message.id, Location.removed_at.is_(None),
+                   func.coalesce(Folder.special_use, "").not_in(["\\Junk", "\\Trash"]))))
+        sort = Message.date
     elif view == "deleted":
         stmt = select(Message).where(Message.deleted_on_server_at.is_not(None))
         sort = Message.deleted_on_server_at
@@ -540,6 +579,8 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
                                     known_senders=simple and ui.simple_known_senders)
         ctx["risky_attachments"] = {a.get("name") for a in data.get("attachments") or [] if a.get("findings")}
     ctx["link_confirm"] = simple and ui.simple_link_confirm
+    from ..contacts import find_address
+    ctx["contact"] = find_address(s, msg.from_addr)
     headers = raw_headers(raw)
     by_name: dict[str, list[str]] = {}
     for name, value in headers:
@@ -651,7 +692,8 @@ def mail(
             title = f"{current_folder.account.name} · {current_folder.name}"
         else:
             title = {"inbox": "Alle Posteingänge", "deleted": "Auf Server gelöscht",
-                     "all": "Alle Nachrichten", "uploads": "Hochgeladen"}.get(view, view)
+                     "all": "Alle Nachrichten", "uploads": "Hochgeladen", "contacts": "Kontakte",
+                     "contacts_all": "Kontakte"}.get(view, view)
         base = {"view": None if current_folder else view, "folder": folder, "q": q,
                 "scope": "here" if scopable and not search_all else None,
                 "order": "date" if (hl_terms and order == "date") else None}
@@ -661,6 +703,7 @@ def mail(
             **_sidebar_extras(s),
             "list_tags": _tags_of(s, [m.id for m, _, _ in messages]),
             "palette": PALETTE,
+            "contact_addrs": contact_addresses(s),
             "acc_colors": (acc_colors := account_colors(s, config)),
             "row_acc": _row_accounts(s, [m.id for m, loc, _ in messages if loc is None]) if acc_colors else {},
             "any_writable": any(a.mode == "read_write" for a in config.accounts),
@@ -686,6 +729,7 @@ def mail(
             "deleted_count": s.scalar(select(func.count()).where(
                 Message.deleted_on_server_at.is_not(None))),
             "upload_count": s.scalar(select(func.count()).where(Message.source == "upload")),
+            "contacts_unseen": _contacts_unseen(s),
             "upload_enabled": config.upload.enabled,
             "upload_only": upload_only(config),
             "light": (ui.view == "simple" and ui.simple_traffic_light) or ui.light_in_expert,
@@ -1235,10 +1279,13 @@ async def create_special_folder(request: Request, account_id: str, payload: dict
 @app.get("/accounts/{account_id}/folders")
 def account_folders(request: Request, account_id: str):
     with _session(request) as s:
-        names = s.scalars(select(Folder.name).where(Folder.account_id == account_id,
-                                                    Folder.removed_at.is_(None),
-                                                    Folder.selectable.is_(True)).order_by(Folder.name))
-        return {"account": account_id, "folders": list(names),
+        folders = list(s.scalars(select(Folder).where(Folder.account_id == account_id,
+                                                      Folder.removed_at.is_(None))))
+        roles = folder_roles(s, account_id, folders, request.app.state.config.account(account_id))
+        folders = sorted((f for f in folders if f.selectable),
+                         key=lambda f: folder_sort_key(f, roles.get(f.id)))
+        return {"account": account_id, "folders": [f.name for f in folders],
+                "roles": {f.name: roles[f.id] for f in folders if f.id in roles},
                 "writable": request.app.state.actions.writable(account_id)}
 
 
@@ -1505,13 +1552,14 @@ def _backup_password_set(config: AppConfig) -> bool:
 
 
 # --------------------------------------------------------------- login routes
-from . import aboutweb, accountsweb, authweb, composeweb, setupweb  # noqa: E402  (need templates & helpers defined above)
+from . import aboutweb, accountsweb, authweb, composeweb, contactsweb, setupweb  # noqa: E402  (need templates & helpers defined above)
 
 app.include_router(setupweb.router)
 app.include_router(aboutweb.router)
 app.include_router(authweb.router)
 app.include_router(composeweb.router)
 app.include_router(accountsweb.router)
+app.include_router(contactsweb.router)
 # user name offered to password managers on the login page (the app itself has
 # no user names; matches the old HTTP Basic user so existing entries still fit)
 templates.env.globals["login_user"] = os.environ.get("MA_AUTH_USER") or "admin"

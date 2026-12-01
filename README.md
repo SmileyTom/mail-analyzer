@@ -52,6 +52,11 @@ client when you want it (tidy up, write, send), a careful observer when you don'
   `risk:high`.
 * **BIMI** – record lookup (selector aware), VMC presence and the DMARC
   prerequisites; the logo is not fetched.
+* **Address book with expected authentication** – add a sender from a message
+  and the app remembers how its mail is normally authenticated (DMARC, DKIM
+  signer). A later message that claims to be that contact but is not confirmed
+  any more turns red. Contacts come first when writing; vCard import/export; a
+  "Contacts" view shows only mail from your contacts.
 * **Compare** – select two messages and compare headers (only differences by
   default), header order, DKIM signatures, route and MIME structure side by side.
 * **Statistics** – a dashboard: traffic light per month, most common tricks,
@@ -323,7 +328,7 @@ Free text searches subject, sender, recipients and body. Filters:
 `from:` `to:` `subject:` `dkim:` `spf:` `dmarc:` `arc:` (pass, fail, none, softfail,
 temperror, permerror …), `d:<dkim domain>`, `has:attachment`, `is:deleted`,
 `is:upload`, `is:unread`, `is:flagged`, `risk:high|warn|ok` (`is:suspicious` =
-`risk:high`), `tag:<name>`, `account:<id>`, `after:YYYY-MM-DD`, `before:YYYY-MM-DD`. Prefix a
+`risk:high`), `tag:<name>`, `is:contact`, `contact:<name>`, `contact:mismatch`, `account:<id>`, `after:YYYY-MM-DD`, `before:YYYY-MM-DD`. Prefix a
 filter with `-` to negate it; quote values containing spaces.
 
 ## How deletions and moves are detected
