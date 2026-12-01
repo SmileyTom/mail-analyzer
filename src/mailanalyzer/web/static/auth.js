@@ -111,7 +111,7 @@
           credential: credentialJSON(cred), name: reg.querySelector(".passkey-name").value,
         });
         say(reg, T("Passkey hinzugefügt."));
-        window.location.href = "/settings/security?saved=1#passkeys";
+        window.location.href = reg.dataset.next || "/settings/security?saved=1#passkeys";
       } catch (e) {
         if (e.message === "reauth") return;
         say(reg, e.name === "NotAllowedError" ? T("Abgebrochen.") : T("Fehlgeschlagen") + ": " + e.message);

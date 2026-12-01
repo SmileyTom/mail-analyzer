@@ -162,3 +162,39 @@ def test_client_profile_flow_with_totp_and_backup(make_client):
     assert r.url.path == "/status"
     # re-running needs a fresh login like the settings; the session is fresh here
     assert "Willkommen" in c.post("/setup/restart", headers=origin(c)).text
+
+
+def test_protection_step_can_go_back_and_choose_passkey(make_client):
+    c = make_client()
+    post(c, step="welcome", language="de")
+    post(c, step="profile", profile="client")
+    r = post(c, step="protection", choice="2fa", password="ein-langes-passwort", password2="ein-langes-passwort")
+    assert "QR-Code" in r.text and "Anderen Schutz wählen" in r.text
+    r = post(c, step="protection", action="change")                  # back to the choice
+    assert "Passwort + Passkey" in r.text and "leer lassen = bisheriges Passwort" in r.text
+    from mailanalyzer.models import AuthCredential
+    with c.app.state.factory() as s:
+        assert not s.query(AuthCredential).filter_by(kind="totp").count()   # abandoned TOTP removed
+    r = post(c, step="protection", choice="passkey")                  # password kept
+    assert "passkey-register" in r.text and 'data-next="/setup?step=protection"' in r.text
+    # the passkey endpoints are unlocked for this session
+    assert c.post("/settings/security/passkey/options", headers=origin(c)).json()["challenge"]
+    r = post(c, step="protection", action="passkey_done")
+    assert "Noch kein Passkey eingerichtet" in r.text
+    r = post(c, step="protection", action="switch_totp")
+    assert "QR-Code" in r.text
+    # visited steps are links
+    assert '<a href="/setup?step=profile">' in r.text
+
+
+def test_admin_reset_clears_unfinished_totp(make_client):
+    from mailanalyzer import admin
+    from mailanalyzer.models import AuthCredential
+    c = make_client()
+    post(c, step="welcome", language="de")
+    post(c, step="profile", profile="client")
+    post(c, step="protection", choice="2fa", password="ein-langes-passwort", password2="ein-langes-passwort")
+    admin.cmd_reset(c.app.state.factory, disable=True, password=None)
+    with c.app.state.factory() as s:
+        assert not s.query(AuthCredential).filter_by(pending=True).count()
+    assert "Passwort + Passkey" in c.get("/setup?step=protection").text

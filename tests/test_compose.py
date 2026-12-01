@@ -37,12 +37,18 @@ def test_sending_only_for_supported_presets_and_read_write(monkeypatch):
                        mode="read_write", send={"enabled": True})
     assert ok.send.smtp.host == "smtp.web.de" and ok.send.smtp.security == "starttls"
     assert ok.identities[0].address == "me@web.de"
-    with pytest.raises(ValueError, match="WEB.DE and GMX"):
-        AccountConfig(id="i", preset="ionos", username="me@x.de", password_env="X", mode="read_write",
-                      send={"enabled": True})
-    exp = AccountConfig(id="i", preset="ionos", username="me@x.de", password_env="X", mode="read_write",
-                        send={"enabled": True, "experimental": True})
-    assert exp.send.smtp.port == 465
+    ionos = AccountConfig(id="i", preset="ionos", username="me@x.de", password_env="X", mode="read_write",
+                          send={"enabled": True})                  # every preset can send
+    assert ionos.send.smtp.port == 465 and ionos.send.save_sent
+    gmail = AccountConfig(id="m", preset="gmail", username="me@gmail.com", password_env="X", mode="read_write",
+                          send={"enabled": True})
+    assert not gmail.send.save_sent                                 # Gmail files sent mail itself
+    own = AccountConfig(id="o", host="imap.example.org", username="me@example.org", password_env="X",
+                        mode="read_write", send={"enabled": True, "smtp": {"host": "smtp.example.org"}})
+    assert own.can_send and own.send.smtp.port == 587
+    with pytest.raises(ValueError, match="send.smtp"):
+        AccountConfig(id="o", host="imap.example.org", username="me@example.org", password_env="X",
+                      mode="read_write", send={"enabled": True})
     with pytest.raises(ValueError, match="read_write"):
         AccountConfig(id="g", preset="gmx", username="me@gmx.de", password_env="X", send={"enabled": True})
     cfg = ComposeConfig()

@@ -244,3 +244,15 @@ def test_features_and_backup_in_settings(client):
     assert "error=" in str(r.url)
     client.post("/settings", headers=ORIGIN, data={"reset": "1"})
     assert not client.app.state.config.compose.enabled and not client.app.state.config.backup.enabled
+
+
+def test_own_server_can_send(client):
+    form = {"preset": "", "host": "imap.example.org", "port": "993", "tls": "implicit",
+            "username": "me@example.org", "password": "pw", "mode": "read_write", "enabled": "on",
+            "send": "on", "smtp_host": "smtp.example.org", "smtp_port": "465", "smtp_security": "tls"}
+    r = client.post("/settings/accounts/save", headers=ORIGIN, data=form)
+    assert r.status_code == 200
+    acc = client.app.state.config.account("me-example-org")
+    assert acc.can_send and acc.send.smtp.host == "smtp.example.org" and acc.send.smtp.security == "tls"
+    page = client.get("/settings/accounts/me-example-org").text
+    assert 'name="smtp_host" value="smtp.example.org"' in page and "Lesen und aufräumen" in page

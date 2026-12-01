@@ -31,7 +31,7 @@ PROVIDERS = [  # (preset, label, hint shown in the form)
     ("webde", "WEB.DE", "IMAP-Zugriff vorher im Webmail unter Einstellungen → POP3/IMAP Abruf erlauben."),
     ("", "Anderer Anbieter", "Server, Port und Verschlüsselung beim Anbieter nachsehen."),
 ]
-SEND_PRESETS = [k for k, v in SMTP_PRESETS.items() if v["supported"]]
+SEND_PRESETS = list(SMTP_PRESETS)
 
 
 def _webapp():
@@ -88,11 +88,16 @@ def form_to_data(form, existing: dict | None, account_id: str) -> dict:
     folders["exclude"] = _lines(str(form.get("exclude") or ""))
     data["folders"] = folders
     send = dict(data.get("send") or {})
-    send["enabled"] = form.get("send") == "on" and preset in SEND_PRESETS
+    send["enabled"] = form.get("send") == "on"
+    send.pop("experimental", None)
     if not send["enabled"]:
         send.pop("smtp", None)
+    elif not preset:   # own server: SMTP details from the form
+        send["smtp"] = {"host": str(form.get("smtp_host") or "").strip(),
+                        "port": int(form.get("smtp_port") or 587),
+                        "security": "tls" if form.get("smtp_security") == "tls" else "starttls"}
     elif (existing or {}).get("preset") != preset:
-        send.pop("smtp", None)
+        send.pop("smtp", None)   # comes from the new preset
     data["send"] = send
     address = data["username"] if "@" in data["username"] else None
     identities = list(data.get("identities") or [])

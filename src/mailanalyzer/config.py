@@ -42,15 +42,16 @@ PROVIDER_PRESETS: dict[str, dict] = {
 }
 
 
-# SMTP submission endpoints. "supported": tested with real mail – only these
-# presets may enable sending (others need send.experimental: true).
+# SMTP submission endpoints of the presets. Any other server works with
+# send.smtp (host/port/security). "saves_sent": the provider files mail sent
+# via SMTP in its Sent folder itself – the app then does not add a second copy.
 SMTP_PRESETS: dict[str, dict] = {
-    "webde": {"host": "smtp.web.de", "port": 587, "security": "starttls", "supported": True},
-    "gmx": {"host": "mail.gmx.net", "port": 587, "security": "starttls", "supported": True},
-    "mailcom": {"host": "smtp.mail.com", "port": 587, "security": "starttls", "supported": False},
-    "ionos": {"host": "smtp.ionos.de", "port": 465, "security": "tls", "supported": False},
-    "icloud": {"host": "smtp.mail.me.com", "port": 587, "security": "starttls", "supported": False},
-    "gmail": {"host": "smtp.gmail.com", "port": 465, "security": "tls", "supported": False},
+    "webde": {"host": "smtp.web.de", "port": 587, "security": "starttls"},
+    "gmx": {"host": "mail.gmx.net", "port": 587, "security": "starttls"},
+    "mailcom": {"host": "smtp.mail.com", "port": 587, "security": "starttls"},
+    "ionos": {"host": "smtp.ionos.de", "port": 465, "security": "tls"},
+    "icloud": {"host": "smtp.mail.me.com", "port": 587, "security": "starttls"},
+    "gmail": {"host": "smtp.gmail.com", "port": 465, "security": "tls", "saves_sent": True},
 }
 
 
@@ -85,7 +86,7 @@ class SendConfig(BaseModel):
     password_env: str | None = None         # default: the IMAP password
     password_file: str | None = None
     save_sent: bool = True                  # the app stores a copy in the Sent folder
-    experimental: bool = False              # allow presets/servers not tested yet
+    experimental: bool = False              # no longer needed (kept so old configs stay valid)
 
 
 class Identity(BaseModel):
@@ -174,11 +175,8 @@ class AccountConfig(BaseModel):
                     raise ValueError(f"account {self.id!r}: send.smtp (host/port) is required without a preset")
                 self.send.smtp = SmtpConfig(host=preset["host"], port=preset["port"],
                                             security=preset["security"])
-            supported = bool(preset and preset["supported"])
-            if not supported and not self.send.experimental:
-                raise ValueError(
-                    f"account {self.id!r}: sending is so far only supported for WEB.DE and GMX – "
-                    "set send.experimental: true to try another provider")
+            if preset and preset.get("saves_sent") and "save_sent" not in self.send.model_fields_set:
+                self.send.save_sent = False   # avoid a duplicate in "Sent"
             if self.mode != "read_write":
                 raise ValueError(f"account {self.id!r}: send.enabled needs mode: read_write "
                                  "(Sent folder copy, \\Answered flag)")

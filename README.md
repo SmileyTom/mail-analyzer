@@ -107,7 +107,8 @@ client when you want it (tidy up, write, send), a careful observer when you don'
   Pre-send warnings for look-alike recipient domains, a diverging Reply-To,
   originals that failed DMARC and forgotten attachments; configurable sending
   limits. A "test mail" button sends to yourself so you can check DKIM/SPF/DMARC
-  of your own outgoing mail. Sending is enabled for tested providers only so far.
+  of your own outgoing mail. Works with every provider – presets bring the SMTP
+  settings along, own servers need SMTP host and port.
 * **Login** – protection levels from "none" to password + one-time code (TOTP) +
   passkey (WebAuthn, Touch ID / Face ID / security keys) or passkey only, recovery
   codes, session list; configurable idle timeout and re-authentication before
@@ -244,9 +245,9 @@ accounts:
         name: "Max Mustermann"
 ```
 
-Sending is released only for presets that have been tested with real mail so
-far (see `SMTP_PRESETS` in `config.py`); other providers can be tried with
-`send.experimental: true` (and `send.smtp` for own servers). Messages are queued, sent by the worker after `compose.undo_seconds`
+Every preset can send; for other servers set `send.smtp` (host, port,
+`security: starttls|tls`). Providers that file sent mail themselves (Gmail) get
+no second copy from the app (`send.save_sent`). Messages are queued, sent by the worker after `compose.undo_seconds`
 (default 10), then appended to the Sent folder. Temporary SMTP errors are
 retried (`compose.retry`); if the connection breaks *during* the transfer the
 message is marked "unclear" and never resent automatically. All limits and

@@ -144,7 +144,7 @@
             {% if hl_terms and m.subject %}{{ m.subject|hl(hl_terms) }}{% else %}{{ m.subject or _("(kein Betreff)") }}{% endif %}
           </div>
           <div class="snippet">{% if hl_terms %}{{ m|excerpt(hl_terms) }}{% else %}{{ m.snippet or "" }}{% endif %}</div>
-          {% if list_tags.get(m.id) %}<div class="mini">{% for t in list_tags[m.id] %}<span class="tag small" data-tag-color="{{ t.color }}">{{ t.name }}</span>{% endfor %}</div>{% endif %}
+          {% if list_tags.get(m.id) %}<div class="mini tags">{% for t in list_tags[m.id] %}<span class="tag small" data-tag-color="{{ t.color }}">{{ t.name }}</span>{% endfor %}</div>{% endif %}
           {% if ui.list_badges and ui.view != "simple" and (m.auth_dkim or m.auth_spf or m.auth_dmarc) %}<div class="mini">{% for k, v in [("D", m.auth_dkim), ("S", m.auth_spf), ("M", m.auth_dmarc)] if v %}<span class="st s-{{ v }}" title="{{ {'D':'DKIM','S':'SPF','M':'DMARC'}[k] }} {{ v }}">{{ {'D':'DKIM','S':'SPF','M':'DMARC'}[k] }}</span>{% endfor %}</div>{% endif %}
         </a>
       </li>

@@ -167,7 +167,7 @@ def _require_open(request: Request) -> Response | None:
 
 # ------------------------------------------------------------------- routes
 @router.get("/setup", response_class=HTMLResponse)
-def setup_page(request: Request, step: str = "", error: str = ""):
+def setup_page(request: Request, step: str = "", error: str = "", choose: int = 0):
     gate = _require_open(request)
     if gate is not None:
         return gate
@@ -176,7 +176,7 @@ def setup_page(request: Request, step: str = "", error: str = ""):
         st = _state(s)
         steps = STEPS.get(st.get("profile") or "read")
         step = step if step in steps or step in STEP_LABELS else st.get("step") or "welcome"
-        extra: dict = {"error": error}
+        extra: dict = {"error": error, "choose": bool(choose)}
         if step == "protection":
             settings = auth.load_settings(s)
             extra["auth_level"] = settings.level if settings else None
@@ -190,6 +190,10 @@ def setup_page(request: Request, step: str = "", error: str = ""):
                     uri = auth.otpauth_uri(cred.data["secret"], "mail-analyzer")
                     extra["totp"] = {"id": cred.id, "qr": auth.qr_svg(uri), "secret": cred.data["secret"]}
             extra["password_min"] = auth.PASSWORD_MIN
+            extra["second"] = st.get("second") or ("totp" if extra.get("totp") else None)
+            extra["passkey_count"] = len(auth.passkeys(s))
+            if st.get("second") == "passkey":   # page reloads after registering: keep the unlock
+                authweb.grant_unlock(getattr(request.state, "auth_session", None))
         elif step == "accounts":
             from .accountsweb import list_accounts
             extra["account_rows"] = list_accounts(request)
@@ -272,48 +276,91 @@ async def setup_post(request: Request):
     return _go(nxt)
 
 
+def _drop_pending_totp(s) -> None:
+    from sqlalchemy import delete as _delete
+    from ..models import AuthCredential
+    s.execute(_delete(AuthCredential).where(AuthCredential.kind == "totp", AuthCredential.pending.is_(True)))
+
+
+def _finish_second_factor(request: Request, s, st: dict) -> Response:
+    """Second factor set up: level "password + passkey or one-time code", recovery codes."""
+    settings = auth.load_settings(s) or auth.AuthSettings(level="password")
+    settings.level = "password_passkey_or_totp"
+    auth.save_settings(s, settings)
+    codes = auth.new_recovery_codes(s)
+    _save(s, totp_pending=None, second=None)
+    ctx = _ctx(request, s, st, "protection", recovery_codes=codes, error="", local=is_local(request))
+    return _webapp().templates.TemplateResponse(request, "setup.html", ctx)
+
+
 def _protection(request: Request, s, st: dict, form) -> Response | None:
     choice = str(form.get("choice") or "")
     action = str(form.get("action") or "")
     ip, ua = _webapp().client_ip(request), request.headers.get("user-agent", "")
     if action == "keep":
         return None
+    if action == "change":   # back to the choice of protection (e.g. passkey instead of TOTP)
+        _drop_pending_totp(s)
+        _save(s, totp_pending=None, second=None)
+        return RedirectResponse("/setup?step=protection&choose=1", status_code=303)
+    if action == "switch_totp":
+        cred = auth.start_totp(s, "Authenticator")
+        _save(s, totp_pending=cred.id, second="totp")
+        return _go("protection")
+    if action == "switch_passkey":
+        _drop_pending_totp(s)
+        _save(s, totp_pending=None, second="passkey")
+        authweb.grant_unlock(getattr(request.state, "auth_session", None))
+        return _go("protection")
+    if action == "passkey_done":
+        if not auth.passkeys(s):
+            return _go("protection", "Noch kein Passkey eingerichtet.")
+        return _finish_second_factor(request, s, st)
     if action == "totp_confirm":
         cred_id = int(st.get("totp_pending") or 0)
         if not auth.confirm_totp(s, cred_id, str(form.get("code") or "")):
             return _go("protection", "Code ungültig – Uhrzeit des Handys prüfen und erneut versuchen.")
-        settings = auth.load_settings(s) or auth.AuthSettings(level="password")
-        settings.level = "password_passkey_or_totp"
-        auth.save_settings(s, settings)
-        codes = auth.new_recovery_codes(s)
-        _save(s, totp_pending=None)
-        ctx = _ctx(request, s, st, "protection", recovery_codes=codes, error="", local=is_local(request))
-        return _webapp().templates.TemplateResponse(request, "setup.html", ctx)
+        return _finish_second_factor(request, s, st)
     if choice == "none":
         if st.get("profile") != "upload" or not is_local(request):
             return _go("protection", "Ohne Schutz geht es nur bei „Nur analysieren“ und Aufruf über localhost.")
+        _drop_pending_totp(s)
         auth.save_settings(s, auth.AuthSettings(level="none"))
+        _save(s, totp_pending=None, second=None)
         return None
-    if choice not in ("password", "2fa"):
+    if choice not in ("password", "2fa", "passkey"):
         return _go("protection")
     pw, pw2 = str(form.get("password") or ""), str(form.get("password2") or "")
-    if pw != pw2:
-        return _go("protection", "Die Passwörter stimmen nicht überein.")
-    try:
-        auth.set_password(s, pw)
-    except ValueError as exc:
-        return _go("protection", str(exc))
+    keep_password = not pw and not pw2 and "password" in auth.configured_factors(s)
+    if not keep_password:
+        if pw != pw2:
+            return _go("protection", "Die Passwörter stimmen nicht überein.")
+        try:
+            auth.set_password(s, pw)
+        except ValueError as exc:
+            return _go("protection", str(exc))
     settings = auth.load_settings(s) or auth.AuthSettings(level="password")
     settings.level = "password"
     auth.save_settings(s, settings)
-    token = auth.login_directly(s, ip, ua)       # stay logged in
+    session_id = getattr(request.state, "auth_session", None)
+    token = None
+    if session_id is None:                       # not logged in yet: stay logged in
+        token = auth.login_directly(s, ip, ua)
+        session_id = auth._hash_token(token)
+    _drop_pending_totp(s)
     if choice == "2fa":
         cred = auth.start_totp(s, "Authenticator")
-        _save(s, totp_pending=cred.id)
+        _save(s, totp_pending=cred.id, second="totp")
         resp: Response = _go("protection")
+    elif choice == "passkey":
+        _save(s, totp_pending=None, second="passkey")
+        authweb.grant_unlock(session_id)          # the passkey is registered via the security endpoints
+        resp = _go("protection")
     else:
+        _save(s, totp_pending=None, second=None)
         resp = _go(_next(st, "protection"))
-    authweb.set_cookie(request, resp, token, settings)
+    if token:
+        authweb.set_cookie(request, resp, token, settings)
     return resp
 
 

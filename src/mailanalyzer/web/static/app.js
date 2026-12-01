@@ -156,6 +156,28 @@
     }
   }
 
+  // After a change in the pane (tags): bring list row and sidebar (tag counts)
+  // up to date without reloading the page or losing the selection.
+  async function refreshListAndSidebar(ids) {
+    let doc;
+    try {
+      const res = await fetch(window.location.href, { credentials: "same-origin" });
+      if (!res.ok) return;
+      doc = new DOMParser().parseFromString(await res.text(), "text/html");
+    } catch (e) { return; }
+    const side = $(".sidebar"), fresh = doc.querySelector(".sidebar");
+    if (side && fresh) { const top = side.scrollTop; side.innerHTML = fresh.innerHTML; side.scrollTop = top; }
+    ids.forEach(function (id) {
+      const row = document.querySelector('.messages li.msg[data-id="' + id + '"]');
+      if (!row) return;
+      row.querySelectorAll(".mini.tags").forEach(function (el) { el.remove(); });
+      const newRow = doc.querySelector('.messages li.msg[data-id="' + id + '"]');
+      const tags = newRow && newRow.querySelector(".mini.tags");
+      const snippet = row.querySelector(".snippet");
+      if (tags && snippet) snippet.after(document.importNode(tags, true));
+    });
+  }
+
   function reloadPane() {
     const inner = $(".pane-inner");
     if (!inner) return;
@@ -505,6 +527,7 @@
       const inner = $(".pane-inner");
       await postJSON("/messages/" + inner.dataset.message + "/tags/" + tagRemove.dataset.tagId + "/remove", {});
       reloadPane();
+      refreshListAndSidebar([inner.dataset.message]);
       return;
     }
     const save = t.closest(".save-search");
@@ -574,6 +597,7 @@
         try { await postJSON("/messages/" + inner.dataset.message + "/tags", { name: name }); }
         catch (e) { toast("Tag: " + e.message, { error: true }); return; }
         reloadPane();
+        refreshListAndSidebar([inner.dataset.message]);
       }
       return;
     }
@@ -874,8 +898,8 @@
       if (hint) hint.textContent = sel ? sel.dataset.hint || "" : T("Gib unten die E-Mail-Adresse ein – der Anbieter wird meist automatisch erkannt.");
       const server = $(".server-fields");
       if (server) server.hidden = !sel || key !== "";
-      const send = $(".send-fields");
-      if (send) send.hidden = !(key === "gmx" || key === "webde");
+      const smtp = $(".smtp-fields");   // own server: SMTP details needed, presets bring them along
+      if (smtp) smtp.hidden = !sel || key !== "";
     };
     form.addEventListener("change", sync);
     sync();

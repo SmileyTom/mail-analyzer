@@ -57,6 +57,13 @@ def cmd_reset(factory, disable: bool, password: str | None) -> int:
             settings.level = "password"
         auth.save_settings(s, settings)
         n = auth.revoke_all(s)
+        # unfinished one-time code setups (e.g. abandoned in the setup wizard)
+        from sqlalchemy import delete
+        from .models import AuthCredential, Setting
+        s.execute(delete(AuthCredential).where(AuthCredential.pending.is_(True)))
+        row = s.get(Setting, "setup")
+        if row is not None and isinstance(row.value, dict):
+            row.value = {**row.value, "totp_pending": None, "second": None}
     print(f"Schutzstufe jetzt: {auth.LEVEL_LABELS[settings.level]} – {n} Sitzung(en) abgemeldet.")
     if not disable:
         print("Nach der Anmeldung unter Einstellungen → Sicherheit wieder Einmalcode/Passkey aktivieren.")

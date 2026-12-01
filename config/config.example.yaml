@@ -78,9 +78,9 @@ accounts:
     # add forwarders you trust, e.g. "*.forwarder.example", so SPF is checked at the right hop
     # trust_boundary: ["*.mx.example.net"]
     include_in_backup: true
-    # Sending (needs compose.enabled above and mode: read_write). Only presets
-    # tested with real mail can send so far; SMTP host/port come from the
-    # preset, the IMAP password is used unless send.password_env is set.
+    # Sending (needs compose.enabled above and mode: read_write). SMTP host/port
+    # come from the preset (own servers: send.smtp: {host, port, security});
+    # the IMAP password is used unless send.password_env is set.
     # mode: read_write
     # send:
     #   enabled: true

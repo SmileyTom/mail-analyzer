@@ -88,7 +88,7 @@ def check_session(request: Request) -> Response | None:
             auth.touch(row)
             request.state.auth_session = row.id
             request.state.auth_at = row.auth_at
-            if is_navigation(request) and not request.url.path.startswith("/settings/security"):
+            if is_navigation(request) and not request.url.path.startswith(("/settings/security", "/setup")):
                 drop_unlock(row.id)
             return None
     target = request.url.path + (("?" + request.url.query) if request.url.query else "")
@@ -370,6 +370,14 @@ def _grant(request: Request) -> None:
     if sid:
         with _sec_lock:
             _sec_grants[sid] = time.monotonic() + SEC_GRANT_SECONDS
+
+
+def grant_unlock(session_id: str | None) -> None:
+    """Unlock the security area for a session (used right after the user set
+    up protection themself, e.g. in the setup wizard)."""
+    if session_id:
+        with _sec_lock:
+            _sec_grants[session_id] = time.monotonic() + SEC_GRANT_SECONDS
 
 
 def drop_unlock(session_id: str | None) -> None:

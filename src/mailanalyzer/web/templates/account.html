@@ -36,20 +36,36 @@
       <p class="muted">{{ _("Das Passwort wird verschlüsselt in der Datenbank gespeichert.") }}</p>
     </fieldset>
 
-    <fieldset>
+    <fieldset class="access">
       <legend>{{ _("Zugriff") }}</legend>
-      <label class="check"><input type="radio" name="mode" value="read_only" {% if (data.mode or 'read_only') == 'read_only' %}checked{% endif %}> {{ _("Nur lesen – die App verändert nichts im Postfach") }}</label>
-      <label class="check"><input type="radio" name="mode" value="read_write" {% if data.mode == 'read_write' %}checked{% endif %}> {{ _("Lesen und aufräumen – Archivieren, Spam, Papierkorb, Verschieben, Markieren") }}</label>
-      <label class="check"><input type="checkbox" name="mark_read_on_open" {% if data.mark_read_on_open %}checked{% endif %}> {{ _("Beim Öffnen als gelesen markieren") }}</label>
-      <label class="check"><input type="checkbox" name="enabled" {% if data.get('enabled', True) %}checked{% endif %}> {{ _("Aktiv (synchronisieren)") }}</label>
-      <label class="check"><input type="checkbox" name="include_in_backup" {% if data.get('include_in_backup', True) %}checked{% endif %}> {{ _("Im Backup sichern") }}</label>
+      <p class="muted">{{ _("Legt fest, was die App in diesem Postfach darf. Gelesen und analysiert wird immer – die Frage ist, ob die App dort auch etwas verändern darf.") }}</p>
+      <label class="check opt"><input type="radio" name="mode" value="read_only" {% if (data.mode or 'read_only') == 'read_only' %}checked{% endif %}>
+        <span><strong>{{ _("Nur lesen") }}</strong><br><span class="muted">{{ _("Die App holt sich eine Kopie jeder Mail und prüft sie, verändert im Postfach aber nichts – nicht einmal „gelesen“. Mail-Programm und Handy sehen alles wie vorher. Gut zum Ausprobieren und für reine Analyse.") }}</span></span></label>
+      <label class="check opt"><input type="radio" name="mode" value="read_write" {% if data.mode == 'read_write' %}checked{% endif %}>
+        <span><strong>{{ _("Lesen und aufräumen") }}</strong><br><span class="muted">{{ _("Zusätzlich kannst du in der App Mails archivieren, als Spam markieren, in den Papierkorb legen, verschieben und markieren. Diese Änderungen landen im Postfach und erscheinen auch in anderen Mail-Programmen. Nötig, um aus diesem Postfach zu senden. Endgültig gelöscht wird nie etwas.") }}</span></span></label>
+      <label class="check opt"><input type="checkbox" name="mark_read_on_open" {% if data.mark_read_on_open %}checked{% endif %}>
+        <span><strong>{{ _("Beim Öffnen als gelesen markieren") }}</strong><br><span class="muted">{{ _("Wer eine Mail in der App öffnet, markiert sie auch im Postfach als gelesen – wie in einem normalen Mail-Programm. Nur mit „Lesen und aufräumen“.") }}</span></span></label>
+      <label class="check opt"><input type="checkbox" name="enabled" {% if data.get('enabled', True) %}checked{% endif %}>
+        <span><strong>{{ _("Aktiv (synchronisieren)") }}</strong><br><span class="muted">{{ _("Holt neue Mails laufend ab. Ausgeschaltet bleibt das Postfach eingerichtet und die bisherigen Mails bleiben sichtbar, es kommen aber keine neuen dazu.") }}</span></span></label>
+      <label class="check opt"><input type="checkbox" name="include_in_backup" {% if data.get('include_in_backup', True) %}checked{% endif %}>
+        <span><strong>{{ _("Im Backup sichern") }}</strong><br><span class="muted">{{ _("Nimmt die Mails dieses Postfachs ins verschlüsselte Backup auf (wenn das Backup eingeschaltet ist).") }}</span></span></label>
       <label>{{ _("Ordner auslassen (einer pro Zeile, * als Platzhalter)") }} <textarea name="exclude" rows="2" placeholder="Trash&#10;Spam*">{{ exclude }}</textarea></label>
     </fieldset>
 
     <fieldset class="send-fields">
       <legend>{{ _("Senden") }}</legend>
       <label class="check"><input type="checkbox" name="send" {% if data.send and data.send.enabled %}checked{% endif %}> {{ _("Mails aus diesem Postfach senden") }}</label>
-      <p class="muted">{{ _("Bisher nur für bereits getestete Anbieter möglich. Braucht „Lesen und aufräumen“, weil die App die gesendete Mail in „Gesendet“ ablegt.") }}{% if not compose_enabled %} {{ _("Senden ist in den Einstellungen unter „Funktionen“ noch ausgeschaltet.") }}{% endif %}</p>
+      <p class="muted">{{ _("Braucht „Lesen und aufräumen“, weil die App die gesendete Mail in „Gesendet“ ablegt und Antworten markiert. Mit „Testmail“ in den Einstellungen prüfst du danach, ob alles klappt.") }}{% if not compose_enabled %} {{ _("Senden ist in den Einstellungen unter „Funktionen“ noch ausgeschaltet.") }}{% endif %}</p>
+      {% set smtp = (data.send or {}).get("smtp") or {} %}
+      <div class="smtp-fields">
+        <label>{{ _("SMTP-Server") }} <input name="smtp_host" value="{{ smtp.host or '' }}" placeholder="smtp.example.org"></label>
+        <label>{{ _("Port") }} <input type="number" name="smtp_port" min="1" max="65535" value="{{ smtp.port or 587 }}"></label>
+        <label>{{ _("Verschlüsselung") }} <select name="smtp_security">
+          <option value="starttls" {% if (smtp.security or 'starttls') == 'starttls' %}selected{% endif %}>{{ _("STARTTLS (Port 587)") }}</option>
+          <option value="tls" {% if smtp.security == 'tls' %}selected{% endif %}>{{ _("TLS (Port 465)") }}</option>
+        </select></label>
+      </div>
+      <label>{{ _("SMTP-Passwort, falls abweichend") }} <input type="password" name="smtp_password" autocomplete="new-password" placeholder="{{ _("leer = Passwort von oben") }}"></label>
       <label>{{ _("Absendername") }} <input name="sender_name" value="{{ ident.name or '' }}"></label>
       <label>{{ _("Signatur") }} <textarea name="signature" rows="3">{{ ident.signature or '' }}</textarea></label>
     </fieldset>

@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Einrichtung") }} {{ _("– mail-analyzer") }}{% endblock %}
 {% block nav %}{% endblock %}
+{% block scripts %}<script src="/static/auth.js" defer></script>{% endblock %}
 {% block content %}
 <main class="page setup">
   <ol class="setup-steps" aria-label="{{ _("Schritte") }}">
     {% set cur = steps.index(step) if step in steps else -1 %}
-    {% for s in steps %}<li class="{% if s == step %}current{% elif loop.index0 < cur %}done{% endif %}">{{ _(step_labels[s]) }}</li>{% endfor %}
+    {% for s in steps %}<li class="{% if s == step %}current{% elif loop.index0 < cur %}done{% endif %}">{% if loop.index0 < cur %}<a href="/setup?step={{ s }}">{{ _(step_labels[s]) }}</a>{% else %}{{ _(step_labels[s]) }}{% endif %}</li>{% endfor %}
   </ol>
   {% if error %}<div class="warn" role="alert">{{ _(error) }}</div>{% endif %}
 
@@ -50,7 +51,17 @@
 
   {% elif step == "protection" %}
   <h1>{{ _("Schutz der App") }}</h1>
-  {% if totp %}
+  {% if recovery_codes %}
+  <div class="notice ok">{{ _("Zweiter Faktor eingerichtet.") }}</div>
+  <p>{{ _("Diese Wiederherstellungscodes helfen, falls das Handy verloren geht. Jeder funktioniert einmal. Jetzt in den Passwortmanager kopieren oder ausdrucken – sie werden nicht wieder angezeigt.") }}</p>
+  <ul class="codes">{% for c in recovery_codes %}<li><code>{{ c }}</code></li>{% endfor %}</ul>
+  <form method="post" action="/setup" class="setup-form">
+    <input type="hidden" name="step" value="protection"><input type="hidden" name="action" value="keep">
+    <label class="check"><input type="checkbox" required> {{ _("Ich habe die Codes gespeichert") }}</label>
+    <div class="form-actions"><button type="submit" class="primary">{{ _("Weiter") }}</button></div>
+  </form>
+
+  {% elif second == "totp" and totp %}
   <p>{{ _("Scanne den QR-Code mit einer Authenticator-App (z. B. im Passwortmanager, Google Authenticator, Microsoft Authenticator) und gib den angezeigten Code ein.") }}</p>
   <div class="totp-qr">{{ totp.qr|safe }}</div>
   <p class="muted">{{ _("Code zum Abtippen:") }} <code>{{ totp.secret }}</code></p>
@@ -59,30 +70,54 @@
     <label>{{ _("Code aus der App") }} <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required autofocus></label>
     <div class="form-actions"><button type="submit" class="primary">{{ _("Bestätigen") }}</button></div>
   </form>
-  {% elif recovery_codes %}
-  <div class="notice ok">{{ _("Einmalcode eingerichtet.") }}</div>
-  <p>{{ _("Diese Wiederherstellungscodes helfen, falls das Handy verloren geht. Jeder funktioniert einmal. Jetzt in den Passwortmanager kopieren oder ausdrucken – sie werden nicht wieder angezeigt.") }}</p>
-  <ul class="codes">{% for c in recovery_codes %}<li><code>{{ c }}</code></li>{% endfor %}</ul>
-  <p class="muted">{{ _("Einen Passkey (Touch ID, Face ID, Windows Hello) kannst du später unter Einstellungen → Sicherheit hinzufügen.") }}</p>
+  <form method="post" action="/setup" class="setup-form alt-actions">
+    <input type="hidden" name="step" value="protection">
+    <button type="submit" name="action" value="switch_passkey" class="link">{{ _("Stattdessen einen Passkey verwenden") }}</button>
+    <button type="submit" name="action" value="change" class="link">‹ {{ _("Anderen Schutz wählen") }}</button>
+  </form>
+
+  {% elif second == "passkey" %}
+  {% if passkey_count %}
+  <div class="notice ok">{{ _("Passkey eingerichtet.") }} ✓</div>
   <form method="post" action="/setup" class="setup-form">
-    <input type="hidden" name="step" value="protection"><input type="hidden" name="action" value="keep">
-    <label class="check"><input type="checkbox" required> {{ _("Ich habe die Codes gespeichert") }}</label>
+    <input type="hidden" name="step" value="protection"><input type="hidden" name="action" value="passkey_done">
     <div class="form-actions"><button type="submit" class="primary">{{ _("Weiter") }}</button></div>
   </form>
+  <p class="muted">{{ _("Weitere Geräte (z. B. das Handy) kannst du jetzt oder später unter Einstellungen → Sicherheit hinzufügen.") }}</p>
   {% else %}
-  {% if auth_level and auth_level != "none" %}
+  <p>{{ _("Ein Passkey meldet dich mit Touch ID, Face ID, Windows Hello oder einem Sicherheitsschlüssel an – ohne Code abzutippen.") }}</p>
+  {% endif %}
+  <div class="passkey-register inline-form" data-next="/setup?step=protection">
+    <label>{{ _("Name") }} <input class="passkey-name" maxlength="64" placeholder="{{ _("z. B. MacBook Touch ID") }}"></label>
+    <button type="button" class="passkey-add primary">{{ _("Passkey hinzufügen") if not passkey_count else _("Weiteren Passkey hinzufügen") }}</button>
+    <span class="muted passkey-msg" hidden></span>
+  </div>
+  <p class="muted small">{{ _("Passkeys gelten nur für die Adresse, unter der die App gerade geöffnet ist, und brauchen HTTPS oder localhost.") }}</p>
+  <form method="post" action="/setup" class="setup-form alt-actions">
+    <input type="hidden" name="step" value="protection">
+    <button type="submit" name="action" value="switch_totp" class="link">{{ _("Stattdessen Einmalcode aus einer App") }}</button>
+    <button type="submit" name="action" value="change" class="link">‹ {{ _("Anderen Schutz wählen") }}</button>
+  </form>
+
+  {% elif auth_level and auth_level != "none" and not choose %}
   <div class="notice ok">{{ _("Die Anmeldung ist bereits eingerichtet.") }} <a href="/settings/security">{{ _("Sicherheit ansehen") }}</a></div>
   <form method="post" action="/setup" class="setup-form">
     <input type="hidden" name="step" value="protection"><input type="hidden" name="action" value="keep">
-    <div class="form-actions"><a href="/setup?step={{ prev }}">‹ {{ _("Zurück") }}</a><button type="submit" class="primary">{{ _("So lassen und weiter") }}</button></div>
+    <div class="form-actions"><a href="/setup?step={{ prev }}">‹ {{ _("Zurück") }}</a>
+      <a href="/setup?step=protection&amp;choose=1">{{ _("Anders einrichten") }}</a>
+      <button type="submit" class="primary">{{ _("So lassen und weiter") }}</button></div>
   </form>
+
   {% else %}
   <p>{{ _("Die App verarbeitet fremde, womöglich bösartige Mails und – je nach Nutzung – deine Postfächer. Ein Passwort verhindert, dass andere sie benutzen.") }}</p>
   <form method="post" action="/setup" class="setup-form">
     <input type="hidden" name="step" value="protection">
     <div class="choice-cards">
-      <label class="card"><input type="radio" name="choice" value="2fa" {% if st.profile != "upload" %}checked{% endif %}>
-        <strong>{{ _("Passwort + Einmalcode") }} {% if st.profile != "upload" %}<span class="badge-rec">{{ _("empfohlen") }}</span>{% endif %}</strong>
+      <label class="card"><input type="radio" name="choice" value="passkey" {% if st.profile != "upload" %}checked{% endif %}>
+        <strong>{{ _("Passwort + Passkey") }} {% if st.profile != "upload" %}<span class="badge-rec">{{ _("empfohlen") }}</span>{% endif %}</strong>
+        <span class="muted">{{ _("Zusätzlich Touch ID, Face ID oder Windows Hello – sicher und bequem.") }}</span></label>
+      <label class="card"><input type="radio" name="choice" value="2fa">
+        <strong>{{ _("Passwort + Einmalcode") }}</strong>
         <span class="muted">{{ _("Zusätzlich ein Code aus einer Authenticator-App. Passkeys lassen sich später ergänzen.") }}</span></label>
       <label class="card"><input type="radio" name="choice" value="password" {% if st.profile == "upload" %}checked{% endif %}>
         <strong>{{ _("Nur Passwort") }}</strong><span class="muted">{{ _("Einfach, aber nur so gut wie das Passwort.") }}</span></label>
@@ -93,13 +128,12 @@
     </div>
     <div class="pw-fields">
       <input class="autofill-user" type="text" name="username" autocomplete="username" value="{{ login_user }}" tabindex="-1" aria-hidden="true">
-      <label>{{ _("Passwort") }} <input type="password" name="password" minlength="{{ password_min }}" autocomplete="new-password"></label>
+      <label>{{ _("Passwort") }} <input type="password" name="password" minlength="{{ password_min }}" autocomplete="new-password" {% if has_password %}placeholder="{{ _("leer lassen = bisheriges Passwort") }}"{% endif %}></label>
       <label>{{ _("Wiederholen") }} <input type="password" name="password2" minlength="{{ password_min }}" autocomplete="new-password"></label>
       <p class="muted">{{ _("Mindestens {n} Zeichen. Am besten aus dem Passwortmanager erzeugen.", n=password_min) }}</p>
     </div>
     <div class="form-actions"><a href="/setup?step={{ prev }}">‹ {{ _("Zurück") }}</a><button type="submit" class="primary">{{ _("Weiter") }}</button></div>
   </form>
-  {% endif %}
   {% endif %}
 
   {% elif step == "accounts" %}

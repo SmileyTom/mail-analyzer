@@ -3,6 +3,16 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
+## Unreleased
+
+- Sending works with every provider; own servers get SMTP host, port and encryption in the
+  mailbox form. Gmail keeps its own copy in "Sent", the app adds none.
+- Setup wizard: password + passkey as protection, and a way back from the one-time code or
+  passkey step; finished steps are links. `mail-analyzer-admin auth-reset` also removes
+  unfinished one-time code setups.
+- Mailbox form explains the access options.
+- Tags update the message list and the sidebar right away.
+
 ## 1.0.0 – 2026-11-30
 
 First public release.
