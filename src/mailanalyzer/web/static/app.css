@@ -249,6 +249,15 @@ button.link { background: none; border: none; color: var(--accent); cursor: poin
 .messages li .sel { position: absolute; left: 3px; top: 30px; margin: 0; opacity: 0; z-index: 2; cursor: pointer; }
 .messages li:hover .sel, .messages li .sel:checked { opacity: 1; }
 .badge.flag { color: #ff9500; font-size: 12px; }
+/* star left of the date: filled when flagged, faint outline on hover (always faint on touch) */
+.messages .when { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.messages .star { font-size: 13px; line-height: 1; color: transparent; -webkit-text-stroke: 1px var(--muted);
+  opacity: 0; cursor: pointer; padding: 0 2px; transition: opacity .12s; }
+.messages li:hover .star, .messages .star:focus-visible { opacity: .6; }
+.messages .star.on { color: #ff9500; -webkit-text-stroke: 0; opacity: 1; }
+.messages .star.static { cursor: default; }
+.messages .star[role=button]:hover { opacity: 1; }
+@media (hover: none) { .messages .star { opacity: .35; } .messages .star.on { opacity: 1; } }
 .ro { font-size: 10px; }
 
 .selbar { position: sticky; top: 34px; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
@@ -661,3 +670,38 @@ button.danger { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1p
 .account-form .access label.opt { align-items: flex-start; margin: 10px 0; }
 .account-form .access label.opt input { margin-top: 3px; }
 .account-form .access label.opt .muted { font-size: 13px; }
+
+/* ------------------------------------------------------ mailbox colours */
+.messages li.colored a { box-shadow: inset 3px 0 0 var(--acc, transparent); }
+.acc-dot { --acc: transparent; background: var(--acc); margin: 0 6px 0 0; flex-shrink: 0; }
+.acc-colors { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 8px 0 2px; }
+.acc-colors .muted { margin-right: 4px; }
+.swatch { position: relative; display: inline-flex; cursor: pointer; }
+.swatch input[type=radio] { position: absolute; opacity: 0; width: 0; height: 0; }
+.swatch span { --acc: transparent; width: 16px; height: 16px; border-radius: 50%; background: var(--acc);
+  border: 1px solid var(--line); box-sizing: border-box; }
+.swatch.none span { background: linear-gradient(135deg, transparent 45%, var(--muted) 45%, var(--muted) 55%, transparent 55%); }
+.swatch input[type=radio]:checked + span, .swatch.custom input[type=radio]:checked ~ input[type=color] {
+  outline: 2px solid var(--fg); outline-offset: 1px; }
+.swatch input[type=radio]:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+.swatch.custom input[type=color] { width: 20px; height: 18px; padding: 0; border: 1px solid var(--line); border-radius: 4px;
+  background: none; cursor: pointer; }
+
+/* ------------------------------------------------------------ tag colours */
+.tag-row .tag-color { background: none; border: none; padding: 0 0 0 10px; margin: 0; cursor: pointer; display: inline-flex; align-items: center; }
+.tag-row .tag-color .dot { margin-right: 0; }
+.tag-row .tag-color:hover .dot, .tag-row .tag-color:focus-visible .dot { outline: 2px solid var(--muted); outline-offset: 1px; }
+.tag-row .nav { padding-left: 6px; }
+.color-pop { position: fixed; z-index: 50; background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.18); padding: 10px; width: 176px; }
+.cp-swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.cp-swatch { --acc: transparent; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line);
+  background: var(--acc); cursor: pointer; padding: 0; }
+.cp-swatch.on, .cp-swatch:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+.cp-row { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 12px; }
+.cp-own { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+.cp-own input { width: 22px; height: 20px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; }
+.tag-manage { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding: 6px 0; }
+.tag-manage .acc-colors { margin: 0; }
+.tag-manage input[type=text] { width: 140px; }
+button.link.danger { color: var(--err); border: none; padding: 0 4px; }

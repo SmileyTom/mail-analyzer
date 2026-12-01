@@ -46,7 +46,7 @@
     <div class="group">
       <div class="account">{{ _("Tags") }}</div>
       {% for t, n in tag_list %}
-      <a class="nav" href="/mail?view=all&q={{ ('tag:"' ~ t.name ~ '"')|urlencode }}"><span><span class="dot" data-tag-color="{{ t.color }}"></span>{{ t.name }}</span><span class="count">{{ n }}</span></a>
+      <span class="nav-row tag-row"><button type="button" class="tag-color" data-tag-id="{{ t.id }}" data-color="{{ t.color }}" title="{{ _("Farbe ändern") }}" aria-label="{{ _("Farbe ändern") }} – {{ t.name }}"><span class="dot" data-tag-color="{{ t.color }}"></span></button><a class="nav" href="/mail?view=all&q={{ ('tag:"' ~ t.name ~ '"')|urlencode }}"><span>{{ t.name }}</span><span class="count">{{ n }}</span></a></span>
       {% endfor %}
     </div>
     {% endif %}
@@ -55,7 +55,7 @@
       <button type="button" class="account fold" aria-expanded="{{ 'false' if entry.folded else 'true' }}"
               title="{{ entry.account.username }} @ {{ entry.account.host }} – klicken zum Auf-/Zuklappen">
         <span class="chev" aria-hidden="true">▾</span>
-        <span class="acc-name">{{ entry.account.name }}</span>{% if not entry.writable %} <span class="ro" title="{{ _("nur lesend") }}">🔒</span>{% endif %}{% if entry.account.last_error %} <span class="err" title="{{ entry.account.last_error }}">!</span>{% endif %}
+        {% if entry.color %}<span class="dot acc-dot" data-acc-color="{{ entry.color }}"></span>{% endif %}<span class="acc-name">{{ entry.account.name }}</span>{% if not entry.writable %} <span class="ro" title="{{ _("nur lesend") }}">🔒</span>{% endif %}{% if entry.account.last_error %} <span class="err" title="{{ entry.account.last_error }}">!</span>{% endif %}
         {% if entry.inbox_unseen %}<span class="count unseen fold-count">{{ entry.inbox_unseen }}</span>{% endif %}
       </button>
       <div class="folders">
@@ -128,17 +128,18 @@
     <ul class="messages">
       {% for m, loc, n in messages %}
       {% set lq = ("?loc=" ~ loc.id) if loc else "" %}
-      <li class="msg {% if loc and not loc.is_seen %}unread{% endif %} {% if m.id == selected_id %}selected{% endif %}"
-          data-id="{{ m.id }}" data-loc="{{ loc.id if loc else '' }}" data-account="{{ loc.folder.account_id if loc else '' }}">
+      {% set acolor = acc_colors.get(loc.folder.account_id if loc else row_acc.get(m.id)) %}
+      <li class="msg {% if loc and not loc.is_seen %}unread{% endif %} {% if m.id == selected_id %}selected{% endif %}{% if acolor %} colored{% endif %}"
+          data-id="{{ m.id }}" data-loc="{{ loc.id if loc else '' }}" data-account="{{ loc.folder.account_id if loc else '' }}"{% if acolor %} data-acc-color="{{ acolor }}"{% endif %}>
         <input type="checkbox" class="sel" aria-label="{{ _("auswählen") }}">
         <a href="{{ url(msg=m.id, page=page, loc=loc.id if loc else None, **base) }}" data-pane="/messages/{{ m.id }}/pane{{ lq }}" data-id="{{ m.id }}">
           <div class="row1">
             <span class="from">{% if light %}<span class="light l-{{ m|light(ui.simple_strict) }}" title="{{ _({"red": "Wahrscheinlich Betrug", "yellow": "Vorsicht", "green": "Unauffällig", "grey": "Wird noch geprüft"}[m|light(ui.simple_strict)]) }}"></span>{% endif %}{% if hl_terms and (m.from_name or m.from_addr) %}{{ (m.from_name or m.from_addr)|hl(hl_terms) }}{% else %}{{ m.from_name or m.from_addr or _("(kein Absender)") }}{% endif %}{% if n > 1 %} <span class="thread-count" title="{{ _("Mails in dieser Unterhaltung") }}">{{ n }}</span>{% endif %}</span>
-            <span class="date">{{ (loc.internaldate if loc and loc.internaldate else m.date)|dt(true) }}</span>
+            {% set flagged = loc and "\\Flagged" in loc.flags %}
+            <span class="when">{% if loc and loc.folder.account_id in writable_ids %}<span class="star{% if flagged %} on{% endif %}" role="button" tabindex="-1" aria-pressed="{{ 'true' if flagged else 'false' }}" title="{{ _("Markierung entfernen") if flagged else _("Markieren") }}">★</span>{% elif flagged %}<span class="star on static" title="{{ _("markiert") }}">★</span>{% endif %}<span class="date">{{ (loc.internaldate if loc and loc.internaldate else m.date)|dt(true) }}</span></span>
           </div>
           <div class="subject">
             {% if m.deleted_on_server_at %}<span class="badge del">{{ _("gelöscht") }}</span>{% endif %}
-            {% if loc and "\\Flagged" in loc.flags %}<span class="badge flag" title="{{ _("markiert") }}">★</span>{% endif %}
             {% if m.has_attachments %}<span class="badge att" title="{{ _("Anhang") }}">📎</span>{% endif %}
             {% if m.content_risk == "high" and not light %}<span class="badge risk" title="{{ _("Auffälligkeiten: kritisch (Links/Anhänge/Absender)") }}">⚠</span>{% endif %}
             {% if hl_terms and m.subject %}{{ m.subject|hl(hl_terms) }}{% else %}{{ m.subject or _("(kein Betreff)") }}{% endif %}
@@ -167,6 +168,13 @@
   </section>
 </main>
 <div class="toast" hidden></div>
+<div class="color-pop" hidden role="dialog" aria-label="{{ _("Tag-Farbe") }}" data-palette="{{ palette|join(',') }}">
+  <div class="cp-swatches"></div>
+  <div class="cp-row">
+    <label class="cp-own">{{ _("eigene Farbe") }} <input type="color" class="cp-custom"></label>
+    <button type="button" class="link cp-auto">{{ _("Automatisch") }}</button>
+  </div>
+</div>
 <dialog class="move-dialog">
   <form method="dialog">
     <h3>{{ _("Verschieben nach …") }}</h3>

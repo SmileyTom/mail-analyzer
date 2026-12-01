@@ -69,6 +69,7 @@ accounts:
     #   trash: "Papierkorb"
     #   sent: "Gesendet"      # where sent mail is stored (sending only)
     mark_read_on_open: false  # true: opening a mail in the app marks it read on the server
+    # color: "0a84ff"         # stripe in the message list (hex, quoted or without "#"); also settable in the app
     folders:
       include: ["*"]
       exclude: []

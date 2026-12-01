@@ -134,3 +134,54 @@ def test_create_missing_folder_via_api(web):
     assert r["done"] == [1] and r["target"] == "Archiv neu"
     bad = web.post("/accounts/other/special-folders", headers=ORIGIN, json={"purpose": "archive", "name": "X"})
     assert bad.status_code == 400
+
+
+def test_list_star_clickable_only_on_writable_accounts(web):
+    import re
+    web.post("/actions", headers=ORIGIN, json={"purpose": "flag", "items": [{"message_id": 1}]})
+    page = web.get("/mail", params={"view": "inbox"}).text
+    stars = {m.group(1): m.group(2) for m in re.finditer(
+        r'data-id="(\d+)" data-loc="\d*" data-account="[^"]*">.*?(<span class="star[^>]*>|<span class="date)', page, re.S)}
+    assert 'class="star on"' in stars["1"] and 'role="button"' in stars["1"] and 'aria-pressed="true"' in stars["1"]
+    assert 'class="star"' in stars["2"] and 'aria-pressed="false"' in stars["2"]
+    assert stars["3"] == '<span class="date'  # read-only account: no clickable star
+    assert 'class="badge flag"' not in page
+
+
+def test_mailbox_colors(web):
+    import re
+    json_h = {**ORIGIN, "accept": "application/json"}
+    r = web.post("/settings/accounts/test/color", headers=json_h, data={"color": "#34C759"})
+    assert r.json() == {"ok": True, "error": ""}
+    r = web.post("/settings/accounts/other/color", headers=json_h, data={"color": "custom", "custom": "#123abc"})
+    assert r.json()["ok"]
+    bad = web.post("/settings/accounts/test/color", headers=json_h, data={"color": "red;x"})
+    assert bad.status_code == 400 and not bad.json()["ok"]
+    for view in ("inbox", "all"):  # "all" rows carry no location: colour comes from the account
+        page = web.get("/mail", params={"view": view}).text
+        colors = dict(re.findall(r'data-id="(\d+)"[^>]*?data-acc-color="([^"]+)"', page))
+        assert colors == {"1": "#34c759", "2": "#34c759", "3": "#123abc"}
+    assert 'class="dot acc-dot" data-acc-color="#34c759"' in page
+    web.post("/settings/account-colors", headers=ORIGIN, data={"action": "none"})
+    assert "data-acc-color" not in web.get("/mail", params={"view": "inbox"}).text
+    web.post("/settings/account-colors", headers=ORIGIN, data={"action": "auto"})
+    page = web.get("/settings", params={"tab": "accounts"}).text
+    assert 'value="#0a84ff" checked' in page and 'value="#34c759" checked' in page
+
+
+def test_tag_color_rename_and_delete(web):
+    tag = web.post("/messages/1/tags", headers=ORIGIN, json={"name": "Rechnung"}).json()
+    web.post("/messages/2/tags", headers=ORIGIN, json={"name": "Bank"})
+    auto = tag["color"]
+    r = web.post(f"/tags/{tag['id']}", headers=ORIGIN, json={"color": "#BF5AF2"}).json()
+    assert r["ok"] and r["color"] == "#bf5af2"
+    assert 'data-tag-color="#bf5af2"' in web.get("/mail", params={"view": "inbox"}).text
+    assert web.post(f"/tags/{tag['id']}", headers=ORIGIN, json={"color": "url(x)"}).status_code == 400
+    assert web.post(f"/tags/{tag['id']}", headers=ORIGIN, json={"color": "auto"}).json()["color"] == auto
+    # settings form: own colour via the "custom" choice, rename
+    r = web.post(f"/tags/{tag['id']}", headers=ORIGIN, data={"name": "Rechnungen", "color": "custom", "custom": "#112233"})
+    assert r.json() == {"ok": True, "id": tag["id"], "name": "Rechnungen", "color": "#112233"}
+    assert web.post(f"/tags/{tag['id']}", headers=ORIGIN, json={"name": "bank"}).status_code == 400
+    web.post(f"/tags/{tag['id']}/delete", headers={**ORIGIN, "accept": "application/json"})
+    page = web.get("/mail", params={"view": "inbox"}).text
+    assert "Rechnungen" not in page and "Bank" in page

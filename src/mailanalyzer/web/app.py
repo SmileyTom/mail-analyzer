@@ -23,12 +23,13 @@ from starlette.concurrency import run_in_threadpool
 from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
 from markupsafe import Markup
-from sqlalchemy import String, case, cast, func, literal, select
+from sqlalchemy import String, case, cast, delete, func, literal, select
 from sqlalchemy.orm import Session
 
 from .. import __version__, appconfig, importing, search
 from ..actions import ActionError, ActionService, ImapPool
 from ..analysis import PIPELINE_VERSION, AnalysisRunner, latest_results
+from ..colors import PALETTE, TAG_AUTO, account_colors, norm_color
 from ..config import ALL_TABS, AppConfig, get_config
 from ..appconfig import Live
 from ..db import init_db, make_engine, make_session_factory, session_scope
@@ -359,6 +360,7 @@ def _sidebar(s: Session, config: AppConfig, folded: set[str] | None = None,
         ).all()
     )
     order = {a.id: i for i, a in enumerate(config.accounts)}
+    colors = account_colors(s, config)
     folded = folded or set()
     out = []
     # Accounts removed from config.yaml stay in the archive (search, "Alle
@@ -378,9 +380,22 @@ def _sidebar(s: Session, config: AppConfig, folded: set[str] | None = None,
         inbox_unseen = sum(i["unseen"] for i in items if i["folder"].special_use == "INBOX")
         has_current = bool(current_folder and current_folder.account_id == acc.id)
         out.append({"account": acc, "folders": items, "inbox_unseen": inbox_unseen,
-                    "folded": acc.id in folded and not has_current,
+                    "folded": acc.id in folded and not has_current, "color": colors.get(acc.id),
                     "writable": bool(config.account(acc.id) and config.account(acc.id).mode == "read_write")})
     return out
+
+
+def _row_accounts(s: Session, ids: list[int]) -> dict[int, str]:
+    """Mailbox of list rows without a location ("All messages", search): the
+    first account the message lives in – for the colour stripe."""
+    if not ids:
+        return {}
+    rows = s.execute(
+        select(Location.message_id, func.min(Folder.account_id))
+        .join(Folder, Location.folder_id == Folder.id)
+        .where(Location.message_id.in_(ids), Location.removed_at.is_(None))
+        .group_by(Location.message_id)).all()
+    return dict(rows)
 
 
 def _sidebar_extras(s: Session) -> dict:
@@ -645,7 +660,11 @@ def mail(
             "sidebar": _sidebar(s, config, _folded(request), current_folder),
             **_sidebar_extras(s),
             "list_tags": _tags_of(s, [m.id for m, _, _ in messages]),
+            "palette": PALETTE,
+            "acc_colors": (acc_colors := account_colors(s, config)),
+            "row_acc": _row_accounts(s, [m.id for m, loc, _ in messages if loc is None]) if acc_colors else {},
             "any_writable": any(a.mode == "read_write" for a in config.accounts),
+            "writable_ids": {a.id for a in config.accounts if a.mode == "read_write"},
             "messages": messages,
             "has_more": has_more,
             "page": page,
@@ -1224,7 +1243,7 @@ def account_folders(request: Request, account_id: str):
 
 
 # ----------------------------------------------------------------------- tags
-TAG_COLORS = ["#0a84ff", "#34c759", "#ff9500", "#ff3b30", "#bf5af2", "#ffd60a", "#64d2ff", "#ff375f"]
+TAG_COLORS = TAG_AUTO
 
 
 @app.post("/messages/{message_id}/tags")
@@ -1255,6 +1274,53 @@ def remove_tag(request: Request, message_id: int, tag_id: int):
             if not s.scalar(select(MessageTag.message_id).where(MessageTag.tag_id == tag_id).limit(1)):
                 s.delete(s.get(Tag, tag_id))  # unused tags disappear
     return {"ok": True}
+
+
+@app.post("/tags/{tag_id}")
+async def update_tag(request: Request, tag_id: int):
+    """Colour or name of a tag (sidebar popover, Settings → Display).
+    Colour "auto" goes back to the automatic one."""
+    if "application/json" in request.headers.get("content-type", ""):
+        data = await request.json()
+    else:
+        data = dict(await request.form())
+    with session_scope(request.app.state.factory) as s:
+        tag = s.get(Tag, tag_id)
+        if tag is None:
+            raise HTTPException(404, "Tag unbekannt")
+        if "color" in data:
+            choice = str(data.get("color") or "")
+            if choice == "custom":
+                choice = str(data.get("custom") or "")
+            if choice == "auto":
+                tag.color = TAG_AUTO[(tag.id - 1) % len(TAG_AUTO)]
+            else:
+                try:
+                    tag.color = norm_color(choice) or TAG_AUTO[(tag.id - 1) % len(TAG_AUTO)]
+                except ValueError as exc:
+                    return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+        if "name" in data:
+            name = " ".join(str(data.get("name") or "").split())[:64]
+            if not name:
+                return JSONResponse({"ok": False, "error": "Tag-Name fehlt"}, status_code=400)
+            clash = s.scalar(select(Tag).where(func.lower(Tag.name) == name.lower(), Tag.id != tag.id))
+            if clash is not None:
+                return JSONResponse({"ok": False, "error": "Diesen Tag gibt es schon"}, status_code=400)
+            tag.name = name
+        return {"ok": True, "id": tag.id, "name": tag.name, "color": tag.color}
+
+
+@app.post("/tags/{tag_id}/delete")
+def delete_tag(request: Request, tag_id: int):
+    """Removes the tag from all mails (local only, nothing on the server)."""
+    with session_scope(request.app.state.factory) as s:
+        tag = s.get(Tag, tag_id)
+        if tag is not None:
+            s.execute(delete(MessageTag).where(MessageTag.tag_id == tag_id))
+            s.delete(tag)
+    if "application/json" in request.headers.get("accept", ""):
+        return {"ok": True}
+    return RedirectResponse("/settings?tab=display#tags", status_code=303)
 
 
 # ------------------------------------------------------------- saved searches
@@ -1315,6 +1381,7 @@ def settings_page(request: Request, saved: int = 0, error: str = "", deleted: in
             "upload_count": s.scalar(select(func.count()).where(Message.source == "upload")),
             "deleted": deleted,
             "account_rows": accountsweb.list_accounts(request),
+            "acc_colors": account_colors(s, config), "palette": PALETTE, **_sidebar_extras(s),
             "undo_seconds": config.compose.undo_seconds,
             "file_config": request.app.state.live.file_cfg,
             "backup": config.backup, "backup_password_set": _backup_password_set(config),

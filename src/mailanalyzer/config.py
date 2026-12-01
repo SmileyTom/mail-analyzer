@@ -146,8 +146,16 @@ class AccountConfig(BaseModel):
     # "file": from config.yaml (password via env/file). "app": set up in the
     # app, passwords stored encrypted in the database (see appconfig.py).
     source: Literal["file", "app"] = "file"
+    # Stripe in the message list and dot in the sidebar ("#rrggbb"); none by default.
+    color: str | None = None
     _imap_password: str | None = PrivateAttr(default=None)
     _smtp_password: str | None = PrivateAttr(default=None)
+
+    @field_validator("color")
+    @classmethod
+    def _color(cls, v):
+        from .colors import norm_color
+        return norm_color(v)
 
     @field_validator("id")
     @classmethod

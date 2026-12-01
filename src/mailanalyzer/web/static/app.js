@@ -22,7 +22,7 @@
     "Fehler beim Laden": "Error while loading",
     "Fehlgeschlagen": "Failed",
     "Keine Nachricht ausgewählt": "No message selected",
-    "markiert": "flagged",
+    "markiert": "flagged", "Markieren": "Flag", "Markierung entfernen": "Remove flag",
     "fehlgeschlagen": "failed",
     "Nichts rückgängig zu machen": "Nothing to undo",
     "Rückgängig gemacht": "Undone",
@@ -88,9 +88,13 @@
     return data;
   }
 
+  // colours come as data-* attributes: inline styles are blocked by the CSP
   function applyTagColors(root) {
     $$("[data-tag-color]", root).forEach(function (el) {
       el.style.setProperty("--tag", el.dataset.tagColor);
+    });
+    $$("[data-acc-color]", root).forEach(function (el) {
+      el.style.setProperty("--acc", el.dataset.accColor);
     });
   }
 
@@ -166,7 +170,8 @@
 
   function listSignature(root) {
     return $$("li.msg", root).map(function (li) {
-      return li.dataset.id + (li.classList.contains("unread") ? "u" : "") + li.textContent.replace(/\s+/g, " ").length;
+      return li.dataset.id + (li.classList.contains("unread") ? "u" : "") + ($(".star.on", li) ? "f" : "") +
+        (li.dataset.accColor || "") + li.textContent.replace(/\s+/g, " ").length;
     }).join(",");
   }
 
@@ -182,7 +187,9 @@
     const freshList = doc.querySelector(".messages");
     if (!freshList) return;
     const side = $(".sidebar"), freshSide = doc.querySelector(".sidebar");
-    if (side && freshSide) { const top = side.scrollTop; side.innerHTML = freshSide.innerHTML; side.scrollTop = top; }
+    if (side && freshSide) {
+      const top = side.scrollTop; side.innerHTML = freshSide.innerHTML; side.scrollTop = top; applyTagColors(side);
+    }
     if (listSignature(freshList) === listSignature(list)) return;
     const openRow = openLi();
     const open = openRow && openRow.dataset.id;
@@ -190,6 +197,7 @@
     const scroller = list.closest(".list") || list;
     const top = scroller.scrollTop;
     list.innerHTML = freshList.innerHTML;
+    applyTagColors(list);
     const pager = $(".pager"), freshPager = doc.querySelector(".pager");
     if (pager && freshPager) pager.innerHTML = freshPager.innerHTML;
     $$(".messages li").forEach(function (li) {
@@ -229,7 +237,7 @@
       doc = new DOMParser().parseFromString(await res.text(), "text/html");
     } catch (e) { return; }
     const side = $(".sidebar"), fresh = doc.querySelector(".sidebar");
-    if (side && fresh) { const top = side.scrollTop; side.innerHTML = fresh.innerHTML; side.scrollTop = top; }
+    if (side && fresh) { const top = side.scrollTop; side.innerHTML = fresh.innerHTML; side.scrollTop = top; applyTagColors(side); }
     ids.forEach(function (id) {
       const row = document.querySelector('.messages li.msg[data-id="' + id + '"]');
       if (!row) return;
@@ -237,7 +245,7 @@
       const newRow = doc.querySelector('.messages li.msg[data-id="' + id + '"]');
       const tags = newRow && newRow.querySelector(".mini.tags");
       const snippet = row.querySelector(".snippet");
-      if (tags && snippet) snippet.after(document.importNode(tags, true));
+      if (tags && snippet) { const copy = document.importNode(tags, true); snippet.after(copy); applyTagColors(copy); }
     });
   }
 
@@ -338,6 +346,15 @@
     });
   }
 
+  // star left of the date: shown filled when flagged, clickable on writable accounts
+  function setStar(li, on) {
+    const star = $(".star", li);
+    if (!star || star.classList.contains("static")) return;
+    star.classList.toggle("on", on);
+    star.setAttribute("aria-pressed", String(on));
+    star.title = T(on ? "Markierung entfernen" : "Markieren");
+  }
+
   // --------------------------------------------------------------- actions
   async function runAction(purpose, items, target, opts) {
     items = items.filter(Boolean);
@@ -374,17 +391,13 @@
         if (!done.has(li.dataset.id)) return;
         if (purpose === "seen") li.classList.remove("unread");
         if (purpose === "unseen") li.classList.add("unread");
-        if (purpose === "flag" || purpose === "unflag") {
-          const subj = $(".subject", li);
-          const star = $(".badge.flag", li);
-          if (purpose === "unflag" && star) star.remove();
-          if (purpose === "flag" && !star && subj) {
-            const b = document.createElement("span");
-            b.className = "badge flag"; b.title = T("markiert"); b.textContent = "★";
-            subj.prepend(b);
-          }
-        }
+        if (purpose === "flag" || purpose === "unflag") setStar(li, purpose === "flag");
       });
+      if (purpose === "flag" || purpose === "unflag") {
+        // optimistic stars from a list click: put back what the server refused
+        const bad = new Set(r.failed.map(function (f) { return String(f.message_id); }));
+        $$(".messages li").forEach(function (li) { if (bad.has(li.dataset.id)) setStar(li, purpose !== "flag"); });
+      }
       if (paneId && done.has(paneId) && !(opts && opts.silent)) reloadPane();
     }
     updateSelbar();
@@ -558,9 +571,74 @@
     return runAction(purpose, items, target);
   }
 
+  // ---------------------------------------------------- tag colour popover
+  let popTag = null;
+  function closeColorPop() {
+    const pop = $(".color-pop");
+    if (pop) pop.hidden = true;
+    popTag = null;
+  }
+  async function setTagColor(id, color) {
+    closeColorPop();
+    try { await postJSON("/tags/" + id, { color: color }); }
+    catch (e) { toast(T("Fehlgeschlagen") + ": " + e.message, { error: true }); return; }
+    // every place the tag shows: list rows, open mail, sidebar
+    refreshListAndSidebar($$(".messages li.msg").map(function (li) { return li.dataset.id; }));
+    if ($(".pane-inner")) reloadPane();
+  }
+  function openColorPop(btn) {
+    const pop = $(".color-pop");
+    if (!pop) return;
+    if (popTag === btn.dataset.tagId && !pop.hidden) { closeColorPop(); return; }
+    popTag = btn.dataset.tagId;
+    const box = $(".cp-swatches", pop);
+    box.textContent = "";
+    pop.dataset.palette.split(",").forEach(function (c) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "cp-swatch" + (c === btn.dataset.color ? " on" : "");
+      b.dataset.color = c; b.title = c; b.setAttribute("aria-label", c);
+      b.style.setProperty("--acc", c);
+      box.appendChild(b);
+    });
+    $(".cp-custom", pop).value = btn.dataset.color || "#888888";
+    const r = btn.getBoundingClientRect();
+    pop.hidden = false;
+    pop.style.setProperty("left", Math.min(r.left, window.innerWidth - pop.offsetWidth - 8) + "px");
+    pop.style.setProperty("top", Math.min(r.bottom + 4, window.innerHeight - pop.offsetHeight - 8) + "px");
+    const first = $(".cp-swatch.on", pop) || $(".cp-swatch", pop);
+    if (first) first.focus();
+  }
+  document.addEventListener("click", function (ev) {
+    const btn = ev.target.closest(".tag-color");
+    if (btn) { ev.preventDefault(); openColorPop(btn); return; }
+    const pop = $(".color-pop");
+    if (!pop || pop.hidden) return;
+    const sw = ev.target.closest(".cp-swatch");
+    if (sw) { setTagColor(popTag, sw.dataset.color); return; }
+    if (ev.target.closest(".cp-auto")) { setTagColor(popTag, "auto"); return; }
+    if (!ev.target.closest(".color-pop")) closeColorPop();
+  });
+  document.addEventListener("change", function (ev) {
+    if (ev.target.matches(".cp-custom") && popTag) setTagColor(popTag, ev.target.value);
+  });
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape" && popTag) closeColorPop();
+  }, true);
+
   // ---------------------------------------------------------------- events
   document.addEventListener("click", async function (ev) {
     const t = ev.target;
+    const star = t.closest(".messages .star[role=button]");
+    if (star) {
+      ev.preventDefault();  // a click on the star flags, it does not open the mail
+      const li = star.closest("li");
+      const on = !star.classList.contains("on");
+      setStar(li, on);
+      await runAction(on ? "flag" : "unflag", itemsFromLis([li]), null, { silent: true });
+      const inner = $(".pane-inner");   // the open mail shows the flag too
+      if (inner && inner.dataset.message === li.dataset.id) reloadPane();
+      return;
+    }
     const remote = t.closest("button.load-remote");
     if (remote) {
       const frame = $(".body-frame");
@@ -910,7 +988,8 @@
     async function save(form, field) {
       say(T("Speichere …"));
       try {
-        const res = await fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin",
+        const body = field && field.type === "submit" ? new FormData(form, field) : new FormData(form);
+        const res = await fetch(form.action, { method: "POST", body: body, credentials: "same-origin",
                                                headers: { "Accept": "application/json" } });
         let data = {};
         try { data = await res.json(); } catch (e) { /* not JSON */ }
@@ -929,10 +1008,14 @@
       }
     }
     document.querySelectorAll("form.autosave").forEach(function (form) {
-      form.addEventListener("submit", function (ev) { ev.preventDefault(); save(form); });
+      form.addEventListener("submit", function (ev) { ev.preventDefault(); save(form, ev.submitter); });
       form.addEventListener("change", function (ev) {
         clearTimeout(timers.get(form));
         const el = ev.target;
+        if (el.type === "color") {   // own colour picked: select the "custom" choice next to it
+          const own = form.querySelector("input[name=color][value=custom]");
+          if (own) own.checked = true;
+        }
         if (el.checkValidity && !el.checkValidity()) {   // browser explains it in the UI language
           el.classList.add("invalid");
           say(T("Nicht gespeichert:") + " " + el.validationMessage, "bad");

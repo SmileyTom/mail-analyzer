@@ -13,9 +13,10 @@ from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
 from .. import appconfig
+from ..colors import ACCOUNT_COLORS, PALETTE, norm_color
 from ..config import PROVIDER_PRESETS, SMTP_PRESETS, AccountConfig, AppConfig, ConfigError
 from ..db import session_scope
-from ..models import AccountRecord
+from ..models import AccountRecord, utcnow
 from . import authweb
 
 log = logging.getLogger("mailanalyzer.accounts")
@@ -292,6 +293,64 @@ async def account_test(request: Request):
         except Exception as exc:
             result["ok"], result["smtp"] = False, "Fehler: " + _short(exc)
     return JSONResponse(result)
+
+
+def _color_reply(request: Request, ok: bool, error: str = "", tab: str = "accounts"):
+    if "application/json" in request.headers.get("accept", ""):
+        return JSONResponse({"ok": ok, "error": error}, status_code=200 if ok else 400)
+    q = {"tab": tab, **({"saved": 1} if ok else {"error": error})}
+    return RedirectResponse("/settings?" + urlencode(q), status_code=303)
+
+
+def _save_colors(request: Request, change) -> None:
+    from ..models import Setting
+    with session_scope(request.app.state.factory) as s:
+        row = s.get(Setting, ACCOUNT_COLORS) or Setting(key=ACCOUNT_COLORS)
+        value = dict(row.value or {}) if isinstance(row.value, dict) else {}
+        change(value)
+        row.value = value
+        row.updated_at = utcnow()
+        s.add(row)
+
+
+@router.post("/settings/accounts/{account_id}/color")
+async def account_color(request: Request, account_id: str):
+    """Colour of one mailbox (stripe in the list, dot in the sidebar)."""
+    gate = _gate(request)
+    if gate is not None:
+        return gate
+    if request.app.state.config.account(account_id) is None:
+        raise HTTPException(404, "unknown account")
+    form = await request.form()
+    choice = str(form.get("color") or "")
+    if choice == "custom":
+        choice = str(form.get("custom") or "")
+    try:
+        color = norm_color(choice)
+    except ValueError as exc:
+        return _color_reply(request, False, str(exc))
+    _save_colors(request, lambda v: v.__setitem__(account_id, color or ""))
+    return _color_reply(request, True)
+
+
+@router.post("/settings/account-colors")
+async def account_colors_all(request: Request):
+    """All mailboxes at once: spread the palette or remove every colour."""
+    gate = _gate(request, "/settings?tab=display")
+    if gate is not None:
+        return gate
+    form = await request.form()
+    ids = [a.id for a in request.app.state.config.accounts]
+    if form.get("action") == "auto":
+        def change(v):
+            for i, aid in enumerate(ids):
+                v[aid] = PALETTE[i % len(PALETTE)]
+    else:
+        def change(v):
+            for aid in ids:
+                v[aid] = ""
+    _save_colors(request, change)
+    return _color_reply(request, True, tab="display")
 
 
 def list_accounts(request: Request) -> list[dict]:

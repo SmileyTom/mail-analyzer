@@ -17,6 +17,14 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - Conversations show the time next to the date.
 - About and Security open inside the settings navigation.
 - Update check: a failed check is retried after an hour; "no release yet" is not shown as an error.
+- Mailbox colours: a thin coloured stripe per mailbox in the message list and a dot in the sidebar.
+  Pick the colour on the mailbox card (Settings → Mailboxes), spread colours automatically or
+  remove them all (Settings → Display); `color:` in config.yaml sets a default. No colour by default.
+- Tag colours can be changed: click the dot next to a tag in the sidebar, or use the tag list in
+  Settings → Display (rename, colour, delete). Without a choice the automatic colour stays.
+- The flag star sits left of the time and can be clicked in the list to flag or unflag a message
+  (mailboxes with "read + tidy up"); it shows faintly on hover.
+- Fix: tag colours stay after the list or sidebar updates itself.
 - Fix: an empty `accounts:` (all accounts commented out after moving them into the app) no longer stops
   the app from starting.
 

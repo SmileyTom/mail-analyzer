@@ -32,6 +32,13 @@
               {% if a.can_send and compose_enabled %}<span class="tag-pill">✉ {{ _("Senden") }}</span>{% endif %}
               <span class="tag-pill">{% if row.source == "app" %}{{ _("App") }}{% else %}config.yaml{% endif %}</span>
             </div>
+            {% set cur = acc_colors.get(a.id) %}
+            <form method="post" action="/settings/accounts/{{ a.id }}/color" class="autosave acc-colors" aria-label="{{ _("Farbe") }}">
+              <span class="muted small">{{ _("Farbe") }}</span>
+              <label class="swatch none" title="{{ _("keine Farbe") }}"><input type="radio" name="color" value=""{% if not cur %} checked{% endif %}><span></span></label>
+              {% for c in palette %}<label class="swatch" title="{{ c }}"><input type="radio" name="color" value="{{ c }}"{% if cur == c %} checked{% endif %}><span data-acc-color="{{ c }}"></span></label>{% endfor %}
+              <label class="swatch custom" title="{{ _("eigene Farbe") }}"><input type="radio" name="color" value="custom"{% if cur and cur not in palette %} checked{% endif %}><input type="color" name="custom" value="{{ cur or '#888888' }}" aria-label="{{ _("eigene Farbe") }}"></label>
+            </form>
             {% if row.app_copy %}<p class="muted small">{{ _("Kopie in der App – gilt, sobald das Konto aus config.yaml entfernt ist") }}</p>{% endif %}
             <div class="ac-actions">
               {% if row.source == "app" %}<a class="btn" href="/settings/accounts/{{ a.id }}">{{ _("Bearbeiten") }}</a>
@@ -102,6 +109,30 @@
               <label class="check"><input type="checkbox" name="light_in_expert" {% if ui.light_in_expert %}checked{% endif %}> {{ _("Ampel auch in der Expertenansicht zeigen") }}</label>
             </fieldset>
           </form>
+          <fieldset id="colors">
+            <legend>{{ _("Farben") }}</legend>
+            <p class="muted">{{ _("Jedes Postfach kann einen farbigen Strich in der Mail-Liste bekommen. Die Farbe wählst du auf der Karte des Postfachs unter Postfächer.") }}</p>
+            {% if accounts %}
+            <form method="post" action="/settings/account-colors" class="inline-form">
+              <button type="submit" name="action" value="auto">{{ _("Farben automatisch verteilen") }}</button>
+              <button type="submit" name="action" value="none" class="link">{{ _("Alle Postfächer ohne Farbe") }}</button>
+            </form>
+            {% endif %}
+            <h3 id="tags">{{ _("Tags") }}</h3>
+            {% if not tag_list %}<p class="muted">{{ _("Noch keine Tags. Tags vergibst du im Lesebereich einer Mail.") }}</p>{% endif %}
+            {% for t, n in tag_list %}
+            <div class="tag-manage">
+              <form method="post" action="/tags/{{ t.id }}" class="autosave acc-colors">
+                <input type="text" name="name" value="{{ t.name }}" maxlength="64" required aria-label="{{ _("Name") }}">
+                <span class="count" title="{{ _("Mails") }}">{{ n }}</span>
+                {% for c in palette %}<label class="swatch" title="{{ c }}"><input type="radio" name="color" value="{{ c }}"{% if t.color == c %} checked{% endif %}><span data-acc-color="{{ c }}"></span></label>{% endfor %}
+                <label class="swatch custom" title="{{ _("eigene Farbe") }}"><input type="radio" name="color" value="custom"{% if t.color not in palette %} checked{% endif %}><input type="color" name="custom" value="{{ t.color }}" aria-label="{{ _("eigene Farbe") }}"></label>
+                <button type="submit" name="color" value="auto" class="link" data-reload="1">{{ _("Automatisch") }}</button>
+              </form>
+              <form method="post" action="/tags/{{ t.id }}/delete" class="inline-form ask-confirm" data-confirm="{{ _("Tag von allen Mails entfernen und löschen?") }}"><button type="submit" class="link danger">{{ _("Löschen") }}</button></form>
+            </div>
+            {% endfor %}
+          </fieldset>
         </div>
         <form method="post" action="/settings" class="ask-confirm reset-form" data-confirm="{{ _("Darstellung, Funktionen und Backup-Einstellungen auf die Werte aus config.yaml zurücksetzen?") }}">
           <button type="submit" name="reset" value="1" class="link">{{ _("Auf Werte aus config.yaml zurücksetzen") }}</button>
