@@ -3,7 +3,7 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
-## Unreleased
+## 1.2.0 – 2026-12-02
 
 - AI reply help in the editor: suggest a reply (short, friendly, formal), shorten, proofread,
   translate – shown as a suggestion to take over or discard.
