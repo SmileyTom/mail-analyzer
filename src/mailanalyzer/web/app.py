@@ -768,7 +768,10 @@ def mail_stamp(request: Request) -> dict:
     with _session(request) as s:
         parts = (s.scalar(select(func.max(Message.id))), s.scalar(select(func.max(Location.id))),
                  s.scalar(select(func.max(SyncRun.id))), s.scalar(select(func.max(SyncRun.finished_at))),
-                 s.scalar(select(func.max(Action.id))))
+                 s.scalar(select(func.max(Action.id))),
+                 # tags changed elsewhere (e.g. by an AI program over MCP)
+                 s.scalar(select(func.count()).select_from(MessageTag)),
+                 s.scalar(select(func.max(MessageTag.created_at))))
     return {"stamp": "|".join(str(x) for x in parts)}
 
 

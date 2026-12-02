@@ -45,6 +45,8 @@
       {% for lv in levels %}
       <label class="check indent"><input type="radio" name="level" value="{{ lv }}" {% if st.level == lv %}checked{% endif %}> {{ _(level_labels[lv]) }}</label>
       {% endfor %}
+      <p class="muted">{{ _("Darf ein KI-Programm etwas ändern?") }}</p>
+      <label class="check indent"><input type="checkbox" name="allow_tags" {% if st.allow_tags %}checked{% endif %}> {{ _("Tags an Mails setzen und entfernen erlauben (nur in der App – auf dem Mailserver ändert sich nichts; jede Änderung steht im Protokoll)") }}</label>
       <p class="notice small">{{ _("Achtung: Was die KI abfragt, geht an den Anbieter des KI-Programms (bei Cloud-Modellen ins Internet). Mit einem lokalen Modell bleibt alles auf deinem Rechner. Mail-Inhalte werden der KI immer als fremde, nicht vertrauenswürdige Daten übergeben.") }}</p>
       <button type="submit" class="primary">{{ _("Speichern") }}</button>
     </fieldset>

@@ -161,7 +161,8 @@ async def ai_settings_save(request: Request):
         raise HTTPException(400, "unknown level")
     with session_scope(request.app.state.factory) as s:
         row = s.get(Setting, SETTING) or Setting(key=SETTING)
-        row.value = {"enabled": form.get("enabled") == "on", "level": level}
+        row.value = {"enabled": form.get("enabled") == "on", "level": level,
+                     "allow_tags": form.get("allow_tags") == "on"}
         row.updated_at = utcnow()
         s.add(row)
     if "application/json" in request.headers.get("accept", ""):

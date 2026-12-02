@@ -371,6 +371,10 @@ Tools: `search_messages` (the search syntax below), `get_message`, `get_raw_mess
 `stats`, `domain_report`, `list_mailboxes`, `list_contacts`. Every call is logged on the settings
 page (tool and arguments, no content). Mail content is handed over as untrusted data.
 
+Optionally the AI may also tag messages: with "Allow adding and removing tags" switched on, the
+tools `list_tags`, `add_tag` and `remove_tag` appear (one message or up to 200 at once). Tags are
+local labels in the app – nothing changes on the mail server – and every change is logged.
+
 Two ways to connect:
 
 * **HTTP** – create an access key on the settings page (shown once), then

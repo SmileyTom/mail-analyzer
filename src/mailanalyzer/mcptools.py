@@ -36,7 +36,7 @@ def settings(s: Session) -> dict:
     row = s.get(Setting, SETTING)
     value = row.value if row is not None and isinstance(row.value, dict) else {}
     level = value.get("level") if value.get("level") in LEVELS else "meta"
-    return {"enabled": bool(value.get("enabled")), "level": level}
+    return {"enabled": bool(value.get("enabled")), "level": level, "allow_tags": bool(value.get("allow_tags"))}
 
 
 def at_least(level: str, wanted: str) -> bool:
@@ -111,6 +111,18 @@ def _message(s: Session, message_id) -> object:
     if m is None:
         raise ToolError(f"message {mid} not found")
     return m
+
+
+def _ids(value) -> list[int]:
+    """One id or a list of ids (at most 200)."""
+    raw = value if isinstance(value, list) else [value]
+    try:
+        ids = list(dict.fromkeys(int(v) for v in raw))
+    except (TypeError, ValueError):
+        raise ToolError("message ids must be numbers")
+    if not ids or len(ids) > 200:
+        raise ToolError("give 1 to 200 message ids")
+    return ids
 
 
 def _limit(value, default: int, maximum: int) -> int:
@@ -304,6 +316,58 @@ class Tools:
                                   "expected_authentication": describe(ca), "last_result": ca.last_result,
                                   "deviations": ca.deviation_count} for ca in rows]}
 
+    # ------------------------------------------------- tags (only if allowed)
+    def list_tags(self) -> dict:
+        from .models import MessageTag, Tag
+        with self.factory() as s:
+            counts = dict(s.execute(select(MessageTag.tag_id, func.count()).group_by(MessageTag.tag_id)).all())
+            return {"tags": [{"name": t.name, "messages": counts.get(t.id, 0)}
+                             for t in s.scalars(select(Tag).order_by(func.lower(Tag.name)))]}
+
+    def add_tag(self, id, tag: str) -> dict:
+        from .colors import TAG_AUTO
+        from .db import session_scope
+        from .models import MessageTag, Tag
+        name = " ".join(str(tag or "").split())[:64]
+        if not name:
+            raise ToolError("tag name missing")
+        ids = _ids(id)
+        with session_scope(self.factory) as s:
+            for mid in ids:
+                _message(s, mid)
+            t = s.scalar(select(Tag).where(func.lower(Tag.name) == name.lower()))
+            if t is None:
+                count = s.scalar(select(func.count()).select_from(Tag)) or 0
+                t = Tag(name=name, color=TAG_AUTO[count % len(TAG_AUTO)])
+                s.add(t)
+                s.flush()
+            added = 0
+            for mid in ids:
+                if s.get(MessageTag, (mid, t.id)) is None:
+                    s.add(MessageTag(message_id=mid, tag_id=t.id))
+                    added += 1
+            return {"tag": t.name, "messages": ids, "added": added}
+
+    def remove_tag(self, id, tag: str) -> dict:
+        from .db import session_scope
+        from .models import MessageTag, Tag
+        name = " ".join(str(tag or "").split())[:64]
+        ids = _ids(id)
+        with session_scope(self.factory) as s:
+            t = s.scalar(select(Tag).where(func.lower(Tag.name) == name.lower()))
+            if t is None:
+                raise ToolError(f"tag '{name}' does not exist")
+            removed = 0
+            for mid in ids:
+                link = s.get(MessageTag, (mid, t.id))
+                if link is not None:
+                    s.delete(link)
+                    removed += 1
+            s.flush()
+            if not s.scalar(select(MessageTag.message_id).where(MessageTag.tag_id == t.id).limit(1)):
+                s.delete(t)                      # unused tags disappear, as in the app
+            return {"tag": name, "messages": ids, "removed": removed}
+
     # ------------------------------------------------------------- internal
     def _need(self, wanted: str) -> None:
         if not at_least(self.level, wanted):
@@ -385,3 +449,25 @@ CATALOGUE = [
 ]
 for _t in CATALOGUE:
     _t["annotations"] = {"readOnlyHint": True, "openWorldHint": False}
+
+
+# Tags are local labels in the app – never written to a mail server. These
+# tools are offered only when the user allowed it (Settings → AI & MCP).
+_IDS = {"oneOf": [{"type": "integer"}, {"type": "array", "items": {"type": "integer"}, "maxItems": 200}],
+        "description": "Message id or a list of up to 200 ids"}
+TAG_TOOLS = [
+    {"name": "list_tags", "description": "The user's tags with the number of messages each.",
+     "inputSchema": {"type": "object", "properties": {}},
+     "annotations": {"readOnlyHint": True, "openWorldHint": False}},
+    {"name": "add_tag",
+     "description": "Put a tag on one or more messages (created if it does not exist yet). Tags are local "
+                    "labels in mail-analyzer; nothing changes on the mail server. Only tag when the user asks for it.",
+     "inputSchema": {"type": "object", "required": ["id", "tag"],
+                     "properties": {"id": _IDS, "tag": {"type": "string", "maxLength": 64}}},
+     "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}},
+    {"name": "remove_tag",
+     "description": "Remove a tag from one or more messages. A tag used by no message disappears.",
+     "inputSchema": {"type": "object", "required": ["id", "tag"],
+                     "properties": {"id": _IDS, "tag": {"type": "string", "maxLength": 64}}},
+     "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}},
+]

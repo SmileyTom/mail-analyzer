@@ -269,3 +269,21 @@ def test_reply_help_opinion_and_limit(client, monkeypatch, store):
     assert r["ok"] is False and "Tageslimit" in r["error"]
     page = client.get("/settings/ai").text
     assert 'name="per_day" min="0" max="100000" value="2"' in page and "2 Anfragen" in page
+
+
+def test_openai_token_limit_parameter(monkeypatch):
+    sent = []
+
+    def fake_http(method, url, headers, body=None):
+        sent.append(dict(body))
+        if "max_tokens" in body:
+            raise asst.AssistantError("HTTP 400: Unsupported parameter: 'max_tokens' is not supported with this "
+                                      "model. Use 'max_completion_tokens' instead.")
+        return {"choices": [{"message": {"content": "ok"}}]}
+
+    monkeypatch.setattr(asst, "_http", fake_http)
+    assert asst.complete({"kind": "openai", "base_url": "https://api.openai.com/v1", "model": "gpt-x"}, "s", "p") == "ok"
+    assert "max_completion_tokens" in sent[0] and len(sent) == 1
+    sent.clear()   # a compatible server that wants the new name: switches once
+    assert asst.complete({"kind": "compatible", "base_url": "https://gw.example/v1", "model": "m"}, "s", "p") == "ok"
+    assert "max_tokens" in sent[0] and "max_completion_tokens" in sent[1] and len(sent) == 2

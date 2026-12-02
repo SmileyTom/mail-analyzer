@@ -390,9 +390,19 @@ def complete(cfg: dict, system: str, prompt: str, max_tokens: int = 4000) -> str
         if not base:
             raise AssistantError("Adresse des Servers fehlt")
         headers = {"Authorization": f"Bearer {cfg['api_key']}"} if cfg.get("api_key") else {}
-        r = _http("POST", f"{base}/chat/completions", headers,
-                  {"model": cfg["model"], "max_tokens": max_tokens,
-                   "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]})
+        # OpenAI's newer models only take max_completion_tokens; Mistral, Ollama and most
+        # compatible servers know max_tokens. Try the likely one, switch once if refused.
+        limit_key = "max_completion_tokens" if cfg["kind"] == "openai" else "max_tokens"
+        body = {"model": cfg["model"], limit_key: max_tokens,
+                "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]}
+        try:
+            r = _http("POST", f"{base}/chat/completions", headers, body)
+        except AssistantError as exc:
+            other = "max_tokens" if limit_key == "max_completion_tokens" else "max_completion_tokens"
+            if "HTTP 400" not in str(exc) or other not in str(exc):
+                raise
+            body[other] = body.pop(limit_key)
+            r = _http("POST", f"{base}/chat/completions", headers, body)
         text = ((r.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
     meter.add(len(system) + len(prompt), len(text))
     return pseudo.unmask(text).strip()

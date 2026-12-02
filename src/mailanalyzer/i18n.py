@@ -166,6 +166,9 @@ EN: dict[str, str] = {
     '→ Deutsch': '→ German',
     '→ Englisch': '→ English',
     'Vorsicht': 'Caution',
+    "Darf ein KI-Programm etwas ändern?": "May an AI program change anything?",
+    "Tags an Mails setzen und entfernen erlauben (nur in der App – auf dem Mailserver ändert sich nichts; jede Änderung steht im Protokoll)":
+        "Allow adding and removing tags on messages (in the app only – nothing changes on the mail server; every change is logged)",
     "Posteingang": "Inbox", "Gesendet": "Sent", "Mails von": "Messages from",
     "Externe Inhalte von bestätigten Adressbuchkontakten immer laden": "Always load external content from confirmed contacts",
     "Absender ins Adressbuch übernehmen – die App merkt sich, wie seine Mails bestätigt sind": "Add the sender to the address book – the app remembers how its mail is authenticated",

@@ -149,3 +149,37 @@ def test_http_endpoint_with_access_key(client):
     tid = re.search(r'/settings/ai/tokens/(\d+)/revoke', page).group(1)
     client.post(f"/settings/ai/tokens/{tid}/revoke", headers=ORIGIN)
     assert client.post("/mcp", json=rpc("ping"), headers=auth).status_code == 401
+
+
+def test_tagging_only_when_allowed(server, factory):
+    set_mcp(factory)
+    names = {t["name"] for t in server.handle(rpc("tools/list"))["result"]["tools"]}
+    assert "add_tag" not in names
+    mid = call(server, "search_messages", query="dmarc:fail")["structuredContent"]["messages"][0]["id"]
+    denied = call(server, "add_tag", id=mid, tag="Phishing")
+    assert denied["isError"] and "not allowed" in denied["content"][0]["text"]
+
+    with factory() as s:
+        row = s.get(Setting, SETTING)
+        row.value = {**row.value, "allow_tags": True}
+        s.commit()
+    tools = server.handle(rpc("tools/list"))["result"]["tools"]
+    assert {"add_tag", "remove_tag", "list_tags"} <= {t["name"] for t in tools}
+    assert next(t for t in tools if t["name"] == "add_tag")["annotations"]["readOnlyHint"] is False
+    r = call(server, "add_tag", id=[mid], tag="Phishing")["structuredContent"]
+    assert r == {"tag": "Phishing", "messages": [mid], "added": 1}
+    assert call(server, "search_messages", query='tag:"phishing"')["structuredContent"]["total"] == 1
+    assert call(server, "list_tags")["structuredContent"] == {"tags": [{"name": "Phishing", "messages": 1}]}
+    assert call(server, "add_tag", id=99999, tag="x")["isError"]
+    assert call(server, "remove_tag", id=mid, tag="phishing")["structuredContent"]["removed"] == 1
+    assert call(server, "list_tags")["structuredContent"] == {"tags": []}        # unused tag gone
+    from mailanalyzer.models import McpCall
+    with factory() as s:
+        assert ("add_tag", "ok") in [(c.tool, c.status) for c in s.query(McpCall)]
+
+
+def test_settings_page_saves_tag_permission(client):
+    client.post("/settings/ai", headers=ORIGIN, data={"enabled": "on", "level": "meta", "allow_tags": "on"})
+    with client.app.state.factory() as s:
+        assert s.get(Setting, SETTING).value["allow_tags"] is True
+    assert 'name="allow_tags" checked' in client.get("/settings/ai").text
