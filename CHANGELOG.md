@@ -3,7 +3,7 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
-## Unreleased
+## 1.2.1 – 2026-12-02
 
 - MCP: a new setting lets AI programs add and remove tags (off by default). Tags are local labels;
   nothing changes on the mail server; every change is logged. The message list picks up tag changes

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mail-analyzer"
-version = "1.2.0"
+version = "1.2.1"
 description = "Self-hosted IMAP mail client focused on analysis (headers, DKIM/SPF/DMARC), mailbox history and backup."
 readme = "README.md"
 license = "MIT"
