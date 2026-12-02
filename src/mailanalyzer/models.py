@@ -137,6 +137,8 @@ class Message(Base):
     # Sender is a contact with an expected authentication (contacts.py):
     # ok | changed (other DKIM signer, still confirmed) | mismatch (not confirmed any more)
     contact_check: Mapped[str | None] = mapped_column(String(16), index=True)
+    # AI second opinion asked for by the user: ok | caution | suspicious (never makes the light greener)
+    ai_verdict: Mapped[str | None] = mapped_column(String(16))
 
     locations: Mapped[list["Location"]] = relationship(back_populates="message")
     events: Mapped[list["Event"]] = relationship(
@@ -526,6 +528,34 @@ class AiProvider(Base):
     model: Mapped[str] = mapped_column(String(128))
     api_key: Mapped[str | None] = mapped_column(Text)        # encrypted
     level: Mapped[str] = mapped_column(String(8), default="meta")   # what the assistant may see
+    pseudonymize: Mapped[bool] = mapped_column(Boolean, default=False)  # hide address local parts
     active: Mapped[bool] = mapped_column(Boolean, default=False)
     owner_id: Mapped[int | None] = mapped_column(Integer, index=True)  # reserved: multi-user
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AiOpinion(Base):
+    """AI second opinion on one message (asked for by the user)."""
+
+    __tablename__ = "ai_opinion"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    message_id: Mapped[int] = mapped_column(ForeignKey("message.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    provider: Mapped[str] = mapped_column(String(160))     # name · model
+    verdict: Mapped[str] = mapped_column(String(16))       # ok | caution | suspicious
+    summary: Mapped[str] = mapped_column(Text)
+    reasons: Mapped[list | None] = mapped_column(JSON)
+    level: Mapped[str] = mapped_column(String(8))          # what the model was shown
+
+
+class AiUsage(Base):
+    """Requests per day and provider (for the daily limit and the overview)."""
+
+    __tablename__ = "ai_usage"
+
+    day: Mapped[str] = mapped_column(String(10), primary_key=True)          # YYYY-MM-DD (UTC)
+    provider_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    requests: Mapped[int] = mapped_column(Integer, default=0)
+    chars_in: Mapped[int] = mapped_column(BigInteger, default=0)
+    chars_out: Mapped[int] = mapped_column(BigInteger, default=0)

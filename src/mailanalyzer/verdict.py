@@ -187,7 +187,8 @@ def level_for_list(m: Message, strict: bool = True) -> str:
             or m.contact_check == "mismatch"
             or claimed_brand(m.from_name, m.from_addr, m.auth_dmarc == "pass")):
         return "red"
-    if m.content_risk == "warn" or m.contact_check == "changed" or (strict and m.auth_dmarc not in ("pass",)):
+    if (m.content_risk == "warn" or m.contact_check == "changed" or m.ai_verdict in ("caution", "suspicious")
+            or (strict and m.auth_dmarc not in ("pass",))):
         return "yellow"
     return "green"
 
@@ -275,6 +276,9 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
             reasons.append(Reason("green", "Kontakt {name}: bestätigt wie gewohnt.", "", {"name": name}))
         else:
             reasons.append(Reason("info", "Absender steht in deinem Adressbuch: {name}.", "", {"name": name}))
+    if m.ai_verdict in ("caution", "suspicious"):
+        reasons.append(Reason("yellow", "Die KI-Zweitmeinung rät zur Vorsicht.",
+                              "Eine zusätzliche Einschätzung durch die KI – kann sich irren. Details oben im Kasten."))
     if known_senders and sender and ca is None:
         v.known_sender = is_known_sender(s, sender, m.id)
         if v.known_sender:

@@ -712,6 +712,23 @@
       }
       return;
     }
+    const opBtn = t.closest(".ai-opinion-btn");
+    if (opBtn) {
+      opBtn.disabled = true;
+      const wait = opBtn.closest(".ai-opinion").querySelector(".ai-op-wait");
+      if (wait) wait.hidden = false;
+      try {
+        const r = await postJSON("/messages/" + opBtn.dataset.message + "/ai-opinion", {});
+        if (!r.ok) throw new Error(r.error || "?");
+      } catch (e) {
+        toast(T("Fehlgeschlagen") + ": " + e.message, { error: true });
+        opBtn.disabled = false; if (wait) wait.hidden = true;
+        return;
+      }
+      reloadPane();
+      refreshListAndSidebar([opBtn.dataset.message]);
+      return;
+    }
     const addContact = t.closest(".add-contact");
     if (addContact) {
       addContact.disabled = true;

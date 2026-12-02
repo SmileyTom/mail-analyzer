@@ -782,3 +782,16 @@ button.link.danger { color: var(--err); border: none; padding: 0 4px; }
 .ai-test-result.bad { color: var(--err); }
 details.pr-edit > summary { cursor: pointer; display: inline; }
 details.pr-new > summary { cursor: pointer; margin: 8px 0; }
+
+/* ------------------------------------------------- AI help and opinion */
+.ai-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.ai-bar button { font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--fg); cursor: pointer; }
+.ai-bar button:hover { border-color: var(--accent); }
+.ai-suggestion { border: 1px dashed var(--accent); border-radius: 8px; padding: 8px; margin: 6px 0; background: var(--bg2); }
+.ai-suggestion textarea { width: 100%; box-sizing: border-box; font: inherit; margin: 4px 0; }
+.ai-opinion { margin: 6px 0; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); font-size: 13px; }
+.ai-opinion ul { margin: 4px 0 4px 18px; padding: 0; }
+.ai-opinion.v-caution { border-color: var(--warn); }
+.ai-opinion.v-suspicious { border-color: var(--err); }
+.ai-opinion.v-suspicious .ai-op-head { color: var(--err); }

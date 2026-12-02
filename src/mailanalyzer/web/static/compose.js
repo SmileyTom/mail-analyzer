@@ -17,6 +17,7 @@
     "Unklar, ob die Mail angekommen ist – siehe Postausgang": "Unclear whether the mail arrived – see outbox",
     "Wartet auf erneuten Versuch – siehe Postausgang": "Waiting for another attempt – see outbox",
     "Anhang wird hochgeladen …": "Uploading attachment …",
+    "KI schreibt …": "AI is writing …", "Fehlgeschlagen": "Failed",
   };
   const T = (t) => (LANG === "en" && EN[t]) || t;
   const status = $(".compose-status");
@@ -57,6 +58,50 @@
     }
   }
   form.addEventListener("input", function () { dirty = true; });
+
+  // ------------------------------------------------------ AI reply help
+  // Own text = everything above the quoted original ("> …" or "Am … schrieb …").
+  const QUOTE = /^(>|(Am|On) .{3,200}(schrieb|wrote).*:\s*$|-{3,} ?(Original|Weitergeleitete|Forwarded))/m;
+  function splitBody(text) {
+    const m = QUOTE.exec(text);
+    return m ? [text.slice(0, m.index), text.slice(m.index)] : [text, ""];
+  }
+  const aiBox = $(".ai-suggestion");
+  let aiAction = null;
+  if (aiBox) {
+    form.addEventListener("click", async function (ev) {
+      const b = ev.target.closest("[data-ai]");
+      if (!b) return;
+      const body = form.elements.body;
+      const sel = body.value.slice(body.selectionStart, body.selectionEnd);
+      const own = sel || splitBody(body.value)[0];
+      aiAction = { action: b.dataset.ai, selection: sel ? [body.selectionStart, body.selectionEnd] : null };
+      form.querySelectorAll("[data-ai]").forEach(function (x) { x.disabled = true; });
+      status.textContent = T("KI schreibt …");
+      try {
+        const { res, data } = await post("/compose/" + draft + "/ai", { action: b.dataset.ai, text: own });
+        if (!res.ok || !data.ok) throw new Error(data.error || res.status);
+        $(".ai-sugg-text").value = data.text;
+        aiBox.hidden = false;
+        status.textContent = "";
+      } catch (e) {
+        if (e.message !== "reauth") status.textContent = T("Fehlgeschlagen") + ": " + e.message;
+      } finally {
+        form.querySelectorAll("[data-ai]").forEach(function (x) { x.disabled = false; });
+      }
+    });
+    $(".ai-accept").addEventListener("click", function () {
+      const body = form.elements.body, text = $(".ai-sugg-text").value;
+      if (aiAction && aiAction.selection) {
+        body.value = body.value.slice(0, aiAction.selection[0]) + text + body.value.slice(aiAction.selection[1]);
+      } else {
+        const quote = splitBody(body.value)[1];
+        body.value = text.replace(/\s+$/, "") + (quote ? "\n\n" + quote : "\n");
+      }
+      aiBox.hidden = true; dirty = true; body.focus();
+    });
+    $(".ai-discard").addEventListener("click", function () { aiBox.hidden = true; });
+  }
   setInterval(save, (parseInt(page.dataset.autosave, 10) || 5) * 1000);
   window.addEventListener("beforeunload", function () {
     if (dirty && !busy) {

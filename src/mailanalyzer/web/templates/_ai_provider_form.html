@@ -15,6 +15,7 @@
   <p class="ai-test-result small" hidden></p>
   <label>{{ _("Was der Assistent sehen darf") }}
     <select name="level">{% for lv in levels %}<option value="{{ lv }}" {% if (p.level if p else 'meta') == lv %}selected{% endif %}>{{ _(level_labels[lv]) }}</option>{% endfor %}</select></label>
+  <label class="check"><input type="checkbox" name="pseudonymize" {% if p and p.pseudonymize %}checked{% endif %}> {{ _("E-Mail-Adressen unkenntlich machen (anna.berg@… wird zu p1@…; die Domain bleibt für die Prüfung erhalten)") }}</label>
   <p class="muted small">{{ _("Der Schlüssel wird verschlüsselt gespeichert. Bei Cloud-Anbietern gehen die abgefragten Daten an den Anbieter; ein lokales Modell (z. B. Ollama) behält alles auf deinem Rechner.") }}</p>
   <button type="submit" class="primary">{{ _("Speichern") }}</button>
 </form>

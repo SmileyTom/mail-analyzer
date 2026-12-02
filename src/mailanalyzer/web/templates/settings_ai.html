@@ -26,6 +26,12 @@
     {% endfor %}
   </table>
   {% endif %}
+  <form method="post" action="/settings/ai/limits" class="inline-form ai-limits" id="limits">
+    <label>{{ _("Höchstens") }} <input type="number" name="per_day" min="0" max="100000" value="{{ per_day }}"> {{ _("KI-Anfragen pro Tag") }}</label>
+    <button type="submit">{{ _("Speichern") }}</button>
+    <span class="muted small">{{ _("heute:") }} {{ used_today }} · {{ _("0 = ohne Grenze") }}</span>
+  </form>
+  {% if usage_days %}<p class="muted small">{{ _("Verbrauch:") }} {% for d, n, ci, co in usage_days %}{{ d }}: {{ n }} {{ _("Anfragen") }} (≈ {{ ((ci or 0) + (co or 0)) // 4000 }}k {{ _("Tokens") }}){% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
   <details class="pr-new" {% if not providers %}open{% endif %}><summary><strong>＋ {{ _("KI-Anbieter hinzufügen") }}</strong></summary>
     {% with p = none %}{% include "_ai_provider_form.html" %}{% endwith %}
   </details>

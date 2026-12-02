@@ -60,6 +60,63 @@ class AssistantError(Exception):
     pass
 
 
+_EMAIL = re.compile(r"(?<![\w.+-])([A-Za-z0-9._%+-]{1,64})@([A-Za-z0-9.-]+\.[A-Za-z]{2,})")
+
+
+class Pseudonymizer:
+    """Replaces the local part of every address (``anna.berg@example.org`` →
+    ``p1@example.org``) before data goes to the provider, and puts it back in
+    the answer. Domains stay – they matter for the security checks."""
+
+    def __init__(self, active: bool = True):
+        self.active = active
+        self.fwd: dict[str, str] = {}
+        self.back: dict[str, str] = {}
+
+    def mask(self, text: str) -> str:
+        if not self.active or not text:
+            return text
+
+        def repl(m):
+            real = m.group(0).lower()
+            if real.startswith("p") and real in self.back:   # already a pseudonym
+                return m.group(0)
+            if real not in self.fwd:
+                fake = f"p{len(self.fwd) + 1}@{m.group(2).lower()}"
+                self.fwd[real], self.back[fake] = fake, real
+            return self.fwd[real]
+        return _EMAIL.sub(repl, text)
+
+    def unmask(self, text: str) -> str:
+        if not self.active or not text or not self.back:
+            return text
+        return _EMAIL.sub(lambda m: self.back.get(m.group(0).lower(), m.group(0)), text)
+
+    def unmask_obj(self, obj):
+        if isinstance(obj, str):
+            return self.unmask(obj)
+        if isinstance(obj, dict):
+            return {k: self.unmask_obj(v) for k, v in obj.items()}
+        if isinstance(obj, list):
+            return [self.unmask_obj(v) for v in obj]
+        return obj
+
+
+class Meter:
+    """Counts model requests (daily limit) – ``check`` before, ``add`` after each call."""
+
+    def __init__(self, check=None, add=None):
+        self._check, self._add = check, add
+
+    def check(self) -> None:
+        if self._check:
+            self._check()
+
+    def add(self, chars_in: int, chars_out: int) -> None:
+        if self._add:
+            self._add(chars_in, chars_out)
+
+
 @dataclass
 class Answer:
     text: str
@@ -109,11 +166,12 @@ def _gemini_schema(schema: dict) -> dict:
 class _Runner:
     """Executes tool calls and remembers which message ids the model has seen."""
 
-    def __init__(self, tools: Tools, on_call=None):
+    def __init__(self, tools: Tools, on_call=None, pseudo: "Pseudonymizer | None" = None):
         self.tools = tools
         self.seen: set[int] = set()
         self.calls = 0
         self.on_call = on_call
+        self.pseudo = pseudo or Pseudonymizer(False)
 
     def __call__(self, name: str, args: dict) -> tuple[str, bool]:
         self.calls += 1
@@ -121,7 +179,7 @@ class _Runner:
         if name not in known:
             return f"Unknown tool {name}", True
         allowed = set(known[name]["inputSchema"].get("properties", {}))
-        args = {k: v for k, v in (args or {}).items() if k in allowed}
+        args = self.pseudo.unmask_obj({k: v for k, v in (args or {}).items() if k in allowed})
         started = time.monotonic()
         try:
             data = getattr(self.tools, name)(**args)
@@ -135,7 +193,7 @@ class _Runner:
         if self.on_call:
             n = len(data["messages"]) if isinstance(data, dict) and isinstance(data.get("messages"), list) else 1
             self.on_call(name, args, "ok", n, started, None)
-        return json.dumps(data, ensure_ascii=False, default=str)[:60_000], False
+        return self.pseudo.mask(json.dumps(data, ensure_ascii=False, default=str)[:60_000]), False
 
     def _collect(self, data) -> None:
         if isinstance(data, dict):
@@ -149,6 +207,7 @@ class _Runner:
 
 
 def _answer(text: str, runner: _Runner, refused: bool = False) -> Answer:
+    text = runner.pseudo.unmask(text or "")
     ids = []
     for m in re.finditer(r"#(\d{1,10})\b", text or ""):
         mid = int(m.group(1))
@@ -182,8 +241,11 @@ def ask_anthropic(cfg: dict, question: str, runner: _Runner) -> Answer:
     messages: list = [{"role": "user", "content": question}]
     try:
         for _ in range(MAX_ROUNDS):
+            meter = cfg.get("meter") or Meter()
+            meter.check()
             r = client.beta.messages.create(model=cfg["model"], max_tokens=16000, system=SYSTEM,
                                             messages=messages, tools=tools, **_anthropic_kwargs(cfg["model"]))
+            meter.add(len(json.dumps(messages, default=str)), sum(len(getattr(b, "text", "") or "") for b in r.content))
             text = "".join(b.text for b in r.content if b.type == "text")
             if r.stop_reason == "refusal":
                 return _answer(text or "Die KI hat diese Anfrage abgelehnt.", runner, refused=True)
@@ -220,8 +282,11 @@ def ask_openai(cfg: dict, question: str, runner: _Runner) -> Answer:
                                                "parameters": t["inputSchema"]}} for t in _tool_specs()]
     messages: list = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}]
     for _ in range(MAX_ROUNDS):
+        meter = cfg.get("meter") or Meter()
+        meter.check()
         r = _http("POST", f"{base}/chat/completions", headers,
                   {"model": cfg["model"], "messages": messages, "tools": tools})
+        meter.add(len(json.dumps(messages)), len(json.dumps(r)))
         choice = (r.get("choices") or [{}])[0]
         msg = choice.get("message") or {}
         calls = msg.get("tool_calls") or []
@@ -247,9 +312,12 @@ def ask_gemini(cfg: dict, question: str, runner: _Runner) -> Answer:
              for t in _tool_specs()]
     contents: list = [{"role": "user", "parts": [{"text": question}]}]
     for _ in range(MAX_ROUNDS):
+        meter = cfg.get("meter") or Meter()
+        meter.check()
         r = _http("POST", f"{base}/models/{model}:generateContent", headers,
                   {"systemInstruction": {"parts": [{"text": SYSTEM}]}, "contents": contents,
                    "tools": [{"functionDeclarations": decls}]})
+        meter.add(len(json.dumps(contents)), len(json.dumps(r)))
         cand = (r.get("candidates") or [{}])[0]
         content = cand.get("content") or {"role": "model", "parts": []}
         parts = content.get("parts") or []
@@ -272,13 +340,62 @@ def ask(cfg: dict, question: str, tools: Tools, on_call=None) -> Answer:
     question = (question or "").strip()[:4000]
     if not question:
         raise AssistantError("Bitte eine Frage eingeben")
-    runner = _Runner(tools, on_call)
+    pseudo = Pseudonymizer(bool(cfg.get("pseudonymize")))
+    runner = _Runner(tools, on_call, pseudo)
+    question = pseudo.mask(question)
     kind = cfg["kind"]
     if kind == "anthropic":
         return ask_anthropic(cfg, question, runner)
     if kind == "gemini":
         return ask_gemini(cfg, question, runner)
     return ask_openai(cfg, question, runner)
+
+
+def complete(cfg: dict, system: str, prompt: str, max_tokens: int = 4000) -> str:
+    """One request without tools; addresses are pseudonymised when the provider wants that."""
+    pseudo = Pseudonymizer(bool(cfg.get("pseudonymize")))
+    prompt = pseudo.mask(prompt)
+    meter = cfg.get("meter") or Meter()
+    meter.check()
+    kind = cfg["kind"]
+    if kind == "anthropic":
+        import anthropic
+        client = _anthropic_client(cfg.get("base_url") or "", cfg.get("api_key"))
+        try:
+            r = client.beta.messages.create(model=cfg["model"], max_tokens=max_tokens, system=system,
+                                            messages=[{"role": "user", "content": prompt}],
+                                            **_anthropic_kwargs(cfg["model"]))
+        except anthropic.AuthenticationError as exc:
+            raise AssistantError("API-Schlüssel ungültig") from exc
+        except anthropic.RateLimitError as exc:
+            raise AssistantError("Zu viele Anfragen – bitte kurz warten") from exc
+        except anthropic.APIStatusError as exc:
+            raise AssistantError(f"Anthropic meldet {exc.status_code}: {exc.message}"[:300]) from exc
+        except anthropic.APIConnectionError as exc:
+            raise AssistantError("Anthropic nicht erreichbar") from exc
+        if r.stop_reason == "refusal":
+            raise AssistantError("Die KI hat diese Anfrage abgelehnt.")
+        text = "".join(b.text for b in r.content if b.type == "text")
+    elif kind == "gemini":
+        base = (cfg.get("base_url") or KINDS["gemini"][1]).rstrip("/")
+        r = _http("POST", f"{base}/models/{cfg['model'].removeprefix('models/')}:generateContent",
+                  {"x-goog-api-key": cfg.get("api_key") or ""},
+                  {"systemInstruction": {"parts": [{"text": system}]},
+                   "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                   "generationConfig": {"maxOutputTokens": max_tokens}})
+        parts = (((r.get("candidates") or [{}])[0]).get("content") or {}).get("parts") or []
+        text = "".join(p.get("text", "") for p in parts)
+    else:
+        base = (cfg.get("base_url") or "").rstrip("/")
+        if not base:
+            raise AssistantError("Adresse des Servers fehlt")
+        headers = {"Authorization": f"Bearer {cfg['api_key']}"} if cfg.get("api_key") else {}
+        r = _http("POST", f"{base}/chat/completions", headers,
+                  {"model": cfg["model"], "max_tokens": max_tokens,
+                   "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]})
+        text = ((r.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+    meter.add(len(system) + len(prompt), len(text))
+    return pseudo.unmask(text).strip()
 
 
 def list_models(cfg: dict) -> list[str]:

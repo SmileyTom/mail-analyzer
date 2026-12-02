@@ -122,8 +122,20 @@ def _page(request: Request, new_token: str | None = None, saved: int = 0, error:
         "ui": ui, "st": st, "levels": LEVELS, "level_labels": LEVEL_LABELS, "tokens": tokens, "calls": calls,
         "new_token": new_token, "saved": saved, "error": error,
         "endpoint": str(request.base_url).rstrip("/") + "/mcp", "service": service,
-        "providers": providers, "kinds": KINDS,
+        "providers": providers, "kinds": KINDS, **_usage_ctx(request),
     })
+
+
+def _usage_ctx(request: Request) -> dict:
+    from sqlalchemy import func
+
+    from ..models import AiUsage
+    from .assistantweb import per_day, usage_today
+    with request.app.state.factory() as s:
+        rows = s.execute(select(AiUsage.day, func.sum(AiUsage.requests), func.sum(AiUsage.chars_in),
+                                func.sum(AiUsage.chars_out)).group_by(AiUsage.day)
+                         .order_by(AiUsage.day.desc()).limit(7)).all()
+        return {"per_day": per_day(s), "used_today": usage_today(s), "usage_days": rows}
 
 
 def _gate(request: Request):

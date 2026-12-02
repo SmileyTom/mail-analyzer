@@ -588,7 +588,10 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
         ctx["risky_attachments"] = {a.get("name") for a in data.get("attachments") or [] if a.get("findings")}
     ctx["link_confirm"] = simple and ui.simple_link_confirm
     from ..contacts import find_address
+    from ..models import AiOpinion
     ctx["contact"] = find_address(s, msg.from_addr)
+    ctx["ai_opinion"] = s.scalar(select(AiOpinion).where(AiOpinion.message_id == msg.id)
+                                 .order_by(AiOpinion.id.desc()).limit(1))
     ctx["bimi"] = logos_for(s, [msg], ui.bimi_logos, ui.simple_strict).get(msg.id)
     headers = raw_headers(raw)
     by_name: dict[str, list[str]] = {}

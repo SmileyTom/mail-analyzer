@@ -340,8 +340,18 @@ MCP**, like a mailbox, with a connection test that lists the available models:
 * local models via Ollama or LM Studio – nothing leaves your computer
 
 API keys are stored encrypted. Per provider you choose what the assistant may see (the same levels
-as for MCP); every lookup is logged. AI answers can be wrong – the traffic light and the app's own
-checks stay authoritative.
+as for MCP) and whether address local parts are pseudonymised (`anna.berg@…` becomes `p1@…`, the
+domain stays). A daily limit caps the number of AI requests; usage per day is shown. Every lookup
+is logged. AI answers can be wrong – the traffic light and the app's own checks stay authoritative.
+
+With a provider set up, two more buttons appear – both only act when clicked:
+
+* **Writing:** suggest a reply (short, friendly, formal), shorten, fix spelling, translate. The
+  suggestion appears next to the text; nothing changes until you take it over, and you still send
+  yourself.
+* **Reading:** "Get AI second opinion" – the AI looks at language and content in addition to the
+  rule-based checks. Its assessment is shown separately and can only make the traffic light more
+  cautious (green → yellow), never greener.
 
 ## AI access (MCP, read-only)
 

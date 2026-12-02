@@ -18,6 +18,21 @@
       {% endif %}
     </section>
     {% endif %}
+    {% set op = p.ai_opinion %}
+    {% if op or assistant_on() %}
+    <section class="ai-opinion{% if op %} v-{{ op.verdict }}{% endif %}" aria-label="{{ _("Einschätzung der KI") }}">
+      {% if op %}
+      <div class="ai-op-head"><strong>✦ {{ _("Einschätzung der KI – kann sich irren") }}:</strong>
+        {{ _({"ok": "unauffällig", "caution": "Vorsicht", "suspicious": "verdächtig"}[op.verdict]) }}</div>
+      {% if op.summary %}<div>{{ op.summary }}</div>{% endif %}
+      {% if op.reasons %}<ul>{% for r in op.reasons %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+      <div class="muted small">{{ op.provider }} · {{ op.created_at|dt }}{% if assistant_on() %} · <button type="button" class="link ai-opinion-btn" data-message="{{ m.id }}">{{ _("neu einholen") }}</button>{% endif %}</div>
+      {% else %}
+      <button type="button" class="link ai-opinion-btn" data-message="{{ m.id }}" title="{{ _("Die KI prüft Sprache und Inhalt zusätzlich zu den Regeln der App. Die Ampel bleibt maßgeblich – die KI kann sie höchstens vorsichtiger machen.") }}">✦ {{ _("KI-Zweitmeinung einholen") }}</button>
+      {% endif %}
+      <span class="muted small ai-op-wait" hidden>{{ _("Die KI prüft …") }}</span>
+    </section>
+    {% endif %}
     <div class="meta">
       {% if p.simple %}
       <div class="sender-simple">{% if p.bimi %}<img class="bimi-logo" src="/bimi/{{ p.bimi.sha256 }}.svg" alt="{{ _("Markenlogo") }}" title="{{ _("Markenlogo (BIMI)") }} · {% if p.bimi.source == 'vmc' %}{{ _("geprüftes Markenzertifikat von") }} {{ p.bimi.issuer }}{% else %}{{ _("ohne Zertifikat") }}{% endif %}">{% endif %}<strong>{{ m.from_name or m.from_addr or _("(kein Absender)") }}</strong>

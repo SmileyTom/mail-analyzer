@@ -177,3 +177,95 @@ def test_provider_setup_and_assistant_page(client, monkeypatch):
     assert "Assistent · Anthropic" in client.get("/settings/ai").text            # logged
     client.post(f"/settings/ai/providers/{p.id}/delete", headers=ORIGIN)
     assert "Noch kein KI-Anbieter" in client.get("/assistant").text
+
+
+# ------------------------------------------------- stage 4-6 building blocks
+def test_pseudonymizer_masks_local_parts_and_restores(tools, monkeypatch):
+    p = asst.Pseudonymizer()
+    masked = p.mask("Von Anna.Berg@example.org an tom@x.de, nochmal anna.berg@example.org")
+    assert masked == "Von p1@example.org an p2@x.de, nochmal p1@example.org"
+    assert p.unmask("Schreib p1@example.org") == "Schreib anna.berg@example.org"
+    # in the tool loop: results masked for the model, arguments unmasked for the archive
+    fake = FakeAnthropic([
+        SimpleNamespace(stop_reason="tool_use", content=[block(type="tool_use", id="a", name="search_messages",
+                                                               input={"query": "dmarc:fail"})]),
+        SimpleNamespace(stop_reason="tool_use", content=[block(type="tool_use", id="b", name="search_messages",
+                                                               input={"query": "from:p1@phish.example"})]),
+        SimpleNamespace(stop_reason="end_turn", content=[block(type="text", text="Absender p1@phish.example")]),
+    ])
+    monkeypatch.setattr(asst, "_anthropic_client", lambda base, key: fake)
+    ans = asst.ask({"kind": "anthropic", "model": "claude-opus-5-5", "pseudonymize": True}, "x", tools)
+    first_result = fake.requests[1]["messages"][-1]["content"][0]["content"]
+    assert "paypal@phish.example" not in first_result and "p1@phish.example" in first_result
+    second_result = json.loads(fake.requests[2]["messages"][-1]["content"][0]["content"])
+    assert second_result["total"] == 1                       # the real address was searched
+    assert ans.text == "Absender paypal@phish.example"
+
+
+def test_complete_and_meter_for_each_kind(monkeypatch):
+    counted = []
+    meter = asst.Meter(check=lambda: None, add=lambda i, o: counted.append((i, o)))
+    fake = FakeAnthropic([SimpleNamespace(stop_reason="end_turn", content=[block(type="text", text=" Hallo ")])])
+    monkeypatch.setattr(asst, "_anthropic_client", lambda base, key: fake)
+    assert asst.complete({"kind": "anthropic", "model": "claude-opus-5-5", "meter": meter}, "sys", "p") == "Hallo"
+    assert "tools" not in fake.requests[0] and fake.requests[0]["system"] == "sys"
+    monkeypatch.setattr(asst, "_http", lambda m, u, h, b=None: {"choices": [{"message": {"content": "ok"}}]})
+    assert asst.complete({"kind": "mistral", "base_url": "https://api.mistral.ai/v1", "model": "m", "meter": meter},
+                         "s", "p") == "ok"
+    monkeypatch.setattr(asst, "_http", lambda m, u, h, b=None: {"candidates": [{"content": {"parts": [{"text": "g"}]}}]})
+    assert asst.complete({"kind": "gemini", "model": "g", "meter": meter}, "s", "p") == "g"
+    assert len(counted) == 3
+
+    def full():
+        raise asst.AssistantError("Tageslimit erreicht")
+    with pytest.raises(asst.AssistantError, match="Tageslimit"):
+        asst.complete({"kind": "mistral", "base_url": "x", "model": "m", "meter": asst.Meter(check=full)}, "s", "p")
+
+
+def test_reply_help_opinion_and_limit(client, monkeypatch, store):
+    from mailanalyzer.models import AiUsage, Draft, Message
+    from mailanalyzer.verdict import level_for_list
+    factory = client.app.state.factory
+    client.post("/settings/ai/providers", headers=ORIGIN,
+                data={"kind": "ollama", "level": "meta", "model": "llama", "pseudonymize": "on"})
+    with factory() as s:
+        m = mail(s, store=client.app.state.store)
+        m.body_text = "Hallo, kommst du am Freitag?"
+        d = Draft(account_id="test", identity="me@example.net", mode="reply", ref_message_id=m.id, subject="Re: x",
+                  body="ja klar\n\n> Hallo, kommst du am Freitag?")
+        s.add(d)
+        s.commit()
+        mid, did = m.id, d.id
+        assert level_for_list(m) == "green"
+    prompts = []
+
+    def fake_complete(cfg, system, prompt, max_tokens=4000):
+        prompts.append((cfg, prompt))
+        cfg["meter"].check()
+        cfg["meter"].add(10, 5)
+        if "security analyst" in system:
+            return 'Meine Antwort: {"verdict": "caution", "summary": "Druck und Zahlung.", "reasons": ["Eile"]}'
+        return "Ja, ich komme gern!"
+
+    monkeypatch.setattr("mailanalyzer.assistant.complete", fake_complete)
+    r = client.post(f"/compose/{did}/ai", headers=ORIGIN, json={"action": "reply_friendly", "text": "ja klar"}).json()
+    assert r == {"ok": True, "text": "Ja, ich komme gern!"}
+    cfg, prompt = prompts[-1]
+    assert cfg["pseudonymize"] is True and "ja klar" in prompt
+    assert "kommst du am Freitag" not in prompt and "Text not shared" in prompt     # level meta: no mail text
+    assert client.post(f"/compose/{did}/ai", headers=ORIGIN, json={"action": "shorten", "text": ""}).json()["ok"] is False
+
+    op = client.post(f"/messages/{mid}/ai-opinion", headers=ORIGIN, json={}).json()
+    assert op["ok"] and op["verdict"] == "caution" and op["reasons"] == ["Eile"]
+    with factory() as s:
+        m = s.get(Message, mid)
+        assert m.ai_verdict == "caution" and level_for_list(m) == "yellow"        # never greener, here more careful
+        assert s.query(AiUsage).one().requests == 2
+    pane = client.get(f"/messages/{mid}/pane").text
+    assert "Einschätzung der KI" in pane and "Druck und Zahlung." in pane
+
+    client.post("/settings/ai/limits", headers=ORIGIN, data={"per_day": "2"})
+    r = client.post(f"/compose/{did}/ai", headers=ORIGIN, json={"action": "proofread", "text": "ja klar"}).json()
+    assert r["ok"] is False and "Tageslimit" in r["error"]
+    page = client.get("/settings/ai").text
+    assert 'name="per_day" min="0" max="100000" value="2"' in page and "2 Anfragen" in page

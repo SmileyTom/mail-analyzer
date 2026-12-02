@@ -5,6 +5,12 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- AI reply help in the editor: suggest a reply (short, friendly, formal), shorten, proofread,
+  translate – shown as a suggestion to take over or discard.
+- AI second opinion in the reading pane (on request): an assessment of language and content next to
+  the rule-based checks; it can only make the traffic light more cautious, never greener.
+- AI providers: optional pseudonymisation of addresses (local parts) and a daily request limit
+  with usage per day (Settings → AI & MCP).
 - "Ask your mail": an optional AI assistant (✦ Ask in the top bar) that answers questions about the
   archive with the read-only tools and lists the messages it refers to. Providers: Anthropic
   (Claude), OpenAI, Google Gemini, Mistral, local models (Ollama, LM Studio) and any other

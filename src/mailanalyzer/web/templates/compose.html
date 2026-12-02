@@ -45,6 +45,26 @@
       <p class="muted small cpk-empty" hidden>{{ _("Keine Kontakte gefunden.") }} <a href="/contacts" target="_blank" rel="noopener">{{ _("Adressbuch öffnen") }}</a></p>
       <div class="dialog-actions"><button type="button" class="cpk-done primary">{{ _("Fertig") }}</button></div>
     </dialog>
+    {% if assistant_on() %}
+    <div class="ai-bar" role="toolbar" aria-label="{{ _("KI-Hilfe") }}">
+      <span class="muted small">✦ {{ _("KI:") }}</span>
+      {% if ref and d.mode in ("reply", "reply_all") %}
+      <button type="button" data-ai="reply_short">{{ _("Antwort vorschlagen: kurz") }}</button>
+      <button type="button" data-ai="reply_friendly">{{ _("freundlich") }}</button>
+      <button type="button" data-ai="reply_formal">{{ _("förmlich") }}</button>
+      {% endif %}
+      <button type="button" data-ai="shorten">{{ _("Kürzen") }}</button>
+      <button type="button" data-ai="proofread">{{ _("Rechtschreibung") }}</button>
+      <button type="button" data-ai="translate_en">{{ _("→ Englisch") }}</button>
+      <button type="button" data-ai="translate_de">{{ _("→ Deutsch") }}</button>
+    </div>
+    <div class="ai-suggestion" hidden>
+      <div class="muted small ai-sugg-head">{{ _("Vorschlag der KI – erst prüfen, dann übernehmen:") }}</div>
+      <textarea class="ai-sugg-text" rows="8"></textarea>
+      <div><button type="button" class="primary ai-accept">{{ _("Übernehmen") }}</button>
+        <button type="button" class="link ai-discard">{{ _("Verwerfen") }}</button></div>
+    </div>
+    {% endif %}
     <textarea name="body" rows="22" spellcheck="true">{{ d.body }}</textarea>
     <div class="attachments">
       <ul class="att-list">
