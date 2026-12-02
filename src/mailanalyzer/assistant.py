@@ -335,6 +335,47 @@ def ask_gemini(cfg: dict, question: str, runner: _Runner) -> Answer:
     return _answer("Zu viele Schritte – bitte die Frage enger stellen.", runner)
 
 
+def _responses_text(r: dict) -> str:
+    """Text of a Responses API result (message items, output_text parts)."""
+    out = []
+    for item in r.get("output") or []:
+        if item.get("type") == "message":
+            out += [c.get("text", "") for c in item.get("content") or [] if c.get("type") == "output_text"]
+    return "".join(out)
+
+
+def ask_openai_responses(cfg: dict, question: str, runner: _Runner) -> Answer:
+    """OpenAI: newer models take function tools only on /v1/responses. The
+    conversation continues server-side with previous_response_id."""
+    base = (cfg.get("base_url") or KINDS["openai"][1]).rstrip("/")
+    headers = {"Authorization": f"Bearer {cfg['api_key']}"} if cfg.get("api_key") else {}
+    tools = [{"type": "function", "name": t["name"], "description": t["description"], "parameters": t["inputSchema"]}
+             for t in _tool_specs()]
+    body: dict = {"model": cfg["model"], "instructions": SYSTEM, "tools": tools,
+                  "input": [{"role": "user", "content": question}]}
+    for _ in range(MAX_ROUNDS):
+        meter = cfg.get("meter") or Meter()
+        meter.check()
+        r = _http("POST", f"{base}/responses", headers, body)
+        meter.add(len(json.dumps(body)), len(json.dumps(r)))
+        calls = [i for i in r.get("output") or [] if i.get("type") == "function_call"]
+        if not calls:
+            if r.get("status") == "incomplete":
+                return _answer(_responses_text(r) + "\n\n(Antwort gekürzt)", runner)
+            return _answer(_responses_text(r), runner)
+        outputs = []
+        for c in calls:
+            try:
+                args = json.loads(c.get("arguments") or "{}")
+            except json.JSONDecodeError:
+                args = {}
+            out, _err = runner(c.get("name", ""), args if isinstance(args, dict) else {})
+            outputs.append({"type": "function_call_output", "call_id": c.get("call_id"), "output": out})
+        body = {"model": cfg["model"], "instructions": SYSTEM, "tools": tools,
+                "previous_response_id": r.get("id"), "input": outputs}
+    return _answer("Zu viele Schritte – bitte die Frage enger stellen.", runner)
+
+
 def ask(cfg: dict, question: str, tools: Tools, on_call=None) -> Answer:
     """cfg: kind, base_url, model, api_key (plain)."""
     question = (question or "").strip()[:4000]
@@ -348,6 +389,8 @@ def ask(cfg: dict, question: str, tools: Tools, on_call=None) -> Answer:
         return ask_anthropic(cfg, question, runner)
     if kind == "gemini":
         return ask_gemini(cfg, question, runner)
+    if kind == "openai":
+        return ask_openai_responses(cfg, question, runner)
     return ask_openai(cfg, question, runner)
 
 
@@ -385,6 +428,13 @@ def complete(cfg: dict, system: str, prompt: str, max_tokens: int = 4000) -> str
                    "generationConfig": {"maxOutputTokens": max_tokens}})
         parts = (((r.get("candidates") or [{}])[0]).get("content") or {}).get("parts") or []
         text = "".join(p.get("text", "") for p in parts)
+    elif kind == "openai":
+        base = (cfg.get("base_url") or KINDS["openai"][1]).rstrip("/")
+        headers = {"Authorization": f"Bearer {cfg['api_key']}"} if cfg.get("api_key") else {}
+        r = _http("POST", f"{base}/responses", headers,
+                  {"model": cfg["model"], "instructions": system, "max_output_tokens": max_tokens,
+                   "input": [{"role": "user", "content": prompt}]})
+        text = _responses_text(r)
     else:
         base = (cfg.get("base_url") or "").rstrip("/")
         if not base:

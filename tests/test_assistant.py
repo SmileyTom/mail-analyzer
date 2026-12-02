@@ -282,8 +282,38 @@ def test_openai_token_limit_parameter(monkeypatch):
         return {"choices": [{"message": {"content": "ok"}}]}
 
     monkeypatch.setattr(asst, "_http", fake_http)
-    assert asst.complete({"kind": "openai", "base_url": "https://api.openai.com/v1", "model": "gpt-x"}, "s", "p") == "ok"
-    assert "max_completion_tokens" in sent[0] and len(sent) == 1
-    sent.clear()   # a compatible server that wants the new name: switches once
+    # a compatible server that wants the new name: switches once
     assert asst.complete({"kind": "compatible", "base_url": "https://gw.example/v1", "model": "m"}, "s", "p") == "ok"
     assert "max_tokens" in sent[0] and "max_completion_tokens" in sent[1] and len(sent) == 2
+
+
+
+def test_openai_uses_responses_api(tools, monkeypatch):
+    pid = tools.phish_id
+    replies = [
+        {"id": "resp_1", "status": "completed", "output": [
+            {"type": "reasoning", "id": "rs_1", "summary": []},
+            {"type": "function_call", "call_id": "call_1", "name": "search_messages",
+             "arguments": json.dumps({"query": "dmarc:fail"})}]},
+        {"id": "resp_2", "status": "completed", "output": [
+            {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": f"Gefunden: #{pid}"}]}]},
+    ]
+    sent = []
+    monkeypatch.setattr(asst, "_http", lambda m, u, h, b=None: (sent.append((u, b)), replies.pop(0))[1])
+    ans = asst.ask({"kind": "openai", "base_url": "https://api.openai.com/v1", "model": "gpt-x", "api_key": "k"},
+                   "Phishing?", tools)
+    assert ans.message_ids == [pid] and ans.text == f"Gefunden: #{pid}"
+    url, first = sent[0]
+    assert url == "https://api.openai.com/v1/responses" and "reasoning_effort" not in first
+    assert first["tools"][0]["type"] == "function" and "parameters" in first["tools"][0]
+    second = sent[1][1]
+    assert second["previous_response_id"] == "resp_1"
+    assert second["input"][0]["type"] == "function_call_output" and second["input"][0]["call_id"] == "call_1"
+    assert json.loads(second["input"][0]["output"])["total"] == 1
+    # single requests (reply help, second opinion) also go to /responses
+    sent.clear()
+    monkeypatch.setattr(asst, "_http", lambda m, u, h, b=None: (sent.append((u, b)), {"output": [
+        {"type": "message", "content": [{"type": "output_text", "text": " ok "}]}]})[1])
+    assert asst.complete({"kind": "openai", "model": "gpt-x", "api_key": "k"}, "sys", "p", 500) == "ok"
+    assert sent[0][0].endswith("/responses") and sent[0][1]["max_output_tokens"] == 500
+    assert "max_tokens" not in sent[0][1]

@@ -8,9 +8,10 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - MCP: a new setting lets AI programs add and remove tags (off by default). Tags are local labels;
   nothing changes on the mail server; every change is logged. The message list picks up tag changes
   made elsewhere within about 20 seconds.
-- Fix: AI reply help and second opinion with newer OpenAI models failed with "Unsupported parameter:
-  'max_tokens'". OpenAI now gets `max_completion_tokens`; other compatible servers switch
-  automatically when they ask for it.
+- Fix: the AI features failed with newer OpenAI models ("Unsupported parameter: 'max_tokens'",
+  "Function tools with reasoning_effort are not supported … use /v1/responses"). The OpenAI
+  provider now uses the Responses API; other compatible servers keep chat completions and switch
+  to `max_completion_tokens` automatically when they ask for it.
 
 ## 1.2.0 – 2026-12-02
 
