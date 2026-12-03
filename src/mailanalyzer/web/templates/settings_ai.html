@@ -18,11 +18,13 @@
   <table class="grid">
     <tr><th></th><th>{{ _("Name") }}</th><th>{{ _("Modell") }}</th><th>{{ _("darf sehen") }}</th><th>{{ _("Schlüssel") }}</th><th></th></tr>
     {% for pr in providers %}
-    <tr><td>{% if pr.active %}<strong>✓ {{ _("aktiv") }}</strong>{% else %}<form method="post" action="/settings/ai/providers/{{ pr.id }}/activate"><button type="submit" class="link">{{ _("Aktivieren") }}</button></form>{% endif %}</td>
-      <td>{{ pr.name }} <span class="muted small">{{ _(kinds[pr.kind][0]) }}</span></td><td><code>{{ pr.model }}</code></td>
-      <td>{{ _(level_labels[pr.level]) }}</td><td>{{ "✓" if pr.api_key else "–" }}</td>
-      <td><details class="pr-edit"><summary class="link">{{ _("Bearbeiten") }}</summary>{% with p = pr %}{% include "_ai_provider_form.html" %}{% endwith %}</details>
-        <form method="post" action="/settings/ai/providers/{{ pr.id }}/delete" class="ask-confirm" data-confirm="{{ _("Anbieter löschen? Der gespeicherte Schlüssel wird entfernt.") }}"><button type="submit" class="link danger">{{ _("Löschen") }}</button></form></td></tr>
+    <tr><td>{% if pr.id == active_id %}<strong>✓ {{ _("aktiv") }}</strong>{% else %}<form method="post" action="/settings/ai/providers/{{ pr.id }}/activate"><button type="submit" class="link">{{ _("Aktivieren") }}</button></form>{% endif %}</td>
+      <td>{{ pr.name }} <span class="muted small">{{ _(kinds[pr.kind][0]) }}</span>
+        {% if pr.id not in mine %}<span class="badge small">{{ _("geteilt vom Admin") }}</span>{% elif pr.shared %}<span class="badge small">{{ _("für alle Benutzer geteilt") }}</span>{% endif %}</td>
+      <td><code>{{ pr.model }}</code></td>
+      <td>{{ _(level_labels[pr.level]) }}</td><td>{% if pr.id in mine %}{{ "✓" if pr.api_key else "–" }}{% else %}<span class="muted small">{{ _("beim Admin") }}</span>{% endif %}</td>
+      <td>{% if pr.id in mine %}<details class="pr-edit"><summary class="link">{{ _("Bearbeiten") }}</summary>{% with p = pr %}{% include "_ai_provider_form.html" %}{% endwith %}</details>
+        <form method="post" action="/settings/ai/providers/{{ pr.id }}/delete" class="ask-confirm" data-confirm="{{ _("Anbieter löschen? Der gespeicherte Schlüssel wird entfernt.") }}"><button type="submit" class="link danger">{{ _("Löschen") }}</button></form>{% endif %}</td></tr>
     {% endfor %}
   </table>
   {% endif %}
@@ -30,7 +32,13 @@
     <label>{{ _("Höchstens") }} <input type="number" name="per_day" min="0" max="100000" value="{{ per_day }}"> {{ _("KI-Anfragen pro Tag") }}</label>
     <button type="submit">{{ _("Speichern") }}</button>
     <span class="muted small">{{ _("heute:") }} {{ used_today }} · {{ _("0 = ohne Grenze") }}</span>
+    {% if multi_user and is_admin %}
+    <label>{{ _("Geteilte Anbieter: höchstens") }} <input type="number" name="shared_per_day" min="0" max="100000" value="{{ shared_per_day }}"> {{ _("Anfragen pro Benutzer und Tag") }}</label>
+    {% elif multi_user and shared_per_day and providers|rejectattr("id", "in", mine)|list %}
+    <span class="muted small">{{ _("Geteilte Anbieter: {used} von {limit} Anfragen heute", used=shared_used_today, limit=shared_per_day) }}</span>
+    {% endif %}
   </form>
+  {% if shared_usage %}<p class="muted small">{{ _("Geteilte Anbieter heute:") }} {% for name, n in shared_usage %}{{ name }}: {{ n }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
   {% if usage_days %}<p class="muted small">{{ _("Verbrauch:") }} {% for d, n, ci, co in usage_days %}{{ d }}: {{ n }} {{ _("Anfragen") }} (≈ {{ ((ci or 0) + (co or 0)) // 4000 }}k {{ _("Tokens") }}){% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
   <details class="pr-new" {% if not providers %}open{% endif %}><summary><strong>＋ {{ _("KI-Anbieter hinzufügen") }}</strong></summary>
     {% with p = none %}{% include "_ai_provider_form.html" %}{% endwith %}
@@ -40,7 +48,12 @@
   <form method="post" action="/settings/ai" class="ai-form">
     <fieldset>
       <legend>{{ _("Zugriff") }}</legend>
-      <label class="check"><input type="checkbox" name="enabled" {% if st.enabled %}checked{% endif %}> {{ _("MCP-Zugriff erlauben") }}</label>
+      {% if multi_user and is_admin %}
+      <label class="check"><input type="checkbox" name="system" {% if st.system %}checked{% endif %}> {{ _("MCP für diese Installation erlauben (alle Benutzer)") }}</label>
+      {% elif multi_user and not st.system %}
+      <p class="notice small">{{ _("MCP ist für diese Installation abgeschaltet – das kann nur ein Admin ändern.") }}</p>
+      {% endif %}
+      <label class="check"><input type="checkbox" name="enabled" {% if st.own %}checked{% endif %}> {{ _("MCP-Zugriff auf meine Mails erlauben") if multi_user else _("MCP-Zugriff erlauben") }}</label>
       <p class="muted">{{ _("Was ein KI-Programm sehen darf:") }}</p>
       {% for lv in levels %}
       <label class="check indent"><input type="radio" name="level" value="{{ lv }}" {% if st.level == lv %}checked{% endif %}> {{ _(level_labels[lv]) }}</label>

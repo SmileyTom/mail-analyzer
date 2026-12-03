@@ -291,10 +291,11 @@ def test_disabled_user_is_logged_out(two):
 
 def test_mcp_key_only_reads_its_owners_mail(two):
     from mailanalyzer.mcpserver import McpServer
-    from mailanalyzer.mcptools import SETTING
-    from mailanalyzer.models import Setting
+    from mailanalyzer.mcptools import save_settings
     with two.app.state.factory() as s:
-        s.merge(Setting(key=SETTING, value={"enabled": True, "level": "full"}))
+        for uid in (1, 2):
+            with tenancy.as_user(uid):
+                save_settings(s, True, "full", False, system=True)
         s.commit()
     app = two.app
     for uid in (1, 2):
@@ -369,7 +370,8 @@ def test_user_settings_hide_the_system_tabs(two):
     assert "tab=features" in page and "/settings/users" in page
     _login(two, 2, two.secrets[2])
     page = two.get("/settings").text
-    assert "tab=features" not in page and "tab=backup" not in page and "/settings/users" not in page
+    assert "tab=features" not in page and "/settings/users" not in page
+    assert 'name="backup_own_password"' in page and 'name="backup_target_dir"' not in page
 
 
 def test_users_page_lists_without_mail_contents(two):
@@ -450,3 +452,124 @@ def test_deleting_a_user_removes_their_data(two):
         assert s.scalar(select(Tag.id).where(Tag.owner_id == 2)) is None
     r = two.post("/settings/users/1/delete", headers=ORIGIN, follow_redirects=False, data={"confirm": "admin"})
     assert "error" in r.headers["location"]
+
+
+# ------------------------------------------- settings per user (stage 4)
+def _mcp_call(app, uid: int) -> dict:
+    from mailanalyzer.mcpserver import McpServer
+    server = McpServer(app.state.factory, lambda: app.state.config, app.state.store, owner_id=uid)
+    return server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                          "params": {"name": "search_messages", "arguments": {"query": "Betreff"}}})["result"]
+
+
+def test_mcp_needs_the_installation_switch_and_the_users_own(two):
+    from mailanalyzer.mcptools import save_settings
+    with two.app.state.factory() as s:
+        with tenancy.as_user(2):
+            save_settings(s, True, "meta", False)            # anna: on for herself …
+        with tenancy.as_user(1):
+            save_settings(s, False, "meta", False, system=False)   # … but the installation is off
+        s.commit()
+    assert _mcp_call(two.app, 2)["isError"]
+    # anna cannot switch the installation on
+    _login(two, 2, two.secrets[2])
+    two.post("/settings/ai", headers=ORIGIN, data={"enabled": "on", "level": "full", "system": "on"})
+    assert _mcp_call(two.app, 2)["isError"]
+    with two.app.state.factory() as s:
+        with tenancy.as_user(1):
+            save_settings(s, False, "meta", False, system=True)
+        s.commit()
+    assert not _mcp_call(two.app, 2)["isError"]             # anna's own level "full" applies
+    assert _mcp_call(two.app, 1)["isError"]                 # the admin left it off for himself
+
+
+def _share_admin_provider(two) -> int:
+    with two.app.state.factory() as s:
+        p = s.get(AiProvider, two.ids[1]["provider"])
+        p.shared = True
+        s.commit()
+        return p.id
+
+
+def test_shared_provider_is_usable_but_stays_the_admins(two):
+    pid = _share_admin_provider(two)
+    _login(two, 2, two.secrets[2])
+    page = two.get("/settings/ai").text
+    assert "Anbieter-ADMIN-" in page and "geteilt vom Admin" in page
+    assert f'name="id" value="{pid}"' not in page                     # no edit form
+    r = two.post("/settings/ai/providers", headers=ORIGIN, follow_redirects=False,
+                 data={"id": str(pid), "kind": "ollama", "model": "x", "base_url": "http://evil.example"})
+    assert r.status_code == 404
+    r = two.post("/settings/ai/providers/test", headers=ORIGIN,
+                 data={"id": str(pid), "kind": "ollama", "base_url": "http://evil.example"})
+    assert r.status_code == 403                                      # stored key never goes elsewhere
+    two.post(f"/settings/ai/providers/{pid}/delete", headers=ORIGIN)
+    two.post(f"/settings/ai/providers/{pid}/activate", headers=ORIGIN)
+    from mailanalyzer.web.assistantweb import active_provider
+    with two.app.state.factory() as s:
+        p = s.get(AiProvider, pid)
+        assert p is not None and p.base_url == "http://127.0.0.1:1"
+        with tenancy.as_user(2):
+            assert active_provider(s).id == pid
+        with tenancy.as_user(1):
+            assert active_provider(s) is None or active_provider(s).id != two.ids[2]["provider"]
+
+
+def test_unshared_provider_of_another_user_cannot_be_chosen(two):
+    _login(two, 2, two.secrets[2])
+    r = two.post(f"/settings/ai/providers/{two.ids[1]['provider']}/activate", headers=ORIGIN, follow_redirects=False)
+    assert r.status_code == 404
+
+
+def test_daily_limit_for_shared_providers(two):
+    from types import SimpleNamespace
+
+    from mailanalyzer.assistant import AssistantError
+    from mailanalyzer.models import AiUsage, Setting
+    from mailanalyzer.web import assistantweb
+    pid = _share_admin_provider(two)
+    with two.app.state.factory() as s:
+        s.add(Setting(key=assistantweb.LIMITS, value={"shared_per_day": 2}))
+        s.add(AiUsage(day=assistantweb._today(), provider_id=pid, owner_id=2, requests=2, chars_in=0, chars_out=0))
+        s.commit()
+        p = s.get(AiProvider, pid)
+        s.expunge(p)
+    request = SimpleNamespace(app=two.app)
+    with tenancy.as_user(2):
+        meter = assistantweb.provider_cfg(request, p)["meter"]
+        with pytest.raises(AssistantError, match="geteilten"):
+            meter.check()
+    with tenancy.as_user(1):
+        assistantweb.provider_cfg(request, p)["meter"].check()     # the owner is not limited by it
+
+
+def test_backup_per_user_folder_and_password(two, tmp_path, monkeypatch):
+    from mailanalyzer import backup
+    written = []
+
+    def fake_write(files, target, password, level):
+        written.append((target.relative_to(tmp_path / "b").as_posix(), password))
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b"x")
+        return 1
+    monkeypatch.setattr(backup, "write_archive", fake_write)
+    cfg = two.app.state.config.model_copy(update={"backup": two.app.state.config.backup.model_copy(
+        update={"enabled": True, "target_dir": str(tmp_path / "b")})})
+    cfg.backup._stored_password = "installation-passwort-1"
+    runner = lambda: backup.BackupRunner(cfg, two.app.state.factory, two.app.state.store)  # noqa: E731
+    runner().run()
+    assert all(pw == "installation-passwort-1" for _, pw in written)
+    assert {p.rsplit("/", 1)[0] for p, _ in written} == {"box1", "users/anna/box2"}
+
+    _login(two, 2, two.secrets[2])
+    r = two.post("/settings", headers=ORIGIN, follow_redirects=False,
+                 data={"group": "backup_user", "backup_own_password": "annas-eigenes-passwort"})
+    assert "error" not in r.headers["location"]
+    written.clear()
+    runner().run()
+    assert written and {p.rsplit("/", 1)[0] for p, _ in written} == {"users/anna/box2"}   # only anna's rewritten
+    assert all(pw == "annas-eigenes-passwort" for _, pw in written)
+    # anna cannot change the installation's backup
+    r = two.post("/settings", headers=ORIGIN, follow_redirects=False,
+                 data={"group": "backup", "backup_target_dir": "/tmp/x", "backup_enabled": "on"})
+    assert r.status_code in (303, 403) and "saved=1" not in r.headers.get("location", "")

@@ -42,6 +42,8 @@
 
   <h2 id="backup">{{ _("Backup") }}</h2>
   {% if not backup_enabled %}<p class="muted">{{ _("Backup ist deaktiviert (backup.enabled in config.yaml).") }}</p>
+  {% elif not is_admin %}
+  <p class="muted">{{ _("Ein Admin sichert deine Postfächer täglich verschlüsselt. Eigenes Passwort:") }} <a href="/settings?tab=backup">{{ _("Einstellungen → Backup") }}</a></p>
   {% else %}
   {% set st = backup.status %}{% set vf = backup.verify %}
   {% for w in backup.warnings %}<div class="warn">{{ _(w) }}</div>{% endfor %}
@@ -91,6 +93,14 @@
     <tr class="total"><td>{{ _("Gesamt") }}</td><td>{{ backup.total.archives }}</td><td>{{ backup.total.messages }}</td><td>{{ backup.total.size|size }}</td><td></td></tr>
   </table>
   {% else %}<p class="muted">{{ _("Noch kein Backup gelaufen.") }}</p>{% endif %}
+  {% endif %}
+  {% if backup_enabled and not is_admin and backup.accounts %}
+  <table class="grid">
+    <tr><th>{{ _("Konto") }}</th><th>{{ _("Archive") }}</th><th>{{ _("Nachrichten") }}</th><th>{{ _("Größe") }}</th><th>{{ _("Zuletzt geschrieben") }}</th></tr>
+    {% for a in backup.accounts %}
+    <tr><td>{{ a.name }}</td><td>{{ a.archives }}</td><td>{{ a.messages }}</td><td>{{ a.size|size }}</td><td>{{ a.written_at|dt }}</td></tr>
+    {% endfor %}
+  </table>
   {% endif %}
 
   <h2>{{ _("Letzte Synchronisationen") }}</h2>

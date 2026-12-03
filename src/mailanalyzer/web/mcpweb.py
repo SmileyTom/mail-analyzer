@@ -15,10 +15,12 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
+from .. import auth
 from ..db import session_scope
 from ..mcpserver import McpServer, _error
-from ..mcptools import LEVELS, SETTING, settings as mcp_settings
+from ..mcptools import LEVELS, save_settings as save_mcp, settings as mcp_settings
 from ..assistant import KINDS
+from .assistantweb import active_provider, is_own
 from ..models import AiProvider, ApiToken, AppUser, McpCall, Setting, utcnow
 from ..settings import effective_ui
 from . import authweb
@@ -118,6 +120,8 @@ def _page(request: Request, new_token: str | None = None, saved: int = 0, error:
         tokens = list(s.scalars(select(ApiToken).where(ApiToken.revoked_at.is_(None)).order_by(ApiToken.id)))
         calls = list(s.scalars(select(McpCall).order_by(McpCall.id.desc()).limit(50)))
         providers = list(s.scalars(select(AiProvider).order_by(AiProvider.id)))
+        active = active_provider(s)
+        mine = {pr.id for pr in providers if is_own(pr)}
         ui = effective_ui(s, request.app.state.config)
         for x in tokens + calls + providers:
             s.expunge(x)
@@ -126,7 +130,8 @@ def _page(request: Request, new_token: str | None = None, saved: int = 0, error:
         "ui": ui, "st": st, "levels": LEVELS, "level_labels": LEVEL_LABELS, "tokens": tokens, "calls": calls,
         "new_token": new_token, "saved": saved, "error": error,
         "endpoint": str(request.base_url).rstrip("/") + "/mcp", "service": service,
-        "providers": providers, "kinds": KINDS, **_usage_ctx(request),
+        "providers": providers, "active_id": active.id if active else None, "mine": mine,
+        "kinds": KINDS, **_usage_ctx(request),
     })
 
 
@@ -134,12 +139,15 @@ def _usage_ctx(request: Request) -> dict:
     from sqlalchemy import func
 
     from ..models import AiUsage
-    from .assistantweb import per_day, usage_today
+    from .assistantweb import per_day, shared_per_day, shared_usage_by_user, usage_today
     with request.app.state.factory() as s:
         rows = s.execute(select(AiUsage.day, func.sum(AiUsage.requests), func.sum(AiUsage.chars_in),
                                 func.sum(AiUsage.chars_out)).group_by(AiUsage.day)
                          .order_by(AiUsage.day.desc()).limit(7)).all()
-        return {"per_day": per_day(s), "used_today": usage_today(s), "usage_days": rows}
+        admin = authweb.is_admin(request)
+        return {"per_day": per_day(s), "used_today": usage_today(s), "usage_days": rows,
+                "shared_per_day": shared_per_day(s), "shared_used_today": usage_today(s, shared_only=True),
+                "shared_usage": shared_usage_by_user(s) if admin else []}
 
 
 def _gate(request: Request):
@@ -163,12 +171,13 @@ async def ai_settings_save(request: Request):
     level = str(form.get("level") or "meta")
     if level not in LEVELS:
         raise HTTPException(400, "unknown level")
+    enabled = form.get("enabled") == "on"
     with session_scope(request.app.state.factory) as s:
-        row = s.get(Setting, SETTING) or Setting(key=SETTING)
-        row.value = {"enabled": form.get("enabled") == "on", "level": level,
-                     "allow_tags": form.get("allow_tags") == "on"}
-        row.updated_at = utcnow()
-        s.add(row)
+        system = None
+        if authweb.is_admin(request):
+            # one user: one switch; several: the admin also decides for the installation
+            system = (form.get("system") == "on") if auth.multi_user(s) else (enabled or mcp_settings(s)["system"])
+        save_mcp(s, enabled, level, form.get("allow_tags") == "on", system)
     if "application/json" in request.headers.get("accept", ""):
         return {"ok": True}
     return RedirectResponse("/settings/ai?saved=1", status_code=303)

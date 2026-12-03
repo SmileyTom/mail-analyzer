@@ -184,6 +184,22 @@
       {# ---------------------------------------------------------------- backup #}
       <section class="settings-panel" data-panel="backup" {% if tab != "backup" %}hidden{% endif %}>
         <h2>{{ _("Backup") }}</h2>
+        {% if multi_user %}
+        <form method="post" action="/settings" class="fieldset-grid">
+          <input type="hidden" name="group" value="backup_user">
+          <fieldset id="backup-own">
+            <legend>{{ _("Meine Postfächer") }}</legend>
+            {% if backup.enabled %}
+            <p class="muted">{{ _("Ein Admin sichert alle Postfächer täglich verschlüsselt. Deine landen im Backup-Ordner unter:") }} <span class="mono">{{ backup_folder }}</span></p>
+            {% else %}<p class="muted">{{ _("Das Backup ist für diese Installation abgeschaltet.") }}</p>{% endif %}
+            <label>{{ _("Eigenes Backup-Passwort (optional)") }} <input type="password" name="backup_own_password" minlength="16" autocomplete="new-password" placeholder="{{ _("gespeichert – leer lassen") if backup_own_password else _("mindestens 16 Zeichen") }}"></label>
+            {% if backup_own_password %}<label class="check small"><input type="checkbox" name="backup_own_clear"> {{ _("eigenes Passwort entfernen (dann gilt wieder das Passwort der Installation)") }}</label>{% endif %}
+            <p class="muted small">{{ _("Mit eigenem Passwort kann nur, wer es kennt, deine Archive öffnen – auch der Admin nicht. Ohne Passwort sind deine Mails im Backup verloren, also im Passwortmanager aufbewahren. Nach einer Änderung werden deine Archive beim nächsten Lauf neu geschrieben.") }}</p>
+            <button type="submit">{{ _("Speichern") }}</button>
+          </fieldset>
+        </form>
+        {% endif %}
+        {% if is_admin %}
         <form method="post" action="/settings" class="autosave fieldset-grid">
           <input type="hidden" name="group" value="backup">
           <fieldset id="backup">
@@ -199,6 +215,7 @@
             <p><a href="/status">{{ _("Zum Backup-Status") }} ›</a></p>
           </fieldset>
         </form>
+        {% endif %}
       </section>
     </div>
   </div>

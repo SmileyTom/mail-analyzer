@@ -31,9 +31,11 @@ def test_every_table_is_filtered_or_shared_on_purpose():
 # file → number of filter bypasses and why they are fine
 ALLOWED_BYPASSES = {
     "sync.py": (1, "content dedup by SHA-256 across users (worker)"),
+    "backup.py": (2, "backup service: user name for the folder, the user's own password"),
     "outbox.py": (1, "content dedup by SHA-256 when sending – the sender built these bytes"),
     "web/app.py": (2, "content dedup by SHA-256 on upload – the user has these bytes; is there a second user"),
     "web/authweb.py": (1, "who is logged in (the user row itself)"),
+    "web/assistantweb.py": (1, "admin: requests per user on shared providers (counts only)"),
     "web/usersweb.py": (3, "admin area: user list, changes, removing mail nobody has any more"),
     "appconfig.py": (4, "account ids unique across users; configuration of the whole installation"),
     "auth.py": (2, "login: count users, find the user by name"),

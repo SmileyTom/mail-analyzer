@@ -9,13 +9,13 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
-from .. import secretbox
+from .. import secretbox, tenancy
 from ..appconfig import key_for
 from ..assistant import KINDS, AssistantError, ask, list_models
 from ..db import session_scope
 from ..mcptools import LEVELS, Tools
 from ..models import AiProvider, McpCall, Message, utcnow
-from ..settings import effective_ui
+from ..settings import effective_ui, set_user_value, user_value
 from . import authweb
 
 router = APIRouter()
@@ -31,8 +31,21 @@ def _gate(request: Request):
     return authweb.require_fresh(request, "security", "/settings/ai")
 
 
+ACTIVE = "ai_active"          # UserSetting: {"id": provider id} – each user picks their own
+
+
+def is_own(p: AiProvider) -> bool:
+    return p.owner_id == tenancy.owner_default()
+
+
 def active_provider(s) -> AiProvider | None:
-    return s.scalar(select(AiProvider).where(AiProvider.active.is_(True)).limit(1))
+    """The provider the current user chose: an own one or one an admin shared."""
+    pid = user_value(s, ACTIVE).get("id")
+    p = s.get(AiProvider, pid) if isinstance(pid, int) else None
+    if p is not None and (is_own(p) or p.shared):
+        return p
+    return s.scalar(select(AiProvider).where(AiProvider.active.is_(True),
+                                             AiProvider.owner_id == tenancy.owner_default()).limit(1))
 
 
 def _plain_key(request: Request, p: AiProvider) -> str | None:
@@ -64,9 +77,13 @@ async def provider_save(request: Request):
     pid = int(form.get("id") or 0) or None
     with session_scope(request.app.state.factory) as s:
         p = s.get(AiProvider, pid) if pid else None
+        if p is not None and not is_own(p):
+            raise HTTPException(404)          # a shared provider stays the admin's
         if p is None:
             p = AiProvider(kind=kind, created_at=utcnow(), active=active_provider(s) is None)
             s.add(p)
+        if authweb.is_admin(request):
+            p.shared = form.get("shared") == "on"
         p.kind, p.model, p.base_url, p.level = kind, model, base or None, level
         p.name = " ".join(str(form.get("name") or "").split())[:64] or KINDS[kind][0]
         p.pseudonymize = form.get("pseudonymize") == "on"
@@ -94,6 +111,9 @@ async def provider_test(request: Request):
     if not cfg["api_key"] and pid:
         with request.app.state.factory() as s:
             p = s.get(AiProvider, pid)
+            if p is not None and not is_own(p):
+                # the stored key never goes to an address another user typed in
+                return JSONResponse({"ok": False, "error": "Nur für eigene Anbieter"}, status_code=403)
             cfg["api_key"] = _plain_key(request, p) if p else None
     try:
         models = await run_in_threadpool(list_models, cfg)
@@ -108,7 +128,11 @@ def provider_activate(request: Request, pid: int):
     if gate is not None:
         return gate
     with session_scope(request.app.state.factory) as s:
-        for p in s.scalars(select(AiProvider)):
+        chosen = s.get(AiProvider, pid)
+        if chosen is None or not (is_own(chosen) or chosen.shared):
+            raise HTTPException(404)
+        set_user_value(s, ACTIVE, {"id": pid})
+        for p in s.scalars(select(AiProvider).where(AiProvider.owner_id == tenancy.owner_default())):
             p.active = p.id == pid
     return RedirectResponse("/settings/ai?saved=1#assistant", status_code=303)
 
@@ -120,48 +144,83 @@ def provider_delete(request: Request, pid: int):
         return gate
     with session_scope(request.app.state.factory) as s:
         p = s.get(AiProvider, pid)
-        if p is not None:
+        if p is not None and is_own(p):
             s.delete(p)
     return RedirectResponse("/settings/ai?saved=1#assistant", status_code=303)
 
 
 # ------------------------------------------------------- limit and usage
-LIMITS = "ai_limits"          # Setting: {"per_day": int}
+LIMITS = "ai_limits"   # UserSetting: {"per_day": int} – the user's own limit
+                       # Setting: {"shared_per_day": int} – per user on providers an admin shared
 DEFAULT_PER_DAY = 200
+DEFAULT_SHARED_PER_DAY = 50
+
+
+def _int(value, default: int) -> int:
+    try:
+        return max(0, int(value))
+    except (TypeError, ValueError):
+        return default
 
 
 def per_day(s) -> int:
+    return _int(user_value(s, LIMITS).get("per_day", DEFAULT_PER_DAY), DEFAULT_PER_DAY)
+
+
+def shared_per_day(s) -> int:
     from ..models import Setting
     row = s.get(Setting, LIMITS)
-    try:
-        return max(0, int((row.value or {}).get("per_day", DEFAULT_PER_DAY))) if row else DEFAULT_PER_DAY
-    except (TypeError, ValueError):
-        return DEFAULT_PER_DAY
+    value = row.value if row is not None and isinstance(row.value, dict) else {}
+    return _int(value.get("shared_per_day", DEFAULT_SHARED_PER_DAY), DEFAULT_SHARED_PER_DAY)
 
 
 def _today() -> str:
     return utcnow().date().isoformat()
 
 
-def usage_today(s) -> int:
+def usage_today(s, shared_only: bool = False) -> int:
+    """Requests of the current user today (``shared_only``: on providers of others)."""
     from sqlalchemy import func
 
     from ..models import AiUsage
-    return s.scalar(select(func.coalesce(func.sum(AiUsage.requests), 0)).where(AiUsage.day == _today())) or 0
+    q = select(func.coalesce(func.sum(AiUsage.requests), 0)).where(AiUsage.day == _today())
+    if shared_only:
+        q = q.where(AiUsage.provider_id.not_in(
+            select(AiProvider.id).where(AiProvider.owner_id == tenancy.owner_default())))
+    return s.scalar(q) or 0
+
+
+def shared_usage_by_user(s) -> list[tuple[str, int]]:
+    """Admin view: today's requests per user on shared providers (counts only)."""
+    from sqlalchemy import func
+
+    from ..models import AiUsage, AppUser
+    with tenancy.system():
+        rows = s.execute(select(AppUser, func.sum(AiUsage.requests))
+                         .join(AiUsage, AiUsage.owner_id == AppUser.id)
+                         .join(AiProvider, AiProvider.id == AiUsage.provider_id)
+                         .where(AiUsage.day == _today(), AiProvider.shared.is_(True),
+                                AiProvider.owner_id != AiUsage.owner_id)
+                         .group_by(AppUser.id).order_by(AppUser.username)).all()
+        return [(u.label, int(n or 0)) for u, n in rows]
 
 
 def provider_cfg(request: Request, p: AiProvider) -> dict:
     """Settings for one request series: key, pseudonymisation and the daily limit."""
     from ..assistant import Meter
-    from .. import tenancy
     from ..models import AiUsage
     factory, pid, uid = request.app.state.factory, p.id, tenancy.owner_default()
+    borrowed = p.owner_id != uid
 
     def check():
         with tenancy.as_user(uid), factory() as s:
             limit = per_day(s)
             if limit and usage_today(s) >= limit:
                 raise AssistantError(f"Tageslimit erreicht ({limit} KI-Anfragen) – unter Einstellungen → KI & MCP änderbar")
+            limit = shared_per_day(s) if borrowed else 0
+            if limit and usage_today(s, shared_only=True) >= limit:
+                raise AssistantError(f"Tageslimit für den geteilten Anbieter erreicht ({limit} KI-Anfragen) – "
+                                     "das legt ein Admin fest")
 
     def add(chars_in: int, chars_out: int):
         with tenancy.as_user(uid), session_scope(factory) as s:
@@ -187,11 +246,18 @@ async def limits_save(request: Request):
         n = max(0, min(100_000, int(form.get("per_day") or 0)))
     except ValueError:
         return RedirectResponse("/settings/ai?error=Bitte+eine+Zahl+angeben#limits", status_code=303)
+    shared = None
+    if authweb.is_admin(request) and form.get("shared_per_day") is not None:
+        try:
+            shared = max(0, min(100_000, int(form.get("shared_per_day") or 0)))
+        except ValueError:
+            return RedirectResponse("/settings/ai?error=Bitte+eine+Zahl+angeben#limits", status_code=303)
     with session_scope(request.app.state.factory) as s:
-        row = s.get(Setting, LIMITS) or Setting(key=LIMITS)
-        row.value = {"per_day": n}
-        row.updated_at = utcnow()
-        s.add(row)
+        set_user_value(s, LIMITS, {"per_day": n})
+        if shared is not None:
+            row = s.get(Setting, LIMITS) or Setting(key=LIMITS)
+            row.value, row.updated_at = {"shared_per_day": shared}, utcnow()
+            s.add(row)
     return RedirectResponse("/settings/ai?saved=1#limits", status_code=303)
 
 

@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from mailanalyzer.config import AppConfig
 from mailanalyzer.mcpserver import McpServer
-from mailanalyzer.mcptools import SETTING
+from mailanalyzer.mcptools import SETTING, save_settings, settings as mcp_settings
 from mailanalyzer.models import Setting
 
 from test_contacts import mail
@@ -21,11 +21,9 @@ def rpc(method, params=None, mid=1):
     return {"jsonrpc": "2.0", "id": mid, "method": method, "params": params or {}}
 
 
-def set_mcp(factory, enabled=True, level="meta"):
+def set_mcp(factory, enabled=True, level="meta", allow_tags=False):
     with factory() as s:
-        row = s.get(Setting, SETTING) or Setting(key=SETTING)
-        row.value = {"enabled": enabled, "level": level}
-        s.add(row)
+        save_settings(s, enabled, level, allow_tags, system=True)
         s.commit()
 
 
@@ -159,10 +157,7 @@ def test_tagging_only_when_allowed(server, factory):
     denied = call(server, "add_tag", id=mid, tag="Phishing")
     assert denied["isError"] and "not allowed" in denied["content"][0]["text"]
 
-    with factory() as s:
-        row = s.get(Setting, SETTING)
-        row.value = {**row.value, "allow_tags": True}
-        s.commit()
+    set_mcp(factory, level=mcp_settings_level(factory), allow_tags=True)
     tools = server.handle(rpc("tools/list"))["result"]["tools"]
     assert {"add_tag", "remove_tag", "list_tags"} <= {t["name"] for t in tools}
     assert next(t for t in tools if t["name"] == "add_tag")["annotations"]["readOnlyHint"] is False
@@ -181,5 +176,10 @@ def test_tagging_only_when_allowed(server, factory):
 def test_settings_page_saves_tag_permission(client):
     client.post("/settings/ai", headers=ORIGIN, data={"enabled": "on", "level": "meta", "allow_tags": "on"})
     with client.app.state.factory() as s:
-        assert s.get(Setting, SETTING).value["allow_tags"] is True
+        assert mcp_settings(s)["allow_tags"] is True and mcp_settings(s)["enabled"] is True
     assert 'name="allow_tags" checked' in client.get("/settings/ai").text
+
+
+def mcp_settings_level(factory) -> str:
+    with factory() as s:
+        return mcp_settings(s)["level"]

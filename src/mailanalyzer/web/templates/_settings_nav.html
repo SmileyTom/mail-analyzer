@@ -1,7 +1,7 @@
 {# Side navigation of the settings area. nav_active: accounts|display|features|backup|security|about.
    On the settings page itself (in_settings) the first four switch panels without reloading. #}
 <nav class="settings-nav" aria-label="{{ _("Bereiche") }}">
-  {% for key, label, icon in settings_tabs %}{% if is_admin or key not in ("features", "backup") %}
+  {% for key, label, icon in settings_tabs %}{% if is_admin or key != "features" %}
   <a href="/settings?tab={{ key }}" {% if in_settings %}data-settings-tab="{{ key }}"{% endif %} class="{% if nav_active == key %}active{% endif %}"><span aria-hidden="true">{{ icon }}</span> {{ _(label) }}{% if key == "accounts" and not has_accounts() %} <span class="badge-rec">{{ _("einrichten") }}</span>{% endif %}</a>
   {% endif %}{% endfor %}
   <a href="/settings/ai" class="{% if nav_active == "ai" %}active{% endif %}"><span aria-hidden="true">✦</span> {{ _("KI & MCP") }}</a>

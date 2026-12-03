@@ -6,6 +6,11 @@ Output layout (one folder per account)::
     <target>/<account>/2025-01.7z     current year: one archive per month
     <target>/<account>/_index.7z      index.csv: every message -> archive
     <target>/LIESMICH.txt             how to open the archives
+    <target>/users/<name>/<account>/  mailboxes of further users (multi-user);
+                                      the first admin's stay at the top level
+
+A user may set an own backup password (Settings → Backup); their archives are
+then encrypted with it instead of the installation's password.
 
 Each archive is 7z, AES-256, with encrypted headers (file names and the
 manifest are not visible without the password) and non-solid, so a single
@@ -48,7 +53,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .config import AppConfig, BackupConfig, ConfigError, load_config
 from .db import init_db, make_engine, make_session_factory, session_scope
-from .models import BackupState, Folder, Location, Message, Setting, utcnow
+from . import secretbox, tenancy
+from .models import AppUser, BackupState, Folder, Location, Message, Setting, UserSetting, utcnow
 from .storage import RawStore
 
 log = logging.getLogger("mailanalyzer.backup")
@@ -58,6 +64,8 @@ log = logging.getLogger("mailanalyzer.backup")
 STATUS_KEY = "backup:status"     # heartbeat, last run, next run (written by the service)
 VERIFY_KEY = "backup:verify"     # result of the last verification
 REQUEST_KEY = "backup:request"   # {"kind": "run"|"verify"} (written by the web UI)
+USER_KEY = "backup"              # UserSetting: {"password": encrypted} – the user's own password
+USERS_DIR = "users"
 POLL_SECONDS = 10
 HEARTBEAT_SECONDS = 60
 
@@ -254,6 +262,30 @@ def take_request(factory: sessionmaker[Session]) -> str | None:
         return kind if kind in ("run", "verify") else None
 
 
+def user_purpose(owner_id: int) -> str:
+    return f"backup:user:{owner_id}"
+
+
+def save_user_password(s: Session, key: bytes, owner_id: int, password: str | None) -> None:
+    """Own backup password of a user (None: back to the installation's)."""
+    row = s.get(UserSetting, (owner_id, USER_KEY))
+    if not password:
+        if row is not None:
+            s.delete(row)
+        return
+    if len(password) < 16:
+        raise ValueError("Backup-Passwort: mindestens 16 Zeichen")
+    if row is None:
+        row = UserSetting(owner_id=owner_id, key=USER_KEY)
+        s.add(row)
+    row.value, row.updated_at = {"password": secretbox.encrypt(key, password, user_purpose(owner_id))}, utcnow()
+
+
+def has_user_password(s: Session, owner_id: int) -> bool:
+    row = s.get(UserSetting, (owner_id, USER_KEY))
+    return bool(row is not None and isinstance(row.value, dict) and row.value.get("password"))
+
+
 def _extract(exe: str, archive: Path, member: str, password: str) -> bytes:
     proc = subprocess.run([exe, "x", "-so", "-bd", "-bsp0", str(archive), member],
                           input=f"{password}\n".encode(), capture_output=True)
@@ -271,6 +303,32 @@ class BackupRunner:
         self.store = store
         self.clock = clock
         self.target = Path(self.bcfg.target_dir)
+        self._owners = {a.id: a.owner_id for a in config.all_accounts}
+
+    # ------------------------------------------------ per user: folder, password
+    def owner_root(self, owner_id: int) -> Path:
+        if owner_id == tenancy.ADMIN_ID:
+            return self.target
+        with tenancy.system(), self.factory() as s:
+            user = s.get(AppUser, owner_id)
+            name = user.username if user is not None else f"user-{owner_id}"
+        return self.target / USERS_DIR / name
+
+    def account_dir(self, account_id: str) -> Path:
+        return self.owner_root(self._owners.get(account_id, tenancy.ADMIN_ID)) / account_id
+
+    def password_for(self, owner_id: int, default: str) -> tuple[str, str]:
+        """(password, tag): the user's own password if set, else the installation's.
+        The tag goes into the content hash, so a changed password rewrites the archives."""
+        with tenancy.system(), self.factory() as s:
+            row = s.get(UserSetting, (owner_id, USER_KEY))
+            enc = row.value.get("password") if row is not None and isinstance(row.value, dict) else None
+        if not enc:
+            return default, ""
+        from .appconfig import key_for
+        pw = secretbox.decrypt(key_for(self.config), enc, user_purpose(owner_id))
+        tag = hashlib.sha256(f"mail-analyzer-backup-key:{enc}".encode()).hexdigest()[:16]
+        return pw, ":" + tag
 
     def run(self) -> dict:
         started = self.clock()
@@ -292,7 +350,7 @@ class BackupRunner:
         7-Zip, extract a few messages and compare them with the originals
         (SHA-256 from the manifest)."""
         rng = rng or random.Random()
-        password = self.bcfg.password()
+        default = self.bcfg.password()
         exe = seven_zip()
         result = {"at": self.clock().isoformat(), "ok": True, "accounts": []}
         with self.factory() as s:
@@ -304,7 +362,9 @@ class BackupRunner:
         if not by_acc:
             result.update(ok=False, error="Noch keine Archive vorhanden")
         for account_id, rows in sorted(by_acc.items()):
-            rows = [r for r in rows if (self.target / account_id / r.archive_name).exists()]
+            acc_dir = self.account_dir(account_id)
+            password, _ = self.password_for(self._owners.get(account_id, tenancy.ADMIN_ID), default)
+            rows = [r for r in rows if (acc_dir / r.archive_name).exists()]
             entry = {"account": account_id, "archive": None, "checked": 0, "ok": False, "error": None}
             result["accounts"].append(entry)
             if not rows:
@@ -312,7 +372,7 @@ class BackupRunner:
                 result["ok"] = False
                 continue
             row = rng.choice(rows)
-            archive = self.target / account_id / row.archive_name
+            archive = acc_dir / row.archive_name
             entry["archive"] = row.archive_name
             try:
                 test = subprocess.run([exe, "t", "-bd", "-bso0", "-bsp0", str(archive)],
@@ -336,20 +396,26 @@ class BackupRunner:
         return result
 
     def _run(self) -> dict:
-        password = self.bcfg.password()
+        default = self.bcfg.password()
         now = self.clock()
         self.target.mkdir(parents=True, exist_ok=True)
         (self.target / "LIESMICH.txt").write_text(README, encoding="utf-8")
         stats = {"written": 0, "unchanged": 0, "removed": 0, "messages": 0}
-        for acc in self.config.accounts:
+        for acc in self.config.all_accounts:
             if not acc.include_in_backup:
                 continue
-            self._run_account(acc.id, password, now, stats)
+            root = self.owner_root(acc.owner_id)
+            if root != self.target:
+                root.mkdir(parents=True, exist_ok=True)
+                (root / "LIESMICH.txt").write_text(README, encoding="utf-8")
+            password, tag = self.password_for(acc.owner_id, default)
+            self._run_account(acc.id, password, now, stats, root / acc.id, tag)
         log.info("backup done: %s", stats)
         return stats
 
-    def _run_account(self, account_id: str, password: str, now: datetime, stats: dict) -> None:
-        acc_dir = self.target / account_id
+    def _run_account(self, account_id: str, password: str, now: datetime, stats: dict,
+                     acc_dir: Path | None = None, tag: str = "") -> None:
+        acc_dir = acc_dir or self.account_dir(account_id)
         acc_dir.mkdir(parents=True, exist_ok=True)
         with self.factory() as s:
             periods = collect(s, account_id, now)
@@ -359,6 +425,8 @@ class BackupRunner:
         for period, entries in sorted(periods.items()):
             stats["messages"] += len(entries)
             digest = content_hash(entries)
+            if tag:   # own password: fold it in (the column holds 64 characters)
+                digest = hashlib.sha256((digest + tag).encode()).hexdigest()
             name = f"{period}.7z"
             state = states.get(period)
             if state and state.content_hash == digest and (acc_dir / name).exists():

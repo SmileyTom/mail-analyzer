@@ -27,6 +27,7 @@ from sqlalchemy import String, case, cast, delete, exists, func, literal, select
 from sqlalchemy.orm import Session
 
 from .. import __version__, appconfig, importing, search, tenancy
+from .. import backup as backup_mod
 from .. import auth as auth_mod
 from ..actions import ActionError, ActionService, ImapPool
 from ..analysis import PIPELINE_VERSION, AnalysisRunner, latest_results
@@ -37,7 +38,7 @@ from ..config import ALL_TABS, AppConfig, get_config
 from ..folderroles import folder_roles, sort_key as folder_sort_key
 from ..appconfig import Live
 from ..db import init_db, make_engine, make_session_factory, session_scope
-from ..models import grant
+from ..models import AppUser, grant
 from ..models import (Account, Action, BackupState, ContactAddress, Event, Folder, Location, Message, MessageTag, SavedSearch,
                       Setting, SyncRun, Tag, utcnow)
 from ..worker_control import RETRY_PREFIX
@@ -1515,8 +1516,9 @@ def help_page(request: Request):
 
 SETTINGS_TABS = [("accounts", "Postfächer", "✉"), ("display", "Darstellung", "◐"),
                  ("features", "Funktionen", "⚙"), ("backup", "Backup", "⛁")]
-ADMIN_TABS = {"features", "backup"}   # settings of the whole installation
-GROUP_TAB = {"display": "display", "view": "display", "features": "features", "backup": "backup"}
+ADMIN_TABS = {"features"}   # settings of the whole installation (backup: users only see their own part)
+GROUP_TAB = {"display": "display", "view": "display", "features": "features", "backup": "backup",
+             "backup_user": "backup"}
 
 
 @app.get("/settings", response_class=HTMLResponse)
@@ -1542,6 +1544,8 @@ def settings_page(request: Request, saved: int = 0, error: str = "", deleted: in
             "undo_seconds": config.compose.undo_seconds,
             "file_config": request.app.state.live.file_cfg,
             "backup": config.backup, "backup_password_set": _backup_password_set(config),
+            "backup_own_password": backup_mod.has_user_password(s, tenancy.owner_default()),
+            "backup_folder": _backup_folder(s),
         })
 
 
@@ -1591,7 +1595,7 @@ async def settings_save(request: Request):
     json_reply = _wants_json(request)
     tab = GROUP_TAB.get(group, "display")
     admin = authweb.is_admin(request)
-    if not admin and group not in ("display", "view"):
+    if not admin and group not in ("display", "view", "backup_user"):
         if group or form.get("sections") or form.get("max_attachment_mb") is not None \
                 or form.get("upload_retention_days") is not None:
             return authweb.require_admin(request)
@@ -1623,6 +1627,12 @@ async def settings_save(request: Request):
                         "max_attachments": form.get("max_attachments")})
                 if form.get("upload_retention_days") is not None:
                     save_upload_retention(s, form.get("upload_retention_days"))
+            elif group == "backup_user":
+                if form.get("backup_own_clear") == "on":
+                    backup_mod.save_user_password(s, appconfig.key_for(file_cfg), tenancy.owner_default(), None)
+                elif form.get("backup_own_password"):
+                    backup_mod.save_user_password(s, appconfig.key_for(file_cfg), tenancy.owner_default(),
+                                                  str(form.get("backup_own_password")))
             elif group == "backup":
                 appconfig.save_sections(s, file_cfg, {"backup": {
                     "enabled": form.get("backup_enabled") == "on",
@@ -1661,6 +1671,15 @@ async def settings_save(request: Request):
     if json_reply:
         return JSONResponse({"ok": True})
     return RedirectResponse(f"/settings?tab={tab}&saved=1", status_code=303)
+
+
+def _backup_folder(s: Session) -> str:
+    """Where the current user's mailboxes land, relative to the backup folder."""
+    uid = tenancy.owner_default()
+    if uid == tenancy.ADMIN_ID:
+        return "./"
+    user = s.get(AppUser, uid)
+    return f"{backup_mod.USERS_DIR}/{user.username if user else uid}/"
 
 
 def _backup_password_set(config: AppConfig) -> bool:
