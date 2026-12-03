@@ -17,7 +17,11 @@ from sqlalchemy.orm import Session, selectinload
 from . import __version__
 from . import contacts as cs
 from .models import Contact, ContactAddress, Message, MessageTag, SavedSearch, Tag
-from .settings import KEY as UI_KEY, set_user_value, user_value
+from pydantic import ValidationError
+
+from .colors import norm_color
+from .config import UIConfig
+from .settings import KEY as UI_KEY, KNOWN_TABS, set_user_value, user_value
 
 FORMAT = "mail-analyzer-export"
 VERSION = 1
@@ -80,8 +84,11 @@ def import_data(s: Session, data: dict, display: bool = False) -> dict:
             continue
         tag = existing.get(name.lower())
         if tag is None:
-            color = str(item.get("color") or COLOR)
-            tag = Tag(name=name, color=color if len(color) <= 16 and color.startswith("#") else COLOR)
+            try:
+                color = norm_color(item.get("color")) or COLOR
+            except ValueError:
+                color = COLOR
+            tag = Tag(name=name, color=color)
             s.add(tag)
             s.flush()
             existing[name.lower()] = tag
@@ -145,6 +152,18 @@ def import_data(s: Session, data: dict, display: bool = False) -> dict:
         cs.recheck_address(s, addr)
 
     if display and isinstance(data.get("display"), dict) and data["display"]:
-        set_user_value(s, UI_KEY, dict(data["display"]))
-        stats["display"] = True
+        # only known settings with valid values: a broken file must not break every page
+        known = {k: v for k, v in data["display"].items() if k in UIConfig.model_fields}
+        try:
+            ui = UIConfig.model_validate({**UIConfig().model_dump(), **known})
+        except ValidationError:
+            ui = None
+        if ui is not None:
+            dumped = ui.model_dump()
+            values = {k: dumped[k] for k in known}
+            tabs = data["display"].get(KNOWN_TABS)      # which tabs the exporting version knew
+            if isinstance(tabs, list) and all(isinstance(x, str) for x in tabs):
+                values[KNOWN_TABS] = tabs
+            set_user_value(s, UI_KEY, values)
+            stats["display"] = True
     return stats

@@ -700,3 +700,24 @@ def test_dashboard_figures_are_not_shared_between_users(two):
         assert dashboard.cached(app.state.factory, 90, "").total == 2
     with tenancy.as_user(1):
         assert dashboard.cached(app.state.factory, 90, "").total == 1
+
+
+def test_import_ignores_broken_display_settings_and_colours(two):
+    """BUG-04: '_known_tabs: 5' in an import file broke every page of the user."""
+    from mailanalyzer.models import Tag as T
+    from mailanalyzer.settings import KEY, user_value
+    data = {"format": "mail-analyzer-export", "version": 1, "tags": [{"name": "Bunt", "color": "red;x", "messages": []}],
+            "searches": [], "contacts": [], "display": {"_known_tabs": 5, "evil": "x", "visible_tabs": ["message"]}}
+    _login(two, 2, two.secrets[2])
+    r = two.post("/settings/import", headers=ORIGIN, follow_redirects=False, data={"display": "on"},
+                 files={"file": ("x.json", json.dumps(data).encode(), "application/json")})
+    assert "imported" in r.headers["location"], r.headers["location"]
+    assert two.get("/mail").status_code == 200
+    with two.app.state.factory() as s, tenancy.as_user(2):
+        assert user_value(s, KEY) == {"visible_tabs": ["message"]}
+        assert s.scalar(select(T.color).where(T.name == "Bunt")).startswith("#")
+    with two.app.state.factory() as s, tenancy.as_user(2):     # an old broken value no longer breaks pages
+        from mailanalyzer.settings import set_user_value
+        set_user_value(s, KEY, {"_known_tabs": 5, "visible_tabs": ["message"]})
+        s.commit()
+    assert two.get("/mail").status_code == 200

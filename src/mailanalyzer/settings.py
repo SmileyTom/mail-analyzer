@@ -43,6 +43,8 @@ LEGACY_TABS = ["message", "auth", "route", "headers", "mime", "raw", "history"]
 def effective_ui(s: Session, config: AppConfig) -> UIConfig:
     overrides = user_value(s, KEY)
     known = overrides.pop(KNOWN_TABS, LEGACY_TABS)
+    if not isinstance(known, list):
+        known = LEGACY_TABS
     if "visible_tabs" in overrides and isinstance(overrides["visible_tabs"], list):
         # tabs added in a newer version are shown until the user hides them
         overrides["visible_tabs"] = overrides["visible_tabs"] + [t for t in ALL_TABS if t not in known]
