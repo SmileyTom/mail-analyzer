@@ -45,6 +45,10 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - Security fix: when the same mail sat in mailboxes of two users, the history of one could show the
   other's mailbox and folder names ("moved to …"). The sync now only compares mailboxes of the same
   user.
+- Security fix: uploads and "deleted on the server" are now per user (migration 0017). Before, a
+  user who uploaded a mail another user already had saw that user's file name, and one user's
+  mailbox decided what another saw as deleted. Uploading a mail that another user has from a
+  mailbox now shows it under "Uploaded" and "Delete all uploads" removes it (for this user only).
 - Security: users without admin rights can only connect to public addresses (own mail servers on
   mail ports, AI providers) – no probing of the internal network through the connection test.
   Admins are not limited; `MA_ALLOW_PRIVATE_HOSTS=1` lifts the limit for everybody. AI requests no

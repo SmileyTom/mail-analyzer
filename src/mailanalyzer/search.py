@@ -25,7 +25,8 @@ from datetime import datetime, timezone
 
 from sqlalchemy import Select, and_, case, exists, func, literal, not_, or_, select
 
-from .models import Contact, ContactAddress, Folder, Location, Message, MessageTag, Tag
+from . import tenancy
+from .models import Contact, ContactAddress, Folder, Location, Message, MessageTag, MessageUserState, Tag
 
 FTS_DOCUMENT = (
     "coalesce(message.subject, '') || ' ' || coalesce(message.from_name, '') || ' ' || "
@@ -72,6 +73,23 @@ def _date(value: str) -> datetime | None:
         return None
 
 
+
+def _mine(column):
+    return exists(select(MessageUserState.message_id).where(
+        MessageUserState.message_id == Message.id, MessageUserState.owner_id == tenancy.owner_default(),
+        column.is_not(None)))
+
+
+def uploaded_by_me():
+    """The current user uploaded the mail (the content may be shared)."""
+    return _mine(MessageUserState.uploaded_at)
+
+
+def deleted_for_me():
+    """Gone from every one of the current user's mailboxes."""
+    return _mine(MessageUserState.deleted_on_server_at)
+
+
 ESC = "\\"
 
 
@@ -99,9 +117,9 @@ def _condition(key: str, value: str, pq: ParsedQuery):
         return Message.has_attachments.is_(True)
     if key == "is":
         if v in ("deleted", "gelöscht"):
-            return Message.deleted_on_server_at.is_not(None)
+            return deleted_for_me()
         if v == "upload":
-            return Message.source == "upload"
+            return uploaded_by_me()
         if v == "unanalyzed":
             return Message.analysis_version == 0
         if v in ("contact", "kontakt"):

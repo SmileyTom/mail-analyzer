@@ -205,8 +205,9 @@ def test_retention_setting_and_delete_all(client):
     assert "saved=1" in str(r.url)
     # one upload is older than 7 days → removed by the cleanup
     with client.app.state.factory() as s:
+        from mailanalyzer.models import MessageUserState
         m = s.scalar(select(Message).where(Message.subject == "Mail 1"))
-        m.first_seen_at = utcnow() - timedelta(days=8)
+        s.get(MessageUserState, (1, m.id)).uploaded_at = utcnow() - timedelta(days=8)
         s.commit()
     assert client.app.state.runner.cleanup_uploads() == 1
     assert count(client, source="upload") == 1

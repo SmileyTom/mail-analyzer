@@ -116,10 +116,7 @@ class Message(Base):
     has_attachments: Mapped[bool] = mapped_column(Boolean, default=False)
     snippet: Mapped[str | None] = mapped_column(Text)
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    # Set when the message no longer exists in any folder on any server.
-    deleted_on_server_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # Original file name for uploaded .eml files.
-    upload_name: Mapped[str | None] = mapped_column(String(512))
+    # (upload_name / deleted_on_server_at are per user since 0017: see MessageUserState)
     # Plain text of the body (truncated) for full-text search.
     body_text: Mapped[str | None] = mapped_column(Text)
     # List-Unsubscribe / List-Id present (newsletter, mailing list); filled in the background
@@ -187,6 +184,20 @@ class Message(Base):
     def _ai_verdict_expr(cls):
         return (select(MessageUserState.ai_verdict).where(MessageUserState.message_id == cls.id)
                 .limit(1).scalar_subquery())
+
+    # The current user's upload of this mail and whether it is gone from all of
+    # their mailboxes (read-only here: system code writes them with state_of()).
+    @property
+    def uploaded_at(self) -> datetime | None:
+        return self.user_state.uploaded_at if self.user_state is not None else None
+
+    @property
+    def upload_name(self) -> str | None:
+        return self.user_state.upload_name if self.user_state is not None else None
+
+    @property
+    def deleted_on_server_at(self) -> datetime | None:
+        return self.user_state.deleted_on_server_at if self.user_state is not None else None
 
 
 class Location(Base):
@@ -667,6 +678,21 @@ class MessageUserState(Base):
     message_id: Mapped[int] = mapped_column(ForeignKey("message.id"), primary_key=True, index=True)
     contact_check: Mapped[str | None] = mapped_column(String(16), index=True)
     ai_verdict: Mapped[str | None] = mapped_column(String(16))
+    # this user uploaded the mail (and as which file) – the content is shared, the upload is not
+    uploaded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    upload_name: Mapped[str | None] = mapped_column(String(512))
+    # gone from every one of this user's mailboxes
+    deleted_on_server_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+
+
+def state_of(s, owner_id: int, message_id: int) -> MessageUserState:
+    """A user's state row for a message, created when missing (any context)."""
+    with tenancy.system():
+        st = s.get(MessageUserState, (owner_id, message_id))
+        if st is None:
+            st = MessageUserState(owner_id=owner_id, message_id=message_id)
+            s.add(st)
+    return st
 
 
 class UserSetting(Base):

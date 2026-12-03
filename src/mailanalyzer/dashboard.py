@@ -286,8 +286,9 @@ def build(s: Session, days: int = 90, account: str = "", now: datetime | None = 
             func.coalesce(func.sum(has_att * sub.c.size), 0))).one()
         d.storage.append({"account": acc_id, "messages": count, "bytes": int(size or 0),
                           "with_attachments": int(att or 0), "attachment_bytes": int(att_size or 0)})
+    from .search import uploaded_by_me
     uploads = s.execute(select(func.count(), func.coalesce(func.sum(Message.size), 0))
-                        .where(Message.source == "upload")).one()
+                        .where(uploaded_by_me())).one()
     if uploads[0]:
         d.storage.append({"account": None, "messages": uploads[0], "bytes": int(uploads[1] or 0),
                           "with_attachments": None, "attachment_bytes": None})

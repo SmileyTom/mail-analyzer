@@ -24,7 +24,7 @@ from starlette.concurrency import run_in_threadpool
 from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
 from markupsafe import Markup
-from sqlalchemy import String, case, cast, delete, exists, func, literal, select
+from sqlalchemy import String, and_, case, cast, delete, exists, func, literal, select
 from sqlalchemy.orm import Session
 
 from .. import __version__, appconfig, importing, search, tenancy
@@ -40,8 +40,8 @@ from ..config import ALL_TABS, AppConfig, get_config
 from ..folderroles import folder_roles, sort_key as folder_sort_key
 from ..appconfig import Live
 from ..db import init_db, make_engine, make_session_factory, session_scope
-from ..models import AppUser, add_message, grant
-from ..models import (Account, Action, BackupState, ContactAddress, Event, Folder, Location, Message, MessageTag, SavedSearch,
+from ..models import AppUser, add_message, grant, state_of
+from ..models import (Account, Action, BackupState, ContactAddress, Event, Folder, Location, Message, MessageTag, MessageUserState, SavedSearch,
                       Setting, SyncRun, Tag, utcnow)
 from ..worker_control import RETRY_PREFIX
 from ..backup import REQUEST_KEY as BACKUP_REQUEST, STATUS_KEY as BACKUP_STATUS, VERIFY_KEY as BACKUP_VERIFY
@@ -488,11 +488,15 @@ def _message_list(s: Session, view: str, folder: Folder | None, q: str, page: in
                    func.coalesce(Folder.special_use, "").not_in(["\\Junk", "\\Trash"]))))
         sort = Message.date
     elif view == "deleted":
-        stmt = select(Message).where(Message.deleted_on_server_at.is_not(None))
-        sort = Message.deleted_on_server_at
+        stmt = select(Message).join(MessageUserState, and_(
+            MessageUserState.message_id == Message.id, MessageUserState.owner_id == tenancy.owner_default())
+        ).where(MessageUserState.deleted_on_server_at.is_not(None))
+        sort = MessageUserState.deleted_on_server_at
     elif view == "uploads":
-        stmt = select(Message).where(Message.source == "upload")
-        sort = Message.first_seen_at
+        stmt = select(Message).join(MessageUserState, and_(
+            MessageUserState.message_id == Message.id, MessageUserState.owner_id == tenancy.owner_default())
+        ).where(MessageUserState.uploaded_at.is_not(None))
+        sort = MessageUserState.uploaded_at
     else:  # all
         stmt = select(Message)
         sort = Message.date
@@ -762,9 +766,8 @@ def mail(
             "url": _url,
             "pane": pane,
             "selected_id": selected.id if selected else None,
-            "deleted_count": s.scalar(select(func.count()).where(
-                Message.deleted_on_server_at.is_not(None))),
-            "upload_count": s.scalar(select(func.count()).where(Message.source == "upload")),
+            "deleted_count": s.scalar(select(func.count()).where(search.deleted_for_me())),
+            "upload_count": s.scalar(select(func.count()).where(search.uploaded_by_me())),
             "contacts_unseen": _contacts_unseen(s),
             "upload_enabled": config.upload.enabled,
             "upload_only": upload_only(config),
@@ -1188,7 +1191,6 @@ def _store_upload(request: Request, raw: bytes, filename: str | None) -> int:
         if msg is None:
             sm = summarize(raw)
             msg = Message(sha256=sha, size=len(raw), source="upload",
-                          upload_name=(filename or "")[:500] or None,
                           message_id=sm.message_id or None, subject=sm.subject or None,
                           from_name=sm.from_name or None, from_addr=sm.from_addr or None,
                           to_addrs=sm.to_addrs or None, date=sm.date,
@@ -1198,6 +1200,8 @@ def _store_upload(request: Request, raw: bytes, filename: str | None) -> int:
             add_message(s, msg, tenancy.owner_default())
         else:
             grant(s, tenancy.owner_default(), msg.id)
+        st = state_of(s, tenancy.owner_default(), msg.id)    # the upload is this user's, the content shared
+        st.uploaded_at, st.upload_name = now, (filename or "")[:500] or None
         s.add(Event(message_id=msg.id, type="uploaded", details={"filename": filename},
                     owner_id=tenancy.owner_default(), created_at=now))
         return msg.id
@@ -1539,7 +1543,7 @@ def settings_page(request: Request, saved: int = 0, error: str = "", deleted: in
             "accounts": config.accounts, "compose_enabled": config.compose.enabled,
             "limits": compose_limits(s, config), "limit_defaults": config.compose.limits,
             "upload_enabled": config.upload.enabled, "upload_retention": upload_retention(s, config),
-            "upload_count": s.scalar(select(func.count()).where(Message.source == "upload")),
+            "upload_count": s.scalar(select(func.count()).where(search.uploaded_by_me())),
             "deleted": deleted,
             "account_rows": accountsweb.list_accounts(request),
             "acc_colors": account_colors(s, config), "palette": PALETTE, **_sidebar_extras(s),

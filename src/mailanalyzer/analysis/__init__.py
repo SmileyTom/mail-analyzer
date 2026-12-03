@@ -21,7 +21,7 @@ from ..config import AppConfig
 from ..db import session_scope
 from .. import tenancy
 from ..models import (AiOpinion, AnalysisResult, Draft, Event, Folder, Location, Message, MessageAccess,
-                      MessageTag, MessageUserState, utcnow)
+                      MessageTag, MessageUserState, Tag, utcnow)
 from ..parsing import body_text, raw_headers
 from ..storage import RawStore
 from .authresults import AuthResultsModule
@@ -190,45 +190,54 @@ class AnalysisRunner:
                     msg.analysis_version = PIPELINE_VERSION
 
     def cleanup_uploads(self, everything: bool = False) -> int:
-        """Delete uploads older than the retention period – or all of them."""
+        """Remove uploads older than the retention period – or all of them.
+
+        An upload belongs to the user who made it (MessageUserState.uploaded_at).
+        Removing it takes away that user's traces; a mail that is also in one of
+        the user's mailboxes only loses its upload mark. The content goes when
+        no user has it any more. In user context only that user's uploads."""
         from ..settings import upload_retention
         removed = 0
         with session_scope(self.factory) as s:
-            stmt = select(Message).where(Message.source == "upload")
+            stmt = select(MessageUserState.owner_id, MessageUserState.message_id).where(
+                MessageUserState.uploaded_at.is_not(None))
             if not everything:
                 days = upload_retention(s, self.config)
                 if days <= 0:
                     return 0
-                stmt = stmt.where(Message.first_seen_at < utcnow() - timedelta(days=days))
-            old = s.scalars(stmt).all()
-            uid = tenancy.user_id()
-            for msg in old:
-                if s.scalar(select(Location.id).where(Location.message_id == msg.id).limit(1)
-                            .execution_options(all_users=True)):
-                    if uid is None:
-                        msg.source = "imap"  # also arrived via IMAP meanwhile – keep it
+                stmt = stmt.where(MessageUserState.uploaded_at < utcnow() - timedelta(days=days))
+            uploads = s.execute(stmt).all()
+        for owner, mid in uploads:
+            with tenancy.as_user(owner), session_scope(self.factory) as s:
+                if s.scalar(select(Location.id).where(Location.message_id == mid).limit(1)):
+                    # also in (or archived from) one of the user's mailboxes: keep it there
+                    s.execute(update(MessageUserState).where(
+                        MessageUserState.owner_id == owner, MessageUserState.message_id == mid)
+                        .values(uploaded_at=None, upload_name=None))
                     continue
-                # the user's own traces (in system context: everybody's)
-                for model in (MessageTag, MessageUserState, AiOpinion, MessageAccess):
-                    s.execute(delete(model).where(model.message_id == msg.id))
-                s.execute(delete(Event).where(Event.message_id == msg.id))
-                if uid is not None and s.scalar(select(MessageAccess.owner_id).where(
-                        MessageAccess.message_id == msg.id).limit(1).execution_options(all_users=True)):
-                    removed += 1   # another user still has this upload
+                own_tags = select(Tag.id).where(Tag.owner_id == owner)
+                s.execute(delete(MessageTag).where(MessageTag.message_id == mid, MessageTag.tag_id.in_(own_tags)))
+                s.execute(delete(Event).where(Event.message_id == mid, Event.account_id.is_(None),
+                                              Event.owner_id == owner))
+                for model in (MessageUserState, AiOpinion, MessageAccess):
+                    s.execute(delete(model).where(model.message_id == mid, model.owner_id == owner))
+            removed += 1
+            with tenancy.system(), session_scope(self.factory) as s:
+                if s.scalar(select(MessageAccess.owner_id).where(MessageAccess.message_id == mid).limit(1)):
+                    continue                            # another user still has the mail
+                msg = s.get(Message, mid)
+                if msg is None:
                     continue
-                with tenancy.system():   # nobody has it any more: remove the content
-                    # analysis results belong to the content – the user's filter no longer
-                    # reaches them once the user's access is gone (FK error on Postgres)
-                    for model in (AnalysisResult, Event, MessageTag, MessageUserState, AiOpinion):
-                        s.execute(delete(model).where(model.message_id == msg.id))
-                    s.execute(update(Draft).where(Draft.ref_message_id == msg.id).values(ref_message_id=None))
-                    sha = msg.sha256
-                    s.delete(msg)
-                    s.flush()
-                    gone = not s.scalar(select(Message.id).where(Message.sha256 == sha))
-                if gone:
-                    self.store.path(sha).unlink(missing_ok=True)
-                removed += 1
+                # nobody has it any more: remove the content with everything attached to it
+                for model in (AnalysisResult, Event, MessageTag, MessageUserState, AiOpinion, Location):
+                    s.execute(delete(model).where(model.message_id == mid))
+                s.execute(update(Draft).where(Draft.ref_message_id == mid).values(ref_message_id=None))
+                sha = msg.sha256
+                s.delete(msg)
+                s.flush()
+                gone = not s.scalar(select(Message.id).where(Message.sha256 == sha))
+            if gone:
+                self.store.path(sha).unlink(missing_ok=True)
         return removed
 
     def run_forever(self, stop: threading.Event) -> None:

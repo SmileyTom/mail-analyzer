@@ -32,7 +32,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .config import AccountConfig
 from .db import session_scope
-from .models import Account, Action, Event, Folder, Location, Message, SyncRun, grant, utcnow
+from .models import (Account, Action, Event, Folder, Location, Message, MessageUserState, SyncRun, grant,
+                     state_of, utcnow)
 from .threads import key_from_raw
 from .parsing import Summary, body_text, summarize
 from .storage import RawStore
@@ -288,6 +289,8 @@ class AccountSyncer:
         sha = self.store.put(raw)
         msg = s.scalar(select(Message).where(Message.sha256 == sha).execution_options(all_users=True))
         is_new = msg is None
+        if msg is not None and msg.source == "upload":
+            msg.source = "imap"      # uploaded earlier, now in a mailbox: backup and statistics include it
         if is_new:
             sm = Summary(subject="(Header nicht lesbar)") if minimal else summarize(raw)
             msg = Message(
@@ -305,12 +308,13 @@ class AccountSyncer:
             s.add(Event(message_id=msg.id, account_id=self.cfg.id, type="discovered",
                         folder_to=folder.name, created_at=now))
             stats["new"] += 1
-        elif msg.deleted_on_server_at is not None:
-            # Came back after it had been recorded as deleted (e.g. restored
-            # from a backup or re-uploaded by another client).
+        elif (gone := s.get(MessageUserState, (self.cfg.owner_id, msg.id))) is not None \
+                and gone.deleted_on_server_at is not None:
+            # Came back after it had been recorded as deleted for this user (e.g.
+            # restored from a backup or re-uploaded by another client).
             s.add(Event(message_id=msg.id, account_id=self.cfg.id, type="restored",
                         folder_to=folder.name, created_at=now))
-            msg.deleted_on_server_at = None
+            gone.deleted_on_server_at = None
             is_new = True  # announced
             stats["restored"] += 1
         else:
@@ -376,8 +380,7 @@ class AccountSyncer:
                             created_at=now))
                 stats["removed_from_folder"] += 1
             else:
-                if not any(o.removed_at is None for o in msg.locations if o is not loc):
-                    msg.deleted_on_server_at = now      # (shared field: only when nobody has it any more)
+                state_of(s, self.cfg.owner_id, msg.id).deleted_on_server_at = now   # for this user
                 s.add(Event(message_id=msg.id, account_id=self.cfg.id, type="deleted_on_server",
                             folder_from=loc.folder.name,
                             details={"missing_since": _aware(loc.missing_since).isoformat()},

@@ -803,4 +803,76 @@ def test_sync_history_never_mentions_another_users_mailbox(two):
         assert "box2" not in json.dumps(ev[("box1", "deleted_on_server")].details)
         assert "Projekt" not in json.dumps([e.details for e in ev.values() if e.account_id == "box1"])
         assert ev[("box2", "added_to_folder")].folder_to == "Projekt"
-        assert s.get(Message, mid).deleted_on_server_at is None          # anna still has it
+        from mailanalyzer.models import MessageUserState as St
+        assert s.get(St, (1, mid)).deleted_on_server_at is not None      # gone for the admin …
+        assert getattr(s.get(St, (2, mid)), "deleted_on_server_at", None) is None   # … not for anna
+
+
+def _enable_upload(two):
+    live = two.app.state.live
+    live.file_cfg = live.file_cfg.model_copy(update={"upload": live.file_cfg.upload.model_copy(update={"enabled": True})})
+    two.app.state.config = two.app.state.config.model_copy(
+        update={"upload": two.app.state.config.upload.model_copy(update={"enabled": True})})
+
+
+def _upload(two, name: str, raw: bytes) -> int:
+    r = two.post("/upload", headers={**ORIGIN, "accept": "application/json"},
+                 files=[("files", (name, raw, "message/rfc822"))])
+    assert r.status_code == 200, r.text
+    return int(re.search(r"msg=(\d+)", r.json()["url"]).group(1))
+
+
+def test_upload_name_and_list_are_per_user(two):
+    """SEC-09: anna saw the admin's file name for the same mail."""
+    _enable_upload(two)
+    raw = b"From: bank@example.org\r\nSubject: Auszug\r\nMessage-ID: <auszug@x>\r\n\r\nx\r\n"
+    mid = _upload(two, "kontoauszug-mai.eml", raw)
+    _login(two, 2, two.secrets[2])
+    assert _upload(two, "weitergeleitet.eml", raw) == mid                   # same content, stored once
+    pane = two.get(f"/messages/{mid}/pane").text
+    assert "weitergeleitet.eml" in pane and "kontoauszug" not in pane
+    assert f'data-pane="/messages/{mid}/pane' in two.get("/mail?view=uploads").text
+    r = two.post("/uploads/delete", headers=ORIGIN, follow_redirects=False)
+    assert r.status_code == 303
+    with tenancy.system(), two.app.state.factory() as s:
+        assert s.get(MessageAccess, (2, mid)) is None and s.get(MessageAccess, (1, mid)) is not None
+        assert s.get(Message, mid) is not None                              # the admin still has it
+
+
+def test_upload_of_mail_another_user_has_by_imap(two):
+    """BUG-05: the upload did not show under "uploaded" and could not be removed."""
+    _enable_upload(two)
+    _login(two, 2, two.secrets[2])
+    admin_mail = two.ids[1]["message"]
+    assert _upload(two, "x.eml", _raw(1)) == admin_mail
+    row = f'data-pane="/messages/{admin_mail}/pane'
+    assert row in two.get("/mail?view=uploads").text
+    two.post("/uploads/delete", headers=ORIGIN, follow_redirects=False)
+    assert row not in two.get("/mail?view=all").text
+    with tenancy.system(), two.app.state.factory() as s:
+        assert s.get(Message, admin_mail) is not None and s.get(MessageAccess, (1, admin_mail)) is not None
+
+
+def test_own_upload_of_a_mailbox_mail_keeps_the_mail(two):
+    """Deleting uploads only removes the upload mark when the mail is in the user's own mailbox."""
+    _enable_upload(two)
+    mine = two.ids[1]["message"]
+    assert _upload(two, "x.eml", _raw(1)) == mine
+    row = f'data-pane="/messages/{mine}/pane'
+    assert row in two.get("/mail?view=uploads").text
+    two.post("/uploads/delete", headers=ORIGIN, follow_redirects=False)
+    assert row in two.get("/mail?view=all").text
+    assert row not in two.get("/mail?view=uploads").text
+
+
+def test_uploaded_mail_arriving_by_imap_counts_as_mailbox_mail(two):
+    from mailanalyzer.sync import AccountSyncer
+    from tests.fake_imap import FakeIMAP
+    _enable_upload(two)
+    raw = b"From: a@example.org\r\nSubject: Erst-hoch\r\nMessage-ID: <eh@x>\r\n\r\nx\r\n"
+    mid = _upload(two, "a.eml", raw)
+    fake = FakeIMAP()
+    fake.add("Eingang", raw)
+    AccountSyncer(two.app.state.config.all_accounts[0], two.app.state.factory, two.app.state.store).run(fake)
+    with tenancy.system(), two.app.state.factory() as s:
+        assert s.get(Message, mid).source == "imap"

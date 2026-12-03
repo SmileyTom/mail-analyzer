@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .config import AccountConfig, AppConfig
 from .db import session_scope
-from .models import Action, Event, Folder, Location, Message, Setting, utcnow
+from .models import Action, Event, Folder, Location, Message, MessageUserState, Setting, utcnow
 from .storage import RawStore
 
 log = logging.getLogger(__name__)
@@ -616,9 +616,9 @@ class ActionService:
                                    first_seen_at=now, announced=True))
             a.result_uid = new_uid
             a.status, a.finished_at = "done", now
-            msg = s.get(Message, a.message_id)
-            if msg.deleted_on_server_at is not None:
-                msg.deleted_on_server_at = None
+            gone = s.get(MessageUserState, (folder.account.owner_id, a.message_id))
+            if gone is not None and gone.deleted_on_server_at is not None:
+                gone.deleted_on_server_at = None
             s.add(Event(message_id=a.message_id, account_id=a.account_id, type="moved",
                         folder_from=folder.name, folder_to=dest, created_at=now,
                         details={"action_id": a.id, "purpose": a.purpose, "by": "user"}))

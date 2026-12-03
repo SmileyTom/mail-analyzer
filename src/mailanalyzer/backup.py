@@ -164,7 +164,7 @@ def collect(s: Session, account_id: str, now: datetime) -> dict[str, list[Entry]
             if status == "deleted":
                 folder_path = f"_deleted/{folder_path}"
             path = f"{folder_path}/{date:%Y-%m-%dT%H-%M-%S}_{msg.sha256[:8]}.eml"
-            deleted_at = _aware(msg.deleted_on_server_at)
+            deleted_at = _aware(loc.removed_at) if status == "deleted" else None
             periods.setdefault(period_of(date, now.year), []).append(Entry(
                 path=path, sha256=msg.sha256, date=date, from_=msg.from_addr or "",
                 to=msg.to_addrs or "", subject=msg.subject or "", folder=folder.name,
