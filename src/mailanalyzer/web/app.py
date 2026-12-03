@@ -134,6 +134,22 @@ def _blocked(ip: str, now: float) -> bool:
         return len(recent) >= LOGIN_MAX_FAILURES
 
 
+USER_FREE_FAILURES = 3      # wrong passwords per user name before waiting starts
+USER_MAX_WAIT = 30          # seconds; doubles per further failure up to this
+
+
+def user_wait(key: str, now: float) -> float:
+    """Seconds until the next password for this user name may be tried. A
+    growing wait instead of a lock: whoever knows a user name cannot lock the
+    real user out for long."""
+    with _failures_lock:
+        recent = [t for t in _failures.get(key, []) if now - t < LOGIN_WINDOW]
+    extra = len(recent) - USER_FREE_FAILURES
+    if extra < 0:
+        return 0.0
+    return max(0.0, recent[-1] + min(2 ** extra, USER_MAX_WAIT) - now)
+
+
 def _record_failure(ip: str, now: float) -> None:
     with _failures_lock:
         _failures.setdefault(ip, []).append(now)

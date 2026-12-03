@@ -53,6 +53,10 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   mail ports, AI providers) – no probing of the internal network through the connection test.
   Admins are not limited; `MA_ALLOW_PRIVATE_HOSTS=1` lifts the limit for everybody. AI requests no
   longer follow redirects.
+- Security: login hardening. Wrong second factors are limited per login attempt (5, then the
+  password again) and per user (10 in 15 minutes); wrong passwords for a user name lead to a growing
+  wait (up to 30 seconds) instead of a 15-minute lock that anyone knowing the name could trigger;
+  failed logins in the app wait one second like the browser login does.
 - Fix: the send limit "per hour in total" only counted the current user's mail; it now counts all.
   On Postgres parallel sends can no longer both slip under a limit.
 - Fix: attachments with characters such as € or emoji in the file name could not be downloaded.

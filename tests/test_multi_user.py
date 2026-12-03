@@ -894,3 +894,51 @@ def test_installation_send_limit_counts_every_user(two, monkeypatch):
     with tenancy.as_user(1), app.state.factory() as s:          # one queued mail each (seed data)
         with pytest.raises(SendRejected, match="insgesamt"):
             box.check_limits(s, "box1", ["x@example.org"], [])
+
+
+def test_password_guessing_slows_down_instead_of_locking_out(two, monkeypatch):
+    """SEC-08: ten wrong passwords for a user name locked the real user out for 15 minutes."""
+    from mailanalyzer.web import app as webapp
+    monkeypatch.setattr(webapp, "LOGIN_FAIL_DELAY", 0)
+    webapp._failures.clear()
+    two.cookies.clear()
+    wrong = {"username": NAMES[2], "password": "falsch", "next": "/"}
+    for _ in range(webapp.USER_FREE_FAILURES + 1):
+        r = two.post("/login/password", headers=ORIGIN, data=wrong)
+    r = two.post("/login/password", headers=ORIGIN, data={**wrong, "password": PASSWORD[2]})
+    assert r.status_code == 429 and "Sekunden warten" in r.text           # even the right one waits …
+    key = "user:" + NAMES[2]
+    webapp._failures[key] = [t - 5 for t in webapp._failures[key]]          # … a few seconds later
+    _login(two, 2, two.secrets[2])
+    assert key not in webapp._failures                                    # success resets the user's count
+
+
+def test_second_factor_attempts_are_limited_per_login_and_user(two, monkeypatch):
+    """SEC-08: with the password known, TOTP could be guessed from changing addresses without limit."""
+    from mailanalyzer.web import app as webapp
+    from mailanalyzer.web import authweb
+    monkeypatch.setattr(webapp, "LOGIN_FAIL_DELAY", 0)
+    webapp._failures.clear()
+
+    def password():
+        two.cookies.clear()
+        r = two.post("/login/password", headers=ORIGIN, follow_redirects=False,
+                     data={"username": NAMES[2], "password": PASSWORD[2], "next": "/"})
+        assert "error" not in r.headers["location"]
+
+    def wrong_code():
+        webapp._failures.pop("testclient", None)                          # a new address each time
+        return two.post("/login/totp", headers=ORIGIN, data={"code": "000000", "next": "/"})
+
+    password()
+    for _ in range(authweb.FLOW_MAX_FAILURES):
+        wrong_code()
+    r = two.post("/login/totp", headers=ORIGIN, data={"code": "000000", "next": "/"})
+    assert 'name="password"' in r.text                                    # this attempt is used up
+    password()
+    for _ in range(webapp.LOGIN_MAX_FAILURES - authweb.FLOW_MAX_FAILURES):
+        wrong_code()
+    password()
+    code = auth.totp_code(two.secrets[2], int(time.time() // 30))
+    r = two.post("/login/totp", headers=ORIGIN, data={"code": code, "next": "/"})
+    assert r.status_code == 429 and "Zu viele falsche Codes" in r.text   # even the right code

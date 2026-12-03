@@ -233,6 +233,9 @@ def login_page(request: Request, next: str = "", reauth: str = "", error: str = 
     return _login_page(request, next, reauth, error)
 
 
+FLOW_MAX_FAILURES = 5   # wrong factors in one login attempt before it starts over
+
+
 def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_reply: bool = False,
              username: str = ""):
     """Run one login step. ``verify(s)`` returns True when the factor is valid;
@@ -242,8 +245,10 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
     ip = webapp.client_ip(request)
     name_key = "user:" + username.strip().lower()[:64] if username.strip() else None
     import time as _t
-    if webapp._blocked(ip, _t.monotonic()) or (name_key and webapp._blocked(name_key, _t.monotonic())):
-        msg = "Zu viele fehlgeschlagene Anmeldungen – bitte später erneut versuchen."
+    wait = webapp.user_wait(name_key, _t.monotonic()) if name_key and factor == "password" else 0
+    if webapp._blocked(ip, _t.monotonic()) or wait:
+        msg = (f"Zu viele falsche Passwörter – bitte {int(wait) + 1} Sekunden warten." if wait else
+               "Zu viele fehlgeschlagene Anmeldungen – bitte später erneut versuchen.")
         if json_reply:
             return JSONResponse({"error": msg}, status_code=429)
         return _login_page(request, nxt, reauth, msg, status=429)
@@ -274,6 +279,12 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
             if user is None or user.disabled_at is not None:
                 uid = 0
         ok = False
+        factor_key = f"uid:{uid}" if uid and factor != "password" else None
+        if factor_key and webapp._blocked(factor_key, _t.monotonic()):
+            # second factor guessed too often for this user (needs the password, so no lock-out risk)
+            msg = "Zu viele falsche Codes – bitte später erneut versuchen."
+            return JSONResponse({"error": msg}, status_code=429) if json_reply else \
+                _login_page(request, nxt, reauth, msg, status=429)
         with tenancy.as_user(uid or 0):
             if uid is None:
                 pass   # several users: the password (with user name) comes first
@@ -289,25 +300,35 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
             flow["user"] = uid
         flow.pop("challenge", None)
         if not ok:
+            flow["fails"] = int(flow.get("fails") or 0) + 1
+            if flow["fails"] >= FLOW_MAX_FAILURES:
+                # this login attempt is used up: start again with the first factor
+                flow = {"done": [], "purpose": flow.get("purpose", "login"), "started": flow.get("started")}
             row.flow = flow
             failure = True
         else:
             failure = False
             if auth.is_complete(paths, flow["done"]):
                 new_token = auth.finish(s, row, uid)
-                s.get(AppUser, uid).last_login_at = utcnow()
+                who = s.get(AppUser, uid)
+                who.last_login_at = utcnow()
                 token = new_token or token
                 webapp.auth_log.info("login %s from %s", "re-auth" if new_token is None else "ok", ip)
                 with webapp._failures_lock:
                     webapp._failures.pop(ip, None)
+                    webapp._failures.pop(f"uid:{uid}", None)
+                    webapp._failures.pop("user:" + (who.username or "").lower()[:64], None)
                 done = True
             else:
                 row.flow = flow
                 done = False
     if failure:
         webapp._record_failure(ip, _t.monotonic())
-        if name_key:
+        if name_key and factor == "password":
             webapp._record_failure(name_key, _t.monotonic())
+        if factor_key:
+            webapp._record_failure(factor_key, _t.monotonic())
+        _t.sleep(webapp.LOGIN_FAIL_DELAY)       # same pace as Basic auth
         webapp.auth_log.warning("failed %s from %s", factor, ip)
         msg = {"password": "Passwort falsch.", "totp": "Code ungültig.", "recovery": "Code ungültig.",
                "passkey": "Passkey wurde nicht akzeptiert."}.get(factor, "Fehlgeschlagen.")
@@ -498,7 +519,8 @@ def _unlock_step(request: Request, factor: str, verify, json_reply: bool = False
     ip = webapp.client_ip(request)
     if getattr(request.state, "auth_mode", "none") != "session" or not _sid(request):
         raise HTTPException(400, "keine Anmeldung aktiv")
-    if webapp._blocked(ip, time.monotonic()):
+    user_key = f"uid:{tenancy.user_id()}"
+    if webapp._blocked(ip, time.monotonic()) or webapp._blocked(user_key, time.monotonic()):
         msg = "Zu viele fehlgeschlagene Anmeldungen – bitte später erneut versuchen."
         return (JSONResponse({"error": msg}, status_code=429) if json_reply
                 else RedirectResponse(UNLOCK_URL + "?" + urlencode({"error": msg}), status_code=303))
@@ -508,6 +530,8 @@ def _unlock_step(request: Request, factor: str, verify, json_reply: bool = False
             and verify(s)
     if not ok:
         webapp._record_failure(ip, time.monotonic())
+        webapp._record_failure(user_key, time.monotonic())
+        time.sleep(webapp.LOGIN_FAIL_DELAY)
         webapp.auth_log.warning("security unlock failed (%s) from %s", factor, ip)
         msg = {"password": "Passwort falsch.", "passkey": "Passkey wurde nicht akzeptiert."}.get(factor, "Code ungültig.")
         return (JSONResponse({"error": msg}, status_code=400) if json_reply
