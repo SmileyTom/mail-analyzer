@@ -159,6 +159,7 @@ def test_missing_special_folder_can_be_created(setup, factory):
 
 def test_create_special_folder_uses_namespace_prefix_and_checks_mode(setup):
     reader, writer, syncer, svc = setup()
+    syncer.run(reader)                    # the mailbox exists in the database
     writer.prefix = "INBOX."
     assert svc.create_special_folder("test", "junk", "Spam2") == "INBOX.Spam2"
     with pytest.raises(ActionError):

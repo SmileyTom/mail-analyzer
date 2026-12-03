@@ -16,6 +16,19 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # Postgres for the row-level security and multi-user tests (they drop its schema)
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: mailanalyzer
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: mailanalyzer
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U mailanalyzer" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      MA_TEST_PG_URL: postgresql+psycopg://mailanalyzer:test@127.0.0.1:5432/mailanalyzer
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

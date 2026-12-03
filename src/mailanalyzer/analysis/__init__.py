@@ -216,9 +216,10 @@ class AnalysisRunner:
                         MessageAccess.message_id == msg.id).limit(1).execution_options(all_users=True)):
                     removed += 1   # another user still has this upload
                     continue
-                s.execute(delete(AnalysisResult).where(AnalysisResult.message_id == msg.id))
                 with tenancy.system():   # nobody has it any more: remove the content
-                    for model in (Event, MessageTag, MessageUserState, AiOpinion):
+                    # analysis results belong to the content – the user's filter no longer
+                    # reaches them once the user's access is gone (FK error on Postgres)
+                    for model in (AnalysisResult, Event, MessageTag, MessageUserState, AiOpinion):
                         s.execute(delete(model).where(model.message_id == msg.id))
                     s.execute(update(Draft).where(Draft.ref_message_id == msg.id).values(ref_message_id=None))
                     sha = msg.sha256

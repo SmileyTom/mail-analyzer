@@ -19,6 +19,7 @@ def add(s, mid, *, frm, name=None, dmarc="pass", dkim="pass", spf="pass", risk="
                 is_list=is_list, has_attachments=att, date=NOW - timedelta(days=1, minutes=minutes),
                 first_seen_at=NOW)
     s.add(m)
+    s.flush()      # the mail first: analysis results refer to it
     s.add(Location(message_id=mid, folder_id=1, uidvalidity=1, uid=mid))
     for module, (status, result) in (results or {}).items():
         s.add(AnalysisResult(message_id=mid, module=module, status=status, result=result))

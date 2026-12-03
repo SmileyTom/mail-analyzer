@@ -469,6 +469,10 @@ an excluded folder (e.g. Trash) therefore shows up as a deletion.
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/pytest
+# also against Postgres (multi-user and row-level security; the database's schema is dropped):
+docker run -d --rm --name ma-test-pg -e POSTGRES_USER=mailanalyzer -e POSTGRES_PASSWORD=test \
+  -e POSTGRES_DB=mailanalyzer -p 127.0.0.1:55433:5432 postgres:17-alpine
+MA_TEST_PG_URL=postgresql+psycopg://mailanalyzer:test@127.0.0.1:55433/mailanalyzer .venv/bin/pytest
 # run locally against SQLite:
 MA_CONFIG=config/config.yaml .venv/bin/mail-analyzer serve      # web + background services
 # or only the web UI with auto-reload:

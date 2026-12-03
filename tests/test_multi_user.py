@@ -641,3 +641,29 @@ def test_import_refuses_other_files(two):
     r = two.post("/settings/import", headers=ORIGIN, follow_redirects=False,
                  files={"file": ("x.json", b"not json", "application/json")})
     assert "error" in r.headers["location"]
+
+
+# ------------------------------------------------------ review fixes
+def test_deleting_own_uploads_removes_their_analysis(two):
+    """BUG-01: under Postgres the analysis rows blocked the delete (foreign key)."""
+    from mailanalyzer.models import AnalysisResult
+    live = two.app.state.live
+    live.file_cfg = live.file_cfg.model_copy(update={"upload": live.file_cfg.upload.model_copy(update={"enabled": True})})
+    two.app.state.config = two.app.state.config.model_copy(
+        update={"upload": two.app.state.config.upload.model_copy(update={"enabled": True})})
+    _login(two, 2, two.secrets[2])
+    raw = (b"From: x@example.org\r\nSubject: Hochgeladen-ANNA-\r\nMessage-ID: <up2@example.org>\r\n"
+           b"Content-Type: text/plain\r\n\r\nText\r\n")
+    r = two.post("/upload", headers={**ORIGIN, "accept": "application/json"},
+                 files=[("files", ("a.eml", raw, "message/rfc822"))])
+    assert r.status_code == 200, r.text
+    mid = int(re.search(r"msg=(\d+)", r.json()["url"]).group(1))
+    with two.app.state.factory() as s:
+        s.add(AnalysisResult(message_id=mid, module="dkim", status="ok", result={}, created_at=utcnow()))
+        s.commit()
+    r = two.post("/uploads/delete", headers=ORIGIN, follow_redirects=False)
+    assert r.status_code == 303, r.text
+    with two.app.state.factory() as s:
+        assert s.get(Message, mid) is None
+        assert s.scalar(select(AnalysisResult.id).where(AnalysisResult.message_id == mid)) is None
+        assert s.get(Message, two.ids[2]["message"]) is not None        # anna's IMAP mail stays

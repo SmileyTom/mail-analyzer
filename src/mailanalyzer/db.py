@@ -51,6 +51,13 @@ def make_engine(url: str | URL | None = None) -> Engine:
     if str(url).startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False}
     engine = create_engine(url, **kwargs)
+    if engine.dialect.name == "sqlite":
+        # enforce foreign keys like Postgres does (SQLite leaves them off by default)
+        @event.listens_for(engine, "connect")
+        def _foreign_keys(dbapi_connection, record):
+            cur = dbapi_connection.cursor()
+            cur.execute("PRAGMA foreign_keys=ON")
+            cur.close()
     if engine.dialect.name == "postgresql" and os.environ.get("MA_DB_RLS", "on").lower() not in ("0", "off", "no"):
         _row_level_security(engine)
     return engine

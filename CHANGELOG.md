@@ -32,6 +32,8 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - Fix: a draft deleted or sent in its own tab (e.g. on the phone) stayed in the open drafts list
   until a manual reload. Drafts and outbox lists now refresh when a draft changes in another tab
   or when you come back to them.
+- Fix: deleting uploaded mails failed on Postgres when they had analysis results (foreign key).
+- Tests: SQLite now checks foreign keys like Postgres; CI also runs the tests against Postgres.
 
 ## 1.2.1 – 2026-12-02
 
