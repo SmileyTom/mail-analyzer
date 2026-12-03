@@ -21,12 +21,14 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import auth
 from ..db import session_scope
-from ..models import AuthCredential, AuthSession, Setting, utcnow
+from .. import tenancy
+from ..models import AppUser, AuthCredential, AuthSession, Setting, utcnow
+from ..settings import set_user_value, user_value
 
 router = APIRouter()
 
 OPEN_PREFIXES = ("/login", "/static/")
-REG_CHALLENGE = "auth_reg_challenge"
+REG_CHALLENGE = "auth_reg_challenge"   # UserSetting
 FACTOR_LABELS = {"password": "Passwort", "totp": "Einmalcode", "passkey": "Passkey"}
 
 
@@ -85,6 +87,11 @@ def check_session(request: Request) -> Response | None:
         settings = auth.load_settings(s) or auth.AuthSettings(level="password")
         row = auth.get_session(s, request.cookies.get(auth.COOKIE))
         if auth.is_active(row, settings):
+            user = s.get(AppUser, row.owner_id or tenancy.ADMIN_ID)
+            if user is None or user.disabled_at is not None:
+                row.revoked_at = utcnow()
+                return _deny_login(request)
+            request.state.user_id = user.id
             # background polling (live list updates) must not keep an idle session alive
             if not request.headers.get("x-background"):
                 auth.touch(row)
@@ -93,6 +100,10 @@ def check_session(request: Request) -> Response | None:
             if is_navigation(request) and not request.url.path.startswith(("/settings/security", "/setup")):
                 drop_unlock(row.id)
             return None
+    return _deny_login(request)
+
+
+def _deny_login(request: Request) -> Response:
     target = request.url.path + (("?" + request.url.query) if request.url.query else "")
     login = "/login?" + urlencode({"next": target})
     if is_navigation(request):
@@ -139,6 +150,16 @@ def _state(s, request: Request) -> dict:
             "next": auth.next_factors(paths, flow["done"])}
 
 
+def _flow_user(s, row: AuthSession | None, flow: dict) -> int | None:
+    """Whose login this is: known after the password (several users), from
+    the session on re-auth, and always the admin while there is only one user."""
+    if row is not None and row.auth_at is not None:
+        return row.owner_id or tenancy.ADMIN_ID
+    if flow.get("user"):
+        return int(flow["user"])
+    return None if auth.multi_user(s) else tenancy.ADMIN_ID
+
+
 def _login_page(request: Request, nxt: str, reauth: str, error: str = "", status: int = 200):
     webapp = _webapp()
     with _factory(request)() as s:
@@ -147,8 +168,11 @@ def _login_page(request: Request, nxt: str, reauth: str, error: str = "", status
             return RedirectResponse(safe_next(nxt), status_code=303)
         if st["active"] and not reauth:
             return RedirectResponse(safe_next(nxt), status_code=303)
-        ui = webapp.effective_ui(s, request.app.state.config)
-        has_recovery = auth.recovery_left(s) > 0
+        uid = _flow_user(s, st["row"], st["flow"])
+        with tenancy.as_user(uid or 0):
+            ui = webapp.effective_ui(s, request.app.state.config)
+            has_recovery = auth.recovery_left(s) > 0
+        user = s.get(AppUser, uid) if uid else None
         alternatives = []
         for p in st["paths"]:
             if p[:len(st["flow"]["done"])] == st["flow"]["done"]:
@@ -159,6 +183,7 @@ def _login_page(request: Request, nxt: str, reauth: str, error: str = "", status
             "paths": alternatives, "factor_labels": FACTOR_LABELS,
             "recovery_possible": has_recovery and any(f in ("totp", "passkey") for f in st["next"]),
             "require_uv": _require_uv(st["settings"]),
+            "ask_user": uid is None, "login_user": user.username if user else "",
         }, status_code=status)
 
 
@@ -179,13 +204,16 @@ def login_page(request: Request, next: str = "", reauth: str = "", error: str = 
     return _login_page(request, next, reauth, error)
 
 
-def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_reply: bool = False):
-    """Run one login step. ``verify(s)`` returns True when the factor is valid.
-    Returns a redirect (or JSON for passkeys)."""
+def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_reply: bool = False,
+             username: str = ""):
+    """Run one login step. ``verify(s)`` returns True when the factor is valid;
+    it runs as the user who logs in (their factors only). Returns a redirect
+    (or JSON for passkeys)."""
     webapp = _webapp()
     ip = webapp.client_ip(request)
+    name_key = "user:" + username.strip().lower()[:64] if username.strip() else None
     import time as _t
-    if webapp._blocked(ip, _t.monotonic()):
+    if webapp._blocked(ip, _t.monotonic()) or (name_key and webapp._blocked(name_key, _t.monotonic())):
         msg = "Zu viele fehlgeschlagene Anmeldungen – bitte später erneut versuchen."
         if json_reply:
             return JSONResponse({"error": msg}, status_code=429)
@@ -207,15 +235,29 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
             flow = auth.flow_of(row)
         paths = settings.paths()
         allowed = auth.next_factors(paths, flow["done"])
+        uid = _flow_user(s, row, flow)
+        if uid is None and factor == "password":
+            user = auth.find_user(s, username)
+            # unknown or disabled: verify against nobody (same cost, no hint)
+            uid = user.id if user is not None and user.disabled_at is None else 0
+        elif uid is not None:
+            user = s.get(AppUser, uid)
+            if user is None or user.disabled_at is not None:
+                uid = 0
         ok = False
-        if factor == "recovery":
-            target = next((f for f in allowed if f in ("totp", "passkey")), None)
-            if target and verify(s):
-                flow["done"].append(target)
+        with tenancy.as_user(uid or 0):
+            if uid is None:
+                pass   # several users: the password (with user name) comes first
+            elif factor == "recovery":
+                target = next((f for f in allowed if f in ("totp", "passkey")), None)
+                if target and verify(s):
+                    flow["done"].append(target)
+                    ok = True
+            elif factor in allowed and verify(s):
+                flow["done"].append(factor)
                 ok = True
-        elif factor in allowed and verify(s):
-            flow["done"].append(factor)
-            ok = True
+        if ok and uid:
+            flow["user"] = uid
         flow.pop("challenge", None)
         if not ok:
             row.flow = flow
@@ -223,7 +265,8 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
         else:
             failure = False
             if auth.is_complete(paths, flow["done"]):
-                new_token = auth.finish(s, row)
+                new_token = auth.finish(s, row, uid)
+                s.get(AppUser, uid).last_login_at = utcnow()
                 token = new_token or token
                 webapp.auth_log.info("login %s from %s", "re-auth" if new_token is None else "ok", ip)
                 with webapp._failures_lock:
@@ -234,6 +277,8 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
                 done = False
     if failure:
         webapp._record_failure(ip, _t.monotonic())
+        if name_key:
+            webapp._record_failure(name_key, _t.monotonic())
         webapp.auth_log.warning("failed %s from %s", factor, ip)
         msg = {"password": "Passwort falsch.", "totp": "Code ungültig.", "recovery": "Code ungültig.",
                "passkey": "Passkey wurde nicht akzeptiert."}.get(factor, "Fehlgeschlagen.")
@@ -257,7 +302,8 @@ async def login_password(request: Request):
     form = await request.form()
     pw = str(form.get("password") or "")
     return await run_in_threadpool(_advance, request, "password", lambda s: auth.check_password(s, pw),
-                                   str(form.get("next") or ""), str(form.get("reauth") or ""))
+                                   str(form.get("next") or ""), str(form.get("reauth") or ""), False,
+                                   str(form.get("username") or ""))
 
 
 @router.post("/login/totp")
@@ -299,7 +345,11 @@ def login_passkey_options(request: Request):
         flow = auth.flow_of(row)
         if "passkey" not in auth.next_factors(settings.paths(), flow["done"]):
             raise HTTPException(400, "Passkey ist jetzt nicht dran")
-        options, challenge = auth.authentication_options(s, rp_id, _require_uv(settings))
+        uid = _flow_user(s, row, flow)
+        if uid is None:
+            raise HTTPException(400, "Bitte zuerst Benutzername und Passwort eingeben")
+        with tenancy.as_user(uid):
+            options, challenge = auth.authentication_options(s, rp_id, _require_uv(settings))
         flow["challenge"] = auth._b64(challenge)
         row.flow = flow
     resp = Response(options, media_type="application/json")
@@ -672,9 +722,7 @@ def security_passkey_options(request: Request):
     origin, rp_id = origin_and_rp(request)
     with session_scope(_factory(request)) as s:
         options, challenge = auth.registration_options(s, rp_id, "mail-analyzer")
-        row = s.get(Setting, REG_CHALLENGE) or Setting(key=REG_CHALLENGE)
-        row.value, row.updated_at = {"challenge": auth._b64(challenge), "at": utcnow().isoformat()}, utcnow()
-        s.add(row)
+        set_user_value(s, REG_CHALLENGE, {"challenge": auth._b64(challenge), "at": utcnow().isoformat()})
     return Response(options, media_type="application/json")
 
 
@@ -685,10 +733,8 @@ def security_passkey_register(request: Request, payload: dict = Body(...)):
         return gate
     origin, rp_id = origin_and_rp(request)
     with session_scope(_factory(request)) as s:
-        row = s.get(Setting, REG_CHALLENGE)
-        value = (row.value or {}) if row else {}
-        if row is not None:
-            s.delete(row)
+        value = user_value(s, REG_CHALLENGE)
+        set_user_value(s, REG_CHALLENGE, None)
         if not value.get("challenge"):
             return JSONResponse({"error": "Vorgang abgelaufen – bitte erneut starten"}, status_code=400)
         from datetime import datetime

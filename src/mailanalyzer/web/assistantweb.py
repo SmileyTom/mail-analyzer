@@ -153,19 +153,20 @@ def usage_today(s) -> int:
 def provider_cfg(request: Request, p: AiProvider) -> dict:
     """Settings for one request series: key, pseudonymisation and the daily limit."""
     from ..assistant import Meter
+    from .. import tenancy
     from ..models import AiUsage
-    factory, pid = request.app.state.factory, p.id
+    factory, pid, uid = request.app.state.factory, p.id, tenancy.owner_default()
 
     def check():
-        with factory() as s:
+        with tenancy.as_user(uid), factory() as s:
             limit = per_day(s)
             if limit and usage_today(s) >= limit:
                 raise AssistantError(f"Tageslimit erreicht ({limit} KI-Anfragen) – unter Einstellungen → KI & MCP änderbar")
 
     def add(chars_in: int, chars_out: int):
-        with session_scope(factory) as s:
-            row = s.get(AiUsage, (_today(), pid)) or AiUsage(day=_today(), provider_id=pid, requests=0,
-                                                              chars_in=0, chars_out=0)
+        with tenancy.as_user(uid), session_scope(factory) as s:
+            row = s.get(AiUsage, (_today(), pid, uid)) or AiUsage(day=_today(), provider_id=pid, owner_id=uid,
+                                                                   requests=0, chars_in=0, chars_out=0)
             row.requests += 1
             row.chars_in += chars_in
             row.chars_out += chars_out

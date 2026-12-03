@@ -19,7 +19,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from ..config import AppConfig
 from ..db import session_scope
-from ..models import AnalysisResult, Draft, Event, Folder, Location, Message, MessageTag, utcnow
+from .. import tenancy
+from ..models import (AiOpinion, AnalysisResult, Draft, Event, Folder, Location, Message, MessageAccess,
+                      MessageTag, MessageUserState, utcnow)
 from ..parsing import body_text, raw_headers
 from ..storage import RawStore
 from .authresults import AuthResultsModule
@@ -199,18 +201,31 @@ class AnalysisRunner:
                     return 0
                 stmt = stmt.where(Message.first_seen_at < utcnow() - timedelta(days=days))
             old = s.scalars(stmt).all()
+            uid = tenancy.user_id()
             for msg in old:
-                if s.scalar(select(Location.id).where(Location.message_id == msg.id).limit(1)):
-                    msg.source = "imap"  # also arrived via IMAP meanwhile – keep it
+                if s.scalar(select(Location.id).where(Location.message_id == msg.id).limit(1)
+                            .execution_options(all_users=True)):
+                    if uid is None:
+                        msg.source = "imap"  # also arrived via IMAP meanwhile – keep it
+                    continue
+                # the user's own traces (in system context: everybody's)
+                for model in (MessageTag, MessageUserState, AiOpinion, MessageAccess):
+                    s.execute(delete(model).where(model.message_id == msg.id))
+                s.execute(delete(Event).where(Event.message_id == msg.id))
+                if uid is not None and s.scalar(select(MessageAccess.owner_id).where(
+                        MessageAccess.message_id == msg.id).limit(1).execution_options(all_users=True)):
+                    removed += 1   # another user still has this upload
                     continue
                 s.execute(delete(AnalysisResult).where(AnalysisResult.message_id == msg.id))
-                s.execute(delete(Event).where(Event.message_id == msg.id))
-                s.execute(delete(MessageTag).where(MessageTag.message_id == msg.id))
-                s.execute(update(Draft).where(Draft.ref_message_id == msg.id).values(ref_message_id=None))
-                sha = msg.sha256
-                s.delete(msg)
-                s.flush()
-                if not s.scalar(select(Message.id).where(Message.sha256 == sha)):
+                with tenancy.system():   # nobody has it any more: remove the content
+                    for model in (Event, MessageTag, MessageUserState, AiOpinion):
+                        s.execute(delete(model).where(model.message_id == msg.id))
+                    s.execute(update(Draft).where(Draft.ref_message_id == msg.id).values(ref_message_id=None))
+                    sha = msg.sha256
+                    s.delete(msg)
+                    s.flush()
+                    gone = not s.scalar(select(Message.id).where(Message.sha256 == sha))
+                if gone:
                     self.store.path(sha).unlink(missing_ok=True)
                 removed += 1
         return removed

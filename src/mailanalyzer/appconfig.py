@@ -24,10 +24,10 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from . import secretbox
+from . import secretbox, tenancy
 from .config import AccountConfig, AppConfig, BackupConfig, ComposeConfig, ConfigError, UploadConfig
 from .db import session_scope
-from .models import AccountRecord, Setting, utcnow
+from .models import Account, AccountRecord, Setting, utcnow
 
 log = logging.getLogger("mailanalyzer.appconfig")
 
@@ -43,7 +43,7 @@ EDITABLE: dict[str, tuple[str, ...]] = {
 SECTION_MODELS = {"compose": ComposeConfig, "upload": UploadConfig, "backup": BackupConfig}
 BACKUP_SECRET = "backup_secret"
 # never stored in the account record (secrets / file-only settings)
-NOT_STORED = {"password_env", "password_file", "source"}
+NOT_STORED = {"password_env", "password_file", "source", "owner_id"}
 
 
 # ------------------------------------------------------------------ helpers
@@ -81,7 +81,9 @@ def slug(text: str) -> str:
 
 def new_account_id(s: Session, config: AppConfig, username: str) -> str:
     base = slug(username)
-    taken = {a.id for a in config.accounts} | set(s.scalars(select(AccountRecord.id)))
+    taken = ({a.id for a in config.all_accounts}   # ids are unique across all users
+             | set(s.scalars(select(AccountRecord.id).execution_options(all_users=True)))
+             | set(s.scalars(select(Account.id).execution_options(all_users=True))))
     candidate, n = base, 2
     while candidate in taken:
         candidate, n = f"{base}-{n}", n + 1
@@ -90,7 +92,8 @@ def new_account_id(s: Session, config: AppConfig, username: str) -> str:
 
 # --------------------------------------------------------------- accounts
 def account_from_record(rec: AccountRecord, key: bytes | None) -> AccountConfig:
-    cfg = AccountConfig.model_validate({**rec.data, "id": rec.id, "source": "app"})
+    cfg = AccountConfig.model_validate({**rec.data, "id": rec.id, "source": "app",
+                                        "owner_id": rec.owner_id or 1})
     imap = smtp = None
     if key is not None:
         try:
@@ -201,14 +204,20 @@ def needs_key(s: Session) -> bool:
 
 
 def effective(file_cfg: AppConfig, s: Session) -> AppConfig:
+    """The configuration of the whole installation (all users' mailboxes)."""
+    with tenancy.system():
+        return _effective(file_cfg, s)
+
+
+def _effective(file_cfg: AppConfig, s: Session) -> AppConfig:
     key = None
     if needs_key(s):   # don't create/read the key before anything is stored
         try:
             key = key_for(file_cfg)
         except secretbox.SecretError as exc:
             log.error("%s", exc)
-    file_ids = {a.id for a in file_cfg.accounts}
-    accounts = list(file_cfg.accounts)
+    file_ids = {a.id for a in file_cfg.all_accounts}
+    accounts = list(file_cfg.all_accounts)
     for rec in s.scalars(select(AccountRecord).order_by(AccountRecord.created_at, AccountRecord.id)):
         if rec.id in file_ids:
             continue   # config.yaml wins
@@ -217,7 +226,7 @@ def effective(file_cfg: AppConfig, s: Session) -> AppConfig:
         except (ValidationError, ConfigError) as exc:
             log.error("[%s] stored account is invalid: %s", rec.id, exc)
     data = overlay(s)
-    update: dict[str, Any] = {"accounts": accounts}
+    update: dict[str, Any] = {"all_accounts": accounts}
     for section, model in SECTION_MODELS.items():
         if section not in data:
             continue
@@ -238,6 +247,19 @@ def effective(file_cfg: AppConfig, s: Session) -> AppConfig:
     return file_cfg.model_copy(update=update)
 
 
+def sync_accounts(s: Session, config: AppConfig) -> None:
+    """An account row for every configured mailbox, with its owner – even
+    before the first sync, because the per-user filter goes by these rows."""
+    with tenancy.system():
+        for a in config.all_accounts:
+            row = s.get(Account, a.id)
+            if row is None:
+                s.add(Account(id=a.id, owner_id=a.owner_id, name=a.display_name, host=a.host or "",
+                              username=a.username))
+            elif row.owner_id != a.owner_id:
+                row.owner_id = a.owner_id
+
+
 class Live:
     """The current effective configuration, rebuilt when it changed."""
 
@@ -250,6 +272,7 @@ class Live:
         with session_scope(factory) as s:
             self._version = version(s)
             self._config = effective(file_cfg, s)
+            sync_accounts(s, self._config)
             self._key_missing = needs_key(s) and not self._key_ok()
 
     def get(self) -> AppConfig:
@@ -275,6 +298,7 @@ class Live:
                     return False
                 changed = v != self._version
                 self._config = effective(self.file_cfg, s)
+                sync_accounts(s, self._config)
                 self._version = v
                 was_missing = self._key_missing
                 self._key_missing = needs_key(s) and not self._key_ok()

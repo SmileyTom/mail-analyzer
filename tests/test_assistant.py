@@ -223,9 +223,12 @@ def test_complete_and_meter_for_each_kind(monkeypatch):
 
 
 def test_reply_help_opinion_and_limit(client, monkeypatch, store):
-    from mailanalyzer.models import AiUsage, Draft, Message
+    from mailanalyzer.models import Account, AiUsage, Draft, Message
     from mailanalyzer.verdict import level_for_list
     factory = client.app.state.factory
+    with factory() as s:
+        s.add(Account(id="test", name="test", host="", username="me@example.net"))   # the admin's
+        s.commit()
     client.post("/settings/ai/providers", headers=ORIGIN,
                 data={"kind": "ollama", "level": "meta", "model": "llama", "pseudonymize": "on"})
     with factory() as s:

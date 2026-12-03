@@ -6,17 +6,42 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from .config import ALL_TABS, AppConfig, ComposeLimits, UIConfig
-from .models import Setting, utcnow
+from . import tenancy
+from .models import Setting, UserSetting, utcnow
 
 KEY = "ui"
+
+
+def user_row(s: Session, key: str, create: bool = False) -> UserSetting | None:
+    """A setting of the current user (in system context: the admin's)."""
+    uid = tenancy.owner_default()
+    row = s.get(UserSetting, (uid, key))
+    if row is None and create:
+        row = UserSetting(owner_id=uid, key=key)
+        s.add(row)
+    return row
+
+
+def user_value(s: Session, key: str) -> dict:
+    row = user_row(s, key)
+    return dict(row.value) if row is not None and isinstance(row.value, dict) else {}
+
+
+def set_user_value(s: Session, key: str, value: dict | None) -> None:
+    if value is None:
+        row = user_row(s, key)
+        if row is not None:
+            s.delete(row)
+        return
+    row = user_row(s, key, create=True)
+    row.value, row.updated_at = value, utcnow()
 KNOWN_TABS = "_known_tabs"
 # tabs that existed before saved settings remembered which tabs they knew
 LEGACY_TABS = ["message", "auth", "route", "headers", "mime", "raw", "history"]
 
 
 def effective_ui(s: Session, config: AppConfig) -> UIConfig:
-    row = s.get(Setting, KEY)
-    overrides = dict(row.value) if row and isinstance(row.value, dict) else {}
+    overrides = user_value(s, KEY)
     known = overrides.pop(KNOWN_TABS, LEGACY_TABS)
     if "visible_tabs" in overrides and isinstance(overrides["visible_tabs"], list):
         # tabs added in a newer version are shown until the user hides them
@@ -29,17 +54,12 @@ def effective_ui(s: Session, config: AppConfig) -> UIConfig:
 
 def save_ui(s: Session, config: AppConfig, values: dict) -> UIConfig:
     ui = UIConfig.model_validate({**config.ui.model_dump(), **values})  # raises on bad input
-    row = s.get(Setting, KEY) or Setting(key=KEY)
-    row.value = {**ui.model_dump(), KNOWN_TABS: list(ALL_TABS)}
-    row.updated_at = utcnow()
-    s.add(row)
+    set_user_value(s, KEY, {**ui.model_dump(), KNOWN_TABS: list(ALL_TABS)})
     return ui
 
 
 def reset_ui(s: Session) -> None:
-    row = s.get(Setting, KEY)
-    if row is not None:
-        s.delete(row)
+    set_user_value(s, KEY, None)
 
 
 LIMITS_KEY = "compose_limits"

@@ -46,9 +46,8 @@ ACCOUNT_COLORS = "account_colors"  # Setting: {account_id: "#rrggbb" | ""}
 
 def account_colors(s, config) -> dict[str, str]:
     """Effective colour per mailbox: set in the app, else ``color:`` from config.yaml."""
-    from .models import Setting
-    row = s.get(Setting, ACCOUNT_COLORS)
-    override = row.value if row is not None and isinstance(row.value, dict) else {}
+    from .settings import user_value
+    override = user_value(s, ACCOUNT_COLORS)
     out = {}
     for a in config.accounts:
         c = override[a.id] if a.id in override else a.color

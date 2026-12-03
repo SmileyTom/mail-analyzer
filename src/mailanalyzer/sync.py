@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .config import AccountConfig
 from .db import session_scope
-from .models import Account, Action, Event, Folder, Location, Message, SyncRun, utcnow
+from .models import Account, Action, Event, Folder, Location, Message, SyncRun, grant, utcnow
 from .threads import key_from_raw
 from .parsing import Summary, body_text, summarize
 from .storage import RawStore
@@ -132,8 +132,9 @@ class AccountSyncer:
         """Create/update the account row. True if it never synced successfully."""
         acc = s.get(Account, self.cfg.id)
         if acc is None:
-            acc = Account(id=self.cfg.id)
+            acc = Account(id=self.cfg.id, owner_id=self.cfg.owner_id)
             s.add(acc)
+        acc.owner_id = self.cfg.owner_id
         acc.name = self.cfg.display_name
         acc.host = self.cfg.host or ""
         acc.username = self.cfg.username
@@ -285,7 +286,7 @@ class AccountSyncer:
                    raw: bytes, data: dict, now: datetime, stats: Counter,
                    initial: bool = False, minimal: bool = False) -> None:
         sha = self.store.put(raw)
-        msg = s.scalar(select(Message).where(Message.sha256 == sha))
+        msg = s.scalar(select(Message).where(Message.sha256 == sha).execution_options(all_users=True))
         is_new = msg is None
         if is_new:
             sm = Summary(subject="(Header nicht lesbar)") if minimal else summarize(raw)
@@ -329,6 +330,7 @@ class AccountSyncer:
             internaldate=_aware(data.get(b"INTERNALDATE")),
             first_seen_at=now, announced=is_new or initial,
         ))
+        grant(s, self.cfg.owner_id, msg.id)
         s.flush()
 
     # ------------------------------------------------------------ reconcile

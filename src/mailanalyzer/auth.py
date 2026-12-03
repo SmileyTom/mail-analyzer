@@ -23,10 +23,11 @@ from typing import Literal
 from urllib.parse import quote
 
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from .models import AuthCredential, AuthSession, Setting, utcnow
+from . import tenancy
+from .models import AppUser, AuthCredential, AuthSession, Setting, utcnow
 
 SETTING_KEY = "auth"
 USER_HANDLE_KEY = "auth_user_handle"
@@ -107,6 +108,27 @@ def mode(s: Session) -> Literal["none", "basic", "session"]:
     if settings is not None:
         return "none" if settings.level == "none" else "session"
     return "basic" if os.environ.get("MA_AUTH_PASSWORD") else "none"
+
+
+# ------------------------------------------------------------------ users
+# With several users everyone logs in with user name, password and a second
+# factor (decided 2026-12): these levels qualify.
+MULTI_USER_LEVELS = ("password_totp", "password_passkey_or_totp", "password_totp_passkey",
+                     "password_passkey_totp", "password_passkey")
+USERNAME_RE = r"[a-z0-9][a-z0-9._-]{1,31}"
+
+
+def multi_user(s: Session) -> bool:
+    with tenancy.system():
+        return (s.scalar(select(func.count(AppUser.id))) or 0) > 1
+
+
+def find_user(s: Session, username: str) -> AppUser | None:
+    name = (username or "").strip().lower()
+    if not name:
+        return None
+    with tenancy.system():
+        return s.scalar(select(AppUser).where(AppUser.username == name))
 
 
 # levels whose paths are alternatives: one usable path is enough
@@ -302,12 +324,12 @@ def use_recovery_code(s: Session, code: str) -> bool:
 
 # ------------------------------------------------------------------ passkeys
 def user_handle(s: Session) -> bytes:
-    row = s.get(Setting, USER_HANDLE_KEY)
-    if row is None or not (row.value or {}).get("id"):
-        row = row or Setting(key=USER_HANDLE_KEY)
-        row.value, row.updated_at = {"id": _b64(os.urandom(32))}, utcnow()
-        s.add(row)
-    return _unb64(row.value["id"])
+    from .settings import set_user_value, user_value
+    value = user_value(s, USER_HANDLE_KEY)
+    if not value.get("id"):
+        value = {"id": _b64(os.urandom(32))}
+        set_user_value(s, USER_HANDLE_KEY, value)
+    return _unb64(value["id"])
 
 
 def passkeys(s: Session) -> list[AuthCredential]:
@@ -461,14 +483,14 @@ def is_complete(paths: list[list[str]], done: list[str]) -> bool:
     return any(p == done for p in paths)
 
 
-def finish(s: Session, row: AuthSession) -> str | None:
+def finish(s: Session, row: AuthSession, owner_id: int = tenancy.ADMIN_ID) -> str | None:
     """Mark the flow complete. Login: issue a new token (no session fixation)
     and return it; re-auth: refresh auth_at on the same session."""
     now = utcnow()
     if row.auth_at is None:
         token = secrets.token_urlsafe(32)
         new = AuthSession(id=_hash_token(token), created_at=now, last_seen_at=now, auth_at=now,
-                          ip=row.ip, user_agent=row.user_agent, flow=None)
+                          ip=row.ip, user_agent=row.user_agent, flow=None, owner_id=owner_id)
         s.add(new)
         s.delete(row)
         return token
@@ -476,13 +498,14 @@ def finish(s: Session, row: AuthSession) -> str | None:
     return None
 
 
-def login_directly(s: Session, ip: str, user_agent: str) -> str:
+def login_directly(s: Session, ip: str, user_agent: str, owner_id: int | None = None) -> str:
     """A fully authenticated session (used when protection is switched on from
     inside the app, so the user is not locked out by their own change)."""
     token = secrets.token_urlsafe(32)
     now = utcnow()
     s.add(AuthSession(id=_hash_token(token), created_at=now, last_seen_at=now, auth_at=now,
-                      ip=ip[:64], user_agent=(user_agent or "")[:255]))
+                      ip=ip[:64], user_agent=(user_agent or "")[:255],
+                      owner_id=owner_id or tenancy.owner_default()))
     return token
 
 

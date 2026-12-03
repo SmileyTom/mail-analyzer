@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi.testclient import TestClient
 
 from mailanalyzer.config import AppConfig
-from mailanalyzer.models import Message, SyncRun, utcnow
+from mailanalyzer.models import Account, Message, SyncRun, utcnow
 
 
 def test_stamp_changes_with_new_mail_and_syncs(tmp_path, monkeypatch):
@@ -24,6 +24,7 @@ def test_stamp_changes_with_new_mail_and_syncs(tmp_path, monkeypatch):
         second = c.get("/mail/stamp").json()["stamp"]
         assert second != first
         with c.app.state.factory() as s:
+            s.add(Account(id="x", name="x", host="", username="x"))   # the admin's mailbox
             s.add(SyncRun(account_id="x", status="ok", started_at=utcnow(), finished_at=utcnow()))
             s.commit()
         assert c.get("/mail/stamp").json()["stamp"] != second        # flags/moves arrive with a sync run

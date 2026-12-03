@@ -303,14 +303,11 @@ def _color_reply(request: Request, ok: bool, error: str = "", tab: str = "accoun
 
 
 def _save_colors(request: Request, change) -> None:
-    from ..models import Setting
+    from ..settings import set_user_value, user_value
     with session_scope(request.app.state.factory) as s:
-        row = s.get(Setting, ACCOUNT_COLORS) or Setting(key=ACCOUNT_COLORS)
-        value = dict(row.value or {}) if isinstance(row.value, dict) else {}
+        value = user_value(s, ACCOUNT_COLORS)
         change(value)
-        row.value = value
-        row.updated_at = utcnow()
-        s.add(row)
+        set_user_value(s, ACCOUNT_COLORS, value)
 
 
 @router.post("/settings/accounts/{account_id}/color")

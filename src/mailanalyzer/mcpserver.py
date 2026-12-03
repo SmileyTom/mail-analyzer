@@ -35,7 +35,8 @@ class McpServer:
     (token name or "stdio")."""
 
     def __init__(self, factory, config_getter, store, base_url: str = "", caller: str = "stdio",
-                 token_id: int | None = None):
+                 token_id: int | None = None, owner_id: int = 1):
+        self.owner_id = owner_id   # every tool only sees this user's mail
         self.factory = factory
         self.config_getter = config_getter
         self.store = store
@@ -45,8 +46,13 @@ class McpServer:
 
     # ----------------------------------------------------------- dispatch
     def handle(self, msg) -> dict | list | None:
+        from . import tenancy
+        with tenancy.as_user(self.owner_id):
+            return self._handle(msg)
+
+    def _handle(self, msg) -> dict | list | None:
         if isinstance(msg, list):   # batch (older protocol versions)
-            out = [r for r in (self.handle(m) for m in msg) if r is not None]
+            out = [r for r in (self._handle(m) for m in msg) if r is not None]
             return out or None
         if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0" or "method" not in msg:
             return _error(msg.get("id") if isinstance(msg, dict) else None, -32600, "Invalid Request")
@@ -160,8 +166,9 @@ def _safe_args(args: dict) -> dict:
 
 
 # -------------------------------------------------------------------- stdio
-def run_stdio() -> None:
-    """``mail-analyzer mcp``: one JSON message per line on stdin/stdout. Logs go to stderr."""
+def run_stdio(user: str | None = None) -> None:
+    """``mail-analyzer mcp``: one JSON message per line on stdin/stdout. Logs go to stderr.
+    ``user``: whose mail it serves (login name; default the admin)."""
     logging.basicConfig(level=logging.WARNING, stream=sys.stderr,
                         format="%(asctime)s %(levelname)s %(name)s %(message)s")
     import os
@@ -174,8 +181,17 @@ def run_stdio() -> None:
     init_db(engine)
     factory = make_session_factory(engine)
     live = Live(load_config(), factory)
+    from sqlalchemy import select
+
+    from .models import AppUser
+    with factory() as s:
+        row = (s.scalar(select(AppUser).where(AppUser.username == user.strip().lower())) if user
+               else s.get(AppUser, 1))
+    if row is None or row.disabled_at is not None:
+        sys.exit(f"mail-analyzer mcp: unknown or disabled user {user!r}")
     server = McpServer(factory, live.get, RawStore(live.get().raw_dir),
-                       base_url=os.environ.get("MA_PUBLIC_URL", "http://localhost:8080"), caller="stdio")
+                       base_url=os.environ.get("MA_PUBLIC_URL", "http://localhost:8080"), caller="stdio",
+                       owner_id=row.id)
     for line in sys.stdin:
         line = line.strip()
         if not line:

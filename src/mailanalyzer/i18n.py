@@ -984,6 +984,8 @@ EN: dict[str, str] = {
     'Wurde die Mail „als Anhang“ weitergeleitet, die Weiterleitung hochladen – die App bietet dann an, die angehängte Mail direkt zu analysieren.': 'If the message was forwarded “as attachment”, upload the forward – the app then offers to analyse the attached message directly.',
     'angehängte Mail(s) – z. B. eine als Anhang weitergeleitete Verdachtsmail.': 'attached message(s) – e.g. a suspicious message forwarded as an attachment.',
     'hochgeladene Mail(s) gelöscht.': 'uploaded message(s) deleted.',
+    # ---- multi-user
+    "Benutzername": "User name",
 }
 
 

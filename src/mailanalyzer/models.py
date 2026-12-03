@@ -27,7 +27,11 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy import and_, or_, select
+from sqlalchemy.ext.hybrid import hybrid_property
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, with_loader_criteria
+
+from . import tenancy
 
 
 def utcnow() -> datetime:
@@ -71,6 +75,7 @@ class Account(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_error: Mapped[str | None] = mapped_column(Text)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
 
     folders: Mapped[list["Folder"]] = relationship(back_populates="account")
 
@@ -134,16 +139,54 @@ class Message(Base):
     # Pipeline version this message was analysed with (0 = pending).
     analysis_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0", index=True)
     analyzed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # Sender is a contact with an expected authentication (contacts.py):
-    # ok | changed (other DKIM signer, still confirmed) | mismatch (not confirmed any more)
-    contact_check: Mapped[str | None] = mapped_column(String(16), index=True)
-    # AI second opinion asked for by the user: ok | caution | suspicious (never makes the light greener)
-    ai_verdict: Mapped[str | None] = mapped_column(String(16))
 
     locations: Mapped[list["Location"]] = relationship(back_populates="message")
     events: Mapped[list["Event"]] = relationship(
         back_populates="message", order_by="Event.id"
     )
+    # The current user's view of the message (contact check, AI verdict). The
+    # per-user filter leaves exactly that user's row; in system context use
+    # MessageUserState directly.
+    user_state: Mapped["MessageUserState | None"] = relationship(
+        uselist=False, lazy="selectin", cascade="save-update, merge")
+
+    def _state(self) -> "MessageUserState":
+        if self.user_state is None:
+            self.user_state = MessageUserState(message_id=self.id, owner_id=tenancy.owner_default())
+        return self.user_state
+
+    # Sender is a contact with an expected authentication (contacts.py):
+    # ok | changed (other DKIM signer, still confirmed) | mismatch (not confirmed any more)
+    @hybrid_property
+    def contact_check(self) -> str | None:
+        return self.user_state.contact_check if self.user_state is not None else None
+
+    @contact_check.inplace.setter
+    def _contact_check_set(self, value: str | None) -> None:
+        if value is not None or self.user_state is not None:
+            self._state().contact_check = value
+
+    @contact_check.inplace.expression
+    @classmethod
+    def _contact_check_expr(cls):
+        return (select(MessageUserState.contact_check).where(MessageUserState.message_id == cls.id)
+                .limit(1).scalar_subquery())
+
+    # AI second opinion asked for by the user: ok | caution | suspicious (never makes the light greener)
+    @hybrid_property
+    def ai_verdict(self) -> str | None:
+        return self.user_state.ai_verdict if self.user_state is not None else None
+
+    @ai_verdict.inplace.setter
+    def _ai_verdict_set(self, value: str | None) -> None:
+        if value is not None or self.user_state is not None:
+            self._state().ai_verdict = value
+
+    @ai_verdict.inplace.expression
+    @classmethod
+    def _ai_verdict_expr(cls):
+        return (select(MessageUserState.ai_verdict).where(MessageUserState.message_id == cls.id)
+                .limit(1).scalar_subquery())
 
 
 class Location(Base):
@@ -189,6 +232,8 @@ class Event(Base):
     folder_to: Mapped[str | None] = mapped_column(String(1024))
     details: Mapped[dict | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # events without account (uploads): whose they are
+    owner_id: Mapped[int | None] = mapped_column(Integer, index=True)
 
     message: Mapped[Message | None] = relationship(back_populates="events")
 
@@ -260,9 +305,11 @@ class Tag(Base):
     """Local label – never written to the server."""
 
     __tablename__ = "tag"
+    __table_args__ = (UniqueConstraint("owner_id", "name", name="uq_tag_owner_name"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    name: Mapped[str] = mapped_column(String(64), unique=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
+    name: Mapped[str] = mapped_column(String(64))
     color: Mapped[str] = mapped_column(String(16), default="#0a84ff")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -279,6 +326,7 @@ class SavedSearch(Base):
     __tablename__ = "saved_search"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
     name: Mapped[str] = mapped_column(String(128))
     query: Mapped[str] = mapped_column(String(1024))
     position: Mapped[int] = mapped_column(Integer, default=0)
@@ -286,7 +334,8 @@ class SavedSearch(Base):
 
 
 class Setting(Base):
-    """UI preferences changed in the app (override config.yaml defaults)."""
+    """System-wide values (configuration overlay, backup status …). Values
+    of one user live in UserSetting."""
 
     __tablename__ = "setting"
 
@@ -305,7 +354,7 @@ class AccountRecord(Base):
     data: Mapped[dict] = mapped_column(JSON)              # AccountConfig without secrets
     imap_secret: Mapped[str | None] = mapped_column(Text)
     smtp_secret: Mapped[str | None] = mapped_column(Text)  # only if it differs from IMAP
-    owner_id: Mapped[int | None] = mapped_column(Integer, index=True)  # reserved: multi-user
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -328,6 +377,7 @@ class AuthCredential(Base):
     __tablename__ = "auth_credential"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
     kind: Mapped[str] = mapped_column(String(16), index=True)  # password | totp | passkey | recovery
     name: Mapped[str] = mapped_column(String(64), default="")
     data: Mapped[dict | None] = mapped_column(JSON)
@@ -350,6 +400,8 @@ class AuthSession(Base):
     ip: Mapped[str | None] = mapped_column(String(64))
     user_agent: Mapped[str | None] = mapped_column(String(255))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # who logged in – None while the login is still running
+    owner_id: Mapped[int | None] = mapped_column(Integer, index=True)
 
 
 class Draft(Base):
@@ -431,7 +483,7 @@ class Contact(Base):
     name: Mapped[str] = mapped_column(String(256), default="")
     notes: Mapped[str | None] = mapped_column(Text)
     source: Mapped[str] = mapped_column(String(16), default="manual")  # mail | manual | import
-    owner_id: Mapped[int | None] = mapped_column(Integer, index=True)  # reserved: multi-user
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -443,10 +495,12 @@ class ContactAddress(Base):
     """One address of a contact and how mail from it is normally authenticated."""
 
     __tablename__ = "contact_address"
+    __table_args__ = (UniqueConstraint("owner_id", "address", name="uq_contact_address_owner_address"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     contact_id: Mapped[int] = mapped_column(ForeignKey("contact.id", ondelete="CASCADE"), index=True)
-    address: Mapped[str] = mapped_column(String(512), unique=True)  # lower case
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
+    address: Mapped[str] = mapped_column(String(512))  # lower case
     label: Mapped[str | None] = mapped_column(String(64))
     # learn: take it from the next confirmed mail | learned | manual (DMARC must pass) | off
     expect_mode: Mapped[str] = mapped_column(String(16), default="learn")
@@ -473,7 +527,7 @@ class ApiToken(Base):
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     prefix: Mapped[str] = mapped_column(String(16))      # first characters, to recognise it
     scope: Mapped[str] = mapped_column(String(16), default="mcp")
-    owner_id: Mapped[int | None] = mapped_column(Integer, index=True)  # reserved: multi-user
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -486,6 +540,7 @@ class McpCall(Base):
     __tablename__ = "mcp_call"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     caller: Mapped[str] = mapped_column(String(64))
     token_id: Mapped[int | None] = mapped_column(Integer)
@@ -530,7 +585,9 @@ class AiProvider(Base):
     level: Mapped[str] = mapped_column(String(8), default="meta")   # what the assistant may see
     pseudonymize: Mapped[bool] = mapped_column(Boolean, default=False)  # hide address local parts
     active: Mapped[bool] = mapped_column(Boolean, default=False)
-    owner_id: Mapped[int | None] = mapped_column(Integer, index=True)  # reserved: multi-user
+    # set by the admin: other users may use it (they never see the key)
+    shared: Mapped[bool] = mapped_column(Boolean, default=False)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -540,6 +597,7 @@ class AiOpinion(Base):
     __tablename__ = "ai_opinion"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
     message_id: Mapped[int] = mapped_column(ForeignKey("message.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     provider: Mapped[str] = mapped_column(String(160))     # name · model
@@ -556,6 +614,154 @@ class AiUsage(Base):
 
     day: Mapped[str] = mapped_column(String(10), primary_key=True)          # YYYY-MM-DD (UTC)
     provider_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(Integer, primary_key=True, default=tenancy.owner_default)
     requests: Mapped[int] = mapped_column(Integer, default=0)
     chars_in: Mapped[int] = mapped_column(BigInteger, default=0)
     chars_out: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+# ---------------------------------------------------------------- multi-user
+class AppUser(Base):
+    """A person using the app. User 1 is the admin and owns everything from
+    single-user times; most installations never get a second one."""
+
+    __tablename__ = "app_user"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    username: Mapped[str] = mapped_column(String(64), unique=True)        # lower case, login name
+    display_name: Mapped[str] = mapped_column(String(128), default="")
+    role: Mapped[str] = mapped_column(String(8), default="user")          # admin | user
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # one-time setup link (only the SHA-256 is stored)
+    invite_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    invite_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    @property
+    def is_admin(self) -> bool:
+        return self.role == "admin"
+
+    @property
+    def label(self) -> str:
+        return self.display_name or self.username
+
+
+class MessageAccess(Base):
+    """Which user may see which message. Filled where messages come in (sync
+    of the user's account, upload, sending). Kept when the mail is deleted on
+    the server, so the history stays visible to its owner."""
+
+    __tablename__ = "message_access"
+
+    owner_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    message_id: Mapped[int] = mapped_column(ForeignKey("message.id"), primary_key=True, index=True)
+
+
+class MessageUserState(Base):
+    """Per-user results for a message: contact check and AI verdict."""
+
+    __tablename__ = "message_user_state"
+
+    owner_id: Mapped[int] = mapped_column(Integer, primary_key=True, default=tenancy.owner_default)
+    message_id: Mapped[int] = mapped_column(ForeignKey("message.id"), primary_key=True, index=True)
+    contact_check: Mapped[str | None] = mapped_column(String(16), index=True)
+    ai_verdict: Mapped[str | None] = mapped_column(String(16))
+
+
+class UserSetting(Base):
+    """Preferences of one user (view, colours, MCP, AI limit …)."""
+
+    __tablename__ = "user_setting"
+
+    owner_id: Mapped[int] = mapped_column(Integer, primary_key=True, default=tenancy.owner_default)
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[dict | None] = mapped_column(JSON)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+def grant(s: Session, owner_id: int, message_id: int) -> None:
+    """Make a message visible to a user (idempotent)."""
+    if s.get(MessageAccess, (owner_id, message_id)) is None:
+        s.add(MessageAccess(owner_id=owner_id, message_id=message_id))
+
+
+def owners_of(s: Session, message_id: int) -> list[int]:
+    """Users who can see a message (system context)."""
+    return list(s.scalars(select(MessageAccess.owner_id).where(MessageAccess.message_id == message_id)
+                          .execution_options(all_users=True)))
+
+
+def set_state(s: Session, owner_id: int, message_id: int, **values) -> None:
+    """Write a user's contact check / AI verdict for a message."""
+    row = s.get(MessageUserState, (owner_id, message_id))
+    if row is None:
+        if all(v is None for v in values.values()):
+            return
+        row = MessageUserState(owner_id=owner_id, message_id=message_id)
+        s.add(row)
+    for k, v in values.items():
+        setattr(row, k, v)
+
+
+def account_owner(s: Session, account_id: str | None) -> int | None:
+    if not account_id:
+        return None
+    acc = s.get(Account, account_id)
+    return acc.owner_id if acc is not None else None
+
+
+# Models whose rows belong to a user directly (column owner_id).
+OWNED = (Account, AccountRecord, Tag, SavedSearch, AuthCredential, AuthSession, Contact, ContactAddress,
+         ApiToken, McpCall, AiOpinion, AiUsage, MessageAccess, MessageUserState, UserSetting)
+# Rows reached through an account the user owns.
+BY_ACCOUNT = (Folder, SyncRun, Action, BackupState, Draft, Outgoing)
+# Shared by everyone on purpose: system values, content-derived caches.
+GLOBAL = ("Setting", "BimiLogo")
+
+
+def _owned_accounts(uid: int):
+    return select(Account.id).where(Account.owner_id == uid)
+
+
+def _visible_messages(uid: int):
+    return select(MessageAccess.message_id).where(MessageAccess.owner_id == uid)
+
+
+def _criteria(uid: int) -> list:
+    opts = [with_loader_criteria(m, lambda cls: cls.owner_id == uid, include_aliases=True)
+            for m in OWNED if m is not AuthSession]
+    opts += [
+        with_loader_criteria(AuthSession, lambda cls: cls.owner_id == uid, include_aliases=True),
+        with_loader_criteria(AiProvider, lambda cls: or_(cls.owner_id == uid, cls.shared.is_(True)),
+                             include_aliases=True),
+        with_loader_criteria(AppUser, lambda cls: cls.id == uid, include_aliases=True),
+        with_loader_criteria(Message, lambda cls: cls.id.in_(
+            select(MessageAccess.message_id).where(MessageAccess.owner_id == uid)), include_aliases=True),
+        with_loader_criteria(AnalysisResult, lambda cls: cls.message_id.in_(
+            select(MessageAccess.message_id).where(MessageAccess.owner_id == uid)), include_aliases=True),
+        with_loader_criteria(Location, lambda cls: cls.folder_id.in_(
+            select(Folder.id).where(Folder.account_id.in_(
+                select(Account.id).where(Account.owner_id == uid)))), include_aliases=True),
+        with_loader_criteria(Event, lambda cls: or_(
+            cls.account_id.in_(select(Account.id).where(Account.owner_id == uid)),
+            and_(cls.account_id.is_(None), cls.owner_id == uid)), include_aliases=True),
+        with_loader_criteria(MessageTag, lambda cls: cls.tag_id.in_(
+            select(Tag.id).where(Tag.owner_id == uid)), include_aliases=True),
+        with_loader_criteria(DraftAttachment, lambda cls: cls.draft_id.in_(
+            select(Draft.id).where(Draft.account_id.in_(
+                select(Account.id).where(Account.owner_id == uid)))), include_aliases=True),
+    ]
+    opts += [with_loader_criteria(m, lambda cls: cls.account_id.in_(
+        select(Account.id).where(Account.owner_id == uid)), include_aliases=True) for m in BY_ACCOUNT]
+    return opts
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _limit_to_user(state) -> None:
+    """Every ORM statement in user context only sees that user's rows."""
+    uid = tenancy.user_id()
+    if uid is None or state.execution_options.get("all_users"):
+        return
+    if state.is_select or state.is_update or state.is_delete:
+        state.statement = state.statement.options(*_criteria(uid))

@@ -27,6 +27,37 @@ def _no_setup_wizard(monkeypatch):
     monkeypatch.setenv("MA_SETUP", "off")
 
 
+@pytest.fixture(autouse=True)
+def _messages_belong_to_admin(request):
+    """Most tests insert messages directly (no sync/upload/send) – give those
+    to the admin so the per-user filter shows them as in a single-user install.
+    Tests of the real ownership use the marker ``real_access``."""
+    if request.node.get_closest_marker("real_access"):
+        yield
+        return
+    from sqlalchemy import event
+    from sqlalchemy.orm import Session
+
+    from mailanalyzer.models import Message, MessageAccess
+
+    def grant_admin(session, flush_context, instances):
+        new = [o for o in session.new if isinstance(o, Message)]
+        if new:
+            session.info.setdefault("_grant_admin", []).extend(new)
+
+    def after(session, flush_context):
+        pending = session.info.pop("_grant_admin", [])
+        for m in pending:
+            if session.get(MessageAccess, (1, m.id), execution_options={"all_users": True}) is None:
+                session.add(MessageAccess(owner_id=1, message_id=m.id))
+
+    event.listen(Session, "before_flush", grant_admin)
+    event.listen(Session, "after_flush_postexec", after)
+    yield
+    event.remove(Session, "before_flush", grant_admin)
+    event.remove(Session, "after_flush_postexec", after)
+
+
 @pytest.fixture
 def factory(tmp_path):
     engine = make_engine(f"sqlite:///{tmp_path}/test.db")

@@ -19,7 +19,7 @@ from ..db import session_scope
 from ..mcpserver import McpServer, _error
 from ..mcptools import LEVELS, SETTING, settings as mcp_settings
 from ..assistant import KINDS
-from ..models import AiProvider, ApiToken, McpCall, Setting, utcnow
+from ..models import AiProvider, ApiToken, AppUser, McpCall, Setting, utcnow
 from ..settings import effective_ui
 from . import authweb
 
@@ -65,6 +65,9 @@ def _token_for(request: Request) -> ApiToken | None:
         tok = s.scalar(select(ApiToken).where(ApiToken.token_hash == digest, ApiToken.revoked_at.is_(None)))
         if tok is None or (tok.expires_at and _aware(tok.expires_at) < utcnow()):
             return None
+        owner = s.get(AppUser, tok.owner_id)
+        if owner is None or owner.disabled_at is not None:
+            return None
         if not tok.last_used_at or utcnow() - _aware(tok.last_used_at) > timedelta(minutes=1):
             tok.last_used_at = utcnow()
             s.flush()
@@ -92,7 +95,8 @@ async def mcp_endpoint(request: Request):
     except (json.JSONDecodeError, UnicodeDecodeError):
         return JSONResponse(_error(None, -32700, "Parse error"), status_code=400)
     server = McpServer(request.app.state.factory, lambda: request.app.state.config, request.app.state.store,
-                       base_url=str(request.base_url).rstrip("/"), caller=tok.name, token_id=tok.id)
+                       base_url=str(request.base_url).rstrip("/"), caller=tok.name, token_id=tok.id,
+                       owner_id=tok.owner_id)
     reply = await run_in_threadpool(server.handle, msg)
     if reply is None:            # notifications and responses: accepted, nothing to say
         return Response(status_code=202)

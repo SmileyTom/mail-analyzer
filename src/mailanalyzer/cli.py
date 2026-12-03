@@ -75,13 +75,15 @@ def main(argv: list[str] | None = None) -> None:
                    default=os.environ.get("MA_ROLE", "all"))
     p.add_argument("--host", default=os.environ.get("MA_HOST", "0.0.0.0"))
     p.add_argument("--port", type=int, default=int(os.environ.get("MA_PORT_INTERNAL", "8080")))
-    sub.add_parser("mcp", help="read-only MCP server on stdin/stdout")
+    m = sub.add_parser("mcp", help="read-only MCP server on stdin/stdout")
+    m.add_argument("--user", default=os.environ.get("MA_MCP_USER"),
+                   help="login name whose mail it serves (default: the admin)")
     args = parser.parse_args(argv)
     if args.command == "serve":
         serve(args.role, args.host, args.port)
     elif args.command == "mcp":
         from .mcpserver import run_stdio
-        run_stdio()
+        run_stdio(args.user)
 
 
 if __name__ == "__main__":

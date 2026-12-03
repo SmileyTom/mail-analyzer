@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, Field, PrivateAttr, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator, model_validator
 
 # Well-known IMAP endpoints. A preset only fills in host/port; anything set
 # explicitly in the config wins.
@@ -128,6 +128,8 @@ class AccountConfig(BaseModel):
     # Mark a message as read on the server when it is opened in the app.
     mark_read_on_open: bool = False
     enabled: bool = True
+    # user the mailbox belongs to (accounts in config.yaml: the admin)
+    owner_id: int = 1
     folders: FolderFilter = Field(default_factory=FolderFilter)
     # Seconds between full folder scans (IDLE on INBOX triggers earlier syncs).
     sync_interval: int = 300
@@ -369,8 +371,12 @@ class BackupConfig(BaseModel):
 
 
 class AppConfig(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     data_dir: str = "/data"
-    accounts: list[AccountConfig] = Field(default_factory=list)
+    # every mailbox of the installation ("accounts:" in config.yaml); code
+    # reads ``accounts``, which in a user's context lists only that user's
+    all_accounts: list[AccountConfig] = Field(default_factory=list, alias="accounts")
     ui: UIConfig = Field(default_factory=UIConfig)
     analysis: AnalysisConfig = Field(default_factory=AnalysisConfig)
     upload: UploadConfig = Field(default_factory=UploadConfig)
@@ -379,11 +385,20 @@ class AppConfig(BaseModel):
 
     @model_validator(mode="after")
     def _unique_ids(self) -> "AppConfig":
-        ids = [a.id for a in self.accounts]
+        ids = [a.id for a in self.all_accounts]
         dupes = {i for i in ids if ids.count(i) > 1}
         if dupes:
             raise ValueError(f"duplicate account ids: {', '.join(sorted(dupes))}")
         return self
+
+    @property
+    def accounts(self) -> list[AccountConfig]:
+        """The mailboxes of the current user (all of them in system context)."""
+        from . import tenancy
+        uid = tenancy.user_id()
+        if uid is None:
+            return self.all_accounts
+        return [a for a in self.all_accounts if a.owner_id == uid]
 
     @property
     def raw_dir(self) -> Path:

@@ -15,11 +15,15 @@
     {% if f == "password" %}
     <form method="post" action="/login/password">
       <input type="hidden" name="next" value="{{ next }}"><input type="hidden" name="reauth" value="{{ reauth }}">
+      {% if ask_user %}
+      <label>{{ _("Benutzername") }} <input type="text" name="username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required {% if loop.first %}autofocus{% endif %}></label>
+      {% else %}
       {# Password managers on iOS (AutoFill providers such as Passbolt) only offer
-         credentials when a username field sits next to the password field. The app
-         has no user names, so the field is only there for them (ignored by the server). #}
+         credentials when a username field sits next to the password field. With a
+         single user it is only there for them. #}
       <input class="autofill-user" type="text" name="username" autocomplete="username" value="{{ login_user }}" tabindex="-1" aria-hidden="true">
-      <label>{{ _("Passwort") }} <input type="password" id="password" name="password" autocomplete="current-password" required {% if loop.first %}autofocus{% endif %}></label>
+      {% endif %}
+      <label>{{ _("Passwort") }} <input type="password" id="password" name="password" autocomplete="current-password" required {% if loop.first and not ask_user %}autofocus{% endif %}></label>
       <button type="submit">{{ _("Weiter") }}</button>
     </form>
     {% elif f == "totp" %}

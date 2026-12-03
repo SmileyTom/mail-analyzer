@@ -26,7 +26,7 @@ from markupsafe import Markup
 from sqlalchemy import String, case, cast, delete, exists, func, literal, select
 from sqlalchemy.orm import Session
 
-from .. import __version__, appconfig, importing, search
+from .. import __version__, appconfig, importing, search, tenancy
 from ..actions import ActionError, ActionService, ImapPool
 from ..analysis import PIPELINE_VERSION, AnalysisRunner, latest_results
 from ..colors import PALETTE, TAG_AUTO, account_colors, norm_color
@@ -36,6 +36,7 @@ from ..config import ALL_TABS, AppConfig, get_config
 from ..folderroles import folder_roles, sort_key as folder_sort_key
 from ..appconfig import Live
 from ..db import init_db, make_engine, make_session_factory, session_scope
+from ..models import grant
 from ..models import (Account, Action, BackupState, ContactAddress, Event, Folder, Location, Message, MessageTag, SavedSearch,
                       Setting, SyncRun, Tag, utcnow)
 from ..worker_control import RETRY_PREFIX
@@ -70,7 +71,7 @@ AUTH_HEADERS = {
 async def lifespan(app: FastAPI):
     file_config: AppConfig = getattr(app.state, "config", None) or get_config()
     # only the file part – app accounts are added by Live (tests reuse app.state)
-    file_config = file_config.model_copy(update={"accounts": [a for a in file_config.accounts
+    file_config = file_config.model_copy(update={"all_accounts": [a for a in file_config.all_accounts
                                                               if a.source == "file"]})
     engine = make_engine()
     init_db(engine)
@@ -224,7 +225,18 @@ async def security(request: Request, call_next):
             _failures.pop(ip, None)
     if request.method not in ("GET", "HEAD", "OPTIONS") and not _same_origin(request):
         return Response("Cross-origin request blocked", status_code=403)
-    response = await call_next(request)
+    # From here on every database query only sees this user's data (tenancy.py).
+    # Without login protection there is only one user: the admin.
+    if mode == "session":
+        uid = getattr(request.state, "user_id", None)   # None on the login pages
+    else:
+        uid = tenancy.ADMIN_ID
+    request.state.user_id = uid
+    token = tenancy.set_user(uid)
+    try:
+        response = await call_next(request)
+    finally:
+        tenancy._current.reset(token)
     return _with_security_headers(response)
 
 
@@ -1166,7 +1178,7 @@ def _store_upload(request: Request, raw: bytes, filename: str | None) -> int:
     sha = store.put(raw)
     now = utcnow()
     with session_scope(request.app.state.factory) as s:
-        msg = s.scalar(select(Message).where(Message.sha256 == sha))
+        msg = s.scalar(select(Message).where(Message.sha256 == sha).execution_options(all_users=True))
         if msg is None:
             sm = summarize(raw)
             msg = Message(sha256=sha, size=len(raw), source="upload",
@@ -1179,8 +1191,9 @@ def _store_upload(request: Request, raw: bytes, filename: str | None) -> int:
                           first_seen_at=now)
             s.add(msg)
             s.flush()
+        grant(s, tenancy.owner_default(), msg.id)
         s.add(Event(message_id=msg.id, type="uploaded", details={"filename": filename},
-                    created_at=now))
+                    owner_id=tenancy.owner_default(), created_at=now))
         return msg.id
 
 

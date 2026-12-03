@@ -21,7 +21,8 @@ from .actions import ActionError, ActionService, ImapPool, SPECIAL_PREFIX, _leaf
 from .compose import Built, known_addresses, remove_header
 from .config import AppConfig
 from .db import session_scope
-from .models import Draft, DraftAttachment, Event, Folder, Message, Outgoing, Setting, utcnow
+from . import tenancy
+from .models import Draft, DraftAttachment, Event, Folder, Message, Outgoing, Setting, grant, utcnow
 from .parsing import body_text, summarize
 from .storage import RawStore
 from .threads import key_from_raw
@@ -92,7 +93,7 @@ class Outbox:
                 delay: int | None = None) -> Outgoing:
         now = self.clock()
         sha = self.store.put(built.data)
-        msg = s.scalar(select(Message).where(Message.sha256 == sha))
+        msg = s.scalar(select(Message).where(Message.sha256 == sha).execution_options(all_users=True))
         if msg is None:
             sm = summarize(built.data)
             msg = Message(sha256=sha, size=len(built.data), source="sent", message_id=sm.message_id or None,
@@ -103,6 +104,8 @@ class Outbox:
                           first_seen_at=now)
             s.add(msg)
             s.flush()
+        acc = self.config.account(account_id)
+        grant(s, acc.owner_id if acc is not None else tenancy.owner_default(), msg.id)
         delay = self.config.compose.undo_seconds if delay is None else delay
         row = Outgoing(account_id=account_id, kind=kind, draft_id=draft_id, message_id=msg.id,
                        header_message_id=built.msgid, envelope_from=built.envelope_from,

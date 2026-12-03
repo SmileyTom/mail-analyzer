@@ -21,7 +21,8 @@ from email.utils import getaddresses
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from .models import Contact, ContactAddress, Message, utcnow
+from . import tenancy
+from .models import Contact, ContactAddress, Message, MessageUserState, owners_of, set_state, utcnow
 
 MODES = ("learn", "learned", "manual", "off")
 _ADDR = re.compile(r"[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+")
@@ -93,15 +94,25 @@ def compare(s: Session, ca: ContactAddress, m: Message) -> str | None:
 
 
 def check_message(s: Session, m: Message, learn: bool = True) -> str | None:
-    """After the analysis: learn (if wanted), compare, store the result on the message."""
+    """After the analysis: learn (if wanted), compare, store the result for
+    each user who has the mail – against that user's own address book."""
+    uid = tenancy.user_id()
+    result = None
+    # a mail nobody was given access to (single-user data from before) is checked as the admin's
+    for owner in ([uid] if uid is not None else owners_of(s, m.id) or [None]):
+        with tenancy.as_user(owner):
+            result = _check_for_user(s, m, learn)
+        set_state(s, tenancy.ADMIN_ID if owner is None else owner, m.id, contact_check=result)
+    return result
+
+
+def _check_for_user(s: Session, m: Message, learn: bool) -> str | None:
     ca = find_address(s, m.from_addr)
     if ca is None:
-        m.contact_check = None
         return None
     if learn and ca.expect_mode == "learn":
         learn_from(s, ca, m)
     result = compare(s, ca, m)
-    m.contact_check = result
     if result and _timely(m):
         ca.last_seen_at = utcnow()
         ca.last_result = result
@@ -119,7 +130,11 @@ def recheck_address(s: Session, address: str) -> None:
 
 
 def clear_address(s: Session, address: str) -> None:
-    s.execute(update(Message).where(func.lower(Message.from_addr) == address).values(contact_check=None))
+    s.execute(update(MessageUserState)
+              .where(MessageUserState.owner_id == tenancy.owner_default(),
+                     MessageUserState.message_id.in_(
+                         select(Message.id).where(func.lower(Message.from_addr) == address)))
+              .values(contact_check=None))
 
 
 # ------------------------------------------------------------------- editing
