@@ -124,16 +124,29 @@ def _aware(dt: datetime | None) -> datetime | None:
     return dt
 
 
-_UNSAFE = re.compile(r'[\x00-\x1f<>:"\\|?*]')
+_UNSAFE = re.compile(r'[\x00-\x1f<>:"/\\|?*]')
+UNSAFE_DIR = "_unsafe"
 
 
 def safe_folder(name: str, delimiter: str | None) -> str:
+    """A relative path from an IMAP folder name. The name comes from the mail
+    server – a user's own server can choose any name, also ``/etc`` or ``..``
+    with ``.`` as delimiter: slashes, backslashes, control characters and
+    leading/trailing dots are replaced, so every part stays one directory."""
     parts = name.split(delimiter) if delimiter else [name]
     clean = []
     for p in parts:
         p = _UNSAFE.sub("_", p).strip().strip(".") or "_"
         clean.append(p)
     return "/".join(clean)
+
+
+def inside(root: Path, rel: str) -> bool:
+    """``rel`` stays below ``root`` (no absolute path, no ``..``)."""
+    try:
+        return (root / rel).resolve().is_relative_to(root.resolve())
+    except (OSError, ValueError):
+        return False
 
 
 def period_of(dt: datetime, current_year: int) -> str:
@@ -167,6 +180,9 @@ def collect(s: Session, account_id: str, now: datetime) -> dict[str, list[Entry]
             if status == "deleted":
                 folder_path = f"_deleted/{folder_path}"
             path = f"{folder_path}/{date:%Y-%m-%dT%H-%M-%S}_{msg.sha256[:8]}.eml"
+            if not inside(Path("/archive"), path):         # safe_folder should prevent this
+                log.warning("[%s] unsafe folder name %r – stored under %s/", account_id, folder.name, UNSAFE_DIR)
+                path = f"{UNSAFE_DIR}/{date:%Y-%m-%dT%H-%M-%S}_{msg.sha256[:8]}.eml"
             deleted_at = _aware(loc.removed_at) if status == "deleted" else None
             periods.setdefault(period_of(date, now.year), []).append(Entry(
                 path=path, sha256=msg.sha256, date=date, from_=msg.from_addr or "",
@@ -214,7 +230,10 @@ def write_archive(files: dict[str, bytes | Path], target: Path, password: str, l
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="ma-backup-") as tmp:
         root = Path(tmp) / "content"
+        root.mkdir()
         for rel, src in files.items():
+            if not inside(root, rel):
+                raise RuntimeError(f"unsafe path in archive: {rel!r}")
             dest = root / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             if isinstance(src, Path):
@@ -224,7 +243,7 @@ def write_archive(files: dict[str, bytes | Path], target: Path, password: str, l
         tmp_archive = target.parent / f".{target.name}.partial"
         tmp_archive.unlink(missing_ok=True)
         cmd = [exe, "a", "-t7z", f"-mx={level}", "-mhe=on", "-ms=off", "-p", "-bd", "-bso0",
-               "-bsp0", "-y", str(tmp_archive), "."]
+               "-bsp0", "-y", "--", str(tmp_archive), "."]
         # Password via stdin – never on the command line (visible in ps).
         proc = subprocess.run(cmd, cwd=root, input=f"{password}\n", text=True,
                               capture_output=True)
@@ -233,7 +252,7 @@ def write_archive(files: dict[str, bytes | Path], target: Path, password: str, l
             raise RuntimeError(f"7z failed ({proc.returncode}): {proc.stderr.strip()[:500]}")
         # For reading, "-p" without value would mean "empty password"; without
         # -p, 7-Zip prompts and reads the password from stdin.
-        test = subprocess.run([exe, "t", "-bd", "-bso0", "-bsp0", str(tmp_archive)],
+        test = subprocess.run([exe, "t", "-bd", "-bso0", "-bsp0", "--", str(tmp_archive)],
                               input=f"{password}\n", text=True, capture_output=True)
         if test.returncode != 0:
             tmp_archive.unlink(missing_ok=True)
@@ -290,8 +309,15 @@ def has_user_password(s: Session, owner_id: int) -> bool:
     return bool(row is not None and isinstance(row.value, dict) and row.value.get("password"))
 
 
+def dir_name(owner_id: int, account_id: str) -> str:
+    """Folder of a mailbox in its owner's backup folder. The first admin's
+    folder also holds ``users/`` – a mailbox with that id gets another name
+    (account ids never start with ``_``)."""
+    return f"_account-{account_id}" if owner_id == tenancy.ADMIN_ID and account_id == USERS_DIR else account_id
+
+
 def _extract(exe: str, archive: Path, member: str, password: str) -> bytes:
-    proc = subprocess.run([exe, "x", "-so", "-bd", "-bsp0", str(archive), member],
+    proc = subprocess.run([exe, "x", "-so", "-bd", "-bsp0", "--", str(archive), member],
                           input=f"{password}\n".encode(), capture_output=True)
     if proc.returncode != 0:
         raise RuntimeError(f"{member}: {proc.stderr.decode(errors='replace').strip()[:300]}")
@@ -300,14 +326,22 @@ def _extract(exe: str, archive: Path, member: str, password: str) -> bytes:
 
 class BackupRunner:
     def __init__(self, config: AppConfig, factory: sessionmaker[Session], store: RawStore,
-                 clock=utcnow):
+                 clock=utcnow, live=None):
+        """``live``: returns the current configuration – mailboxes added in the
+        app since the start are included in the next run."""
         self.config = config
         self.bcfg: BackupConfig = config.backup
         self.factory = factory
         self.store = store
         self.clock = clock
+        self.live = live
         self.target = Path(self.bcfg.target_dir)
         self._owners = {a.id: a.owner_id for a in config.all_accounts}
+
+    def refresh(self) -> None:
+        if self.live is not None:
+            self.config = self.live()
+            self._owners = {a.id: a.owner_id for a in self.config.all_accounts}
 
     # ------------------------------------------------ per user: folder, password
     def owner_root(self, owner_id: int) -> Path:
@@ -319,23 +353,37 @@ class BackupRunner:
         return self.target / USERS_DIR / name
 
     def account_dir(self, account_id: str) -> Path:
-        return self.owner_root(self._owners.get(account_id, tenancy.ADMIN_ID)) / account_id
+        owner = self._owners.get(account_id, tenancy.ADMIN_ID)
+        return self.owner_root(owner) / dir_name(owner, account_id)
 
     def password_for(self, owner_id: int, default: str) -> tuple[str, str]:
         """(password, tag): the user's own password if set, else the installation's.
-        The tag goes into the content hash, so a changed password rewrites the archives."""
+        The tag goes into the content hash, so a changed password – the user's or
+        the installation's – rewrites all archives in the next run. It is keyed
+        with the app's secret: the database does not allow checking guesses."""
+        import hmac
+        from .appconfig import key_for
         with tenancy.system(), self.factory() as s:
             row = s.get(UserSetting, (owner_id, USER_KEY))
             enc = row.value.get("password") if row is not None and isinstance(row.value, dict) else None
-        if not enc:
-            return default, ""
-        from .appconfig import key_for
-        pw = secretbox.decrypt(key_for(self.config), enc, user_purpose(owner_id))
-        tag = hashlib.sha256(f"mail-analyzer-backup-key:{enc}".encode()).hexdigest()[:16]
+        if enc:
+            key = key_for(self.config)
+            pw = secretbox.decrypt(key, enc, user_purpose(owner_id))
+        else:
+            pw = default
+            try:
+                key = key_for(self.config)
+            except secretbox.SecretError:     # no app key (backup-only setup): a slow hash instead
+                key = None
+        if key is not None:
+            tag = hmac.new(key, f"mail-analyzer-backup-password:{pw}".encode(), "sha256").hexdigest()[:16]
+        else:
+            tag = hashlib.scrypt(pw.encode(), salt=b"mail-analyzer-backup", n=2 ** 14, r=8, p=1, dklen=8).hex()
         return pw, ":" + tag
 
     def run(self) -> dict:
         started = self.clock()
+        self.refresh()
         update_setting(self.factory, STATUS_KEY, running=True, started_at=started.isoformat())
         try:
             stats = self._run()
@@ -344,6 +392,12 @@ class BackupRunner:
                            error=f"{type(exc).__name__}: {exc}"[:500],
                            finished_at=self.clock().isoformat())
             raise
+        failed = stats.get("failed") or {}
+        if failed:   # the other mailboxes were saved
+            update_setting(self.factory, STATUS_KEY, running=False, ok=False, stats=stats,
+                           error="; ".join(f"{a}: {e}" for a, e in sorted(failed.items()))[:500],
+                           finished_at=self.clock().isoformat())
+            return stats
         update_setting(self.factory, STATUS_KEY, running=False, ok=True, error=None, stats=stats,
                        finished_at=self.clock().isoformat(),
                        last_success_at=self.clock().isoformat())
@@ -354,15 +408,18 @@ class BackupRunner:
         7-Zip, extract a few messages and compare them with the originals
         (SHA-256 from the manifest)."""
         rng = rng or random.Random()
+        self.refresh()
         default = self.bcfg.password()
         exe = seven_zip()
         result = {"at": self.clock().isoformat(), "ok": True, "accounts": []}
         with self.factory() as s:
             states = list(s.scalars(select(BackupState).order_by(BackupState.account_id,
                                                                  BackupState.period)))
+        current = {a.id for a in self.config.all_accounts if a.include_in_backup}
         by_acc: dict[str, list[BackupState]] = {}
         for st in states:
-            by_acc.setdefault(st.account_id, []).append(st)
+            if st.account_id in current:      # a removed mailbox's old archives are not tested
+                by_acc.setdefault(st.account_id, []).append(st)
         if not by_acc:
             result.update(ok=False, error="Noch keine Archive vorhanden")
         for account_id, rows in sorted(by_acc.items()):
@@ -379,7 +436,7 @@ class BackupRunner:
             archive = acc_dir / row.archive_name
             entry["archive"] = row.archive_name
             try:
-                test = subprocess.run([exe, "t", "-bd", "-bso0", "-bsp0", str(archive)],
+                test = subprocess.run([exe, "t", "-bd", "-bso0", "-bsp0", "--", str(archive)],
                                       input=f"{password}\n", text=True, capture_output=True)
                 if test.returncode != 0:
                     raise RuntimeError(f"Archivtest fehlgeschlagen: {test.stderr.strip()[:300]}")
@@ -404,16 +461,20 @@ class BackupRunner:
         now = self.clock()
         self.target.mkdir(parents=True, exist_ok=True)
         (self.target / "LIESMICH.txt").write_text(README, encoding="utf-8")
-        stats = {"written": 0, "unchanged": 0, "removed": 0, "messages": 0}
+        stats = {"written": 0, "unchanged": 0, "removed": 0, "messages": 0, "failed": {}}
         for acc in self.config.all_accounts:
             if not acc.include_in_backup:
                 continue
-            root = self.owner_root(acc.owner_id)
-            if root != self.target:
-                root.mkdir(parents=True, exist_ok=True)
-                (root / "LIESMICH.txt").write_text(README, encoding="utf-8")
-            password, tag = self.password_for(acc.owner_id, default)
-            self._run_account(acc.id, password, now, stats, root / acc.id, tag)
+            try:   # one broken mailbox (folder not writable, …) does not stop the others
+                root = self.owner_root(acc.owner_id)
+                if root != self.target:
+                    root.mkdir(parents=True, exist_ok=True)
+                    (root / "LIESMICH.txt").write_text(README, encoding="utf-8")
+                password, tag = self.password_for(acc.owner_id, default)
+                self._run_account(acc.id, password, now, stats, root / dir_name(acc.owner_id, acc.id), tag)
+            except Exception as exc:
+                log.exception("[%s] backup failed", acc.id)
+                stats["failed"][acc.id] = f"{type(exc).__name__}: {exc}"[:200]
         log.info("backup done: %s", stats)
         return stats
 
@@ -423,6 +484,17 @@ class BackupRunner:
         acc_dir.mkdir(parents=True, exist_ok=True)
         with self.factory() as s:
             periods = collect(s, account_id, now)
+        for period, entries in list(periods.items()):
+            # a message without raw file cannot be archived – leave it out of the manifest too
+            # (the restore test would report it as "differs"); it comes back once the file is there
+            present = [e for e in entries if self.store.path(e.sha256).exists()]
+            for e in entries:
+                if e not in present:
+                    log.warning("[%s] raw file missing for %s – skipped", account_id, e.path)
+            if present:
+                periods[period] = present
+            else:
+                del periods[period]
             states = {b.period: b for b in s.scalars(
                 select(BackupState).where(BackupState.account_id == account_id))}
         changed = False
@@ -437,10 +509,6 @@ class BackupRunner:
                 stats["unchanged"] += 1
                 continue
             files: dict[str, bytes | Path] = {e.path: self.store.path(e.sha256) for e in entries}
-            missing = [p for p, src in files.items() if isinstance(src, Path) and not src.exists()]
-            for p in missing:
-                log.warning("[%s] raw file missing for %s – skipped", account_id, p)
-                files.pop(p)
             files["manifest.csv"] = manifest_csv(entries)
             log.info("[%s] writing %s (%s messages)", account_id, name, len(entries))
             size = write_archive(files, acc_dir / name, password, self.bcfg.compression_level)
@@ -459,7 +527,7 @@ class BackupRunner:
         # archives of a year that has been consolidated).
         for f in acc_dir.iterdir():
             m = ARCHIVE_RE.match(f.name)
-            if m and f.stem not in periods:
+            if m and f.is_file() and f.stem not in periods:
                 log.info("[%s] removing superseded %s", account_id, f.name)
                 f.unlink()
                 stats["removed"] += 1

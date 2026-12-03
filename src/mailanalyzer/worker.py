@@ -303,7 +303,7 @@ class Supervisor:
             self.backup_job = None
         if usable and self.backup_job is None:
             ev = threading.Event()
-            runner = backup.BackupRunner(config, self.factory, self.store)
+            runner = backup.BackupRunner(config, self.factory, self.store, live=self.live.get)
             thread = self._spawn(backup.serve, (runner, bcfg.run_at, ev), "backup",
                                  {"run_now": bcfg.run_on_start})
             self.backup_job = (fp, ev, thread)

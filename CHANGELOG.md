@@ -77,8 +77,19 @@ because of rotated keys).
 - MCP: a JSON-RPC batch holds at most 20 messages, and each one counts towards the limit of 120
   calls per minute.
 
+- Backup: folder names from the mail server can no longer form paths – with `.` as separator a
+  name like `jonas/pwned` led out of the user's backup folder (into another user's folder,
+  unencrypted). Every archive path is checked against its folder.
+
 ### Fixed
 
+- Backup: an error in one mailbox (folder not writable, …) no longer stops the run – the other
+  mailboxes are saved and the status names the failed one; mailboxes added in the app are included
+  without restarting the backup service; after a change of the backup password (installation or
+  own) all archives are rewritten in the next run, so the restore test does not fail on old ones
+  (**the first run after the update rewrites all archives once**); the restore test ignores removed
+  mailboxes; a mail whose raw file is missing is no longer listed in the manifest; a mailbox of the
+  first admin with the id `users` is saved in `_account-users/`.
 - Uploading only the headers of a message (Outlook "internet headers") gave "probably fraud" for
   genuine mail; DKIM is now "not checkable" and DMARC relies on SPF, with a note.
 
