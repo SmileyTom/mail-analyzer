@@ -121,3 +121,15 @@ def frame_csp(allow_remote: bool) -> str:
         "form-action 'none'; base-uri 'none'; frame-ancestors 'self'; "
         "sandbox allow-same-origin"
     )
+
+
+def content_disposition(name: str, inline: bool = False) -> str:
+    """Content-Disposition for a file name from a mail (RFC 6266): an ASCII
+    ``filename`` for old clients plus the full name as ``filename*``. Header
+    values must be Latin-1 – a "€" or emoji in the raw name gave HTTP 500."""
+    name = re.sub(r"[\x00-\x1f\x7f]", "", name or "").strip()[:200] or "download"
+    plain = re.sub(r'[^\x20-\x7e]|["\;]', "_", name)
+    value = f'{"inline" if inline else "attachment"}; filename="{plain}"'
+    if plain != name:
+        value += f"; filename*=UTF-8''{quote(name, safe='')}"
+    return value

@@ -185,3 +185,16 @@ def test_icons_are_public(client):
         assert r.status_code == 200, path
     assert client.get("/static/app.css", auth=None).status_code == 401
     assert 'rel="icon"' in client.get("/mail").text
+
+
+def test_download_names_outside_latin1_work():
+    """BUG-02: "Rechnung €.pdf" as a header value gave HTTP 500."""
+    from starlette.responses import Response
+
+    from mailanalyzer.web.sanitize import content_disposition
+    value = content_disposition('Rechnung €\r\n"x";.pdf')
+    Response(b"", headers={"Content-Disposition": value})            # must be encodable
+    assert value.startswith('attachment; filename="Rechnung _"x"_.pdf"'.replace('"x"', "_x_"))
+    assert "filename*=UTF-8''Rechnung%20%E2%82%AC%22x%22%3B.pdf" in value
+    assert content_disposition("r.pdf") == 'attachment; filename="r.pdf"'
+    assert content_disposition("") == 'attachment; filename="download"'

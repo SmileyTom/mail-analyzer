@@ -53,7 +53,7 @@ from ..parsing import (body_text, decode_header_value, extract_body, mime_parts,
 from ..storage import RawStore
 from ..verdict import level_for_list, verdict as verdict_of, _plain as verdict_plain
 from ..threads import key_from_raw
-from .sanitize import frame_csp, render_frame, render_plain, sanitize_html
+from .sanitize import content_disposition, frame_csp, render_frame, render_plain, sanitize_html
 from ..i18n import t as translate
 
 HERE = Path(__file__).parent
@@ -919,7 +919,7 @@ def message_report(request: Request, message_id: int, download: int = 0):
     headers_out = {"Content-Security-Policy": REPORT_CSP}
     if download:
         stamp = (msg.date or msg.first_seen_at or utcnow()).strftime("%Y-%m-%d")
-        headers_out["Content-Disposition"] = f'attachment; filename="mail-analyse-{stamp}-{msg.id}.html"'
+        headers_out["Content-Disposition"] = content_disposition(f"mail-analyse-{stamp}-{msg.id}.html")
     return HTMLResponse(page, headers=headers_out)
 
 
@@ -930,7 +930,7 @@ def message_raw(request: Request, message_id: int, download: int = 0):
         raw = request.app.state.store.get(msg.sha256)
     if download:
         return Response(raw, media_type="message/rfc822", headers={
-            "Content-Disposition": f'attachment; filename="{msg.sha256[:16]}.eml"'})
+            "Content-Disposition": content_disposition(f"{msg.sha256[:16]}.eml")})
     return Response(raw, media_type="text/plain; charset=utf-8")
 
 
@@ -942,10 +942,9 @@ def message_part(request: Request, message_id: int, path: str):
     part = next((p for p in mime_parts(raw) if p.path == path), None)
     if part is None:
         raise HTTPException(404, "part not found")
-    name = (part.filename or f"part-{path}.bin").replace('"', "").replace("\n", " ")
     # Always a download, never rendered inline by the browser.
     return Response(part.payload(), media_type="application/octet-stream",
-                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+                    headers={"Content-Disposition": content_disposition(part.filename or f"part-{path}.bin")})
 
 
 @app.get("/status", response_class=HTMLResponse)
@@ -1693,7 +1692,7 @@ def settings_export(request: Request):
         data = transfer.export_data(s)
     name = f"mail-analyzer-export-{utcnow():%Y-%m-%d}.json"
     return Response(json.dumps(data, ensure_ascii=False, indent=1), media_type="application/json",
-                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+                    headers={"Content-Disposition": content_disposition(name)})
 
 
 @app.post("/settings/import")
