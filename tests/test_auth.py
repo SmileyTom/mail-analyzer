@@ -74,7 +74,6 @@ def web(tmp_path, monkeypatch, factory):
     from mailanalyzer.web import app as webapp
     webapp.app.state.config = AppConfig(data_dir=str(tmp_path))
     webapp._failures.clear()
-    webapp.LOGIN_FAIL_DELAY = 0
     with TestClient(webapp.app) as c:
         c.factory = factory
         yield c

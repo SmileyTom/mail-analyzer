@@ -899,7 +899,6 @@ def test_installation_send_limit_counts_every_user(two, monkeypatch):
 def test_password_guessing_slows_down_instead_of_locking_out(two, monkeypatch):
     """SEC-08: ten wrong passwords for a user name locked the real user out for 15 minutes."""
     from mailanalyzer.web import app as webapp
-    monkeypatch.setattr(webapp, "LOGIN_FAIL_DELAY", 0)
     webapp._failures.clear()
     two.cookies.clear()
     wrong = {"username": NAMES[2], "password": "falsch", "next": "/"}
@@ -917,7 +916,6 @@ def test_second_factor_attempts_are_limited_per_login_and_user(two, monkeypatch)
     """SEC-08: with the password known, TOTP could be guessed from changing addresses without limit."""
     from mailanalyzer.web import app as webapp
     from mailanalyzer.web import authweb
-    monkeypatch.setattr(webapp, "LOGIN_FAIL_DELAY", 0)
     webapp._failures.clear()
 
     def password():

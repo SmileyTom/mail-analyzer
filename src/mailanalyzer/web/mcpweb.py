@@ -58,37 +58,50 @@ def _aware(d):
     return d if d.tzinfo else d.replace(tzinfo=timezone.utc)   # SQLite drops the zone
 
 
-def _token_for(request: Request) -> ApiToken | None:
+def _token_for(request: Request) -> tuple[ApiToken | None, str]:
+    """The access key of the request, or None and why: missing, unknown,
+    revoked, expired, disabled."""
     header = request.headers.get("authorization", "")
-    if not header.lower().startswith("bearer "):
-        return None
+    if not header.lower().startswith("bearer ") or not header[7:].strip():
+        return None, "missing"
     digest = _hash(header[7:].strip())
     with session_scope(request.app.state.factory) as s:
-        tok = s.scalar(select(ApiToken).where(ApiToken.token_hash == digest, ApiToken.revoked_at.is_(None)))
-        if tok is None or (tok.expires_at and _aware(tok.expires_at) < utcnow()):
-            return None
+        tok = s.scalar(select(ApiToken).where(ApiToken.token_hash == digest))
+        if tok is None:
+            return None, "unknown"
+        if tok.revoked_at is not None:
+            return None, "revoked"
+        if tok.expires_at and _aware(tok.expires_at) < utcnow():
+            return None, "expired"
         owner = s.get(AppUser, tok.owner_id)
         if owner is None or owner.disabled_at is not None:
-            return None
+            return None, "disabled"
         if not tok.last_used_at or utcnow() - _aware(tok.last_used_at) > timedelta(minutes=1):
             tok.last_used_at = utcnow()
             s.flush()
         s.expunge(tok)
-        return tok
+        return tok, ""
+
+
+REFUSED = {"missing": "missing access key", "unknown": "invalid access key",
+           "revoked": "access key revoked", "expired": "access key expired",
+           "disabled": "access key's user is disabled"}
 
 
 # ---------------------------------------------------------------- endpoint
 @router.post("/mcp")
 async def mcp_endpoint(request: Request):
     from . import app as webapp
-    ip = webapp.client_ip(request)
+    # own counter: a client with an old key must not lock the browser login out
+    key = "mcp:" + webapp.client_ip(request)
     now = time.monotonic()
-    if webapp._blocked(ip, now):
+    if webapp._blocked(key, now):
         return Response("Too many failed attempts", status_code=429, headers={"Retry-After": "900"})
-    tok = await run_in_threadpool(_token_for, request)
+    tok, why = await run_in_threadpool(_token_for, request)
     if tok is None:
-        webapp._record_failure(ip, now)
-        return JSONResponse({"error": "invalid or missing access key"}, status_code=401,
+        if why == "unknown":    # only guessing counts – a revoked or expired key is no attack
+            webapp._record_failure(key, now)
+        return JSONResponse({"error": REFUSED[why]}, status_code=401,
                             headers={"WWW-Authenticate": 'Bearer realm="mail-analyzer"'})
     if not _rate_ok(tok.id):
         return JSONResponse({"error": "rate limit"}, status_code=429, headers={"Retry-After": "60"})

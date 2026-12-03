@@ -63,6 +63,11 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   or force the update check.
 - Fix: remote content referenced in a mail's `<style>` block (background images, fonts) is now counted,
   so "load remote content" is offered; `@import` is removed.
+- Fix: wrong MCP access keys no longer count towards the login lock – an AI client with an old key
+  could lock the browser login out for 15 minutes. Revoked or expired keys are reported as such
+  and not counted as guessing.
+- The wait after a failed login no longer holds a server thread, so many failed attempts at once
+  cannot slow down the rest of the app.
 - Security: `X-Forwarded-For` / `X-Forwarded-Proto` only count when the request comes from a
   trusted proxy – by default loopback and private networks (`MA_TRUSTED_PROXIES`, replaces
   `MA_FORWARDED_ALLOW_IPS`). A forged header no longer gets around the login limits.

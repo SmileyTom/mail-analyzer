@@ -22,9 +22,11 @@ class Clock:
 
 
 @pytest.fixture(autouse=True)
-def _fresh_login_counters():
-    """Failed logins are counted per address for 15 minutes – all tests share one."""
+def _fresh_login_counters(monkeypatch):
+    """Failed logins are counted per address for 15 minutes – all tests share one.
+    The wait after a failure is off (test_login_failure_waits checks it)."""
     from mailanalyzer.web import app as webapp
+    monkeypatch.setattr(webapp, "LOGIN_FAIL_DELAY", 0)
     webapp._failures.clear()
     yield
     webapp._failures.clear()

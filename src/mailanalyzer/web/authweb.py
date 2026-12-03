@@ -325,7 +325,7 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
             webapp._record_failure(name_key, _t.monotonic())
         if factor_key:
             webapp._record_failure(factor_key, _t.monotonic())
-        _t.sleep(webapp.LOGIN_FAIL_DELAY)       # same pace as Basic auth
+        request.state.login_failed = True       # the middleware waits (same pace as Basic auth)
         webapp.auth_log.warning("failed %s from %s", factor, ip)
         msg = {"password": "Passwort falsch.", "totp": "Code ungültig.", "recovery": "Code ungültig.",
                "passkey": "Passkey wurde nicht akzeptiert."}.get(factor, "Fehlgeschlagen.")
@@ -528,7 +528,7 @@ def _unlock_step(request: Request, factor: str, verify, json_reply: bool = False
     if not ok:
         webapp._record_failure(ip, time.monotonic())
         webapp._record_failure(user_key, time.monotonic())
-        time.sleep(webapp.LOGIN_FAIL_DELAY)
+        request.state.login_failed = True
         webapp.auth_log.warning("security unlock failed (%s) from %s", factor, ip)
         msg = {"password": "Passwort falsch.", "passkey": "Passkey wurde nicht akzeptiert."}.get(factor, "Code ungültig.")
         return (JSONResponse({"error": msg}, status_code=400) if json_reply
@@ -701,6 +701,7 @@ async def security_password(request: Request):
             # enough to take the account over: the current password is asked too
             if auth.has_password(s) and not await run_in_threadpool(auth.check_password, s, old):
                 _webapp()._record_failure(_webapp().client_ip(request), time.monotonic())
+                request.state.login_failed = True
                 return _security_redirect(error="Bisheriges Passwort falsch.")
             await run_in_threadpool(auth.set_password, s, pw)
             # every other login of this user ends (this one stays)

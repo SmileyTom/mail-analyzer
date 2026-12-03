@@ -178,7 +178,6 @@ def test_bruteforce_lockout(client):
     from fastapi.testclient import TestClient
     from mailanalyzer.web import app as webapp
     webapp._failures.clear()
-    webapp.LOGIN_FAIL_DELAY = 0
     # requests through the reverse proxy (a private address, e.g. the Docker gateway)
     proxied = TestClient(client.app, client=("172.17.0.1", 50000), base_url=str(client.base_url))
     proxied.auth = client.auth
@@ -199,11 +198,32 @@ def test_bruteforce_lockout(client):
     webapp._failures.clear()
 
 
+def test_wrong_mcp_keys_do_not_lock_the_login(client):
+    from mailanalyzer.web import app as webapp
+    bad = {"authorization": "Bearer ma_guess"}
+    rpc = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+    for _ in range(webapp.LOGIN_MAX_FAILURES):
+        assert client.post("/mcp", json=rpc, headers=bad, auth=None).status_code == 401
+    assert client.post("/mcp", json=rpc, headers=bad, auth=None).status_code == 429  # guessing keys is limited ...
+    assert client.get("/status").status_code == 200                         # ... the login is not
+
+
+def test_login_failure_waits_outside_the_thread_pool(client, monkeypatch):
+    import inspect
+    import time
+    from mailanalyzer.web import app as webapp, authweb
+    assert "sleep(" not in inspect.getsource(authweb._advance)      # no thread held while waiting
+    assert "sleep(" not in inspect.getsource(authweb._unlock_step)
+    monkeypatch.setattr(webapp, "LOGIN_FAIL_DELAY", 0.3)
+    t0 = time.monotonic()
+    assert client.get("/status", auth=("admin", "falsch")).status_code == 401
+    assert time.monotonic() - t0 >= 0.3
+
+
 def test_forged_forwarded_for_does_not_reset_the_count(client):
     from fastapi.testclient import TestClient
     from mailanalyzer.web import app as webapp
     webapp._failures.clear()
-    webapp.LOGIN_FAIL_DELAY = 0
     # straight from the internet, no proxy: X-Forwarded-For is ignored
     direct = TestClient(client.app, client=("198.51.100.7", 50000), base_url=str(client.base_url))
     for i in range(webapp.LOGIN_MAX_FAILURES):

@@ -146,7 +146,11 @@ def test_http_endpoint_with_access_key(client):
         assert s.query(ApiToken).one().last_used_at is not None
     tid = re.search(r'/settings/ai/tokens/(\d+)/revoke', page).group(1)
     client.post(f"/settings/ai/tokens/{tid}/revoke", headers=ORIGIN)
-    assert client.post("/mcp", json=rpc("ping"), headers=auth).status_code == 401
+    r = client.post("/mcp", json=rpc("ping"), headers=auth)
+    assert r.status_code == 401 and r.json()["error"] == "access key revoked"
+    # a client that keeps using its old key is not locked out like a guesser
+    for _ in range(15):
+        assert client.post("/mcp", json=rpc("ping"), headers=auth).status_code == 401
 
 
 def test_tagging_only_when_allowed(server, factory):

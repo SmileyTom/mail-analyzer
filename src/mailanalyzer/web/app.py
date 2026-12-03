@@ -336,6 +336,10 @@ async def security(request: Request, call_next):
         response = await call_next(request)
     finally:
         tenancy._current.reset(token)
+    if getattr(request.state, "login_failed", False):
+        # slows down guessing – here, outside the thread pool, so waiting
+        # attempts do not block the threads every other request needs
+        await asyncio.sleep(LOGIN_FAIL_DELAY)
     return _with_security_headers(response)
 
 
