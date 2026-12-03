@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import json
 import logging
 import os
 import re
@@ -28,6 +29,7 @@ from sqlalchemy.orm import Session
 
 from .. import __version__, appconfig, importing, search, tenancy
 from .. import backup as backup_mod
+from .. import transfer
 from .. import auth as auth_mod
 from ..actions import ActionError, ActionService, ImapPool
 from ..analysis import PIPELINE_VERSION, AnalysisRunner, latest_results
@@ -1515,7 +1517,8 @@ def help_page(request: Request):
 
 
 SETTINGS_TABS = [("accounts", "Postfächer", "✉"), ("display", "Darstellung", "◐"),
-                 ("features", "Funktionen", "⚙"), ("backup", "Backup", "⛁")]
+                 ("features", "Funktionen", "⚙"), ("backup", "Backup", "⛁"),
+                 ("transfer", "Export & Import", "⇄")]
 ADMIN_TABS = {"features"}   # settings of the whole installation (backup: users only see their own part)
 GROUP_TAB = {"display": "display", "view": "display", "features": "features", "backup": "backup",
              "backup_user": "backup"}
@@ -1523,7 +1526,7 @@ GROUP_TAB = {"display": "display", "view": "display", "features": "features", "b
 
 @app.get("/settings", response_class=HTMLResponse)
 def settings_page(request: Request, saved: int = 0, error: str = "", deleted: int | None = None,
-                  tab: str = "accounts"):
+                  tab: str = "accounts", imported: str = ""):
     gate = authweb.require_fresh(request, "settings", "/settings")
     if gate is not None:
         return gate
@@ -1545,7 +1548,7 @@ def settings_page(request: Request, saved: int = 0, error: str = "", deleted: in
             "file_config": request.app.state.live.file_cfg,
             "backup": config.backup, "backup_password_set": _backup_password_set(config),
             "backup_own_password": backup_mod.has_user_password(s, tenancy.owner_default()),
-            "backup_folder": _backup_folder(s),
+            "backup_folder": _backup_folder(s), "imported": _imported(imported),
         })
 
 
@@ -1671,6 +1674,51 @@ async def settings_save(request: Request):
     if json_reply:
         return JSONResponse({"ok": True})
     return RedirectResponse(f"/settings?tab={tab}&saved=1", status_code=303)
+
+
+def _imported(value: str) -> dict | None:
+    try:
+        data = json.loads(value) if value else None
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+@app.get("/settings/export.json")
+def settings_export(request: Request):
+    gate = authweb.require_fresh(request, "settings", "/settings?tab=transfer")
+    if gate is not None:
+        return gate
+    with _session(request) as s:
+        data = transfer.export_data(s)
+    name = f"mail-analyzer-export-{utcnow():%Y-%m-%d}.json"
+    return Response(json.dumps(data, ensure_ascii=False, indent=1), media_type="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@app.post("/settings/import")
+async def settings_import(request: Request, file: UploadFile = File(...)):
+    gate = authweb.require_fresh(request, "settings", "/settings?tab=transfer")
+    if gate is not None:
+        return gate
+    raw = await file.read(20_000_001)
+    form = await request.form()
+    back = lambda **q: RedirectResponse("/settings?" + urlencode({"tab": "transfer", **q}), status_code=303)  # noqa: E731
+    if len(raw) > 20_000_000:
+        return back(error="Datei zu groß (höchstens 20 MB)")
+    try:
+        data = json.loads(raw.decode("utf-8-sig"))
+    except ValueError:
+        return back(error="Das ist keine Exportdatei von mail-analyzer.")
+
+    def run():
+        with session_scope(request.app.state.factory) as s:
+            return transfer.import_data(s, data, display=form.get("display") == "on")
+    try:
+        stats = await run_in_threadpool(run)
+    except transfer.TransferError as exc:
+        return back(error=str(exc))
+    return back(imported=json.dumps(stats))
 
 
 def _backup_folder(s: Session) -> str:

@@ -44,7 +44,8 @@ def _seed(s, store, uid: int) -> dict:
     raw = _raw(uid)
     msg = Message(sha256=store.put(raw), size=len(raw), source="imap", subject=f"Betreff{m}",
                   from_addr=f"s{uid}@example.org", from_name=f"Sender{m}", to_addrs=f"box{uid}@example.org",
-                  snippet=f"Text{m}", body_text=f"Text{m}", first_seen_at=utcnow(), analysis_version=99)
+                  snippet=f"Text{m}", body_text=f"Text{m}", first_seen_at=utcnow(), analysis_version=99,
+                  message_id=f"<m{uid}@example.org>")
     s.add(msg)
     s.flush()
     s.add(Location(message_id=msg.id, folder_id=folder.id, uidvalidity=1, uid=uid, flags=""))
@@ -573,3 +574,49 @@ def test_backup_per_user_folder_and_password(two, tmp_path, monkeypatch):
     r = two.post("/settings", headers=ORIGIN, follow_redirects=False,
                  data={"group": "backup", "backup_target_dir": "/tmp/x", "backup_enabled": "on"})
     assert r.status_code in (303, 403) and "saved=1" not in r.headers.get("location", "")
+
+
+# ------------------------------------------------ export / import (stage 5)
+def test_export_contains_only_own_data_and_imports_into_another_user(two):
+    from mailanalyzer.models import Tag as TagModel
+    r = two.get("/settings/export.json")
+    assert r.status_code == 200 and "attachment" in r.headers["content-disposition"]
+    data = r.json()
+    assert MARK[2] not in r.text
+    assert {t["name"] for t in data["tags"]} == {"Tag-ADMIN-"}
+    assert data["tags"][0]["messages"] == ["<m1@example.org>"]
+    assert data["contacts"][0]["addresses"][0]["address"] == "s1@example.org"
+    # anna has the admin's mail too (same Message-ID): the tag finds it again
+    with two.app.state.factory() as s:
+        grant(s, 2, two.ids[1]["message"])
+        s.commit()
+    _login(two, 2, two.secrets[2])
+    data["searches"].append({"name": "Suche-ANNA-", "query": "doppelt"})      # exists already: skipped
+    r = two.post("/settings/import", headers=ORIGIN, follow_redirects=False,
+                 files={"file": ("x.json", json.dumps(data).encode(), "application/json")})
+    assert "imported" in r.headers["location"], r.headers["location"]
+    assert "Übernommen" in two.get(r.headers["location"]).text
+    with two.app.state.factory() as s, tenancy.as_user(2):
+        tags = {t.name: t for t in s.scalars(select(TagModel))}
+        assert set(tags) == {"Tag-ANNA-", "Tag-ADMIN-"}
+        assert s.scalar(select(MessageTag.message_id).where(MessageTag.tag_id == tags["Tag-ADMIN-"].id)) \
+            == two.ids[1]["message"]
+        assert {x.name for x in s.scalars(select(SavedSearch))} == {"Suche-ANNA-", "Suche-ADMIN-"}
+        assert s.scalar(select(ContactAddress.owner_id).where(ContactAddress.address == "s1@example.org")) == 2
+    with two.app.state.factory() as s, tenancy.as_user(1):    # the admin's data is untouched
+        assert {t.name for t in s.scalars(select(TagModel))} == {"Tag-ADMIN-"}
+    # a second import adds nothing
+    r = two.post("/settings/import", headers=ORIGIN, follow_redirects=False,
+                 files={"file": ("x.json", json.dumps(data).encode(), "application/json")})
+    from urllib.parse import unquote_plus
+    stats = json.loads(unquote_plus(re.search(r"imported=([^&]+)", r.headers["location"]).group(1)))
+    assert stats["tags"] == stats["searches"] == stats["contacts"] == stats["tagged"] == 0
+
+
+def test_import_refuses_other_files(two):
+    r = two.post("/settings/import", headers=ORIGIN, follow_redirects=False,
+                 files={"file": ("x.json", b'{"hello": 1}', "application/json")})
+    assert "error" in r.headers["location"]
+    r = two.post("/settings/import", headers=ORIGIN, follow_redirects=False,
+                 files={"file": ("x.json", b"not json", "application/json")})
+    assert "error" in r.headers["location"]

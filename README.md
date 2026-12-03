@@ -234,6 +234,47 @@ docker compose exec web mail-analyzer-admin auth-reset --disable  # switch prote
 docker compose exec web mail-analyzer-admin auth-logout-all
 ```
 
+## Several users
+
+One installation can serve several people, each with their own mailboxes.
+Everyone only sees their own mail, contacts, tags, searches, drafts, AI
+settings and access keys – admins included: they manage the installation, not
+the other users' mail. A mail that reaches two users is stored once and shown
+to both.
+
+1. Settings → Security: set up password and a second factor (one-time code or
+   passkey) and choose a level with both. With more than one user only these
+   levels are allowed.
+2. Settings → Users: add a user (role *user* or *admin*). You get an
+   invitation link, valid for 7 days and usable once – pass it on through a
+   confidential channel.
+3. The invited person opens the link, sets a password and a second factor,
+   gets recovery codes and then adds their own mailboxes.
+
+The login then asks for the user name. Admins can disable a user, create a new
+invitation link, reset a login (password and factors are removed, mail and
+settings stay) or delete a user with all their data.
+
+What belongs to whom:
+
+| | per user | installation (admins) |
+|---|---|---|
+| Mailboxes, mail, tags, searches, contacts, drafts | ✓ | |
+| Display settings | ✓ | |
+| MCP: on/off, level, tagging, access keys | ✓ | MCP switch for everyone |
+| AI providers and daily limit | ✓ | share a provider (key stays hidden), limit per user for shared providers |
+| Backup | own password (optional) | schedule, folder, installation password |
+| Features, protection level, users, diagnostics | | ✓ |
+
+For the stdio MCP server, choose the user with `mail-analyzer mcp --user <name>`
+(or `MA_MCP_USER`); without it the first admin's mail is used.
+
+**Moving data:** Settings → Export & Import writes tags (with the Message-IDs
+of their mails), saved searches, contacts with their expectations and the
+display settings to a JSON file. Importing it in another installation or as
+another user only adds what is missing. The mail itself comes again from the
+mail server; tags find their mails by Message-ID.
+
 ## Sending
 
 Disabled by default. Enable it with `compose.enabled: true` and per account:
@@ -324,6 +365,11 @@ deleted, or its mails are moved to the trash first.
 
 Archives are rewritten only when their content changed. Without the password the
 backup cannot be opened – not even the file names are visible.
+
+With several users, the mailboxes of further users go to `users/<name>/<account>`
+in the backup folder (the first admin's stay at the top level). A user can set
+an own backup password under Settings → Backup; their archives are then
+encrypted with it, and only who knows it can open them.
 
 The status page shows the target folder, the last and next run and warnings
 (service not reporting, failed run, suspicious path). **Back up now** starts a

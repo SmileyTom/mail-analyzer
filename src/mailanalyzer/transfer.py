@@ -1,0 +1,150 @@
+"""Take your own data along: tags, saved searches, contacts with their
+expectations and the display settings as one JSON file.
+
+Meant for moving to another installation (or another user on the same one):
+the mails themselves come again from the mail server; tags are put back on
+them by their Message-ID. Import only adds – nothing that already exists is
+overwritten or deleted. Always works on the current user's data.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, selectinload
+
+from . import __version__
+from . import contacts as cs
+from .models import Contact, ContactAddress, Message, MessageTag, SavedSearch, Tag
+from .settings import KEY as UI_KEY, set_user_value, user_value
+
+FORMAT = "mail-analyzer-export"
+VERSION = 1
+MODES = ("learn", "learned", "manual", "off")
+MAX_ITEMS = 20_000
+COLOR = "#0a84ff"
+
+
+class TransferError(ValueError):
+    pass
+
+
+def export_data(s: Session) -> dict:
+    tags = []
+    for t in s.scalars(select(Tag).order_by(func.lower(Tag.name))):
+        ids = s.scalars(select(Message.message_id).join(MessageTag, MessageTag.message_id == Message.id)
+                        .where(MessageTag.tag_id == t.id, Message.message_id.is_not(None))
+                        .order_by(Message.id))
+        tags.append({"name": t.name, "color": t.color, "messages": sorted(set(ids))})
+    searches = [{"name": x.name, "query": x.query}
+                for x in s.scalars(select(SavedSearch).order_by(SavedSearch.position, SavedSearch.id))]
+    people = []
+    for c in s.scalars(select(Contact).options(selectinload(Contact.addresses)).order_by(func.lower(Contact.name))):
+        people.append({"name": c.name, "notes": c.notes, "addresses": [
+            {"address": a.address, "label": a.label, "expect_mode": a.expect_mode, "expect_dmarc": a.expect_dmarc,
+             "expect_dkim": a.expect_dkim, "expect_spf": a.expect_spf} for a in c.addresses]})
+    return {"format": FORMAT, "version": VERSION, "app_version": __version__,
+            "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "tags": tags, "searches": searches, "contacts": people, "display": user_value(s, UI_KEY)}
+
+
+def _list(data: dict, key: str) -> list[dict]:
+    value = data.get(key) or []
+    if not isinstance(value, list) or len(value) > MAX_ITEMS:
+        raise TransferError(f"Ungültige Exportdatei ({key})")
+    return [v for v in value if isinstance(v, dict)]
+
+
+def _text(value, limit: int) -> str:
+    return " ".join(str(value or "").split())[:limit]
+
+
+def check(data) -> dict:
+    if not isinstance(data, dict) or data.get("format") != FORMAT:
+        raise TransferError("Das ist keine Exportdatei von mail-analyzer.")
+    if not isinstance(data.get("version"), int) or data["version"] > VERSION:
+        raise TransferError("Die Exportdatei stammt aus einer neueren Version – bitte zuerst aktualisieren.")
+    return data
+
+
+def import_data(s: Session, data: dict, display: bool = False) -> dict:
+    """Adds what is missing; returns counts for the confirmation."""
+    data = check(data)
+    stats = {"tags": 0, "tagged": 0, "searches": 0, "contacts": 0, "addresses": 0, "skipped": 0, "display": False}
+
+    existing = {t.name.lower(): t for t in s.scalars(select(Tag))}
+    for item in _list(data, "tags"):
+        name = _text(item.get("name"), 64)
+        if not name:
+            continue
+        tag = existing.get(name.lower())
+        if tag is None:
+            color = str(item.get("color") or COLOR)
+            tag = Tag(name=name, color=color if len(color) <= 16 and color.startswith("#") else COLOR)
+            s.add(tag)
+            s.flush()
+            existing[name.lower()] = tag
+            stats["tags"] += 1
+        ids = [str(m)[:998] for m in (item.get("messages") or []) if m][:MAX_ITEMS]
+        if not ids:
+            continue
+        have = set(s.scalars(select(MessageTag.message_id).where(MessageTag.tag_id == tag.id)))
+        for mid in s.scalars(select(Message.id).where(Message.message_id.in_(ids))):
+            if mid not in have:
+                s.add(MessageTag(message_id=mid, tag_id=tag.id))
+                have.add(mid)
+                stats["tagged"] += 1
+
+    names = {x.name.lower() for x in s.scalars(select(SavedSearch))}
+    pos = s.scalar(select(func.max(SavedSearch.position))) or 0
+    for item in _list(data, "searches"):
+        name, query = _text(item.get("name"), 128), str(item.get("query") or "")[:1024]
+        if not name or not query.strip() or name.lower() in names:
+            stats["skipped"] += bool(name)
+            continue
+        pos += 1
+        s.add(SavedSearch(name=name, query=query, position=pos))
+        names.add(name.lower())
+        stats["searches"] += 1
+
+    known = set(s.scalars(select(ContactAddress.address)))
+    touched: list[str] = []
+    for item in _list(data, "contacts"):
+        fresh = []
+        for a in item.get("addresses") or []:
+            addr = cs.norm_address(a.get("address")) if isinstance(a, dict) else None
+            if addr is None:
+                continue
+            if addr in known:
+                stats["skipped"] += 1
+                continue
+            known.add(addr)
+            fresh.append((addr, a))
+        if not fresh:
+            continue
+        c = Contact(name=_text(item.get("name"), 256) or fresh[0][0], notes=(str(item["notes"])[:10_000]
+                    if item.get("notes") else None), source="import")
+        s.add(c)
+        for addr, a in fresh:
+            mode = a.get("expect_mode") if a.get("expect_mode") in MODES else "learn"
+            dkim = a.get("expect_dkim")
+            dkim = [str(d)[:255] for d in dkim][:20] if isinstance(dkim, list) else None
+            c.addresses.append(ContactAddress(
+                address=addr, label=_text(a.get("label"), 64) or None, expect_mode=mode,
+                expect_dmarc="pass" if a.get("expect_dmarc") == "pass" else None, expect_dkim=dkim,
+                expect_spf=_text(a.get("expect_spf"), 255) or None, deviation_count=0))
+            touched.append(addr)
+            stats["addresses"] += 1
+        stats["contacts"] += 1
+    s.flush()
+    for addr in touched:
+        ca = s.scalar(select(ContactAddress).where(ContactAddress.address == addr))
+        if ca.expect_mode == "learn":
+            cs.set_expectation(s, ca, "learn")      # learns from mail already there
+        cs.recheck_address(s, addr)
+
+    if display and isinstance(data.get("display"), dict) and data["display"]:
+        set_user_value(s, UI_KEY, dict(data["display"]))
+        stats["display"] = True
+    return stats

@@ -1067,6 +1067,19 @@ EN: dict[str, str] = {
     "Mit eigenem Passwort kann nur, wer es kennt, deine Archive öffnen – auch der Admin nicht. Ohne Passwort sind deine Mails im Backup verloren, also im Passwortmanager aufbewahren. Nach einer Änderung werden deine Archive beim nächsten Lauf neu geschrieben.": "With an own password only those who know it can open your archives – not even the admin. Without it your mail in the backup is lost, so keep it in a password manager. After a change your archives are rewritten on the next run.",
     "eigenes Passwort entfernen (dann gilt wieder das Passwort der Installation)": "remove own password (the installation's password applies again)",
     "Backup-Passwort: mindestens 16 Zeichen": "Backup password: at least 16 characters",
+    "Darstellung übernommen.": "Display settings taken over.",
+    "Enthält Absenderadressen und Namen deiner Kontakte – vertraulich behandeln.": "Contains sender addresses and names of your contacts – treat it as confidential.",
+    "Es wird nur ergänzt: Vorhandene Tags, Suchen und Kontaktadressen bleiben unverändert.": "Only adds: existing tags, searches and contact addresses stay unchanged.",
+    "Export & Import": "Export & import",
+    "Exportdatei": "Export file",
+    "Exportdatei herunterladen": "Download export file",
+    "Exportieren": "Export",
+    "Zum Mitnehmen in eine andere Installation: Tags, gespeicherte Suchen, Kontakte mit ihren Erwartungen und die Darstellung als eine Datei. Die Mails selbst kommen wieder vom Mailserver; Tags werden ihnen über die Message-ID wieder zugeordnet.": "To take along to another installation: tags, saved searches, contacts with their expectations and the display settings as one file. The mails themselves come again from the mail server; tags are put back on them by their Message-ID.",
+    "auch die Darstellung übernehmen (ersetzt die aktuelle)": "also take over the display settings (replaces the current ones)",
+    "Übernommen: {tags} Tags ({tagged} Zuordnungen), {searches} Suchen, {contacts} Kontakte mit {addresses} Adressen. Schon vorhanden und übersprungen: {skipped}.": "Taken over: {tags} tags ({tagged} assignments), {searches} searches, {contacts} contacts with {addresses} addresses. Already there and skipped: {skipped}.",
+    "Das ist keine Exportdatei von mail-analyzer.": "This is not a mail-analyzer export file.",
+    "Die Exportdatei stammt aus einer neueren Version – bitte zuerst aktualisieren.": "The export file comes from a newer version – please update first.",
+    "Datei zu groß (höchstens 20 MB)": "File too large (at most 20 MB)",
 }
 
 

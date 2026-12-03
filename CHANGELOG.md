@@ -5,6 +5,22 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- Several users on one installation: everyone gets their own mailboxes, mail, contacts, tags,
+  searches, drafts, display, AI and MCP settings and access keys – and sees nobody else's, admins
+  included. Shared database rows are filtered per user automatically; a mail that reaches two
+  users is stored once. Settings → Users (admins): add users with a one-time invitation link
+  (password and second factor are set by the invited person), disable, reset the login, change the
+  role, delete with all data. With more than one user the login asks for the user name and needs
+  password and a second factor. See "Several users" in the README.
+- Admins can share an AI provider with all users (the key stays hidden) and set a daily limit per
+  user for it; MCP has a switch for the installation and per-user settings.
+- Backup: the mailboxes of further users go to `users/<name>/`; a user can set an own backup
+  password. The first admin's archives stay where they are.
+- Settings → Export & Import: tags (with their mails' Message-IDs), saved searches, contacts with
+  their expectations and the display settings as one JSON file – to move to another installation
+  or user. Import only adds.
+- The database migration (0014) gives all existing data to the first admin; nothing changes for a
+  single user.
 - Folders can be created, renamed and deleted in the app: right click (or a long press on the
   phone) on a folder or a mailbox name. Only for mailboxes with "read + tidy up"; system folders
   (inbox, sent, drafts, archive, junk, trash) are protected. Renaming takes subfolders along and keeps

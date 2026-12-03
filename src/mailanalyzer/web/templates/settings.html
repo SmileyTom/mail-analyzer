@@ -217,6 +217,29 @@
         </form>
         {% endif %}
       </section>
+
+      {# ---------------------------------------------------------- export / import #}
+      <section class="settings-panel" data-panel="transfer" {% if tab != "transfer" %}hidden{% endif %}>
+        <h2>{{ _("Export & Import") }}</h2>
+        {% if imported %}<div class="notice ok">{{ _("Übernommen: {tags} Tags ({tagged} Zuordnungen), {searches} Suchen, {contacts} Kontakte mit {addresses} Adressen. Schon vorhanden und übersprungen: {skipped}.", tags=imported.tags, tagged=imported.tagged, searches=imported.searches, contacts=imported.contacts, addresses=imported.addresses, skipped=imported.skipped) }}{% if imported.display %} {{ _("Darstellung übernommen.") }}{% endif %}</div>{% endif %}
+        <p class="muted">{{ _("Zum Mitnehmen in eine andere Installation: Tags, gespeicherte Suchen, Kontakte mit ihren Erwartungen und die Darstellung als eine Datei. Die Mails selbst kommen wieder vom Mailserver; Tags werden ihnen über die Message-ID wieder zugeordnet.") }}</p>
+        <div class="fieldset-grid">
+          <fieldset>
+            <legend>{{ _("Exportieren") }}</legend>
+            <p class="muted small">{{ _("Enthält Absenderadressen und Namen deiner Kontakte – vertraulich behandeln.") }}</p>
+            <p><a class="button" href="/settings/export.json" download>{{ _("Exportdatei herunterladen") }}</a></p>
+          </fieldset>
+          <fieldset>
+            <legend>{{ _("Importieren") }}</legend>
+            <form method="post" action="/settings/import" enctype="multipart/form-data">
+              <label>{{ _("Exportdatei") }} <input type="file" name="file" accept=".json,application/json" required></label>
+              <label class="check"><input type="checkbox" name="display"> {{ _("auch die Darstellung übernehmen (ersetzt die aktuelle)") }}</label>
+              <p class="muted small">{{ _("Es wird nur ergänzt: Vorhandene Tags, Suchen und Kontaktadressen bleiben unverändert.") }}</p>
+              <button type="submit">{{ _("Importieren") }}</button>
+            </form>
+          </fieldset>
+        </div>
+      </section>
     </div>
   </div>
 </main>
