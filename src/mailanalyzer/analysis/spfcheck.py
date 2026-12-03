@@ -3,7 +3,10 @@
 Needs three inputs the message does not state explicitly:
 
 * connecting IP  – Received-SPF client-ip, else Authentication-Results
-  (policy.iprev / smtp.remote-ip), else the trust boundary in the Received chain
+  (policy.iprev / smtp.remote-ip), else the trust boundary in the Received chain.
+  Received-SPF and Authentication-Results count only when they were added
+  inside the trust boundary (above the first foreign hop) – the sender can
+  write such headers too.
 * MAIL FROM      – Return-Path (added by the final delivery)
 * HELO           – from the boundary hop
 
@@ -19,6 +22,7 @@ import time
 
 import spf
 
+from .authresults import parse_ar, parse_received_spf, trusted_headers
 from .base import AnalysisContext, Module, ModuleResult
 from .received import parse_route
 
@@ -33,22 +37,20 @@ def _valid_ip(ip: str | None) -> bool:
 
 def find_boundary(ctx: AnalysisContext) -> dict:
     """Return {ip, helo, method, hop_index, explanation}."""
-    ar = ctx.results.get("auth_results")
-    if ar:
-        for rs in ar.data.get("received_spf", []):
-            if _valid_ip(rs.get("client_ip")):
-                return {"ip": rs["client_ip"], "helo": rs.get("helo"), "method": "Received-SPF",
-                        "hop_index": None, "explanation": "client-ip aus dem obersten Received-SPF-Header"}
-        provider = ar.data.get("provider", {})
-        for h in ar.data.get("headers", []):
-            if h["authserv_id"] != provider.get("authserv_id"):
-                continue
-            for r in h["results"]:
-                for key in ("policy.iprev", "smtp.remote-ip", "smtp.client-ip"):
-                    if _valid_ip(r["props"].get(key)):
-                        return {"ip": r["props"][key], "helo": r["props"].get("smtp.helo"),
-                                "method": "Authentication-Results", "hop_index": None,
-                                "explanation": f"{key} aus Authentication-Results ({h['authserv_id']})"}
+    for value in trusted_headers(ctx, "Received-SPF"):
+        rs = parse_received_spf(value)
+        if _valid_ip(rs.get("client_ip")):
+            return {"ip": rs["client_ip"], "helo": rs.get("helo"), "method": "Received-SPF",
+                    "hop_index": None, "explanation": "client-ip aus dem obersten Received-SPF-Header"}
+    for h in map(parse_ar, trusted_headers(ctx, "Authentication-Results")):
+        if not ctx.is_trusted_host(h["authserv_id"]):
+            continue
+        for r in h["results"]:
+            for key in ("policy.iprev", "smtp.remote-ip", "smtp.client-ip"):
+                if _valid_ip(r["props"].get(key)):
+                    return {"ip": r["props"][key], "helo": r["props"].get("smtp.helo"),
+                            "method": "Authentication-Results", "hop_index": None,
+                            "explanation": f"{key} aus Authentication-Results ({h['authserv_id']})"}
 
     hops = parse_route(ctx.values("Received"))  # top (newest) first
     if ctx.trust_boundary:
@@ -84,19 +86,17 @@ def mail_from(ctx: AnalysisContext) -> tuple[str, str]:
     rp = (ctx.first("Return-Path") or "").strip().strip("<>").strip()
     if rp:
         return rp, "Return-Path"
-    ar = ctx.results.get("auth_results")
-    if ar:
-        for rs in ar.data.get("received_spf", []):
-            if rs.get("envelope_from"):
-                return rs["envelope_from"].strip("<>"), "Received-SPF"
-        provider = ar.data.get("provider", {}).get("authserv_id")
-        for h in ar.data.get("headers", []):
-            if h["authserv_id"] != provider:
-                continue
-            for r in h["results"]:
-                mf = r["props"].get("smtp.mailfrom")
-                if r["method"] == "spf" and mf:
-                    return (mf if "@" in mf else f"postmaster@{mf}"), "Authentication-Results"
+    for value in trusted_headers(ctx, "Received-SPF"):
+        rs = parse_received_spf(value)
+        if rs.get("envelope_from"):
+            return rs["envelope_from"].strip("<>"), "Received-SPF"
+    for h in map(parse_ar, trusted_headers(ctx, "Authentication-Results")):
+        if not ctx.is_trusted_host(h["authserv_id"]):
+            continue
+        for r in h["results"]:
+            mf = r["props"].get("smtp.mailfrom")
+            if r["method"] == "spf" and mf:
+                return (mf if "@" in mf else f"postmaster@{mf}"), "Authentication-Results"
     return "", ""
 
 

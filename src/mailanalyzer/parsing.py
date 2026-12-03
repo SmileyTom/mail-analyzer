@@ -16,7 +16,7 @@ from email.errors import MessageDefect
 from email.parser import BytesParser
 from email.header import decode_header, make_header
 from email.message import EmailMessage, Message
-from email.utils import getaddresses, parseaddr, parsedate_to_datetime
+from email.utils import getaddresses, parsedate_to_datetime
 
 _WS = re.compile(r"\s+")
 
@@ -76,6 +76,60 @@ def _header(msg: Message, name: str) -> str:
     return _WS.sub(" ", _decode(value)).strip()
 
 
+_ENCODED_WORD = re.compile(r"=\?[^?\s]+\?[qQbB]\?[^?\s]*\?=")
+_ADDR_SPEC = re.compile(r"^[^\s@<>\"(),;:\[\]\\]+@[^\s@<>\"(),;:\[\]\\]+$")
+_ADDR_TOKEN = re.compile(r"[^\s@<>\"(),;:\[\]\\]+@[^\s@<>\"(),;:\[\]\\]+")
+
+
+@dataclass
+class FromInfo:
+    name: str = ""          # display name, decoded
+    addr: str = ""          # the address a mail server would use (lower case)
+    problem: str = ""       # why the header is not clear-cut ("" = fine)
+
+
+def parse_from(value: str | None) -> FromInfo:
+    """Read a From header value the way receiving servers do – once, for
+    display, DMARC, indicators and BIMI alike.
+
+    The raw value is parsed *before* RFC 2047 decoding: an encoded word can
+    only be a display name, never an address. Decoding first would turn
+    ``=?utf-8?q?service=40bank.example?= attacker@evil.example`` into a
+    "sender" at bank.example while DMARC checks evil.example.
+    """
+    raw = (value or "").strip()
+    if not raw:
+        return FromInfo(problem="kein Absender")
+    pairs = getaddresses([raw])
+    addrs = [(n, a) for n, a in pairs if a]
+    if len(addrs) == 1 and _ADDR_SPEC.match(addrs[0][1]) and "=?" not in addrs[0][1]:
+        name, addr = addrs[0]
+        info = FromInfo(name=decode_header_value(name), addr=addr.lower())
+    else:
+        # not a clean single address: take the one real address token outside encoded words
+        plain = _ENCODED_WORD.sub(" ", raw)
+        tokens = [t.strip("<>") for t in _ADDR_TOKEN.findall(plain)]
+        if len({t.lower() for t in tokens}) != 1:
+            return FromInfo(name=decode_header_value(raw)[:500], addr="",
+                            problem=f"{len(tokens)} Adressen in der Absenderzeile")
+        addr = tokens[0]
+        rest = raw.replace(f"<{addr}>", " ").replace(addr, " ")
+        info = FromInfo(name=decode_header_value(rest).strip(' "'), addr=addr.lower(),
+                        problem="Absenderzeile nicht nach Standard aufgebaut")
+    # an encoded word that decodes to an address pretends to be the sender
+    def addrs_in(text: str) -> set[str]:
+        return {t.lower().strip("<>") for t in _ADDR_TOKEN.findall(text)}
+    hidden = addrs_in(decode_header_value(raw)) - addrs_in(_ENCODED_WORD.sub(" ", raw))
+    if hidden - {info.addr}:
+        info.problem = "Absenderzeile enthält eine kodierte zweite Adresse"
+    return info
+
+
+def raw_from(raw: bytes) -> str:
+    """The first From header, unfolded but not decoded."""
+    return next((v for n, v in raw_headers(raw) if n.lower() == "from"), "")
+
+
 def _parse_date(value: str) -> datetime | None:
     if not value:
         return None
@@ -111,8 +165,8 @@ def summarize(raw: bytes) -> Summary:
     msg = _parse(raw)
     s = Summary()
     s.subject = _header(msg, "Subject")[:2000]
-    name, addr = parseaddr(_header(msg, "From"))
-    s.from_name, s.from_addr = name[:500], addr.lower()[:500]
+    sender = parse_from(raw_from(raw))
+    s.from_name, s.from_addr = sender.name[:500], sender.addr[:500]
     tos = getaddresses([_header(msg, "To"), _header(msg, "Cc")])
     s.to_addrs = ", ".join(a for _, a in tos if a)[:4000]
     s.message_id = _header(msg, "Message-ID")[:990]
@@ -131,15 +185,30 @@ def summarize(raw: bytes) -> Summary:
     return s
 
 
+_EOL = rb"(?:\r\n|\r(?!\n)|\n)"
+_HEADER_END = re.compile(_EOL + _EOL)
+
+
+def header_block(raw: bytes) -> bytes:
+    """The header part of a message: up to the first empty line, whatever the
+    line ends are (CRLF, LF, CR, or mixed – mail parsers accept all of them)."""
+    m = _HEADER_END.search(raw)
+    return raw if m is None else raw[: m.start()]
+
+
+def has_body(raw: bytes) -> bool:
+    """False for a header block alone (e.g. "internet headers" pasted from Outlook)."""
+    m = _HEADER_END.search(raw)
+    return bool(m and raw[m.end():].strip())
+
+
 def raw_headers(raw: bytes) -> list[tuple[str, str]]:
     """All header fields in original order, unfolded but not decoded.
 
     The raw form matters for analysis (encoded words, odd folding,
     duplicates), so it is shown as-is next to a decoded value.
     """
-    m = re.search(rb"\r?\n\r?\n", raw)
-    head = raw if m is None else raw[: m.start()]
-    text = head.decode("utf-8", errors="replace")
+    text = header_block(raw).decode("utf-8", errors="replace")
     fields: list[tuple[str, str]] = []
     for line in text.splitlines():
         if not line.strip():

@@ -17,11 +17,11 @@ import ipaddress
 import re
 import zipfile
 from dataclasses import dataclass, field
-from email.utils import getaddresses, parseaddr
+from email.utils import getaddresses
 from html.parser import HTMLParser
-from urllib.parse import urlsplit
 
-from ..parsing import MAX_DEPTH, extract_body, mime_parts
+from ..parsing import MAX_DEPTH, extract_body, mime_parts, parse_from
+from ..textnorm import browser_host, browser_split, visible
 from .base import AnalysisContext, Module, ModuleResult
 from .dmarccheck import _PSL, org_domain
 
@@ -66,7 +66,7 @@ SHORTENERS = {
 BIDI = re.compile("[‪-‮⁦-⁩‎‏]")
 _DOMAIN_IN_TEXT = re.compile(
     r"(?:https?://)?((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,24}|xn--[a-z0-9-]{2,59}))"
-    r"(?=[/:\s?#]|$)", re.I)
+    r"\.?(?=[/:\s?#]|$)", re.I)
 # click-tracking/redirect domains of newsletter services (organisational domains)
 ESP_TRACKING = {
     "sendibm1.com", "sendibm2.com", "sendibm3.com", "sendibm4.com", "sendinblue.com", "brevo.com",
@@ -82,6 +82,7 @@ ESP_TRACKING = {
     "e.customeriomail.com", "customeriomail.com", "sailthru.com", "braze.com", "iterable.com",
 }
 _URL_IN_TEXT = re.compile(r"\bhttps?://[^\s<>\"')\]]+", re.I)
+_CSS_CONTENT = re.compile(r"content\s*:\s*([\"'])(.{1,300}?)\1", re.I | re.S)
 _EMAIL = re.compile(r"[\w.+-]+@([\w-]+\.)+[\w-]{2,}", re.I)
 
 
@@ -119,6 +120,8 @@ class _LinkParser(HTMLParser):
         if tag == "a" and a.get("href"):
             self._flush()
             self._href, self._text = a["href"].strip(), []
+        elif tag == "img" and self._href is not None and a.get("alt"):
+            self._text.append(" " + a["alt"] + " ")   # shown when images are blocked
         elif tag == "area" and a.get("href"):
             self.links.append(Link(a["href"].strip(), a.get("alt", ""), "html"))
         elif tag == "form":
@@ -145,11 +148,7 @@ class _LinkParser(HTMLParser):
 
 
 def _host(url: str) -> tuple[str | None, str]:
-    try:
-        parts = urlsplit(url)
-    except ValueError:
-        return None, ""
-    return (parts.hostname.lower().rstrip(".") if parts.hostname else None), parts.scheme.lower()
+    return browser_host(url)
 
 
 def _is_ip(host: str) -> bool:
@@ -187,8 +186,9 @@ def check_link(link: Link, sender_orgs: set[str]) -> list[Finding]:
         return out
     if _is_ip(host):
         out.append(Finding("high", "link", "Link auf eine IP-Adresse statt Domain", href[:200]))
+    parts = browser_split(href)
     try:
-        userinfo = urlsplit(href).username
+        userinfo = parts.username if parts else None
     except ValueError:
         userinfo = None
     if userinfo:
@@ -220,7 +220,7 @@ def shown_domain(text: str) -> str | None:
     """The domain a link text pretends to point to, or None. Only text that
     looks like an address counts: "https://…", "www.…" or the whole text being
     a host name – and the TLD must exist (so "Nebenwirkungen. Das" is no domain)."""
-    text = text.strip()
+    text = visible(text)
     if not text or _EMAIL.search(text):
         return None
     m = _DOMAIN_IN_TEXT.search(text)
@@ -292,9 +292,12 @@ def _inspect_zip(label: str, payload: bytes) -> list[Finding]:
 
 def check_sender(ctx: AnalysisContext) -> tuple[list[Finding], set[str]]:
     out: list[Finding] = []
-    from_raw = ctx.first("From") or ""
-    name, addr = parseaddr(from_raw)
-    domain = addr.rpartition("@")[2].lower().rstrip(">.") if "@" in addr else ""
+    sender = parse_from(ctx.first("From"))
+    name, addr = visible(sender.name), sender.addr
+    domain = addr.rpartition("@")[2].rstrip(".") if addr else ""
+    if sender.problem and len(ctx.values("From")) <= 1:
+        out.append(Finding("high", "sender", "Absenderzeile mehrdeutig",
+                           f"{sender.problem}: {(ctx.first('From') or '')[:300]}"))
     orgs = {org_domain(domain)} if domain else set()
     dkim = ctx.results.get("dkim")
     for d in (dkim.data.get("domains", []) if dkim else []):
@@ -326,7 +329,31 @@ def check_sender(ctx: AnalysisContext) -> tuple[list[Finding], set[str]]:
                                + ("" if dmarc_pass else " · DMARC nicht bestanden")))
     if len(ctx.values("From")) > 1:
         out.append(Finding("high", "sender", "Mehrere From-Header", " | ".join(ctx.values("From"))))
+    out += check_signed_scope(ctx)
     return out, orgs
+
+
+# headers a reader sees; a second, unsigned copy on top replaces what is shown
+_SHOWN_HEADERS = ("subject", "to", "cc", "date", "reply-to")
+
+
+def check_signed_scope(ctx: AnalysisContext) -> list[Finding]:
+    """A valid DKIM signature only vouches for what it covers: a body longer
+    than l= or a shown header added twice (not over-signed) is unsigned content."""
+    out: list[Finding] = []
+    dkim = ctx.results.get("dkim")
+    passed = [s for s in (dkim.data.get("signatures", []) if dkim else []) if s.get("result") == "pass"]
+    if not passed:
+        return out
+    if all(s.get("l_warning") for s in passed):
+        out.append(Finding("warn", "sender", "Nicht signierter Inhalt angehängt (DKIM l=)",
+                           ", ".join(f"{s.get('d')}: l={s.get('l')}" for s in passed)))
+    for name in _SHOWN_HEADERS:
+        values = ctx.values(name)
+        if len(values) > 1 and not any(s.get("h", []).count(name) > len(values) for s in passed):
+            out.append(Finding("warn", "sender", "Kopfzeile doppelt – angezeigter Wert nicht sicher signiert",
+                               f"{name.title()}: " + " | ".join(v[:120] for v in values)))
+    return out
 
 
 FREEMAIL = {"gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "yahoo.com",
@@ -358,6 +385,12 @@ class IndicatorsModule(Module):
             except Exception:  # broken HTML must not stop the analysis
                 pass
             links, forms, password_fields = p.links, p.forms, p.password_fields
+            for m in _CSS_CONTENT.finditer(body.html[:3_000_000]):
+                shown = shown_domain(m.group(2))
+                if shown:
+                    findings.append(Finding("warn", "link", "Linktext per CSS eingeblendet",
+                                            f"zeigt {shown} – der Text steht nicht im Link selbst"))
+                    break
         if body.text:
             known = {l.href for l in links}
             links += [l for l in _plain_links(body.text) if l.href not in known]

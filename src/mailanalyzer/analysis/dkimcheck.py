@@ -63,7 +63,7 @@ def _header_counts(headers: list[tuple[str, str]]) -> dict[str, int]:
     return counts
 
 
-NOT_CHECKABLE = "nicht prüfbar – die Mail ist zu groß, gespeichert sind nur die Kopfzeilen"
+NOT_CHECKABLE = "nicht prüfbar – gespeichert sind nur die Kopfzeilen, nicht der Mailtext"
 
 
 class DkimModule(Module):
@@ -78,7 +78,9 @@ class DkimModule(Module):
         if ctx.truncated:   # the signature covers the body, which is not stored
             return ModuleResult("neutral", NOT_CHECKABLE, {"signatures": [], "truncated": True})
         counts = _header_counts(ctx.headers)
-        body_len = len(ctx.raw.split(b"\r\n\r\n", 1)[-1]) if b"\r\n\r\n" in ctx.raw else None
+        # trailing empty lines do not count for DKIM (both canonicalisations drop them)
+        body_len = (len(ctx.raw.split(b"\r\n\r\n", 1)[-1].rstrip(b"\r\n")) + 2
+                    if b"\r\n\r\n" in ctx.raw else None)
         sigs = []
         for idx, value in enumerate(sig_values):
             tags = parse_tags(value)

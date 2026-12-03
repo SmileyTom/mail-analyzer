@@ -45,8 +45,8 @@ def find_address(s: Session, addr: str | None) -> ContactAddress | None:
 
 # ------------------------------------------------------------------ expectation
 def _timely(m: Message) -> bool:
-    from .verdict import late_days
-    return m.source != "upload" and not late_days(m.date, m.analyzed_at)
+    from .verdict import checked_late
+    return m.source != "upload" and not checked_late(m)
 
 
 def _dmarc_data(s: Session, m: Message) -> dict:

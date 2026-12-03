@@ -59,6 +59,16 @@ def test_report(client):
     assert "attachment" in d.headers["content-disposition"] and ".html" in d.headers["content-disposition"]
 
 
+@pytest.mark.parametrize("eol,sep", [(b"\n", b"\n\r\n"), (b"\r", b"\r\r"), (b"\r\n", b"\r\n\n")])
+def test_report_never_contains_the_body_whatever_the_line_ends(client, eol, sep):
+    head = eol.join([b"From: a@shop.example", b"To: me@example.net", b"Subject: Kontonummer"])
+    raw = head + sep + b"SECRET-BODY-LINE geheime Kontonummer" + eol
+    r = client.post("/upload", headers={**ORIGIN, "accept": "application/json"},
+                    files=[("files", ("x.eml", raw, "message/rfc822"))])
+    mid = int(r.json()["url"].split("msg=")[1].split("&")[0])
+    assert "SECRET-BODY-LINE" not in client.get(f"/messages/{mid}/report").text
+
+
 def test_about_and_diagnostics(client):
     upload(client)
     page = client.get("/about").text

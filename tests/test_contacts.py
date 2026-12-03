@@ -28,7 +28,8 @@ def mail(s, addr="anna@example.org", dmarc="pass", dkim=("example.org",), spf=No
     if store is not None:
         sha = store.put(f"From: {name} <{addr}>\r\nSubject: Mail {_n}\r\n\r\nHallo {_n}\r\n".encode())
     m = Message(sha256=sha, size=100, source=source, from_addr=addr, from_name=name,
-                subject=f"Mail {_n}", date=date, analyzed_at=NOW, analysis_version=99, auth_dmarc=dmarc)
+                subject=f"Mail {_n}", date=date, delivered_at=date, analyzed_at=NOW, analysis_version=99,
+                auth_dmarc=dmarc)
     s.add(m)
     s.flush()
     s.add(AnalysisResult(message_id=m.id, module="dmarc", status=dmarc, created_at=NOW,

@@ -54,7 +54,8 @@
       <div class="muted">{{ m.date|dt }} · {{ m.size|size }} · {{ p.received_count }} {{ _("Received ·") }} {{ p.dkim_count }} {{ _("DKIM-Signatur(en)") }}</div>
       {% if not p.simple and (m.auth_dkim or m.auth_spf or m.auth_dmarc or m.content_risk in ("warn", "high")) %}<div class="badges">{% for k, v in [("DKIM", m.auth_dkim), ("SPF", m.auth_spf), ("DMARC", m.auth_dmarc)] if v %}<span class="st s-{{ v }}">{{ k }} {{ v }}</span>{% endfor %}
         {% if m.content_risk in ("warn", "high") %}<a class="st s-{{ m.content_risk }}" href="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-pane="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-id="{{ m.id }}" data-tab="indicators">{{ _("⚠ auffällig") if m.content_risk == "high" else _("Hinweise") }}</a>{% endif %}</div>{% endif %}
-      {% if m.truncated %}<div class="notice">{{ _("Diese Mail ist sehr groß – gespeichert sind nur die Kopfzeilen. Vollständig liegt sie auf dem Mailserver; DKIM und Inhalt konnten nicht geprüft werden.") }}</div>{% endif %}
+      {% if m.truncated %}<div class="notice">{{ _("Diese Mail ist sehr groß – gespeichert sind nur die Kopfzeilen. Vollständig liegt sie auf dem Mailserver; DKIM und Inhalt konnten nicht geprüft werden.") }}</div>
+      {% elif m.source == "upload" and m.auth_dkim == "neutral" %}<div class="notice">{{ _("Nur Kopfzeilen hochgeladen – DKIM prüft auch den Mailtext und ist daher nicht prüfbar; der Absender wird nur über SPF bestätigt.") }}</div>{% endif %}
       {% if m.uploaded_at %}<div class="muted">{{ _("Hochgeladen") }}{% if m.upload_name %}: {{ m.upload_name }}{% endif %}</div>{% endif %}
       {% if p.attached_count %}<form method="post" action="/messages/{{ m.id }}/attached" class="attached-mails notice">
         <span>{{ _("Diese Mail enthält") }} {{ p.attached_count }} {{ _("angehängte Mail(s) – z. B. eine als Anhang weitergeleitete Verdachtsmail.") }}</span>

@@ -42,9 +42,10 @@ def dns_for_sender(dmarc="v=DMARC1; p=reject; adkim=r; aspf=r"):
     })
 
 
-def signed_mail(body: str = "Hallo Welt\r\n", tamper: bool = False, from_dom="sender.example") -> bytes:
+def signed_mail(body: str = "Hallo Welt\r\n", tamper: bool = False, from_dom="sender.example",
+                from_line: str | None = None) -> bytes:
     msg = (
-        f"From: Alice <alice@{from_dom}>\r\n"
+        f"From: {from_line or f'Alice <alice@{from_dom}>'}\r\n"
         "To: bob@provider.example\r\n"
         "Subject: Test\r\n"
         "Date: Mon, 03 Mar 2025 10:00:00 +0000\r\n"

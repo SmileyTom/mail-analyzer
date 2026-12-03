@@ -337,10 +337,13 @@ class AccountSyncer:
             if act is not None:
                 act.result_uid = int(uid)
                 is_new = True  # announced by the action's own "moved" event
+        internaldate = _aware(data.get(b"INTERNALDATE"))
+        if internaldate is not None and (msg.delivered_at is None or internaldate < _aware(msg.delivered_at)):
+            msg.delivered_at = internaldate
         s.add(Location(
             message_id=msg.id, folder_id=folder.id, uidvalidity=uidvalidity, uid=int(uid),
             flags=_flags_str(data.get(b"FLAGS", ())),
-            internaldate=_aware(data.get(b"INTERNALDATE")),
+            internaldate=internaldate,
             first_seen_at=now, announced=is_new or initial,
         ))
         grant(s, self.cfg.owner_id, msg.id)

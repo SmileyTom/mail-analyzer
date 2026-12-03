@@ -143,15 +143,22 @@ def test_view_settings_saved(client):
     assert 'name="view" value="simple" checked' in page
 
 
-def test_late_dmarc_fail_is_not_red(factory):
+def test_dmarc_fail_is_only_yellow_when_the_provider_confirmed_it(factory):
+    # the Date header is written by the sender – a backdated one must not soften "fail" (R3-03)
     from datetime import datetime, timedelta, timezone
     now = datetime(2026, 12, 1, tzinfo=timezone.utc)
-    old = msg(from_addr="a@shop.example", auth_dmarc="fail", content_risk="ok",
-              date=now - timedelta(days=900), analyzed_at=now)
-    fresh = msg(from_addr="a@shop.example", auth_dmarc="fail", content_risk="ok",
-                date=now - timedelta(hours=2), analyzed_at=now)
-    assert level_for_list(old) == "yellow" and level_for_list(fresh) == "red"
+    confirmed = msg(from_addr="a@shop.example", auth_dmarc="fail", auth_dmarc_delivery="pass",
+                    content_risk="ok", date=now - timedelta(days=900), analyzed_at=now)
+    backdated = msg(from_addr="a@shop.example", auth_dmarc="fail", content_risk="ok",
+                    date=now - timedelta(days=900), analyzed_at=now)
+    failed = msg(from_addr="a@shop.example", auth_dmarc="fail", auth_dmarc_delivery="fail",
+                 content_risk="ok", date=now - timedelta(days=900), analyzed_at=now)
+    assert level_for_list(confirmed) == "yellow"
+    assert level_for_list(backdated) == "red" and level_for_list(failed) == "red"
     with factory() as s:
-        v = verdict(s, old, [], pending=False)
-    assert v.level == "yellow" and v.reasons[0].text.startswith("Der Absender lässt sich nicht mehr sicher prüfen")
-    assert v.reasons[0].params["days"] == 900
+        v = verdict(s, confirmed, [], pending=False)
+        assert v.level == "yellow" and v.reasons[0].text.startswith("Bei der Zustellung bestätigt")
+        v = verdict(s, backdated, [], pending=False)
+        assert v.level == "red" and "Alter nicht prüfbar" in v.reasons[0].detail
+        v = verdict(s, failed, [], pending=False)
+        assert v.level == "red" and "Alter nicht prüfbar" not in v.reasons[0].detail

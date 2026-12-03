@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from email.utils import getaddresses
 
 from publicsuffixlist import PublicSuffixList
 
+from ..parsing import parse_from
 from .base import AnalysisContext, Module, ModuleResult
 
 _PSL = PublicSuffixList()
@@ -53,11 +53,12 @@ class DmarcModule(Module):
 
     def run(self, ctx: AnalysisContext) -> ModuleResult:
         froms = ctx.values("From")
-        addrs = [a for _, a in getaddresses(froms) if "@" in a]
-        if len(froms) != 1 or len({a.rpartition("@")[2].lower() for a in addrs}) != 1:
-            return ModuleResult("permerror", f"{len(froms)} From-Header / {len(addrs)} Adressen – nicht eindeutig",
-                                {"from_headers": froms})
-        from_domain = addrs[0].rpartition("@")[2].lower().rstrip(">")
+        sender = parse_from(froms[0] if froms else "")
+        if len(froms) != 1 or not sender.addr or sender.problem:
+            why = sender.problem or f"{len(froms)} From-Header"
+            return ModuleResult("permerror", f"Absender nicht eindeutig: {why}",
+                                {"from_headers": froms, "problem": why})
+        from_domain = sender.addr.rpartition("@")[2].rstrip(".")
         tags, rec_domain, raw = lookup_policy(ctx, from_domain)
         data: dict = {"from_domain": from_domain, "org_domain": org_domain(from_domain),
                       "record": raw or None, "record_domain": rec_domain}

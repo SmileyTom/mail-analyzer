@@ -26,7 +26,7 @@ from . import tenancy
 from .db import session_scope
 from .models import AnalysisResult, Folder, Location, Message
 from .storage import RawStore
-from .verdict import _plain, claimed_brand, hard_fail
+from .verdict import _plain, brand_lookalike, claimed_brand, hard_fail
 
 log = logging.getLogger("mailanalyzer.dashboard")
 
@@ -79,13 +79,13 @@ def _aware(d: datetime | None) -> datetime | None:
     return d
 
 
-def _light(auth_dmarc, risk, analysis_version, from_name, from_addr, date=None, analyzed_at=None) -> str:
+def _light(auth_dmarc, risk, analysis_version, from_name, from_addr, auth_dmarc_delivery=None) -> str:
     if not analysis_version and not (auth_dmarc or risk):
         return "grey"
-    if risk == "high" or hard_fail(auth_dmarc, date, analyzed_at) \
+    if risk == "high" or hard_fail(auth_dmarc, auth_dmarc_delivery) \
             or claimed_brand(from_name, from_addr, auth_dmarc == "pass"):
         return "red"
-    if risk == "warn" or auth_dmarc != "pass":
+    if risk == "warn" or auth_dmarc != "pass" or brand_lookalike(from_name, from_addr, True):
         return "yellow"
     return "green"
 
@@ -159,17 +159,17 @@ def build(s: Session, days: int = 90, account: str = "", now: datetime | None = 
     lists = known_lists = 0
     rows = s.execute(select(Message.id, Message.date, Message.from_name, Message.from_addr, Message.auth_dkim,
                             Message.auth_spf, Message.auth_dmarc, Message.content_risk,
-                            Message.analysis_version, Message.is_list, Message.analyzed_at)
+                            Message.analysis_version, Message.is_list, Message.auth_dmarc_delivery)
                      .where(Message.id.in_(ids_stmt)).execution_options(yield_per=5000))
     local_tz = datetime.now().astimezone().tzinfo
     ids: list[int] = []
     risky: list[int] = []   # current indicator status warn/high – only these have findings
-    for mid, date, name, addr, dk, sp, dm, risk, av, is_list, analyzed_at in rows:
+    for mid, date, name, addr, dk, sp, dm, risk, av, is_list, dm_delivery in rows:
         ids.append(mid)
         if risk in ("warn", "high"):
             risky.append(mid)
         d.total += 1
-        light = _light(dm, risk, av, name, addr, _aware(date), analyzed_at)
+        light = _light(dm, risk, av, name, addr, dm_delivery)
         d.lights[light] += 1
         date = _aware(date)
         month = date.strftime("%Y-%m") if date else None

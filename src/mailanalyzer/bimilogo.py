@@ -423,9 +423,9 @@ def refresh_loop(live, factory, stop) -> None:
 def eligible(m, strict: bool = True) -> bool:
     """A logo only for mail that is confirmed and looks fine: DMARC pass,
     checked in time, not uploaded, green traffic light, contact as usual."""
-    from .verdict import late_days, level_for_list
+    from .verdict import checked_late, level_for_list
     return (m is not None and m.auth_dmarc == "pass" and m.source != "upload"
-            and not late_days(m.date, m.analyzed_at) and m.contact_check in (None, "ok")
+            and not checked_late(m) and m.contact_check in (None, "ok")
             and level_for_list(m, strict) == "green")
 
 

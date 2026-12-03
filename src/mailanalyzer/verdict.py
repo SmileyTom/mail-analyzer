@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 
 from .analysis.dmarccheck import org_domain
 from .models import Message
+from .textnorm import skeleton
 
 # Companies that phishing mails like to pretend to be: name in the display
 # name → organisational domains that may legitimately send as them.
@@ -88,6 +89,10 @@ PLAIN: dict[str, str] = {
     "Reply-To führt zu anderer Domain (Freemail)": "Antworten würden an eine private Freemail-Adresse gehen, nicht an den angeblichen Absender – typisch für Betrug.",
     "Reply-To führt zu anderer Domain": "Antworten würden an eine andere Adresse gehen als die des Absenders.",
     "Mehrere From-Header": "Die Mail gibt mehrere Absender an – ein Fälschungsversuch.",
+    "Linktext per CSS eingeblendet": "Ein Link bekommt seinen sichtbaren Text erst über die Gestaltung – so lässt sich ein harmloses Ziel vortäuschen.",
+    "Absenderzeile mehrdeutig": "Die Absenderzeile ist so gebaut, dass Programme verschiedene Absender lesen – ein Fälschungsversuch.",
+    "Nicht signierter Inhalt angehängt (DKIM l=)": "Die Signatur deckt nur den Anfang der Mail ab – der Rest kann von jemand anderem angehängt worden sein.",
+    "Kopfzeile doppelt – angezeigter Wert nicht sicher signiert": "Eine Kopfzeile (etwa der Betreff) steht doppelt in der Mail – die angezeigte ist nicht sicher vom Absender.",
     "Doppelte Endung": "Ein Anhang tarnt sich mit einer doppelten Endung als harmlose Datei. Nicht öffnen!",
     "Windows-Programm mit harmloser Endung": "Ein Anhang ist in Wahrheit ein Programm. Nicht öffnen!",
     "Unsichtbare Richtungszeichen im Dateinamen": "Der Name eines Anhangs ist manipuliert, um die echte Dateiart zu verstecken. Nicht öffnen!",
@@ -133,34 +138,71 @@ def _domain(addr: str | None) -> str:
     return (addr or "").rpartition("@")[2].lower().strip(">. ") if addr and "@" in addr else ""
 
 
+# Brands with many own domains (regional banks): an authenticated (DMARC pass)
+# domain of this form counts as the brand.
+BRAND_DOMAIN_PATTERNS: dict[str, re.Pattern] = {
+    "Sparkasse": re.compile(r"(?:[a-z0-9-]+-)?(?:sparkasse|ksk|kreissparkasse|stadtsparkasse)[a-z0-9-]*\.de"),
+    "Volksbank": re.compile(r"(?:[a-z0-9-]+-)?(?:vr|vrbank|volksbank|raiffeisenbank|raiba)(?:-[a-z0-9-]+)?\.de"),
+}
+
+
+def _named_brand(name: str | None, addr: str | None) -> str | None:
+    text = skeleton(f"{name or ''} {(addr or '').split('@')[0]}")
+    return next((b for b, rx in _BRAND_RE.items() if rx.search(text)), None)
+
+
 @lru_cache(maxsize=20_000)   # senders repeat a lot (statistics over many messages)
 def claimed_brand(name: str | None, addr: str | None, dmarc_pass: bool = False) -> str | None:
     """A well-known company named in the display name (or the address' local
-    part) although the mail does not come from one of its domains.
+    part) although the mail does not come from one of its domains. Names are
+    compared as a reader sees them: fullwidth, invisible and look-alike
+    letters of other scripts do not hide the brand.
 
-    Regional banks use many own domains (sparkasse-koelnbonn.de, vr-bank-….de):
-    an authenticated (DMARC pass) domain that contains the brand name counts
-    as the brand."""
+    An authenticated (DMARC pass) domain that merely contains the brand name
+    (paypal-hilfe.example) is not red but a look-alike, see ``brand_lookalike``."""
     domain = _domain(addr)
     if not domain:
         return None
+    brand = _named_brand(name, addr)
+    if brand is None:
+        return None
     org = org_domain(domain)
-    text = f"{name or ''} {(addr or '').split('@')[0]}".lower()
-    for brand, rx in _BRAND_RE.items():
-        if rx.search(text):
-            allowed = {org_domain(d) for d in BRANDS[brand]}
-            if org in allowed:
-                return None
-            key = re.sub(r"[^a-z0-9]", "", brand.lower())
-            if dmarc_pass and key in re.sub(r"[^a-z0-9]", "", org.split(".")[0]):
-                return None
-            return brand
-    return None
+    if org in {org_domain(d) for d in BRANDS[brand]}:
+        return None
+    if dmarc_pass and (_brand_pattern_ok(brand, org) or _contains_brand(brand, org)):
+        return None
+    return brand
+
+
+def _brand_pattern_ok(brand: str, org: str) -> bool:
+    rx = BRAND_DOMAIN_PATTERNS.get(brand)
+    return bool(rx and rx.fullmatch(org))
+
+
+def _contains_brand(brand: str, org: str) -> bool:
+    key = re.sub(r"[^a-z0-9]", "", brand.lower())
+    return bool(key) and key in re.sub(r"[^a-z0-9]", "", org.split(".")[0])
+
+
+@lru_cache(maxsize=20_000)
+def brand_lookalike(name: str | None, addr: str | None, dmarc_pass: bool = False) -> str | None:
+    """The brand named by an authenticated sender whose own domain only contains
+    the brand name – exactly what phishers register. Caution, not red."""
+    domain = _domain(addr)
+    brand = _named_brand(name, addr) if domain and dmarc_pass else None
+    if brand is None:
+        return None
+    org = org_domain(domain)
+    if org in {org_domain(d) for d in BRANDS[brand]} or _brand_pattern_ok(brand, org):
+        return None
+    return brand if _contains_brand(brand, org) else None
 
 
 # A message checked long after it arrived can fail DKIM/DMARC only because the
-# sender rotated its keys or changed SPF meanwhile. Such a "fail" is not
-# evidence of forgery – it is shown as "cannot be confirmed any more" (yellow).
+# sender rotated its keys or changed SPF meanwhile. The traffic light therefore
+# also looks at the result of the user's own provider at delivery; the age is
+# taken from the delivery time (IMAP INTERNALDATE), never from Date:, which the
+# sender writes.
 LATE_DAYS = 3
 
 
@@ -176,18 +218,26 @@ def late_days(date: datetime | None, analyzed_at: datetime | None) -> int:
     return days if days >= LATE_DAYS else 0
 
 
-def hard_fail(auth_dmarc: str | None, date: datetime | None, analyzed_at: datetime | None) -> bool:
-    return auth_dmarc == "fail" and not late_days(date, analyzed_at)
+def checked_late(m: Message) -> bool:
+    """Our own check ran long after delivery (key rotation possible). The
+    delivery time comes from the provider, never from Date:."""
+    return bool(late_days(m.delivered_at or m.first_seen_at, m.analyzed_at))
+
+
+def hard_fail(auth_dmarc: str | None, auth_dmarc_delivery: str | None) -> bool:
+    """DMARC fails today and the provider did not confirm it at delivery."""
+    return auth_dmarc == "fail" and auth_dmarc_delivery != "pass"
 
 
 def level_for_list(m: Message, strict: bool = True) -> str:
     if m.analysis_version == 0 and not (m.auth_dmarc or m.content_risk):
         return "grey"
-    if (m.content_risk == "high" or hard_fail(m.auth_dmarc, m.date, m.analyzed_at)
+    if (m.content_risk == "high" or hard_fail(m.auth_dmarc, m.auth_dmarc_delivery)
             or m.contact_check == "mismatch"
             or claimed_brand(m.from_name, m.from_addr, m.auth_dmarc == "pass")):
         return "red"
     if (m.content_risk == "warn" or m.contact_check == "changed" or m.ai_verdict in ("caution", "suspicious")
+            or brand_lookalike(m.from_name, m.from_addr, m.auth_dmarc == "pass")
             or (strict and m.auth_dmarc not in ("pass",))):
         return "yellow"
     return "green"
@@ -231,18 +281,27 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
                               "Echte Mails von {brand} kommen von {domains}.",
                               {"brand": brand, "domain": domain or "?", "domains": ", ".join(BRANDS[brand][:3])}))
 
+    lookalike = brand_lookalike(m.from_name, m.from_addr, m.auth_dmarc == "pass")
+    if lookalike:
+        reasons.append(Reason("yellow", "Nennt sich {brand}, kommt aber von {domain} – gehört diese Domain wirklich zu {brand}?",
+                              "Die Domain ist bestätigt, enthält aber nur den Namen {brand}. Echte Mails von {brand} kommen von {domains}.",
+                              {"brand": lookalike, "domain": domain, "domains": ", ".join(BRANDS[lookalike][:3])}))
+
     dmarc = m.auth_dmarc
     if dmarc == "pass":
         reasons.append(Reason("green", "Absender bestätigt: Die Mail kommt wirklich von {org}.",
                               "DMARC bestanden – der Server ist von der Domain dafür freigegeben.", {"org": org}))
-    elif dmarc == "fail" and late_days(m.date, m.analyzed_at):
-        reasons.append(Reason("yellow", "Der Absender lässt sich nicht mehr sicher prüfen: Die Mail war bei der Prüfung schon {days} Tage alt.",
-                              "Die eigene DMARC-Prüfung ergibt heute „fail“. Absender wechseln ihre Schlüssel und Einträge regelmäßig – bei älteren Mails ist das kein Beweis für eine Fälschung.",
-                              {"days": late_days(m.date, m.analyzed_at)}))
+    elif dmarc == "fail" and m.auth_dmarc_delivery == "pass":
+        reasons.append(Reason("yellow", "Bei der Zustellung bestätigt, heute nicht mehr prüfbar.",
+                              "Dein Provider hat DMARC bei der Zustellung bestanden, die eigene Prüfung ergibt heute „fail“. "
+                              "Absender wechseln ihre Schlüssel und Einträge regelmäßig – das ist kein Beweis für eine Fälschung."))
     elif dmarc == "fail":
+        detail = ("DMARC nicht bestanden – die Absenderadresse ist sehr wahrscheinlich gefälscht."
+                  if m.auth_dmarc_delivery is not None else
+                  "DMARC nicht bestanden – die Absenderadresse ist sehr wahrscheinlich gefälscht. "
+                  "Alter nicht prüfbar – bei einer alten Mail kann ein Schlüsselwechsel die Ursache sein.")
         reasons.append(Reason("red", "Absender nicht bestätigt: Die Mail stammt nicht von einem Server, den {org} dafür freigegeben hat.",
-                              "DMARC nicht bestanden – die Absenderadresse ist sehr wahrscheinlich gefälscht.",
-                              {"org": org or "?"}))
+                              detail, {"org": org or "?"}))
     elif not pending and strict:
         reasons.append(Reason("yellow", "Der Absender lässt sich nicht sicher bestätigen.",
                               "Die Domain veröffentlicht keine DMARC-Regel, oder die Prüfung war nicht möglich."))

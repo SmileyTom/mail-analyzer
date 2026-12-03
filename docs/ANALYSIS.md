@@ -46,13 +46,19 @@ the DNS changed.
   whose sender is not DMARC-authenticated.
 * **green** – authenticated sender, nothing found.
 
-A DMARC `fail` of a message that was checked more than three days after it arrived
-counts as yellow ("cannot be confirmed any more"), not red: senders rotate DKIM keys and
-change SPF records, so a late re-verification fails without the message being forged.
+A DMARC `fail` is red unless the user's own provider confirmed DMARC at delivery
+(`Authentication-Results` of a trusted authserv-id, added inside the trust boundary): then it
+is yellow ("confirmed at delivery, no longer verifiable today") – senders rotate DKIM keys and
+change SPF records, so a late re-verification fails without the message being forged. The
+`Date:` header plays no part: the sender writes it. Uploaded messages have no trusted delivery
+result, so a `fail` stays red, with a note that an old message may fail because of a key change.
 
-Brand check: an authenticated (DMARC pass) domain that contains the brand name counts as the
-brand – regional banks use many own domains (`sparkasse-koelnbonn.de`). This is a heuristic
-for non-experts; the expert view shows the underlying data.
+Brand check: names are compared as a reader sees them (fullwidth letters, invisible characters
+and look-alike letters of other scripts are normalised). A sender naming a brand from a domain
+that is not the brand's is red. An authenticated (DMARC pass) domain that merely contains the
+brand name (`paypal-hilfe.example`) is yellow – exactly what phishers register; regional banks
+with many own domains (`sparkasse-koelnbonn.de`, `vr-bank-….de`) match a pattern and count as
+the brand. This is a heuristic for non-experts; the expert view shows the underlying data.
 
 Links in the simple view point to a check page first (`/go`), which shows the real target,
 punycode decoding and the link findings. Only URLs that occur in the message are offered.

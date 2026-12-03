@@ -130,6 +130,10 @@ class Message(Base):
     auth_spf: Mapped[str | None] = mapped_column(String(16), index=True)
     auth_dmarc: Mapped[str | None] = mapped_column(String(16), index=True)
     auth_arc: Mapped[str | None] = mapped_column(String(16))
+    # DMARC as the user's own provider saw it at delivery (trusted authserv-id only)
+    auth_dmarc_delivery: Mapped[str | None] = mapped_column(String(16))
+    # when the provider stored the mail (IMAP INTERNALDATE) – unlike Date:, not set by the sender
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Space separated, with leading/trailing space: " example.org mail.example.com "
     dkim_domains: Mapped[str | None] = mapped_column(String(1024))
     # ok | warn | high – overall level of the "indicators" module

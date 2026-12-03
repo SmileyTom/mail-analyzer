@@ -49,7 +49,7 @@ from ..backup import REQUEST_KEY as BACKUP_REQUEST, STATUS_KEY as BACKUP_STATUS,
 from ..settings import (compose_limits, effective_ui, reset_compose_limits, reset_ui,
                         reset_upload_retention, save_compose_limits, save_ui, save_upload_retention,
                         upload_retention)
-from ..parsing import (body_text, decode_header_value, extract_body, mime_parts, mime_tree,
+from ..parsing import (body_text, decode_header_value, extract_body, header_block, mime_parts, mime_tree,
                        raw_headers, summarize)
 from ..storage import RawStore
 from ..verdict import level_for_list, verdict as verdict_of, _plain as verdict_plain
@@ -959,7 +959,7 @@ def message_body(request: Request, message_id: int, remote: int = 0, links: int 
 @app.get("/go", response_class=HTMLResponse)
 def go_link(request: Request, m: int, u: str, r: int = 0):
     """Shown inside the message frame before a link is opened (simple view)."""
-    from urllib.parse import urlsplit
+    from ..textnorm import browser_host
     with _session(request) as s:
         msg = _message_or_404(s, m)
         raw = request.app.state.store.get(msg.sha256)
@@ -969,8 +969,8 @@ def go_link(request: Request, m: int, u: str, r: int = 0):
     body = extract_body(raw)
     import html as _html
     in_mail = u in _html.unescape(body.html or "") or u in (body.text or "")
-    parts = urlsplit(u)
-    host = (parts.hostname or "").lower()
+    host, scheme = browser_host(u)    # what the browser will open, not what Python's parser reads
+    host = host or ""
     try:
         shown_host = host.encode("ascii").decode("idna") if "xn--" in host else host
     except UnicodeError:
@@ -983,10 +983,10 @@ def go_link(request: Request, m: int, u: str, r: int = 0):
         if shown and shown.lower() != host and not host.endswith("." + shown.lower()):
             problems.insert(0, ("Der Link zeigt „{shown}“ an, führt aber zu {host}.",
                                 {"shown": shown, "host": shown_host}))
-    openable = in_mail and parts.scheme in ("http", "https", "mailto")
+    openable = in_mail and scheme in ("http", "https", "mailto")
     return templates.TemplateResponse(request, "go.html", {
         "ui": ui, "url": u, "host": shown_host, "punycode": host if shown_host != host else None,
-        "scheme": parts.scheme, "problems": problems, "openable": openable, "in_mail": in_mail,
+        "scheme": scheme, "problems": problems, "openable": openable, "in_mail": in_mail,
         "back": f"/messages/{m}/body?links=1" + ("&remote=1" if r else ""),
     }, headers={"Content-Security-Policy": GO_CSP})
 
@@ -1032,7 +1032,7 @@ def message_report(request: Request, message_id: int, download: int = 0):
         page = templates.get_template("report.html").render({
             "request": request, "ui": ui, "m": msg, "v": v, "R": results, "data": data,
             "key_headers": [(n, by_name[n]) for n in KEY_HEADERS if n in by_name],
-            "raw_header_text": raw.split(b"\r\n\r\n", 1)[0].split(b"\n\n", 1)[0].decode("utf-8", "replace"),
+            "raw_header_text": header_block(raw).decode("utf-8", "replace"),
             "attachments": attachments, "version": __version__, "now": utcnow(),
         })
     headers_out = {"Content-Security-Policy": REPORT_CSP}

@@ -9,8 +9,8 @@ separately, once per domain and with the default selector only.
 from __future__ import annotations
 
 import re
-from email.utils import parseaddr
 
+from ..parsing import parse_from
 from .base import AnalysisContext, Module, ModuleResult
 from .dmarccheck import lookup_policy, org_domain, parse_record
 
@@ -29,8 +29,8 @@ class BimiModule(Module):
     version = 1
 
     def run(self, ctx: AnalysisContext) -> ModuleResult:
-        _, addr = parseaddr(ctx.first("From") or "")
-        domain = addr.rpartition("@")[2].lower().rstrip(">.") if "@" in addr else ""
+        sender = parse_from(ctx.first("From"))
+        domain = sender.addr.rpartition("@")[2].rstrip(".") if sender.addr and not sender.problem else ""
         if not domain:
             return ModuleResult("none", "keine Absender-Domain")
         selector = _selector(ctx)

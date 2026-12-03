@@ -22,7 +22,7 @@ from ..db import session_scope
 from .. import tenancy
 from ..models import (AiOpinion, AnalysisResult, Draft, Event, Folder, Location, Message, MessageAccess,
                       MessageTag, MessageUserState, Tag, utcnow)
-from ..parsing import body_text, raw_headers
+from ..parsing import body_text, has_body, raw_headers
 from ..storage import RawStore
 from .authresults import AuthResultsModule
 from .base import AnalysisContext, Module, ModuleResult
@@ -36,14 +36,17 @@ from .spfcheck import SpfModule
 
 log = logging.getLogger(__name__)
 
-PIPELINE_VERSION = 3
+PIPELINE_VERSION = 4
 REGISTRY: list[Module] = [ReceivedModule(), AuthResultsModule(), DkimModule(), ArcModule(),
                           SpfModule(), DmarcModule(), IndicatorsModule(), BimiModule()]
 MODULES = {m.name: m for m in REGISTRY}
 # Pipeline version in which a module was added or changed. Messages analysed
 # with an older version only get these modules re-run (cheap upgrade instead
 # of re-verifying DKIM/SPF for the whole archive).
-MODULE_SINCE = {"received": 2, "indicators": 3, "bimi": 2}
+# Version 4 (review 3): one From parser, the provider's result at delivery.
+# DKIM and SPF are deliberately not checked again for old mail (rotated keys
+# and changed records would turn them into "fail"); DMARC re-uses their results.
+MODULE_SINCE = {"received": 4, "auth_results": 4, "dmarc": 4, "indicators": 4, "bimi": 4}
 
 
 def modules_for_upgrade(from_version: int, configured: list[str]) -> list[str]:
@@ -104,6 +107,9 @@ def store_results(s: Session, msg: Message, results: dict[str, ModuleResult], dn
                        ("arc", "auth_arc"), ("indicators", "content_risk")):
         if name in results:
             setattr(msg, attr, results[name].status)
+    if "auth_results" in results:
+        view = results["auth_results"].data.get("provider") or {}
+        msg.auth_dmarc_delivery = view.get("dmarc") if view.get("trusted") else None
     if "dkim" in results:
         domains = results["dkim"].data.get("domains", [])
         msg.dkim_domains = f" {' '.join(domains)} " if domains else None
@@ -163,8 +169,11 @@ class AnalysisRunner:
                          for k, r in stored.items() if k in MODULES and k not in modules}
                 if "dns" in stored and stored["dns"].result:
                     earlier_dns = stored["dns"].result.get("lookups", [])
+            # an upload of the headers alone (Outlook "internet headers") is checked like a mail
+            # stored with its headers only: DKIM covers the missing body, so it is not checkable
+            headers_only = msg.source == "upload" and not has_body(raw)
             results, dns_log = analyze_raw(raw, self.dns, modules, self.trust_for(s, msg), msg.date,
-                                           now, prior, truncated=bool(msg.truncated))
+                                           now, prior, truncated=bool(msg.truncated) or headers_only)
             store_results(s, msg, results, dns_log, now, earlier_dns)
             s.flush()
             from ..contacts import check_message

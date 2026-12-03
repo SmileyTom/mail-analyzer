@@ -11,6 +11,7 @@ import re
 import authres
 
 from .base import AnalysisContext, Module, ModuleResult
+from .received import parse_route
 
 METHODS = ("dkim", "spf", "dmarc", "arc", "iprev", "bimi", "auth")
 _PAIR = re.compile(r"\b([a-z][a-z0-9-]*)=([a-z]+)\b", re.I)
@@ -42,18 +43,44 @@ def parse_received_spf(value: str) -> dict:
             "raw": value}
 
 
+def trusted_headers(ctx: AnalysisContext, name: str) -> list[str]:
+    """Values of ``name`` added inside the trust boundary: above the Received
+    header of the hop where the provider took the mail from outside (or of the
+    first hop not run by the provider). Everything below was written before the
+    provider saw the mail. Without a trust boundary (uploads) nothing counts –
+    any header may be the sender's."""
+    if not ctx.trust_boundary:
+        return []
+    out: list[str] = []
+    for n, v in ctx.headers:
+        low = n.lower()
+        if low == "received":
+            hop = parse_route([v])
+            if not hop or not ctx.is_trusted_host(hop[0]["by_host"]):
+                break
+            h = hop[0]
+            internal = (h["from_ip"] and not h["public_ip"]) or ctx.is_trusted_host(h["from_rdns"]) \
+                or ctx.is_trusted_host(h["from_helo"])
+            if not internal:
+                break   # the hop that received the mail from outside
+        elif low == name.lower():
+            out.append(v)
+    return out
+
+
 def provider_view(headers: list[dict], ctx: AnalysisContext) -> dict:
-    """Pick the AR header to trust: the topmost one from a trusted authserv-id,
-    otherwise simply the topmost. Lower ones could be forged by the sender."""
-    chosen = None
-    for h in headers:
-        if ctx.is_trusted_host(h["authserv_id"]):
-            chosen = h
+    """Pick the AR header to trust: the topmost one from a trusted authserv-id
+    that was added inside the trust boundary, otherwise simply the topmost
+    (shown, but not trusted). Lower ones could be forged by the sender."""
+    inside = len(trusted_headers(ctx, "Authentication-Results"))
+    chosen, trusted = None, False
+    for i, h in enumerate(headers):
+        if i < inside and ctx.is_trusted_host(h["authserv_id"]):
+            chosen, trusted = h, True
             break
     if chosen is None and headers:
         chosen = headers[0]
-    view: dict = {"authserv_id": chosen["authserv_id"] if chosen else None,
-                  "trusted": bool(chosen and ctx.is_trusted_host(chosen["authserv_id"]))}
+    view: dict = {"authserv_id": chosen["authserv_id"] if chosen else None, "trusted": trusted}
     if chosen:
         for r in chosen["results"]:
             view.setdefault(r["method"], r["result"])

@@ -3,6 +3,43 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
+## Unreleased
+
+**Before updating:** the update changes the database (migration 0020) – make a backup first.
+After the update, stored messages are analysed again in the background (route, provider result,
+DMARC, indicators, BIMI – DKIM and SPF are not checked again, so old mail does not turn to "fail"
+because of rotated keys).
+
+### Security
+
+- Sender line: the `From` header is read once, before decoding, and that address is used for the
+  display, DMARC, indicators and BIMI. An encoded word that decodes to an address
+  (`=?utf-8?q?service=40bank.example?= attacker@evil.example`) showed the bank as sender while
+  DMARC checked the attacker's domain – now DMARC `permerror` and a red finding.
+- SPF: the connecting IP is taken from `Received-SPF`/`Authentication-Results` only when the
+  user's provider added them (inside the trust boundary, above the hop that took the mail from
+  outside); headers the sender wrote, and all such headers in uploads, are ignored. The provider's
+  result shown and used is chosen the same way.
+- Traffic light: the `Date` header no longer decides whether a DMARC `fail` is red. A `fail` is
+  yellow only when the user's own provider confirmed DMARC at delivery ("confirmed at delivery,
+  no longer verifiable today"); otherwise red. Contacts and BIMI logos use the delivery time
+  (IMAP INTERNALDATE) instead of `Date`.
+- DKIM: a signature with `l=` that does not cover the whole body, and a shown header (Subject,
+  To, Cc, Date, Reply-To) present twice without over-signing, are findings ("unsigned content").
+- Look-alike tricks: names, link texts and hosts are compared as a reader or browser sees them –
+  fullwidth letters and dots, zero-width spaces, soft hyphens, Cyrillic/Greek look-alike letters,
+  a trailing dot, `\` in URLs (the browser opens the host before it), image `alt` texts and text
+  inserted with CSS `content:`. A DMARC-authenticated domain that merely contains a brand name
+  (`paypal-hilfe.example`) is now yellow instead of green; regional banks with many own domains
+  match a pattern.
+- Report: the message body could appear in the "headers only" report of a mail with LF+CRLF or
+  CR line ends.
+
+### Fixed
+
+- Uploading only the headers of a message (Outlook "internet headers") gave "probably fraud" for
+  genuine mail; DKIM is now "not checkable" and DMARC relies on SPF, with a note.
+
 ## 1.3.1 – 2026-12-03
 
 No container image was built for 1.3.0 (the test run failed); 1.3.1 is the first image with the

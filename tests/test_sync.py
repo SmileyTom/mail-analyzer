@@ -40,6 +40,8 @@ def test_initial_sync_discovers_all_folders(syncer, factory, store):
         seen = s.scalar(select(Location).where(Location.uid == 2,
                         Location.folder.has(Folder.name == "INBOX")))
         assert seen.is_seen
+        # delivery time from the server, not from the sender's Date header (R3-03)
+        assert all(m.delivered_at is not None and m.delivered_at.year == 2025 for m in msgs)
     assert len(events(factory, "discovered")) == 3
     # read-only contract: only BODY.PEEK, sizes and FLAGS were ever fetched
     assert all(b"BODY.PEEK[]" in items or items in ((b"FLAGS",), (b"RFC822.SIZE",))
