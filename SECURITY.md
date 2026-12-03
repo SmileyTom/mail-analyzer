@@ -30,6 +30,11 @@ released as a new version and mentioned in the CHANGELOG.
   for sending, settings, security and mailbox actions.
 * *Leaked database dumps*: mailbox and backup passwords set up in the app are encrypted
   (AES-256-GCM) with a key outside the database (`data/secret.key` or `MA_SECRET_KEY`).
+* *Several users on one installation*: every database query of the app is limited to the
+  current user's rows; on Postgres row-level security policies enforce the same in the
+  database (a forgotten filter or raw SQL cannot reach other users' rows). Users without
+  admin rights can only connect to public addresses (own mail servers, AI providers), and
+  stored passwords and keys only go to the server they were entered for.
 * *Accidental changes to mailboxes*: accounts are read-only unless explicitly switched to
   read-write; nothing is ever deleted permanently on the server; actions re-verify the
   message on the server before touching it.
@@ -40,6 +45,10 @@ released as a new version and mentioned in the CHANGELOG.
   they can read all mail and decrypt stored passwords. Use full-disk encryption and protect
   your user account.
 * A compromised browser or operating system on the client.
+* **SQL injection** – row-level security is a second layer against mistakes in the app's own
+  filtering, not against an attacker who can run arbitrary SQL: requests switch to the
+  restricted role with `SET ROLE`, which such SQL could undo. (The app builds its queries with
+  SQLAlchemy and bound parameters.)
 * Content you choose to open: "open anyway" on a link or a downloaded attachment leaves the
   app's protection.
 

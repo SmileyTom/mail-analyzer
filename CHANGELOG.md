@@ -21,7 +21,8 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   or user. Import only adds.
 - Postgres: row-level security as a second layer – the database itself refuses other users' rows
   (role `ma_rls`, migration 0015; `MA_DB_RLS=off` switches it off). The full-text search keeps
-  using its index under these rules (database function `ma_fts`, migration 0016).
+  using its index under these rules (database function `ma_fts`, migration 0016). The function itself
+  only returns the calling user's mail (migration 0018).
 - The database migrations (0014–0016) give all existing data to the first admin; nothing changes
   for a single user.
 - Folders can be created, renamed and deleted in the app: right click (or a long press on the

@@ -126,3 +126,15 @@ def test_send_limit_check_holds_a_lock_until_the_transaction_ends(factory):
         s.commit()
         with factory.kw["bind"].connect() as other:
             assert other.execute(text(held), {"k": SEND_LOCK}).scalar() == 0
+
+
+def test_search_function_only_returns_the_callers_mail(factory):
+    """SEC-11: ma_fts returned every matching id to anybody running SQL as ma_rls."""
+    with factory() as s:
+        s.execute(text("UPDATE message SET body_text = 'Geheimwort'"))
+        s.commit()
+        assert s.execute(text("SELECT count(*) FROM ma_fts('geheimwort')")).scalar() == 1   # system: all
+    with tenancy.as_user(1), factory() as s:
+        assert s.execute(text("SELECT count(*) FROM ma_fts('geheimwort')")).scalar() == 0
+    with tenancy.as_user(2), factory() as s:
+        assert s.execute(text("SELECT count(*) FROM ma_fts('geheimwort')")).scalar() == 1

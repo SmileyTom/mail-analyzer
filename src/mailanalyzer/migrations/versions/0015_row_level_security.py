@@ -12,6 +12,9 @@ How it works:
 * Under ``ma_rls`` without a user nothing is visible – a mistake fails closed.
 * Only on Postgres. A database user that may not create roles keeps working
   without this layer (a notice in the log).
+* A safety net for mistakes in the app's own filtering, not a defence against
+  SQL injection: the role is switched with SET ROLE, which arbitrary SQL could
+  undo (RESET ROLE). A full separation would need its own login user.
 
 Revision ID: 0015
 Revises: 0014
