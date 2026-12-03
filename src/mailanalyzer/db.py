@@ -77,9 +77,10 @@ def _row_level_security(engine: Engine) -> None:
 
     def role_exists(cursor) -> bool:
         if not available.get("yes"):
-            cursor.execute("SELECT pg_has_role(current_user, %s, 'MEMBER') "
-                           "FROM pg_roles WHERE rolname = %s", (RLS_ROLE, RLS_ROLE))
-            row = cursor.fetchone()
+            with cursor.connection.cursor() as plain:
+                plain.execute("SELECT pg_has_role(current_user, %s, 'MEMBER') "
+                              "FROM pg_roles WHERE rolname = %s", (RLS_ROLE, RLS_ROLE))
+                row = plain.fetchone()
             available["yes"] = bool(row and row[0])   # checked again until the migration created it
         return available["yes"]
 
@@ -95,8 +96,11 @@ def _row_level_security(engine: Engine) -> None:
             wanted = (False, wanted[1])
             if info.get(_STATE) == wanted:
                 return
-        cursor.execute("SELECT set_config('role', %s, false), set_config('app.user_id', %s, false)",
-                       (RLS_ROLE if wanted[0] else "none", wanted[1]))
+        # on a plain cursor of the same connection: a server-side cursor (yield_per)
+        # would only DECLARE this query, so the settings would never be applied
+        with cursor.connection.cursor() as plain:
+            plain.execute("SELECT set_config('role', %s, false), set_config('app.user_id', %s, false)",
+                          (RLS_ROLE if wanted[0] else "none", wanted[1]))
         info[_STATE] = wanted
 
     def _forget(dbapi_connection, record, reset_state):

@@ -102,3 +102,12 @@ def test_full_text_search_uses_the_index_and_stays_per_user(factory):
     with factory() as s:       # the function itself is not open to everybody
         assert s.execute(text("SELECT has_function_privilege('ma_rls', 'ma_fts(text)', 'EXECUTE')")).scalar()
         assert not s.execute(text("SELECT has_function_privilege('public', 'ma_fts(text)', 'EXECUTE')")).scalar()
+
+
+def test_streamed_queries_switch_the_user_too(factory):
+    """yield_per uses a server-side cursor: the user switch must still happen."""
+    for uid, expected in ((2, ["nur-anna"]), (1, []), (2, ["nur-anna"])):
+        with tenancy.as_user(uid), factory() as s:
+            rows = s.scalars(select(Message.subject).execution_options(yield_per=10)).all()
+            assert rows == expected, uid
+            assert s.execute(text("SELECT current_setting('app.user_id')")).scalar() == str(uid)
