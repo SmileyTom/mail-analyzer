@@ -12,6 +12,8 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from email import message_from_bytes, policy
+from email.errors import MessageDefect
+from email.parser import BytesParser
 from email.header import decode_header, make_header
 from email.message import EmailMessage, Message
 from email.utils import getaddresses, parseaddr, parsedate_to_datetime
@@ -28,13 +30,40 @@ def _decode(value: object) -> str:
         return str(value)
 
 
+MAX_DEPTH = 100     # MIME levels shown and analysed; real mail rarely has more than 5
+
+
+class TooDeep(MessageDefect):
+    """The MIME structure is nested deeper than we (or Python) follow."""
+
+
 def _parse(raw: bytes) -> Message:
     # policy.default gives us nice header objects but can raise on garbage;
     # compat32 almost never raises.
     try:
         return message_from_bytes(raw, policy=policy.default)
+    except RecursionError:
+        return _flat(raw)
     except Exception:
-        return message_from_bytes(raw, policy=policy.compat32)
+        try:
+            return message_from_bytes(raw, policy=policy.compat32)
+        except RecursionError:
+            return _flat(raw)
+
+
+def _flat(raw: bytes) -> Message:
+    """Python's parser recurses per MIME level and gives up at about 1,000 –
+    a trick to make a mail unreadable. Keep the headers and show the rest as
+    plain text, so the mail can still be read and analysed."""
+    msg = BytesParser(policy=policy.compat32).parsebytes(raw, headersonly=True)
+    end = raw.find(b"\r\n\r\n")
+    body = raw[end + 4:] if end >= 0 else raw[raw.find(b"\n\n") + 2:] if b"\n\n" in raw else b""
+    for name in ("Content-Type", "Content-Transfer-Encoding", "Content-Disposition"):
+        del msg[name]
+    msg["Content-Type"] = "text/plain; charset=utf-8"
+    msg.set_payload(body.decode("utf-8", errors="replace"))
+    msg.defects.append(TooDeep("MIME structure nested too deeply"))
+    return msg
 
 
 def _header(msg: Message, name: str) -> str:
@@ -88,7 +117,7 @@ def summarize(raw: bytes) -> Summary:
     s.to_addrs = ", ".join(a for _, a in tos if a)[:4000]
     s.message_id = _header(msg, "Message-ID")[:990]
     s.date = _parse_date(_header(msg, "Date"))
-    parts = mime_parts(msg)
+    parts = mime_parts(msg, raw)
     s.has_attachments = any(p.is_attachment for p in parts)
     text = next((p for p in parts if p.content_type == "text/plain" and not p.is_attachment), None)
     if text is not None:
@@ -142,6 +171,7 @@ class Part:
     is_attachment: bool
     _msg: Message = field(repr=False)
     children: list["Part"] = field(default_factory=list)
+    too_deep: bool = False      # (root only) parts below MAX_DEPTH were left out
 
     def payload(self) -> bytes:
         try:
@@ -162,7 +192,7 @@ class Part:
         return data.decode("utf-8", errors="replace")
 
 
-def _build_part(msg: Message, path: str) -> Part:
+def _build_part(msg: Message, path: str, depth: int = 0, root: Part | None = None) -> Part:
     ctype = (msg.get_content_type() or "application/octet-stream").lower()
     try:
         filename = msg.get_filename()
@@ -193,20 +223,34 @@ def _build_part(msg: Message, path: str) -> Part:
         is_attachment=is_attachment,
         _msg=msg,
     )
+    root = root or part
+    if any(isinstance(d, TooDeep) for d in getattr(msg, "defects", ())):
+        root.too_deep = True
     if msg.is_multipart():
         payload = msg.get_payload()
         if isinstance(payload, list):
+            if depth >= MAX_DEPTH:
+                root.too_deep = True
+                return part
             for i, child in enumerate(payload, 1):
-                part.children.append(_build_part(child, f"{path}.{i}" if path else str(i)))
+                part.children.append(_build_part(child, f"{path}.{i}" if path else str(i), depth + 1, root))
     return part
 
 
-def mime_tree(msg_or_raw: Message | bytes) -> Part:
-    msg = _parse(msg_or_raw) if isinstance(msg_or_raw, bytes) else msg_or_raw
-    return _build_part(msg, "")
+def mime_tree(msg_or_raw: Message | bytes, raw: bytes | None = None) -> Part:
+    """Part tree; ``raw`` (when a parsed message is given) allows the plain text
+    fallback for a structure deeper than MAX_DEPTH."""
+    if isinstance(msg_or_raw, bytes):
+        raw, msg = msg_or_raw, _parse(msg_or_raw)
+    else:
+        msg = msg_or_raw
+    tree = _build_part(msg, "")
+    if tree.too_deep and raw is not None and tree.children:
+        tree = _build_part(_flat(raw), "")
+    return tree
 
 
-def mime_parts(msg_or_raw: Message | bytes) -> list[Part]:
+def mime_parts(msg_or_raw: Message | bytes, raw: bytes | None = None) -> list[Part]:
     """Flattened list of leaf parts (depth-first)."""
     out: list[Part] = []
 
@@ -217,7 +261,7 @@ def mime_parts(msg_or_raw: Message | bytes) -> list[Part]:
         elif not p.content_type.startswith("multipart/"):
             out.append(p)
 
-    walk(mime_tree(msg_or_raw))
+    walk(mime_tree(msg_or_raw, raw))
     return out
 
 

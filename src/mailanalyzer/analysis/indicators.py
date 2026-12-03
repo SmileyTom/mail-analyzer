@@ -21,7 +21,7 @@ from email.utils import getaddresses, parseaddr
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
-from ..parsing import extract_body, mime_parts
+from ..parsing import MAX_DEPTH, extract_body, mime_parts
 from .base import AnalysisContext, Module, ModuleResult
 from .dmarccheck import _PSL, org_domain
 
@@ -375,7 +375,11 @@ class IndicatorsModule(Module):
                     findings.append(f)
                     link.findings.append(f.title)
         attachments = []
-        for part in mime_parts(ctx.raw):
+        parts = mime_parts(ctx.raw)
+        if any(p.too_deep for p in parts):
+            findings.append(Finding("warn", "structure", "Übermäßig verschachtelte MIME-Struktur",
+                                    f"> {MAX_DEPTH}"))
+        for part in parts:
             if not part.is_attachment:
                 continue
             payload = part.payload() if part.size <= 30_000_000 else None

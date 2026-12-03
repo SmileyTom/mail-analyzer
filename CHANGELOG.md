@@ -39,6 +39,8 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   layer could keep the previous user's setting on that database connection. The per-user filter
   of the app still applied; the database layer now switches reliably.
 - Fix: attachments with characters such as € or emoji in the file name could not be downloaded.
+- Fix: a mail with a very deeply nested MIME structure (a trick to make it unreadable) gave an
+  error page. It is now shown as text and the analysis warns about the structure.
 - Tests: SQLite now checks foreign keys like Postgres; CI also runs the tests against Postgres.
 
 ## 1.2.1 – 2026-12-02

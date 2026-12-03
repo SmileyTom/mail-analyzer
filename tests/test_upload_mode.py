@@ -223,3 +223,25 @@ def test_empty_sections_in_config_are_ignored(tmp_path):
     cfg_file.write_text("compose:\n  enabled: true\nui:\naccounts:\n#  - id: old\n#    preset: gmx\n")
     cfg = load_config(cfg_file)
     assert cfg.accounts == [] and cfg.compose.enabled
+
+
+def _deep_mime(levels: int) -> bytes:
+    head = (b"From: a@example.org\r\nSubject: Tief\r\nMessage-ID: <deep@example.org>\r\nMIME-Version: 1.0\r\n"
+            b"Content-Type: multipart/mixed; boundary=b0\r\n\r\n")
+    body = b"".join(b"--b%d\r\nContent-Type: multipart/mixed; boundary=b%d\r\n\r\n" % (i - 1, i)
+                    for i in range(1, levels))
+    body += b"--b%d\r\nContent-Type: text/plain\r\n\r\nInnen\r\n--b%d--\r\n" % (levels - 1, levels - 1)
+    return head + body + b"".join(b"--b%d--\r\n" % i for i in range(levels - 2, -1, -1))
+
+
+@pytest.mark.parametrize("levels", [150, 1200])
+def test_deeply_nested_mail_can_be_read_and_analysed(client, levels):
+    """BUG-03: Python's parser gives up at about 1,000 MIME levels – 500 everywhere."""
+    r = client.post("/upload", headers=JSON, files=[("files", ("tief.eml", _deep_mime(levels), "message/rfc822"))])
+    assert r.status_code == 200, r.text
+    mid = int(r.json()["url"].split("msg=")[1].split("&")[0])
+    for path in (f"/messages/{mid}/pane", f"/messages/{mid}/body", f"/messages/{mid}/report"):
+        r = client.get(path)
+        assert r.status_code == 200, path
+    assert "Innen" in client.get(f"/messages/{mid}/body").text
+    assert "verschachtelte MIME-Struktur" in client.get(f"/messages/{mid}/report").text
