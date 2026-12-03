@@ -339,3 +339,114 @@ def test_ingestion_gives_mail_to_the_mailbox_owner(two, tmp_path):
         up = s.scalar(select(Message.id).where(Message.source == "upload"))
         assert s.get(MessageAccess, (1, up)) is not None and s.get(MessageAccess, (2, up)) is None
 
+
+
+# ------------------------------------------------------- admin area (stage 3)
+ADMIN_ONLY = [("get", "/settings/users", None), ("post", "/settings/users", {"username": "x2"}),
+              ("post", "/settings/users/1/disable", {"disabled": "1"}),
+              ("post", "/settings/users/1/edit", {"role": "user"}),
+              ("post", "/settings/users/1/delete", {"confirm": "admin"}),
+              ("post", "/settings/security/level", {"level": "none"}),
+              ("post", "/backup/request", None), ("get", "/about/diagnostics", None),
+              ("post", "/about/update-check", None), ("post", "/setup/restart", None)]
+
+
+@pytest.mark.parametrize("method,url,body", ADMIN_ONLY)
+def test_admin_pages_are_closed_to_users(two, method, url, body):
+    _login(two, 2, two.secrets[2])
+    r = getattr(two, method)(url, headers=ORIGIN, follow_redirects=False, **({"data": body} if body else {}))
+    assert r.status_code in (303, 401, 403), (url, r.status_code)
+    if r.status_code == 303:
+        assert r.headers["location"].startswith(("/settings?tab=accounts", "/login")), r.headers["location"]
+    with two.app.state.factory() as s:
+        admin = s.get(AppUser, 1)
+        assert admin.role == "admin" and admin.disabled_at is None
+        assert auth.load_settings(s).level == "password_totp"
+
+
+def test_user_settings_hide_the_system_tabs(two):
+    page = two.get("/settings").text          # the admin (one TOTP code per 30 s, so admin first)
+    assert "tab=features" in page and "/settings/users" in page
+    _login(two, 2, two.secrets[2])
+    page = two.get("/settings").text
+    assert "tab=features" not in page and "tab=backup" not in page and "/settings/users" not in page
+
+
+def test_users_page_lists_without_mail_contents(two):
+    page = two.get("/settings/users").text
+    assert "Anna" in page and "anna" in page
+    _no_anna(two.get("/settings/users"), "users page")
+
+
+def test_level_without_second_factor_is_refused_with_several_users(two, monkeypatch):
+    from mailanalyzer.web import authweb
+    monkeypatch.setattr(authweb, "has_unlock", lambda request: True)
+    r = two.post("/settings/security/level", headers=ORIGIN, follow_redirects=False,
+                 data={"level": "password", "reauth_security": "0"})
+    assert "error" in r.headers["location"]
+    with two.app.state.factory() as s:
+        assert auth.load_settings(s).level == "password_totp"
+
+
+def _invite(c, username: str) -> str:
+    page = c.post("/settings/users", headers=ORIGIN, data={"username": username, "display_name": "Papa"}).text
+    m = re.search(r"/welcome/([A-Za-z0-9_\-]+)", page)
+    assert m, "no invitation link on the page"
+    return m.group(1)
+
+
+def test_invitation_sets_up_login_and_is_used_up(two):
+    token = _invite(two, "papa")
+    two.cookies.clear()
+    assert two.get(f"/welcome/{token}").status_code == 200
+    assert two.get("/welcome/falsch").status_code == 404
+    r = two.post(f"/welcome/{token}/password", headers=ORIGIN, follow_redirects=False,
+                 data={"password": "papa-passwort-123", "password2": "papa-passwort-123"})
+    assert "error" not in r.headers["location"]
+    # not finished without the second factor
+    r = two.post(f"/welcome/{token}/done", headers=ORIGIN, follow_redirects=False)
+    assert r.status_code == 303 and "error" in r.headers["location"]
+    r = two.post(f"/welcome/{token}/totp/start", headers=ORIGIN, follow_redirects=False)
+    cred = int(re.search(r"totp=(\d+)", r.headers["location"]).group(1))
+    page = two.get(r.headers["location"]).text
+    m = re.search(r'<p class="mono">([A-Z2-7]+)</p>', page)
+    assert m, "no TOTP secret on the page"
+    secret = m.group(1)
+    r = two.post(f"/welcome/{token}/totp/confirm", headers=ORIGIN, follow_redirects=False,
+                 data={"id": str(cred), "code": auth.totp_code(secret, int(time.time() // 30))})
+    assert "error" not in r.headers["location"]
+    r = two.post(f"/welcome/{token}/done", headers=ORIGIN)
+    assert r.status_code == 200 and "/settings?tab=accounts" in r.text
+    # logged in as the new user, who sees nobody else's mail
+    page = two.get("/mail").text
+    assert MARK[1] not in page and MARK[2] not in page
+    assert two.get(f"/welcome/{token}").status_code == 404
+    with two.app.state.factory() as s:
+        papa = auth.find_user(s, "papa")
+        assert papa.invite_hash is None and papa.last_login_at is not None and papa.role == "user"
+
+
+def test_invitation_for_another_user_cannot_touch_the_admin(two):
+    token = _invite(two, "papa")
+    two.cookies.clear()
+    two.post(f"/welcome/{token}/password", headers=ORIGIN,
+             data={"password": "neues-passwort-123", "password2": "neues-passwort-123"})
+    with two.app.state.factory() as s:
+        with tenancy.as_user(1):
+            assert auth.check_password(s, PASSWORD[1])          # the admin's password is unchanged
+        with tenancy.as_user(auth.find_user(s, "papa").id):
+            assert auth.check_password(s, "neues-passwort-123")   # … the new one belongs to papa
+
+
+def test_deleting_a_user_removes_their_data(two):
+    r = two.post("/settings/users/2/delete", headers=ORIGIN, follow_redirects=False, data={"confirm": "falsch"})
+    assert "error" in r.headers["location"]
+    r = two.post("/settings/users/2/delete", headers=ORIGIN, follow_redirects=False, data={"confirm": "anna"})
+    assert "saved=deleted" in r.headers["location"]
+    with two.app.state.factory() as s:
+        assert s.get(AppUser, 2) is None
+        assert s.get(Message, two.ids[2]["message"]) is None
+        assert s.get(Message, two.ids[1]["message"]) is not None
+        assert s.scalar(select(Tag.id).where(Tag.owner_id == 2)) is None
+    r = two.post("/settings/users/1/delete", headers=ORIGIN, follow_redirects=False, data={"confirm": "admin"})
+    assert "error" in r.headers["location"]

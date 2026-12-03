@@ -162,7 +162,7 @@ def _require_open(request: Request) -> Response | None:
     """Re-running the wizard on a set-up install needs a fresh login like the settings."""
     if getattr(request.app.state, "setup_pending", False):
         return None
-    return authweb.require_fresh(request, "settings", "/setup")
+    return authweb.require_fresh(request, "settings", "/setup") or authweb.require_admin(request)
 
 
 # ------------------------------------------------------------------- routes
@@ -393,7 +393,7 @@ def _backup(request: Request, s, st: dict, form, file_cfg) -> Response | None:
 
 @router.post("/setup/restart")
 async def setup_restart(request: Request):
-    gate = authweb.require_fresh(request, "settings", "/settings")
+    gate = authweb.require_fresh(request, "settings", "/settings") or authweb.require_admin(request)
     if gate is not None:
         return gate
     with session_scope(request.app.state.factory) as s:

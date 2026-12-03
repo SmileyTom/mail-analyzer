@@ -105,9 +105,9 @@
       if (!window.PublicKeyCredential) { say(reg, T("Passkeys werden von diesem Browser nicht unterstützt.")); return; }
       say(reg, T("Warte auf Passkey …"));
       try {
-        const opts = await post("/settings/security/passkey/options");
+        const opts = await post(reg.dataset.options || "/settings/security/passkey/options");
         const cred = await navigator.credentials.create({ publicKey: creationOptions(opts) });
-        await post("/settings/security/passkey", {
+        await post(reg.dataset.verify || "/settings/security/passkey", {
           credential: credentialJSON(cred), name: reg.querySelector(".passkey-name").value,
         });
         say(reg, T("Passkey hinzugefügt."));

@@ -27,6 +27,7 @@ from sqlalchemy import String, case, cast, delete, exists, func, literal, select
 from sqlalchemy.orm import Session
 
 from .. import __version__, appconfig, importing, search, tenancy
+from .. import auth as auth_mod
 from ..actions import ActionError, ActionService, ImapPool
 from ..analysis import PIPELINE_VERSION, AnalysisRunner, latest_results
 from ..colors import PALETTE, TAG_AUTO, account_colors, norm_color
@@ -1069,6 +1070,9 @@ async def toggle_threads(request: Request):
 @app.post("/backup/request")
 async def backup_request(request: Request):
     """Ask the backup service for a run now or a restore test (see backup.serve)."""
+    gate = authweb.require_admin(request)
+    if gate is not None:
+        return gate
     form = await request.form()
     kind = form.get("kind")
     if kind not in ("run", "verify"):
@@ -1511,6 +1515,7 @@ def help_page(request: Request):
 
 SETTINGS_TABS = [("accounts", "Postfächer", "✉"), ("display", "Darstellung", "◐"),
                  ("features", "Funktionen", "⚙"), ("backup", "Backup", "⛁")]
+ADMIN_TABS = {"features", "backup"}   # settings of the whole installation
 GROUP_TAB = {"display": "display", "view": "display", "features": "features", "backup": "backup"}
 
 
@@ -1521,7 +1526,7 @@ def settings_page(request: Request, saved: int = 0, error: str = "", deleted: in
     if gate is not None:
         return gate
     config: AppConfig = request.app.state.config
-    if tab not in {k for k, _, _ in SETTINGS_TABS}:
+    if tab not in {k for k, _, _ in SETTINGS_TABS} or (tab in ADMIN_TABS and not authweb.is_admin(request)):
         tab = "accounts"
     with _session(request) as s:
         return templates.TemplateResponse(request, "settings.html", {
@@ -1585,12 +1590,18 @@ async def settings_save(request: Request):
     group = str(form.get("group") or "")
     json_reply = _wants_json(request)
     tab = GROUP_TAB.get(group, "display")
+    admin = authweb.is_admin(request)
+    if not admin and group not in ("display", "view"):
+        if group or form.get("sections") or form.get("max_attachment_mb") is not None \
+                or form.get("upload_retention_days") is not None:
+            return authweb.require_admin(request)
     if form.get("reset"):
         with session_scope(request.app.state.factory) as s:
             reset_ui(s)
-            reset_compose_limits(s)
-            reset_upload_retention(s)
-            appconfig.reset_sections(s)
+            if admin:
+                reset_compose_limits(s)
+                reset_upload_retention(s)
+                appconfig.reset_sections(s)
         reload_config(request, force=True)
         return RedirectResponse("/settings?tab=display&saved=1", status_code=303)
     file_cfg = request.app.state.live.file_cfg
@@ -1661,6 +1672,7 @@ def _backup_password_set(config: AppConfig) -> bool:
 
 # --------------------------------------------------------------- login routes
 from . import aboutweb, accountsweb, assistantweb, authweb, composeweb, contactsweb, mcpweb, setupweb  # noqa: E402  (need templates & helpers defined above)
+from . import usersweb  # noqa: E402
 
 app.include_router(setupweb.router)
 app.include_router(aboutweb.router)
@@ -1670,9 +1682,25 @@ app.include_router(accountsweb.router)
 app.include_router(contactsweb.router)
 app.include_router(mcpweb.router)
 app.include_router(assistantweb.router)
-# user name offered to password managers on the login page (the app itself has
-# no user names; matches the old HTTP Basic user so existing entries still fit)
+app.include_router(usersweb.router)
+# user name offered to password managers next to password fields (overridden
+# per page where the user is known; matches the old HTTP Basic user)
 templates.env.globals["login_user"] = os.environ.get("MA_AUTH_USER") or "admin"
+templates.env.filters["aware"] = lambda d: d if d is None or d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+def _user_context(request: Request) -> dict:
+    """Every page: who is logged in, admin or not, several users or one."""
+    user = authweb.current_user(request) if getattr(request.state, "user_id", None) else None
+    out = {"me": user, "is_admin": user is None or user.is_admin}
+    if user is not None:
+        out["login_user"] = user.username
+        with tenancy.system(), request.app.state.factory() as s:
+            out["multi_user"] = auth_mod.multi_user(s)
+    return out
+
+
+templates.context_processors.append(_user_context)
 templates.env.globals["settings_tabs"] = SETTINGS_TABS
 templates.env.globals["has_accounts"] = lambda: bool(
     getattr(app.state, "config", None) is not None and app.state.config.accounts)

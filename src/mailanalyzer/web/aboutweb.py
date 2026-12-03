@@ -139,7 +139,7 @@ async def about(request: Request, checked: int = 0):
 
 @router.post("/about/update-check")
 async def update_check(request: Request):
-    gate = authweb.require_fresh(request, "settings", "/about")
+    gate = authweb.require_fresh(request, "settings", "/about") or authweb.require_admin(request)
     if gate is not None:
         return gate
     form = await request.form()
@@ -158,7 +158,7 @@ async def update_check(request: Request):
 def diagnostics(request: Request):
     """Zip for support requests: versions, settings and recent errors –
     without passwords, and with all e-mail addresses removed."""
-    gate = authweb.require_fresh(request, "settings", "/about")
+    gate = authweb.require_fresh(request, "settings", "/about") or authweb.require_admin(request)
     if gate is not None:
         return gate
     config: AppConfig = request.app.state.config

@@ -32,7 +32,9 @@ def test_every_table_is_filtered_or_shared_on_purpose():
 ALLOWED_BYPASSES = {
     "sync.py": (1, "content dedup by SHA-256 across users (worker)"),
     "outbox.py": (1, "content dedup by SHA-256 when sending – the sender built these bytes"),
-    "web/app.py": (1, "content dedup by SHA-256 on upload – the user has these bytes"),
+    "web/app.py": (2, "content dedup by SHA-256 on upload – the user has these bytes; is there a second user"),
+    "web/authweb.py": (1, "who is logged in (the user row itself)"),
+    "web/usersweb.py": (3, "admin area: user list, changes, removing mail nobody has any more"),
     "appconfig.py": (4, "account ids unique across users; configuration of the whole installation"),
     "auth.py": (2, "login: count users, find the user by name"),
     "users.py": (8, "admin area"),
@@ -85,3 +87,13 @@ def test_new_rows_belong_to_the_current_user(factory):
         s.commit()
     with factory() as s:
         assert s.scalar(select(Tag.owner_id).where(Tag.name == "x")) == 7
+
+
+def test_owner_is_fixed_when_the_row_is_added(factory):
+    """``with session_scope() as s, as_user(uid):`` commits after the user context ended."""
+    from mailanalyzer.models import Tag
+    with factory() as s:
+        with tenancy.as_user(7):
+            s.add(Tag(name="later"))
+        s.commit()      # flush in system context
+        assert s.scalar(select(Tag.owner_id).where(Tag.name == "later")) == 7

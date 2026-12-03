@@ -765,3 +765,14 @@ def _limit_to_user(state) -> None:
         return
     if state.is_select or state.is_update or state.is_delete:
         state.statement = state.statement.options(*_criteria(uid))
+
+
+@event.listens_for(Session, "transient_to_pending")
+def _stamp_owner(session, obj) -> None:
+    """A new row belongs to the user who added it – decided at ``s.add()``,
+    not at the later flush, which may run after the user context has ended
+    (``with session_scope() as s, as_user(uid):`` commits outside the user)."""
+    if "owner_id" in type(obj).__dict__ and getattr(obj, "owner_id", None) is None:
+        uid = tenancy.user_id()
+        if uid is not None:
+            obj.owner_id = uid

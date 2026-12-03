@@ -27,7 +27,7 @@ from ..settings import set_user_value, user_value
 
 router = APIRouter()
 
-OPEN_PREFIXES = ("/login", "/static/")
+OPEN_PREFIXES = ("/login", "/static/", "/welcome/")
 REG_CHALLENGE = "auth_reg_challenge"   # UserSetting
 FACTOR_LABELS = {"password": "Passwort", "totp": "Einmalcode", "passkey": "Passkey"}
 
@@ -109,6 +109,35 @@ def _deny_login(request: Request) -> Response:
     if is_navigation(request):
         return RedirectResponse(login, status_code=303)
     return JSONResponse({"error": "Anmeldung erforderlich", "login": login}, status_code=401)
+
+
+def current_user(request: Request) -> AppUser | None:
+    """The logged-in user (cached per request; detached)."""
+    if "user" in request.state._state:
+        return request.state.user
+    uid = getattr(request.state, "user_id", None)
+    user = None
+    if uid:
+        with tenancy.system(), _factory(request)() as s:
+            user = s.get(AppUser, uid)
+            if user is not None:
+                s.expunge(user)
+    request.state.user = user
+    return user
+
+
+def is_admin(request: Request) -> bool:
+    user = current_user(request)
+    return bool(user is not None and user.is_admin)
+
+
+def require_admin(request: Request) -> Response | None:
+    """System settings, users, backup, protection level: admins only."""
+    if is_admin(request):
+        return None
+    if is_navigation(request):
+        return RedirectResponse("/settings?tab=accounts", status_code=303)
+    return JSONResponse({"error": "Nur für Admins"}, status_code=403)
 
 
 def require_fresh(request: Request, context: str, next_url: str | None = None) -> Response | None:
@@ -585,7 +614,7 @@ def _num(form, key, default):
 
 @router.post("/settings/security/level")
 async def security_level(request: Request):
-    gate = _guard(request)
+    gate = _guard(request) or require_admin(request)
     if gate is not None:
         return gate
     form = await request.form()
@@ -606,6 +635,18 @@ async def security_level(request: Request):
         if missing:
             labels = ", ".join(FACTOR_LABELS[m] for m in missing)
             return _security_redirect(error=f"Zuerst einrichten: {labels}")
+        if auth.multi_user(s):
+            if new.level not in auth.MULTI_USER_LEVELS:
+                return _security_redirect(error="Mit mehreren Benutzern gilt: Passwort und zweiter Faktor.")
+            from .. import users as users_mod
+            for u in users_mod.all_users(s):
+                if u.id == request.state.user_id or u.disabled_at or not users_mod.has_login(s, u):
+                    continue
+                with tenancy.as_user(u.id):
+                    lacking = auth.missing_factors(s, new)
+                if lacking:
+                    labels = ", ".join(FACTOR_LABELS[m] for m in lacking)
+                    return _security_redirect(error=f"Zuerst einrichten: {labels} ({u.label})")
         before = auth.mode(s)
         auth.save_settings(s, new)
         if new.level != "none":

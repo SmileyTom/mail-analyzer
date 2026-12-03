@@ -1,0 +1,367 @@
+"""Admin area "Benutzer" and the invitation page for new users.
+
+The admin creates a user and passes on the one-time link. Whoever opens it
+(no login yet) sets a password and the second factor the protection level
+asks for, gets recovery codes and is logged in.
+"""
+
+from __future__ import annotations
+
+import time
+from datetime import datetime, timedelta
+from urllib.parse import urlencode
+
+from fastapi import APIRouter, Body, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from sqlalchemy import select
+from starlette.concurrency import run_in_threadpool
+
+from .. import auth, tenancy, users
+from ..db import session_scope
+from ..models import AppUser, AuthCredential, utcnow
+from ..settings import set_user_value, user_value
+from .authweb import FACTOR_LABELS, REG_CHALLENGE, origin_and_rp, require_admin, require_fresh, set_cookie
+
+router = APIRouter()
+
+
+def _webapp():
+    from . import app as webapp
+    return webapp
+
+
+def _factory(request: Request):
+    return request.app.state.factory
+
+
+def _gate(request: Request) -> Response | None:
+    return require_fresh(request, "security", "/settings/users") or require_admin(request)
+
+
+def _back(**q) -> RedirectResponse:
+    return RedirectResponse("/settings/users" + ("?" + urlencode(q) if q else ""), status_code=303)
+
+
+def _invite_url(request: Request, token: str) -> str:
+    origin, _ = origin_and_rp(request)
+    return f"{origin}/welcome/{token}"
+
+
+# ----------------------------------------------------------------- admin page
+def _page(request: Request, invite: dict | None = None, saved: str = "", error: str = ""):
+    webapp = _webapp()
+    with tenancy.system(), _factory(request)() as s:
+        rows = users.all_users(s)
+        numbers = users.usage(s)
+        logins = {u.id: users.has_login(s, u) for u in rows}
+        why_not = users.can_add_users(s)
+    with _factory(request)() as s:
+        ui = webapp.effective_ui(s, request.app.state.config)
+    return webapp.templates.TemplateResponse(request, "users.html", {
+        "ui": ui, "rows": rows, "numbers": numbers, "logins": logins, "why_not": why_not,
+        "invite": invite, "saved": saved, "error": error, "now": utcnow(), "me_id": request.state.user_id,
+    })
+
+
+@router.get("/settings/users", response_class=HTMLResponse)
+def users_page(request: Request, saved: str = "", error: str = ""):
+    gate = _gate(request)
+    if gate is not None:
+        return gate
+    return _page(request, saved=saved, error=error)
+
+
+@router.post("/settings/users", response_class=HTMLResponse)
+async def users_create(request: Request):
+    gate = _gate(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+    try:
+        with session_scope(_factory(request)) as s:
+            user, token = users.create_user(s, str(form.get("username") or ""),
+                                            str(form.get("display_name") or ""),
+                                            "admin" if form.get("role") == "admin" else "user")
+            name = user.label
+    except users.UserError as exc:
+        return _back(error=str(exc))
+    _webapp().auth_log.info("user %r created", name)
+    return _page(request, invite={"name": name, "url": _invite_url(request, token), "days": users.INVITE_DAYS})
+
+
+def _with_user(request: Request, user_id: int, fn):
+    with tenancy.system(), session_scope(_factory(request)) as s:
+        user = s.get(AppUser, user_id)
+        if user is None:
+            raise users.UserError("Benutzer nicht gefunden")
+        return fn(s, user)
+
+
+@router.post("/settings/users/{user_id:int}/invite", response_class=HTMLResponse)
+def users_invite(request: Request, user_id: int):
+    gate = _gate(request)
+    if gate is not None:
+        return gate
+    try:
+        name, token = _with_user(request, user_id, lambda s, u: (u.label, users.new_invite(s, u)))
+    except users.UserError as exc:
+        return _back(error=str(exc))
+    return _page(request, invite={"name": name, "url": _invite_url(request, token), "days": users.INVITE_DAYS})
+
+
+@router.post("/settings/users/{user_id:int}/reset", response_class=HTMLResponse)
+def users_reset(request: Request, user_id: int):
+    gate = _gate(request)
+    if gate is not None:
+        return gate
+    try:
+        name, token = _with_user(request, user_id, lambda s, u: (u.label, users.reset_login(s, u)))
+    except users.UserError as exc:
+        return _back(error=str(exc))
+    _webapp().auth_log.info("login of user %r reset", name)
+    return _page(request, invite={"name": name, "url": _invite_url(request, token), "days": users.INVITE_DAYS,
+                                  "reset": True})
+
+
+@router.post("/settings/users/{user_id:int}/disable")
+async def users_disable(request: Request, user_id: int):
+    gate = _gate(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+    disable = form.get("disabled") != "0"
+    try:
+        _with_user(request, user_id, lambda s, u: users.set_disabled(s, u, disable))
+    except users.UserError as exc:
+        return _back(error=str(exc))
+    return _back(saved="1")
+
+
+@router.post("/settings/users/{user_id:int}/edit")
+async def users_edit(request: Request, user_id: int):
+    gate = _gate(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+
+    def edit(s, u: AppUser):
+        u.display_name = str(form.get("display_name") or "").strip()[:128]
+        role = "admin" if form.get("role") == "admin" else "user"
+        if u.id == tenancy.ADMIN_ID and role != "admin":
+            raise users.UserError("Der erste Admin bleibt Admin")
+        if u.id == request.state.user_id and role != "admin":
+            raise users.UserError("Die eigenen Admin-Rechte lassen sich nicht selbst entziehen")
+        u.role = role
+    try:
+        _with_user(request, user_id, edit)
+    except users.UserError as exc:
+        return _back(error=str(exc))
+    return _back(saved="1")
+
+
+@router.post("/settings/users/{user_id:int}/delete")
+async def users_delete(request: Request, user_id: int):
+    gate = _gate(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+
+    def delete(s, u: AppUser):
+        if str(form.get("confirm") or "").strip().lower() != u.username:
+            raise users.UserError("Zum Löschen den Benutzernamen eintippen")
+        if u.id == request.state.user_id:
+            raise users.UserError("Das eigene Konto lässt sich nicht löschen")
+        name = u.label
+        users.delete_user(s, u)
+        return name
+    try:
+        name = await run_in_threadpool(_with_user, request, user_id, delete)
+    except users.UserError as exc:
+        return _back(error=str(exc))
+    _webapp().auth_log.info("user %r deleted", name)
+    await run_in_threadpool(_purge_orphans, request)
+    return _back(saved="deleted")
+
+
+def _purge_orphans(request: Request) -> None:
+    """Mail content nobody has any more: database rows and raw file."""
+    from sqlalchemy import delete, update
+
+    from ..models import AiOpinion, AnalysisResult, Draft, Event, Message, MessageTag, MessageUserState
+    store = request.app.state.store
+    with tenancy.system(), session_scope(_factory(request)) as s:
+        for mid in users.orphaned_messages(s):
+            for model in (AnalysisResult, Event, MessageTag, MessageUserState, AiOpinion):
+                s.execute(delete(model).where(model.message_id == mid))
+            s.execute(update(Draft).where(Draft.ref_message_id == mid).values(ref_message_id=None))
+            msg = s.get(Message, mid)
+            sha = msg.sha256
+            s.delete(msg)
+            s.flush()
+            store.path(sha).unlink(missing_ok=True)
+
+
+# ---------------------------------------------------------- invitation page
+def _invited(request: Request, token: str) -> AppUser | None:
+    webapp = _webapp()
+    ip = webapp.client_ip(request)
+    if webapp._blocked(ip, time.monotonic()):
+        return None
+    with _factory(request)() as s:
+        user = users.invited_user(s, token)
+        if user is None:
+            webapp._record_failure(ip, time.monotonic())
+            return None
+        s.expunge(user)
+        return user
+
+
+def _missing(s, settings: auth.AuthSettings | None) -> list[str]:
+    if settings is None:
+        return ["password"]
+    return auth.missing_factors(s, settings)
+
+
+def _welcome_page(request: Request, token: str, user: AppUser, error: str = "", totp: int = 0):
+    webapp = _webapp()
+    with tenancy.as_user(user.id), _factory(request)() as s:
+        settings = auth.load_settings(s)
+        missing = _missing(s, settings)
+        have = auth.configured_factors(s)
+        pending = s.get(AuthCredential, totp) if totp else None
+        pending_view = None
+        if pending is not None and pending.kind == "totp" and pending.pending:
+            uri = auth.otpauth_uri(pending.data["secret"], f"mail-analyzer ({user.username})")
+            pending_view = {"id": pending.id, "secret": pending.data["secret"], "qr": auth.qr_svg(uri)}
+        ui = webapp.effective_ui(s, request.app.state.config)
+    if "password" not in have:
+        step = "password"
+    elif missing:
+        step = "factor"
+    else:
+        step = "done"
+    return webapp.templates.TemplateResponse(request, "welcome.html", {
+        "ui": ui, "token": token, "user": user, "step": step, "missing": missing, "error": error,
+        "pending_totp": pending_view, "password_min": auth.PASSWORD_MIN, "factor_labels": FACTOR_LABELS,
+        "either": settings is not None and settings.level in auth.EITHER_LEVELS,
+        "login_user": user.username,
+    })
+
+
+def _expired(request: Request):
+    webapp = _webapp()
+    return webapp.templates.TemplateResponse(request, "welcome.html", {"ui": None, "step": "expired",
+                                                                       "token": "", "user": None}, status_code=404)
+
+
+@router.get("/welcome/{token}", response_class=HTMLResponse)
+def welcome(request: Request, token: str, error: str = "", totp: int = 0):
+    user = _invited(request, token)
+    if user is None:
+        return _expired(request)
+    return _welcome_page(request, token, user, error, totp)
+
+
+def _to_welcome(token: str, **q) -> RedirectResponse:
+    return RedirectResponse(f"/welcome/{token}" + ("?" + urlencode(q) if q else ""), status_code=303)
+
+
+@router.post("/welcome/{token}/password")
+async def welcome_password(request: Request, token: str):
+    user = await run_in_threadpool(_invited, request, token)
+    if user is None:
+        return _expired(request)
+    form = await request.form()
+    pw, pw2 = str(form.get("password") or ""), str(form.get("password2") or "")
+    if pw != pw2:
+        return _to_welcome(token, error="Die Passwörter stimmen nicht überein.")
+
+    def save():
+        with tenancy.as_user(user.id), session_scope(_factory(request)) as s:
+            auth.set_password(s, pw)
+    try:
+        await run_in_threadpool(save)
+    except ValueError as exc:
+        return _to_welcome(token, error=str(exc))
+    return _to_welcome(token)
+
+
+@router.post("/welcome/{token}/totp/start")
+def welcome_totp_start(request: Request, token: str):
+    user = _invited(request, token)
+    if user is None:
+        return _expired(request)
+    with tenancy.as_user(user.id), session_scope(_factory(request)) as s:
+        cred_id = auth.start_totp(s, "Authenticator").id
+    return _to_welcome(token, totp=cred_id)
+
+
+@router.post("/welcome/{token}/totp/confirm")
+async def welcome_totp_confirm(request: Request, token: str):
+    user = await run_in_threadpool(_invited, request, token)
+    if user is None:
+        return _expired(request)
+    form = await request.form()
+    cred_id = int(form.get("id") or 0)
+    with tenancy.as_user(user.id), session_scope(_factory(request)) as s:
+        ok = auth.confirm_totp(s, cred_id, str(form.get("code") or ""))
+    if not ok:
+        return _to_welcome(token, totp=cred_id, error="Code ungültig – Uhrzeit des Geräts prüfen und erneut versuchen.")
+    return _to_welcome(token)
+
+
+@router.post("/welcome/{token}/passkey/options")
+def welcome_passkey_options(request: Request, token: str):
+    user = _invited(request, token)
+    if user is None:
+        return JSONResponse({"error": "Einladung ungültig oder abgelaufen"}, status_code=404)
+    origin, rp_id = origin_and_rp(request)
+    with tenancy.as_user(user.id), session_scope(_factory(request)) as s:
+        options, challenge = auth.registration_options(s, rp_id, user.username)
+        set_user_value(s, REG_CHALLENGE, {"challenge": auth._b64(challenge), "at": utcnow().isoformat()})
+    return Response(options, media_type="application/json")
+
+
+@router.post("/welcome/{token}/passkey")
+def welcome_passkey(request: Request, token: str, payload: dict = Body(...)):
+    user = _invited(request, token)
+    if user is None:
+        return JSONResponse({"error": "Einladung ungültig oder abgelaufen"}, status_code=404)
+    origin, rp_id = origin_and_rp(request)
+    with tenancy.as_user(user.id), session_scope(_factory(request)) as s:
+        value = user_value(s, REG_CHALLENGE)
+        set_user_value(s, REG_CHALLENGE, None)
+        if not value.get("challenge") or utcnow() - datetime.fromisoformat(value["at"]) > timedelta(minutes=5):
+            return JSONResponse({"error": "Vorgang abgelaufen – bitte erneut starten"}, status_code=400)
+        try:
+            auth.register_passkey(s, payload.get("credential") or {}, auth._unb64(value["challenge"]), rp_id, origin,
+                                  str(payload.get("name") or "Passkey"))
+        except Exception as exc:
+            return JSONResponse({"error": f"Passkey nicht registriert: {exc}"[:300]}, status_code=400)
+    return JSONResponse({"ok": True})
+
+
+@router.post("/welcome/{token}/done", response_class=HTMLResponse)
+def welcome_done(request: Request, token: str):
+    """All factors there: recovery codes, log in, the link is used up."""
+    webapp = _webapp()
+    user = _invited(request, token)
+    if user is None:
+        return _expired(request)
+    with tenancy.as_user(user.id), session_scope(_factory(request)) as s:
+        settings = auth.load_settings(s)
+        if _missing(s, settings) or "password" not in auth.configured_factors(s):
+            return _to_welcome(token, error="Es fehlt noch ein Anmeldefaktor.")
+        codes = auth.new_recovery_codes(s)
+        row = s.get(AppUser, user.id)
+        users.finish_invite(s, row)
+        row.last_login_at = utcnow()
+        session_token = auth.login_directly(s, webapp.client_ip(request), request.headers.get("user-agent", ""),
+                                            owner_id=user.id)
+        ui = webapp.effective_ui(s, request.app.state.config)
+    webapp.auth_log.info("user %r finished the invitation", user.username)
+    resp = webapp.templates.TemplateResponse(request, "recovery.html", {
+        "ui": ui, "codes": codes, "next_url": "/settings?tab=accounts",
+        "next_label": "Weiter: eigenes Postfach einrichten"})
+    set_cookie(request, resp, session_token, settings)
+    return resp

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Willkommen – mail-analyzer") }}{% endblock %}
+{% block nav %}{% endblock %}
+{% block scripts %}<script src="/static/auth.js" defer></script>{% endblock %}
+{% block content %}
+<main class="page login welcome">
+  {% if step == "expired" %}
+  <h1>{{ _("Einladung ungültig") }}</h1>
+  <p>{{ _("Dieser Einladungslink ist abgelaufen, wurde schon benutzt oder ist falsch. Bitte um einen neuen Link.") }}</p>
+  <p><a href="/login">{{ _("Zur Anmeldung") }}</a></p>
+  {% else %}
+  <h1>{{ _("Willkommen, {name}", name=user.label) }}</h1>
+  <p class="muted">{{ _("Dein Benutzername:") }} <strong class="mono">{{ user.username }}</strong>. {{ _("Lege jetzt fest, wie du dich anmeldest – Passwort und ein zweiter Faktor.") }}</p>
+  {% if error %}<div class="warn" role="alert">{{ _(error) }}</div>{% endif %}
+
+  {% if step == "password" %}
+  <h2>{{ _("1. Passwort") }}</h2>
+  <form method="post" action="/welcome/{{ token }}/password">
+    <input class="autofill-user" type="text" name="username" autocomplete="username" value="{{ login_user }}" tabindex="-1" aria-hidden="true">
+    <label>{{ _("Neues Passwort") }} <input type="password" name="password" minlength="{{ password_min }}" autocomplete="new-password" required autofocus></label>
+    <label>{{ _("Wiederholen") }} <input type="password" name="password2" minlength="{{ password_min }}" autocomplete="new-password" required></label>
+    <p class="muted">{{ _("Mindestens {n} Zeichen. Am besten aus dem Passwortmanager erzeugen.", n=password_min) }}</p>
+    <button type="submit">{{ _("Weiter") }}</button>
+  </form>
+
+  {% elif step == "factor" %}
+  <h2>{{ _("2. Zweiter Faktor") }}</h2>
+  <p class="muted">{{ _("Noch einzurichten:") }} {% for f in missing %}{{ _(factor_labels[f]) }}{% if not loop.last %}{{ _(" oder ") if either else ", " }}{% endif %}{% endfor %}</p>
+  {% if "totp" in missing %}
+  <section class="login-step">
+    <h3>{{ _("Einmalcode (TOTP)") }}</h3>
+    {% if pending_totp %}
+    <p>{{ _("Mit der Authenticator-App scannen (z. B. Apple Passwörter, 1Password, Google Authenticator) oder den Schlüssel eintippen:") }}</p>
+    <div class="qr">{{ pending_totp.qr|safe }}</div>
+    <p class="mono">{{ pending_totp.secret }}</p>
+    <form method="post" action="/welcome/{{ token }}/totp/confirm" class="inline-form">
+      <input type="hidden" name="id" value="{{ pending_totp.id }}">
+      <label>{{ _("Angezeigter Code") }} <input name="code" inputmode="numeric" maxlength="8" autocomplete="one-time-code" required autofocus></label>
+      <button type="submit">{{ _("Bestätigen") }}</button>
+    </form>
+    {% else %}
+    <form method="post" action="/welcome/{{ token }}/totp/start"><button type="submit">{{ _("Einmalcode einrichten") }}</button></form>
+    {% endif %}
+  </section>
+  {% endif %}
+  {% if "passkey" in missing %}
+  <section class="login-step {% if 'totp' in missing %}alt{% endif %}">
+    {% if "totp" in missing %}<p class="muted">{{ _("oder") if either else _("und") }}</p>{% endif %}
+    <h3>{{ _("Passkey") }}</h3>
+    <div class="passkey-register inline-form" data-options="/welcome/{{ token }}/passkey/options" data-verify="/welcome/{{ token }}/passkey" data-next="/welcome/{{ token }}">
+      <label>{{ _("Name") }} <input class="passkey-name" maxlength="64" placeholder="{{ _("z. B. iPhone") }}"></label>
+      <button type="button" class="passkey-add">{{ _("Passkey hinzufügen") }}</button>
+      <span class="muted passkey-msg" hidden></span>
+    </div>
+  </section>
+  {% endif %}
+
+  {% else %}
+  <h2>{{ _("3. Fertig") }}</h2>
+  <p>{{ _("Die Anmeldung ist eingerichtet. Im nächsten Schritt bekommst du Wiederherstellungscodes für den Fall, dass das Gerät mit dem zweiten Faktor fehlt.") }}</p>
+  <form method="post" action="/welcome/{{ token }}/done"><button type="submit" class="primary">{{ _("Codes anzeigen und anmelden") }}</button></form>
+  {% endif %}
+  {% endif %}
+</main>
+{% endblock %}

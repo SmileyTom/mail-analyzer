@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Benutzer") }} {{ _("– mail-analyzer") }}{% endblock %}
+{% block content %}
+<main class="page settings settings-wide users-admin">
+  <div class="settings-head"><h1>{{ _("Einstellungen") }}</h1></div>
+  <div class="settings-layout">
+    {% set nav_active = "users" %}
+    {% include "_settings_nav.html" %}
+    <div class="settings-body">
+  <h2 class="settings-title">{{ _("Benutzer") }}</h2>
+  {% if saved == "deleted" %}<p class="notice ok">{{ _("Benutzer gelöscht") }} ✓</p>
+  {% elif saved %}<p class="notice ok">{{ _("Gespeichert") }} ✓</p>{% endif %}
+  {% if error %}<div class="warn" role="alert">{{ _(error) }}</div>{% endif %}
+  <p class="muted">{{ _("Weitere Personen können diese Installation mit eigenen Postfächern nutzen. Jeder sieht nur die eigenen Mails, Kontakte, Tags und Einstellungen – auch Admins sehen fremde Mails hier nicht.") }}</p>
+
+  {% if invite %}
+  <div class="notice invite-box">
+    <p><strong>{{ _("Einladungslink für {name}", name=invite.name) }}</strong>{% if invite.reset %} – {{ _("die bisherige Anmeldung wurde gelöscht") }}{% endif %}</p>
+    <p><input class="mono invite-url" readonly value="{{ invite.url }}" aria-label="{{ _("Einladungslink") }}"></p>
+    <p class="muted">{{ _("Wird nur jetzt angezeigt und gilt {days} Tage, einmalig. Am besten persönlich oder über einen vertraulichen Weg weitergeben. Wer ihn öffnet, legt Passwort und zweiten Faktor fest.", days=invite.days) }}</p>
+  </div>
+  {% endif %}
+
+  <table class="grid users-table">
+    <tr><th>{{ _("Name") }}</th><th>{{ _("Rolle") }}</th><th>{{ _("Status") }}</th><th>{{ _("Letzte Anmeldung") }}</th>
+      <th class="num">{{ _("Postfächer") }}</th><th class="num">{{ _("Mails") }}</th><th class="num">{{ _("Speicher") }}</th><th></th></tr>
+    {% for u in rows %}
+    {% set n = numbers.get(u.id, {}) %}
+    <tr class="{% if u.disabled_at %}muted{% endif %}">
+      <td><strong>{{ u.label }}</strong>{% if u.display_name %} <span class="muted small">{{ u.username }}</span>{% endif %}{% if u.id == me_id %} <span class="muted small">({{ _("du") }})</span>{% endif %}</td>
+      <td>{{ _("Admin") if u.role == "admin" else _("Benutzer") }}</td>
+      <td>{% if u.disabled_at %}{{ _("deaktiviert") }}
+        {% elif u.invite_hash and u.invite_expires_at and u.invite_expires_at|aware > now %}{{ _("eingeladen") }}
+        {% elif not logins[u.id] %}{{ _("ohne Anmeldung") }}
+        {% else %}{{ _("aktiv") }}{% endif %}</td>
+      <td>{{ u.last_login_at|dt if u.last_login_at else "–" }}</td>
+      <td class="num">{{ n.accounts or 0 }}</td><td class="num">{{ n.messages or 0 }}</td><td class="num">{{ (n.size or 0)|size }}</td>
+      <td>
+        {% if u.id != me_id %}
+        <details class="user-edit"><summary class="link">{{ _("Verwalten") }}</summary>
+          <form method="post" action="/settings/users/{{ u.id }}/edit" class="inline-form">
+            <label>{{ _("Anzeigename") }} <input name="display_name" maxlength="128" value="{{ u.display_name }}"></label>
+            <label>{{ _("Rolle") }} <select name="role"><option value="user">{{ _("Benutzer") }}</option><option value="admin" {% if u.role == "admin" %}selected{% endif %}>{{ _("Admin") }}</option></select></label>
+            <button type="submit">{{ _("Speichern") }}</button>
+          </form>
+          {% if u.id != 1 %}
+          <form method="post" action="/settings/users/{{ u.id }}/invite"><button type="submit" class="link">{{ _("Neuen Einladungslink erzeugen") }}</button></form>
+          <form method="post" action="/settings/users/{{ u.id }}/reset" class="confirm" data-confirm="{{ _("Passwort, Einmalcodes und Passkeys dieses Benutzers löschen und einen neuen Einladungslink erzeugen? Mails und Einstellungen bleiben.") }}"><button type="submit" class="link">{{ _("Anmeldung zurücksetzen") }}</button></form>
+          <form method="post" action="/settings/users/{{ u.id }}/disable"><input type="hidden" name="disabled" value="{{ 0 if u.disabled_at else 1 }}"><button type="submit" class="link">{{ _("Aktivieren") if u.disabled_at else _("Deaktivieren") }}</button></form>
+          <form method="post" action="/settings/users/{{ u.id }}/delete" class="inline-form danger-zone">
+            <label>{{ _("Zum Löschen Benutzernamen eintippen") }} <input name="confirm" autocomplete="off" placeholder="{{ u.username }}"></label>
+            <button type="submit" class="danger">{{ _("Benutzer mit allen Daten löschen") }}</button>
+          </form>
+          {% endif %}
+        </details>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  <h3>{{ _("Benutzer hinzufügen") }}</h3>
+  {% if why_not %}
+  <div class="notice">{{ _(why_not) }} <a href="/settings/security">{{ _("Zur Sicherheit") }} ›</a></div>
+  {% else %}
+  <form method="post" action="/settings/users" class="inline-form">
+    <label>{{ _("Benutzername") }} <input name="username" required pattern="[a-z0-9][a-z0-9._\-]{1,31}" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="{{ _("z. B. mama") }}"></label>
+    <label>{{ _("Anzeigename") }} <input name="display_name" maxlength="128" placeholder="{{ _("z. B. Mama") }}"></label>
+    <label>{{ _("Rolle") }} <select name="role"><option value="user">{{ _("Benutzer") }}</option><option value="admin">{{ _("Admin") }}</option></select></label>
+    <button type="submit">{{ _("Anlegen und Einladungslink erzeugen") }}</button>
+  </form>
+  <p class="muted">{{ _("Benutzer richten ihre Postfächer nach der Anmeldung selbst ein. Admins verwalten zusätzlich Benutzer, Funktionen, Backup und Schutzstufe – fremde Mails sehen auch sie nicht.") }}</p>
+  {% endif %}
+    </div>
+  </div>
+</main>
+{% endblock %}

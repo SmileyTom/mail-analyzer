@@ -1,12 +1,13 @@
 {# Side navigation of the settings area. nav_active: accounts|display|features|backup|security|about.
    On the settings page itself (in_settings) the first four switch panels without reloading. #}
 <nav class="settings-nav" aria-label="{{ _("Bereiche") }}">
-  {% for key, label, icon in settings_tabs %}
+  {% for key, label, icon in settings_tabs %}{% if is_admin or key not in ("features", "backup") %}
   <a href="/settings?tab={{ key }}" {% if in_settings %}data-settings-tab="{{ key }}"{% endif %} class="{% if nav_active == key %}active{% endif %}"><span aria-hidden="true">{{ icon }}</span> {{ _(label) }}{% if key == "accounts" and not has_accounts() %} <span class="badge-rec">{{ _("einrichten") }}</span>{% endif %}</a>
-  {% endfor %}
+  {% endif %}{% endfor %}
   <a href="/settings/ai" class="{% if nav_active == "ai" %}active{% endif %}"><span aria-hidden="true">✦</span> {{ _("KI & MCP") }}</a>
   <a href="/settings/security" class="{% if nav_active == "security" %}active{% endif %}"><span aria-hidden="true">🔒</span> {{ _("Sicherheit") }}</a>
+  {% if is_admin %}<a href="/settings/users" class="{% if nav_active == "users" %}active{% endif %}"><span aria-hidden="true">👥</span> {{ _("Benutzer") }}</a>{% endif %}
   <a href="/about" class="{% if nav_active == "about" %}active{% endif %}"><span aria-hidden="true">ⓘ</span> {{ _("Über") }}</a>
-  <form method="post" action="/setup/restart" class="setup-restart"><button type="submit" class="link">↺ {{ _("Einrichtung erneut ausführen") }}</button></form>
+  {% if is_admin %}<form method="post" action="/setup/restart" class="setup-restart"><button type="submit" class="link">↺ {{ _("Einrichtung erneut ausführen") }}</button></form>{% endif %}
   <a class="nav-credit muted" href="/about#credits">{{ _("von") }} SmileyTom ♥</a>
 </nav>
