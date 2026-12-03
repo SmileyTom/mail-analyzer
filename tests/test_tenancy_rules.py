@@ -1,0 +1,87 @@
+"""Rules that keep the per-user filter complete (see tenancy.py).
+
+* every table is either filtered per user or listed as shared on purpose;
+* every place that switches the filter off is listed here with its reason –
+  a new one makes this test fail until somebody looked at it.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from sqlalchemy import select
+
+from mailanalyzer import models, tenancy
+
+SRC = Path(models.__file__).parent
+
+# tables with their own criteria in models._criteria (besides OWNED / BY_ACCOUNT)
+SPECIAL = {"AppUser", "AiProvider", "Message", "AnalysisResult", "Location", "Event", "MessageTag",
+           "DraftAttachment"}
+
+
+def test_every_table_is_filtered_or_shared_on_purpose():
+    classified = ({m.__name__ for m in models.OWNED} | {m.__name__ for m in models.BY_ACCOUNT}
+                  | SPECIAL | set(models.GLOBAL))
+    mapped = {m.class_.__name__ for m in models.Base.registry.mappers}
+    assert mapped - classified == set(), "new table: add it to OWNED / BY_ACCOUNT / GLOBAL in models.py"
+
+
+# file → number of filter bypasses and why they are fine
+ALLOWED_BYPASSES = {
+    "sync.py": (1, "content dedup by SHA-256 across users (worker)"),
+    "outbox.py": (1, "content dedup by SHA-256 when sending – the sender built these bytes"),
+    "web/app.py": (1, "content dedup by SHA-256 on upload – the user has these bytes"),
+    "appconfig.py": (4, "account ids unique across users; configuration of the whole installation"),
+    "auth.py": (2, "login: count users, find the user by name"),
+    "users.py": (8, "admin area"),
+    "models.py": (1, "owners_of(): who gets the contact check (worker)"),
+    "analysis/__init__.py": (3, "upload clean-up: keep content another user still has"),
+}
+
+
+def test_filter_bypasses_are_known():
+    found = {}
+    for path in SRC.rglob("*.py"):
+        rel = path.relative_to(SRC).as_posix()
+        if rel.startswith("migrations/") or rel == "tenancy.py":
+            continue
+        n = len(re.findall(r"all_users=True|tenancy\.system\(\)|as_user\(None\)", path.read_text()))
+        if n:
+            found[rel] = n
+    assert found == {k: v[0] for k, v in ALLOWED_BYPASSES.items()}, (
+        "a new place switches the per-user filter off – check it, then list it in ALLOWED_BYPASSES")
+
+
+def test_web_code_has_no_raw_sql():
+    """Raw SQL is not filtered; the web layer only uses the ORM (one exception: the schema version)."""
+    for path in (SRC / "web").glob("*.py"):
+        hits = re.findall(r"\btext\(\"([^\"]*)", path.read_text())
+        assert all(h.startswith("SELECT version_num FROM alembic_version") for h in hits), path.name
+
+
+def test_filter_applies_to_get_count_update_delete(factory):
+    from sqlalchemy import func, update
+
+    from mailanalyzer.models import Tag
+    with factory() as s:
+        s.add_all([Tag(owner_id=1, name="a"), Tag(owner_id=2, name="b")])
+        s.commit()
+    with tenancy.as_user(1), factory() as s:
+        other = s.scalar(select(Tag.id).where(Tag.name == "b").execution_options(all_users=True))
+        assert s.get(Tag, other) is None
+        assert s.scalar(select(func.count()).select_from(Tag)) == 1
+        assert s.execute(update(Tag).values(color="#000000")).rowcount == 1
+        s.commit()
+    with factory() as s:
+        assert {t.name: t.color for t in s.scalars(select(Tag))}["b"] != "#000000"
+
+
+def test_new_rows_belong_to_the_current_user(factory):
+    from mailanalyzer.models import Tag
+    with tenancy.as_user(7), factory() as s:
+        s.add(Tag(name="x"))
+        s.commit()
+    with factory() as s:
+        assert s.scalar(select(Tag.owner_id).where(Tag.name == "x")) == 7
