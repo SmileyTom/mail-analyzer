@@ -13,7 +13,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from . import smtp as smtp_mod
@@ -30,6 +30,7 @@ from .threads import key_from_raw
 log = logging.getLogger("mailanalyzer.outbox")
 
 COUNTING = ("queued", "sending", "sent", "uncertain")
+SEND_LOCK = 742_312      # pg advisory lock id: limit check + enqueue (next to db._MIGRATION_LOCK)
 SENT_NAMES = {"sent", "gesendet", "gesendete objekte", "gesendete elemente", "sent items", "sent messages",
               "sent mail", "gesendete nachrichten", "postausgang gesendet"}
 
@@ -65,12 +66,18 @@ class Outbox:
         if sum(attachments) > lim.max_attachment_mb * 1024 * 1024:
             raise SendRejected(f"Anhänge zusammen größer als {lim.max_attachment_mb:g} MB")
         now = self.clock()
+        if s.get_bind().dialect.name == "postgresql":
+            # check and enqueue happen in this transaction: parallel sends wait here
+            # until it ends, so they cannot both slip under a limit
+            s.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": SEND_LOCK})
 
         def count(since: datetime, account: str | None) -> int:
             q = select(func.count()).select_from(Outgoing).where(Outgoing.state.in_(COUNTING),
                                                                  Outgoing.created_at >= since)
             if account:
                 q = q.where(Outgoing.account_id == account)
+            else:   # the installation's limit counts every user's mail
+                q = q.execution_options(all_users=True)
             return s.scalar(q) or 0
 
         if count(now - timedelta(hours=1), account_id) >= lim.per_hour:

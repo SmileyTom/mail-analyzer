@@ -876,3 +876,21 @@ def test_uploaded_mail_arriving_by_imap_counts_as_mailbox_mail(two):
     AccountSyncer(two.app.state.config.all_accounts[0], two.app.state.factory, two.app.state.store).run(fake)
     with tenancy.system(), two.app.state.factory() as s:
         assert s.get(Message, mid).source == "imap"
+
+
+def test_installation_send_limit_counts_every_user(two, monkeypatch):
+    """BUG-06: the "in total" limit only counted the current user's mail."""
+    from mailanalyzer.outbox import Outbox, SendRejected
+    from mailanalyzer.settings import compose_limits
+    app = two.app
+    box = Outbox(app.state.config, app.state.factory, app.state.store, pool=None)
+    real = compose_limits
+
+    def limits(s, config):
+        lim = real(s, config).model_copy()
+        lim.global_per_hour, lim.max_new_recipients_per_mail = 2, 0
+        return lim
+    monkeypatch.setattr("mailanalyzer.settings.compose_limits", limits)
+    with tenancy.as_user(1), app.state.factory() as s:          # one queued mail each (seed data)
+        with pytest.raises(SendRejected, match="insgesamt"):
+            box.check_limits(s, "box1", ["x@example.org"], [])

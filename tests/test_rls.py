@@ -111,3 +111,18 @@ def test_streamed_queries_switch_the_user_too(factory):
             rows = s.scalars(select(Message.subject).execution_options(yield_per=10)).all()
             assert rows == expected, uid
             assert s.execute(text("SELECT current_setting('app.user_id')")).scalar() == str(uid)
+
+
+def test_send_limit_check_holds_a_lock_until_the_transaction_ends(factory):
+    """BUG-06: limit check and enqueue must not interleave between parallel sends."""
+    from mailanalyzer.outbox import SEND_LOCK, Outbox
+    from mailanalyzer.config import AppConfig
+    box = Outbox(AppConfig(), factory, store=None, pool=None)
+    held = "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND objid = :k AND granted"
+    with tenancy.as_user(1), factory() as s:
+        box.check_limits(s, "x", ["a@example.org"], [])
+        with factory.kw["bind"].connect() as other:
+            assert other.execute(text(held), {"k": SEND_LOCK}).scalar() == 1
+        s.commit()
+        with factory.kw["bind"].connect() as other:
+            assert other.execute(text(held), {"k": SEND_LOCK}).scalar() == 0

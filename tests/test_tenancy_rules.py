@@ -32,7 +32,8 @@ def test_every_table_is_filtered_or_shared_on_purpose():
 ALLOWED_BYPASSES = {
     "sync.py": (1, "content dedup by SHA-256 across users (worker)"),
     "backup.py": (2, "backup service: user name for the folder, the user's own password"),
-    "outbox.py": (1, "content dedup by SHA-256 when sending – the sender built these bytes"),
+    "outbox.py": (2, "content dedup by SHA-256 when sending – the sender built these bytes; "
+                     "the installation-wide send limit counts every user's mail"),
     "web/app.py": (2, "content dedup by SHA-256 on upload – the user has these bytes; is there a second user"),
     "web/authweb.py": (1, "who is logged in (the user row itself)"),
     "web/assistantweb.py": (2, "admin: requests per user on shared providers (counts only); role of a provider's owner"),

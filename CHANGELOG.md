@@ -53,6 +53,8 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   mail ports, AI providers) – no probing of the internal network through the connection test.
   Admins are not limited; `MA_ALLOW_PRIVATE_HOSTS=1` lifts the limit for everybody. AI requests no
   longer follow redirects.
+- Fix: the send limit "per hour in total" only counted the current user's mail; it now counts all.
+  On Postgres parallel sends can no longer both slip under a limit.
 - Fix: attachments with characters such as € or emoji in the file name could not be downloaded.
 - Fix: a mail with a very deeply nested MIME structure (a trick to make it unreadable) gave an
   error page. It is now shown as text and the analysis warns about the structure.
