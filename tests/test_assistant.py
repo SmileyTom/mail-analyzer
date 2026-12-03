@@ -13,6 +13,9 @@ from mailanalyzer.mcptools import Tools
 
 from test_contacts import mail
 
+# these functions run inside a web request (for a user) in the app
+pytestmark = pytest.mark.usefixtures("as_admin")
+
 ORIGIN = {"origin": "http://testserver"}
 
 

@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
+from mailanalyzer import tenancy
 from mailanalyzer import importing
 from mailanalyzer.config import AccountConfig, AppConfig, ConfigError, load_config
 from mailanalyzer.models import Message, utcnow
@@ -188,7 +189,7 @@ def test_attached_mail_offered_and_imported(client):
     mid = int(url.split("msg=")[1].split("&")[0])
     r = client.post(f"/messages/{mid}/attached", headers=ORIGIN)
     assert r.status_code == 200 and "Mail 99" in r.text
-    with client.app.state.factory() as s:
+    with client.app.state.factory() as s, tenancy.as_user(1):
         inner = s.scalar(select(Message).where(Message.subject == "Mail 99"))
         assert inner.source == "upload" and "phish.eml" in inner.upload_name
         assert client.app.state.store.get(inner.sha256) == PHISH

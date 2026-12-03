@@ -63,6 +63,9 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   or force the update check.
 - Fix: remote content referenced in a mail's `<style>` block (background images, fonts) is now counted,
   so "load remote content" is offered; `@import` is removed.
+- Fix: "Uploaded: <file>" in the mail view and the upload count under "About" follow the user's
+  own uploads – a mail another user receives by IMAP no longer hides or shows someone else's
+  upload.
 - Fix: wrong MCP access keys no longer count towards the login lock – an AI client with an old key
   could lock the browser login out for 15 minutes. Revoked or expired keys are reported as such
   and not counted as guessing.

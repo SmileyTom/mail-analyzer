@@ -12,6 +12,9 @@ from mailanalyzer.config import AppConfig
 from mailanalyzer.models import Message
 from mailanalyzer.verdict import claimed_brand, level_for_list, verdict
 
+# these functions run inside a web request (for a user) in the app
+pytestmark = pytest.mark.usefixtures("as_admin")
+
 ORIGIN = {"origin": "http://testserver"}
 
 PHISH = (

@@ -22,7 +22,7 @@ from starlette.concurrency import run_in_threadpool
 from .. import __version__, auth
 from ..config import AppConfig
 from ..db import session_scope
-from ..models import Account, AccountRecord, Message, Outgoing, Setting, SyncRun, utcnow
+from ..models import Account, AccountRecord, Message, MessageUserState, Outgoing, Setting, SyncRun, utcnow
 from ..settings import effective_ui
 from . import authweb
 
@@ -90,7 +90,8 @@ def _facts(request: Request, s) -> dict:
         "database": request.app.state.dialect,
         "migration": migration,
         "messages": s.scalar(select(func.count()).select_from(Message)) or 0,
-        "uploads": s.scalar(select(func.count()).where(Message.source == "upload")) or 0,
+        "uploads": s.scalar(select(func.count()).select_from(MessageUserState)
+                            .where(MessageUserState.uploaded_at.is_not(None))) or 0,   # own uploads
         "storage_bytes": s.scalar(select(func.sum(Message.size))) or 0,
         "accounts_file": sum(1 for a in config.accounts if a.source == "file"),
         "accounts_app": sum(1 for a in config.accounts if a.source == "app"),

@@ -11,6 +11,9 @@ from mailanalyzer.config import AppConfig
 from mailanalyzer.models import AnalysisResult, Contact, ContactAddress, Message
 from mailanalyzer.verdict import level_for_list, verdict
 
+# these functions run inside a web request (for a user) in the app
+pytestmark = pytest.mark.usefixtures("as_admin")
+
 NOW = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
 ORIGIN = {"origin": "http://testserver"}
 _n = 0

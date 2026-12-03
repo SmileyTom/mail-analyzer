@@ -878,6 +878,35 @@ def test_uploaded_mail_arriving_by_imap_counts_as_mailbox_mail(two):
         assert s.get(Message, mid).source == "imap"
 
 
+def test_upload_mark_follows_the_user_not_the_content(two):
+    """NEU-07: the view and "Über" used the content's source, not the user's own upload."""
+    from mailanalyzer.sync import AccountSyncer
+    from tests.fake_imap import FakeIMAP
+    _enable_upload(two)
+    raw = b"From: a@example.org\r\nSubject: Beide\r\nMessage-ID: <beide@x>\r\n\r\nx\r\n"
+    mid = _upload(two, "verdacht.eml", raw)
+    fake = FakeIMAP()
+    fake.add("Eingang", raw)
+    AccountSyncer(two.app.state.config.all_accounts[1], two.app.state.factory, two.app.state.store).run(fake)
+    assert "verdacht.eml" in two.get(f"/messages/{mid}/pane").text        # still the admin's upload
+    assert "davon hochgeladen: 1" in two.get("/about").text
+    _login(two, 2, two.secrets[2])
+    pane = two.get(f"/messages/{mid}/pane").text                            # anna has it by IMAP
+    assert pane.count("Hochgeladen") == 0 and "verdacht.eml" not in pane
+    assert "davon hochgeladen" not in two.get("/about").text
+
+
+def test_per_user_state_is_refused_in_system_context(two):
+    """NEU-06: in system context the relationship would hold any user's row."""
+    with tenancy.system(), two.app.state.factory() as s:
+        m = s.get(Message, two.ids[1]["message"])
+        for name in ("contact_check", "ai_verdict", "uploaded_at", "upload_name", "deleted_on_server_at"):
+            with pytest.raises(RuntimeError):
+                getattr(m, name)
+        with pytest.raises(RuntimeError):
+            m.ai_verdict = "ok"
+
+
 def test_installation_send_limit_counts_every_user(two, monkeypatch):
     """BUG-06: the "in total" limit only counted the current user's mail."""
     from mailanalyzer.outbox import Outbox, SendRejected

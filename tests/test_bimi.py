@@ -13,6 +13,9 @@ from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID, ObjectIdentifier
 from mailanalyzer import bimilogo as bl
 from mailanalyzer.models import BimiLogo
 
+# these functions run inside a web request (for a user) in the app
+pytestmark = pytest.mark.usefixtures("as_admin")
+
 NOW = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
 LOGO = (b'<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny-ps" viewBox="0 0 10 10">'
         b'<title>Brand</title><circle cx="5" cy="5" r="4" fill="#f00"/></svg>')

@@ -147,8 +147,16 @@ class Message(Base):
     user_state: Mapped["MessageUserState | None"] = relationship(
         uselist=False, lazy="selectin", cascade="save-update, merge")
 
+    def _mine(self) -> "MessageUserState | None":
+        """This user's state row. In system context there is no "this user":
+        the relationship would hold some user's row – refuse instead of
+        reading or changing another user's state."""
+        if tenancy.user_id() is None:
+            raise RuntimeError("per-user state of a message in system context – use state_of(s, owner, id)")
+        return self.user_state
+
     def _state(self) -> "MessageUserState":
-        if self.user_state is None:
+        if self._mine() is None:
             self.user_state = MessageUserState(message_id=self.id, owner_id=tenancy.owner_default())
         return self.user_state
 
@@ -156,11 +164,12 @@ class Message(Base):
     # ok | changed (other DKIM signer, still confirmed) | mismatch (not confirmed any more)
     @hybrid_property
     def contact_check(self) -> str | None:
-        return self.user_state.contact_check if self.user_state is not None else None
+        st = self._mine()
+        return st.contact_check if st is not None else None
 
     @contact_check.inplace.setter
     def _contact_check_set(self, value: str | None) -> None:
-        if value is not None or self.user_state is not None:
+        if value is not None or self._mine() is not None:
             self._state().contact_check = value
 
     @contact_check.inplace.expression
@@ -172,11 +181,12 @@ class Message(Base):
     # AI second opinion asked for by the user: ok | caution | suspicious (never makes the light greener)
     @hybrid_property
     def ai_verdict(self) -> str | None:
-        return self.user_state.ai_verdict if self.user_state is not None else None
+        st = self._mine()
+        return st.ai_verdict if st is not None else None
 
     @ai_verdict.inplace.setter
     def _ai_verdict_set(self, value: str | None) -> None:
-        if value is not None or self.user_state is not None:
+        if value is not None or self._mine() is not None:
             self._state().ai_verdict = value
 
     @ai_verdict.inplace.expression
@@ -189,15 +199,18 @@ class Message(Base):
     # their mailboxes (read-only here: system code writes them with state_of()).
     @property
     def uploaded_at(self) -> datetime | None:
-        return self.user_state.uploaded_at if self.user_state is not None else None
+        st = self._mine()
+        return st.uploaded_at if st is not None else None
 
     @property
     def upload_name(self) -> str | None:
-        return self.user_state.upload_name if self.user_state is not None else None
+        st = self._mine()
+        return st.upload_name if st is not None else None
 
     @property
     def deleted_on_server_at(self) -> datetime | None:
-        return self.user_state.deleted_on_server_at if self.user_state is not None else None
+        st = self._mine()
+        return st.deleted_on_server_at if st is not None else None
 
 
 class Location(Base):

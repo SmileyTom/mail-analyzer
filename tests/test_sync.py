@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from sqlalchemy import select
 
+from mailanalyzer import tenancy
 from mailanalyzer.models import Event, Folder, Location, Message
 
 from fake_imap import FakeIMAP, make_raw
@@ -122,7 +123,7 @@ def test_delete_is_recorded_after_grace_and_message_kept(syncer, factory, clock,
     clock.advance(600)
     stats = syncer.run(imap)
     assert stats["deleted"] == 1
-    with factory() as s:
+    with factory() as s, tenancy.as_user(1):
         msg = s.scalar(select(Message))
         assert msg.deleted_on_server_at is not None
         assert store.exists(msg.sha256)  # archive keeps it
@@ -142,7 +143,7 @@ def test_copy_is_added_to_folder(syncer, factory, clock):
     syncer.run(imap)
     assert len(events(factory, "added_to_folder")) == 1
     assert len(active_locations(factory)) == 2
-    with factory() as s:
+    with factory() as s, tenancy.as_user(1):
         assert s.scalar(select(Message).where(Message.id == 1)).deleted_on_server_at is None
 
 
@@ -204,7 +205,7 @@ def test_restore_after_delete(syncer, factory, clock):
     clock.advance(60)
     syncer.run(imap)
     assert len(events(factory, "restored")) == 1
-    with factory() as s:
+    with factory() as s, tenancy.as_user(1):
         assert s.scalar(select(Message)).deleted_on_server_at is None
 
 

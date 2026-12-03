@@ -21,6 +21,15 @@ class Clock:
         self.now += timedelta(seconds=seconds)
 
 
+@pytest.fixture
+def as_admin():
+    """Run the test for the first admin, like web requests and the assistant do
+    (per-user state of a message is refused in system context)."""
+    from mailanalyzer import tenancy
+    with tenancy.as_user(1):
+        yield
+
+
 @pytest.fixture(autouse=True)
 def _fresh_login_counters(monkeypatch):
     """Failed logins are counted per address for 15 minutes – all tests share one.
