@@ -42,6 +42,9 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   for. If server, port, encryption or user name change, the password (or key) has to be typed
   again – a stolen session can no longer send it to another host. Unencrypted IMAP can no longer
   be chosen in the form.
+- Security fix: when the same mail sat in mailboxes of two users, the history of one could show the
+  other's mailbox and folder names ("moved to …"). The sync now only compares mailboxes of the same
+  user.
 - Security: users without admin rights can only connect to public addresses (own mail servers on
   mail ports, AI providers) – no probing of the internal network through the connection test.
   Admins are not limited; `MA_ALLOW_PRIVATE_HOSTS=1` lifts the limit for everybody. AI requests no

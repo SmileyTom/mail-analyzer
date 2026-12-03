@@ -345,9 +345,13 @@ class AccountSyncer:
 
         missing = list(s.scalars(account_locs.where(Location.missing_since.is_not(None))
                                  .order_by(Location.missing_since, Location.id)))
+        # the same content can sit in another user's mailbox: only this user's
+        # mailboxes count as "moved there" or "still in" (their names stay theirs)
+        own = set(s.scalars(select(Account.id).where(Account.owner_id == self.cfg.owner_id))) | {self.cfg.id}
         for loc in missing:
             msg = loc.message
-            others = [o for o in msg.locations
+            mine = [o for o in msg.locations if o.folder.account_id in own]
+            others = [o for o in mine
                       if o is not loc and o.removed_at is None and o.missing_since is None]
             partner = next((o for o in others if not o.announced), None)
             if partner is not None:
@@ -363,7 +367,7 @@ class AccountSyncer:
             if now - _aware(loc.missing_since) < grace:
                 continue  # wait – the move target may show up in the next cycle
             loc.removed_at = now
-            pending = [o for o in msg.locations
+            pending = [o for o in mine
                        if o is not loc and o.removed_at is None and o.missing_since is not None]
             if others or pending:
                 s.add(Event(message_id=msg.id, account_id=self.cfg.id, type="removed_from_folder",
@@ -372,7 +376,8 @@ class AccountSyncer:
                             created_at=now))
                 stats["removed_from_folder"] += 1
             else:
-                msg.deleted_on_server_at = now
+                if not any(o.removed_at is None for o in msg.locations if o is not loc):
+                    msg.deleted_on_server_at = now      # (shared field: only when nobody has it any more)
                 s.add(Event(message_id=msg.id, account_id=self.cfg.id, type="deleted_on_server",
                             folder_from=loc.folder.name,
                             details={"missing_since": _aware(loc.missing_since).isoformat()},

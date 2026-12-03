@@ -768,3 +768,39 @@ def test_own_mail_server_of_a_user_must_be_public(two, monkeypatch):
         assert r.status_code == 422 and "nur für Admins" in r.text, change
     monkeypatch.setenv("MA_ALLOW_PRIVATE_HOSTS", "1")
     assert two.post("/settings/accounts/test", headers=ORIGIN, data=form).json()["ok"]
+
+
+def test_sync_history_never_mentions_another_users_mailbox(two):
+    """SEC-05: the same mail leaving A's mailbox while new at B was logged as "moved to B's folder"."""
+    from mailanalyzer.models import Event
+    from mailanalyzer.sync import AccountSyncer
+    from tests.conftest import Clock
+    from tests.fake_imap import FakeIMAP, FakeFolder
+    app, clock = two.app, Clock()
+    box1, box2 = app.state.config.all_accounts
+    raw = b"From: a@example.org\r\nSubject: Geteilt\r\nMessage-ID: <geteilt@x>\r\n\r\nx\r\n"
+    fa, fb = FakeIMAP(), FakeIMAP()
+    uid = fa.add("Eingang", raw)              # (the seed data has UID 1 in INBOX)
+    fb.folders.setdefault("Projekt", FakeFolder())
+    sync_a = AccountSyncer(box1, app.state.factory, app.state.store, clock=clock)
+    sync_b = AccountSyncer(box2, app.state.factory, app.state.store, clock=clock)
+    sync_a.run(fa)
+    sync_b.run(fb)
+    fa.delete("Eingang", uid)
+    fb.add("Projekt", raw)
+    clock.advance(60)
+    sync_b.run(fb)
+    sync_a.run(fa)
+    for _ in range(2):
+        clock.advance(box1.deletion_grace + 60)
+        sync_a.run(fa)
+        sync_b.run(fb)
+    with tenancy.system(), app.state.factory() as s:
+        mid = s.scalar(select(Message.id).where(Message.subject == "Geteilt"))
+        ev = {(e.account_id, e.type): e for e in s.scalars(select(Event).where(Event.message_id == mid))}
+        assert ("box1", "moved") not in ev
+        assert ev[("box1", "deleted_on_server")].folder_to is None
+        assert "box2" not in json.dumps(ev[("box1", "deleted_on_server")].details)
+        assert "Projekt" not in json.dumps([e.details for e in ev.values() if e.account_id == "box1"])
+        assert ev[("box2", "added_to_folder")].folder_to == "Projekt"
+        assert s.get(Message, mid).deleted_on_server_at is None          # anna still has it
