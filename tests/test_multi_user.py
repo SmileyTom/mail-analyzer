@@ -15,7 +15,7 @@ import time
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from mailanalyzer import auth, tenancy, users
 from mailanalyzer.config import AccountConfig, AppConfig
@@ -667,3 +667,36 @@ def test_deleting_own_uploads_removes_their_analysis(two):
         assert s.get(Message, mid) is None
         assert s.scalar(select(AnalysisResult.id).where(AnalysisResult.message_id == mid)) is None
         assert s.get(Message, two.ids[2]["message"]) is not None        # anna's IMAP mail stays
+
+
+def test_dashboard_figures_are_not_shared_between_users(two):
+    """SEC-01: the dashboard cache handed the first user's figures to everyone."""
+    from mailanalyzer import dashboard
+    from mailanalyzer.mcpserver import McpServer
+    from mailanalyzer.mcptools import save_settings
+    dashboard._cache.clear()
+    app = two.app
+    with tenancy.system(), app.state.factory() as s:    # anna has a second mail
+        extra = Message(sha256="e" * 64, size=1, source="imap", subject="Zweite-ANNA-", first_seen_at=utcnow())
+        s.add(extra)
+        s.flush()
+        grant(s, 2, extra.id)
+        s.execute(update(Message).values(date=utcnow()))          # inside the dashboard's window
+        s.commit()
+    with app.state.factory() as s:
+        for uid in (1, 2):
+            with tenancy.as_user(uid):
+                save_settings(s, True, "full", False, system=True)
+                s.commit()
+    totals = {}
+    for uid in (1, 2, 1):
+        server = McpServer(app.state.factory, lambda: app.state.config, app.state.store, owner_id=uid)
+        reply = server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                               "params": {"name": "stats", "arguments": {}}})
+        totals.setdefault(uid, set()).add(json.loads(reply["result"]["content"][0]["text"])["messages"])
+    assert totals == {1: {1}, 2: {2}}
+    # the web page goes through the same cache
+    with tenancy.as_user(2):
+        assert dashboard.cached(app.state.factory, 90, "").total == 2
+    with tenancy.as_user(1):
+        assert dashboard.cached(app.state.factory, 90, "").total == 1

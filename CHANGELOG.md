@@ -33,6 +33,11 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   until a manual reload. Drafts and outbox lists now refresh when a draft changes in another tab
   or when you come back to them.
 - Fix: deleting uploaded mails failed on Postgres when they had analysis results (foreign key).
+- Security fix: the dashboard (statistics page and MCP `stats`) cached its figures without the
+  user, so another user could see them for up to ten minutes. The cache is now per user.
+- Security fix (Postgres): after a streamed query (e.g. the dashboard) the row-level security
+  layer could keep the previous user's setting on that database connection. The per-user filter
+  of the app still applied; the database layer now switches reliably.
 - Tests: SQLite now checks foreign keys like Postgres; CI also runs the tests against Postgres.
 
 ## 1.2.1 – 2026-12-02

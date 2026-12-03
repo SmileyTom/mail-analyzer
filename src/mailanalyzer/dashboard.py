@@ -11,7 +11,7 @@ import logging
 import re
 import threading
 import time
-from collections import Counter, defaultdict
+from collections import Counter, OrderedDict, defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from email.parser import BytesHeaderParser
@@ -22,6 +22,7 @@ from sqlalchemy import case, exists, func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from .analysis.dmarccheck import org_domain
+from . import tenancy
 from .db import session_scope
 from .models import AnalysisResult, Folder, Location, Message
 from .storage import RawStore
@@ -30,7 +31,9 @@ from .verdict import _plain, claimed_brand, hard_fail
 log = logging.getLogger("mailanalyzer.dashboard")
 
 CACHE_SECONDS = 600
-_cache: dict[tuple, tuple[float, "Dashboard"]] = {}
+# key: (user, days, account) – every user gets their own figures; least recently used goes first
+_cache: OrderedDict[tuple, tuple[float, "Dashboard"]] = OrderedDict()
+CACHE_SIZE = 50
 _cache_lock = threading.Lock()
 
 WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
@@ -316,17 +319,19 @@ def rows(d: Dashboard, search: str = "/mail?view=all&q=") -> dict:
 
 
 def cached(factory: sessionmaker[Session], days: int, account: str) -> Dashboard:
-    key = (days, account)
+    key = (tenancy.user_id(), days, account)
     with _cache_lock:
         hit = _cache.get(key)
         if hit and time.monotonic() - hit[0] < CACHE_SECONDS:
+            _cache.move_to_end(key)
             return hit[1]
     with factory() as s:
         result = build(s, days, account)
     with _cache_lock:
-        if len(_cache) > 20:
-            _cache.clear()
         _cache[key] = (time.monotonic(), result)
+        _cache.move_to_end(key)
+        while len(_cache) > CACHE_SIZE:
+            _cache.popitem(last=False)
     return result
 
 
