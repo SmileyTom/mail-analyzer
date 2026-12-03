@@ -17,7 +17,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import auth
 from ..db import session_scope
-from ..mcpserver import McpServer, _error
+from ..mcpserver import MAX_BATCH, McpServer, _error
 from ..mcptools import LEVELS, save_settings as save_mcp, settings as mcp_settings
 from ..assistant import KINDS
 from .assistantweb import active_provider, is_own
@@ -28,6 +28,7 @@ from . import authweb
 router = APIRouter()
 
 RATE_PER_MINUTE = 120
+_PARSE_ERROR = object()
 _calls: dict[int, list[float]] = {}
 _calls_lock = threading.Lock()
 LEVEL_LABELS = {
@@ -42,14 +43,15 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def _rate_ok(token_id: int) -> bool:
+def _rate_ok(token_id: int, cost: int = 1) -> bool:
+    """``cost``: messages in the request – every entry of a batch counts."""
     now = time.monotonic()
     with _calls_lock:
         recent = [t for t in _calls.get(token_id, []) if now - t < 60]
-        if len(recent) >= RATE_PER_MINUTE:
+        if len(recent) + cost > RATE_PER_MINUTE:
             _calls[token_id] = recent
             return False
-        recent.append(now)
+        recent.extend([now] * cost)
         _calls[token_id] = recent
         return True
 
@@ -105,11 +107,14 @@ async def mcp_endpoint(request: Request):
             webapp._record_failure(key, now)
         return JSONResponse({"error": REFUSED[why]}, status_code=401,
                             headers={"WWW-Authenticate": 'Bearer realm="mail-analyzer"'})
-    if not _rate_ok(tok.id):
-        return JSONResponse({"error": "rate limit"}, status_code=429, headers={"Retry-After": "60"})
     try:
         msg = json.loads(await request.body())
     except (json.JSONDecodeError, UnicodeDecodeError):
+        msg = _PARSE_ERROR
+    cost = min(len(msg), MAX_BATCH) if isinstance(msg, list) and msg else 1
+    if not _rate_ok(tok.id, cost):
+        return JSONResponse({"error": "rate limit"}, status_code=429, headers={"Retry-After": "60"})
+    if msg is _PARSE_ERROR:
         return JSONResponse(_error(None, -32700, "Parse error"), status_code=400)
     server = McpServer(request.app.state.factory, lambda: request.app.state.config, request.app.state.store,
                        base_url=str(request.base_url).rstrip("/"), caller=tok.name, token_id=tok.id,

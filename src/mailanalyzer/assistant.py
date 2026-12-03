@@ -62,18 +62,55 @@ class AssistantError(Exception):
     pass
 
 
-_EMAIL = re.compile(r"(?<![\w.+-])([A-Za-z0-9._%+-]{1,64})@([A-Za-z0-9.-]+\.[A-Za-z]{2,})")
+# Unicode on both sides: jörg@example.org, mia@müller.example, an IDN top-level domain
+_EMAIL = re.compile(r"(?<![\w.+-])([\w.%+-]{1,64})@((?:[\w-]+\.)+[^\W\d_]{2,})(?![\w-])")
+# keys of tool results that hold a person's display name
+_NAME_KEYS = {"from_name"}
+_NAME_WITH = {"address", "expected"}       # "name" next to these keys: a contact
 
 
 class Pseudonymizer:
     """Replaces the local part of every address (``anna.berg@example.org`` →
-    ``p1@example.org``) before data goes to the provider, and puts it back in
-    the answer. Domains stay – they matter for the security checks."""
+    ``p1@example.org``) and the display names of senders and contacts
+    (``Anna Berg`` → ``Person 1``) before data goes to the provider, and puts
+    them back in the answer. Domains stay – they matter for the security checks."""
 
     def __init__(self, active: bool = True):
         self.active = active
         self.fwd: dict[str, str] = {}
         self.back: dict[str, str] = {}
+        self.names: dict[str, str] = {}
+        self.names_back: dict[str, str] = {}
+
+    def learn_names(self, obj) -> None:
+        """Remember the display names in a tool result (they are then replaced
+        wherever they appear, also in headers)."""
+        if not self.active:
+            return
+        if isinstance(obj, list):
+            for v in obj:
+                self.learn_names(v)
+        elif isinstance(obj, dict):
+            for k, v in obj.items():
+                if isinstance(v, str) and (k in _NAME_KEYS or (k == "name" and _NAME_WITH & obj.keys())):
+                    self._name(v)
+                elif isinstance(v, (dict, list)):
+                    self.learn_names(v)
+
+    def _name(self, real: str) -> None:
+        real = real.strip()
+        if len(real) < 3 or "@" in real or real in self.names or real in self.names_back:
+            return
+        fake = f"Person {len(self.names) + 1}"
+        self.names[real], self.names_back[fake] = fake, real
+
+    @staticmethod
+    def _replace(text: str, table: dict[str, str]) -> str:
+        if not table:
+            return text
+        pattern = re.compile("|".join(rf"(?<!\w){re.escape(k)}(?!\w)"
+                                      for k in sorted(table, key=len, reverse=True)))
+        return pattern.sub(lambda m: table[m.group(0)], text)
 
     def mask(self, text: str) -> str:
         if not self.active or not text:
@@ -87,11 +124,12 @@ class Pseudonymizer:
                 fake = f"p{len(self.fwd) + 1}@{m.group(2).lower()}"
                 self.fwd[real], self.back[fake] = fake, real
             return self.fwd[real]
-        return _EMAIL.sub(repl, text)
+        return self._replace(_EMAIL.sub(repl, text), self.names)
 
     def unmask(self, text: str) -> str:
-        if not self.active or not text or not self.back:
+        if not self.active or not text or not (self.back or self.names_back):
             return text
+        text = self._replace(text, self.names_back)
         return _EMAIL.sub(lambda m: self.back.get(m.group(0).lower(), m.group(0)), text)
 
     def unmask_obj(self, obj):
@@ -166,14 +204,12 @@ def _http(method: str, url: str, headers: dict, body: dict | None = None) -> dic
         with _OPENER.open(req, timeout=TIMEOUT) as r:
             return json.loads(r.read().decode("utf-8") or "{}")
     except urllib.error.HTTPError as exc:
-        detail = exc.read()[:500].decode("utf-8", errors="replace")
         try:
-            detail = json.loads(detail).get("error", detail)
-            if isinstance(detail, dict):
-                detail = detail.get("message") or json.dumps(detail)[:300]
-        except (ValueError, AttributeError):
-            pass
-        raise AssistantError(f"HTTP {exc.code}: {detail}") from exc
+            body = json.loads(exc.read()[:2000].decode("utf-8", errors="replace"))
+        except ValueError:
+            body = None
+        detail = _api_detail(body)       # only the provider's JSON message, never a raw page
+        raise AssistantError(f"HTTP {exc.code}" + (f": {detail}" if detail else "")) from exc
     except urllib.error.URLError as exc:
         raise AssistantError(f"nicht erreichbar: {exc.reason}") from exc
     except TimeoutError as exc:
@@ -221,6 +257,7 @@ class _Runner:
         if self.on_call:
             n = len(data["messages"]) if isinstance(data, dict) and isinstance(data.get("messages"), list) else 1
             self.on_call(name, args, "ok", n, started, None)
+        self.pseudo.learn_names(data)
         return self.pseudo.mask(json.dumps(data, ensure_ascii=False, default=str)[:60_000]), False
 
     def _collect(self, data) -> None:
@@ -247,7 +284,23 @@ def _answer(text: str, runner: _Runner, refused: bool = False) -> Answer:
 # ------------------------------------------------------------- providers
 def _anthropic_client(base_url: str, api_key: str | None):
     import anthropic
-    return anthropic.Anthropic(api_key=api_key or None, base_url=base_url or None, timeout=TIMEOUT, max_retries=2)
+    # own httpx client: pinned address from guard(), no redirects (the SDK would follow them)
+    return anthropic.Anthropic(api_key=api_key or None, base_url=base_url or None, timeout=TIMEOUT, max_retries=2,
+                               http_client=netguard.httpx_client(TIMEOUT))
+
+
+def _api_detail(body) -> str:
+    """The provider's own error message (JSON ``error.message``) – never the raw
+    response, which could be any page the address answers with."""
+    err = body.get("error") if isinstance(body, dict) else None
+    if isinstance(err, dict):
+        err = err.get("message")
+    return str(err)[:200] if isinstance(err, str) and err else ""
+
+
+def _anthropic_status(exc) -> "AssistantError":
+    detail = _api_detail(exc.body)
+    return AssistantError(f"Anthropic meldet {exc.status_code}" + (f": {detail}" if detail else ""))
 
 
 def _anthropic_kwargs(model: str) -> dict:
@@ -295,7 +348,7 @@ def ask_anthropic(cfg: dict, question: str, runner: _Runner) -> Answer:
     except anthropic.RateLimitError as exc:
         raise AssistantError("Zu viele Anfragen – bitte kurz warten") from exc
     except anthropic.APIStatusError as exc:
-        raise AssistantError(f"Anthropic meldet {exc.status_code}: {exc.message}"[:300]) from exc
+        raise _anthropic_status(exc) from exc
     except anthropic.APIConnectionError as exc:
         raise AssistantError("Anthropic nicht erreichbar") from exc
     return _answer("Zu viele Schritte – bitte die Frage enger stellen.", runner)
@@ -443,7 +496,7 @@ def complete(cfg: dict, system: str, prompt: str, max_tokens: int = 4000) -> str
         except anthropic.RateLimitError as exc:
             raise AssistantError("Zu viele Anfragen – bitte kurz warten") from exc
         except anthropic.APIStatusError as exc:
-            raise AssistantError(f"Anthropic meldet {exc.status_code}: {exc.message}"[:300]) from exc
+            raise _anthropic_status(exc) from exc
         except anthropic.APIConnectionError as exc:
             raise AssistantError("Anthropic nicht erreichbar") from exc
         if r.stop_reason == "refusal":
@@ -499,7 +552,7 @@ def list_models(cfg: dict) -> list[str]:
         except anthropic.AuthenticationError as exc:
             raise AssistantError("API-Schlüssel ungültig") from exc
         except anthropic.APIStatusError as exc:
-            raise AssistantError(f"Anthropic meldet {exc.status_code}") from exc
+            raise _anthropic_status(exc) from exc
         except anthropic.APIConnectionError as exc:
             raise AssistantError("Anthropic nicht erreichbar") from exc
     if kind == "gemini":

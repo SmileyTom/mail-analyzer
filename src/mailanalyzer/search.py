@@ -172,7 +172,7 @@ RANK_WEIGHTS = ((Message.subject, 8), (Message.from_name, 5), (Message.from_addr
                 (Message.to_addrs, 2), (Message.body_text, 1))
 
 
-def rank(pq: ParsedQuery):
+def rank(pq: ParsedQuery, body: bool = True):
     """Relevance score (higher = better) or None without free text. Works the
     same on Postgres and SQLite; only evaluated for rows that already match."""
     words = terms(pq)
@@ -182,13 +182,21 @@ def rank(pq: ParsedQuery):
     for w in words:
         pat = contains_pattern(w)
         for col, weight in RANK_WEIGHTS:
+            if col is Message.body_text and not body:
+                continue
             score = score + case((col.ilike(pat, escape=ESC), weight), else_=0)
         # whole subject equals the search: best hit
         score = score + case((func.lower(Message.subject) == w, 10), else_=0)
     return score
 
 
-def apply(stmt: Select, q: str, dialect: str) -> tuple[Select, ParsedQuery]:
+HEADER_COLUMNS = (Message.subject, Message.from_addr, Message.from_name, Message.to_addrs)
+
+
+def apply(stmt: Select, q: str, dialect: str, body: bool = True) -> tuple[Select, ParsedQuery]:
+    """``body=False``: free text only in subject, sender and recipients – for
+    callers that may not see the message text (MCP/assistant below level
+    "body"): the number of hits would otherwise tell what the text contains."""
     pq = parse(q)
     conds = []
     for key, value, neg in pq.filters:
@@ -197,15 +205,15 @@ def apply(stmt: Select, q: str, dialect: str) -> tuple[Select, ParsedQuery]:
             conds.append(not_(c) if neg else c)
     if pq.text:
         text = " ".join(pq.text)
-        if dialect == "postgresql":
+        if dialect == "postgresql" and body:
             # index search in the database function ma_fts (migration 0016): under row-level
             # security the index could not be used directly; the ids are filtered as usual
             conds.append(Message.id.in_(select(func.ma_fts(text))))
         else:
             for word in pq.text:
                 w = contains_pattern(word)
-                conds.append(or_(*(col.ilike(w, escape=ESC) for col in (
-                    Message.subject, Message.from_addr, Message.from_name, Message.to_addrs, Message.body_text))))
+                cols = HEADER_COLUMNS + ((Message.body_text,) if body else ())
+                conds.append(or_(*(col.ilike(w, escape=ESC) for col in cols)))
     if conds:
         stmt = stmt.where(and_(*conds))
     return stmt, pq

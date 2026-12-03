@@ -82,6 +82,13 @@ Also there: idle timeout (default 12 h), maximum session length, and how old the
 last sign-in may be before sending (default 120 min), mailbox actions, settings
 or security settings (default 15 min) require signing in again.
 
+At level "none" the app only answers to `localhost`, `127.0.0.1` and `[::1]` –
+otherwise any web page could reach it through DNS rebinding (its own name
+pointed at this machine). To open it without a login under another name or IP
+address, list those in `MA_ALLOWED_HOSTS` (comma-separated, e.g.
+`MA_ALLOWED_HOSTS=nas.home.example,192.168.1.10`). With a login the name does not
+matter.
+
 Locked out? On the server:
 
 ```

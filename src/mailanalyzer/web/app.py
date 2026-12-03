@@ -291,7 +291,13 @@ async def security(request: Request, call_next):
     path = request.url.path
     if path != "/healthz":
         await run_in_threadpool(reload_config, request)
-    if getattr(request.app.state, "setup_pending", False):
+    pending = getattr(request.app.state, "setup_pending", False)
+    mode = await run_in_threadpool(authweb.current_mode, request)
+    # without a login a page from elsewhere could reach the app via DNS rebinding; while the
+    # setup is pending setupweb.guard already wants a localhost name or the setup token
+    if mode == "none" and not pending and path != "/healthz" and not setupweb.allowed_host(request):
+        return _with_security_headers(setupweb.host_refused())
+    if pending:
         blocked = await run_in_threadpool(setupweb.guard, request)
         if blocked is not None:
             return _with_security_headers(blocked)
@@ -302,7 +308,6 @@ async def security(request: Request, call_next):
         if origin and origin.split("://", 1)[-1].split("/", 1)[0] != request.headers.get("host", ""):
             return Response("Cross-origin request blocked", status_code=403)
         return _with_security_headers(await call_next(request))
-    mode = await run_in_threadpool(authweb.current_mode, request)
     request.state.auth_mode = mode
     if mode == "session" and path not in PUBLIC_PATHS and not path.startswith(authweb.OPEN_PREFIXES):
         denied = await run_in_threadpool(authweb.check_session, request)

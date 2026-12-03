@@ -30,6 +30,8 @@ INSTRUCTIONS = (
     "messages with the 'link' field so the user can open them in the app.")
 
 
+MAX_BATCH = 20        # messages in one JSON-RPC batch (each counts towards the rate limit)
+
 class McpServer:
     """Answers JSON-RPC messages. ``caller`` describes the client for the log
     (token name or "stdio")."""
@@ -51,8 +53,12 @@ class McpServer:
             return self._handle(msg)
 
     def _handle(self, msg) -> dict | list | None:
-        if isinstance(msg, list):   # batch (older protocol versions)
-            out = [r for r in (self._handle(m) for m in msg) if r is not None]
+        if isinstance(msg, list):   # batch (older protocol versions); never nested
+            if not msg or len(msg) > MAX_BATCH:
+                return _error(None, -32600, f"Invalid Request (batch of 1–{MAX_BATCH} messages)")
+            out = [_error(None, -32600, "Invalid Request") if isinstance(m, list) else self._handle(m)
+                   for m in msg]
+            out = [r for r in out if r is not None]
             return out or None
         if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0" or "method" not in msg:
             return _error(msg.get("id") if isinstance(msg, dict) else None, -32600, "Invalid Request")

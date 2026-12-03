@@ -99,17 +99,46 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def _host(request: Request) -> str:
+    """The Host header's name without port (IPv6 with brackets)."""
+    host = request.headers.get("host", "").strip().lower()
+    if host.startswith("["):
+        return host.split("]")[0] + "]"
+    return host.rsplit(":", 1)[0] if host.count(":") == 1 else host
+
+
+ALLOWED_HOSTS_ENV = "MA_ALLOWED_HOSTS"
+
+
+def allowed_host(request: Request) -> bool:
+    """Names the app answers to while it has no login (setup pending or level
+    "none"): localhost names and those in MA_ALLOWED_HOSTS. A web page from
+    elsewhere could otherwise reach it via DNS rebinding – its own name
+    pointed to this machine – and read or change everything."""
+    host = _host(request).rstrip(".")
+    if host in LOCAL_HOSTS or host.endswith(".localhost"):
+        return True
+    extra = {h.strip().lower().rstrip(".") for h in os.environ.get(ALLOWED_HOSTS_ENV, "").split(",") if h.strip()}
+    return host in extra or (host.strip("[]") in {h.strip("[]") for h in extra})
+
+
+def host_refused() -> Response:
+    return HTMLResponse(
+        "<!doctype html><meta charset=utf-8><title>mail-analyzer</title>"
+        "<body style='font-family:system-ui;max-width:560px;margin:60px auto;line-height:1.5'>"
+        "<h1>Unknown address</h1><p>Without a login this installation only answers to "
+        "<code>localhost</code>. To open it under another name or IP address, add that name to "
+        f"<code>{ALLOWED_HOSTS_ENV}</code> (comma-separated) – or set up a login first.</p></body>",
+        status_code=400)
+
+
 def is_local(request: Request) -> bool:
     """Opened on the machine it runs on: a localhost name (not a foreign name
     via DNS rebinding), a loopback or private peer (with Docker: the network's
     gateway) and no reverse proxy in between – the Host header alone can be
     set by anybody, and a proxy without ProxyPreserveHost sends "localhost"
     for every internet client."""
-    host = request.headers.get("host", "").lower()
-    if host.startswith("["):
-        host = host.split("]")[0] + "]"
-    else:
-        host = host.rsplit(":", 1)[0] if host.count(":") == 1 else host
+    host = _host(request)
     if not (host in LOCAL_HOSTS or host.endswith(".localhost")):
         return False
     if proxy.via_proxy(request.scope):

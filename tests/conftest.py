@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -8,6 +9,9 @@ from mailanalyzer.config import AccountConfig
 from mailanalyzer.db import init_db, make_engine, make_session_factory
 from mailanalyzer.storage import RawStore
 from mailanalyzer.sync import AccountSyncer
+
+# TestClient sends "Host: testserver"; without a login only allowed names get an answer
+os.environ.setdefault("MA_ALLOWED_HOSTS", "testserver")
 
 
 class Clock:

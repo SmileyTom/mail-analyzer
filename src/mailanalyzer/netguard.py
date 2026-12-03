@@ -111,3 +111,32 @@ class PinnedHTTPHandler(urllib.request.HTTPHandler):
 class PinnedHTTPSHandler(urllib.request.HTTPSHandler):
     def https_open(self, req):
         return self.do_open(_PinnedHTTPS, req, context=self._context)
+
+
+def pinned_ip(host: str) -> str | None:
+    return _PIN.get().get((host or "").lower())
+
+
+def httpx_client(timeout: float):
+    """An httpx client for SDKs (Anthropic): connects to the pinned address of a
+    host (TLS still checks the certificate for the name) and never follows a
+    redirect – the SDK asks httpx to follow them, so the transport drops the
+    ``Location`` header and the SDK sees the 3xx as an error."""
+    try:
+        import httpx2 as httpx       # what the Anthropic SDK uses since 2.x
+    except ImportError:              # pragma: no cover – older SDKs
+        import httpx
+
+    class _Transport(httpx.HTTPTransport):
+        def handle_request(self, request: httpx.Request) -> httpx.Response:
+            host = request.url.host
+            ip = pinned_ip(host)
+            if ip:
+                request.url = request.url.copy_with(host=ip)
+                request.extensions = {**request.extensions, "sni_hostname": host}
+            response = super().handle_request(request)
+            if 300 <= response.status_code < 400:
+                response.headers.pop("Location", None)
+            return response
+
+    return httpx.Client(transport=_Transport(), timeout=timeout, follow_redirects=False)

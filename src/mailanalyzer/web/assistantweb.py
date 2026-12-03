@@ -230,6 +230,43 @@ def shared_usage_by_user(s) -> list[tuple[str, int]]:
         return [(u.label, int(n or 0)) for u, n in rows]
 
 
+def reserve_request(factory, pid: int, uid: int, borrowed: bool) -> None:
+    """Count one request *before* it is made, then check the daily limits; over
+    the limit the count is rolled back. Counting first (an atomic
+    ``requests = requests + 1``) means parallel requests cannot all pass the
+    check and the counter loses no updates."""
+    from sqlalchemy import update
+    from sqlalchemy.exc import IntegrityError
+
+    from ..models import AiUsage
+    day = _today()
+    key = (AiUsage.day == day, AiUsage.provider_id == pid, AiUsage.owner_id == uid)
+    with tenancy.as_user(uid), factory() as s:
+        # write first: the row lock (Postgres) or the write lock (SQLite) orders parallel requests
+        done = s.execute(update(AiUsage).where(*key).values(requests=AiUsage.requests + 1)
+                         .execution_options(synchronize_session=False)).rowcount
+        if not done:
+            try:
+                with s.begin_nested():
+                    s.add(AiUsage(day=day, provider_id=pid, owner_id=uid, requests=1, chars_in=0, chars_out=0))
+            except IntegrityError:      # created by a parallel request in the meantime
+                s.execute(update(AiUsage).where(*key).values(requests=AiUsage.requests + 1)
+                          .execution_options(synchronize_session=False))
+        why = None
+        limit = per_day(s)
+        if limit and usage_today(s) > limit:
+            why = f"Tageslimit erreicht ({limit} KI-Anfragen) – unter Einstellungen → KI & MCP änderbar"
+        elif borrowed:
+            limit = shared_per_day(s)
+            if limit and usage_today(s, shared_only=True) > limit:
+                why = (f"Tageslimit für den geteilten Anbieter erreicht ({limit} KI-Anfragen) – "
+                       "das legt ein Admin fest")
+        if why:
+            s.rollback()
+            raise AssistantError(why)
+        s.commit()
+
+
 def _is_admin_user(factory, uid: int) -> bool:
     from ..models import AppUser
     with tenancy.system(), factory() as s:
@@ -245,21 +282,13 @@ def provider_cfg(request: Request, p: AiProvider) -> dict:
     borrowed = p.owner_id != uid
 
     def check():
-        with tenancy.as_user(uid), factory() as s:
-            limit = per_day(s)
-            if limit and usage_today(s) >= limit:
-                raise AssistantError(f"Tageslimit erreicht ({limit} KI-Anfragen) – unter Einstellungen → KI & MCP änderbar")
-            limit = shared_per_day(s) if borrowed else 0
-            if limit and usage_today(s, shared_only=True) >= limit:
-                raise AssistantError(f"Tageslimit für den geteilten Anbieter erreicht ({limit} KI-Anfragen) – "
-                                     "das legt ein Admin fest")
+        reserve_request(factory, pid, uid, borrowed)
 
     def add(chars_in: int, chars_out: int):
         with tenancy.as_user(uid), session_scope(factory) as s:
             row = s.get(AiUsage, (_today(), pid, uid)) or AiUsage(day=_today(), provider_id=pid, owner_id=uid,
                                                                    requests=0, chars_in=0, chars_out=0)
-            row.requests += 1
-            row.chars_in += chars_in
+            row.chars_in += chars_in          # the request itself was counted by check()
             row.chars_out += chars_out
             s.add(row)
 

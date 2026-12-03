@@ -15,8 +15,8 @@ MCP**, like a mailbox, with a connection test that lists the available models:
 * local models via Ollama or LM Studio – nothing leaves your computer
 
 API keys are stored encrypted. Per provider you choose what the assistant may see (the same levels
-as for MCP) and whether address local parts are pseudonymised (`anna.berg@…` becomes `p1@…`, the
-domain stays). A daily limit caps the number of AI requests; usage per day is shown. Every lookup
+as for MCP) and whether addresses and names are pseudonymised (`anna.berg@…` becomes `p1@…`, the
+domain stays; the display names of senders and contacts become "Person 1", …). A daily limit caps the number of AI requests; usage per day is shown. Every lookup
 is logged. AI answers can be wrong – the traffic light and the app's own checks stay authoritative.
 
 With a provider set up, two more buttons appear – both only act when clicked:
@@ -42,6 +42,8 @@ read: nothing is sent, moved, deleted or changed. Off by default; switch it on u
 | text | plus the message text |
 | full | plus the raw message (.eml) |
 
+Below "text", free-text search only looks at subject, sender and recipients.
+
 Tools: `search_messages` ([search syntax](FEATURES.md#search-syntax)), `get_message`, `get_raw_message`, `get_thread`,
 `stats`, `domain_report`, `list_mailboxes`, `list_contacts`. Every call is logged on the settings
 page (tool and arguments, no content). Mail content is handed over as untrusted data.
@@ -54,7 +56,7 @@ Two ways to connect:
 
 * **HTTP** – create an access key on the settings page (shown once), then
   `claude mcp add --transport http mail-analyzer http://localhost:8080/mcp --header "Authorization: Bearer <key>"`.
-  Keys can be revoked at any time; at most 120 calls per minute and key.
+  Keys can be revoked at any time; at most 120 calls per minute and key (each message of a batch counts; at most 20 per batch).
 * **stdio via Docker** – for clients that start a local command:
   `docker compose exec -T app mail-analyzer mcp` (service `web` in the advanced setup).
 

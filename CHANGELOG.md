@@ -60,6 +60,23 @@ because of rotated keys).
   gives access to that stored copy (mail is stored once per installation) – nothing new is learned,
   since the uploader already has the file.
 
+- AI provider "Anthropic" with an own address: requests go to the checked address and do not follow
+  redirects (before, the SDK followed them and resolved the name itself, so a user without admin
+  rights could reach internal services); error messages of all providers show only the provider's
+  own message, never the page an address answered with.
+- Without a login (level "none") the app only answers to `localhost` names and the names in the new
+  `MA_ALLOWED_HOSTS` (protection against DNS rebinding). **Opening such an installation by IP address
+  or another name now needs that entry**; installations with a login are not affected.
+
+- MCP and assistant below the access level "message text": free-text search only looks at subject,
+  sender and recipients – the number of hits revealed what the text contains.
+- AI daily limits: each request is counted before it is made (atomically), so parallel requests
+  can no longer exceed the limit or lose counts.
+- Pseudonymisation also covers addresses with umlauts or international domains and the display
+  names of senders and contacts ("Person 1").
+- MCP: a JSON-RPC batch holds at most 20 messages, and each one counts towards the limit of 120
+  calls per minute.
+
 ### Fixed
 
 - Uploading only the headers of a message (Outlook "internet headers") gave "probably fraud" for

@@ -171,14 +171,15 @@ class Tools:
         from .models import Message
         limit = _limit(limit, 20, 100)
         offset = _limit(offset, 0, 100_000) if offset else 0
+        body = at_least(self.level, "body")      # below: the text must not decide the hits
         with self.factory() as s:
             stmt = select(Message)
             pq = None
             if query and query.strip():
-                stmt, pq = search.apply(stmt, query.strip()[:500], s.get_bind().dialect.name)
+                stmt, pq = search.apply(stmt, query.strip()[:500], s.get_bind().dialect.name, body=body)
             if pq and pq.errors:
                 raise ToolError("; ".join(pq.errors))
-            score = search.rank(pq) if pq and order == "relevance" and pq.text else None
+            score = search.rank(pq, body=body) if pq and order == "relevance" and pq.text else None
             stmt = (stmt.order_by(score.desc(), Message.date.desc().nulls_last()) if score is not None
                     else stmt.order_by(Message.date.desc().nulls_last(), Message.id.desc()))
             total = s.scalar(select(func.count()).select_from(stmt.order_by(None).subquery()))
@@ -416,7 +417,8 @@ def _fill(text: str, params: dict) -> str:
 
 
 # --------------------------------------------------------- tool catalogue
-SEARCH_HELP = ("Search syntax of mail-analyzer. Free text searches subject, sender, recipients and body. Filters: "
+SEARCH_HELP = ("Search syntax of mail-analyzer. Free text searches subject, sender, recipients and – from access level \"body\" on – the "
+               "message text. Filters: "
                "from: to: subject: dkim: spf: dmarc: arc: (pass, fail, none, softfail, temperror, permerror), "
                "d:<dkim domain>, has:attachment, is:unread, is:flagged, is:deleted, is:upload, is:contact, "
                "is:suspicious, risk:high|warn|ok, tag:<name>, contact:<name>, contact:mismatch, account:<id>, "
