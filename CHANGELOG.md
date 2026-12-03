@@ -38,6 +38,10 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - Security fix (Postgres): after a streamed query (e.g. the dashboard) the row-level security
   layer could keep the previous user's setting on that database connection. The per-user filter
   of the app still applied; the database layer now switches reliably.
+- Security fix: a stored mailbox password or AI key is only used for the server it was entered
+  for. If server, port, encryption or user name change, the password (or key) has to be typed
+  again – a stolen session can no longer send it to another host. Unencrypted IMAP can no longer
+  be chosen in the form.
 - Fix: attachments with characters such as € or emoji in the file name could not be downloaded.
 - Fix: a mail with a very deeply nested MIME structure (a trick to make it unreadable) gave an
   error page. It is now shown as text and the analysis warns about the structure.

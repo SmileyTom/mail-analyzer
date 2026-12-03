@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -55,6 +56,19 @@ def _plain_key(request: Request, p: AiProvider) -> str | None:
 
 
 # ------------------------------------------------------------- providers
+NEW_KEY = "Adresse oder Anbieter geändert – bitte den Schlüssel erneut eingeben."
+
+
+def _target(kind: str, base: str | None) -> tuple[str, str]:
+    return kind, (base or KINDS.get(kind, ("", "", ""))[1] or "").rstrip("/")
+
+
+def key_would_move(p: AiProvider | None, kind: str, base: str | None) -> bool:
+    """The stored key only goes to the address it was entered for (a stolen
+    session must not redirect it to its own server)."""
+    return p is not None and bool(p.api_key) and _target(p.kind, p.base_url) != _target(kind, base)
+
+
 @router.post("/settings/ai/providers")
 async def provider_save(request: Request):
     gate = _gate(request)
@@ -79,6 +93,8 @@ async def provider_save(request: Request):
         p = s.get(AiProvider, pid) if pid else None
         if p is not None and not is_own(p):
             raise HTTPException(404)          # a shared provider stays the admin's
+        if not key and form.get("clear_key") != "on" and key_would_move(p, kind, base):
+            return RedirectResponse("/settings/ai?" + urlencode({"error": NEW_KEY}), status_code=303)
         if p is None:
             p = AiProvider(kind=kind, created_at=utcnow(), active=active_provider(s) is None)
             s.add(p)
@@ -114,6 +130,8 @@ async def provider_test(request: Request):
             if p is not None and not is_own(p):
                 # the stored key never goes to an address another user typed in
                 return JSONResponse({"ok": False, "error": "Nur für eigene Anbieter"}, status_code=403)
+            if key_would_move(p, kind, cfg["base_url"]):
+                return JSONResponse({"ok": False, "error": NEW_KEY})
             cfg["api_key"] = _plain_key(request, p) if p else None
     try:
         models = await run_in_threadpool(list_models, cfg)

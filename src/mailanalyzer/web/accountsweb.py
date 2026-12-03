@@ -80,7 +80,9 @@ def form_to_data(form, existing: dict | None, account_id: str) -> dict:
     else:
         data["host"] = str(form.get("host") or "").strip() or None
         data["port"] = int(form.get("port") or 993)
-        data["tls"] = str(form.get("tls") or "implicit")
+        tls = str(form.get("tls") or "implicit")
+        # unencrypted only where it was set before (config.yaml): the form offers no such option
+        data["tls"] = tls if tls in ("implicit", "starttls") or tls == (existing or {}).get("tls") else "implicit"
     data["mode"] = "read_write" if form.get("mode") == "read_write" else "read_only"
     data["mark_read_on_open"] = form.get("mark_read_on_open") == "on"
     data["enabled"] = form.get("enabled") == "on"
@@ -108,6 +110,35 @@ def form_to_data(form, existing: dict | None, account_id: str) -> dict:
         rest = [i for i in identities[1:] if i.get("address", "").lower() != address.lower()]
         data["identities"] = [first] + rest
     return data
+
+
+NEW_PASSWORD = "Server oder Benutzername geändert – bitte das Passwort erneut eingeben."
+
+
+def _targets(data: dict) -> tuple | None:
+    """Where the passwords go: (IMAP server and user, SMTP server or None) – presets resolved."""
+    try:
+        cfg = AccountConfig.model_validate({"id": "x", **{k: v for k, v in data.items() if k not in appconfig.NOT_STORED},
+                                            "source": "app"})
+    except (ValidationError, ValueError):
+        return None
+    smtp = cfg.send.smtp if cfg.send.enabled else None
+    return ((cfg.host, cfg.port, cfg.tls, cfg.username.lower()),
+            (smtp.host, smtp.port, smtp.security) if smtp else None)
+
+
+def server_changed(old: dict | None, new: dict, password: str, smtp_password: str = "") -> bool:
+    """The stored password may only go to the server it was entered for: a
+    changed server (or user name) needs it typed again – otherwise a stolen
+    session could send it to any host."""
+    if old is None:
+        return False
+    before, after = _targets(old), _targets(new)
+    if before is None or after is None:
+        return not password            # cannot compare: only with a typed password
+    if not password and before[0] != after[0]:
+        return True
+    return not (password or smtp_password) and after[1] is not None and after[1] != before[1]
 
 
 def _error_text(exc: Exception) -> str:
@@ -182,6 +213,8 @@ async def account_save(request: Request):
                 account_id = appconfig.new_account_id(s, request.app.state.config,
                                                       str(form.get("username") or ""))
             data = form_to_data(form, existing.data if existing else None, account_id)
+            if server_changed(existing.data if existing else None, data, password, str(smtp_password or "")):
+                raise ValueError(NEW_PASSWORD)
             appconfig.save_account(s, appconfig.key_for(live.file_cfg), data, password or None,
                                    None if smtp_password is None else str(smtp_password) or None)
     except (ValueError, ValidationError, ConfigError) as exc:
@@ -271,6 +304,8 @@ async def account_test(request: Request):
     existing = _record(request, account_id) if account_id else None
     data = form_to_data(form, existing.data if existing else None, account_id or "test")
     password = str(form.get("password") or "")
+    if server_changed(existing.data if existing else None, data, password):
+        return JSONResponse({"ok": False, "imap": NEW_PASSWORD})
     if not password and existing is not None:
         stored = appconfig.account_from_record(existing, appconfig.key_for(_live(request).file_cfg))
         password = stored._imap_password or ""

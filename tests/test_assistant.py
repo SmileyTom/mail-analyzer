@@ -320,3 +320,29 @@ def test_openai_uses_responses_api(tools, monkeypatch):
     assert asst.complete({"kind": "openai", "model": "gpt-x", "api_key": "k"}, "sys", "p", 500) == "ok"
     assert sent[0][0].endswith("/responses") and sent[0][1]["max_output_tokens"] == 500
     assert "max_tokens" not in sent[0][1]
+
+
+def test_stored_key_never_goes_to_a_changed_address(client, monkeypatch):
+    """SEC-12: a new base_url with an empty key field reused the stored key."""
+    from sqlalchemy import select
+
+    from mailanalyzer.models import AiProvider
+    client.post("/settings/ai/providers", headers=ORIGIN,
+                data={"kind": "openai", "api_key": "sk-geheim", "level": "meta", "model": "gpt"})
+    with client.app.state.factory() as s:
+        pid = s.scalars(select(AiProvider.id)).one()
+    calls = []
+    monkeypatch.setattr("mailanalyzer.web.assistantweb.list_models", lambda cfg: calls.append(cfg) or ["m"])
+    same = {"kind": "openai", "id": str(pid), "level": "meta", "model": "gpt"}
+    assert client.post("/settings/ai/providers/test", headers=ORIGIN, data=same).json()["ok"]
+    for change in ({"base_url": "https://evil.example/v1"}, {"kind": "compatible", "base_url": "https://evil.example"}):
+        calls.clear()
+        r = client.post("/settings/ai/providers/test", headers=ORIGIN, data={**same, **change}).json()
+        assert r["ok"] is False and "Schlüssel erneut" in r["error"] and calls == []
+        r = client.post("/settings/ai/providers", headers=ORIGIN, follow_redirects=False, data={**same, **change})
+        assert "error=" in r.headers["location"]
+    with client.app.state.factory() as s:
+        assert s.get(AiProvider, pid).base_url in (None, "https://api.openai.com/v1")
+    r = client.post("/settings/ai/providers", headers=ORIGIN, follow_redirects=False,
+                    data={**same, "base_url": "https://other.example/v1", "api_key": "sk-neu"})
+    assert "saved=1" in r.headers["location"]

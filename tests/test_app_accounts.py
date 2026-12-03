@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import base64
 import threading
 import time
@@ -213,14 +215,15 @@ def test_import_and_connection_test(client, monkeypatch):
 
     from mailanalyzer.web import accountsweb
     seen = {}
-    monkeypatch.setattr(accountsweb, "test_imap", lambda cfg: seen.setdefault("imap", cfg.password()) and "Anmeldung ok")
+    monkeypatch.setattr(accountsweb, "test_imap", lambda cfg: seen.update(imap=cfg.password()) or "Anmeldung ok")
     monkeypatch.setattr(accountsweb, "test_smtp", lambda cfg: "SMTP ok")
     r = client.post("/settings/accounts/test", headers=ORIGIN, data=FORM)
     assert r.json() == {"ok": True, "imap": "Anmeldung ok", "smtp": "SMTP ok"} and seen["imap"] == "imap-pw"
     # stored password is used when the field is left empty
     r = client.post("/settings/accounts/test", headers=ORIGIN,
-                    data={**FORM, "account_id": "filebox", "preset": "gmx", "password": "", "send": ""})
-    assert r.json()["ok"] and seen["imap"] == "imap-pw"
+                    data={**FORM, "account_id": "filebox", "preset": "gmx", "username": "filebox@gmx.net",
+                          "password": "", "send": ""})
+    assert r.json()["ok"] and seen["imap"] == "file-secret"
 
     def boom(cfg):
         raise OSError("connection refused")
@@ -256,3 +259,34 @@ def test_own_server_can_send(client):
     assert acc.can_send and acc.send.smtp.host == "smtp.example.org" and acc.send.smtp.security == "tls"
     page = client.get("/settings/accounts/me-example-org").text
     assert 'name="smtp_host" value="smtp.example.org"' in page and "Lesen und aufräumen" in page
+
+
+def test_stored_password_never_goes_to_a_changed_server(client, monkeypatch):
+    """SEC-03: host changed + empty password sent the stored password to that host."""
+    from mailanalyzer.web import accountsweb
+    calls = []
+    monkeypatch.setattr(accountsweb, "test_imap", lambda cfg: calls.append(cfg.host) or "Anmeldung ok")
+    monkeypatch.setattr(accountsweb, "test_smtp", lambda cfg: "SMTP ok")
+    own = {**FORM, "preset": "", "host": "imap.example.org", "port": "993", "tls": "implicit", "send": "",
+           "username": "ich@example.org"}
+    client.post("/settings/accounts/save", headers=ORIGIN, data=own)
+    aid = "ich-example-org"
+    assert client.app.state.config.account(aid).host == "imap.example.org"
+    same = {**own, "account_id": aid, "password": ""}
+    assert client.post("/settings/accounts/test", headers=ORIGIN, data=same).json()["ok"]   # unchanged: fine
+    for change in ({"host": "evil.example"}, {"port": "143"}, {"tls": "starttls"}, {"username": "x@example.org"},
+                   {"send": "on", "smtp_host": "evil.example", "smtp_port": "587"}):
+        calls.clear()
+        r = client.post("/settings/accounts/test", headers=ORIGIN, data={**same, **change})
+        assert r.json() == {"ok": False, "imap": accountsweb.NEW_PASSWORD} and calls == [], change
+        r = client.post("/settings/accounts/save", headers=ORIGIN, data={**same, **change})
+        assert r.status_code == 422, change
+    acc = client.app.state.config.account(aid)
+    assert acc.host == "imap.example.org" and acc.port == 993 and not acc.send.enabled
+    # typed again: allowed
+    r = client.post("/settings/accounts/save", headers=ORIGIN, data={**same, "host": "imap2.example.org",
+                                                                      "password": "neu"})
+    assert client.app.state.config.account(aid).host == "imap2.example.org"
+    # no unencrypted connection through the form
+    client.post("/settings/accounts/save", headers=ORIGIN, data={**same, "host": "imap2.example.org", "tls": "none"})
+    assert client.app.state.config.account(aid).tls == "implicit"
