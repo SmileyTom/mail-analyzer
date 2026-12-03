@@ -3,6 +3,12 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
+## Unreleased
+
+- Fix: a draft deleted or sent in its own tab (e.g. on the phone) stayed in the open drafts list
+  until a manual reload. Drafts and outbox lists now refresh when a draft changes in another tab
+  or when you come back to them.
+
 ## 1.2.1 – 2026-12-02
 
 - MCP: a new setting lets AI programs add and remove tags (off by default). Tags are local labels;

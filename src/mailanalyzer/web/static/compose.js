@@ -53,6 +53,7 @@
       const { res, data } = await post("/compose/" + draft + "/save", fields());
       if (!res.ok) throw new Error(data.error || res.status);
       status.textContent = T("Gespeichert") + " " + data.saved_at;
+      changed();
     } catch (e) {
       if (e.message !== "reauth") { dirty = true; status.textContent = T("Speichern fehlgeschlagen"); }
     }
@@ -151,11 +152,21 @@
     if (res.ok) renderAttachments(data.attachments); else showError(data.error || res.status);
   });
 
+  // tell open draft/outbox lists in other tabs to refresh
+  function changed() {
+    try { localStorage.setItem("ma:drafts", String(Date.now())); } catch (e) { /* private mode */ }
+  }
+
   // ------------------------------------------------------------- discard
   $(".discard").addEventListener("click", async function () {
     if (!window.confirm(T("Entwurf löschen?"))) return;
     const { res, data } = await post("/compose/" + draft + "/delete");
-    if (res.ok) { dirty = false; window.close(); window.location.href = "/drafts"; }
+    if (res.ok) {
+      dirty = false;
+      changed();
+      window.close();
+      window.location.href = "/drafts";
+    }
     else showError(data.error || res.status);
   });
 
@@ -231,7 +242,7 @@
       if (!res.ok) continue;
       const s = await res.json();
       const text = sending.querySelector(".sending-text");
-      if (s.state === "sent") { text.textContent = T("Gesendet ✓"); setTimeout(function () { window.close(); }, 1500); return; }
+      if (s.state === "sent") { changed(); text.textContent = T("Gesendet ✓"); setTimeout(function () { window.close(); }, 1500); return; }
       if (s.state === "failed") { text.textContent = ""; sending.hidden = true; lock(false); showError(T("Senden fehlgeschlagen") + ": " + (s.error || "")); return; }
       if (s.state === "uncertain") { text.textContent = T("Unklar, ob die Mail angekommen ist – siehe Postausgang"); return; }
       if (s.state === "queued" && s.error) { text.textContent = T("Wartet auf erneuten Versuch – siehe Postausgang") + " (" + s.error + ")"; return; }

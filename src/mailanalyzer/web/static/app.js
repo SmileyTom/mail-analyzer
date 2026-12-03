@@ -580,6 +580,21 @@
     return runAction(purpose, items, target);
   }
 
+  // ------------------------------------- drafts and outbox stay current
+  // Drafts open in their own tab. When one is deleted or sent there, this
+  // list would still show it: reload when another tab signals a change
+  // (localStorage event) or when the page becomes visible / is restored.
+  if (document.querySelector("main.drafts, main.outbox")) {
+    let shown = Date.now();
+    const reload = function () { window.location.reload(); };
+    window.addEventListener("storage", function (ev) { if (ev.key === "ma:drafts") reload(); });
+    window.addEventListener("pageshow", function (ev) { if (ev.persisted) reload(); });
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden && Date.now() - shown > 1000) reload();
+      shown = Date.now();
+    });
+  }
+
   // ------------------------------------------------- AI provider form
   document.addEventListener("change", function (ev) {
     const sel = ev.target.closest(".ai-kind");
