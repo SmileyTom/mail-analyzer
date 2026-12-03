@@ -36,6 +36,7 @@ class AnalysisContext:
     message_date: datetime | None = None
     trust_boundary: list[str] = field(default_factory=list)
     results: dict[str, ModuleResult] = field(default_factory=dict)
+    truncated: bool = False                 # only the headers are stored (Message.truncated)
 
     def values(self, name: str) -> list[str]:
         name = name.lower()

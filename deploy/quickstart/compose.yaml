@@ -25,6 +25,8 @@ services:
   app:
     image: ghcr.io/smileytom/mail-analyzer:${MA_VERSION:-latest}
     restart: unless-stopped
+    # web, worker and backup in one container; if it runs out of memory only it restarts, not the database
+    mem_limit: ${MA_MEM_LIMIT:-2g}
     ports:
       - "127.0.0.1:${MA_PORT:-8080}:8080"
     environment:

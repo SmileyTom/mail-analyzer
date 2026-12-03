@@ -83,6 +83,8 @@ def compare(s: Session, ca: ContactAddress, m: Message) -> str | None:
         return None
     if m.analysis_version == 0 or not _timely(m):
         return None
+    if m.truncated and m.auth_dmarc != "pass":
+        return None     # headers only: DKIM could not be checked, that is no deviation
     if m.auth_dmarc != "pass":
         return "mismatch"
     if ca.expect_mode == "manual" or not (ca.expect_dkim or ca.expect_spf):

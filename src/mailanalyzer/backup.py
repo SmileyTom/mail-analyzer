@@ -72,7 +72,7 @@ HEARTBEAT_SECONDS = 60
 ARCHIVE_RE = re.compile(r"^(\d{4})(?:-(\d{2}))?\.7z$")
 INDEX_NAME = "_index.7z"
 MANIFEST_FIELDS = ["path", "date", "from", "to", "subject", "folder", "message_id", "sha256",
-                   "status", "deleted_at"]
+                   "status", "deleted_at", "headers_only"]
 README = """mail-analyzer – E-Mail-Backup
 ==============================
 
@@ -91,6 +91,8 @@ Die Archive sind mit AES-256 verschlüsselt (auch die Dateinamen).
 Struktur im Archiv: <Ordner>/<Datum>_<Hash>.eml, gelöschte Mails unter _deleted/.
 Jede .eml ist byte-genau wie vom Server geliefert (DKIM-prüfbar).
 manifest.csv listet Datum, Absender, Empfänger, Betreff und Status.
+Ausnahme: headers_only=yes im Manifest – die Mail war zu groß, im Archiv
+stehen nur ihre Kopfzeilen. Vollständig liegt sie nur auf dem Mailserver.
 """
 
 
@@ -106,6 +108,7 @@ class Entry:
     message_id: str
     status: str            # present | deleted
     deleted_at: str
+    headers_only: bool = False   # too large: the archived file has the headers only
 
 
 def seven_zip() -> str:
@@ -170,6 +173,7 @@ def collect(s: Session, account_id: str, now: datetime) -> dict[str, list[Entry]
                 to=msg.to_addrs or "", subject=msg.subject or "", folder=folder.name,
                 message_id=msg.message_id or "", status=status,
                 deleted_at=deleted_at.isoformat() if deleted_at else "",
+                headers_only=bool(msg.truncated),
             ))
     for entries in periods.values():
         entries.sort(key=lambda e: (e.date, e.path))
@@ -197,7 +201,7 @@ def manifest_csv(entries: list[Entry], archive: str | None = None) -> bytes:
     w.writerow(fields)
     for e in entries:
         row = [e.path, e.date.isoformat(), e.from_, e.to, e.subject, e.folder, e.message_id,
-               e.sha256, e.status, e.deleted_at]
+               e.sha256, e.status, e.deleted_at, "yes" if e.headers_only else ""]
         if archive is not None:
             row.append(archive)
         w.writerow(row)

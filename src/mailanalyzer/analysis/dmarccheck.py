@@ -82,6 +82,10 @@ class DmarcModule(Module):
         data.update({"p": tags.get("p"), "sp": tags.get("sp"), "pct": tags.get("pct", "100"),
                      "rua": tags.get("rua"), "ruf": tags.get("ruf"), "effective_policy": policy})
         passed = bool(dkim_aligned) or spf_aligned
+        if not passed and dkim_res is not None and dkim_res.data.get("truncated"):
+            # DKIM could not be checked (headers only): no verdict rather than a false "fail"
+            return ModuleResult("neutral", "nicht prüfbar – DKIM ohne Mailinhalt nicht prüfbar, SPF passt nicht",
+                                {**data, "truncated": True})
         status = "pass" if passed else "fail"
         how = []
         if dkim_aligned:

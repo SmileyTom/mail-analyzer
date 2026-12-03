@@ -18,6 +18,7 @@ import quopri
 import re
 import zipfile
 from dataclasses import dataclass, field
+from typing import BinaryIO, Iterator
 from email.parser import BytesHeaderParser
 from email.policy import compat32
 
@@ -94,67 +95,90 @@ def _finish(lines: list[bytes]) -> bytes:
 def split_upload(name: str, data: bytes, max_total: int, _nested: bool = False) -> Result:
     """Raw messages contained in one uploaded file."""
     res = Result()
+    for x in iter_upload(name, data, max_total, _nested):
+        (res.items.append if isinstance(x, Item) else res.errors.append)(x)
+    return res
+
+
+def iter_upload(name: str, data: bytes | BinaryIO, max_total: int, _nested: bool = False,
+                max_member: int | None = None) -> Iterator[Item | str]:
+    """The mails of one uploaded file, one after the other (an Item), and what
+    went wrong (a str). ``data`` may be an open file: a zip is then read from
+    it member by member instead of holding the whole archive in memory."""
     label = name or "Datei"
+    if not isinstance(data, (bytes, bytearray)):
+        head = data.read(len(ZIP_MAGIC))
+        data.seek(0)
+        if head == ZIP_MAGIC and not _nested:
+            yield from _iter_zip(label, data, max_total, max_member)
+            return
+        data = data.read(max_total + 1)
     if data.startswith(OLE_MAGIC) or label.lower().endswith(".msg"):
-        res.errors.append(f"{label}: {MSG_HINT}")
-        return res
+        yield f"{label}: {MSG_HINT}"
+        return
     if data.startswith(ZIP_MAGIC):
         if _nested:
-            res.errors.append(f"{label}: Zip im Zip wird nicht entpackt")
-            return res
-        return _split_zip(label, data, max_total)
+            yield f"{label}: Zip im Zip wird nicht entpackt"
+            return
+        yield from _iter_zip(label, io.BytesIO(data), max_total, max_member)
+        return
     stripped = clean(data)
     if stripped.startswith(b"From ") and not looks_like_mail(stripped):
         msgs = split_mbox(stripped)
         good = [m for m in msgs if looks_like_mail(m)]
         if not good:
-            res.errors.append(f"{label}: keine E-Mails im mbox gefunden")
+            yield f"{label}: keine E-Mails im mbox gefunden"
         for i, m in enumerate(good[:MAX_MESSAGES], 1):
-            res.items.append(Item(f"{label} #{i}", clean(m)))
+            yield Item(f"{label} #{i}", clean(m))
         if len(good) > MAX_MESSAGES:
-            res.errors.append(f"{label}: nur die ersten {MAX_MESSAGES} Mails übernommen")
-        return res
+            yield f"{label}: nur die ersten {MAX_MESSAGES} Mails übernommen"
+        return
     if not looks_like_mail(stripped):
-        res.errors.append(f"{label}: keine E-Mail erkannt (erwartet .eml, .mbox oder .zip)")
-        return res
-    res.items.append(Item(label, stripped))
-    return res
+        yield f"{label}: keine E-Mail erkannt (erwartet .eml, .mbox oder .zip)"
+        return
+    yield Item(label, stripped)
 
 
-def _split_zip(label: str, data: bytes, max_total: int) -> Result:
-    res = Result()
+def _iter_zip(label: str, fh: BinaryIO, max_total: int, max_member: int | None) -> Iterator[Item | str]:
     try:
-        zf = zipfile.ZipFile(io.BytesIO(data))
+        zf = zipfile.ZipFile(fh)
     except zipfile.BadZipFile:
-        res.errors.append(f"{label}: beschädigte Zip-Datei")
-        return res
+        yield f"{label}: beschädigte Zip-Datei"
+        return
     members = [i for i in zf.infolist()
                if not i.is_dir() and not i.filename.startswith("__MACOSX/")
                and not i.filename.rsplit("/", 1)[-1].startswith(".")]
     if len(members) > MAX_ZIP_MEMBERS:
-        res.errors.append(f"{label}: zu viele Dateien im Zip (höchstens {MAX_ZIP_MEMBERS})")
-        return res
-    total = 0
+        yield f"{label}: zu viele Dateien im Zip (höchstens {MAX_ZIP_MEMBERS})"
+        return
+    total = count = 0
+    found = False
     for info in members:
         total += info.file_size
         if total > max_total:   # zip bomb / far too large
-            res.errors.append(f"{label}: entpackt größer als {max_total // (1024 * 1024)} MB – Rest übersprungen")
-            break
+            yield f"{label}: entpackt größer als {max_total // (1024 * 1024)} MB – Rest übersprungen"
+            return
         if info.flag_bits & 0x1:
-            res.errors.append(f"{label}: verschlüsselte Zip-Dateien werden nicht unterstützt")
-            break
-        with zf.open(info) as fh:
-            content = fh.read(max_total + 1)
-        sub = split_upload(f"{label}/{info.filename}", content, max_total, _nested=True)
-        res.items.extend(sub.items)
-        res.errors.extend(sub.errors)
-        if len(res.items) >= MAX_MESSAGES:
-            res.items = res.items[:MAX_MESSAGES]
-            res.errors.append(f"{label}: nur die ersten {MAX_MESSAGES} Mails übernommen")
-            break
-    if not res.items and not res.errors:
-        res.errors.append(f"{label}: keine E-Mails im Zip gefunden")
-    return res
+            yield f"{label}: verschlüsselte Zip-Dateien werden nicht unterstützt"
+            return
+        member = f"{label}/{info.filename}"
+        if max_member is not None and info.file_size > max_member:
+            yield f"{member}: größer als {max_member // (1024 * 1024)} MB"
+            found = True
+            continue
+        with zf.open(info) as fh_member:   # one member in memory at a time
+            content = fh_member.read(max_total + 1)
+        for x in iter_upload(member, content, max_total, _nested=True):
+            found = True
+            if isinstance(x, Item):
+                count += 1
+                if count > MAX_MESSAGES:
+                    yield f"{label}: nur die ersten {MAX_MESSAGES} Mails übernommen"
+                    return
+            yield x
+        del content
+    if not found:
+        yield f"{label}: keine E-Mails im Zip gefunden"
 
 
 # ------------------------------------------------------------ attached mails

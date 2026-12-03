@@ -46,9 +46,10 @@ def test_initial_sync_discovers_all_folders(syncer, factory, store):
                for _, items in imap.fetch_log)
 
 
-def test_huge_mail_is_kept_with_headers_only(syncer, factory, store):
+def test_huge_mail_is_kept_with_headers_only(syncer, factory, store, clock):
     syncer.cfg.max_message_mb = 1
     imap = FakeIMAP()
+    imap.folders.setdefault("Archiv", __import__("fake_imap").FakeFolder())
     imap.add("INBOX", make_raw(1))
     imap.add("INBOX", make_raw(2) + b"x" * (2 * 1024 * 1024))
     stats = syncer.run(imap)
@@ -57,10 +58,18 @@ def test_huge_mail_is_kept_with_headers_only(syncer, factory, store):
     with factory() as s:
         big = s.scalar(select(Message).where(Message.subject == "Test message 2"))
         raw = store.get(big.sha256)
-        assert len(raw) < 10_000 and b"X-Mail-Analyzer-Truncated: headers only" in raw
+        assert len(raw) < 10_000 and b"nur die Kopfzeilen" in raw
         assert b"Message-ID: <msg2@example.org>" in raw
+        assert big.truncated and big.size > 2 * 1024 * 1024        # the real size, not the stub's
         small = s.scalar(select(Message).where(Message.subject == "Test message 1"))
-        assert store.get(small.sha256) == make_raw(1)
+        assert store.get(small.sha256) == make_raw(1) and not small.truncated
+    # moved on the server: recognised as the same mail, also with another limit
+    syncer.cfg.max_message_mb = 2
+    uid = next(u for u, (r, _) in imap.folders["INBOX"].messages.items() if len(r) > 1000)
+    imap.move_msg("INBOX", uid, "Archiv")
+    clock.advance(60)
+    stats = syncer.run(imap)
+    assert stats.get("new", 0) == 0 and stats["moved"] == 1
 
 
 def test_resync_without_changes_is_idempotent(syncer, factory):

@@ -171,3 +171,17 @@ def test_lf_only_message_is_normalised(fake_spf):
     raw = signed_mail().replace(b"\r\n", b"\n")
     res, _ = run(raw, dns_for_sender())
     assert res["dkim"].status == "pass"
+
+
+def test_headers_only_mail_is_not_a_dkim_failure(fake_spf):
+    # a mail above max_message_mb: headers kept, the body replaced by a note
+    head = signed_mail().split(b"\r\n\r\n", 1)[0]
+    stub = head + b"\r\n\r\n[mail-analyzer: nur die Kopfzeilen]\r\n"
+    res, _ = analyze_raw(stub, dns_for_sender(), ALL_MODULES, TRUST)
+    assert res["dkim"].status == "fail"                          # without the mark: a false alarm
+    res, _ = analyze_raw(stub, dns_for_sender(), ALL_MODULES, TRUST, truncated=True)
+    assert res["dkim"].status == "neutral" and "nicht prüfbar" in res["dkim"].summary
+    assert res["dmarc"].status == "pass"                         # SPF still aligns
+    other_ip = stub.replace(b"[80.1.2.10]", b"[90.1.2.7]")
+    res, _ = analyze_raw(other_ip, dns_for_sender(), ALL_MODULES, TRUST, truncated=True)
+    assert res["spf"].status == "fail" and res["dmarc"].status == "neutral"   # unknown, not "fail"

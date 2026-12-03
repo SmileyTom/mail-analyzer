@@ -63,6 +63,9 @@ def _header_counts(headers: list[tuple[str, str]]) -> dict[str, int]:
     return counts
 
 
+NOT_CHECKABLE = "nicht prüfbar – die Mail ist zu groß, gespeichert sind nur die Kopfzeilen"
+
+
 class DkimModule(Module):
     name = "dkim"
     title = "DKIM"
@@ -72,6 +75,8 @@ class DkimModule(Module):
         sig_values = ctx.values("DKIM-Signature")
         if not sig_values:
             return ModuleResult("none", "keine DKIM-Signatur", {"signatures": []})
+        if ctx.truncated:   # the signature covers the body, which is not stored
+            return ModuleResult("neutral", NOT_CHECKABLE, {"signatures": [], "truncated": True})
         counts = _header_counts(ctx.headers)
         body_len = len(ctx.raw.split(b"\r\n\r\n", 1)[-1]) if b"\r\n\r\n" in ctx.raw else None
         sigs = []
@@ -131,6 +136,8 @@ class ArcModule(Module):
     def run(self, ctx: AnalysisContext) -> ModuleResult:
         if not ctx.values("ARC-Seal"):
             return ModuleResult("none", "keine ARC-Kette", {})
+        if ctx.truncated:
+            return ModuleResult("neutral", NOT_CHECKABLE, {"truncated": True})
         log, collector = _logger()
         try:
             cv, results, reason = dkim.arc_verify(ctx.raw, logger=log, dnsfunc=ctx.dns.dkim_dnsfunc)

@@ -26,6 +26,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.hybrid import hybrid_property
@@ -114,6 +115,8 @@ class Message(Base):
     to_addrs: Mapped[str | None] = mapped_column(Text)
     date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     has_attachments: Mapped[bool] = mapped_column(Boolean, default=False)
+    # too large: only the headers are stored (sync max_message_mb), the full mail stays on the server
+    truncated: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     snippet: Mapped[str | None] = mapped_column(Text)
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     # (upload_name / deleted_on_server_at are per user since 0017: see MessageUserState)

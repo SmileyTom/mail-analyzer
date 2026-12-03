@@ -15,6 +15,9 @@ x-app: &app
     dockerfile: docker/Dockerfile
   image: mail-analyzer:latest
   restart: unless-stopped
+  # Upper bound per container: if an upload or a huge mail needs too much
+  # memory, only that container restarts – not the database next to it.
+  mem_limit: ${MA_MEM_LIMIT:-1536m}
   env_file:
     - path: .env
       required: false

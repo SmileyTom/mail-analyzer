@@ -11,8 +11,8 @@ import pytest
 import random
 import threading
 
-from mailanalyzer.backup import (REQUEST_KEY, STATUS_KEY, VERIFY_KEY, BackupRunner, collect, get_setting,
-                                 next_run, period_of, safe_folder, serve, update_setting)
+from mailanalyzer.backup import (README, REQUEST_KEY, STATUS_KEY, VERIFY_KEY, BackupRunner, collect, get_setting,
+                                 manifest_csv, next_run, period_of, safe_folder, serve, update_setting)
 from mailanalyzer.config import AppConfig, BackupConfig
 
 from fake_imap import FakeIMAP, make_raw
@@ -46,6 +46,19 @@ def test_collect_groups_and_marks_deleted(syncer, factory, clock):
     assert any(p.startswith("_deleted/INBOX/") for p in paths)
     assert any(p.startswith("Archiv/Alt/") for p in paths)
     assert len(paths) == 3
+
+
+def test_headers_only_mail_is_marked_in_the_manifest(syncer, factory, clock):
+    imap = FakeIMAP()
+    imap.add("INBOX", make_raw(1))
+    imap.add("INBOX", make_raw(2) + b"x" * (2 * 1024 * 1024))
+    syncer.cfg.max_message_mb = 1
+    syncer.run(imap)
+    with factory() as s:
+        entries = [e for es in collect(s, "test", clock()).values() for e in es]
+    rows = list(csv.DictReader(io.StringIO(manifest_csv(entries).decode())))
+    assert sorted(r["headers_only"] for r in rows) == ["", "yes"]
+    assert "headers_only=yes" in README
 
 
 @pytest.mark.skipif(not HAS_7Z, reason="7-Zip not installed")

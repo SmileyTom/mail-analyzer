@@ -43,6 +43,7 @@ log = logging.getLogger(__name__)
 FETCH_BATCH = 50
 FLAG_CHUNK = 1000
 # BODY.PEEK keeps the \Seen flag untouched. Never use BODY[] / RFC822 here.
+TRUNCATED = "truncated"   # marks a headers-only body in the fetch result (not an IMAP item)
 FETCH_ITEMS = [b"BODY.PEEK[]", b"FLAGS", b"INTERNALDATE", b"RFC822.SIZE"]
 
 SPECIAL_USE = {b"\\All", b"\\Archive", b"\\Drafts", b"\\Flagged", b"\\Junk", b"\\Sent", b"\\Trash"}
@@ -300,7 +301,9 @@ class AccountSyncer:
         if is_new:
             sm = Summary(subject="(Header nicht lesbar)") if minimal else summarize(raw)
             msg = Message(
-                sha256=sha, size=len(raw), source="imap",
+                sha256=sha, source="imap",
+                size=int(data.get(b"RFC822.SIZE") or 0) if data.get(TRUNCATED) else len(raw),
+                truncated=bool(data.get(TRUNCATED)),
                 message_id=sm.message_id or None, subject=sm.subject or None,
                 from_name=sm.from_name or None, from_addr=sm.from_addr or None,
                 to_addrs=sm.to_addrs or None, date=sm.date,
@@ -349,10 +352,12 @@ class AccountSyncer:
         for uid, data in client.fetch(uids, [b"BODY.PEEK[HEADER]", b"FLAGS", b"INTERNALDATE"]).items():
             head = (data.get(b"BODY[HEADER]") or b"").rstrip(b"\r\n") + b"\r\n"
             mb = int(sizes.get(uid, {}).get(b"RFC822.SIZE") or 0) / 1024 / 1024
-            note = (f"[mail-analyzer: Diese Mail ist {mb:.0f} MB groß (Grenze {self.cfg.max_message_mb} MB) – "
-                    "nur die Kopfzeilen wurden übernommen.]\r\n").encode()
+            # the same mail gives the same file (and hash) every time – a move is recognised as one
+            note = (f"[mail-analyzer: Diese Mail ist {mb:.0f} MB groß – nur die Kopfzeilen wurden "
+                    "übernommen. Vollständig liegt sie auf dem Mailserver.]\r\n").encode()
             log.warning("[%s] UID %s: %.0f MB – headers only", self.cfg.id, uid, mb)
-            out[uid] = {**data, b"BODY[]": head + b"X-Mail-Analyzer-Truncated: headers only\r\n\r\n" + note}
+            out[uid] = {**data, b"BODY[]": head + b"\r\n" + note, TRUNCATED: True,
+                        b"RFC822.SIZE": sizes.get(uid, {}).get(b"RFC822.SIZE")}
         return out
 
     # ------------------------------------------------------------ reconcile

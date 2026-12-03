@@ -63,6 +63,14 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   or force the update check.
 - Fix: remote content referenced in a mail's `<style>` block (background images, fonts) is now counted,
   so "load remote content" is offered; `@import` is removed.
+- Mails above `max_message_mb` are marked as "headers only" (migration 0019): the view says so, DKIM,
+  ARC and DMARC report "not checkable" instead of a false "fail", the contact check skips them and
+  the backup manifest marks them (`headers_only=yes`). The stored copy no longer depends on the
+  limit, so a moved mail is still recognised after the limit changed.
+- Uploads: a zip is read member by member from the upload's temporary file instead of being unpacked
+  into memory as a whole; members larger than the upload limit are skipped with a message.
+- Docker Compose: a memory limit per container (`MA_MEM_LIMIT`, 1.5 GB; 2 GB in the quick start), so
+  a container that runs out of memory restarts on its own instead of the database being hit.
 - Fix: "Uploaded: <file>" in the mail view and the upload count under "About" follow the user's
   own uploads – a mail another user receives by IMAP no longer hides or shows someone else's
   upload.

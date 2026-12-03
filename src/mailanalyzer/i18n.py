@@ -21,6 +21,8 @@ EN: dict[str, str] = {
     ".eml-Dateien zur Analyse hochladen (oder auf das Fenster ziehen)": "Upload .eml files for analysis (or drop them on the window)",
     ".eml hochladen": "Upload .eml", ".eml-Dateien hier ablegen zur Analyse": "Drop .eml files here for analysis",
     "Alle Posteingänge": "All inboxes", "Alle Nachrichten": "All messages", "Auf Server gelöscht": "Deleted on server",
+    "Diese Mail ist sehr groß – gespeichert sind nur die Kopfzeilen. Vollständig liegt sie auf dem Mailserver; DKIM und Inhalt konnten nicht geprüft werden.":
+        "This message is very large – only its headers are stored. The full message is on the mail server; DKIM and content could not be checked.",
     "Hochgeladen": "Uploaded", "Gespeicherte Suchen": "Saved searches", "Gespeicherte Suche löschen": "Delete saved search",
     "Tags": "Tags", "nur lesend": "read-only",
     "Noch keine Konten synchronisiert. Status siehe": "No accounts synchronised yet. See",

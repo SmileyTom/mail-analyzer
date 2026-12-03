@@ -58,7 +58,7 @@ def _json_safe(data):
 
 def analyze_raw(raw: bytes, dns_client: DnsClient, modules: list[str], trust_boundary: list[str],
                 message_date: datetime | None = None, now: datetime | None = None,
-                prior: dict[str, ModuleResult] | None = None
+                prior: dict[str, ModuleResult] | None = None, truncated: bool = False
                 ) -> tuple[dict[str, ModuleResult], list[dict]]:
     """Run ``modules``. ``prior`` are stored results of modules that are not
     re-run, so later modules can still use them (e.g. BIMI needs DMARC)."""
@@ -67,7 +67,7 @@ def analyze_raw(raw: bytes, dns_client: DnsClient, modules: list[str], trust_bou
         raw = raw.replace(b"\n", b"\r\n")
     ctx = AnalysisContext(raw=raw, headers=raw_headers(raw), dns=RecordingDns(dns_client),
                           now=now or utcnow(), message_date=_aware(message_date),
-                          trust_boundary=trust_boundary)
+                          trust_boundary=trust_boundary, truncated=truncated)
     ctx.results.update(prior or {})
     for module in REGISTRY:
         if module.name not in modules:
@@ -164,7 +164,7 @@ class AnalysisRunner:
                 if "dns" in stored and stored["dns"].result:
                     earlier_dns = stored["dns"].result.get("lookups", [])
             results, dns_log = analyze_raw(raw, self.dns, modules, self.trust_for(s, msg), msg.date,
-                                           now, prior)
+                                           now, prior, truncated=bool(msg.truncated))
             store_results(s, msg, results, dns_log, now, earlier_dns)
             s.flush()
             from ..contacts import check_message

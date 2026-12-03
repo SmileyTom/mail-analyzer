@@ -76,6 +76,21 @@ def test_zip_bomb_is_limited():
     assert not res.items and "größer" in res.errors[0]
 
 
+def test_zip_is_read_member_by_member_from_a_file():
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("a.eml", mail(1))
+        zf.writestr("gross.eml", mail(2) + b"x" * 300_000)
+        zf.writestr("b.eml", mail(3))
+    buf.seek(0)
+    it = importing.iter_upload("mails.zip", buf, 10**7, max_member=100_000)
+    first = next(it)                       # the first mail before the rest is unpacked
+    assert isinstance(first, importing.Item) and first.raw == mail(1)
+    rest = list(it)
+    assert [x.raw for x in rest if isinstance(x, importing.Item)] == [mail(3)]
+    assert any("gross.eml" in x and "größer" in x for x in rest if isinstance(x, str))
+
+
 def test_msg_and_non_mail_rejected():
     assert "Outlook" in importing.split_upload("x.msg", importing.OLE_MAGIC, 10**6).errors[0]
     assert importing.split_upload("bild.png", b"\x89PNG\r\n\x1a\n...", 10**6).errors

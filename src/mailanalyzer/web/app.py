@@ -1313,6 +1313,21 @@ def _wants_json(request: Request) -> bool:
     return "application/json" in request.headers.get("accept", "")
 
 
+def _import_file(request: Request, name: str, source, limit: int) -> tuple[list[int], list[str]]:
+    """Store and analyse the mails of one uploaded file as they come out of
+    it – a zip is read member by member, not unpacked into memory at once."""
+    ids, errors = [], []
+    for x in importing.iter_upload(name, source, limit * 4, max_member=limit):
+        if isinstance(x, str):
+            errors.append(x)
+            continue
+        mid = _store_upload(request, x.raw, x.name)
+        if len(ids) < SYNC_ANALYZE:
+            request.app.state.runner.analyze_message(mid)
+        ids.append(mid)
+    return ids, errors
+
+
 async def _import(request: Request, items) -> list[int]:
     ids = []
     for item in items:
@@ -1333,18 +1348,20 @@ async def upload(request: Request, files: list[UploadFile] = File(...)):
     errors: list[str] = []
     too_large = False
     for f in files:
-        raw = await f.read(limit + 1)
-        if len(raw) > limit:
+        size = f.size if f.size is not None else len(await f.read(limit + 1))
+        await f.seek(0)
+        if size > limit:
             errors.append(f"{f.filename}: größer als {config.upload.max_size_mb} MB")
             too_large = True
             continue
-        if not raw.strip():
+        if size < 4096 and not (await f.read()).strip():   # empty or only blank lines
             continue
+        await f.seek(0)
         async with UPLOAD_SLOTS:
-            res = await run_in_threadpool(importing.split_upload, f.filename or "", raw, limit * 4)
-            errors.extend(res.errors)
-            ids.extend(await _import(request, res.items))
-            del res
+            # from the spool file: a zip is not held in memory as a whole
+            got, errs = await run_in_threadpool(_import_file, request, f.filename or "", f.file, limit)
+            ids.extend(got)
+            errors.extend(errs)
     if ids:
         url = f"/mail?view=uploads&msg={ids[0]}&tab=auth"
     else:
