@@ -198,3 +198,13 @@ def test_download_names_outside_latin1_work():
     assert "filename*=UTF-8''Rechnung%20%E2%82%AC%22x%22%3B.pdf" in value
     assert content_disposition("r.pdf") == 'attachment; filename="r.pdf"'
     assert content_disposition("") == 'attachment; filename="download"'
+
+
+def test_remote_content_in_style_blocks_is_counted():
+    """SEC-14: url(...) and @import inside <style> were not counted as remote content."""
+    from mailanalyzer.web.sanitize import sanitize_html
+    html = ("<style>@import url(https://t.example/a.css); body{background:url('https://t.example/p.gif')}"
+            " .x{background:url(data:image/png;base64,AAAA)} .y{font: url(//cdn.example/f.woff)}</style><p>Hi</p>")
+    clean, remote = sanitize_html(html, {})
+    assert remote == 3 and "@import" not in clean and "t.example/p.gif" in clean
+    assert sanitize_html("<style>p{color:red}</style><p>x</p>", {})[1] == 0

@@ -61,6 +61,8 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - Security: changing the password asks for the current one and ends the user's other logins.
 - Security: a link or image on another website can no longer create drafts (`/compose` asks first)
   or force the update check.
+- Fix: remote content referenced in a mail's `<style>` block (background images, fonts) is now counted,
+  so "load remote content" is offered; `@import` is removed.
 - Fix: the send limit "per hour in total" only counted the current user's mail; it now counts all.
   On Postgres parallel sends can no longer both slip under a limit.
 - Fix: attachments with characters such as € or emoji in the file name could not be downloaded.

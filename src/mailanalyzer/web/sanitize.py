@@ -84,7 +84,20 @@ def sanitize_html(html: str, inline_images: dict[str, str], go_prefix: str | Non
         link_rel="noopener noreferrer",
         strip_comments=True,
     )
+    # <style> blocks can load remote content too (tracking via background images, fonts, @import):
+    # count it so the "load remote content" choice is offered. @import is dropped altogether.
+    def style_block(m: re.Match) -> str:
+        nonlocal remote
+        css = _IMPORT.sub("", m.group(2))
+        remote += len(_CSS_REMOTE.findall(css)) + len(_IMPORT.findall(m.group(2)))
+        return m.group(1) + css + m.group(3)
+    cleaned = _STYLE_BLOCK.sub(style_block, cleaned)
     return cleaned, remote
+
+
+_STYLE_BLOCK = re.compile(r"(<style[^>]*>)(.*?)(</style>)", re.I | re.S)
+_IMPORT = re.compile(r"@import\b[^;]*;?", re.I)
+_CSS_REMOTE = re.compile(r"url\(\s*['\"]?\s*(?:https?:)?//", re.I)
 
 
 def render_frame(body_html: str, same_frame: bool = False) -> str:
