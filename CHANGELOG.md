@@ -3,6 +3,21 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
+## Unreleased
+
+### Changed
+
+- Settings: Display, Features, Backup, Export & Import, AI & MCP, Security and Users follow one
+  layout – grouped rows with a short explanation under each setting, switches for on/off, options
+  that depend on another one are greyed out while it is off, a "✓" at the row that was just saved,
+  and a separate danger zone. AI providers, access keys and users are shown as cards; the MCP setup
+  guide and the log can be folded away. The side navigation is unchanged.
+
+### Fixed
+
+- Removing a one-time-code login or a passkey, creating new recovery codes and resetting another
+  user's login asked no confirmation question (the question was never shown).
+
 ## 1.3.2 – 2026-12-04
 
 **Before updating:** the update changes the database (migrations 0020–0021) – make a backup first.

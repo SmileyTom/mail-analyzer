@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_ui.html" as kit with context %}
 {% block title %}{{ _("Sicherheit – mail-analyzer") }}{% endblock %}
 {% block scripts %}<script src="/static/auth.js" defer></script>{% endblock %}
 {% block content %}
@@ -14,35 +15,28 @@
   {% if error %}<div class="warn" role="alert">{{ _("Nicht gespeichert:") }} {{ _(error) }}</div>{% endif %}
   {% if mode == "none" %}<div class="warn">{{ _("Zurzeit ist kein Schutz aktiv – jeder, der die Adresse erreicht, kann die App benutzen (und Mails senden, falls freigeschaltet).") }}</div>
   {% elif mode == "basic" %}<div class="notice">{{ _("Zurzeit gilt die Übergangs-Anmeldung über MA_AUTH_PASSWORD (Basic-Auth). Sobald hier eine Schutzstufe gespeichert ist, wird sie nicht mehr verwendet.") }}</div>{% endif %}
+  <p class="s-intro">{{ _("Wie du dich anmeldest und wie lange eine Anmeldung gilt. Zuerst die Faktoren einrichten, die die gewünschte Schutzstufe braucht, dann unten die Schutzstufe wählen.") }}</p>
 
-  <h2>{{ _("1. Anmeldefaktoren einrichten") }}</h2>
-  <p class="muted">{{ _("Zuerst die Faktoren einrichten, die die gewünschte Schutzstufe braucht, dann unten die Schutzstufe wählen.") }}</p>
+  <h3 class="s-section">{{ _("1. Anmeldefaktoren einrichten") }}</h3>
 
-  <fieldset id="password">
-    <legend>{{ _("Passwort") }} {% if has_password %}<span class="st s-pass">{{ _("eingerichtet") }}</span>{% endif %}</legend>
-    <form method="post" action="/settings/security/password" class="inline-form">
-      <input class="autofill-user" type="text" name="username" autocomplete="username" value="{{ login_user }}" tabindex="-1" aria-hidden="true">
-      {% if has_password %}<label>{{ _("Bisheriges Passwort") }} <input type="password" name="old_password" autocomplete="current-password" required></label>{% endif %}
-      <label>{{ _("Neues Passwort") }} <input type="password" name="password" minlength="{{ password_min }}" autocomplete="new-password" required></label>
-      <label>{{ _("Wiederholen") }} <input type="password" name="password2" minlength="{{ password_min }}" autocomplete="new-password" required></label>
-      <button type="submit">{{ _("Passwort ändern") if has_password else _("Passwort festlegen") }}</button>
-    </form>
-    <p class="muted">{{ _("Mindestens {n} Zeichen. Am besten aus dem Passwortmanager erzeugen.", n=password_min) }}</p>
-  </fieldset>
+  <form method="post" action="/settings/security/password" id="password">
+    <input class="autofill-user" type="text" name="username" autocomplete="username" value="{{ login_user }}" tabindex="-1" aria-hidden="true">
+    {% call kit.group(_("Passwort") ~ (" ✓" if has_password else ""), note=_("Mindestens {n} Zeichen. Am besten aus dem Passwortmanager erzeugen.", n=password_min)) %}
+      {% if has_password %}{% call kit.row(_("Bisheriges Passwort")) %}<input type="password" name="old_password" autocomplete="current-password" required>{% endcall %}{% endif %}
+      {% call kit.row(_("Neues Passwort")) %}<input type="password" name="password" minlength="{{ password_min }}" autocomplete="new-password" required>{% endcall %}
+      {% call kit.row(_("Wiederholen")) %}<input type="password" name="password2" minlength="{{ password_min }}" autocomplete="new-password" required>{% endcall %}
+      <div class="s-actions"><button type="submit">{{ _("Passwort ändern") if has_password else _("Passwort festlegen") }}</button></div>
+    {% endcall %}
+  </form>
 
-  <fieldset id="totp">
-    <legend>{{ _("Einmalcode (TOTP)") }} {% if totps %}<span class="st s-pass">{{ _("eingerichtet") }}</span>{% endif %}</legend>
-    {% if totps %}
-    <table class="grid">
-      <tr><th>{{ _("Name") }}</th><th>{{ _("Eingerichtet") }}</th><th>{{ _("Zuletzt benutzt") }}</th><th></th></tr>
-      {% for c in totps %}
-      <tr><td>{{ c.name }}</td><td>{{ c.created_at|dt }}</td><td>{{ c.last_used_at|dt if c.last_used_at else "–" }}</td>
-        <td><form method="post" action="/settings/security/credentials/{{ c.id }}/delete" class="confirm" data-confirm="{{ _("Diesen Einmalcode-Zugang entfernen?") }}"><button type="submit" class="link">{{ _("Entfernen") }}</button></form></td></tr>
-      {% endfor %}
-    </table>
-    {% endif %}
+  {% call kit.group(_("Einmalcode (TOTP)") ~ (" ✓" if totps else ""), id="totp", note=_("Sechsstelliger Code aus einer Authenticator-App, der alle 30 Sekunden wechselt.")) %}
+    {% for c in totps %}
+    {% call kit.row(c.name, _("Eingerichtet") ~ ": " ~ (c.created_at|dt) ~ " · " ~ _("Zuletzt benutzt") ~ ": " ~ ((c.last_used_at|dt) if c.last_used_at else "–"), tag="div") %}
+      <form method="post" action="/settings/security/credentials/{{ c.id }}/delete" class="ask-confirm" data-confirm="{{ _("Diesen Einmalcode-Zugang entfernen?") }}"><button type="submit" class="link danger">{{ _("Entfernen") }}</button></form>
+    {% endcall %}
+    {% endfor %}
     {% if pending_totp %}
-    <div class="totp-setup">
+    <div class="setting-row stack totp-setup">
       <p>{{ _("Mit der Authenticator-App scannen (z. B. Apple Passwörter, 1Password, Google Authenticator) oder den Schlüssel eintippen:") }}</p>
       <div class="qr">{{ pending_totp.qr|safe }}</div>
       <p class="mono">{{ pending_totp.secret }}</p>
@@ -53,75 +47,67 @@
       </form>
     </div>
     {% else %}
-    <form method="post" action="/settings/security/totp/start" class="inline-form">
-      <label>{{ _("Name") }} <input name="name" maxlength="64" placeholder="{{ _("z. B. iPhone") }}"></label>
+    <form method="post" action="/settings/security/totp/start" class="s-actions">
+      <input name="name" maxlength="64" placeholder="{{ _("z. B. iPhone") }}" aria-label="{{ _("Name") }}">
       <button type="submit">{{ _("Einmalcode einrichten") }}</button>
     </form>
     {% endif %}
-  </fieldset>
+  {% endcall %}
 
-  <fieldset id="passkeys">
-    <legend>{{ _("Passkeys") }} {% if passkeys %}<span class="st s-pass">{{ passkeys|length }}</span>{% endif %}</legend>
-    {% if passkeys %}
-    <table class="grid">
-      <tr><th>{{ _("Name") }}</th><th>{{ _("Hostname") }}</th><th>{{ _("Eingerichtet") }}</th><th>{{ _("Zuletzt benutzt") }}</th><th></th></tr>
-      {% for c in passkeys %}
-      <tr><td><form method="post" action="/settings/security/credentials/{{ c.id }}/rename" class="inline-form"><input name="name" value="{{ c.name }}" maxlength="64" aria-label="{{ _("Name") }}"><button type="submit" class="link">{{ _("Umbenennen") }}</button></form></td>
-        <td class="mono">{{ c.data.rp_id }}</td><td>{{ c.created_at|dt }}</td><td>{{ c.last_used_at|dt if c.last_used_at else "–" }}</td>
-        <td><form method="post" action="/settings/security/credentials/{{ c.id }}/delete" class="confirm" data-confirm="{{ _("Diesen Passkey entfernen?") }}"><button type="submit" class="link">{{ _("Entfernen") }}</button></form></td></tr>
-      {% endfor %}
-    </table>
-    {% endif %}
-    <div class="passkey-register inline-form">
-      <label>{{ _("Name") }} <input class="passkey-name" maxlength="64" placeholder="{{ _("z. B. MacBook Touch ID") }}"></label>
+  {% call kit.group(_("Passkeys") ~ (" (" ~ passkeys|length ~ ")" if passkeys else ""), id="passkeys", note=_("Passkeys gelten nur für den Hostnamen, unter dem die App gerade aufgerufen wird, und brauchen HTTPS (oder localhost).")) %}
+    {% for c in passkeys %}
+    <div class="setting-row">
+      <span class="sr-text">
+        <form method="post" action="/settings/security/credentials/{{ c.id }}/rename" class="inline-form"><input name="name" value="{{ c.name }}" maxlength="64" aria-label="{{ _("Name") }}"><button type="submit" class="link">{{ _("Umbenennen") }}</button></form>
+        <span class="sr-help"><span class="mono">{{ c.data.rp_id }}</span> · {{ _("Eingerichtet") }}: {{ c.created_at|dt }} · {{ _("Zuletzt benutzt") }}: {{ c.last_used_at|dt if c.last_used_at else "–" }}</span>
+      </span>
+      <span class="sr-control"><form method="post" action="/settings/security/credentials/{{ c.id }}/delete" class="ask-confirm" data-confirm="{{ _("Diesen Passkey entfernen?") }}"><button type="submit" class="link danger">{{ _("Entfernen") }}</button></form></span>
+    </div>
+    {% endfor %}
+    <div class="passkey-register s-actions">
+      <input class="passkey-name" maxlength="64" placeholder="{{ _("z. B. MacBook Touch ID") }}" aria-label="{{ _("Name") }}">
       <button type="button" class="passkey-add">{{ _("Passkey hinzufügen") }}</button>
       <span class="muted passkey-msg" hidden></span>
     </div>
-    <p class="muted">{{ _("Passkeys gelten nur für den Hostnamen, unter dem die App gerade aufgerufen wird, und brauchen HTTPS (oder localhost).") }}</p>
-  </fieldset>
+  {% endcall %}
 
-  <fieldset id="recovery">
-    <legend>{{ _("Wiederherstellungscodes") }}</legend>
-    <p>{{ _("Noch gültig:") }} <strong>{{ recovery_left }}</strong>. {{ _("Ein Code ersetzt einmalig den Einmalcode- oder Passkey-Schritt, falls das Gerät fehlt.") }}</p>
-    <form method="post" action="/settings/security/recovery" class="confirm" data-confirm="{{ _("Neue Codes erzeugen? Die bisherigen werden ungültig.") }}">
-      <button type="submit">{{ _("Neue Codes erzeugen") }}</button></form>
-  </fieldset>
+  {% call kit.group(_("Wiederherstellungscodes"), id="recovery") %}
+    {% call kit.row(_("Noch gültig:") ~ " " ~ recovery_left, _("Ein Code ersetzt einmalig den Einmalcode- oder Passkey-Schritt, falls das Gerät fehlt."), tag="div") %}
+      <form method="post" action="/settings/security/recovery" class="ask-confirm" data-confirm="{{ _("Neue Codes erzeugen? Die bisherigen werden ungültig.") }}"><button type="submit">{{ _("Neue Codes erzeugen") }}</button></form>
+    {% endcall %}
+  {% endcall %}
 
-  <h2>{{ _("2. Schutzstufe und Zeiten") }}</h2>
+  <h3 class="s-section">{{ _("2. Schutzstufe und Zeiten") }}</h3>
   <form method="post" action="/settings/security/level">
-    <fieldset>
-      <legend>{{ _("Schutzstufe") }}</legend>
-      {% for key, label in levels.items() %}
-      <label class="check"><input type="radio" name="level" value="{{ key }}" {% if settings.level == key %}checked{% endif %}> {{ _(label) }}</label>
-      {% endfor %}
-      <label class="check indent"><input type="checkbox" name="passkey_fallback" {% if settings.passkey_fallback %}checked{% endif %}> {{ _("Bei „Nur Passkey“: Passwort + Einmalcode als Ausweichweg erlauben") }}</label>
-    </fieldset>
-    <fieldset>
-      <legend>{{ _("Sitzung") }}</legend>
-      <label>{{ _("Abmelden nach Inaktivität (Stunden)") }} <input type="number" name="idle_hours" min="0.1" step="0.1" max="2160" value="{{ settings.idle_hours|round(1) }}"></label>
-      <label>{{ _("Spätestens abmelden nach (Tagen)") }} <input type="number" name="max_days" min="0.1" step="0.1" max="365" value="{{ settings.max_days|round(1) }}"></label>
-    </fieldset>
-    <fieldset>
-      <legend>{{ _("Erneut anmelden, wenn die letzte Anmeldung älter ist als … Minuten (0 = nie)") }}</legend>
-      <label>{{ _("beim Senden") }} <input type="number" name="reauth_send" min="0" value="{{ settings.reauth_send }}"></label>
-      <label>{{ _("bei Postfach-Aktionen (Verschieben, Papierkorb …)") }} <input type="number" name="reauth_actions" min="0" value="{{ settings.reauth_actions }}"></label>
-      <label>{{ _("bei den Einstellungen") }} <input type="number" name="reauth_settings" min="0" value="{{ settings.reauth_settings }}"></label>
+    {% call kit.group(_("Schutzstufe")) %}
+      <div class="choice-cards">
+        {% for key, label in levels.items() %}{{ kit.choice("level", key, settings.level == key, _(label)) }}{% endfor %}
+      </div>
+      {{ kit.switch("passkey_fallback", settings.passkey_fallback, _("Bei „Nur Passkey“: Passwort + Einmalcode als Ausweichweg erlauben"), cls="sub", dep="level=passkey") }}
+    {% endcall %}
+    {% call kit.group(_("Sitzung")) %}
+      {% call kit.row(_("Abmelden nach Inaktivität (Stunden)")) %}<input type="number" name="idle_hours" min="0.1" step="0.1" max="2160" value="{{ settings.idle_hours|round(1) }}">{% endcall %}
+      {% call kit.row(_("Spätestens abmelden nach (Tagen)")) %}<input type="number" name="max_days" min="0.1" step="0.1" max="365" value="{{ settings.max_days|round(1) }}">{% endcall %}
+    {% endcall %}
+    {% call kit.group(_("Erneut anmelden, wenn die letzte Anmeldung älter ist als … Minuten (0 = nie)"), note=_("Diese Seite fragt bei jedem Aufruf einen Sicherheitsfaktor ab (Passkey oder Einmalcode, sonst das Passwort).")) %}
+      {% call kit.row(_("beim Senden")) %}<input type="number" name="reauth_send" min="0" value="{{ settings.reauth_send }}">{% endcall %}
+      {% call kit.row(_("bei Postfach-Aktionen (Verschieben, Papierkorb …)")) %}<input type="number" name="reauth_actions" min="0" value="{{ settings.reauth_actions }}">{% endcall %}
+      {% call kit.row(_("bei den Einstellungen")) %}<input type="number" name="reauth_settings" min="0" value="{{ settings.reauth_settings }}">{% endcall %}
       <input type="hidden" name="reauth_security" value="{{ settings.reauth_security }}">
-      <p class="muted">{{ _("Diese Seite fragt bei jedem Aufruf einen Sicherheitsfaktor ab (Passkey oder Einmalcode, sonst das Passwort).") }}</p>
-    </fieldset>
-    <div class="form-actions"><button type="submit">{{ _("Speichern") }}</button></div>
+    {% endcall %}
+    <div class="form-actions s-group"><button type="submit">{{ _("Speichern") }}</button></div>
   </form>
 
   {% if sessions %}
-  <h2>{{ _("Aktive Sitzungen") }}</h2>
-  <table class="grid">
-    <tr><th>{{ _("Gerät") }}</th><th>{{ _("IP") }}</th><th>{{ _("Angemeldet") }}</th><th>{{ _("Zuletzt aktiv") }}</th><th></th></tr>
+  <h3 class="s-section">{{ _("Aktive Sitzungen") }}</h3>
+  {% call kit.group() %}
     {% for r in sessions %}
-    <tr><td>{{ (r.user_agent or "?")|truncate(70) }}</td><td class="mono">{{ r.ip or "" }}</td><td>{{ r.auth_at|dt }}</td><td>{{ r.last_seen_at|dt }}</td>
-      <td>{% if r.id == current_session %}<strong>{{ _("diese Sitzung") }}</strong>{% else %}<form method="post" action="/settings/security/sessions/{{ r.id }}/revoke"><button type="submit" class="link">{{ _("Abmelden") }}</button></form>{% endif %}</td></tr>
+    {% call kit.row((r.user_agent or "?")|truncate(70), (r.ip or "") ~ " · " ~ _("Angemeldet") ~ ": " ~ (r.auth_at|dt) ~ " · " ~ _("Zuletzt aktiv") ~ ": " ~ (r.last_seen_at|dt), tag="div") %}
+      {% if r.id == current_session %}<strong>{{ _("diese Sitzung") }}</strong>{% else %}<form method="post" action="/settings/security/sessions/{{ r.id }}/revoke"><button type="submit" class="link">{{ _("Abmelden") }}</button></form>{% endif %}
+    {% endcall %}
     {% endfor %}
-  </table>
-  <form method="post" action="/settings/security/sessions/revoke-others"><button type="submit" class="link">{{ _("Alle anderen Sitzungen abmelden") }}</button></form>
+    <form method="post" action="/settings/security/sessions/revoke-others" class="s-actions"><button type="submit" class="link">{{ _("Alle anderen Sitzungen abmelden") }}</button></form>
+  {% endcall %}
   {% endif %}
 
   <p class="muted">{{ _("Ausgesperrt? Auf dem Server:") }} <code>docker compose exec web mail-analyzer-admin auth-reset</code></p>

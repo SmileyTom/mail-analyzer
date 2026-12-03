@@ -819,3 +819,106 @@ details.pr-new > summary { cursor: pointer; margin: 8px 0; }
   border-radius: 6px; background: var(--bg); color: var(--fg); }
 .fm-dialog .fm-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 .fm-dialog .fm-error { color: var(--err); font-size: 13px; }
+
+/* ---------------------------------------------------------------- settings building blocks (_ui.html) */
+.s-intro { color: var(--muted); margin: -4px 0 18px; max-width: 760px; line-height: 1.45; }
+.s-group { max-width: 760px; margin: 0 0 22px; }
+.s-group > h3 { font-size: 13px; font-weight: 600; margin: 0 0 6px 4px; }
+.s-note { color: var(--muted); font-size: 12.5px; line-height: 1.45; margin: 6px 4px 0; }
+.s-box { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.s-box > form { margin: 0; }
+.settings .setting-row { display: flex; gap: 16px; align-items: center; justify-content: space-between;
+  padding: 11px 16px; margin: 0; border-top: 1px solid var(--line); }
+.s-box > .setting-row:first-child, .s-box > form:first-child > .setting-row:first-child,
+.s-box > :first-child .setting-row:first-child { border-top: none; }
+.setting-row .sr-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.setting-row .sr-title { font-weight: 500; }
+.sr-help { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.4; font-weight: normal; }
+.setting-row .sr-control { flex: 0 1 auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.setting-row .sr-control select { max-width: 320px; }
+.setting-row .sr-control input[type=number] { width: 90px; }
+.setting-row .sr-control input[type=password], .setting-row .sr-control input[type=text],
+.setting-row .sr-control input:not([type]) { width: 240px; max-width: 100%; }
+.settings .setting-row.sub { padding-left: 40px; }
+.settings .setting-row.stack { flex-direction: column; align-items: stretch; }
+.settings .setting-row.stack .sr-control { justify-content: flex-start; }
+.setting-row.dep-off { opacity: .45; }
+.setting-row.dep-off .sr-control { pointer-events: none; }
+.setting-row.switch-row { cursor: pointer; }
+.setting-row.just-saved .sr-title::after { content: " ✓"; color: #1e8e3e; animation: sr-fade 2.5s forwards; }
+@keyframes sr-fade { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+
+input.switch { appearance: none; -webkit-appearance: none; flex: none; width: 38px; height: 22px; margin: 0;
+  border-radius: 11px; background: var(--bg3); border: 1px solid var(--line); position: relative; cursor: pointer;
+  transition: background .15s, border-color .15s; }
+input.switch::before { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .15s; }
+input.switch:checked { background: var(--accent); border-color: var(--accent); }
+input.switch:checked::before { transform: translateX(16px); }
+input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input.switch:disabled { opacity: .5; cursor: default; }
+
+.choice-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; padding: 12px 16px; }
+.settings label.choice-card { display: flex; gap: 10px; align-items: flex-start; justify-content: flex-start; margin: 0;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.settings label.choice-card:has(input:checked) { border-color: var(--accent); background: var(--accent-bg); }
+.choice-card input { margin-top: 3px; }
+.choice-card strong { display: block; font-weight: 600; }
+
+.s-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 11px 16px; border-top: 1px solid var(--line); }
+.s-box > .s-actions:first-child { border-top: none; }
+.s-group.danger > h3 { color: var(--err); }
+.s-group.danger .s-box { border-color: color-mix(in srgb, var(--err) 45%, var(--line)); }
+.settings button.danger:not(.link) { color: var(--err); border-color: color-mix(in srgb, var(--err) 50%, var(--line)); }
+
+.s-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; max-width: 760px; margin-bottom: 22px; }
+.s-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 5px; background: var(--bg); min-width: 0; }
+.s-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.s-card.off { opacity: .6; }
+.s-card .sc-title { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.s-card .sc-meta { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.s-card .sc-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: auto; padding-top: 6px; }
+.s-card .sc-actions form { margin: 0; }
+.s-card.add { border-style: dashed; align-items: center; justify-content: center; text-align: center; min-height: 110px; color: var(--fg); cursor: pointer; }
+.s-card.add:hover { border-color: var(--accent); background: var(--accent-bg); }
+.s-card.add .plus { font-size: 26px; color: var(--accent); line-height: 1; }
+.s-card details > summary { margin: 0; }
+.s-panel { max-width: 760px; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin-bottom: 22px; background: var(--bg2); }
+.s-panel h4 { margin: 0 0 8px; }
+
+@media (max-width: 760px) {
+  .settings .setting-row { flex-wrap: wrap; padding: 10px 12px; }
+  .setting-row .sr-control { flex: 1 1 100%; justify-content: flex-start; }
+  .setting-row.switch-row { flex-wrap: nowrap; }
+  .setting-row.switch-row .sr-control { flex: 0 0 auto; }
+  .setting-row .sr-control select, .setting-row .sr-control input[type=password],
+  .setting-row .sr-control input[type=text], .setting-row .sr-control input:not([type]) { width: 100%; max-width: none; }
+  .settings .setting-row.sub { padding-left: 28px; }
+}
+h3.s-section { font-size: 16px; margin: 28px 0 6px; max-width: 760px; }
+.settings-body > h3.s-section:first-of-type { margin-top: 8px; }
+.sr-control.radio-list { flex-direction: column; align-items: flex-start; gap: 2px; }
+.settings .sr-control.radio-list label.check { margin: 2px 0; }
+.s-card.add input[type=text] { width: 100%; box-sizing: border-box; }
+.s-card.add > summary { list-style: none; cursor: pointer; text-align: center; color: var(--fg); }
+.s-card.add > summary::-webkit-details-marker { display: none; }
+.s-card:has(details[open]), .s-card.add[open] { grid-column: 1 / -1; align-items: stretch; text-align: left; }
+.s-card details[open] form, .s-card.add[open] form { margin-top: 10px; }
+.s-card .user-form { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.s-card .user-links { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
+.s-card .danger-zone { border-top: 1px solid var(--line); padding-top: 8px; }
+.s-panel > summary { cursor: pointer; margin: 0; color: var(--fg); }
+.s-panel[open] > summary { margin-bottom: 10px; }
+.settings .s-actions input:not([type]), .settings .s-actions input[type=text] { width: 220px; max-width: 100%; }
+.setting-row.tag-manage { flex-wrap: wrap; }
+.setting-row.tag-manage form.acc-colors { flex: 1 1 auto; }
+.totp-setup .qr svg { max-width: 200px; height: auto; }
+.s-card .ai-provider-form { display: flex; flex-direction: column; gap: 4px; max-width: 640px; }
+.s-card .ai-provider-form label:not(.check) { display: grid; grid-template-columns: minmax(130px, 200px) minmax(0, 1fr); gap: 10px; align-items: center; margin: 3px 0; }
+.s-card .ai-provider-form label:not(.check) > input, .s-card .ai-provider-form label:not(.check) > select,
+.s-card .ai-provider-form .model-row input { width: 100%; box-sizing: border-box; min-width: 0; }
+.s-card .ai-provider-form .model-row { display: flex; gap: 8px; }
+.s-card .ai-provider-form button.primary { align-self: flex-start; }
+.setting-row a.button { padding: 3px 10px; border: 1px solid var(--line); border-radius: 6px; color: var(--fg); font-size: 13px; }
+.setting-row a.button:hover { border-color: var(--accent); }
+@media (max-width: 760px) { .s-card .ai-provider-form label:not(.check) { grid-template-columns: minmax(0, 1fr); gap: 2px; } }

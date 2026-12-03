@@ -1,0 +1,30 @@
+{# Building blocks of the settings pages. Import with: {% import "_ui.html" as kit %}
+   group:  titled box of rows        row:    title + explanation left, control right
+   switch: on/off row                data-dep on a row greys it out while another field is off. #}
+
+{% macro group(title="", note="", cls="", id="") -%}
+<div class="s-group {{ cls }}"{% if id %} id="{{ id }}"{% endif %}>
+  {%- if title %}<h3>{{ title }}</h3>{% endif %}
+  <div class="s-box">{{ caller() }}</div>
+  {%- if note %}<p class="s-note">{{ note }}</p>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro row(title, help="", cls="", tag="label", dep="") -%}
+<{{ tag }} class="setting-row {{ cls }}"{% if dep %} data-dep="{{ dep }}"{% endif %}>
+  <span class="sr-text"><span class="sr-title">{{ title }}</span>{% if help %}<span class="sr-help">{{ help }}</span>{% endif %}</span>
+  <span class="sr-control">{{ caller() }}</span>
+</{{ tag }}>
+{%- endmacro %}
+
+{% macro switch(name, checked, title, help="", cls="", dep="", value="", attrs="") -%}
+<label class="setting-row switch-row {{ cls }}"{% if dep %} data-dep="{{ dep }}"{% endif %}>
+  <span class="sr-text"><span class="sr-title">{{ title }}</span>{% if help %}<span class="sr-help">{{ help }}</span>{% endif %}</span>
+  <span class="sr-control"><input type="checkbox" class="switch" role="switch" name="{{ name }}"{% if value %} value="{{ value }}"{% endif %}{% if checked %} checked{% endif %} {{ attrs|safe }}></span>
+</label>
+{%- endmacro %}
+
+{% macro choice(name, value, checked, title, help="") -%}
+<label class="choice-card"><input type="radio" name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %}>
+  <span><strong>{{ title }}</strong>{% if help %}<span class="sr-help">{{ help }}</span>{% endif %}</span></label>
+{%- endmacro %}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_ui.html" as kit with context %}
 {% block title %}{{ _("KI & MCP") }} {{ _("– mail-analyzer") }}{% endblock %}
 {% block content %}
 <main class="page settings settings-wide ai-settings">
@@ -10,83 +11,97 @@
   <h2 class="settings-title">{{ _("KI & MCP") }}</h2>
   {% if saved %}<p class="notice ok">{{ _("Gespeichert") }} ✓</p>{% endif %}
   {% if error %}<p class="notice bad">{{ _(error) }}</p>{% endif %}
-  <p class="muted">{{ _("Über das Model Context Protocol (MCP) kann ein KI-Programm wie Claude Desktop, Claude Code oder ein anderes MCP-fähiges Programm deine Mails durchsuchen und auswerten – nur lesend: Es kann nichts senden, verschieben, löschen oder einstellen.") }}</p>
+  <p class="s-intro">{{ _("Eine KI kann deine Mails durchsuchen und auswerten – im Assistenten der App oder über MCP in einem KI-Programm. Immer nur lesend: Sie kann nichts senden, verschieben, löschen oder einstellen.") }}</p>
 
-  <h3 id="assistant">{{ _("Assistent in der App") }}</h3>
-  <p class="muted">{{ _("Unter") }} <a href="/assistant">✦ {{ _("Frage an deine Mails") }}</a> {{ _("beantwortet eine KI deine Fragen mit denselben nur lesenden Werkzeugen. Sie fragt nur, wenn du eine Frage stellst – nie im Hintergrund.") }}</p>
-  {% if providers %}
-  <table class="grid">
-    <tr><th></th><th>{{ _("Name") }}</th><th>{{ _("Modell") }}</th><th>{{ _("darf sehen") }}</th><th>{{ _("Schlüssel") }}</th><th></th></tr>
+  {# ------------------------------------------------------------ assistant #}
+  <h3 id="assistant" class="s-section">{{ _("Assistent in der App") }}</h3>
+  <p class="s-intro">{{ _("Unter") }} <a href="/assistant">✦ {{ _("Frage an deine Mails") }}</a> {{ _("beantwortet eine KI deine Fragen mit denselben nur lesenden Werkzeugen. Sie fragt nur, wenn du eine Frage stellst – nie im Hintergrund.") }}</p>
+  <div class="s-cards">
     {% for pr in providers %}
-    <tr><td>{% if pr.id == active_id %}<strong>✓ {{ _("aktiv") }}</strong>{% else %}<form method="post" action="/settings/ai/providers/{{ pr.id }}/activate"><button type="submit" class="link">{{ _("Aktivieren") }}</button></form>{% endif %}</td>
-      <td>{{ pr.name }} <span class="muted small">{{ _(kinds[pr.kind][0]) }}</span>
-        {% if pr.id not in mine %}<span class="badge small">{{ _("geteilt vom Admin") }}</span>{% elif pr.shared %}<span class="badge small">{{ _("für alle Benutzer geteilt") }}</span>{% endif %}</td>
-      <td><code>{{ pr.model }}</code></td>
-      <td>{{ _(level_labels[pr.level]) }}</td><td>{% if pr.id in mine %}{{ "✓" if pr.api_key else "–" }}{% else %}<span class="muted small">{{ _("beim Admin") }}</span>{% endif %}</td>
-      <td>{% if pr.id in mine %}<details class="pr-edit"><summary class="link">{{ _("Bearbeiten") }}</summary>{% with p = pr %}{% include "_ai_provider_form.html" %}{% endwith %}</details>
-        <form method="post" action="/settings/ai/providers/{{ pr.id }}/delete" class="ask-confirm" data-confirm="{{ _("Anbieter löschen? Der gespeicherte Schlüssel wird entfernt.") }}"><button type="submit" class="link danger">{{ _("Löschen") }}</button></form>{% endif %}</td></tr>
+    <div class="s-card{% if pr.id == active_id %} active{% endif %}">
+      <div class="sc-title"><strong>{{ pr.name }}</strong> <span class="muted small">{{ _(kinds[pr.kind][0]) }}</span>
+        {% if pr.id == active_id %}<span class="tag-pill">✓ {{ _("aktiv") }}</span>{% endif %}</div>
+      <div class="sc-meta"><code>{{ pr.model }}</code></div>
+      <div class="sc-meta">{{ _("darf sehen") }}: {{ _(level_labels[pr.level]) }}</div>
+      <div class="sc-meta">{{ _("Schlüssel") }}: {% if pr.id in mine %}{{ "✓" if pr.api_key else "–" }}{% else %}{{ _("beim Admin") }}{% endif %}
+        {% if pr.id not in mine %} · <span class="badge small">{{ _("geteilt vom Admin") }}</span>{% elif pr.shared %} · <span class="badge small">{{ _("für alle Benutzer geteilt") }}</span>{% endif %}</div>
+      <div class="sc-actions">
+        {% if pr.id != active_id %}<form method="post" action="/settings/ai/providers/{{ pr.id }}/activate"><button type="submit">{{ _("Aktivieren") }}</button></form>{% endif %}
+        {% if pr.id in mine %}
+        <details class="pr-edit"><summary class="link">{{ _("Bearbeiten") }}</summary>{% with p = pr %}{% include "_ai_provider_form.html" %}{% endwith %}</details>
+        <form method="post" action="/settings/ai/providers/{{ pr.id }}/delete" class="ask-confirm" data-confirm="{{ _("Anbieter löschen? Der gespeicherte Schlüssel wird entfernt.") }}"><button type="submit" class="link danger">{{ _("Löschen") }}</button></form>
+        {% endif %}
+      </div>
+    </div>
     {% endfor %}
-  </table>
-  {% endif %}
-  <form method="post" action="/settings/ai/limits" class="inline-form ai-limits" id="limits">
-    <label>{{ _("Höchstens") }} <input type="number" name="per_day" min="0" max="100000" value="{{ per_day }}"> {{ _("KI-Anfragen pro Tag") }}</label>
-    <button type="submit">{{ _("Speichern") }}</button>
-    <span class="muted small">{{ _("heute:") }} {{ used_today }} · {{ _("0 = ohne Grenze") }}</span>
-    {% if multi_user and is_admin %}
-    <label>{{ _("Geteilte Anbieter: höchstens") }} <input type="number" name="shared_per_day" min="0" max="100000" value="{{ shared_per_day }}"> {{ _("Anfragen pro Benutzer und Tag") }}</label>
-    {% elif multi_user and shared_per_day and providers|rejectattr("id", "in", mine)|list %}
-    <span class="muted small">{{ _("Geteilte Anbieter: {used} von {limit} Anfragen heute", used=shared_used_today, limit=shared_per_day) }}</span>
-    {% endif %}
-  </form>
-  {% if shared_usage %}<p class="muted small">{{ _("Geteilte Anbieter heute:") }} {% for name, n in shared_usage %}{{ name }}: {{ n }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
-  {% if usage_days %}<p class="muted small">{{ _("Verbrauch:") }} {% for d, n, ci, co in usage_days %}{{ d }}: {{ n }} {{ _("Anfragen") }} (≈ {{ ((ci or 0) + (co or 0)) // 4000 }}k {{ _("Tokens") }}){% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
-  <details class="pr-new" {% if not providers %}open{% endif %}><summary><strong>＋ {{ _("KI-Anbieter hinzufügen") }}</strong></summary>
-    {% with p = none %}{% include "_ai_provider_form.html" %}{% endwith %}
-  </details>
+    <details class="s-card add pr-new" {% if not providers %}open{% endif %}>
+      <summary><span class="plus">＋</span><br><strong>{{ _("KI-Anbieter hinzufügen") }}</strong><br><span class="muted small">{{ _("Cloud oder lokales Modell") }}</span></summary>
+      {% with p = none %}{% include "_ai_provider_form.html" %}{% endwith %}
+    </details>
+  </div>
 
-  <h3>{{ _("MCP-Zugriff für externe KI-Programme") }}</h3>
-  <form method="post" action="/settings/ai" class="ai-form">
-    <fieldset>
-      <legend>{{ _("Zugriff") }}</legend>
+  <form method="post" action="/settings/ai/limits" class="ai-limits" id="limits">
+    {% call kit.group(_("Grenzen")) %}
+      {% call kit.row(_("KI-Anfragen pro Tag höchstens"), _("heute:") ~ " " ~ used_today ~ " · " ~ _("0 = ohne Grenze")) %}<input type="number" name="per_day" min="0" max="100000" value="{{ per_day }}">{% endcall %}
       {% if multi_user and is_admin %}
-      <label class="check"><input type="checkbox" name="system" {% if st.system %}checked{% endif %}> {{ _("MCP für diese Installation erlauben (alle Benutzer)") }}</label>
-      {% elif multi_user and not st.system %}
-      <p class="notice small">{{ _("MCP ist für diese Installation abgeschaltet – das kann nur ein Admin ändern.") }}</p>
+      {% call kit.row(_("Geteilte Anbieter: Anfragen pro Benutzer und Tag"), _("Gilt für Anbieter, die du für alle Benutzer freigegeben hast.")) %}<input type="number" name="shared_per_day" min="0" max="100000" value="{{ shared_per_day }}">{% endcall %}
+      {% elif multi_user and shared_per_day and providers|rejectattr("id", "in", mine)|list %}
+      <div class="setting-row"><span class="sr-help">{{ _("Geteilte Anbieter: {used} von {limit} Anfragen heute", used=shared_used_today, limit=shared_per_day) }}</span></div>
       {% endif %}
-      <label class="check"><input type="checkbox" name="enabled" {% if st.own %}checked{% endif %}> {{ _("MCP-Zugriff auf meine Mails erlauben") if multi_user else _("MCP-Zugriff erlauben") }}</label>
-      <p class="muted">{{ _("Was ein KI-Programm sehen darf:") }}</p>
-      {% for lv in levels %}
-      <label class="check indent"><input type="radio" name="level" value="{{ lv }}" {% if st.level == lv %}checked{% endif %}> {{ _(level_labels[lv]) }}</label>
-      {% endfor %}
-      <p class="muted">{{ _("Darf ein KI-Programm etwas ändern?") }}</p>
-      <label class="check indent"><input type="checkbox" name="allow_tags" {% if st.allow_tags %}checked{% endif %}> {{ _("Tags an Mails setzen und entfernen erlauben (nur in der App – auf dem Mailserver ändert sich nichts; jede Änderung steht im Protokoll)") }}</label>
-      <p class="notice small">{{ _("Achtung: Was die KI abfragt, geht an den Anbieter des KI-Programms (bei Cloud-Modellen ins Internet). Mit einem lokalen Modell bleibt alles auf deinem Rechner. Mail-Inhalte werden der KI immer als fremde, nicht vertrauenswürdige Daten übergeben.") }}</p>
-      <button type="submit" class="primary">{{ _("Speichern") }}</button>
-    </fieldset>
+      {% if shared_usage %}<div class="setting-row"><span class="sr-help">{{ _("Geteilte Anbieter heute:") }} {% for name, n in shared_usage %}{{ name }}: {{ n }}{% if not loop.last %} · {% endif %}{% endfor %}</span></div>{% endif %}
+      {% if usage_days %}<div class="setting-row"><span class="sr-help">{{ _("Verbrauch:") }} {% for d, n, ci, co in usage_days %}{{ d }}: {{ n }} {{ _("Anfragen") }} (≈ {{ ((ci or 0) + (co or 0)) // 4000 }}k {{ _("Tokens") }}){% if not loop.last %} · {% endif %}{% endfor %}</span></div>{% endif %}
+      <div class="s-actions"><button type="submit">{{ _("Speichern") }}</button></div>
+    {% endcall %}
   </form>
 
-  <h3>{{ _("Zugangsschlüssel") }}</h3>
+  {# ------------------------------------------------------------ MCP #}
+  <h3 id="mcp" class="s-section">{{ _("MCP-Zugriff für externe KI-Programme") }}</h3>
+  <p class="s-intro">{{ _("Über das Model Context Protocol (MCP) kann ein KI-Programm wie Claude Desktop, Claude Code oder ein anderes MCP-fähiges Programm deine Mails durchsuchen und auswerten – nur lesend: Es kann nichts senden, verschieben, löschen oder einstellen.") }}</p>
+  <form method="post" action="/settings/ai" class="ai-form">
+    {% call kit.group(_("Zugriff"), note=_("Achtung: Was die KI abfragt, geht an den Anbieter des KI-Programms (bei Cloud-Modellen ins Internet). Mit einem lokalen Modell bleibt alles auf deinem Rechner. Mail-Inhalte werden der KI immer als fremde, nicht vertrauenswürdige Daten übergeben.")) %}
+      {% if multi_user and is_admin %}
+      {{ kit.switch("system", st.system, _("MCP für diese Installation erlauben (alle Benutzer)")) }}
+      {% elif multi_user and not st.system %}
+      <div class="setting-row"><span class="sr-help">{{ _("MCP ist für diese Installation abgeschaltet – das kann nur ein Admin ändern.") }}</span></div>
+      {% endif %}
+      {{ kit.switch("enabled", st.own, _("MCP-Zugriff auf meine Mails erlauben") if multi_user else _("MCP-Zugriff erlauben")) }}
+      <div class="setting-row stack sub" data-dep="enabled">
+        <span class="sr-text"><span class="sr-title">{{ _("Was ein KI-Programm sehen darf:") }}</span></span>
+        <span class="sr-control radio-list">{% for lv in levels %}
+          <label class="check"><input type="radio" name="level" value="{{ lv }}" {% if st.level == lv %}checked{% endif %}> {{ _(level_labels[lv]) }}</label>
+        {% endfor %}</span>
+      </div>
+      {{ kit.switch("allow_tags", st.allow_tags, _("Tags setzen und entfernen erlauben"), _("Nur in der App – auf dem Mailserver ändert sich nichts; jede Änderung steht im Protokoll."), cls="sub", dep="enabled") }}
+      <div class="s-actions"><button type="submit" class="primary">{{ _("Speichern") }}</button></div>
+    {% endcall %}
+  </form>
+
+  <h3 class="s-section">{{ _("Zugangsschlüssel") }}</h3>
   {% if new_token %}
-  <div class="notice ok token-once">
+  <div class="notice ok token-once s-group">
     <div><strong>{{ _("Neuer Schlüssel – nur jetzt sichtbar, bitte gleich kopieren:") }}</strong></div>
     <code class="token">{{ new_token }}</code>
   </div>
   {% endif %}
-  {% if tokens %}
-  <table class="grid">
-    <tr><th>{{ _("Name") }}</th><th>{{ _("Beginnt mit") }}</th><th>{{ _("Erstellt") }}</th><th>{{ _("Zuletzt benutzt") }}</th><th></th></tr>
+  <p class="s-intro">{{ _("Für die Anbindung über HTTP braucht jedes KI-Programm einen eigenen Schlüssel. Widerrufen sperrt nur dieses Programm aus.") }}</p>
+  <div class="s-cards">
     {% for t in tokens %}
-    <tr><td>{{ t.name }}</td><td><code>{{ t.prefix }}…</code></td><td>{{ t.created_at|dt }}</td><td>{{ t.last_used_at|dt if t.last_used_at else "–" }}</td>
-      <td><form method="post" action="/settings/ai/tokens/{{ t.id }}/revoke" class="ask-confirm" data-confirm="{{ _("Schlüssel widerrufen? Programme, die ihn nutzen, verlieren sofort den Zugriff.") }}"><button type="submit" class="link danger">{{ _("Widerrufen") }}</button></form></td></tr>
+    <div class="s-card">
+      <div class="sc-title"><strong>{{ t.name }}</strong> <code class="muted small">{{ t.prefix }}…</code></div>
+      <div class="sc-meta">{{ _("Erstellt") }}: {{ t.created_at|dt }}</div>
+      <div class="sc-meta">{{ _("Zuletzt benutzt") }}: {{ t.last_used_at|dt if t.last_used_at else "–" }}</div>
+      <div class="sc-actions"><form method="post" action="/settings/ai/tokens/{{ t.id }}/revoke" class="ask-confirm" data-confirm="{{ _("Schlüssel widerrufen? Programme, die ihn nutzen, verlieren sofort den Zugriff.") }}"><button type="submit" class="link danger">{{ _("Widerrufen") }}</button></form></div>
+    </div>
     {% endfor %}
-  </table>
-  {% else %}<p class="muted">{{ _("Noch kein Schlüssel. Für die Anbindung über HTTP braucht jedes KI-Programm einen eigenen Schlüssel.") }}</p>{% endif %}
-  <form method="post" action="/settings/ai/tokens" class="inline-form">
-    <input type="text" name="name" maxlength="64" placeholder="{{ _("z. B. Claude Desktop") }}" aria-label="{{ _("Name") }}">
-    <button type="submit">{{ _("Schlüssel erstellen") }}</button>
-  </form>
+    <form method="post" action="/settings/ai/tokens" class="s-card add token-add">
+      <span class="plus">＋</span>
+      <input type="text" name="name" maxlength="64" placeholder="{{ _("z. B. Claude Desktop") }}" aria-label="{{ _("Name") }}">
+      <button type="submit">{{ _("Schlüssel erstellen") }}</button>
+    </form>
+  </div>
 
-  <h3>{{ _("Einrichtung im KI-Programm") }}</h3>
+  <details class="s-panel" {% if new_token or not tokens %}open{% endif %}>
+    <summary><strong>{{ _("Einrichtung im KI-Programm") }}</strong></summary>
   <p><strong>{{ _("Über HTTP") }}</strong> – {{ _("Adresse und Schlüssel:") }}</p>
   <pre class="code">URL:    {{ endpoint }}
 Header: Authorization: Bearer {{ new_token or "<" ~ _("Schlüssel") ~ ">" }}</pre>
@@ -103,8 +118,10 @@ Header: Authorization: Bearer {{ new_token or "<" ~ _("Schlüssel") ~ ">" }}</pr
   }
 }</pre>
   <p class="muted small">{{ _("Beispiel-Fragen: „Welche Mails der letzten Woche gaben sich als meine Bank aus?“, „Welche meiner Absender haben keine DMARC-Regel?“, „Fasse die Phishing-Lage des letzten Quartals zusammen.“") }}</p>
+  </details>
 
-  <h3>{{ _("Protokoll") }}</h3>
+  <details class="s-panel" id="log">
+    <summary><strong>{{ _("Protokoll") }}</strong> <span class="muted small">({{ calls|length }})</span></summary>
   {% if calls %}
   <table class="grid small">
     <tr><th>{{ _("Zeit") }}</th><th>{{ _("Programm") }}</th><th>{{ _("Werkzeug") }}</th><th>{{ _("Parameter") }}</th><th>{{ _("Ergebnis") }}</th></tr>
@@ -116,6 +133,7 @@ Header: Authorization: Bearer {{ new_token or "<" ~ _("Schlüssel") ~ ">" }}</pr
   </table>
   <form method="post" action="/settings/ai/log/clear" class="ask-confirm" data-confirm="{{ _("Protokoll leeren?") }}"><button type="submit" class="link">{{ _("Protokoll leeren") }}</button></form>
   {% else %}<p class="muted">{{ _("Noch keine Abfragen.") }}</p>{% endif %}
+  </details>
     </div>
   </div>
 </main>

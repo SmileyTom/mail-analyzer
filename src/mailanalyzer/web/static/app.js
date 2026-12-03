@@ -1258,6 +1258,8 @@
         if (field && field.dataset.clear) field.value = "";
         if (field && field.dataset.reload) { window.location.reload(); return; }
         say(T("Gespeichert") + " ✓", "ok");
+        const row = field && field.closest && field.closest(".setting-row");
+        if (row) { row.classList.remove("just-saved"); void row.offsetWidth; row.classList.add("just-saved"); }
       } catch (e) {
         say(T("Nicht gespeichert:") + " " + T("Verbindung fehlgeschlagen"), "bad");
       }
@@ -1287,6 +1289,36 @@
     });
   }
   settingsPage();
+
+  // Rows with data-dep="name", "name=value" or "name=!value" are greyed out while that field is off.
+  // Their values are still sent (nothing is disabled), so saving never loses a setting.
+  function settingsDeps() {
+    const rows = document.querySelectorAll("[data-dep]");
+    if (!rows.length) return;
+    const update = function () {
+      rows.forEach(function (row) {
+        const scope = row.closest("form") || document;
+        const spec = row.dataset.dep, eq = spec.indexOf("=");
+        const name = eq < 0 ? spec : spec.slice(0, eq), want = eq < 0 ? null : spec.slice(eq + 1);
+        const el = scope.querySelector('[name="' + name + '"]') || document.querySelector('[name="' + name + '"]');
+        if (!el) return;
+        let value;
+        if (el.type === "checkbox") value = el.checked ? "on" : "";
+        else if (el.type === "radio") {
+          const c = (el.form || document).querySelector('[name="' + name + '"]:checked');
+          value = c ? c.value : "";
+        } else value = el.value;
+        const on = want === null ? !!value : (want[0] === "!" ? value !== want.slice(1) : value === want);
+        row.classList.toggle("dep-off", !on);
+        row.querySelectorAll("input, select, textarea, button").forEach(function (x) {
+          if (on) x.removeAttribute("tabindex"); else x.tabIndex = -1;
+        });
+      });
+    };
+    document.addEventListener("change", update);
+    update();
+  }
+  settingsDeps();
 
   // ------------------------------------------------- Settings → mailbox form
   function accountForm() {
