@@ -3,6 +3,16 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
+## 1.3.1 – 2026-12-03
+
+No container image was built for 1.3.0 (the test run failed); 1.3.1 is the first image with the
+1.3.0 changes. Updating from 1.2.x: read the notes of 1.3.0 below first – make a database backup.
+
+### Other
+
+- Tests: the Postgres tests found their shared helper only when started with `python -m pytest`;
+  CI starts `pytest`.
+
 ## 1.3.0 – 2026-12-03
 
 **Before updating:** the update changes the database (migrations 0014–0019) – make a backup first
