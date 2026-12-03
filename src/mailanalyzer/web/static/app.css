@@ -795,3 +795,20 @@ details.pr-new > summary { cursor: pointer; margin: 8px 0; }
 .ai-opinion.v-caution { border-color: var(--warn); }
 .ai-opinion.v-suspicious { border-color: var(--err); }
 .ai-opinion.v-suspicious .ai-op-head { color: var(--err); }
+
+/* --------------------------------------------------- folder management */
+.sidebar .acc-group .account, .sidebar .acc-group [data-folder-id] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.ctx-menu { position: fixed; z-index: 60; min-width: 200px; background: var(--bg); border: 1px solid var(--line);
+  border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.2); padding: 4px; display: flex; flex-direction: column; }
+.ctx-menu button { text-align: left; background: none; border: none; color: var(--fg); font: inherit; font-size: 13px;
+  padding: 7px 10px; border-radius: 6px; cursor: pointer; }
+.ctx-menu button:hover:not([disabled]), .ctx-menu button:focus-visible { background: var(--accent-bg); outline: none; }
+.ctx-menu button[disabled] { color: var(--muted); cursor: default; font-size: 12px; }
+.ctx-menu button.danger { color: var(--err); }
+.fm-dialog { width: min(440px, 92vw); border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); padding: 16px; }
+.fm-dialog .fm-title { margin: 0 0 6px; font-size: 16px; }
+.fm-dialog .fm-text { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+.fm-dialog .fm-name { width: 100%; box-sizing: border-box; font: inherit; padding: 6px 8px; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--bg); color: var(--fg); }
+.fm-dialog .fm-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+.fm-dialog .fm-error { color: var(--err); font-size: 13px; }

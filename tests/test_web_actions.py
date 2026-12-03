@@ -228,3 +228,60 @@ def test_contacts_view(web):
     assert 'href="/mail?view=contacts"' in page and "👤" in page
     assert ids("contacts") == ["3"]                 # message 2 now sits in the archive
     assert sorted(ids("contacts_all")) == ["2", "3"]
+
+
+def test_folder_create_rename_delete(web):
+    from mailanalyzer.models import Folder, Location
+    reader = web.reader
+    ids = {}
+    with web.app.state.factory() as s:
+        for f in s.query(Folder).filter_by(account_id="test"):
+            ids[f.name] = f.id
+    # create (top level and below a parent), refused on a read-only account
+    r = web.post("/accounts/test/folders/new", headers=ORIGIN, json={"name": "Kunden"}).json()
+    assert r == {"ok": True, "result": "Kunden"} and "Kunden" in reader.folders
+    r = web.post("/accounts/test/folders/new", headers=ORIGIN, json={"name": "Müller GmbH", "parent_id": ids["Projekte"]})
+    assert r.json()["result"] == "Projekte/Müller GmbH"
+    assert web.post("/accounts/other/folders/new", headers=ORIGIN, json={"name": "x"}).status_code == 400
+    assert web.post("/accounts/test/folders/new", headers=ORIGIN, json={"name": "a/b"}).status_code == 400
+    page = web.get("/mail", params={"view": "inbox"}).text
+    assert "Kunden" in page and "Müller GmbH" in page
+
+    # rename: sub-folders move along, the app keeps the folder rows
+    r = web.post(f"/folders/{ids['Projekte']}/rename", headers=ORIGIN, json={"name": "Aufträge"}).json()
+    assert r["result"] == "Aufträge" and "Aufträge/Müller GmbH" in reader.folders and "Projekte" not in reader.folders
+    with web.app.state.factory() as s:
+        assert s.get(Folder, ids["Projekte"]).name == "Aufträge"
+        assert s.query(Folder).filter_by(name="Aufträge/Müller GmbH").count() == 1
+    # system folders are protected
+    for name in ("INBOX", "Archiv", "Papierkorb"):
+        assert web.post(f"/folders/{ids[name]}/rename", headers=ORIGIN, json={"name": "x"}).status_code == 400
+        assert web.post(f"/folders/{ids[name]}/delete", headers=ORIGIN, json={}).status_code == 400
+
+    # delete: not with sub-folders, not when it still holds mail – unless moved to the trash
+    assert "Unterordner" in web.post(f"/folders/{ids['Projekte']}/delete", headers=ORIGIN, json={}).json()["error"]
+    sub = web.app.state.factory().query(Folder).filter_by(name="Aufträge/Müller GmbH").one().id
+    assert web.post(f"/folders/{sub}/delete", headers=ORIGIN, json={}).json()["ok"]
+    web.post("/actions", headers=ORIGIN, json={"purpose": "move", "items": [{"message_id": 1}], "target": "Aufträge"})
+    r = web.post(f"/folders/{ids['Projekte']}/delete", headers=ORIGIN, json={})
+    assert r.status_code == 409 and r.json()["code"] == "not_empty" and r.json()["count"] == 1
+    r = web.post(f"/folders/{ids['Projekte']}/delete", headers=ORIGIN, json={"mode": "trash"}).json()
+    assert r["ok"] and r["result"]["moved"] == 1 and r["result"]["trash"] == "Papierkorb"
+    assert "Aufträge" not in reader.folders and len(reader.folders["Papierkorb"].messages) == 1
+    with web.app.state.factory() as s:
+        assert s.get(Folder, ids["Projekte"]).removed_at is not None
+        assert all(l.missing_since for l in s.query(Location).filter_by(folder_id=ids["Projekte"], removed_at=None))
+    assert "Aufträge" not in web.get("/mail", params={"view": "inbox"}).text
+
+
+def test_folder_errors_from_the_server_are_readable(web, monkeypatch):
+    def boom(*a, **k):
+        raise OSError("[Errno 8] nodename nor servname provided, or not known")
+    monkeypatch.setattr(web.app.state.actions, "create_folder", boom)
+    r = web.post("/accounts/test/folders/new", headers=ORIGIN, json={"name": "x"})
+    assert r.status_code == 502 and r.json()["error"].startswith("Mailserver: [Errno 8]")
+    import socket
+    monkeypatch.setattr(web.app.state.actions, "create_folder",
+                        lambda *a: (_ for _ in ()).throw(socket.gaierror(8, "nodename nor servname provided")))
+    assert web.post("/accounts/test/folders/new", headers=ORIGIN, json={"name": "x"}).json()["error"] == \
+        "Mailserver: [Errno 8] nodename nor servname provided"

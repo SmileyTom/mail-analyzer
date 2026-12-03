@@ -79,6 +79,18 @@ class FakeIMAP:
     def subscribe_folder(self, name):
         self.write_log.append(("subscribe", name))
 
+    def rename_folder(self, old, new):
+        self._w()
+        self.write_log.append(("rename", old, new))
+        for name in [n for n in self.folders if n == old or n.startswith(old + "/")]:
+            self.folders[new + name[len(old):]] = self.folders.pop(name)
+
+    def delete_folder(self, name):
+        self._w()
+        assert self.selected != name, "deleting the selected folder"
+        self.write_log.append(("delete", name))
+        del self.folders[name]
+
     def folder_status(self, name, what):
         f = self.folders[name]
         out = {b"MESSAGES": len(f.messages), b"UIDNEXT": f.uidnext, b"UIDVALIDITY": f.uidvalidity}

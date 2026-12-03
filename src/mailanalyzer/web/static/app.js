@@ -24,6 +24,19 @@
     "Keine Nachricht ausgewählt": "No message selected",
     "markiert": "flagged", "Markieren": "Flag", "Markierung entfernen": "Remove flag",
     "Ins Adressbuch übernommen": "Added to contacts",
+    "Postfach ist nur lesend – keine Änderungen": "Mailbox is read-only – no changes", "Neuer Ordner …": "New folder …",
+    "Neuer Unterordner …": "New subfolder …", "Umbenennen …": "Rename …", "Löschen …": "Delete …",
+    "Systemordner – nicht umbenennbar": "System folder – cannot be renamed", "Neuer Unterordner in": "New subfolder in",
+    "Neuer Ordner": "New folder", "Anlegen": "Create", "Ordner angelegt": "Folder created",
+    "Der Ordner wird auf dem Mailserver angelegt und ist auch in anderen Mail-Programmen sichtbar.": "The folder is created on the mail server and shows up in other mail programs too.",
+    "Ordner umbenennen": "Rename folder", "Umbenennen": "Rename", "Umbenannt in": "Renamed to",
+    "Unterordner werden mit umbenannt. Andere Mail-Programme zeigen den neuen Namen nach dem nächsten Abgleich.": "Subfolders are renamed too. Other mail programs show the new name after their next sync.",
+    "Ordner löschen": "Delete folder", "Löschen": "Delete", "Ordner gelöscht": "Folder deleted",
+    "Der Ordner wird auf dem Mailserver gelöscht. Das lässt sich nicht rückgängig machen.": "The folder is deleted on the mail server. This cannot be undone.",
+    "Ordner ist nicht leer": "Folder is not empty", "Mail(s) liegen noch darin.": "message(s) are still in it.",
+    "Bei Gmail kannst du auch nur das Label entfernen – die Mails bleiben in „Alle Nachrichten“.": "With Gmail you can also just remove the label – the messages stay in “All Mail”.",
+    "In den Papierkorb verschieben und löschen": "Move to trash and delete", "Nur Label entfernen": "Only remove the label",
+    "Mail(s) im Papierkorb": "message(s) in the trash",
     "Verbindung ok": "Connection ok", "Modelle verfügbar": "models available",
     "Erwartung wird bei der nächsten bestätigten Mail gelernt": "expectation will be learned from the next confirmed message",
     "fehlgeschlagen": "failed",
@@ -593,6 +606,144 @@
       if (!document.hidden && Date.now() - shown > 1000) reload();
       shown = Date.now();
     });
+  }
+
+  // ------------------------------------------------ folder management
+  // Right click (desktop) or a long press (phone) on a folder or a mailbox
+  // name opens a small menu: new folder, rename, delete.
+  const ctx = $(".ctx-menu");
+  let pressTimer = null, pressFired = false;
+  function closeCtx() { if (ctx) { ctx.hidden = true; ctx.textContent = ""; } }
+  function menuItems(target) {
+    const group = target.closest(".acc-group");
+    if (!group) return null;
+    const account = group.dataset.account, writable = group.dataset.writable === "1";
+    if (!writable) return [{ label: T("Postfach ist nur lesend – keine Änderungen"), disabled: true }];
+    if (target.matches(".account")) return [{ label: T("Neuer Ordner …"), run: function () { folderNew(account, null, ""); } }];
+    const id = target.dataset.folderId, label = target.dataset.label;
+    const items = [{ label: T("Neuer Unterordner …"), run: function () { folderNew(account, id, label); } }];
+    if (!target.dataset.system && !target.dataset.noselect) {
+      items.push({ label: T("Umbenennen …"), run: function () { folderRename(id, label); } });
+      items.push({ label: T("Löschen …"), danger: true, run: function () { folderDelete(id, label); } });
+    } else if (target.dataset.system) {
+      items.push({ label: T("Systemordner – nicht umbenennbar"), disabled: true });
+    }
+    return items;
+  }
+  function openCtx(target, x, y) {
+    const items = menuItems(target);
+    if (!ctx || !items) return false;
+    ctx.textContent = "";
+    items.forEach(function (it) {
+      const b = document.createElement("button");
+      b.type = "button"; b.setAttribute("role", "menuitem"); b.textContent = it.label;
+      if (it.disabled) b.disabled = true;
+      if (it.danger) b.className = "danger";
+      if (it.run) b.addEventListener("click", function () { closeCtx(); it.run(); });
+      ctx.appendChild(b);
+    });
+    ctx.hidden = false;
+    ctx.style.setProperty("left", Math.min(x, window.innerWidth - ctx.offsetWidth - 8) + "px");
+    ctx.style.setProperty("top", Math.min(y, window.innerHeight - ctx.offsetHeight - 8) + "px");
+    const first = ctx.querySelector("button:not([disabled])");
+    if (first) first.focus();
+    return true;
+  }
+  const CTX_TARGET = ".sidebar .acc-group .account, .sidebar .acc-group [data-folder-id]";
+  document.addEventListener("contextmenu", function (ev) {
+    const t = ev.target.closest(CTX_TARGET);
+    if (t && openCtx(t, ev.clientX, ev.clientY)) ev.preventDefault();
+  });
+  document.addEventListener("touchstart", function (ev) {
+    const t = ev.target.closest(CTX_TARGET);
+    if (!t) return;
+    pressFired = false;
+    const touch = ev.touches[0], x = touch.clientX, y = touch.clientY;
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(function () { pressFired = openCtx(t, x, y); }, 550);
+  }, { passive: true });
+  ["touchend", "touchmove", "touchcancel"].forEach(function (n) {
+    document.addEventListener(n, function () { clearTimeout(pressTimer); }, { passive: true });
+  });
+  document.addEventListener("click", function (ev) {
+    if (pressFired && ev.target.closest(CTX_TARGET)) { ev.preventDefault(); ev.stopPropagation(); pressFired = false; return; }
+    if (ctx && !ctx.hidden && !ev.target.closest(".ctx-menu")) closeCtx();
+  }, true);
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") closeCtx(); });
+
+  // small dialog: title, text, optional name field, OK / extra / cancel
+  function fmAsk(opts) {
+    const dlg = $(".fm-dialog");
+    return new Promise(function (resolve) {
+      $(".fm-title", dlg).textContent = opts.title;
+      $(".fm-text", dlg).textContent = opts.text || "";
+      const input = $(".fm-name", dlg), err = $(".fm-error", dlg);
+      const ok = $(".fm-ok", dlg), extra = $(".fm-extra", dlg);
+      input.hidden = opts.value === undefined;
+      input.value = opts.value || "";
+      err.hidden = true;
+      ok.textContent = opts.ok; ok.className = "fm-ok " + (opts.danger ? "danger" : "primary");
+      extra.hidden = !opts.extra; extra.textContent = opts.extra || "";
+      let done = false;
+      const finish = function (v) { if (done) return; done = true; dlg.close(); resolve(v); };
+      $(".fm-form", dlg).onsubmit = function (ev) { ev.preventDefault(); finish({ ok: true, value: input.value.trim() }); };
+      extra.onclick = function () { finish({ extra: true }); };
+      $(".fm-cancel", dlg).onclick = function () { finish(null); };
+      dlg.onclose = function () { finish(null); };
+      dlg.showModal();
+      if (!input.hidden) { input.focus(); input.select(); } else ok.focus();
+    });
+  }
+  async function folderCall(url, body) {
+    const res = await fetch(url, { method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" }, body: JSON.stringify(body) });
+    let data = {};
+    try { data = await res.json(); } catch (e) { /* not JSON */ }
+    if (res.status === 401 && (data.reauth || data.login)) { window.location.href = data.reauth || data.login; return null; }
+    if (!data.ok && !data.error) data.error = "HTTP " + res.status;
+    return data;
+  }
+  async function folderNew(account, parentId, parentLabel) {
+    const a = await fmAsk({ title: parentId ? T("Neuer Unterordner in") + " „" + parentLabel + "“" : T("Neuer Ordner"),
+                            text: T("Der Ordner wird auf dem Mailserver angelegt und ist auch in anderen Mail-Programmen sichtbar."),
+                            value: "", ok: T("Anlegen") });
+    if (!a || !a.value) return;
+    const d = await folderCall("/accounts/" + encodeURIComponent(account) + "/folders/new", { name: a.value, parent_id: parentId });
+    if (!d) return;
+    if (!d.ok) { toast(T("Fehlgeschlagen") + ": " + d.error, { error: true }); return; }
+    toast(T("Ordner angelegt") + ": " + d.result);
+    refreshListAndSidebar([]);
+  }
+  async function folderRename(id, label) {
+    const a = await fmAsk({ title: T("Ordner umbenennen"), value: label, ok: T("Umbenennen"),
+                            text: T("Unterordner werden mit umbenannt. Andere Mail-Programme zeigen den neuen Namen nach dem nächsten Abgleich.") });
+    if (!a || !a.value || a.value === label) return;
+    const d = await folderCall("/folders/" + id + "/rename", { name: a.value });
+    if (!d) return;
+    if (!d.ok) { toast(T("Fehlgeschlagen") + ": " + d.error, { error: true }); return; }
+    toast(T("Umbenannt in") + " " + d.result);
+    refreshListAndSidebar([]);
+  }
+  async function folderDelete(id, label, mode) {
+    if (!mode) {
+      const a = await fmAsk({ title: T("Ordner löschen") + ": „" + label + "“",
+                              text: T("Der Ordner wird auf dem Mailserver gelöscht. Das lässt sich nicht rückgängig machen."),
+                              ok: T("Löschen"), danger: true });
+      if (!a) return;
+    }
+    const d = await folderCall("/folders/" + id + "/delete", { mode: mode || "" });
+    if (!d) return;
+    if (!d.ok && d.code === "not_empty") {
+      const a = await fmAsk({ title: T("Ordner ist nicht leer"),
+        text: d.count + " " + T("Mail(s) liegen noch darin.") + (d.gmail ? " " + T("Bei Gmail kannst du auch nur das Label entfernen – die Mails bleiben in „Alle Nachrichten“.") : ""),
+        ok: T("In den Papierkorb verschieben und löschen"), danger: true, extra: d.gmail ? T("Nur Label entfernen") : null });
+      if (!a) return;
+      return folderDelete(id, label, a.extra ? "keep" : "trash");
+    }
+    if (!d.ok) { toast(T("Fehlgeschlagen") + ": " + d.error, { error: true }); return; }
+    toast(T("Ordner gelöscht") + (d.result.moved ? " · " + d.result.moved + " " + T("Mail(s) im Papierkorb") : ""));
+    if (new URLSearchParams(window.location.search).get("folder") === String(id)) { window.location.href = "/mail?view=inbox"; return; }
+    refreshListAndSidebar([]);
   }
 
   // ------------------------------------------------- AI provider form

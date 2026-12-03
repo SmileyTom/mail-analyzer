@@ -5,6 +5,11 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- Folders can be created, renamed and deleted in the app: right click (or a long press on the
+  phone) on a folder or a mailbox name. Only for mailboxes with "read + tidy up"; system folders
+  (inbox, sent, drafts, archive, junk, trash) are protected. Renaming takes subfolders along and keeps
+  the history. Deleting needs an empty folder – or moves its mails to the trash first (Gmail: or just
+  removes the label). New folders are subscribed so other mail programs show them.
 - Fix: a draft deleted or sent in its own tab (e.g. on the phone) stayed in the open drafts list
   until a manual reload. Drafts and outbox lists now refresh when a draft changes in another tab
   or when you come back to them.

@@ -1318,6 +1318,56 @@ async def create_special_folder(request: Request, account_id: str, payload: dict
     return {"account": account_id, "name": name}
 
 
+def _folder_reply(fn, *args):
+    from ..actions import FolderNotEmpty
+    try:
+        return {"ok": True, "result": fn(*args)}
+    except FolderNotEmpty as exc:
+        return JSONResponse({"ok": False, "error": str(exc), "code": "not_empty", "count": exc.count,
+                             "gmail": exc.gmail}, status_code=409)
+    except ActionError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    except Exception as exc:  # IMAP or network error: tell the user what the server said
+        logging.getLogger("mailanalyzer.actions").warning("folder operation failed: %s", exc)
+        first = exc.args[0] if exc.args else None
+        text = (first.decode("utf-8", "replace") if isinstance(first, bytes)
+                else first if isinstance(first, str) else str(exc))
+        return JSONResponse({"ok": False, "error": f"Mailserver: {text or type(exc).__name__}"[:300]},
+                            status_code=502)
+
+
+@app.post("/accounts/{account_id}/folders/new")
+async def folder_create(request: Request, account_id: str, payload: dict = Body(...)):
+    gate = authweb.require_fresh(request, "actions")
+    if gate is not None:
+        return gate
+    if request.app.state.config.account(account_id) is None:
+        raise HTTPException(404, "unknown account")
+    parent = int(payload["parent_id"]) if payload.get("parent_id") else None
+    return await run_in_threadpool(_folder_reply, request.app.state.actions.create_folder, account_id,
+                                   str(payload.get("name", "")), parent)
+
+
+@app.post("/folders/{folder_id}/rename")
+async def folder_rename(request: Request, folder_id: int, payload: dict = Body(...)):
+    gate = authweb.require_fresh(request, "actions")
+    if gate is not None:
+        return gate
+    return await run_in_threadpool(_folder_reply, request.app.state.actions.rename_folder, folder_id,
+                                   str(payload.get("name", "")))
+
+
+@app.post("/folders/{folder_id}/delete")
+async def folder_delete(request: Request, folder_id: int, payload: dict = Body(default={})):
+    gate = authweb.require_fresh(request, "actions")
+    if gate is not None:
+        return gate
+    mode = str(payload.get("mode") or "")
+    if mode not in ("", "trash", "keep"):
+        raise HTTPException(400, "unknown mode")
+    return await run_in_threadpool(_folder_reply, request.app.state.actions.delete_folder, folder_id, mode)
+
+
 @app.get("/accounts/{account_id}/folders")
 def account_folders(request: Request, account_id: str):
     with _session(request) as s:

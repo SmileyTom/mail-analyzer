@@ -112,6 +112,12 @@ class ActionError(Exception):
     pass
 
 
+class FolderNotEmpty(ActionError):
+    def __init__(self, count: int, gmail: bool):
+        super().__init__(f"Der Ordner enthält noch {count} Mail(s)")
+        self.count, self.gmail = count, gmail
+
+
 class MissingFolder(ActionError):
     """No archive/junk/trash folder – the UI offers to create one."""
 
@@ -300,6 +306,140 @@ class ActionService:
             row.value, row.updated_at = {"name": full}, self.clock()
             s.add(row)
         return full
+
+    # ------------------------------------------------------ folder management
+    def _leaf_name(self, name: str) -> str:
+        name = " ".join(str(name or "").split())
+        if not name or len(name) > 200 or any(ord(c) < 32 for c in name) or name.upper() == "INBOX":
+            raise ActionError("Ungültiger Ordnername")
+        return name
+
+    def _editable(self, s: Session, folder: Folder) -> AccountConfig:
+        """The folder may be renamed/deleted: writable account, no system folder."""
+        from .folderroles import folder_roles
+        if folder is None or folder.removed_at is not None:
+            raise ActionError("Ordner nicht gefunden")
+        if not self.writable(folder.account_id):
+            raise ActionError(f"Konto {folder.account_id} ist nur lesend (mode: read_only)")
+        acc = self.config.account(folder.account_id)
+        siblings = list(s.scalars(select(Folder).where(Folder.account_id == folder.account_id,
+                                                       Folder.removed_at.is_(None))))
+        if folder_roles(s, folder.account_id, siblings, acc).get(folder.id) or folder.special_use:
+            raise ActionError("Systemordner (Posteingang, Gesendet, Archiv, Spam, Papierkorb …) "
+                              "lassen sich nicht umbenennen oder löschen")
+        return acc
+
+    def create_folder(self, account_id: str, name: str, parent_id: int | None = None) -> str:
+        """New folder on the server – top level or below ``parent_id`` – subscribed."""
+        if not self.writable(account_id):
+            raise ActionError(f"Konto {account_id} ist nur lesend (mode: read_only)")
+        leaf = self._leaf_name(name)
+        cfg = self.config.account(account_id)
+        with self.factory() as s:
+            parent = s.get(Folder, parent_id) if parent_id else None
+            if parent_id and (parent is None or parent.account_id != account_id or parent.removed_at):
+                raise ActionError("Übergeordneter Ordner nicht gefunden")
+            pname, pdelim = (parent.name, parent.delimiter) if parent else (None, None)
+        with self.pool.session(cfg) as client:
+            delim = pdelim
+            if not delim:
+                for _f, d, _n in client.list_folders("", "INBOX"):
+                    delim = (d.decode() if isinstance(d, bytes) else d) if d else None
+            if delim and delim in leaf:
+                raise ActionError(f"Der Name darf kein „{delim}“ enthalten")
+            full = f"{pname}{delim}{leaf}" if pname and delim else (pname + "/" + leaf if pname else
+                                                                   _with_personal_prefix(client, leaf))
+            if client.folder_exists(full):
+                raise ActionError(f"Ordner {full} gibt es schon")
+            client.create_folder(full)
+            try:
+                client.subscribe_folder(full)
+            except Exception:  # not every server supports/needs subscriptions
+                pass
+        log.info("[%s] created folder %r", account_id, full)
+        with session_scope(self.factory) as s:
+            f = s.scalar(select(Folder).where(Folder.account_id == account_id, Folder.name == full))
+            if f is None:
+                s.add(Folder(account_id=account_id, name=full, delimiter=delim, selectable=True))
+            else:
+                f.removed_at = None
+        return full
+
+    def rename_folder(self, folder_id: int, name: str) -> str:
+        """Rename on the server; sub-folders move along. The app keeps the
+        folder (history, locations) under its new name."""
+        leaf = self._leaf_name(name)
+        with self.factory() as s:
+            folder = s.get(Folder, folder_id)
+            acc = self._editable(s, folder)
+            old, delim, account_id = folder.name, folder.delimiter, folder.account_id
+        if delim and delim in leaf:
+            raise ActionError(f"Der Name darf kein „{delim}“ enthalten")
+        new = (old.rsplit(delim, 1)[0] + delim + leaf) if delim and delim in old else leaf
+        if new == old:
+            return old
+        with self.pool.session(acc) as client:
+            if client.folder_exists(new):
+                raise ActionError(f"Ordner {new} gibt es schon")
+            client.rename_folder(old, new)
+            try:
+                client.subscribe_folder(new)
+            except Exception:
+                pass
+        log.info("[%s] renamed folder %r to %r", account_id, old, new)
+        with session_scope(self.factory) as s:
+            prefix = old + (delim or "\0")
+            for f in s.scalars(select(Folder).where(Folder.account_id == account_id)):
+                if f.name == old:
+                    f.name = new
+                elif delim and f.name.startswith(prefix):
+                    f.name = new + delim + f.name[len(prefix):]
+            for row in s.scalars(select(Setting).where(Setting.key.like(SPECIAL_PREFIX + account_id + ":%"))):
+                if isinstance(row.value, dict) and row.value.get("name") == old:
+                    row.value = {**row.value, "name": new}
+        return new
+
+    def delete_folder(self, folder_id: int, mode: str = "") -> dict:
+        """Delete a folder on the server. Only an empty one – unless ``mode`` is
+        "trash" (move its mails to the trash first) or, on Gmail, "keep" (only
+        the label goes, the mails stay in All Mail)."""
+        with self.factory() as s:
+            folder = s.get(Folder, folder_id)
+            acc = self._editable(s, folder)
+            name, delim, account_id = folder.name, folder.delimiter, folder.account_id
+            children = [f.name for f in s.scalars(select(Folder).where(
+                Folder.account_id == account_id, Folder.removed_at.is_(None))) if delim and
+                f.name.startswith(name + delim)]
+            if children:
+                raise ActionError("Der Ordner hat Unterordner – bitte diese zuerst löschen oder verschieben")
+            trash = self.target_folder(s, account_id, "trash") if mode == "trash" else None
+        gmail = _is_gmail(acc)
+        with self.pool.session(acc) as client:
+            info = client.select_folder(name, readonly=mode != "trash")
+            count = int(info.get(b"EXISTS", 0))
+            if count and mode == "keep" and gmail:
+                pass
+            elif count and mode == "trash":
+                uids = client.search(["ALL"])
+                if b"MOVE" in client.capabilities():
+                    client.move(uids, trash)
+                else:
+                    client.copy(uids, trash)
+                    client.add_flags(uids, [b"\\Deleted"])
+                    client.uid_expunge(uids)
+            elif count:
+                raise FolderNotEmpty(count, gmail)
+            client.select_folder("INBOX", readonly=True)   # never delete the selected folder
+            client.delete_folder(name)
+        log.info("[%s] deleted folder %r (%s mails, mode %r)", account_id, name, count, mode)
+        now = self.clock()
+        with session_scope(self.factory) as s:
+            f = s.get(Folder, folder_id)
+            f.removed_at = now
+            for loc in s.scalars(select(Location).where(Location.folder_id == folder_id,
+                                                        Location.removed_at.is_(None))):
+                loc.missing_since = loc.missing_since or now   # resolved by the next sync (moved/deleted)
+        return {"name": name, "moved": count if mode == "trash" else 0, "trash": trash}
 
     def resolve(self, s: Session, message_id: int, location_id: int | None) -> Location:
         """The location to act on: the given one, else the best active one in a

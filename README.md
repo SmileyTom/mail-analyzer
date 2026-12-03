@@ -307,6 +307,10 @@ Shortcuts: `e` archive · `!` spam · `Del`/`#` trash · `v` move · `u` read/un
 `s` flag · `x` select · `z` undo · `j`/`k` next/previous · `/` search ·
 `n` new · `r` reply · `a` reply all · `f` forward (when sending is set up).
 
+
+**Folders:** right click (long press on the phone) on a folder or mailbox name to create, rename or
+delete folders on the server. System folders are protected; a folder must be empty before it is
+deleted, or its mails are moved to the trash first.
 ## Backup
 
 1. Generate a long password and store it in your password manager:

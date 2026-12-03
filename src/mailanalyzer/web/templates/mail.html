@@ -52,7 +52,7 @@
     </div>
     {% endif %}
     {% for entry in sidebar %}
-    <div class="group acc-group{% if entry.folded %} folded{% endif %}" data-account="{{ entry.account.id }}">
+    <div class="group acc-group{% if entry.folded %} folded{% endif %}" data-account="{{ entry.account.id }}" data-writable="{{ 1 if entry.writable else 0 }}">
       <button type="button" class="account fold" aria-expanded="{{ 'false' if entry.folded else 'true' }}"
               title="{{ entry.account.username }} @ {{ entry.account.host }} – klicken zum Auf-/Zuklappen">
         <span class="chev" aria-hidden="true">▾</span>
@@ -63,13 +63,14 @@
       {% for item in entry.folders %}
         {% if item.folder.selectable %}
         <a class="nav depth-{{ [item.depth, 6]|min }} {% if active_folder_id == item.folder.id %}active{% endif %}"
-           href="/mail?folder={{ item.folder.id }}" title="{{ item.folder.name }}">
+           href="/mail?folder={{ item.folder.id }}" title="{{ item.folder.name }}"
+           data-folder-id="{{ item.folder.id }}" data-label="{{ item.label }}"{% if item.role or item.folder.special_use %} data-system="1"{% endif %}>
           <span class="fname"><svg class="ficon" aria-hidden="true"><use href="#fi-{{ item.role or 'folder' }}"/></svg>{{ _(role_labels[item.role]) if item.role else item.label }}</span>
           {% if item.unseen %}<span class="count unseen">{{ item.unseen }}</span>
           {% elif item.count %}<span class="count">{{ item.count }}</span>{% endif %}
         </a>
         {% else %}
-        <span class="nav depth-{{ [item.depth, 6]|min }} noselect"><span class="fname"><svg class="ficon" aria-hidden="true"><use href="#fi-folder"/></svg>{{ item.label }}</span></span>
+        <span class="nav depth-{{ [item.depth, 6]|min }} noselect" data-folder-id="{{ item.folder.id }}" data-label="{{ item.label }}" data-noselect="1"><span class="fname"><svg class="ficon" aria-hidden="true"><use href="#fi-folder"/></svg>{{ item.label }}</span></span>
         {% endif %}
       {% endfor %}
       </div>
@@ -177,6 +178,20 @@
   </section>
 </main>
 <div class="toast" hidden></div>
+<div class="ctx-menu" role="menu" hidden></div>
+<dialog class="fm-dialog" aria-labelledby="fm-title">
+  <form method="dialog" class="fm-form">
+    <h3 id="fm-title" class="fm-title"></h3>
+    <p class="fm-text"></p>
+    <input type="text" class="fm-name" maxlength="200" autocomplete="off" spellcheck="false">
+    <p class="fm-error" role="alert" hidden></p>
+    <div class="fm-actions">
+      <button type="button" class="fm-cancel">{{ _("Abbrechen") }}</button>
+      <button type="button" class="fm-extra" hidden></button>
+      <button type="submit" class="fm-ok primary"></button>
+    </div>
+  </form>
+</dialog>
 {# folder icons: one sprite, referenced with <use> (no inline styles needed) #}
 <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
   <symbol id="fi-inbox" viewBox="0 0 16 16"><path d="M2 9.5 3.6 3.6A1 1 0 0 1 4.6 3h6.8a1 1 0 0 1 1 .6L14 9.5V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z M2 9.5h3.5l1 1.5h3l1-1.5H14"/></symbol>
