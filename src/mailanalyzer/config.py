@@ -136,6 +136,8 @@ class AccountConfig(BaseModel):
     # How long a vanished message may stay "missing" before we record it as
     # deleted. Gives moves between folders time to show up in the target.
     deletion_grace: int = 900
+    # Larger mails are kept with their headers only (the whole mail would be held in memory).
+    max_message_mb: int = 200
     timeout: int = 60
     # Hostname patterns of the provider's own MTAs. The first hop received
     # from a host outside this list is treated as the sending server (SPF).

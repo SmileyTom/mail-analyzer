@@ -40,8 +40,26 @@ def test_initial_sync_discovers_all_folders(syncer, factory, store):
                         Location.folder.has(Folder.name == "INBOX")))
         assert seen.is_seen
     assert len(events(factory, "discovered")) == 3
-    # read-only contract: only BODY.PEEK and FLAGS were ever fetched
-    assert all(b"BODY.PEEK[]" in items or items == (b"FLAGS",) for _, items in imap.fetch_log)
+    # read-only contract: only BODY.PEEK, sizes and FLAGS were ever fetched
+    assert all(b"BODY.PEEK[]" in items or items in ((b"FLAGS",), (b"RFC822.SIZE",))
+               for _, items in imap.fetch_log)
+
+
+def test_huge_mail_is_kept_with_headers_only(syncer, factory, store):
+    syncer.cfg.max_message_mb = 1
+    imap = FakeIMAP()
+    imap.add("INBOX", make_raw(1))
+    imap.add("INBOX", make_raw(2) + b"x" * (2 * 1024 * 1024))
+    stats = syncer.run(imap)
+
+    assert stats["new"] == 2 and stats["too_large"] == 1
+    with factory() as s:
+        big = s.scalar(select(Message).where(Message.subject == "Test message 2"))
+        raw = store.get(big.sha256)
+        assert len(raw) < 10_000 and b"X-Mail-Analyzer-Truncated: headers only" in raw
+        assert b"Message-ID: <msg2@example.org>" in raw
+        small = s.scalar(select(Message).where(Message.subject == "Test message 1"))
+        assert store.get(small.sha256) == make_raw(1)
 
 
 def test_resync_without_changes_is_idempotent(syncer, factory):

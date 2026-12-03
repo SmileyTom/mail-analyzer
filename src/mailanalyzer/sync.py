@@ -257,8 +257,14 @@ class AccountSyncer:
         # First sync of the account: copies of the same content in several
         # folders are the starting state, not something that happened.
         initial = self._initial
+        limit = self.cfg.max_message_mb * 1024 * 1024
         for batch in _chunks(new_uids, FETCH_BATCH):
-            resp = client.fetch(batch, FETCH_ITEMS)
+            sizes = client.fetch(batch, [b"RFC822.SIZE"])
+            huge = [u for u in batch if int(sizes.get(u, {}).get(b"RFC822.SIZE") or 0) > limit]
+            resp = client.fetch([u for u in batch if u not in huge], FETCH_ITEMS) if len(huge) < len(batch) else {}
+            if huge:
+                resp.update(self._headers_only(client, huge, sizes))
+                stats["too_large"] += len(huge)
             for uid, data in sorted(resp.items()):
                 raw = data.get(b"BODY[]")
                 if raw is None:
@@ -336,6 +342,18 @@ class AccountSyncer:
         ))
         grant(s, self.cfg.owner_id, msg.id)
         s.flush()
+
+    def _headers_only(self, client, uids: list[int], sizes: dict) -> dict:
+        """Mails above max_message_mb: the headers and a note instead of the body."""
+        out = {}
+        for uid, data in client.fetch(uids, [b"BODY.PEEK[HEADER]", b"FLAGS", b"INTERNALDATE"]).items():
+            head = (data.get(b"BODY[HEADER]") or b"").rstrip(b"\r\n") + b"\r\n"
+            mb = int(sizes.get(uid, {}).get(b"RFC822.SIZE") or 0) / 1024 / 1024
+            note = (f"[mail-analyzer: Diese Mail ist {mb:.0f} MB groß (Grenze {self.cfg.max_message_mb} MB) – "
+                    "nur die Kopfzeilen wurden übernommen.]\r\n").encode()
+            log.warning("[%s] UID %s: %.0f MB – headers only", self.cfg.id, uid, mb)
+            out[uid] = {**data, b"BODY[]": head + b"X-Mail-Analyzer-Truncated: headers only\r\n\r\n" + note}
+        return out
 
     # ------------------------------------------------------------ reconcile
     def _reconcile(self, s: Session, stats: Counter) -> None:

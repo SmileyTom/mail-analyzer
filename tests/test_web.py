@@ -159,6 +159,21 @@ def test_upload_too_large(client, monkeypatch):
     assert r.status_code == 413
 
 
+def test_oversized_request_bodies_are_refused(client, monkeypatch):
+    from mailanalyzer.web import app as webapp
+    monkeypatch.setattr(webapp, "SMALL_BODY", 1000)
+    r = client.post("/settings/tags", headers=ORIGIN, data={"x": "y" * 2000})
+    assert r.status_code == 413
+    # without Content-Length (chunked): counted while it arrives
+    r = client.post("/settings/account-colors", headers={**ORIGIN, "Content-Type": "application/x-www-form-urlencoded"},
+                    content=iter([b"x=" + b"y" * 600, b"y" * 600]))
+    assert r.status_code == 413
+    # uploads have their own, larger limit
+    assert webapp.body_limit("/upload", client.app.state.config) > 1000
+    r = client.post("/upload", headers=ORIGIN, files=[("files", ("x.eml", b"x" * 2000, "message/rfc822"))])
+    assert r.status_code != 413
+
+
 def test_bruteforce_lockout(client):
     from mailanalyzer.web import app as webapp
     webapp._failures.clear()

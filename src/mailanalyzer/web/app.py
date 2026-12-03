@@ -189,6 +189,50 @@ def reload_config(request: Request, force: bool = False) -> None:
         apply_config(request.app, live.get())
 
 
+SMALL_BODY = 10 * 1024 * 1024          # forms, JSON, drafts
+
+
+def body_limit(path: str, config: AppConfig) -> int:
+    """Largest request body a path takes – checked before it is read (and spooled to disk)."""
+    mb = 1024 * 1024
+    if path == "/upload" or path == "/settings/import":
+        return 4 * config.upload.max_size_mb * mb + mb          # several files, like an unpacked zip
+    if path.startswith("/compose/") and path.endswith("/attachments"):
+        return int(config.compose.limits.max_attachment_mb * mb * 1.4) + mb   # multipart overhead
+    return SMALL_BODY
+
+
+class BodyLimit:
+    """413 for oversized request bodies – by Content-Length and, for chunked
+    requests without it, while the body arrives."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] in ("GET", "HEAD", "OPTIONS"):
+            return await self.inner(scope, receive, send)
+        limit = body_limit(scope["path"], scope["app"].state.config)
+        length = dict(scope["headers"]).get(b"content-length")
+        if length is not None and length.isdigit() and int(length) > limit:
+            response = Response("Anfrage zu groß", status_code=413)
+            return await response(scope, receive, send)
+        seen = 0
+
+        async def counted():
+            nonlocal seen
+            message = await receive()
+            seen += len(message.get("body", b""))
+            if seen > limit:
+                raise HTTPException(413, "Anfrage zu groß")
+            return message
+        return await self.inner(scope, counted, send)
+
+
+app.add_middleware(BodyLimit)
+UPLOAD_SLOTS = asyncio.Semaphore(2)    # uploads unpacked at the same time (each can hold 4 × max size in memory)
+
+
 @app.middleware("http")
 async def security(request: Request, call_next):
     from . import authweb
@@ -1257,9 +1301,11 @@ async def upload(request: Request, files: list[UploadFile] = File(...)):
             continue
         if not raw.strip():
             continue
-        res = await run_in_threadpool(importing.split_upload, f.filename or "", raw, limit * 4)
-        errors.extend(res.errors)
-        ids.extend(await _import(request, res.items))
+        async with UPLOAD_SLOTS:
+            res = await run_in_threadpool(importing.split_upload, f.filename or "", raw, limit * 4)
+            errors.extend(res.errors)
+            ids.extend(await _import(request, res.items))
+            del res
     if ids:
         url = f"/mail?view=uploads&msg={ids[0]}&tab=auth"
     else:

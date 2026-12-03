@@ -63,6 +63,10 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   or force the update check.
 - Fix: remote content referenced in a mail's `<style>` block (background images, fonts) is now counted,
   so "load remote content" is offered; `@import` is removed.
+- Limits against running out of memory: requests with a too large body get "413" before they are
+  read (uploads and attachments keep their own limits); at most two uploads are unpacked at the same
+  time; mails above `max_message_mb` (mailbox setting, default 200 MB) are kept with their headers
+  and a note only.
 - Fix: the send limit "per hour in total" only counted the current user's mail; it now counts all.
   On Postgres parallel sends can no longer both slip under a limit.
 - Fix: attachments with characters such as € or emoji in the file name could not be downloaded.
