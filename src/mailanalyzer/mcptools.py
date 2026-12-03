@@ -326,11 +326,12 @@ class Tools:
     def list_contacts(self, query: str = "", limit: int = 50) -> dict:
         from .contacts import describe
         from .models import Contact, ContactAddress
+        from .search import ESC, contains_pattern
         limit = _limit(limit, 50, 500)
-        like = f"%{(query or '').strip().lower()}%"
+        like = contains_pattern((query or '').strip().lower())
         with self.factory() as s:
             rows = list(s.scalars(select(ContactAddress).join(Contact, Contact.id == ContactAddress.contact_id)
-                                  .where(or_(func.lower(Contact.name).like(like), ContactAddress.address.like(like)))
+                                  .where(or_(func.lower(Contact.name).like(like, escape=ESC), ContactAddress.address.like(like, escape=ESC)))
                                   .order_by(func.lower(Contact.name)).limit(limit)))
             return {"contacts": [{"name": ca.contact.name, "address": ca.address, "label": ca.label,
                                   "expected_authentication": describe(ca), "last_result": ca.last_result,

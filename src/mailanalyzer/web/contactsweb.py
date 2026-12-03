@@ -13,6 +13,7 @@ from .. import contacts as cs
 from .. import vcard
 from ..db import session_scope
 from ..models import Contact, ContactAddress, Message, utcnow
+from ..search import ESC, contains_pattern
 from ..settings import effective_ui
 
 router = APIRouter()
@@ -38,10 +39,10 @@ def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = ""
     with request.app.state.factory() as s:
         stmt = select(Contact).options(selectinload(Contact.addresses)).order_by(func.lower(Contact.name))
         if q.strip():
-            like = f"%{q.strip().lower()}%"
-            stmt = stmt.where(or_(func.lower(Contact.name).like(like),
+            like = contains_pattern(q.strip().lower())
+            stmt = stmt.where(or_(func.lower(Contact.name).like(like, escape=ESC),
                                   Contact.id.in_(select(ContactAddress.contact_id)
-                                                 .where(ContactAddress.address.like(like)))))
+                                                 .where(ContactAddress.address.like(like, escape=ESC)))))
         rows = list(s.scalars(stmt))
         counts = dict(s.execute(
             select(func.lower(Message.from_addr), func.count())
@@ -170,12 +171,12 @@ def contact_from_message(request: Request, message_id: int, payload: dict = Body
 @router.get("/contacts.json")
 def contacts_json(request: Request, q: str = "", limit: int = 50):
     """For the address picker in the compose window."""
-    like = f"%{q.strip().lower()}%"
+    like = contains_pattern(q.strip().lower())
     with request.app.state.factory() as s:
         rows = s.execute(
             select(Contact.name, ContactAddress.address, ContactAddress.label)
             .join(ContactAddress, ContactAddress.contact_id == Contact.id)
-            .where(or_(func.lower(Contact.name).like(like), ContactAddress.address.like(like)))
+            .where(or_(func.lower(Contact.name).like(like, escape=ESC), ContactAddress.address.like(like, escape=ESC)))
             .order_by(func.lower(Contact.name), ContactAddress.address).limit(max(1, min(limit, 500)))).all()
     return [{"name": n, "address": a, "label": lab} for n, a, lab in rows]
 

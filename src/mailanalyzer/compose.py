@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from .config import AppConfig, ComposeConfig, Identity
 from .models import Message, Outgoing
 from .parsing import extract_body, raw_headers, decode_header_value
+from .search import ESC, contains_pattern
 
 REPLY_MODES = ("reply", "reply_all")
 FORWARD_MODES = ("forward", "forward_attachments", "forward_attachment")
@@ -351,21 +352,21 @@ def suggestions(s: Session, q: str, limit: int = 10) -> list[dict]:
     q = (q or "").strip().lower()
     if len(q) < 2:
         return []
-    like = f"%{q}%"
+    like = contains_pattern(q)
     score: dict[str, dict] = {}
     # contacts first – they rank above everything else and are marked
     from .models import Contact, ContactAddress
     for name, addr, label in s.execute(
             select(Contact.name, ContactAddress.address, ContactAddress.label)
             .join(ContactAddress, ContactAddress.contact_id == Contact.id)
-            .where(func.lower(Contact.name).like(like) | ContactAddress.address.like(like))
+            .where(func.lower(Contact.name).like(like, escape=ESC) | ContactAddress.address.like(like, escape=ESC))
             .limit(limit)):
         score[addr] = {"address": addr, "name": name or "", "score": 1_000_000, "contact": True,
                        "label": label or ""}
     rows = s.execute(
         select(func.lower(Message.from_addr), func.max(Message.from_name), func.count())
         .where(Message.from_addr.is_not(None),
-               func.lower(Message.from_addr).like(like) | func.lower(Message.from_name).like(like))
+               func.lower(Message.from_addr).like(like, escape=ESC) | func.lower(Message.from_name).like(like, escape=ESC))
         .group_by(func.lower(Message.from_addr))
         .order_by(func.count().desc()).limit(limit * 3)).all()
     for addr, name, n in rows:
@@ -376,7 +377,7 @@ def suggestions(s: Session, q: str, limit: int = 10) -> list[dict]:
                 score[addr] = {"address": addr, "name": name or "", "score": n}
     # addresses I wrote to count much more
     for (rcpts,) in s.execute(select(Outgoing.rcpt_to).where(
-            Outgoing.state == "sent", func.lower(cast(Outgoing.rcpt_to, String)).like(like))
+            Outgoing.state == "sent", func.lower(cast(Outgoing.rcpt_to, String)).like(like, escape=ESC))
             .order_by(Outgoing.id.desc()).limit(200)):
         for a in rcpts or []:
             a = a.lower()
@@ -392,7 +393,7 @@ def known_addresses(s: Session, addrs: list[str]) -> set[str]:
     known = set(s.scalars(select(func.lower(Message.from_addr)).where(func.lower(Message.from_addr).in_(low))))
     for a in set(low) - known:
         hit = s.scalar(select(Outgoing.id).where(Outgoing.state == "sent",
-                                                 func.lower(cast(Outgoing.rcpt_to, String)).like(f'%"{a}"%'))
+                                                 func.lower(cast(Outgoing.rcpt_to, String)).like(contains_pattern(f'"{a}"'), escape=ESC))
                        .limit(1))
         if hit:
             known.add(a)

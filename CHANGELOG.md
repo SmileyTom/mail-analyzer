@@ -41,6 +41,9 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - Fix: attachments with characters such as € or emoji in the file name could not be downloaded.
 - Fix: a mail with a very deeply nested MIME structure (a trick to make it unreadable) gave an
   error page. It is now shown as text and the analysis warns about the structure.
+- Fix: importing a damaged export file could break every page of that user; display settings and
+  tag colours are now checked on import.
+- Fix: `%` and `_` in a search (e.g. `from:a_b`) matched any character; they are now searched as typed.
 - Tests: SQLite now checks foreign keys like Postgres; CI also runs the tests against Postgres.
 
 ## 1.2.1 – 2026-12-02

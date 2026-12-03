@@ -23,7 +23,7 @@ import shlex
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
-from sqlalchemy import Select, and_, case, exists, func, literal, literal_column, not_, or_, select
+from sqlalchemy import Select, and_, case, exists, func, literal, not_, or_, select
 
 from .models import Contact, ContactAddress, Folder, Location, Message, MessageTag, Tag
 
@@ -72,19 +72,29 @@ def _date(value: str) -> datetime | None:
         return None
 
 
+ESC = "\\"
+
+
+def contains_pattern(value: str) -> str:
+    """LIKE pattern for "contains value": % and _ typed by the user are plain
+    characters, not wildcards (use with ``escape=ESC``)."""
+    v = value.replace(ESC, ESC + ESC).replace("%", ESC + "%").replace("_", ESC + "_")
+    return f"%{v}%"
+
+
 def _condition(key: str, value: str, pq: ParsedQuery):
     v = value.lower()
-    like = f"%{value}%"
+    like = contains_pattern(value)
     if key == "from":
-        return or_(Message.from_addr.ilike(like), Message.from_name.ilike(like))
+        return or_(Message.from_addr.ilike(like, escape=ESC), Message.from_name.ilike(like, escape=ESC))
     if key == "to":
-        return Message.to_addrs.ilike(like)
+        return Message.to_addrs.ilike(like, escape=ESC)
     if key == "subject":
-        return Message.subject.ilike(like)
+        return Message.subject.ilike(like, escape=ESC)
     if key in AUTH_FIELDS:
         return AUTH_FIELDS[key] == v
     if key == "d":
-        return Message.dkim_domains.ilike(f"% {v} %")
+        return Message.dkim_domains.ilike(contains_pattern(f" {v} "), escape=ESC)
     if key == "has" and v in ("attachment", "anhang"):
         return Message.has_attachments.is_(True)
     if key == "is":
@@ -109,7 +119,8 @@ def _condition(key: str, value: str, pq: ParsedQuery):
             return Message.contact_check == {"abweichend": "mismatch"}.get(v, v)
         return func.lower(Message.from_addr).in_(
             select(ContactAddress.address).join(Contact, Contact.id == ContactAddress.contact_id)
-            .where(or_(func.lower(Contact.name).like(f"%{v}%"), ContactAddress.address.like(f"%{v}%"))))
+            .where(or_(func.lower(Contact.name).like(contains_pattern(v), escape=ESC),
+                        ContactAddress.address.like(contains_pattern(v), escape=ESC))))
     if key == "risk" and v in ("high", "warn", "ok"):
         return Message.content_risk == v
     if key == "tag":
@@ -151,9 +162,9 @@ def rank(pq: ParsedQuery):
         return None
     score = literal(0)
     for w in words:
-        pat = f"%{w}%"
+        pat = contains_pattern(w)
         for col, weight in RANK_WEIGHTS:
-            score = score + case((col.ilike(pat), weight), else_=0)
+            score = score + case((col.ilike(pat, escape=ESC), weight), else_=0)
         # whole subject equals the search: best hit
         score = score + case((func.lower(Message.subject) == w, 10), else_=0)
     return score
@@ -174,10 +185,9 @@ def apply(stmt: Select, q: str, dialect: str) -> tuple[Select, ParsedQuery]:
             conds.append(Message.id.in_(select(func.ma_fts(text))))
         else:
             for word in pq.text:
-                w = f"%{word}%"
-                conds.append(or_(Message.subject.ilike(w), Message.from_addr.ilike(w),
-                                 Message.from_name.ilike(w), Message.to_addrs.ilike(w),
-                                 Message.body_text.ilike(w)))
+                w = contains_pattern(word)
+                conds.append(or_(*(col.ilike(w, escape=ESC) for col in (
+                    Message.subject, Message.from_addr, Message.from_name, Message.to_addrs, Message.body_text))))
     if conds:
         stmt = stmt.where(and_(*conds))
     return stmt, pq
