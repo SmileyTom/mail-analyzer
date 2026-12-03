@@ -76,12 +76,26 @@ def create_user(s: Session, username: str, display_name: str = "", role: str = "
                        created_at=utcnow())
         s.add(user)
         s.flush()
-        token = new_invite(s, user)
+        token = _invite_token(user)
         s.flush()     # another user's row: written here, not later in the admin's context
         return user, token
 
 
+LOGIN_RESET_KEY = "login_reset"   # user setting: when and by whom the login was reset
+
+
 def new_invite(s: Session, user: AppUser) -> str:
+    """A fresh invitation link – only for users without a login: whoever opens it
+    sets the password, so for an existing login it would hand over the account
+    unnoticed. That is what ``reset_login`` is for (visible to the user)."""
+    if user.id == tenancy.ADMIN_ID:
+        raise UserError("Die Anmeldung des ersten Admins wird unter Sicherheit verwaltet")
+    if has_login(s, user):
+        raise UserError("Dieser Benutzer hat schon eine Anmeldung – dafür „Anmeldung zurücksetzen“ verwenden")
+    return _invite_token(user)
+
+
+def _invite_token(user: AppUser) -> str:
     token = secrets.token_urlsafe(32)
     user.invite_hash = _hash(token)
     user.invite_expires_at = utcnow() + timedelta(days=INVITE_DAYS)
@@ -125,17 +139,30 @@ def revoke_sessions(s: Session, user: AppUser) -> None:
                   .values(revoked_at=utcnow()))
 
 
-def reset_login(s: Session, user: AppUser) -> str:
+def reset_login(s: Session, user: AppUser, by: str = "") -> str:
     """Forget the user's password, codes and passkeys; returns a new invitation
-    link token for setting them up again. Mail and settings stay."""
+    link token for setting them up again. Mail and settings stay. The user is
+    told when and by whom (invitation page and Settings → Security)."""
     if user.id == tenancy.ADMIN_ID:
         raise UserError("Die Anmeldung des ersten Admins wird unter Sicherheit verwaltet")
     with tenancy.system():
         s.execute(delete(AuthCredential).where(AuthCredential.owner_id == user.id))
         s.execute(delete(UserSetting).where(UserSetting.owner_id == user.id,
-                                            UserSetting.key == auth.USER_HANDLE_KEY))
+                                            UserSetting.key.in_((auth.USER_HANDLE_KEY, LOGIN_RESET_KEY))))
+        s.add(UserSetting(owner_id=user.id, key=LOGIN_RESET_KEY, value={"at": utcnow().isoformat(), "by": by},
+                          updated_at=utcnow()))
     revoke_sessions(s, user)
-    return new_invite(s, user)
+    return _invite_token(user)
+
+
+def login_reset_info(s: Session) -> dict:
+    """{"at": datetime, "by": name} of the last reset of the current user's login, or {}."""
+    from .settings import user_value
+    value = user_value(s, LOGIN_RESET_KEY)
+    try:
+        return {"at": datetime.fromisoformat(value["at"]), "by": value.get("by") or ""} if value.get("at") else {}
+    except ValueError:
+        return {}
 
 
 def usage(s: Session) -> dict[int, dict]:

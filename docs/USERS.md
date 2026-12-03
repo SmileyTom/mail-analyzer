@@ -16,8 +16,10 @@ to both.
    gets recovery codes and then adds their own mailboxes.
 
 The login then asks for the user name. Admins can disable a user, create a new
-invitation link, reset a login (password and factors are removed, mail and
-settings stay) or delete a user with all their data.
+invitation link for a user who has no login yet, reset a login (password and
+factors are removed, mail and settings stay; the user sees when and by whom) or
+delete a user with all their data. The first admin's login is managed under
+Settings → Security, or with `mail-analyzer-admin auth-reset` on the server.
 
 What belongs to whom:
 

@@ -159,7 +159,9 @@ Version gibt.
   das App-Passwort verwendet? Danach auf der Seite *Status* „Erneut versuchen“.
 - **Passwort der App vergessen:** im Terminal
   `docker compose exec app mail-analyzer-admin auth-reset --disable` – danach in der App unter
-  *Einstellungen → Sicherheit* neu festlegen.
+  *Einstellungen → Sicherheit* neu festlegen. Mit mehreren Benutzern stattdessen
+  `… auth-reset --user NAME`: Das gibt einen einmaligen Link aus, über den Passwort und zweiter
+  Faktor neu eingerichtet werden.
 - **Fragen und Fehlermeldungen:** unter *Einstellungen → Über* die **Diagnose** herunterladen
   (enthält keine Passwörter und keine Mail-Inhalte) und mit einer Beschreibung als Issue auf
   <https://github.com/SmileyTom/mail-analyzer/issues> einreichen.

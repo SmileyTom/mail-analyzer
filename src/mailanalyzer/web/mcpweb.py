@@ -95,10 +95,12 @@ async def mcp_endpoint(request: Request):
     # own counter: a client with an old key must not lock the browser login out
     key = "mcp:" + webapp.client_ip(request)
     now = time.monotonic()
-    if webapp._blocked(key, now):
-        return Response("Too many failed attempts", status_code=429, headers={"Retry-After": "900"})
     tok, why = await run_in_threadpool(_token_for, request)
     if tok is None:
+        # a valid key always works – wrong keys from the same address (another client,
+        # or somebody guessing 256-bit keys) cannot lock it out
+        if webapp._blocked(key, now):
+            return Response("Too many failed attempts", status_code=429, headers={"Retry-After": "900"})
         if why == "unknown":    # only guessing counts – a revoked or expired key is no attack
             webapp._record_failure(key, now)
         return JSONResponse({"error": REFUSED[why]}, status_code=401,

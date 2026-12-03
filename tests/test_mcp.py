@@ -187,3 +187,13 @@ def test_settings_page_saves_tag_permission(client):
 def mcp_settings_level(factory) -> str:
     with factory() as s:
         return mcp_settings(s)["level"]
+
+
+def test_wrong_keys_do_not_lock_out_a_valid_key(client):
+    client.post("/settings/ai", headers=ORIGIN, data={"enabled": "on", "level": "meta"})
+    created = client.post("/settings/ai/tokens", headers=ORIGIN, data={"name": "Desktop"}).text
+    token = re.search(r'<code class="token">(ma_[^<]+)</code>', created).group(1)
+    for i in range(12):
+        client.post("/mcp", json=rpc("ping"), headers={"authorization": f"Bearer ma_wrong{i}"})
+    assert client.post("/mcp", json=rpc("ping"), headers={"authorization": "Bearer ma_wrong"}).status_code == 429
+    assert client.post("/mcp", json=rpc("ping"), headers={"authorization": f"Bearer {token}"}).status_code == 200

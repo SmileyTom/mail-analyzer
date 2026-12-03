@@ -13,6 +13,7 @@
   <p class="muted">{{ _("Dein Benutzername:") }} <strong class="mono">{{ user.username }}</strong>. {{ _("Lege jetzt fest, wie du dich anmeldest – Passwort und ein zweiter Faktor.") }}</p>
   {% if error %}<div class="warn" role="alert">{{ _(error) }}</div>{% endif %}
 
+  {% if login_reset %}<div class="notice">{{ _("Deine Anmeldung wurde am {at} von {by} zurückgesetzt.", at=login_reset.at|dt, by=login_reset.by or "?") }}</div>{% endif %}
   {% if step == "password" %}
   <h2>{{ _("1. Passwort") }}</h2>
   <form method="post" action="/welcome/{{ token }}/password">

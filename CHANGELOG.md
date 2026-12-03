@@ -35,6 +35,19 @@ because of rotated keys).
 - Report: the message body could appear in the "headers only" report of a mail with LF+CRLF or
   CR line ends.
 
+- Accounts: "new invitation" only for users without a login – for an existing login it handed
+  the account over unnoticed; "reset login" now tells the user when and by whom, and an invitation
+  link never replaces a password. `mail-analyzer-admin auth-reset` acts on exactly one user
+  (`--user NAME`, default the first admin); with several users it keeps the protection level,
+  refuses `--disable` and prints a one-time link. Before, it could set the password of any user.
+- Setup wizard run again: the protection step no longer replaces an existing login (that is done
+  under Settings → Security, with the old password); "no protection" is refused with several
+  users; the wizard cannot be finished without the protection step.
+- Recovery codes replace the second factor only – at the level "passkey only" a code alone no
+  longer signs in.
+- Opening wrong invitation links no longer locks the login of that address (own counter), and wrong
+  MCP keys from an address no longer lock out a valid key.
+
 ### Fixed
 
 - Uploading only the headers of a message (Outlook "internet headers") gave "probably fraud" for

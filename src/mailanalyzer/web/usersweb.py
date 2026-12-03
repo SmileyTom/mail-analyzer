@@ -115,7 +115,9 @@ def users_reset(request: Request, user_id: int):
     if gate is not None:
         return gate
     try:
-        name, token = _with_user(request, user_id, lambda s, u: (u.label, users.reset_login(s, u)))
+        me = _with_user(request, getattr(request.state, "user_id", None) or tenancy.ADMIN_ID,
+                        lambda s, u: u.label)
+        name, token = _with_user(request, user_id, lambda s, u: (u.label, users.reset_login(s, u, by=me)))
     except users.UserError as exc:
         return _back(error=str(exc))
     _webapp().auth_log.info("login of user %r reset", name)
@@ -204,13 +206,14 @@ def _purge_orphans(request: Request) -> None:
 # ---------------------------------------------------------- invitation page
 def _invited(request: Request, token: str) -> AppUser | None:
     webapp = _webapp()
-    ip = webapp.client_ip(request)
-    if webapp._blocked(ip, time.monotonic()):
+    # own counter: links opened by anybody (even another website) must not lock the login out
+    key = "welcome:" + webapp.client_ip(request)
+    if webapp._blocked(key, time.monotonic()):
         return None
     with _factory(request)() as s:
         user = users.invited_user(s, token)
         if user is None:
-            webapp._record_failure(ip, time.monotonic())
+            webapp._record_failure(key, time.monotonic())
             return None
         s.expunge(user)
         return user
@@ -234,6 +237,7 @@ def _welcome_page(request: Request, token: str, user: AppUser, error: str = "", 
             uri = auth.otpauth_uri(pending.data["secret"], f"mail-analyzer ({user.username})")
             pending_view = {"id": pending.id, "secret": pending.data["secret"], "qr": auth.qr_svg(uri)}
         ui = webapp.effective_ui(s, request.app.state.config)
+        reset = users.login_reset_info(s)
     if "password" not in have:
         step = "password"
     elif missing:
@@ -244,7 +248,7 @@ def _welcome_page(request: Request, token: str, user: AppUser, error: str = "", 
         "ui": ui, "token": token, "user": user, "step": step, "missing": missing, "error": error,
         "pending_totp": pending_view, "password_min": auth.PASSWORD_MIN, "factor_labels": FACTOR_LABELS,
         "either": settings is not None and settings.level in auth.EITHER_LEVELS,
-        "login_user": user.username,
+        "login_user": user.username, "login_reset": reset,
     })
 
 
@@ -278,6 +282,8 @@ async def welcome_password(request: Request, token: str):
 
     def save():
         with tenancy.as_user(user.id), session_scope(_factory(request)) as s:
+            if auth.has_password(s):    # the link sets up a login, it never replaces one
+                raise ValueError("Für diesen Benutzer ist schon ein Passwort festgelegt.")
             auth.set_password(s, pw)
     try:
         await run_in_threadpool(save)

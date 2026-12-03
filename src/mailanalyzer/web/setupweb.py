@@ -203,6 +203,8 @@ def setup_page(request: Request, step: str = "", error: str = "", choose: int = 
             extra["password_min"] = auth.PASSWORD_MIN
             extra["second"] = st.get("second") or ("totp" if extra.get("totp") else None)
             extra["passkey_count"] = len(auth.passkeys(s))
+            extra["locked"] = not getattr(request.app.state, "setup_pending", False) \
+                and bool(settings and settings.level != "none")
             if st.get("second") == "passkey":   # page reloads after registering: keep the unlock
                 authweb.grant_unlock(getattr(request.state, "auth_session", None))
         elif step == "accounts":
@@ -256,6 +258,10 @@ async def setup_post(request: Request):
             appconfig.save_sections(s, file_cfg, {"upload": {"enabled": True},
                                                   "compose": {"enabled": profile == "client"}})
         elif step == "protection":
+            if not getattr(request.app.state, "setup_pending", False):
+                gate = authweb.require_fresh(request, "security", "/setup?step=protection")
+                if gate is not None:
+                    return gate
             resp = _protection(request, s, st, form)
             if resp is not None:
                 return resp
@@ -276,6 +282,10 @@ async def setup_post(request: Request):
                 except ValueError as exc:
                     return _go("display", str(exc))
         elif step == "done":
+            if not st.get("profile"):
+                return _go("profile")
+            if auth.load_settings(s) is None:      # the protection step is not optional
+                return _go("protection", "Bitte zuerst den Schutz der App festlegen.")
             _save(s, done=True, step="done", backup_pw=None, token_hash=None)
             request.app.state.setup_pending = False
             target = "/mail?view=uploads" if st.get("profile") == "upload" else "/status"
@@ -310,6 +320,13 @@ def _protection(request: Request, s, st: dict, form) -> Response | None:
     ip, ua = _webapp().client_ip(request), request.headers.get("user-agent", "")
     if action == "keep":
         return None
+    current = auth.load_settings(s)
+    rerun = not getattr(request.app.state, "setup_pending", False)
+    second_in_progress = st.get("second") and action in (
+        "totp_confirm", "passkey_done", "switch_totp", "switch_passkey", "change")
+    if rerun and current is not None and current.level != "none" and not second_in_progress:
+        # an existing login is changed under Settings → Security (old password, all users in mind)
+        return _go("protection", "Die bestehende Anmeldung wird unter Einstellungen → Sicherheit geändert.")
     if action == "change":   # back to the choice of protection (e.g. passkey instead of TOTP)
         _drop_pending_totp(s)
         _save(s, totp_pending=None, second=None)
@@ -333,6 +350,8 @@ def _protection(request: Request, s, st: dict, form) -> Response | None:
             return _go("protection", "Code ungültig – Uhrzeit des Handys prüfen und erneut versuchen.")
         return _finish_second_factor(request, s, st)
     if choice == "none":
+        if auth.multi_user(s):
+            return _go("protection", "Mit mehreren Benutzern braucht die App Passwort und zweiten Faktor.")
         if st.get("profile") != "upload" or not is_local(request):
             return _go("protection", "Ohne Schutz geht es nur bei „Nur analysieren“ und Aufruf über localhost.")
         _drop_pending_totp(s)

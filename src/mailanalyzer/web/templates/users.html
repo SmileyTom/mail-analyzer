@@ -44,8 +44,8 @@
             <button type="submit">{{ _("Speichern") }}</button>
           </form>
           {% if u.id != 1 %}
-          <form method="post" action="/settings/users/{{ u.id }}/invite"><button type="submit" class="link">{{ _("Neuen Einladungslink erzeugen") }}</button></form>
-          <form method="post" action="/settings/users/{{ u.id }}/reset" class="confirm" data-confirm="{{ _("Passwort, Einmalcodes und Passkeys dieses Benutzers löschen und einen neuen Einladungslink erzeugen? Mails und Einstellungen bleiben.") }}"><button type="submit" class="link">{{ _("Anmeldung zurücksetzen") }}</button></form>
+          {% if not logins[u.id] %}<form method="post" action="/settings/users/{{ u.id }}/invite"><button type="submit" class="link">{{ _("Neuen Einladungslink erzeugen") }}</button></form>{% endif %}
+          <form method="post" action="/settings/users/{{ u.id }}/reset" class="confirm" data-confirm="{{ _("Passwort, Einmalcodes und Passkeys dieses Benutzers löschen und einen neuen Einladungslink erzeugen? Mails und Einstellungen bleiben. Der Benutzer sieht, wann und von wem die Anmeldung zurückgesetzt wurde.") }}"><button type="submit" class="link">{{ _("Anmeldung zurücksetzen") }}</button></form>
           <form method="post" action="/settings/users/{{ u.id }}/disable"><input type="hidden" name="disabled" value="{{ 0 if u.disabled_at else 1 }}"><button type="submit" class="link">{{ _("Aktivieren") if u.disabled_at else _("Deaktivieren") }}</button></form>
           <form method="post" action="/settings/users/{{ u.id }}/delete" class="inline-form danger-zone">
             <label>{{ _("Zum Löschen Benutzernamen eintippen") }} <input name="confirm" autocomplete="off" placeholder="{{ u.username }}"></label>

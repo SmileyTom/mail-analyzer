@@ -2,8 +2,13 @@
 
     docker compose exec web mail-analyzer-admin auth-status
     docker compose exec web mail-analyzer-admin auth-reset            # new password, level "password"
-    docker compose exec web mail-analyzer-admin auth-reset --disable  # no protection
+    docker compose exec web mail-analyzer-admin auth-reset --disable  # no protection (one user only)
+    docker compose exec web mail-analyzer-admin auth-reset --user jonas
     docker compose exec web mail-analyzer-admin auth-logout-all
+
+With several users ``auth-reset`` never lowers the protection level: it
+removes the login of one user (default: the first admin) and prints a
+one-time link to set it up again.
 
 Needs access to the host – that is the point: there is no way to reset the
 login over the web.
@@ -15,7 +20,7 @@ import argparse
 import getpass
 import sys
 
-from . import auth
+from . import auth, tenancy
 from .db import init_db, make_engine, make_session_factory, session_scope
 
 
@@ -37,14 +42,49 @@ def cmd_status(factory) -> int:
     return 0
 
 
-def cmd_reset(factory, disable: bool, password: str | None) -> int:
+def _reset_multi(factory, username: str | None, disable: bool) -> int:
+    """Several users: reset the login of one user, keep the level for everybody."""
+    from . import users
+    from .models import AppUser
+    if disable:
+        print("Mit mehreren Benutzern lässt sich der Schutz nicht abschalten.", file=sys.stderr)
+        return 1
+    with session_scope(factory) as s, tenancy.system():
+        user = auth.find_user(s, username) if username else s.get(AppUser, tenancy.ADMIN_ID)
+        if user is None:
+            print(f"Benutzer {username!r} nicht gefunden.", file=sys.stderr)
+            return 1
+        if user.id == tenancy.ADMIN_ID:
+            # reset_login protects the first admin against other admins – here the operator acts
+            from sqlalchemy import delete
+            from .models import AuthCredential
+            s.execute(delete(AuthCredential).where(AuthCredential.owner_id == user.id))
+            users.revoke_sessions(s, user)
+            token = users._invite_token(user)
+        else:
+            token = users.reset_login(s, user, by="mail-analyzer-admin")
+        label = user.label
+    print(f"Anmeldung von {label} zurückgesetzt (Schutzstufe unverändert). Einmaliger Link, "
+          f"{users.INVITE_DAYS} Tage gültig – Passwort und zweiten Faktor dort neu einrichten:")
+    print(f"  <Adresse der App>/welcome/{token}")
+    return 0
+
+
+def cmd_reset(factory, disable: bool, password: str | None, username: str | None = None) -> int:
+    with factory() as s:
+        multi = auth.multi_user(s)
+    if multi:
+        return _reset_multi(factory, username, disable)
+    if username and username.strip().lower() != _first_admin_name(factory):
+        print(f"Benutzer {username!r} nicht gefunden.", file=sys.stderr)
+        return 1
     if not disable and password is None:
         pw = getpass.getpass("Neues Passwort: ")
         if pw != getpass.getpass("Wiederholen: "):
             print("Die Passwörter stimmen nicht überein.", file=sys.stderr)
             return 1
         password = pw
-    with session_scope(factory) as s:
+    with session_scope(factory) as s, tenancy.as_user(tenancy.ADMIN_ID):
         settings = auth.load_settings(s) or auth.AuthSettings()
         if disable:
             settings.level = "none"
@@ -70,6 +110,13 @@ def cmd_reset(factory, disable: bool, password: str | None) -> int:
     return 0
 
 
+def _first_admin_name(factory) -> str:
+    from .models import AppUser
+    with factory() as s, tenancy.system():
+        admin = s.get(AppUser, tenancy.ADMIN_ID)
+        return (admin.username or "").lower() if admin is not None else ""
+
+
 def cmd_logout_all(factory) -> int:
     with session_scope(factory) as s:
         n = auth.revoke_all(s)
@@ -84,6 +131,7 @@ def main(argv: list[str] | None = None) -> int:
     reset = sub.add_parser("auth-reset", help="Anmeldung zurücksetzen (ausgesperrt)")
     reset.add_argument("--disable", action="store_true", help="Schutz ganz abschalten")
     reset.add_argument("--password-stdin", action="store_true", help="neues Passwort von stdin lesen")
+    reset.add_argument("--user", help="Benutzername (Standard: der erste Admin)")
     sub.add_parser("auth-logout-all", help="alle Sitzungen abmelden")
     args = parser.parse_args(argv)
     factory = _factory()
@@ -91,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_status(factory)
     if args.cmd == "auth-reset":
         pw = sys.stdin.readline().rstrip("\n") if args.password_stdin else None
-        return cmd_reset(factory, args.disable, pw)
+        return cmd_reset(factory, args.disable, pw, args.user)
     return cmd_logout_all(factory)
 
 

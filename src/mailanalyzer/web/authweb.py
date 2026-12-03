@@ -210,7 +210,8 @@ def _login_page(request: Request, nxt: str, reauth: str, error: str = "", status
             "ui": ui, "next": safe_next(nxt), "reauth": reauth if reauth in auth.REAUTH_CONTEXTS else "",
             "error": error, "factors": st["next"], "done": st["flow"]["done"],
             "paths": alternatives, "factor_labels": FACTOR_LABELS,
-            "recovery_possible": has_recovery and any(f in ("totp", "passkey") for f in st["next"]),
+            "recovery_possible": has_recovery and "password" in st["flow"]["done"]
+                                 and any(f in ("totp", "passkey") for f in st["next"]),
             "require_uv": _require_uv(st["settings"]),
             "ask_user": uid is None, "login_user": user.username if user else "",
         }, status_code=status)
@@ -289,8 +290,10 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
             if uid is None:
                 pass   # several users: the password (with user name) comes first
             elif factor == "recovery":
+                # a recovery code replaces the second factor, never the password: at the level
+                # "passkey only" it is no way in by itself
                 target = next((f for f in allowed if f in ("totp", "passkey")), None)
-                if target and verify(s):
+                if target and "password" in flow["done"] and verify(s):
                     flow["done"].append(target)
                     ok = True
             elif factor in allowed and verify(s):
@@ -620,8 +623,13 @@ def security_page(request: Request, saved: str = "", error: str = "", totp: int 
             "recovery_left": auth.recovery_left(s), "pending_totp": pending_view,
             "sessions": sessions, "current_session": current,
             "saved": saved, "error": error, "legacy_basic": bool(os.environ.get("MA_AUTH_PASSWORD")),
-            "codes": None, "password_min": auth.PASSWORD_MIN,
+            "codes": None, "password_min": auth.PASSWORD_MIN, "login_reset": _users().login_reset_info(s),
         })
+
+
+def _users():
+    from .. import users
+    return users
 
 
 def _guard(request: Request) -> Response | None:

@@ -99,12 +99,13 @@
     <button type="submit" name="action" value="change" class="link">‹ {{ _("Anderen Schutz wählen") }}</button>
   </form>
 
-  {% elif auth_level and auth_level != "none" and not choose %}
+  {% elif auth_level and auth_level != "none" and (locked or not choose) %}
   <div class="notice ok">{{ _("Die Anmeldung ist bereits eingerichtet.") }} <a href="/settings/security">{{ _("Sicherheit ansehen") }}</a></div>
+  {% if locked %}<p class="muted">{{ _("Passwort, zweiter Faktor und Schutzstufe werden unter Einstellungen → Sicherheit geändert.") }}</p>{% endif %}
   <form method="post" action="/setup" class="setup-form">
     <input type="hidden" name="step" value="protection"><input type="hidden" name="action" value="keep">
     <div class="form-actions"><a href="/setup?step={{ prev }}">‹ {{ _("Zurück") }}</a>
-      <a href="/setup?step=protection&amp;choose=1">{{ _("Anders einrichten") }}</a>
+      {% if not locked %}<a href="/setup?step=protection&amp;choose=1">{{ _("Anders einrichten") }}</a>{% endif %}
       <button type="submit" class="primary">{{ _("So lassen und weiter") }}</button></div>
   </form>
 

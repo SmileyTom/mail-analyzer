@@ -91,6 +91,10 @@ docker compose exec web mail-analyzer-admin auth-reset --disable  # switch prote
 docker compose exec web mail-analyzer-admin auth-logout-all
 ```
 
+With several users `auth-reset` never lowers the protection level and `--disable` is refused:
+it removes the login of one user (`--user NAME`, default the first admin) and prints a one-time
+link to set password and second factor up again.
+
 ## Configuration
 
 Two ways, which can be combined:

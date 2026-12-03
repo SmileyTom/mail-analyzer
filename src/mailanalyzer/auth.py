@@ -148,8 +148,14 @@ def missing_factors(s: Session, settings: AuthSettings, have: set[str] | None = 
     return sorted({f for m in per_path for f in m})
 
 
+def _mine():
+    """Login factors of the current user – explicitly, also without a user
+    context (command line tools run as the first admin, never "anybody")."""
+    return AuthCredential.owner_id == tenancy.owner_default()
+
+
 def configured_factors(s: Session) -> set[str]:
-    kinds = set(s.scalars(select(AuthCredential.kind).where(AuthCredential.pending.is_(False))))
+    kinds = set(s.scalars(select(AuthCredential.kind).where(_mine(), AuthCredential.pending.is_(False))))
     return kinds & set(FACTORS)
 
 
@@ -190,7 +196,7 @@ PASSWORD_MIN = 12
 def set_password(s: Session, password: str) -> None:
     if len(password) < PASSWORD_MIN:
         raise ValueError(f"Passwort muss mindestens {PASSWORD_MIN} Zeichen lang sein")
-    row = s.scalar(select(AuthCredential).where(AuthCredential.kind == "password"))
+    row = s.scalar(select(AuthCredential).where(_mine(), AuthCredential.kind == "password"))
     if row is None:
         row = AuthCredential(kind="password", name="Passwort")
         s.add(row)
@@ -200,11 +206,11 @@ def set_password(s: Session, password: str) -> None:
 
 
 def has_password(s: Session) -> bool:
-    return s.scalar(select(AuthCredential.id).where(AuthCredential.kind == "password").limit(1)) is not None
+    return s.scalar(select(AuthCredential.id).where(_mine(), AuthCredential.kind == "password").limit(1)) is not None
 
 
 def check_password(s: Session, password: str) -> bool:
-    row = s.scalar(select(AuthCredential).where(AuthCredential.kind == "password"))
+    row = s.scalar(select(AuthCredential).where(_mine(), AuthCredential.kind == "password"))
     if row is None:
         hash_password(password)  # same cost, no timing hint
         return False
@@ -256,7 +262,7 @@ def qr_svg(data: str) -> str:
 
 def start_totp(s: Session, name: str) -> AuthCredential:
     """A pending TOTP entry; becomes active once a code was confirmed."""
-    s.execute(delete(AuthCredential).where(AuthCredential.kind == "totp", AuthCredential.pending.is_(True)))
+    s.execute(delete(AuthCredential).where(_mine(), AuthCredential.kind == "totp", AuthCredential.pending.is_(True)))
     row = AuthCredential(kind="totp", name=(name.strip() or "Authenticator")[:64],
                          data={"secret": new_totp_secret(), "last_counter": -1}, pending=True)
     s.add(row)
@@ -266,7 +272,7 @@ def start_totp(s: Session, name: str) -> AuthCredential:
 
 def confirm_totp(s: Session, cred_id: int, code: str, now: float | None = None) -> bool:
     row = s.get(AuthCredential, cred_id)
-    if row is None or row.kind != "totp" or not row.pending:
+    if row is None or row.owner_id != tenancy.owner_default() or row.kind != "totp" or not row.pending:
         return False
     counter = totp_match(row.data["secret"], code, now)
     if counter is None:
@@ -278,7 +284,7 @@ def confirm_totp(s: Session, cred_id: int, code: str, now: float | None = None) 
 
 
 def check_totp(s: Session, code: str, now: float | None = None) -> bool:
-    for row in s.scalars(select(AuthCredential).where(AuthCredential.kind == "totp",
+    for row in s.scalars(select(AuthCredential).where(_mine(), AuthCredential.kind == "totp",
                                                       AuthCredential.pending.is_(False))):
         counter = totp_match(row.data["secret"], code, now, int(row.data.get("last_counter", -1)))
         if counter is not None:
@@ -300,19 +306,19 @@ def _norm_code(code: str) -> str:
 def new_recovery_codes(s: Session) -> list[str]:
     codes = ["".join(secrets.choice(_ALPHABET) for _ in range(10)) for _ in range(RECOVERY_COUNT)]
     codes = [c[:5] + "-" + c[5:] for c in codes]
-    s.execute(delete(AuthCredential).where(AuthCredential.kind == "recovery"))
+    s.execute(delete(AuthCredential).where(_mine(), AuthCredential.kind == "recovery"))
     s.add(AuthCredential(kind="recovery", name="Wiederherstellungscodes",
                          data={"hashes": [hashlib.sha256(_norm_code(c).encode()).hexdigest() for c in codes]}))
     return codes
 
 
 def recovery_left(s: Session) -> int:
-    row = s.scalar(select(AuthCredential).where(AuthCredential.kind == "recovery"))
+    row = s.scalar(select(AuthCredential).where(_mine(), AuthCredential.kind == "recovery"))
     return len((row.data or {}).get("hashes", [])) if row else 0
 
 
 def use_recovery_code(s: Session, code: str) -> bool:
-    row = s.scalar(select(AuthCredential).where(AuthCredential.kind == "recovery"))
+    row = s.scalar(select(AuthCredential).where(_mine(), AuthCredential.kind == "recovery"))
     if row is None:
         return False
     digest = hashlib.sha256(_norm_code(code).encode()).hexdigest()
@@ -337,7 +343,7 @@ def user_handle(s: Session) -> bytes:
 
 
 def passkeys(s: Session) -> list[AuthCredential]:
-    return list(s.scalars(select(AuthCredential).where(AuthCredential.kind == "passkey",
+    return list(s.scalars(select(AuthCredential).where(_mine(), AuthCredential.kind == "passkey",
                                                        AuthCredential.pending.is_(False))
                           .order_by(AuthCredential.id)))
 

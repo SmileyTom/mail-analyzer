@@ -10,6 +10,7 @@
     <div class="settings-body">
   <h2 class="settings-title">{{ _("Sicherheit") }}</h2>
   {% if saved %}<div class="notice ok">{{ _("Gespeichert.") }}</div>{% endif %}
+  {% if login_reset %}<div class="notice">{{ _("Deine Anmeldung wurde am {at} von {by} zurückgesetzt.", at=login_reset.at|dt, by=login_reset.by or "?") }}</div>{% endif %}
   {% if error %}<div class="warn" role="alert">{{ _("Nicht gespeichert:") }} {{ _(error) }}</div>{% endif %}
   {% if mode == "none" %}<div class="warn">{{ _("Zurzeit ist kein Schutz aktiv – jeder, der die Adresse erreicht, kann die App benutzen (und Mails senden, falls freigeschaltet).") }}</div>
   {% elif mode == "basic" %}<div class="notice">{{ _("Zurzeit gilt die Übergangs-Anmeldung über MA_AUTH_PASSWORD (Basic-Auth). Sobald hier eine Schutzstufe gespeichert ist, wird sie nicht mehr verwendet.") }}</div>{% endif %}
