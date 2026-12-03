@@ -175,9 +175,14 @@ def test_oversized_request_bodies_are_refused(client, monkeypatch):
 
 
 def test_bruteforce_lockout(client):
+    from fastapi.testclient import TestClient
     from mailanalyzer.web import app as webapp
     webapp._failures.clear()
     webapp.LOGIN_FAIL_DELAY = 0
+    # requests through the reverse proxy (a private address, e.g. the Docker gateway)
+    proxied = TestClient(client.app, client=("172.17.0.1", 50000), base_url=str(client.base_url))
+    proxied.auth = client.auth
+    client = proxied
     xff = {"x-forwarded-for": "1.2.3.4, 198.51.100.9"}  # proxy appended the real IP last
     assert client.get("/status", headers=xff, auth=None).status_code == 401  # no creds: not counted
     for _ in range(20):  # scanners guessing other user names don't lock the owner out
@@ -191,6 +196,20 @@ def test_bruteforce_lockout(client):
     # ... a forged left-most entry doesn't help, other IPs are unaffected
     assert client.get("/status", headers={"x-forwarded-for": "9.9.9.9, 198.51.100.9"}).status_code == 429
     assert client.get("/status", headers={"x-forwarded-for": "198.51.100.10"}).status_code == 200
+    webapp._failures.clear()
+
+
+def test_forged_forwarded_for_does_not_reset_the_count(client):
+    from fastapi.testclient import TestClient
+    from mailanalyzer.web import app as webapp
+    webapp._failures.clear()
+    webapp.LOGIN_FAIL_DELAY = 0
+    # straight from the internet, no proxy: X-Forwarded-For is ignored
+    direct = TestClient(client.app, client=("198.51.100.7", 50000), base_url=str(client.base_url))
+    for i in range(webapp.LOGIN_MAX_FAILURES):
+        r = direct.get("/status", headers={"x-forwarded-for": f"10.0.0.{i}"}, auth=("admin", "falsch"))
+        assert r.status_code == 401
+    assert direct.get("/status", headers={"x-forwarded-for": "10.9.9.9"}, auth=client.auth).status_code == 429
     webapp._failures.clear()
 
 
@@ -223,3 +242,53 @@ def test_remote_content_in_style_blocks_is_counted():
     clean, remote = sanitize_html(html, {})
     assert remote == 3 and "@import" not in clean and "t.example/p.gif" in clean
     assert sanitize_html("<style>p{color:red}</style><p>x</p>", {})[1] == 0
+
+
+def test_own_login_does_not_reset_guessing_at_others():
+    import time
+    from mailanalyzer.web import app as webapp
+    webapp._failures.clear()
+    now = time.monotonic()
+    for _ in range(8):                          # guessing at somebody else's account ...
+        webapp._record_failure("203.0.113.1", now)
+        webapp._record_failure("user:anna", now)
+    webapp._record_failure("203.0.113.1", now)  # ... and one own typo
+    webapp._record_failure("user:bob", now)
+    webapp.forgive("203.0.113.1", "uid:2", "user:bob")
+    assert len(webapp._failures["203.0.113.1"]) == 8 and "user:bob" not in webapp._failures
+    assert len(webapp._failures["user:anna"]) == 8
+    webapp._failures.clear()
+
+
+def test_flooding_the_failure_table_keeps_the_heavy_counters(monkeypatch):
+    import time
+    from mailanalyzer.web import app as webapp
+    webapp._failures.clear()
+    monkeypatch.setattr(webapp, "FAILURE_KEYS", 100)
+    now = time.monotonic()
+    webapp._failures["old"] = [now - webapp.LOGIN_WINDOW - 1]
+    for _ in range(9):
+        webapp._record_failure("203.0.113.1", now)
+    webapp._record_failure("uid:1", now)
+    for i in range(300):                        # throw-away user names
+        webapp._record_failure(f"user:x{i}", now)
+    assert len(webapp._failures) <= 100
+    assert len(webapp._failures["203.0.113.1"]) == 9 and "uid:1" in webapp._failures
+    assert "old" not in webapp._failures
+    webapp._failures.clear()
+
+
+def test_trusted_proxy_rules():
+    from mailanalyzer.web import proxy
+    t = proxy.Trusted(proxy.DEFAULT)
+    assert "172.17.0.1" in t and "::ffff:192.168.65.1" in t and "127.0.0.1" in t
+    assert "198.51.100.7" not in t and "testclient" not in t
+    # right to left, first address that is not a proxy; forged left part ignored
+    assert proxy.client_from("6.6.6.6, 198.51.100.9", t) == "198.51.100.9"
+    assert proxy.client_from("198.51.100.9, 10.0.0.2", t) == "198.51.100.9"
+    assert proxy.client_from("[2001:db8::1]:443", t) == "2001:db8::1"
+    assert proxy.client_from("10.0.0.5", t) == "10.0.0.5"
+    assert "1.2.3.4" not in proxy.Trusted("") and "1.2.3.4" in proxy.Trusted("*")
+    import pytest
+    with pytest.raises(ValueError):
+        proxy.Trusted("10.0.0.0/8, kaputt")

@@ -56,11 +56,11 @@ def serve(role: str, host: str, port: int) -> None:
         log.info("background services started")
     from .web.app import app
     app.state.config = config
-    # Behind a reverse proxy the client address comes from X-Forwarded-For.
-    # MA_FORWARDED_ALLOW_IPS narrows which proxies are trusted (default: any,
-    # the port is only published on 127.0.0.1).
-    uvicorn.run(app, host=host, port=port, proxy_headers=True,
-                forwarded_allow_ips=os.environ.get("MA_FORWARDED_ALLOW_IPS", "*"),
+    # X-Forwarded-For / -Proto are evaluated by the app itself, only from
+    # trusted proxies (web/proxy.py, MA_TRUSTED_PROXIES).
+    from .web import proxy
+    proxy.from_env()   # a typo in MA_TRUSTED_PROXIES stops the start instead of trusting nobody
+    uvicorn.run(app, host=host, port=port, proxy_headers=False,
                 log_level=os.environ.get("MA_LOG_LEVEL", "info").lower())
     stop.set()  # uvicorn returned: SIGTERM/SIGINT
     for t in threads:

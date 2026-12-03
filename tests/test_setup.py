@@ -60,9 +60,10 @@ def make_client(tmp_path, monkeypatch):
     secretbox.clear_cache()
     clients = []
 
-    def make(base_url="http://localhost:8080", config=None):
+    def make(base_url="http://localhost:8080", config=None, peer="172.17.0.1"):
+        # peer: with Docker the browser on the host arrives from the network's gateway
         webapp.app.state.config = config or AppConfig(data_dir=str(tmp_path))
-        c = TestClient(webapp.app, base_url=base_url)
+        c = TestClient(webapp.app, base_url=base_url, client=(peer, 50000))
         c.__enter__()
         clients.append(c)
         return c
@@ -104,6 +105,18 @@ def test_token_required_when_not_localhost(make_client):
     # a DNS rebinding page uses its own host name → blocked as well
     c2 = make_client(base_url="http://evil.example")
     assert c2.get("/setup").status_code == 403
+
+
+def test_localhost_name_alone_is_not_enough(make_client):
+    # "Host: localhost" can be sent by anybody who reaches the port
+    c = make_client(peer="203.0.113.5")
+    assert c.get("/setup").status_code == 403
+    # a reverse proxy in between (e.g. without ProxyPreserveHost) needs the token as well
+    c2 = make_client()
+    assert c2.get("/setup", headers={"X-Forwarded-For": "203.0.113.5"}).status_code == 403
+    assert c2.get("/setup").status_code == 200
+    c3 = make_client(peer="127.0.0.1")
+    assert c3.get("/setup").status_code == 200
 
 
 def test_upload_profile_flow(make_client):

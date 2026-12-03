@@ -206,6 +206,15 @@ Passkeys need HTTPS (or `localhost`) and are bound to the host name the app is
 opened under; the Apache example forwards `Host` and `X-Forwarded-Proto` as
 required.
 
+The client address for the login limits comes from `X-Forwarded-For` – but only
+when the request arrives from a trusted proxy. Default: loopback and private
+networks, which covers a proxy on the same machine (with Docker it shows up as
+the Docker network's gateway). Set `MA_TRUSTED_PROXIES` to a comma-separated
+list of addresses or networks to narrow it (e.g. `172.17.0.1`), `*` to trust
+every sender (old behaviour) or an empty value to ignore the header. Until the
+setup is finished, a request that comes through a proxy needs the setup token
+from the container log, even if the proxy sends `Host: localhost`.
+
 ## Login
 
 Settings → Security: first set up the factors (password, one-time code via any

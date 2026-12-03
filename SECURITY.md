@@ -57,6 +57,9 @@ released as a new version and mentioned in the CHANGELOG.
 * Keep the default `127.0.0.1` binding. For access from other devices use a VPN (e.g.
   WireGuard, Tailscale) or a reverse proxy with TLS – **never expose the app directly to the
   internet**, and set up the login (password + one-time code or passkey) first.
+* Behind a reverse proxy on another machine, set `MA_TRUSTED_PROXIES` to that proxy's
+  address; the default trusts every private network, so another device in the LAN that
+  reaches the port directly could pass a forged client address to the login limits.
 * Use app passwords where providers offer them (Gmail, iCloud) and read-only mode unless you
   need actions or sending.
 * Back up `data/secret.key` together with the database; keep the backup password in a

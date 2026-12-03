@@ -314,10 +314,7 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
                 who.last_login_at = utcnow()
                 token = new_token or token
                 webapp.auth_log.info("login %s from %s", "re-auth" if new_token is None else "ok", ip)
-                with webapp._failures_lock:
-                    webapp._failures.pop(ip, None)
-                    webapp._failures.pop(f"uid:{uid}", None)
-                    webapp._failures.pop("user:" + (who.username or "").lower()[:64], None)
+                webapp.forgive(ip, f"uid:{uid}", "user:" + (who.username or "").lower()[:64])
                 done = True
             else:
                 row.flow = flow

@@ -22,6 +22,15 @@ class Clock:
 
 
 @pytest.fixture(autouse=True)
+def _fresh_login_counters():
+    """Failed logins are counted per address for 15 minutes – all tests share one."""
+    from mailanalyzer.web import app as webapp
+    webapp._failures.clear()
+    yield
+    webapp._failures.clear()
+
+
+@pytest.fixture(autouse=True)
 def _no_setup_wizard(monkeypatch):
     """Fresh test databases would start the setup wizard; its own tests turn it on."""
     monkeypatch.setenv("MA_SETUP", "off")

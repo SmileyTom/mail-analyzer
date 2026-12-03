@@ -28,7 +28,7 @@ from ..config import AppConfig
 from ..db import session_scope
 from ..models import Message, Setting, utcnow
 from ..settings import effective_ui, save_ui, save_upload_retention, upload_retention
-from . import authweb
+from . import authweb, proxy
 
 log = logging.getLogger("mailanalyzer.setup")
 router = APIRouter()
@@ -48,6 +48,7 @@ STEPS = {  # profile → steps
 STEP_LABELS = {"welcome": "Willkommen", "profile": "Nutzung", "protection": "Schutz",
                "accounts": "Postfächer", "backup": "Backup", "display": "Darstellung", "done": "Fertig"}
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "[::1]"}
+LOCAL_PEERS = proxy.Trusted(proxy.DEFAULT)   # loopback and private networks, independent of MA_TRUSTED_PROXIES
 PW_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # no l/1/O/0
 
 
@@ -99,12 +100,22 @@ def _hash(token: str) -> str:
 
 
 def is_local(request: Request) -> bool:
+    """Opened on the machine it runs on: a localhost name (not a foreign name
+    via DNS rebinding), a loopback or private peer (with Docker: the network's
+    gateway) and no reverse proxy in between – the Host header alone can be
+    set by anybody, and a proxy without ProxyPreserveHost sends "localhost"
+    for every internet client."""
     host = request.headers.get("host", "").lower()
     if host.startswith("["):
         host = host.split("]")[0] + "]"
     else:
         host = host.rsplit(":", 1)[0] if host.count(":") == 1 else host
-    return host in LOCAL_HOSTS or host.endswith(".localhost")
+    if not (host in LOCAL_HOSTS or host.endswith(".localhost")):
+        return False
+    if proxy.via_proxy(request.scope):
+        return False
+    peer = request.client.host if request.client else ""
+    return peer in LOCAL_PEERS
 
 
 def guard(request: Request) -> Response | None:

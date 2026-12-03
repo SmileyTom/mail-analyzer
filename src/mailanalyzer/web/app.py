@@ -28,6 +28,7 @@ from sqlalchemy import String, and_, case, cast, delete, exists, func, literal, 
 from sqlalchemy.orm import Session
 
 from .. import __version__, appconfig, importing, search, tenancy
+from . import proxy
 from .. import backup as backup_mod
 from .. import transfer
 from .. import auth as auth_mod
@@ -119,11 +120,8 @@ _failures_lock = threading.Lock()
 
 
 def client_ip(request: Request) -> str:
-    """The address the reverse proxy saw. Proxies append the real client to
-    X-Forwarded-For, so the right-most entry cannot be forged by the client."""
-    xff = request.headers.get("x-forwarded-for", "")
-    if xff.strip():
-        return xff.split(",")[-1].strip()
+    """The client's address – from X-Forwarded-For only if a trusted proxy
+    sent it (proxy.ProxyHeaders has already put it into ``request.client``)."""
     return request.client.host if request.client else "unknown"
 
 
@@ -150,12 +148,49 @@ def user_wait(key: str, now: float) -> float:
     return max(0.0, recent[-1] + min(2 ** extra, USER_MAX_WAIT) - now)
 
 
+FAILURE_KEYS = 10_000       # bound memory under a distributed attack
+
+
 def _record_failure(ip: str, now: float) -> None:
     with _failures_lock:
         _failures.setdefault(ip, []).append(now)
-        if len(_failures) > 10_000:  # bound memory under a distributed attack
-            for k in list(_failures)[:5_000]:
-                _failures.pop(k, None)
+        if len(_failures) > FAILURE_KEYS:
+            _evict(now)
+
+
+def _evict(now: float) -> None:
+    """Make room: expired entries first, then the keys with the fewest recent
+    failures – so flooding the table with throw-away names cannot wash out the
+    counter of an address or user under attack. Called with the lock held."""
+    for k in list(_failures):
+        recent = [t for t in _failures[k] if now - t < LOGIN_WINDOW]
+        if recent:
+            _failures[k] = recent
+        else:
+            del _failures[k]
+    if len(_failures) <= FAILURE_KEYS * 9 // 10:
+        return
+    by_weight = sorted((k for k in _failures if not k.startswith("uid:")),
+                       key=lambda k: (len(_failures[k]), _failures[k][-1]))
+    for k in by_weight[:len(_failures) - FAILURE_KEYS // 2]:
+        del _failures[k]
+
+
+def forgive(ip: str, *own_keys: str) -> None:
+    """After a successful login: drop the user's own counters and take as many
+    failures off the address as were this user's. Failures against other
+    accounts from the same address stay counted (a successful login of one's
+    own must not reset guessing at someone else's)."""
+    now = time.monotonic()
+    with _failures_lock:
+        own = 0
+        for k in own_keys:
+            own += sum(1 for t in _failures.pop(k, []) if now - t < LOGIN_WINDOW)
+        mine = _failures.get(ip)
+        if mine and own:
+            del mine[-own:]
+            if not mine:
+                del _failures[ip]
 
 
 def _same_origin(request: Request) -> bool:
@@ -1856,3 +1891,7 @@ def _assistant_on() -> bool:
 
 
 templates.env.globals["assistant_on"] = _assistant_on
+
+
+# outermost: client address and scheme from a trusted reverse proxy, before anything uses them
+app.add_middleware(proxy.ProxyHeaders)

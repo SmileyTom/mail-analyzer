@@ -63,6 +63,14 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   or force the update check.
 - Fix: remote content referenced in a mail's `<style>` block (background images, fonts) is now counted,
   so "load remote content" is offered; `@import` is removed.
+- Security: `X-Forwarded-For` / `X-Forwarded-Proto` only count when the request comes from a
+  trusted proxy – by default loopback and private networks (`MA_TRUSTED_PROXIES`, replaces
+  `MA_FORWARDED_ALLOW_IPS`). A forged header no longer gets around the login limits.
+- Security: until the setup is finished, "opened on this machine" also checks the connection's
+  address and that no proxy is in between – the `Host` header alone could be forged.
+- Security: a successful login only clears the user's own failed attempts; failures from the same
+  address against other accounts stay counted. When the counter table is full, the counters with
+  the fewest failures make room first.
 - Limits against running out of memory: requests with a too large body get "413" before they are
   read (uploads and attachments keep their own limits); at most two uploads are unpacked at the same
   time; mails above `max_message_mb` (mailbox setting, default 200 MB) are kept with their headers
