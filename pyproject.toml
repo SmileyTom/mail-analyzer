@@ -47,5 +47,5 @@ artifacts = ["src/mailanalyzer/migrations/script.py.mako"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 markers = ["real_access: messages are not given to the admin automatically (tests of ownership)"]
