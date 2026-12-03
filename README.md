@@ -266,6 +266,13 @@ What belongs to whom:
 | Backup | own password (optional) | schedule, folder, installation password |
 | Features, protection level, users, diagnostics | | ✓ |
 
+With Postgres there is a second layer below the app: row-level security
+policies make the database itself refuse other users' rows, also for a
+forgotten filter or raw SQL. Requests for a user run as the restricted role
+`ma_rls` (created by the migration; the database user needs the right to create
+roles, as the default Postgres container user has); background work runs as
+before. `MA_DB_RLS=off` switches this layer off, should it ever get in the way.
+
 For the stdio MCP server, choose the user with `mail-analyzer mcp --user <name>`
 (or `MA_MCP_USER`); without it the first admin's mail is used.
 

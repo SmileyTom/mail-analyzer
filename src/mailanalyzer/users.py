@@ -76,7 +76,9 @@ def create_user(s: Session, username: str, display_name: str = "", role: str = "
                        created_at=utcnow())
         s.add(user)
         s.flush()
-        return user, new_invite(s, user)
+        token = new_invite(s, user)
+        s.flush()     # another user's row: written here, not later in the admin's context
+        return user, token
 
 
 def new_invite(s: Session, user: AppUser) -> str:

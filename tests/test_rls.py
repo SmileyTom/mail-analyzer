@@ -1,0 +1,85 @@
+"""Postgres row-level security (migration 0015) – the layer below the ORM filter.
+
+Runs only with MA_TEST_PG_URL (a throw-away Postgres database; its schema is
+dropped), e.g. postgresql+psycopg://mailanalyzer:test@127.0.0.1:55433/mailanalyzer
+"""
+
+from __future__ import annotations
+
+import os
+
+import pytest
+from sqlalchemy import select, text
+
+from mailanalyzer import tenancy
+from mailanalyzer.db import init_db, make_engine, make_session_factory
+from mailanalyzer.models import AppUser, Message, MessageAccess, Tag, grant, utcnow
+
+PG_URL = os.environ.get("MA_TEST_PG_URL")
+pytestmark = [pytest.mark.skipif(not PG_URL, reason="needs MA_TEST_PG_URL"), pytest.mark.real_access]
+
+
+@pytest.fixture
+def factory():
+    from tests.test_multi_user import _fresh_postgres
+    _fresh_postgres(PG_URL)
+    engine = make_engine(PG_URL)
+    init_db(engine)
+    f = make_session_factory(engine)
+    with f() as s:
+        s.add(AppUser(id=2, username="anna", role="user", created_at=utcnow()))
+        s.add_all([Tag(owner_id=1, name="a"), Tag(owner_id=2, name="b")])
+        m = Message(sha256="0" * 64, size=1, source="imap", subject="nur-anna", first_seen_at=utcnow())
+        s.add(m)
+        s.flush()
+        grant(s, 2, m.id)
+        s.commit()
+    yield f
+    engine.dispose()
+
+
+def test_raw_sql_is_limited_too(factory):
+    with tenancy.as_user(1), factory() as s:
+        assert s.execute(text("SELECT name FROM tag")).scalars().all() == ["a"]
+        assert s.execute(text("SELECT count(*) FROM message")).scalar() == 0
+        assert s.execute(text("SELECT current_user")).scalar() == "ma_rls"
+    with tenancy.as_user(2), factory() as s:
+        assert s.execute(text("SELECT subject FROM message")).scalars().all() == ["nur-anna"]
+
+
+def test_writes_to_other_users_rows_are_refused(factory):
+    with tenancy.as_user(1), factory() as s:
+        assert s.execute(text("UPDATE tag SET color = '#000000' WHERE name = 'b'")).rowcount == 0
+        assert s.execute(text("DELETE FROM message_access")).rowcount == 0
+        with pytest.raises(Exception, match="row-level security"):
+            s.execute(text("INSERT INTO tag (owner_id, name, color, created_at) VALUES (2, 'x', '#fff', now())"))
+        s.rollback()
+        # after the rollback the connection is limited again
+        assert s.execute(text("SELECT name FROM tag")).scalars().all() == ["a"]
+
+
+def test_system_context_and_all_users_see_everything(factory):
+    with factory() as s:
+        assert len(s.execute(text("SELECT name FROM tag")).all()) == 2
+    with tenancy.as_user(1), factory() as s:
+        names = s.scalars(select(Tag.name).execution_options(all_users=True)).all()
+        assert sorted(names) == ["a", "b"]
+        assert s.scalars(select(Tag.name)).all() == ["a"]                   # next statement: limited again
+
+
+def test_the_restricted_role_without_a_user_sees_nothing(factory):
+    with factory() as s:
+        s.execute(text("SET ROLE ma_rls"))
+        assert s.execute(text("SELECT count(*) FROM tag")).scalar() == 0
+        assert s.execute(text("SELECT count(*) FROM message")).scalar() == 0
+        s.rollback()
+
+
+def test_migrations_run_as_the_owner(factory):
+    engine = factory.kw["bind"]
+    with engine.connect() as c:
+        c = c.execution_options(no_rls=True)
+        assert c.execute(text("SELECT current_user")).scalar() != "ma_rls"
+    with tenancy.as_user(1), factory() as s:
+        assert s.execute(text("SELECT current_user")).scalar() == "ma_rls"
+        assert s.get(MessageAccess, (2, 1)) is None

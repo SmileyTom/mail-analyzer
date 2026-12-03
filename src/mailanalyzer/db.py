@@ -9,7 +9,7 @@ from typing import Iterator
 
 from alembic import command
 from alembic.config import Config as AlembicConfig
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import URL, Engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -50,7 +50,62 @@ def make_engine(url: str | URL | None = None) -> Engine:
     kwargs: dict = {"future": True, "pool_pre_ping": True, "hide_parameters": True}
     if str(url).startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False}
-    return create_engine(url, **kwargs)
+    engine = create_engine(url, **kwargs)
+    if engine.dialect.name == "postgresql" and os.environ.get("MA_DB_RLS", "on").lower() not in ("0", "off", "no"):
+        _row_level_security(engine)
+    return engine
+
+
+RLS_ROLE = "ma_rls"          # created by migration 0015
+_STATE = "ma_rls_state"       # (role on, user) last set on this database connection
+
+
+def _row_level_security(engine: Engine) -> None:
+    """Second layer below the ORM filter (see migration 0015): a statement for a
+    user runs as ``ma_rls`` with ``app.user_id`` set to that user; system
+    context, ``all_users`` statements and migrations (``no_rls``) run as the
+    database owner, as before."""
+    from . import tenancy
+    available: dict[str, bool] = {}
+
+    def role_exists(cursor) -> bool:
+        if not available.get("yes"):
+            cursor.execute("SELECT pg_has_role(current_user, %s, 'MEMBER') "
+                           "FROM pg_roles WHERE rolname = %s", (RLS_ROLE, RLS_ROLE))
+            row = cursor.fetchone()
+            available["yes"] = bool(row and row[0])   # checked again until the migration created it
+        return available["yes"]
+
+    @event.listens_for(engine, "before_cursor_execute")
+    def _set(conn, cursor, statement, parameters, context, executemany):
+        opts = context.execution_options if context is not None else conn.get_execution_options()
+        info = conn.connection.info if conn.connection is not None else {}
+        uid = None if opts.get("no_rls") or opts.get("all_users") else tenancy.user_id()
+        wanted = (False, "") if uid is None else (True, str(int(uid)))
+        if info.get(_STATE) == wanted:
+            return
+        if wanted[0] and not role_exists(cursor):
+            wanted = (False, wanted[1])
+            if info.get(_STATE) == wanted:
+                return
+        cursor.execute("SELECT set_config('role', %s, false), set_config('app.user_id', %s, false)",
+                       (RLS_ROLE if wanted[0] else "none", wanted[1]))
+        info[_STATE] = wanted
+
+    def _forget(dbapi_connection, record, reset_state):
+        # a rollback also undoes SET inside that transaction: set it again next time
+        record.info.pop(_STATE, None)
+
+    @event.listens_for(engine, "rollback")
+    def _rolled_back(conn):
+        if conn.connection is not None:
+            conn.connection.info.pop(_STATE, None)
+
+    @event.listens_for(engine, "rollback_savepoint")
+    def _savepoint_rolled_back(conn, name, context):
+        _rolled_back(conn)
+
+    event.listen(engine.pool, "reset", _forget)
 
 
 MIGRATIONS = Path(__file__).parent / "migrations"
@@ -74,6 +129,7 @@ def init_db(engine: Engine) -> None:
     worker from migrating at the same time.
     """
     with engine.begin() as conn:
+        conn = conn.execution_options(no_rls=True)   # schema changes as the owner
         if conn.dialect.name == "postgresql":
             conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": _MIGRATION_LOCK})
         tables = set(inspect(conn).get_table_names())

@@ -40,7 +40,7 @@ from ..config import ALL_TABS, AppConfig, get_config
 from ..folderroles import folder_roles, sort_key as folder_sort_key
 from ..appconfig import Live
 from ..db import init_db, make_engine, make_session_factory, session_scope
-from ..models import AppUser, grant
+from ..models import AppUser, add_message, grant
 from ..models import (Account, Action, BackupState, ContactAddress, Event, Folder, Location, Message, MessageTag, SavedSearch,
                       Setting, SyncRun, Tag, utcnow)
 from ..worker_control import RETRY_PREFIX
@@ -1196,9 +1196,9 @@ def _store_upload(request: Request, raw: bytes, filename: str | None) -> int:
                           has_attachments=sm.has_attachments, snippet=sm.snippet or None,
                           body_text=body_text(raw), thread_key=key_from_raw(raw),
                           first_seen_at=now)
-            s.add(msg)
-            s.flush()
-        grant(s, tenancy.owner_default(), msg.id)
+            add_message(s, msg, tenancy.owner_default())
+        else:
+            grant(s, tenancy.owner_default(), msg.id)
         s.add(Event(message_id=msg.id, type="uploaded", details={"filename": filename},
                     owner_id=tenancy.owner_default(), created_at=now))
         return msg.id

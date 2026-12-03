@@ -19,8 +19,10 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - Settings → Export & Import: tags (with their mails' Message-IDs), saved searches, contacts with
   their expectations and the display settings as one JSON file – to move to another installation
   or user. Import only adds.
-- The database migration (0014) gives all existing data to the first admin; nothing changes for a
-  single user.
+- Postgres: row-level security as a second layer – the database itself refuses other users' rows
+  (role `ma_rls`, migration 0015; `MA_DB_RLS=off` switches it off).
+- The database migrations (0014, 0015) give all existing data to the first admin; nothing changes
+  for a single user.
 - Folders can be created, renamed and deleted in the app: right click (or a long press on the
   phone) on a folder or a mailbox name. Only for mailboxes with "read + tidy up"; system folders
   (inbox, sent, drafts, archive, junk, trash) are protected. Renaming takes subfolders along and keeps

@@ -680,6 +680,18 @@ class UserSetting(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+def add_message(s: Session, msg: "Message", owner_id: int) -> None:
+    """Store new mail content and make it visible to its first user. The
+    content row itself belongs to nobody (it is shared by SHA-256), so it is
+    written outside the user context – with row-level security a user could
+    not insert a row they cannot see yet."""
+    with tenancy.system():
+        s.add(msg)
+        s.flush()
+        grant(s, owner_id, msg.id)
+        s.flush()
+
+
 def grant(s: Session, owner_id: int, message_id: int) -> None:
     """Make a message visible to a user (idempotent)."""
     if s.get(MessageAccess, (owner_id, message_id)) is None:

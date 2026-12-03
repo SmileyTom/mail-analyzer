@@ -40,7 +40,7 @@ ALLOWED_BYPASSES = {
     "appconfig.py": (4, "account ids unique across users; configuration of the whole installation"),
     "auth.py": (2, "login: count users, find the user by name"),
     "users.py": (8, "admin area"),
-    "models.py": (1, "owners_of(): who gets the contact check (worker)"),
+    "models.py": (2, "owners_of(): who gets the contact check (worker); add_message(): shared content row"),
     "analysis/__init__.py": (3, "upload clean-up: keep content another user still has"),
 }
 

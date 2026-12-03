@@ -22,7 +22,7 @@ from .compose import Built, known_addresses, remove_header
 from .config import AppConfig
 from .db import session_scope
 from . import tenancy
-from .models import Draft, DraftAttachment, Event, Folder, Message, Outgoing, Setting, grant, utcnow
+from .models import Draft, DraftAttachment, Event, Folder, Message, Outgoing, Setting, add_message, grant, utcnow
 from .parsing import body_text, summarize
 from .storage import RawStore
 from .threads import key_from_raw
@@ -102,10 +102,12 @@ class Outbox:
                           has_attachments=sm.has_attachments, snippet=sm.snippet or None,
                           body_text=body_text(built.data), thread_key=key_from_raw(built.data),
                           first_seen_at=now)
-            s.add(msg)
-            s.flush()
         acc = self.config.account(account_id)
-        grant(s, acc.owner_id if acc is not None else tenancy.owner_default(), msg.id)
+        owner = acc.owner_id if acc is not None else tenancy.owner_default()
+        if msg.id is None:
+            add_message(s, msg, owner)
+        else:
+            grant(s, owner, msg.id)
         delay = self.config.compose.undo_seconds if delay is None else delay
         row = Outgoing(account_id=account_id, kind=kind, draft_id=draft_id, message_id=msg.id,
                        header_message_id=built.msgid, envelope_from=built.envelope_from,

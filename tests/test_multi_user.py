@@ -9,6 +9,7 @@ admin must never get to see one, whichever route or ID they try.
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 
@@ -85,9 +86,28 @@ def _login(c: TestClient, uid: int, secret: str) -> None:
     assert r.status_code == 303 and "/login" not in r.headers["location"], r.headers["location"]
 
 
-@pytest.fixture
-def two(tmp_path, monkeypatch):
-    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/test.db")
+PG_URL = os.environ.get("MA_TEST_PG_URL")   # e.g. postgresql+psycopg://user:pw@127.0.0.1:55433/db
+
+
+def _fresh_postgres(url: str) -> None:
+    from sqlalchemy import create_engine, text
+    engine = create_engine(url)
+    with engine.begin() as c:
+        c.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public"))
+    engine.dispose()
+
+
+# "postgres-rls": the per-user ORM filter is switched OFF – only the database
+# policies (migration 0015) keep the users apart. Runs when MA_TEST_PG_URL is set.
+@pytest.fixture(params=["sqlite"] + (["postgres-rls"] if PG_URL else []))
+def two(request, tmp_path, monkeypatch):
+    if request.param == "postgres-rls":
+        from mailanalyzer import models
+        _fresh_postgres(PG_URL)
+        monkeypatch.setenv("DATABASE_URL", PG_URL)
+        monkeypatch.setattr(models, "_criteria", lambda uid: [])
+    else:
+        monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/test.db")
     monkeypatch.delenv("MA_AUTH_PASSWORD", raising=False)
     monkeypatch.delenv("MA_AUTH_USER", raising=False)
     monkeypatch.setenv("BOX_PW", "secret")
@@ -297,7 +317,7 @@ def test_mcp_key_only_reads_its_owners_mail(two):
         for uid in (1, 2):
             with tenancy.as_user(uid):
                 save_settings(s, True, "full", False, system=True)
-        s.commit()
+                s.commit()
     app = two.app
     for uid in (1, 2):
         server = McpServer(app.state.factory, lambda: app.state.config, app.state.store, owner_id=uid)
@@ -468,6 +488,7 @@ def test_mcp_needs_the_installation_switch_and_the_users_own(two):
     with two.app.state.factory() as s:
         with tenancy.as_user(2):
             save_settings(s, True, "meta", False)            # anna: on for herself …
+            s.commit()                                       # (rows are written as their user)
         with tenancy.as_user(1):
             save_settings(s, False, "meta", False, system=False)   # … but the installation is off
         s.commit()
