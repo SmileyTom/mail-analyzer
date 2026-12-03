@@ -68,7 +68,7 @@
 
   <h3>{{ _("Domains") }} <span class="muted">({{ r.domains|length }} {{ _("mit mindestens") }} {{ f.min }} {{ _("Mails)") }}</span></h3>
   <table class="grid domains-table">
-    <tr><th>{{ _("Domain") }}</th><th>{{ _("Mails") }}</th><th>{{ _("DMARC") }}</th><th>{{ _("pass") }}</th><th>{{ _("fail") }}</th><th>{{ _("kein DMARC") }}</th><th>{{ _("DKIM pass") }}</th><th>{{ _("SPF pass") }}</th><th>⚠</th><th>{{ _("Fremde DKIM-Signer") }}</th><th>{{ _("zuletzt") }}</th></tr>
+    <tr><th>{{ _("Domain") }}</th><th>{{ _("Spalte::Mails") }}</th><th>{{ _("DMARC") }}</th><th>{{ _("pass") }}</th><th>{{ _("fail") }}</th><th>{{ _("kein DMARC") }}</th><th>{{ _("DKIM pass") }}</th><th>{{ _("SPF pass") }}</th><th>⚠</th><th>{{ _("Fremde DKIM-Signer") }}</th><th>{{ _("zuletzt") }}</th></tr>
     {% for d in r.domains %}
     <tr>
       <td class="mono"><a href="/mail?view=all&q={{ ('from:' ~ d.domain)|urlencode }}">{{ d.domain }}</a>

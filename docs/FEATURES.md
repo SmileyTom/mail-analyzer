@@ -1,0 +1,127 @@
+# Features in detail
+
+* **Non-intrusive sync** – folders are opened with `EXAMINE`, messages
+  fetched with `BODY.PEEK[]`; syncing never changes a flag (not even `\Seen`).
+  Changes happen only through actions you trigger.
+* **Immutable archive** – every message is stored byte-for-byte as `.eml`
+  (content-addressed by SHA-256). Raw bytes are never modified, so DKIM can be
+  verified later.
+* **History** – every message keeps a timeline: discovered, moved between
+  folders, removed from a folder, deleted on the server, restored. Messages
+  deleted on the server stay readable in the archive.
+* **Analysis view** – headers in original order (auth headers highlighted),
+  decoded vs. raw values, MIME structure, raw source, attachment download.
+* **Safe rendering** – HTML is sanitised (nh3), shown in a sandboxed iframe with
+  a CSP that blocks scripts and all remote content (tracking pixels) unless you
+  click "load remote content".
+* **Authentication analysis** – the provider's `Authentication-Results` side by
+  side with an independent re-verification: DKIM (per signature: key size, signed
+  and over-signed headers, `l=`, body-hash mismatch, DNS key snapshot), ARC, SPF
+  (connecting IP derived from a configurable *trust boundary*, FCrDNS), DMARC
+  (alignment, effective policy). Every DNS answer used is logged with a timestamp.
+* **Route view** – Received chain as a timeline with delays, TLS and the hop
+  identified as the sending server; anomalies such as timestamps running
+  backwards, long delays, a `Date` header after delivery, a HELO impersonating the
+  provider or a missing reverse DNS at the entry hop.
+* **Indicators** – phishing/malware hints derived from the message only (no
+  link is ever opened): link text showing another domain than the target, IP and
+  punycode links, `user@host` tricks, URL shorteners, HTML forms with password
+  fields; executable or disguised attachments (double extensions, RTL override,
+  `MZ` header behind a harmless name, content-type mismatch), password-protected
+  ZIPs; display names containing another address, Reply-To to a freemailer.
+  Overall level `ok` / `warn` / `high`, shown in the list and searchable with
+  `risk:high`.
+* **BIMI** – record lookup (selector aware), VMC presence and the DMARC
+  prerequisites. Brand logos are shown only where it is safe: for confirmed, unremarkable messages;
+  by default only with a mark certificate (VMC/CMC) whose chain leads to an approved BIMI
+  authority (DigiCert, GlobalSign, SSL.com), the logo taken from the certificate itself. The app
+  fetches logos itself, once per sender domain and with the default selector only (no tracking),
+  over HTTPS to public addresses only, and rebuilds every SVG from an allowlist. Settings →
+  Display: off / with certificate only / also without certificate; in the list or not.
+* **Address book with expected authentication** – add a sender from a message
+  and the app remembers how its mail is normally authenticated (DMARC, DKIM
+  signer). A later message that claims to be that contact but is not confirmed
+  any more turns red. Contacts come first when writing; vCard import/export; a
+  "Contacts" view shows only mail from your contacts.
+* **Compare** – select two messages and compare headers (only differences by
+  default), header order, DKIM signatures, route and MIME structure side by side.
+* **Statistics** – a dashboard: traffic light per month, most common tricks,
+  impersonated companies, DMARC/DKIM/SPF over time, DMARC policy of your senders,
+  DKIM key strength, TLS in transit, when mail arrives (weekday × hour), delivery
+  time, top senders and newsletter share, storage per mailbox; below it the
+  per-domain table (pass rates, third-party DKIM signers). Filter by period and
+  account; every bar links to the matching messages.
+* **Report** – per message a self-contained HTML report (prints as PDF) for tickets and
+  reporting, without the message body.
+* **Upload & analyse** – drag & drop `.eml`, `.mbox` or `.zip` files anywhere in
+  the window or paste the message source (⌘V). Mails *forwarded as attachment*
+  can be extracted and analysed byte for byte. Without any
+  mailbox configured the app is a pure analysis tool whose start page is one big
+  drop area; uploads are deleted automatically after a configurable number of
+  days. Kept apart from mailbox mail, never backed up. Outlook `.msg` is not
+  supported (save as `.eml` instead).
+* **Search** – full text (Postgres FTS) plus filters such as `dmarc:fail`,
+  `d:example.org`, `spf:softfail`, `has:attachment`, `is:deleted`, `after:2025-01-01`,
+  negation with `-`.
+* **Encrypted backup** – all messages of all folders as `.eml` in 7z archives
+  (AES-256, encrypted file names, one archive per month / closed year), e.g. into
+  iCloud Drive. Readable without this app.
+
+* **Mailbox actions (opt-in per account)** – archive, mark as spam, move, trash,
+  read/unread, flag; for single messages or a multi-selection, with keyboard
+  shortcuts and undo. Before touching a message the server copy is re-checked
+  (UIDVALIDITY + byte-identical header block), so a message moved meanwhile by
+  another client is never confused with a different one. Nothing is ever
+  permanently deleted.
+* **Local organisation** – tags, saved searches, UI settings (layout, theme,
+  density, visible tabs) editable in the app; account groups in the sidebar can
+  be collapsed (Alt-click: all), sidebar and message list are resizable by
+  dragging the column border (double-click resets).
+* **Languages** – German and English interface (Settings → Language). Texts
+  generated by the analysis itself are German.
+* **Multi-selection like Apple Mail** – Cmd-click toggles, Shift-click selects a
+  range, Shift+↑/↓ extends, Cmd+A selects the page, Esc clears. Built-in help
+  page with all shortcuts (`?`).
+
+* **Simple view for non-experts** – a traffic light per message (red "probably
+  fraud", yellow "caution", green "looks fine"), the real sender address next to
+  the display name ("pretends to be PayPal – but comes from paypa1-service.top"),
+  reasons in plain language, links that first show where they really lead,
+  dangerous attachments behind a warning, known senders marked and look-alikes of
+  them flagged. Each part can be switched off; "Simple" above the message list
+  switches views, the traffic light can also be shown in the expert view.
+* **Writing and sending (opt-in)** – new mail, reply, reply all, forward
+  (inline, with attachments, or *as attachment*: the original bytes unchanged as
+  `message/rfc822`, ideal for reporting spam and phishing). Plain text, local drafts with
+  autosave, "undo send" period, outbox with retries; the app stores the copy in
+  the server's Sent folder and sets `\Answered`/`$Forwarded` on the original.
+  Pre-send warnings for look-alike recipient domains, a diverging Reply-To,
+  originals that failed DMARC and forgotten attachments; configurable sending
+  limits. A "test mail" button sends to yourself so you can check DKIM/SPF/DMARC
+  of your own outgoing mail. Works with every provider – presets bring the SMTP
+  settings along, own servers need SMTP host and port.
+* **Login** – protection levels from "none" to password + one-time code (TOTP) +
+  passkey (WebAuthn, Touch ID / Face ID / security keys) or passkey only, recovery
+  codes, session list; configurable idle timeout and re-authentication before
+  sending, mailbox actions or settings.
+
+## Search syntax
+
+Free text searches subject, sender, recipients and body. Filters:
+`from:` `to:` `subject:` `dkim:` `spf:` `dmarc:` `arc:` (pass, fail, none, softfail,
+temperror, permerror …), `d:<dkim domain>`, `has:attachment`, `is:deleted`,
+`is:upload`, `is:unread`, `is:flagged`, `risk:high|warn|ok` (`is:suspicious` =
+`risk:high`), `tag:<name>`, `is:contact`, `contact:<name>`, `contact:mismatch`, `account:<id>`, `after:YYYY-MM-DD`, `before:YYYY-MM-DD`. Prefix a
+filter with `-` to negate it; quote values containing spaces.
+
+## How deletions and moves are detected
+
+When a UID disappears from a folder, the location is marked *missing*. If the
+same content (SHA-256) shows up in another folder, a **moved** event is recorded.
+If not, after `deletion_grace` seconds (default 900) it is recorded as
+**removed from folder** (still present elsewhere) or **deleted on server**
+(gone everywhere). A UIDVALIDITY reset re-indexes the folder without producing
+fake deletions.
+
+Folders excluded via `folders.exclude` are not watched – moving a message into
+an excluded folder (e.g. Trash) therefore shows up as a deletion.

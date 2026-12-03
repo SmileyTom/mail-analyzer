@@ -1,0 +1,194 @@
+# Setup and configuration
+
+The [quick start](../README.md#quick-start) is enough for most installations. This page covers
+the setup from source, reverse proxies, the login, sending, mailbox actions and the backup.
+
+## Quick start details
+
+The ready-made image runs two containers (app + PostgreSQL); the database password is generated on
+the first start, everything is kept in Docker volumes. `MA_SETUP=off` skips the setup wizard
+(installations managed by `config.yaml`). Settings → About can show a notice when a new version is
+out (off by default).
+
+Without mailboxes the app runs in **upload mode** (analysis only). Everything the wizard sets up
+can be changed later under **Settings**, where the wizard can also be run again.
+
+## Built from source
+
+```bash
+cp config/config.example.yaml config/config.yaml   # configure accounts
+cp .env.example .env                               # passwords, DB password, UI login
+docker compose up -d --build
+```
+
+Open <http://127.0.0.1:8080>. Sync progress and errors are on `/status`.
+The first sync of a large mailbox (tens of thousands of messages) takes a while;
+the list fills up as it goes. This setup runs web UI, worker and backup in
+separate containers (`mail-analyzer serve --role web|worker|backup`); the
+ready-made image runs everything in one process (`mail-analyzer serve`).
+
+### Provider notes
+
+Presets fill in server, port and the provider's mail servers (trust boundary);
+any other IMAP server works with `host`/`port`. Many providers require IMAP to be
+enabled in their webmail first; some require an app password instead of the
+normal one (usually when two-factor authentication is on).
+
+| Preset | IMAP host |
+|---|---|
+| `gmail` | imap.gmail.com |
+| `gmx` | imap.gmx.net |
+| `icloud` | imap.mail.me.com |
+| `ionos` | imap.ionos.de |
+| `mailcom` | imap.mail.com |
+| `webde` | imap.web.de |
+
+### Behind a reverse proxy
+
+The container only listens on `127.0.0.1:8080`. See
+[`deploy/apache/mail-analyzer.conf.example`](deploy/apache/mail-analyzer.conf.example)
+for an Apache vhost. Protect the app even behind the proxy – it processes
+untrusted, potentially malicious mail: set up the login under **Settings →
+Security** (until then `MA_AUTH_PASSWORD` acts as HTTP Basic login).
+Passkeys need HTTPS (or `localhost`) and are bound to the host name the app is
+opened under; the Apache example forwards `Host` and `X-Forwarded-Proto` as
+required.
+
+The client address for the login limits comes from `X-Forwarded-For` – but only
+when the request arrives from a trusted proxy. Default: loopback and private
+networks, which covers a proxy on the same machine (with Docker it shows up as
+the Docker network's gateway). Set `MA_TRUSTED_PROXIES` to a comma-separated
+list of addresses or networks to narrow it (e.g. `172.17.0.1`), `*` to trust
+every sender (old behaviour) or an empty value to ignore the header. Until the
+setup is finished, a request that comes through a proxy needs the setup token
+from the container log, even if the proxy sends `Host: localhost`.
+
+## Login
+
+Settings → Security: first set up the factors (password, one-time code via any
+authenticator app, passkeys, recovery codes), then choose the protection level:
+
+| Level | Sign-in |
+|---|---|
+| none | – |
+| password | password |
+| password + one-time code | password → TOTP |
+| password + passkey or one-time code | password → passkey *or* TOTP (recommended) |
+| password + one-time code + passkey | password → TOTP → passkey (or passkey before TOTP) |
+| password + passkey | password → passkey |
+| passkey only | passkey with user verification; optional fallback password → TOTP |
+
+Also there: idle timeout (default 12 h), maximum session length, and how old the
+last sign-in may be before sending (default 120 min), mailbox actions, settings
+or security settings (default 15 min) require signing in again.
+
+Locked out? On the server:
+
+```
+docker compose exec web mail-analyzer-admin auth-status
+docker compose exec web mail-analyzer-admin auth-reset            # new password, level "password"
+docker compose exec web mail-analyzer-admin auth-reset --disable  # switch protection off
+docker compose exec web mail-analyzer-admin auth-logout-all
+```
+
+## Configuration
+
+Two ways, which can be combined:
+
+* **In the app** (Settings): mailboxes with a connection test, features
+  (upload, sending), backup. Changes apply without restart. Passwords are stored
+  encrypted (AES-256-GCM) in the database with a key in `data/secret.key`
+  (created on first start) or from `MA_SECRET_KEY` (32 bytes, base64 – e.g. a
+  Docker secret). This protects passwords in database dumps, not against
+  someone who can read the whole data directory. **Back up `secret.key`
+  together with the database** – without it the stored passwords have to be
+  entered again.
+* **By file** (for automated installs): `config/config.yaml` – accounts, folder
+  patterns, sync interval, UI defaults (see the example) – and `.env` with the
+  secrets (IMAP passwords via `password_env`, DB password, UI login; Docker
+  secrets via `password_file`). Both files are git-ignored. Accounts from the
+  file always win and are marked "config.yaml" in the settings; values for
+  features and backup saved in the app override the file. "Move into the app"
+  copies a file account including its password into the app – after removing
+  it from `config.yaml` and `.env` the app copy takes over.
+  `MA_CONFIG_REQUIRED=1` makes a missing `config.yaml` an error.
+
+If a provider rejects the login, the account is paused (no endless retries
+that could lock the mailbox); the status page shows the error and a "retry"
+button. Accounts removed from `config.yaml` disappear from the sidebar, their
+archived messages stay searchable.
+
+Applying changes: after editing `config.yaml` run
+`docker compose restart worker web`. After editing `.env` the containers must be
+recreated, because `restart` keeps the old environment:
+`docker compose up -d --force-recreate worker web`.
+
+## Sending
+
+Disabled by default. Enable it with `compose.enabled: true` and per account:
+
+```yaml
+accounts:
+  - id: private
+    preset: <preset>          # SMTP host/port come from the preset
+    username: me@example.org
+    password_env: IMAP_PASSWORD_PRIVATE
+    mode: read_write          # needed for the Sent copy and the replied flag
+    send:
+      enabled: true
+    identities:               # allowed sender addresses (default: username)
+      - address: me@example.org
+        name: "Max Mustermann"
+```
+
+Every preset can send; for other servers set `send.smtp` (host, port,
+`security: starttls|tls`). Providers that file sent mail themselves (Gmail) get
+no second copy from the app (`send.save_sent`). Messages are queued, sent by the worker after `compose.undo_seconds`
+(default 10), then appended to the Sent folder. Temporary SMTP errors are
+retried (`compose.retry`); if the connection breaks *during* the transfer the
+message is marked "unclear" and never resent automatically. All limits and
+pre-send warnings are configurable under `compose` (see the example config); the
+attachment limits can also be changed in the app under Settings.
+
+## Write actions
+
+Accounts are read-only by default. To enable archive/spam/move/flags for an
+account set `mode: read_write` in `config.yaml`. Target folders are detected via
+IMAP SPECIAL-USE (`\Archive`, `\Junk`, `\Trash`), then by common names
+(`Archive`, `Archiv`, `Spam`, `Trash`, `Papierkorb` …); Gmail archives to
+"All Mail". If no folder is found, the UI offers to create it on the server.
+Override them with `special_folders`. `mark_read_on_open: true` marks a message as read on the
+server when you open it in the app (default: off).
+
+Shortcuts: `e` archive · `!` spam · `Del`/`#` trash · `v` move · `u` read/unread ·
+`s` flag · `x` select · `z` undo · `j`/`k` next/previous · `/` search ·
+`n` new · `r` reply · `a` reply all · `f` forward (when sending is set up).
+
+**Folders:** right click (long press on the phone) on a folder or mailbox name to create, rename or
+delete folders on the server. System folders are protected; a folder must be empty before it is
+deleted, or its mails are moved to the trash first.
+
+## Backup
+
+1. Generate a long password and store it in your password manager:
+   `openssl rand -base64 32`
+2. In `.env`: `MA_BACKUP_PASSWORD='…'`, `MA_BACKUP_DIR="/Users/<you>/Library/Mobile Documents/com~apple~CloudDocs/MailBackup"`
+   and `COMPOSE_PROFILES=backup`. Quote the path and do **not** escape spaces or `~`
+   with backslashes – Docker would create a folder with a backslash in its name.
+3. In `config.yaml`: `backup.enabled: true`
+4. `docker compose up -d` – runs daily at `backup.run_at`; run once now with
+   `docker compose run --rm backup mail-analyzer-backup --now`
+
+Archives are rewritten only when their content changed. Without the password the
+backup cannot be opened – not even the file names are visible.
+
+With several users, the mailboxes of further users go to `users/<name>/<account>`
+in the backup folder (the first admin's stay at the top level). A user can set
+an own backup password under Settings → Backup; their archives are then
+encrypted with it, and only who knows it can open them.
+
+The status page shows the target folder, the last and next run and warnings
+(service not reporting, failed run, suspicious path). **Back up now** starts a
+run, **Verify backup** is a restore test: per account one random archive is
+tested completely and a few messages are decrypted and compared with the
+originals (SHA-256).

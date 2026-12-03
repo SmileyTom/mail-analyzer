@@ -1002,6 +1002,8 @@ EN: dict[str, str] = {
     "Anmeldung zurücksetzen": "Reset login",
     "Anzeigename": "Display name",
     "Benutzer": "Users",
+    "Rolle::Benutzer": "User",
+    "Spalte::Mails": "Messages",
     "Benutzer gelöscht": "User deleted",
     "Benutzer hinzufügen": "Add user",
     "Benutzer mit allen Daten löschen": "Delete user with all data",
@@ -1104,9 +1106,11 @@ EN_PREFIX: dict[str, str] = {
 
 
 def t(text: str, lang: str = "de", **kwargs) -> str:
-    out = text
+    # "Rolle::Benutzer": the same German word with another English one (role "User", heading "Users")
+    plain = text.partition("::")[2] or text
+    out = plain
     if lang == "en":
         out = EN.get(text)
         if out is None:
-            out = next((en + text[len(de):] for de, en in EN_PREFIX.items() if text.startswith(de)), text)
+            out = next((en + plain[len(de):] for de, en in EN_PREFIX.items() if plain.startswith(de)), plain)
     return out.format(**kwargs) if kwargs else out

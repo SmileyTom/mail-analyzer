@@ -1,0 +1,299 @@
+"""Screenshots for the README, made from the fictional demo data.
+
+    pip install playwright pillow && python -m playwright install chromium
+    python tools/screenshots.py [docs/screenshots]
+
+Builds a throw-away demo instance (tools/demo_data.py: fictional senders on
+.example domains), adds a second user, a login, contacts and an AI provider
+that is a local stand-in (no request leaves the computer), starts the app on
+a free port and takes each picture with Playwright – light, and dark where it
+says so. Before every picture the parts that would be personal in a real
+installation (own addresses, user names, links with tokens …) are blurred
+with CSS, so the pictures show the layout without inviting anyone to read
+them. Run again after UI changes; the pictures never show a stale version.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+from datetime import timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+
+from mailanalyzer import auth, contacts, tenancy  # noqa: E402
+from mailanalyzer.config import load_config  # noqa: E402
+from mailanalyzer.db import make_engine, make_session_factory, session_scope  # noqa: E402
+from mailanalyzer.models import (Account, AiOpinion, AiProvider, AppUser, AuthCredential,  # noqa: E402
+                                 Message, grant, utcnow)
+from mailanalyzer.settings import effective_ui, save_ui  # noqa: E402
+from mailanalyzer import users  # noqa: E402
+
+PHISH, DHL, ANNA, STADTWERKE = 901, 905, 903, 906
+# blurred in every picture: what would be personal in a real installation
+PRIVATE = [".me", "input[type=email]", "input[name=username]"]
+# ... and every element whose own text contains one of these (own addresses, user names)
+PRIVATE_TEXT = [r"[\w.-]+@mailbox\.example", r"kasse@tsv-musterstadt\.example", r"^\s*(alex|jonas|mia)\s*(\(.*\))?\s*$"]
+MARK_JS = """pats => {
+  const res = pats.map(p => new RegExp(p, "i"));
+  for (const el of document.querySelectorAll("body *")) {
+    const own = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join("");
+    if (own.trim() && res.some(r => r.test(own))) el.style.filter = "blur(5px)";
+  }
+}"""
+
+
+def free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+# ------------------------------------------------------------- AI stand-in
+ANSWER = ("Two recent messages pretended to be companies you know:\n\n"
+          "#{a} claims to be PayPal, but comes from paypa1-konto-hilfe.example – the link shows "
+          "paypal.com and opens somewhere else.\n\n"
+          "#{b} imitates your parcel service (blitzpaket-zustellung.example instead of "
+          "blitzpaket.example) and asks for a small fee.\n\n"
+          "Neither is authenticated (no DKIM signature, no DMARC) and both are marked red. "
+          "Don't click the links – delete them or report them as spam.")
+OPINION = {"verdict": "suspicious",
+           "summary": "Typical parcel scam: urgency, a small fee and a payment link to an unrelated domain.",
+           "reasons": ["Asks for a fee to deliver a parcel – real carriers don't do that by mail.",
+                       "The sender domain imitates the parcel service you normally get mail from.",
+                       "Pressure: “within 24 hours”, otherwise the parcel goes back."]}
+
+
+class FakeAI(BaseHTTPRequestHandler):
+    """Answers like an OpenAI-compatible server: first a search, then the answer."""
+
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        self._send({"data": [{"id": "demo-model"}]})
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+        msgs = body.get("messages") or []
+        if not any(m.get("role") == "tool" for m in msgs):
+            calls = [{"id": f"c{i}", "type": "function",
+                      "function": {"name": "get_message", "arguments": json.dumps({"id": i})}} for i in (PHISH, DHL)]
+            msg = {"role": "assistant", "content": "", "tool_calls": calls}
+        else:
+            msg = {"role": "assistant", "content": ANSWER.format(a=PHISH, b=DHL)}
+        self._send({"choices": [{"message": msg, "finish_reason": "stop"}]})
+
+    def _send(self, data):
+        raw = json.dumps(data).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+
+# ------------------------------------------------------------- demo instance
+def prepare(url: str, ai_port: int) -> str:
+    """Users, login, contacts, AI – returns a session token for the admin."""
+    factory = make_session_factory(make_engine(url))
+    with session_scope(factory) as s, tenancy.system():
+        admin = s.get(AppUser, tenancy.ADMIN_ID)
+        admin.username, admin.display_name, admin.last_login_at = "alex", "Alex", utcnow()
+    with tenancy.as_user(tenancy.ADMIN_ID):
+        with session_scope(factory) as s:
+            auth.set_password(s, "demo-password-only-for-screenshots")
+            s.add(AuthCredential(kind="totp", name="Phone", data={"secret": auth.new_totp_secret(),
+                                                                  "last_counter": -1}, pending=False))
+            auth.save_settings(s, auth.AuthSettings(level="password_totp"))
+        with session_scope(factory) as s:
+            jonas, _ = users.create_user(s, "jonas", "Jonas", "user")
+            users.finish_invite(s, jonas)
+            jonas.last_login_at = utcnow() - timedelta(hours=3)
+            users.create_user(s, "mia", "Mia", "user")         # invited, not signed in yet
+            jid = jonas.id
+        with session_scope(factory) as s:
+            for mid in (ANNA, STADTWERKE):
+                contacts.add_from_message(s, s.get(Message, mid))
+            s.add(AiProvider(kind="compatible", name="Local model", base_url=f"http://127.0.0.1:{ai_port}/v1",
+                             model="demo-model", level="meta", active=True, shared=True))
+            s.add(AiOpinion(message_id=DHL, provider="Local model · demo-model", verdict=OPINION["verdict"],
+                            summary=OPINION["summary"], reasons=OPINION["reasons"], level="text"))
+        with session_scope(factory) as s:
+            token = auth.login_directly(s, "127.0.0.1", "screenshots")
+    with tenancy.as_user(jid), session_scope(factory) as s:   # a login and a mailbox of the second user
+        auth.set_password(s, "demo-password-only-for-screenshots")
+        s.add(Account(id="jonas", name="Jonas", host="imap.mailbox.example", username="jonas@mailbox.example"))
+        for mid in range(1, 180):
+            grant(s, jid, mid)
+    return token
+
+
+def set_ui(url: str, config, **values) -> None:
+    factory = make_session_factory(make_engine(url))
+    with tenancy.as_user(tenancy.ADMIN_ID), session_scope(factory) as s:
+        save_ui(s, config, {**effective_ui(s, config).model_dump(), **values})
+
+
+def wait_for(url: str, seconds: float = 20) -> None:
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        try:
+            urllib.request.urlopen(url + "/healthz", timeout=1)
+            return
+        except OSError:
+            time.sleep(0.2)
+    raise SystemExit("app did not start")
+
+
+# ------------------------------------------------------------- pictures
+BLUR_CSS = ", ".join(PRIVATE) + " { filter: blur(5px) !important; }"
+
+
+def shoot(page, out: Path, name: str, *, full: bool = False, clip: dict | None = None) -> None:
+    page.add_style_tag(content=BLUR_CSS)
+    page.evaluate(MARK_JS, PRIVATE_TEXT)
+    page.wait_for_timeout(300)
+    path = out / f"{name}.png"
+    page.screenshot(path=str(path), full_page=full, clip=clip)
+    small(path)
+    print("  ", name, flush=True)
+
+
+def small(path: Path) -> None:
+    """256 colours are plenty for UI pictures and keep the repository light."""
+    from PIL import Image
+    with Image.open(path) as im:
+        im = im.convert("RGB").quantize(colors=256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+    im.save(path, optimize=True)
+
+
+def pictures(base: str, token: str, url: str, config, out: Path) -> None:
+    from playwright.sync_api import sync_playwright
+
+    def ui(**values):
+        set_ui(url, config, **values)
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        ctx = browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=2, bypass_csp=True,
+                                  locale="en-US", timezone_id="Europe/Berlin")
+        ctx.add_cookies([{"name": auth.COOKIE, "value": token, "url": base}])
+        ctx.set_default_timeout(20_000)
+        page = ctx.new_page()
+
+        def go(path: str, wait: int = 600):
+            page.goto(base + path, wait_until="load")
+            page.wait_for_timeout(wait)
+            if "/login" in page.url:
+                raise SystemExit(f"signed out at {path}")
+
+        for theme in ("light", "dark"):
+            ui(language="en", theme=theme, view="simple")
+            go(f"/mail?view=inbox&msg={PHISH}")
+            shoot(page, out, f"mail-simple-{theme}")
+        ui(theme="dark", view="expert")
+        go(f"/mail?view=inbox&msg={STADTWERKE}&tab=auth")
+        shoot(page, out, "mail-expert-dark")
+        ui(theme="light")
+        go(f"/mail?view=inbox&msg={PHISH}&tab=indicators")
+        shoot(page, out, "mail-indicators")
+        page.set_viewport_size({"width": 1280, "height": 1390})
+        for theme in ("light", "dark"):
+            ui(theme=theme)
+            go("/stats", 1200)
+            shoot(page, out, f"statistics-{theme}")
+        page.set_viewport_size({"width": 1280, "height": 800})
+        ui(theme="light", view="simple")
+        go(f"/mail?view=inbox&msg={DHL}")
+        shoot(page, out, "mail-ai-opinion")
+        go("/assistant")
+        page.fill("textarea[name=question]", "Which messages last month pretended to be a company I know?")
+        with page.expect_navigation():
+            page.click("form.ask-form button[type=submit]")
+        page.wait_for_timeout(600)
+        shoot(page, out, "assistant")
+        go(f"/compare?a={DHL}&b=904")
+        shoot(page, out, "compare")
+        go("/settings/users")
+        shoot(page, out, "users")
+        go("/contacts")
+        shoot(page, out, "contacts")
+        # phone
+        phone = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=3,
+                                    is_mobile=True, has_touch=True, bypass_csp=True, locale="en-US", timezone_id="Europe/Berlin")
+        phone.add_cookies([{"name": auth.COOKIE, "value": token, "url": base}])
+        page = phone.new_page()
+        go("/mail?view=inbox")
+        shoot(page, out, "phone-list")
+        go(f"/mail?view=inbox&msg={PHISH}")
+        shoot(page, out, "phone-message")
+        browser.close()
+
+
+def main(out_dir: str = "docs/screenshots") -> None:
+    out = (ROOT / out_dir).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(prefix="ma-shots-"))
+    data, url = tmp / "data", f"sqlite:///{tmp}/demo.db"
+    subprocess.run([sys.executable, str(ROOT / "tools/demo_data.py"), url, str(data)], check=True, cwd=ROOT)
+    ai_port, app_port = free_port(), free_port()
+    server = ThreadingHTTPServer(("127.0.0.1", ai_port), FakeAI)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    (tmp / "config.yaml").write_text(CONFIG.format(data=data))
+    env = {**os.environ, "DATABASE_URL": url, "MA_CONFIG": str(tmp / "config.yaml"), "MA_DATA_DIR": str(data),
+           "DEMO_PASSWORD": "x", "MA_SETUP": "off", "MA_LOG_LEVEL": "info", "MA_ALLOW_PRIVATE_HOSTS": "1"}
+    os.environ.update({k: env[k] for k in ("DATABASE_URL", "MA_DATA_DIR")})
+    config = load_config(tmp / "config.yaml")
+    token = prepare(url, ai_port)
+    app = subprocess.Popen([str(Path(sys.executable).parent / "mail-analyzer"), "serve", "--role", "web", "--host",
+                            "127.0.0.1", "--port", str(app_port)], env=env, cwd=ROOT,
+                           stdout=open(tmp / "app.log", "w"), stderr=subprocess.STDOUT)
+    try:
+        base = f"http://127.0.0.1:{app_port}"
+        wait_for(base)
+        pictures(base, token, url, config, out)
+    finally:
+        app.terminate()
+        app.wait(timeout=10)
+        server.shutdown()
+        shutil.rmtree(tmp, ignore_errors=True)
+    print(f"pictures in {out}")
+
+
+CONFIG = """\
+data_dir: {data}
+compose:
+  enabled: true
+accounts:
+  - id: privat
+    name: Privat
+    host: imap.mailbox.example
+    username: alex@mailbox.example
+    password_env: DEMO_PASSWORD
+    mode: read_write
+    trust_boundary: ["*.mailbox.example"]
+    send:
+      enabled: true
+      smtp: {{host: smtp.mailbox.example, port: 465, security: tls}}
+  - id: verein
+    name: Verein
+    host: imap.mailbox.example
+    username: kasse@tsv-musterstadt.example
+    password_env: DEMO_PASSWORD
+    trust_boundary: ["*.mailbox.example"]
+"""
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])

@@ -14,7 +14,7 @@
     <input type="hidden" name="id" value="{{ c.id }}">
     <label>{{ _("Name") }} <input type="text" name="name" value="{{ c.name }}" maxlength="256" required></label>
     <table class="grid addr-table">
-      <tr><th>{{ _("Adresse") }}</th><th>{{ _("Bezeichnung") }}</th><th>{{ _("Erwartete Bestätigung") }}</th><th>{{ _("Mails") }}</th><th></th></tr>
+      <tr><th>{{ _("Adresse") }}</th><th>{{ _("Bezeichnung") }}</th><th>{{ _("Erwartete Bestätigung") }}</th><th>{{ _("Spalte::Mails") }}</th><th></th></tr>
       {% for a in addresses %}
       <tr class="{% if a.last_result == 'mismatch' %}bad{% endif %}">
         <td><input type="hidden" name="addr_id" value="{{ a.id }}"><a href="/mail?view=all&q={{ ('from:' ~ a.address)|urlencode }}">{{ a.address }}</a></td>
@@ -55,7 +55,7 @@
   <p class="muted">{{ _("Kontakte liegen nur in der App. Für jede Adresse merkt sich die App, wie ihre Mails normalerweise bestätigt sind – eine Mail, die sich als Kontakt ausgibt, aber anders bestätigt ist, wird rot markiert.") }}</p>
   {% if rows %}
   <table class="grid contacts-table">
-    <tr><th>{{ _("Name") }}</th><th>{{ _("Adressen") }}</th><th>{{ _("Erwartete Bestätigung") }}</th><th>{{ _("Mails") }}</th></tr>
+    <tr><th>{{ _("Name") }}</th><th>{{ _("Adressen") }}</th><th>{{ _("Erwartete Bestätigung") }}</th><th>{{ _("Spalte::Mails") }}</th></tr>
     {% for c in rows %}
     <tr>
       <td><a href="/contacts/{{ c.id }}">👤 {{ c.name }}</a></td>

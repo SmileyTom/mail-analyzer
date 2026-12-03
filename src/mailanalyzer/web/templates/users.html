@@ -23,12 +23,12 @@
 
   <table class="grid users-table">
     <tr><th>{{ _("Name") }}</th><th>{{ _("Rolle") }}</th><th>{{ _("Status") }}</th><th>{{ _("Letzte Anmeldung") }}</th>
-      <th class="num">{{ _("Postfächer") }}</th><th class="num">{{ _("Mails") }}</th><th class="num">{{ _("Speicher") }}</th><th></th></tr>
+      <th class="num">{{ _("Postfächer") }}</th><th class="num">{{ _("Spalte::Mails") }}</th><th class="num">{{ _("Speicher") }}</th><th></th></tr>
     {% for u in rows %}
     {% set n = numbers.get(u.id, {}) %}
     <tr class="{% if u.disabled_at %}muted{% endif %}">
       <td><strong>{{ u.label }}</strong>{% if u.display_name %} <span class="muted small">{{ u.username }}</span>{% endif %}{% if u.id == me_id %} <span class="muted small">({{ _("du") }})</span>{% endif %}</td>
-      <td>{{ _("Admin") if u.role == "admin" else _("Benutzer") }}</td>
+      <td>{{ _("Admin") if u.role == "admin" else _("Rolle::Benutzer") }}</td>
       <td>{% if u.disabled_at %}{{ _("deaktiviert") }}
         {% elif u.invite_hash and u.invite_expires_at and u.invite_expires_at|aware > now %}{{ _("eingeladen") }}
         {% elif not logins[u.id] %}{{ _("ohne Anmeldung") }}
@@ -40,7 +40,7 @@
         <details class="user-edit"><summary class="link">{{ _("Verwalten") }}</summary>
           <form method="post" action="/settings/users/{{ u.id }}/edit" class="inline-form">
             <label>{{ _("Anzeigename") }} <input name="display_name" maxlength="128" value="{{ u.display_name }}"></label>
-            <label>{{ _("Rolle") }} <select name="role"><option value="user">{{ _("Benutzer") }}</option><option value="admin" {% if u.role == "admin" %}selected{% endif %}>{{ _("Admin") }}</option></select></label>
+            <label>{{ _("Rolle") }} <select name="role"><option value="user">{{ _("Rolle::Benutzer") }}</option><option value="admin" {% if u.role == "admin" %}selected{% endif %}>{{ _("Admin") }}</option></select></label>
             <button type="submit">{{ _("Speichern") }}</button>
           </form>
           {% if u.id != 1 %}
@@ -66,7 +66,7 @@
   <form method="post" action="/settings/users" class="inline-form">
     <label>{{ _("Benutzername") }} <input name="username" required pattern="[a-z0-9][a-z0-9._\-]{1,31}" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="{{ _("z. B. mama") }}"></label>
     <label>{{ _("Anzeigename") }} <input name="display_name" maxlength="128" placeholder="{{ _("z. B. Mama") }}"></label>
-    <label>{{ _("Rolle") }} <select name="role"><option value="user">{{ _("Benutzer") }}</option><option value="admin">{{ _("Admin") }}</option></select></label>
+    <label>{{ _("Rolle") }} <select name="role"><option value="user">{{ _("Rolle::Benutzer") }}</option><option value="admin">{{ _("Admin") }}</option></select></label>
     <button type="submit">{{ _("Anlegen und Einladungslink erzeugen") }}</button>
   </form>
   <p class="muted">{{ _("Benutzer richten ihre Postfächer nach der Anmeldung selbst ein. Admins verwalten zusätzlich Benutzer, Funktionen, Backup und Schutzstufe – fremde Mails sehen auch sie nicht.") }}</p>

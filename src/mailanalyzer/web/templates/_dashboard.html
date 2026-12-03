@@ -132,7 +132,7 @@
     <h3>{{ _("Speicher") }} <span class="muted small">{{ _("gesamt, unabhängig vom Zeitraum") }}</span></h3>
     {% if d.storage %}
     <table class="grid">
-      <tr><th>{{ _("Postfach") }}</th><th>{{ _("Mails") }}</th><th>{{ _("Größe") }}</th><th>{{ _("mit Anhängen") }}</th><th>{{ _("davon Anhänge") }}</th></tr>
+      <tr><th>{{ _("Postfach") }}</th><th>{{ _("Spalte::Mails") }}</th><th>{{ _("Größe") }}</th><th>{{ _("mit Anhängen") }}</th><th>{{ _("davon Anhänge") }}</th></tr>
       {% for r_ in d.storage %}
       <tr><td>{{ account_names.get(r_.account, r_.account) if r_.account else _("Hochgeladen") }}</td>
         <td>{{ r_.messages }}</td><td>{{ r_.bytes|size }}</td>

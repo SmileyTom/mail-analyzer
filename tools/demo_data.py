@@ -25,7 +25,8 @@ from mailanalyzer.analysis import AnalysisRunner
 from mailanalyzer.analysis.dns import DnsClient
 from mailanalyzer.config import AccountConfig, AppConfig
 from mailanalyzer.db import init_db, make_engine, make_session_factory, session_scope
-from mailanalyzer.models import Account, AnalysisResult, Folder, Location, Message
+from mailanalyzer.models import Account, AnalysisResult, Folder, Location, Message, grant
+from mailanalyzer.tenancy import ADMIN_ID
 from mailanalyzer.parsing import body_text, summarize
 from mailanalyzer.storage import RawStore
 from mailanalyzer.threads import key_from_raw
@@ -243,6 +244,8 @@ def main(url: str, data_dir: str) -> None:
                           is_list=dom in ("nordlicht-reisen.example", "buchwurm-shop.example",
                                           "kino-am-markt.example", "tsv-musterstadt.example"),
                           has_attachments=size > 100_000, date=date, first_seen_at=date))
+            s.flush()
+            grant(s, ADMIN_ID, mid)
             s.add(Location(message_id=mid, folder_id=folders[(acc, folder)], uidvalidity=1, uid=uid, flags="\\Seen"))
             s.add(AnalysisResult(message_id=mid, module="dmarc", status="none" if not pol and not brand else dm,
                                  result={"from_domain": dom, "org_domain": dom, "effective_policy": pol or "none"}))
@@ -270,6 +273,8 @@ def main(url: str, data_dir: str) -> None:
                           date=sm.date, has_attachments=sm.has_attachments, snippet=sm.snippet,
                           body_text=body_text(raw), thread_key=key_from_raw(raw), first_seen_at=sm.date or NOW,
                           is_list=b"List-Unsubscribe" in raw))
+            s.flush()
+            grant(s, ADMIN_ID, mid)
             s.add(Location(message_id=mid, folder_id=folders[(acc, folder)], uidvalidity=1, uid=uid,
                            internaldate=sm.date))
             ids.append(mid)
