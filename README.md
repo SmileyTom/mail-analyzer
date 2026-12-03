@@ -273,6 +273,12 @@ forgotten filter or raw SQL. Requests for a user run as the restricted role
 roles, as the default Postgres container user has); background work runs as
 before. `MA_DB_RLS=off` switches this layer off, should it ever get in the way.
 
+Users without admin rights can only connect to public internet addresses:
+their own mail servers (on the usual mail ports 25, 143, 465, 587, 993) and AI
+providers. A local server – Ollama, a mail server at home – is set up by an
+admin, who can share an AI provider with everyone. `MA_ALLOW_PRIVATE_HOSTS=1`
+lifts this limit for all users.
+
 For the stdio MCP server, choose the user with `mail-analyzer mcp --user <name>`
 (or `MA_MCP_USER`); without it the first admin's mail is used.
 

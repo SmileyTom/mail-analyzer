@@ -22,6 +22,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 
+from . import netguard
 from .mcptools import CATALOGUE, ToolError, Tools
 
 log = logging.getLogger("mailanalyzer.assistant")
@@ -130,12 +131,36 @@ def _tool_specs() -> list[dict]:
     return [t for t in CATALOGUE]
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """AI APIs do not redirect; following one could lead to an internal address."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+def guard(cfg: dict) -> None:
+    """Providers of users without admin rights only reach public addresses
+    (cfg["public_only"], set by the web layer)."""
+    if not cfg.get("public_only") or netguard.private_allowed():
+        return
+    base = cfg.get("base_url") or KINDS.get(cfg.get("kind"), ("", "", "", ""))[1]
+    if not base:
+        return                     # the SDK's own address (Anthropic)
+    try:
+        netguard.check_url(base)
+    except netguard.PrivateTarget as exc:
+        raise AssistantError(f"{exc} (interne Adressen nur für Admins)") from exc
+
+
 def _http(method: str, url: str, headers: dict, body: dict | None = None) -> dict:
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method,
                                  headers={**headers, **({"Content-Type": "application/json"} if data else {})})
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        with _OPENER.open(req, timeout=TIMEOUT) as r:
             return json.loads(r.read().decode("utf-8") or "{}")
     except urllib.error.HTTPError as exc:
         detail = exc.read()[:500].decode("utf-8", errors="replace")
@@ -381,6 +406,7 @@ def ask(cfg: dict, question: str, tools: Tools, on_call=None) -> Answer:
     question = (question or "").strip()[:4000]
     if not question:
         raise AssistantError("Bitte eine Frage eingeben")
+    guard(cfg)
     pseudo = Pseudonymizer(bool(cfg.get("pseudonymize")))
     runner = _Runner(tools, on_call, pseudo)
     question = pseudo.mask(question)
@@ -396,6 +422,7 @@ def ask(cfg: dict, question: str, tools: Tools, on_call=None) -> Answer:
 
 def complete(cfg: dict, system: str, prompt: str, max_tokens: int = 4000) -> str:
     """One request without tools; addresses are pseudonymised when the provider wants that."""
+    guard(cfg)
     pseudo = Pseudonymizer(bool(cfg.get("pseudonymize")))
     prompt = pseudo.mask(prompt)
     meter = cfg.get("meter") or Meter()
@@ -460,6 +487,7 @@ def complete(cfg: dict, system: str, prompt: str, max_tokens: int = 4000) -> str
 
 def list_models(cfg: dict) -> list[str]:
     """Connection test: the models the provider offers with this key."""
+    guard(cfg)
     kind = cfg["kind"]
     if kind == "anthropic":
         import anthropic

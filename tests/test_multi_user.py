@@ -521,7 +521,7 @@ def test_shared_provider_is_usable_but_stays_the_admins(two):
     assert f'name="id" value="{pid}"' not in page                     # no edit form
     r = two.post("/settings/ai/providers", headers=ORIGIN, follow_redirects=False,
                  data={"id": str(pid), "kind": "ollama", "model": "x", "base_url": "http://evil.example"})
-    assert r.status_code == 404
+    assert r.status_code == 404 or "error=" in r.headers["location"]       # not the owner / not a public address
     r = two.post("/settings/ai/providers/test", headers=ORIGIN,
                  data={"id": str(pid), "kind": "ollama", "base_url": "http://evil.example"})
     assert r.status_code == 403                                      # stored key never goes elsewhere
@@ -721,3 +721,50 @@ def test_import_ignores_broken_display_settings_and_colours(two):
         set_user_value(s, KEY, {"_known_tabs": 5, "visible_tabs": ["message"]})
         s.commit()
     assert two.get("/mail").status_code == 200
+
+
+def test_ai_provider_of_a_user_only_reaches_public_addresses(two, monkeypatch):
+    """SEC-06: any user could make the server talk to internal services via base_url."""
+    import socket
+
+    from mailanalyzer import assistant
+    from mailanalyzer.models import AiProvider as P
+    connects = []
+    monkeypatch.setattr(socket, "create_connection", lambda *a, **k: connects.append(a) or (_ for _ in ()).throw(OSError("x")))
+    form = {"kind": "compatible", "base_url": "http://127.0.0.1:5432/v1", "model": "m", "level": "meta"}
+    r = two.post("/settings/ai/providers", headers=ORIGIN, follow_redirects=False, data=form)
+    assert "saved=1" in r.headers["location"]                                    # admins may use local ones
+    form["base_url"] = "http://127.0.0.1:5433/v1"
+    _login(two, 2, two.secrets[2])
+    r = two.post("/settings/ai/providers", headers=ORIGIN, follow_redirects=False, data=form)
+    assert "interne+Adresse" in r.headers["location"]
+    with two.app.state.factory() as s, tenancy.as_user(2):
+        assert s.scalar(select(P.id).where(P.base_url.like("%:5433%"))) is None
+    r = two.post("/settings/ai/providers/test", headers=ORIGIN, data=form).json()
+    assert r["ok"] is False and "interne Adresse" in r["error"] and connects == []
+    with pytest.raises(assistant.AssistantError, match="interne Adresse"):       # also at request time
+        assistant.complete({**form, "public_only": True, "api_key": None}, "s", "p")
+    monkeypatch.setenv("MA_ALLOW_PRIVATE_HOSTS", "1")                             # home setups can allow it
+    assistant.guard({**form, "public_only": True})
+    monkeypatch.delenv("MA_ALLOW_PRIVATE_HOSTS")
+
+
+def test_own_mail_server_of_a_user_must_be_public(two, monkeypatch):
+    """SEC-07: the connection test could probe internal hosts and ports."""
+    from mailanalyzer.web import accountsweb
+    calls = []
+    monkeypatch.setattr(accountsweb, "test_imap", lambda cfg: calls.append(cfg.host) or "Anmeldung ok")
+    form = {"preset": "", "host": "127.0.0.1", "port": "993", "tls": "implicit", "username": "anna@example.org",
+            "password": "pw", "mode": "read_only", "enabled": "on"}
+    r = two.post("/settings/accounts/test", headers=ORIGIN, data=form)            # admin: allowed
+    assert r.json()["ok"] and calls == ["127.0.0.1"]
+    _login(two, 2, two.secrets[2])
+    calls.clear()
+    for change in ({}, {"host": "8.8.8.8", "port": "5432"},
+                   {"host": "8.8.8.8", "send": "on", "smtp_host": "10.0.0.1", "smtp_port": "587"}):
+        r = two.post("/settings/accounts/test", headers=ORIGIN, data={**form, **change}).json()
+        assert r["ok"] is False and "nur für Admins" in r["imap"] and calls == [], change
+        r = two.post("/settings/accounts/save", headers=ORIGIN, data={**form, **change})
+        assert r.status_code == 422 and "nur für Admins" in r.text, change
+    monkeypatch.setenv("MA_ALLOW_PRIVATE_HOSTS", "1")
+    assert two.post("/settings/accounts/test", headers=ORIGIN, data=form).json()["ok"]

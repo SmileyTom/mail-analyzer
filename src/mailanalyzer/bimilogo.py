@@ -24,7 +24,6 @@ import base64
 import gzip
 import hashlib
 import http.client
-import ipaddress
 import logging
 import re
 import socket
@@ -36,6 +35,8 @@ from importlib import resources
 from types import SimpleNamespace
 from urllib.parse import urljoin, urlsplit
 from xml.etree import ElementTree as ET
+
+from . import netguard
 
 log = logging.getLogger("mailanalyzer.bimi")
 
@@ -56,16 +57,9 @@ class BimiError(Exception):
 # ------------------------------------------------------------------ fetch
 def _public_ip(host: str, port: int) -> str:
     try:
-        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    except socket.gaierror as exc:
-        raise BimiError(f"Name nicht auflösbar: {host}") from exc
-    addrs = [i[4][0] for i in infos]
-    if not addrs:
-        raise BimiError(f"keine Adresse für {host}")
-    for a in addrs:
-        if not ipaddress.ip_address(a.split("%")[0]).is_global:
-            raise BimiError(f"{host} zeigt auf eine interne Adresse – nicht geladen")
-    return addrs[0]
+        return netguard.public_ip(host, port)
+    except netguard.PrivateTarget as exc:
+        raise BimiError(str(exc)) from exc
 
 
 def fetch(url: str, limit: int, redirects: int = 3) -> bytes:

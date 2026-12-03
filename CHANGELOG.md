@@ -42,6 +42,10 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   for. If server, port, encryption or user name change, the password (or key) has to be typed
   again – a stolen session can no longer send it to another host. Unencrypted IMAP can no longer
   be chosen in the form.
+- Security: users without admin rights can only connect to public addresses (own mail servers on
+  mail ports, AI providers) – no probing of the internal network through the connection test.
+  Admins are not limited; `MA_ALLOW_PRIVATE_HOSTS=1` lifts the limit for everybody. AI requests no
+  longer follow redirects.
 - Fix: attachments with characters such as € or emoji in the file name could not be downloaded.
 - Fix: a mail with a very deeply nested MIME structure (a trick to make it unreadable) gave an
   error page. It is now shown as text and the analysis warns about the structure.

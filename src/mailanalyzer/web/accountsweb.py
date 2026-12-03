@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
-from .. import appconfig
+from .. import appconfig, netguard
 from ..colors import ACCOUNT_COLORS, PALETTE, norm_color
 from ..config import PROVIDER_PRESETS, SMTP_PRESETS, AccountConfig, AppConfig, ConfigError
 from ..db import session_scope
@@ -141,6 +141,25 @@ def server_changed(old: dict | None, new: dict, password: str, smtp_password: st
     return not (password or smtp_password) and after[1] is not None and after[1] != before[1]
 
 
+def target_error(request: Request, data: dict) -> str | None:
+    """Own mail servers of users without admin rights: public addresses and
+    mail ports only (presets point to the providers' servers)."""
+    if authweb.is_admin(request) or netguard.private_allowed() or data.get("preset"):
+        return None
+    targets = [(data.get("host") or "", int(data.get("port") or 993))]
+    smtp = (data.get("send") or {}).get("smtp") if (data.get("send") or {}).get("enabled") else None
+    if smtp:
+        targets.append((smtp.get("host") or "", int(smtp.get("port") or 587)))
+    for host, port in targets:
+        if not host:
+            continue                    # the form check reports the missing server
+        try:
+            netguard.check_mail_server(host, port)
+        except netguard.PrivateTarget as exc:
+            return f"{exc} (interne Server nur für Admins)"
+    return None
+
+
 def _error_text(exc: Exception) -> str:
     if isinstance(exc, ValidationError):
         return "; ".join(e.get("msg", "").removeprefix("Value error, ") for e in exc.errors())
@@ -208,6 +227,10 @@ async def account_save(request: Request):
     if account_id and existing is None:
         raise HTTPException(404, "Konto nicht gefunden")
     try:
+        blocked = await run_in_threadpool(target_error, request,
+                                          form_to_data(form, existing.data if existing else None, account_id or "neu"))
+        if blocked:
+            raise ValueError(blocked)
         with session_scope(request.app.state.factory) as s:
             if not account_id:
                 account_id = appconfig.new_account_id(s, request.app.state.config,
@@ -306,6 +329,9 @@ async def account_test(request: Request):
     password = str(form.get("password") or "")
     if server_changed(existing.data if existing else None, data, password):
         return JSONResponse({"ok": False, "imap": NEW_PASSWORD})
+    blocked = await run_in_threadpool(target_error, request, data)
+    if blocked:
+        return JSONResponse({"ok": False, "imap": blocked})
     if not password and existing is not None:
         stored = appconfig.account_from_record(existing, appconfig.key_for(_live(request).file_cfg))
         password = stored._imap_password or ""

@@ -10,7 +10,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
-from .. import secretbox, tenancy
+from .. import netguard, secretbox, tenancy
 from ..appconfig import key_for
 from ..assistant import KINDS, AssistantError, ask, list_models
 from ..db import session_scope
@@ -89,6 +89,12 @@ async def provider_save(request: Request):
         return RedirectResponse("/settings/ai?error=Adresse+muss+mit+http+beginnen", status_code=303)
     key = str(form.get("api_key") or "").strip()
     pid = int(form.get("id") or 0) or None
+    if not authweb.is_admin(request) and not netguard.private_allowed():
+        try:
+            await run_in_threadpool(netguard.check_url, base or "https://api.anthropic.com")
+        except netguard.PrivateTarget as exc:
+            return RedirectResponse("/settings/ai?" + urlencode({"error": f"{exc} (interne Adressen nur für Admins)"}),
+                                    status_code=303)
     with session_scope(request.app.state.factory) as s:
         p = s.get(AiProvider, pid) if pid else None
         if p is not None and not is_own(p):
@@ -122,7 +128,8 @@ async def provider_test(request: Request):
     if kind not in KINDS:
         return JSONResponse({"ok": False, "error": "unbekannter Anbieter"}, status_code=400)
     cfg = {"kind": kind, "base_url": str(form.get("base_url") or "").strip() or KINDS[kind][1],
-           "api_key": str(form.get("api_key") or "").strip() or None}
+           "api_key": str(form.get("api_key") or "").strip() or None,
+           "public_only": not authweb.is_admin(request)}
     pid = int(form.get("id") or 0) or None
     if not cfg["api_key"] and pid:
         with request.app.state.factory() as s:
@@ -223,6 +230,13 @@ def shared_usage_by_user(s) -> list[tuple[str, int]]:
         return [(u.label, int(n or 0)) for u, n in rows]
 
 
+def _is_admin_user(factory, uid: int) -> bool:
+    from ..models import AppUser
+    with tenancy.system(), factory() as s:
+        user = s.get(AppUser, uid)
+        return bool(user is not None and user.is_admin)
+
+
 def provider_cfg(request: Request, p: AiProvider) -> dict:
     """Settings for one request series: key, pseudonymisation and the daily limit."""
     from ..assistant import Meter
@@ -250,7 +264,9 @@ def provider_cfg(request: Request, p: AiProvider) -> dict:
             s.add(row)
 
     return {"kind": p.kind, "base_url": p.base_url, "model": p.model, "api_key": _plain_key(request, p),
-            "pseudonymize": bool(p.pseudonymize), "meter": Meter(check, add)}
+            "pseudonymize": bool(p.pseudonymize), "meter": Meter(check, add),
+            # provider of a user without admin rights: public addresses only (shared ones are an admin's)
+            "public_only": not _is_admin_user(factory, p.owner_id)}
 
 
 @router.post("/settings/ai/limits")
