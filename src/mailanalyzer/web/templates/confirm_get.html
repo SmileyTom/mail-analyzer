@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="{{ ui.language }}" class="theme-{{ ui.theme }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <title>{{ _(title) }}</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="go-page">
+  <main class="go">
+    <p class="go-host">{{ _(title) }}</p>
+    <p class="muted">{{ _("Diese Seite wurde von einer anderen Website aus aufgerufen. Erst nach deiner Bestätigung wird etwas angelegt.") }}</p>
+    <div class="go-actions">
+      <a class="btn" href="/">‹ {{ _("Abbrechen") }}</a>
+      <a class="btn" href="{{ url }}">{{ _("Weiter") }}</a>
+    </div>
+  </main>
+</body>
+</html>

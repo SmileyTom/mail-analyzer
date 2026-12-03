@@ -101,6 +101,13 @@ def compose_new(request: Request, reply: int | None = None, reply_all: int | Non
                 forward: int | None = None, mode: str = "forward", account: str = "", to: str = ""):
     config = _require(request)
     store = request.app.state.store
+    if not _webapp()._same_origin(request) and request.headers.get("sec-fetch-site"):
+        # a link or <img> on another website must not create drafts: ask first
+        with request.app.state.factory() as s:
+            ui = _webapp().effective_ui(s, config)
+        url = request.url.path + ("?" + request.url.query if request.url.query else "")
+        return _webapp().templates.TemplateResponse(request, "confirm_get.html", {
+            "ui": ui, "title": "Neue Mail schreiben?", "url": url})
     with session_scope(request.app.state.factory) as s:
         lang = _lang(request, s)
         ref_id = reply or reply_all or forward

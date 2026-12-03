@@ -85,6 +85,8 @@ def test_update_check_is_opt_in(client, monkeypatch):
     assert calls == [1] and "Neue Version verfügbar" in page and "v99.0.0" in page
     client.get("/about")
     assert calls == [1]                                         # cached for a day
+    client.get("/about?checked=1", headers={"sec-fetch-site": "cross-site"})
+    assert calls == [1]                                         # a link elsewhere does not trigger it
     monkeypatch.setattr(aboutweb, "fetch_latest", lambda timeout=5.0: "v0.0.1")
     assert "Neue Version verfügbar" not in client.get("/about?checked=1").text
 

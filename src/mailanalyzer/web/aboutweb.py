@@ -114,7 +114,8 @@ async def about(request: Request, checked: int = 0):
         # once a day; after a failed check (offline, GitHub down) again after an hour
         wait = timedelta(hours=1) if upd.get("error") else timedelta(days=1)
         stale = not upd.get("checked_at") or upd["checked_at"] < (utcnow() - wait).isoformat()
-        if stale or checked:
+        # "check now" only from the app's own pages (a link elsewhere must not trigger requests)
+        if stale or (checked and (webapp._same_origin(request) or not request.headers.get("sec-fetch-site"))):
             try:
                 latest = await run_in_threadpool(fetch_latest)
                 upd.update(latest=latest, error=None)

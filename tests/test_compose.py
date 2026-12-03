@@ -513,3 +513,16 @@ def test_attachment_limit_editable_in_settings(web):
     assert "Nicht gespeichert" in r.text
     web.post("/settings", headers=ORIGIN, data={"reset": "1"})
     assert 'value="25.0"' in web.get("/settings").text
+
+
+def test_compose_link_from_another_site_asks_first(web):
+    """SEC-13: an <img src="/compose?to=..."> on another website created drafts."""
+    from mailanalyzer.models import Draft
+    with web.app.state.factory() as s:
+        before = s.query(Draft).count()
+    r = web.get("/compose?to=spam@example.org", headers={"sec-fetch-site": "cross-site"}, follow_redirects=False)
+    assert r.status_code == 200 and "Neue Mail schreiben?" in r.text and 'href="/compose?to=spam' in r.text
+    with web.app.state.factory() as s:
+        assert s.query(Draft).count() == before
+    r = web.get("/compose?to=x@example.org", headers={"sec-fetch-site": "same-origin"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith("/compose/")
