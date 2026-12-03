@@ -57,6 +57,7 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   password again) and per user (10 in 15 minutes); wrong passwords for a user name lead to a growing
   wait (up to 30 seconds) instead of a 15-minute lock that anyone knowing the name could trigger;
   failed logins in the app wait one second like the browser login does.
+- Security: changing the password asks for the current one and ends the user's other logins.
 - Fix: the send limit "per hour in total" only counted the current user's mail; it now counts all.
   On Postgres parallel sends can no longer both slip under a limit.
 - Fix: attachments with characters such as € or emoji in the file name could not be downloaded.

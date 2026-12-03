@@ -199,6 +199,10 @@ def set_password(s: Session, password: str) -> None:
     row.created_at = utcnow()
 
 
+def has_password(s: Session) -> bool:
+    return s.scalar(select(AuthCredential.id).where(AuthCredential.kind == "password").limit(1)) is not None
+
+
 def check_password(s: Session, password: str) -> bool:
     row = s.scalar(select(AuthCredential).where(AuthCredential.kind == "password"))
     if row is None:

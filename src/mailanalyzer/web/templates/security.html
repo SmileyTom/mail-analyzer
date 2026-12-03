@@ -21,6 +21,7 @@
     <legend>{{ _("Passwort") }} {% if has_password %}<span class="st s-pass">{{ _("eingerichtet") }}</span>{% endif %}</legend>
     <form method="post" action="/settings/security/password" class="inline-form">
       <input class="autofill-user" type="text" name="username" autocomplete="username" value="{{ login_user }}" tabindex="-1" aria-hidden="true">
+      {% if has_password %}<label>{{ _("Bisheriges Passwort") }} <input type="password" name="old_password" autocomplete="current-password" required></label>{% endif %}
       <label>{{ _("Neues Passwort") }} <input type="password" name="password" minlength="{{ password_min }}" autocomplete="new-password" required></label>
       <label>{{ _("Wiederholen") }} <input type="password" name="password2" minlength="{{ password_min }}" autocomplete="new-password" required></label>
       <button type="submit">{{ _("Passwort ändern") if has_password else _("Passwort festlegen") }}</button>

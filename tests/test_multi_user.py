@@ -942,3 +942,28 @@ def test_second_factor_attempts_are_limited_per_login_and_user(two, monkeypatch)
     code = auth.totp_code(two.secrets[2], int(time.time() // 30))
     r = two.post("/login/totp", headers=ORIGIN, data={"code": code, "next": "/"})
     assert r.status_code == 429 and "Zu viele falsche Codes" in r.text   # even the right code
+
+
+def test_password_change_needs_the_old_one_and_ends_other_logins(two, monkeypatch):
+    """SEC-10: an unlocked security area was enough to set a new password; other sessions stayed."""
+    from mailanalyzer.models import AuthSession
+    from mailanalyzer.web import authweb
+    monkeypatch.setattr(authweb, "has_unlock", lambda request: True)
+    with tenancy.as_user(1), two.app.state.factory() as s:               # a second login of the admin
+        s.add(AuthSession(id="anderes-geraet", auth_at=utcnow(), owner_id=1))
+        s.commit()
+    new = "ganz-neues-Passwort-123"
+    r = two.post("/settings/security/password", headers=ORIGIN, follow_redirects=False,
+                 data={"password": new, "password2": new})
+    assert "error" in r.headers["location"]
+    r = two.post("/settings/security/password", headers=ORIGIN, follow_redirects=False,
+                 data={"old_password": "falsch", "password": new, "password2": new})
+    assert "error" in r.headers["location"]
+    r = two.post("/settings/security/password", headers=ORIGIN, follow_redirects=False,
+                 data={"old_password": PASSWORD[1], "password": new, "password2": new})
+    assert "saved=1" in r.headers["location"]
+    assert two.get("/mail", headers={"sec-fetch-mode": "navigate"}, follow_redirects=False).status_code == 200
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        assert s.get(AuthSession, "anderes-geraet").revoked_at is not None
+    with tenancy.as_user(2), two.app.state.factory() as s:               # anna's logins are not touched
+        assert s.scalar(select(AuthSession.id).where(AuthSession.revoked_at.is_not(None))) is None

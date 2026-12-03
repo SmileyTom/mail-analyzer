@@ -695,13 +695,22 @@ async def security_password(request: Request):
         return gate
     form = await request.form()
     pw, pw2 = str(form.get("password") or ""), str(form.get("password2") or "")
+    old = str(form.get("old_password") or "")
     if pw != pw2:
         return _security_redirect(error="Die Passwörter stimmen nicht überein.")
     try:
         with session_scope(_factory(request)) as s:
+            # an unlocked security area alone (e.g. by a second factor) must not be
+            # enough to take the account over: the current password is asked too
+            if auth.has_password(s) and not await run_in_threadpool(auth.check_password, s, old):
+                _webapp()._record_failure(_webapp().client_ip(request), time.monotonic())
+                return _security_redirect(error="Bisheriges Passwort falsch.")
             await run_in_threadpool(auth.set_password, s, pw)
+            # every other login of this user ends (this one stays)
+            ended = auth.revoke_all(s, except_id=_sid(request))
     except ValueError as exc:
         return _security_redirect(error=str(exc))
+    _webapp().auth_log.info("password changed, %s other session(s) ended", ended)
     return _security_redirect(saved="1")
 
 
