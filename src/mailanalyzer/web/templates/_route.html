@@ -3,8 +3,8 @@
 {% set boundary = (p.results.spf.result.boundary if p.results and p.results.spf and p.results.spf.result else {}) %}
 {% set entry_index = RR.result.entry_index if RR and RR.result and RR.result.entry_index is defined else none %}
 {% if RR and RR.result %}
-<p>{{ RR.summary }}</p>
-{% for a in RR.result.anomalies %}<div class="notice {{ 'info' if a.level is defined and a.level == 'info' else '' }}">{{ a.text if a.text is defined else a }}</div>{% endfor %}
+<p>{{ RR.summary|at }}</p>
+{% for a in RR.result.anomalies %}<div class="notice {{ 'info' if a.level is defined and a.level == 'info' else '' }}">{{ (a.text if a.text is defined else a)|at }}</div>{% endfor %}
 <table class="grid route">
   <tr><th>#</th><th>{{ _("Zeit") }}</th><th>+</th><th>{{ _("Von") }}</th><th>{{ _("An") }}</th><th>{{ _("Protokoll / TLS") }}</th></tr>
   {% for h in RR.result.hops %}
@@ -18,7 +18,7 @@
       {% if boundary.hop_index is not none and boundary.hop_index == h.index %}<span class="st s-info">{{ _("Absender laut Trust-Boundary") }}</span>
       {% elif entry_index is not none and entry_index == h.index %}<span class="st s-info">{{ _("Einlieferung beim Provider") }}</span>{% endif %}</td>
     <td class="mono">{{ h.by_host or "–" }}{% if h.trusted_by %} <span class="st s-pass" title="{{ _("in Trust-Boundary") }}">{{ _("Provider") }}</span>{% endif %}</td>
-    <td class="mono">{{ h.protocol or "–" }}{% if h.tls %}<div>{{ h.tls }}{% if h.cipher %} {{ h.cipher }}{% endif %}</div>{% endif %}</td>
+    <td class="mono">{{ h.protocol or "–" }}{% if h.tls %}<div>{{ h.tls|at }}{% if h.cipher %} {{ h.cipher }}{% endif %}</div>{% endif %}</td>
   </tr>
   {% endfor %}
 </table>

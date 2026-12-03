@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import smtplib
 from datetime import timedelta
 from email import message_from_bytes, policy
@@ -32,6 +33,12 @@ ORIGINAL = (b"From: Bob <bob@example.org>\r\nTo: me@web.de, Carl <carl@example.c
 
 
 # ------------------------------------------------------------------ config
+
+def compose_url(client, query: str = "") -> str:
+    """/compose with the token the app's own buttons carry (SR3 D-12)."""
+    m = re.search(r"/compose\?t=([0-9a-f]+)", client.get("/mail").text)
+    return "/compose?" + (query + "&" if query else "") + "t=" + (m.group(1) if m else "")
+
 def test_sending_only_for_supported_presets_and_read_write(monkeypatch):
     ok = AccountConfig(id="w", preset="webde", username="me@web.de", password_env="X",
                        mode="read_write", send={"enabled": True})
@@ -408,7 +415,7 @@ def test_pane_shows_reply_buttons_and_compose_link(web):
 
 
 def test_reply_compose_send_flow(web):
-    r = web.get("/compose?reply_all=1", follow_redirects=False)
+    r = web.get(compose_url(web, "reply_all=1"), follow_redirects=False)
     assert r.status_code == 303
     url = r.headers["location"]
     draft_id = int(url.rsplit("/", 1)[1])
@@ -440,7 +447,7 @@ def test_reply_compose_send_flow(web):
 
 
 def test_undo_send_via_web(web):
-    draft_id = int(web.get("/compose", follow_redirects=False).headers["location"].rsplit("/", 1)[1])
+    draft_id = int(web.get(compose_url(web), follow_redirects=False).headers["location"].rsplit("/", 1)[1])
     fields = {"identity": "test|me@web.de", "to": "sender2@example.org", "subject": "Hallo", "body": "Hi"}
     oid = web.post(f"/compose/{draft_id}/send", headers=ORIGIN, json=fields).json()["outgoing_id"]
     r = web.post(f"/outbox/{oid}/cancel", headers={**ORIGIN, "accept": "application/json"})
@@ -450,7 +457,7 @@ def test_undo_send_via_web(web):
 
 def test_attachments_upload_and_limits(web):
     web.app.state.config.compose.limits.max_attachment_mb = 0.001   # ~1 KB
-    draft_id = int(web.get("/compose", follow_redirects=False).headers["location"].rsplit("/", 1)[1])
+    draft_id = int(web.get(compose_url(web), follow_redirects=False).headers["location"].rsplit("/", 1)[1])
     r = web.post(f"/compose/{draft_id}/attachments", headers=ORIGIN, files={"files": ("a.txt", b"x" * 100)})
     assert r.json()["attachments"][0]["filename"] == "a.txt"
     r = web.post(f"/compose/{draft_id}/attachments", headers=ORIGIN, files={"files": ("b.bin", b"x" * 2000)})
@@ -466,7 +473,7 @@ def test_send_requires_fresh_login(web):
     pw = "correct horse battery"
     web.post("/settings/security/password", headers=ORIGIN, data={"password": pw, "password2": pw})
     web.post("/settings/security/level", headers=ORIGIN, data={"level": "password", "reauth_send": "120"})
-    draft_id = int(web.get("/compose", follow_redirects=False).headers["location"].rsplit("/", 1)[1])
+    draft_id = int(web.get(compose_url(web), follow_redirects=False).headers["location"].rsplit("/", 1)[1])
     with session_scope(web.factory) as s:
         row = s.scalar(select(AuthSession).where(AuthSession.auth_at.is_not(None)))
         row.auth_at = utcnow() - timedelta(hours=3)
@@ -504,7 +511,7 @@ def test_attachment_limit_editable_in_settings(web):
         "layout": "three_column", "theme": "system", "density": "comfortable", "page_size": "100",
         "visible_tabs": ["message"], "max_attachment_mb": "0,001", "max_attachments": "3"})
     assert "Gespeichert" in r.text
-    draft_id = int(web.get("/compose", follow_redirects=False).headers["location"].rsplit("/", 1)[1])
+    draft_id = int(web.get(compose_url(web), follow_redirects=False).headers["location"].rsplit("/", 1)[1])
     assert "3 Dateien" in web.get(f"/compose/{draft_id}").text
     r = web.post(f"/compose/{draft_id}/attachments", headers=ORIGIN, files={"files": ("b.bin", b"x" * 2000)})
     assert r.status_code == 413
@@ -525,4 +532,10 @@ def test_compose_link_from_another_site_asks_first(web):
     with web.app.state.factory() as s:
         assert s.query(Draft).count() == before
     r = web.get("/compose?to=x@example.org", headers={"sec-fetch-site": "same-origin"}, follow_redirects=False)
+    assert r.status_code == 200 and "Neue Mail schreiben?" in r.text     # same site, but no token (D-12)
+    r = web.get(compose_url(web, "to=x@example.org"), headers={"sec-fetch-site": "same-origin"},
+                follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].startswith("/compose/")
+    r = web.get(compose_url(web, "to=x@example.org"), headers={"sec-fetch-site": "cross-site"},
+                follow_redirects=False)
+    assert r.status_code == 200 and "Neue Mail schreiben?" in r.text

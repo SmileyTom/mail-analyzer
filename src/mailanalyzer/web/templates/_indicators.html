@@ -9,7 +9,7 @@
   <tr><th></th><th>{{ _("Bereich") }}</th><th>{{ _("Befund") }}</th><th>{{ _("Details") }}</th></tr>
   {% for f in X.findings %}
   <tr class="lv-{{ f.level }}"><td><span class="st s-{{ f.level }}">{{ LV.get(f.level, f.level) }}</span></td>
-    <td>{{ AREA.get(f.area, f.area) }}</td><td>{{ _(f.title) }}</td><td class="mono">{{ f.detail }}</td></tr>
+    <td>{{ AREA.get(f.area, f.area) }}</td><td>{{ _(f.title) }}</td><td class="mono">{{ f.detail|at }}</td></tr>
   {% endfor %}
 </table>
 {% endif %}

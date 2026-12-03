@@ -81,16 +81,23 @@
     "Danach wird die Aktion für": "The action is then carried out for",
     "ausgeführt.": ".",
     "Bitte erneut anmelden": "Please sign in again",
+    "Server nicht erreichbar – Verbindung prüfen": "Server not reachable – check the connection",
+    "Unerwartete Antwort vom Server": "Unexpected answer from the server",
   };
   function T(text) { return (LANG === "en" && EN[text]) || text; }
 
   // ------------------------------------------------------------- helpers
   async function postJSON(url, body) {
-    const res = await fetch(new URL(url, window.location.origin), {
-      method: "POST", credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body || {}),
-    });
+    let res;
+    try {
+      res = await fetch(new URL(url, window.location.origin), {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body || {}),
+      });
+    } catch (e) {  // network error: the browser's text ("Failed to fetch") says nothing useful
+      throw new Error(T("Server nicht erreichbar – Verbindung prüfen"));
+    }
     let data = {};
     try { data = await res.json(); } catch (e) { /* non-JSON error page */ }
     if (res.status === 401 && (data.reauth || data.login)) {
@@ -118,6 +125,10 @@
   function toast(text, opts) {
     const el = $(".toast");
     if (!el) return;
+    // browser exception texts are meaningless to users – say what happened instead
+    text = String(text)
+      .replace(/Failed to fetch|NetworkError[^:]*|Load failed/g, T("Server nicht erreichbar – Verbindung prüfen"))
+      .replace(/(JSON\.parse|Unexpected token|SyntaxError)[^\n]*/g, T("Unerwartete Antwort vom Server"));
     el.textContent = "";
     const span = document.createElement("span");
     span.textContent = text;
@@ -1119,8 +1130,9 @@
     if (k === "?") { ev.preventDefault(); window.location.href = "/help"; return; }
     const composeLink = { "r": ".compose-actions a.reply", "a": ".compose-actions a.reply-all", "f": ".compose-actions a.forward" }[k];
     if (composeLink && inner && $(composeLink, inner)) { ev.preventDefault(); window.open($(composeLink, inner).href, "_blank", "noopener"); return; }
-    if (k === "n" && $(".topnav a[href='/compose']")) { ev.preventDefault(); window.open("/compose", "_blank", "noopener"); return; }
-    if (k === "/") { const s = $(".search input"); if (s) { ev.preventDefault(); s.focus(); } }
+    const newMail = $("a.compose-link");      // next to the menu, not inside .topnav
+    if (k === "n" && newMail) { ev.preventDefault(); window.open(newMail.getAttribute("href"), "_blank", "noopener"); return; }
+    if (k === "/") { const s = $(".search input[type=search]"); if (s) { ev.preventDefault(); s.focus(); s.select(); } }
   });
 
   // --------------------------------------------------------------- upload

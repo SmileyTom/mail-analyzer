@@ -70,11 +70,11 @@
     </div>
     {% if p.compose %}
     <div class="compose-actions toolbar">
-      <a class="btn reply" href="/compose?reply={{ m.id }}" target="_blank" rel="noopener" title="{{ _("Antworten (r)") }}">{{ _("↩ Antworten") }}</a>
-      <a class="btn reply-all" href="/compose?reply_all={{ m.id }}" target="_blank" rel="noopener" title="{{ _("Allen antworten (a)") }}">{{ _("↩↩ Allen antworten") }}</a>
-      <a class="btn forward" href="/compose?forward={{ m.id }}&amp;mode=forward" target="_blank" rel="noopener" title="{{ _("Weiterleiten (f)") }}">{{ _("→ Weiterleiten") }}</a>
-      <a class="btn" href="/compose?forward={{ m.id }}&amp;mode=forward_attachments" target="_blank" rel="noopener">{{ _("Weiterleiten mit Anhängen") }}</a>
-      <a class="btn" href="/compose?forward={{ m.id }}&amp;mode=forward_attachment" target="_blank" rel="noopener" title="{{ _("Original unverändert als .eml-Anhang – mit allen Headern und Signaturen (z. B. zum Melden von Spam und Phishing)") }}">{{ _("Als Anhang weiterleiten") }}</a>
+      <a class="btn reply" href="/compose?reply={{ m.id }}&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener" title="{{ _("Antworten (r)") }}">{{ _("↩ Antworten") }}</a>
+      <a class="btn reply-all" href="/compose?reply_all={{ m.id }}&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener" title="{{ _("Allen antworten (a)") }}">{{ _("↩↩ Allen antworten") }}</a>
+      <a class="btn forward" href="/compose?forward={{ m.id }}&amp;mode=forward&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener" title="{{ _("Weiterleiten (f)") }}">{{ _("→ Weiterleiten") }}</a>
+      <a class="btn" href="/compose?forward={{ m.id }}&amp;mode=forward_attachments&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener">{{ _("Weiterleiten mit Anhängen") }}</a>
+      <a class="btn" href="/compose?forward={{ m.id }}&amp;mode=forward_attachment&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener" title="{{ _("Original unverändert als .eml-Anhang – mit allen Headern und Signaturen (z. B. zum Melden von Spam und Phishing)") }}">{{ _("Als Anhang weiterleiten") }}</a>
     </div>
     {% endif %}
     {% if p.loc %}

@@ -22,6 +22,7 @@ from mailanalyzer.config import AccountConfig, AppConfig
 from mailanalyzer.models import (Account, Action, AiOpinion, AiProvider, ApiToken, AppUser, AuthCredential,
                                  AuthSession, Contact, ContactAddress, Draft, Event, Folder, Location, Message,
                                  MessageAccess, MessageTag, Outgoing, SavedSearch, Tag, grant, utcnow)
+from test_compose import compose_url  # noqa: E402
 
 pytestmark = pytest.mark.real_access
 ORIGIN = {"origin": "http://testserver"}
@@ -267,7 +268,7 @@ def test_query_parameters_with_other_ids(two):
     anna = two.ids[2]
     for url in (f"/compare?a={anna['message']}&b={two.ids[1]['message']}", f"/go?m={anna['message']}&u=https://x.example",
                 f"/mail?folder={anna['folder']}", f"/mail?tag={anna['tag']}", f"/mail?account=box2",
-                f"/stats?account=box2", f"/compose?reply={anna['message']}", f"/compose?forward={anna['message']}",
+                f"/stats?account=box2", compose_url(two, f"reply={anna['message']}"), compose_url(two, f"forward={anna['message']}"),
                 f"/mail?search={anna['search']}"):
         _no_anna(two.get(url, follow_redirects=True), url)
 
@@ -298,7 +299,7 @@ def test_login_needs_the_right_users_factors(two):
     two.cookies.clear()
     r = two.post("/login/password", headers=ORIGIN, follow_redirects=False,
                  data={"username": "niemand", "password": "x" * 14, "next": "/"})
-    assert "Passwort+falsch" in r.headers["location"] or "Passwort%20falsch" in r.headers["location"]
+    assert "error=password" in r.headers["location"]     # a key, the text comes from the app
     assert "Benutzername" in two.get("/login").text
 
 

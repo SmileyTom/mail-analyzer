@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import html as _html
 import re
+import unicodedata
 import secrets
 import time
 from dataclasses import dataclass, field
@@ -88,8 +89,21 @@ def split_addresses(text: str) -> list[str]:
     return [t for t in out if t]
 
 
+def one_line(text: str | None) -> str:
+    """Header text on one line: control characters and every kind of line
+    break (also \\x0b, \\x85, U+2028) become spaces – the mail library refuses
+    them, and they would never be meant."""
+    text = "".join(" " if unicodedata.category(ch) in ("Cc", "Zl", "Zp") else ch for ch in text or "")
+    return " ".join(text.split())
+
+
+def _display_name(name: str) -> str:
+    # a typed "=?utf-8?q?…?=" would be decoded by the mail library (into a line break, say)
+    return one_line(name).replace("=?", "= ?")
+
+
 def format_addresses(items: list[tuple[str, str]]) -> str:
-    return ", ".join(str(Address(display_name=n, addr_spec=a)) if n else a for n, a in items)
+    return ", ".join(str(Address(display_name=_display_name(n), addr_spec=a)) if n else a for n, a in items)
 
 
 def own_addresses(config: AppConfig) -> set[str]:
@@ -281,8 +295,7 @@ def build(identity: Identity, to: list[tuple[str, str]], cc: list[tuple[str, str
           bcc: list[tuple[str, str]], subject: str, body: str, *, in_reply_to: str | None = None,
           references: str | None = None, attachments: list[tuple[str, str, bytes]] = (),
           forward_raw: bytes | None = None, x_mailer: str = "", now: datetime | None = None) -> Built:
-    if any(ch in (subject or "") for ch in "\r\n"):
-        subject = " ".join((subject or "").split())
+    subject = one_line(subject)
     domain = identity.address.rpartition("@")[2]
     msg = EmailMessage(policy=policy.SMTP)
     msg["From"] = Address(display_name=identity.name, addr_spec=identity.address)
@@ -388,9 +401,11 @@ def suggestions(s: Session, q: str, limit: int = 10) -> list[dict]:
 
 
 def known_addresses(s: Session, addrs: list[str]) -> set[str]:
-    """Addresses I already received mail from or sent mail to."""
+    """Addresses I already received mail from (synced from a mailbox – an uploaded
+    file can claim any sender) or sent mail to."""
     low = [a.lower() for a in addrs]
-    known = set(s.scalars(select(func.lower(Message.from_addr)).where(func.lower(Message.from_addr).in_(low))))
+    known = set(s.scalars(select(func.lower(Message.from_addr)).where(func.lower(Message.from_addr).in_(low),
+                                                                      Message.source == "imap")))
     for a in set(low) - known:
         hit = s.scalar(select(Outgoing.id).where(Outgoing.state == "sent",
                                                  func.lower(cast(Outgoing.rcpt_to, String)).like(contains_pattern(f'"{a}"'), escape=ESC))

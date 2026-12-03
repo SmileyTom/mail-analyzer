@@ -7,6 +7,8 @@ the UI. Placeholders use ``str.format`` names: ``t("{n} ausgewählt", "en", n=3)
 
 from __future__ import annotations
 
+import re
+
 LANGUAGES = {"de": "Deutsch", "en": "English"}
 
 EN: dict[str, str] = {
@@ -341,7 +343,8 @@ EN: dict[str, str] = {
     "Kopfzeile doppelt – angezeigter Wert nicht sicher signiert": "Header twice – the shown value is not reliably signed",
     "Diese Seite wurde von einer anderen Website aus aufgerufen. Erst nach deiner Bestätigung wird etwas angelegt.": "This page was opened from another website. Nothing is created until you confirm.",
     "Neue Mail schreiben?": "Write a new message?", "Bisheriges Passwort": "Current password",
-    "Übermäßig verschachtelte MIME-Struktur": "Excessively nested MIME structure", "Formular in der Mail": "Form in the message",
+    "Übermäßig verschachtelte MIME-Struktur": "Excessively nested MIME structure",
+    "Ungewöhnlich viele MIME-Teile": "Unusually many MIME parts", "Formular in der Mail": "Form in the message",
     "Formular in der Mail mit Passwortfeld": "Form in the message with password field",
     "HTML-Anhang (HTML-Smuggling, gefälschte Login-Seiten)": "HTML attachment (HTML smuggling, fake login pages)",
     "HTML-Anhang": "HTML attachment", "SVG kann Skripte/Links enthalten": "SVG can contain scripts/links",
@@ -552,10 +555,19 @@ EN: dict[str, str] = {
         "Send a test mail to this address and then check its authentication",
     "aus (compose.enabled)": "off (compose.enabled)", "aus": "off",
     "Beantwortet": "Answered", "Weitergeleitet": "Forwarded",
+    "Beantwortet entfernt": "Answered removed", "Weitergeleitet entfernt": "Forwarded removed",
     "Mail wird gerade gesendet": "The mail is being sent", "Absender nicht erlaubt – nur Identitäten aus config.yaml":
         "Sender not allowed – only identities from config.yaml", "Kein Empfänger angegeben": "No recipient given",
     "Zu spät – die Mail ist schon unterwegs": "Too late – the mail is already on its way",
     "Aktion nicht möglich": "Action not possible",
+    "Freitext sucht in Betreff, Absender, Empfänger und Text. Filter: from: to: subject: dkim: spf: dmarc: d: has:attachment is:unread is:flagged is:suspicious tag: contact: account: after:JJJJ-MM-TT before:JJJJ-MM-TT – mit - davor ausschließen. Alle Filter unter Hilfe (?).":
+        "Free text searches subject, sender, recipients and text. Filters: from: to: subject: dkim: spf: dmarc: d: has:attachment is:unread is:flagged is:suspicious tag: contact: account: after:YYYY-MM-DD before:YYYY-MM-DD – prefix with - to exclude. All filters under Help (?).",
+    "Von dieser Mail ist nur der Kopf gespeichert (sie war zu groß) – weiterleiten mit Anhängen geht nicht. "
+    "Bitte im Mailprogramm weiterleiten.":
+        "Only the header section of this mail is stored (it was too large) – it cannot be forwarded with "
+        "attachments. Please forward it in your mail program.",
+    "Ungültiger Ordnername (nicht erlaubt: Steuerzeichen, * % \" \\)":
+        "Invalid folder name (not allowed: control characters, * % \" \\)",
     "Empfänger-Domain mit Sonderzeichen (Punycode)": "Recipient domain with special characters (punycode)",
     "Empfänger-Domain ähnelt einer bekannten Domain": "Recipient domain looks like a known domain",
     "Antwort geht an eine andere Domain als der Absender": "The reply goes to a different domain than the sender",
@@ -1107,8 +1119,21 @@ EN: dict[str, str] = {
 
 
 # texts that carry a variable part after a fixed German prefix
+EN.update({
+    "Anmeldung am Mailserver fehlgeschlagen": "Sign-in at the mail server failed",
+    "TLS-Verbindung zum Mailserver fehlgeschlagen": "TLS connection to the mail server failed",
+    "Mailserver antwortet nicht (Zeitüberschreitung)": "Mail server does not answer (timeout)",
+    "Mailserver nicht erreichbar": "Mail server not reachable",
+    "Mailserver-Aktion fehlgeschlagen": "Mail server action failed",
+    "Kein Backup-Passwort gesetzt": "No backup password set",
+    "7-Zip (7z) nicht gefunden": "7-Zip (7z) not found",
+    "Server nicht erreichbar – Verbindung prüfen": "Server not reachable – check the connection",
+})
+
 EN_PREFIX: dict[str, str] = {
     "Letzter Backup-Lauf fehlgeschlagen: ": "Last backup run failed: ",
+    "Backup-Dienst nicht gestartet: ": "Backup service not started: ",
+    "Mailserver meldet: ": "Mail server says: ",
     "Ausführbarer Dateityp ": "Executable file type ",
     "Ungültige Adresse: ": "Invalid address: ",
     "Zuerst einrichten: ": "Set up first: ",
@@ -1129,3 +1154,120 @@ def t(text: str, lang: str = "de", **kwargs) -> str:
         if out is None:
             out = next((en + plain[len(de):] for de, en in EN_PREFIX.items() if plain.startswith(de)), plain)
     return out.format(**kwargs) if kwargs else out
+
+
+# ------------------------------------------------------------ analysis texts
+# The analysis stores its texts (summaries, explanations, route notes, finding
+# details) in German with values filled in; for the English interface they
+# are translated when shown. Order matters: the first pattern that matches the
+# whole text wins; {name} in the English text is the group of that name.
+_DUR = r"(?:\d+ s|\d+ min|\d+(?:\.\d)? h|\d+(?:\.\d)? Tage)"
+_ANALYSIS_PATTERNS: list[tuple[str, str]] = [
+    # DKIM / ARC
+    (r"keine DKIM-Signatur", "no DKIM signature"),
+    (r"nicht prüfbar – gespeichert sind nur die Kopfzeilen, nicht der Mailtext",
+     "not checkable – only the header section is stored, not the message text"),
+    (r"keine ARC-Kette", "no ARC chain"),
+    (r"cv=(?P<cv>\S+) \((?P<n>\d+) Instanz\(en\)\)", "cv={cv} ({n} instance(s))"),
+    # DMARC
+    (r"Absender nicht eindeutig: (?P<why>.*)", "sender not unambiguous: {why}"),
+    (r"kein DMARC-Record für (?P<d>.+)", "no DMARC record for {d}"),
+    (r"nicht prüfbar – DKIM ohne Mailinhalt nicht prüfbar, SPF passt nicht",
+     "not checkable – DKIM cannot be checked without the message text, SPF does not match"),
+    (r"fail – Policy (?P<rest>.*)", "fail – policy {rest}"),
+    # SPF
+    (r"client-ip aus dem obersten Received-SPF-Header", "client-ip from the topmost Received-SPF header"),
+    (r"(?P<k>\S+) aus Authentication-Results \((?P<id>.*)\)", "{k} from Authentication-Results ({id})"),
+    (r"erster Hop von außerhalb der Trust-Boundary \((?P<by>\S+) empfing von (?P<rest>.*)\)",
+     "first hop from outside the trust boundary ({by} received from {rest})"),
+    (r"letzter vertrauenswürdiger Hop mit öffentlicher IP", "last trusted hop with a public IP"),
+    (r"oberster Received-Header mit öffentlicher IP \(keine Trust-Boundary passend\)",
+     "topmost Received header with a public IP (no trust boundary matched)"),
+    (r"keine verbindende IP ermittelbar", "connecting IP could not be determined"),
+    (r"(?P<r>\S+) für (?P<d>\S+) von (?P<ip>\S+) \((?P<m>.*)\)", "{r} for {d} from {ip} ({m})"),
+    (r"Heuristik", "heuristic"),
+    # provider result
+    (r"keine Authentication-Results", "no Authentication-Results"),
+    # BIMI
+    (r"keine Absender-Domain", "no sender domain"),
+    (r"kein BIMI-Record für (?P<d>.+)", "no BIMI record for {d}"),
+    (r"BIMI-Record ohne Logo \(Opt-out\)", "BIMI record without logo (opt-out)"),
+    (r"Record vorhanden(?P<v>.*?), aber: (?P<p>.*)", "record present{v}, but: {p}"),
+    (r"Logo darf angezeigt werden(?P<v>.*)", "logo may be shown{v}"),
+    # route
+    (r"Hop (?P<n>\d+): Zeitstempel (?P<s>\d+) s vor dem vorherigen \(Uhr falsch oder Header eingefügt\)",
+     "hop {n}: timestamp {s} s before the previous one (wrong clock or inserted header)"),
+    (rf"Hop (?P<n>\d+): (?P<d>{_DUR}) Verzögerung \(Warteschlange, Greylisting oder Zustellversuch\)",
+     "hop {n}: {d} delay (queue, greylisting or delivery retry)"),
+    (r"(?P<n>\d+) Hops – ungewöhnlich lange Route \(Weiterleitungen/Schleife\?\)",
+     "{n} hops – unusually long route (forwarding/loop?)"),
+    (rf"Date-Header liegt (?P<d>{_DUR}) nach dem ersten Received – Datum gefälscht oder Absender-Uhr falsch",
+     "Date header is {d} after the first Received – forged date or wrong sender clock"),
+    (rf"Date-Header liegt (?P<d>{_DUR}) vor dem ersten Received \(Rückdatierung, Entwurf oder lange Warteschlange\)",
+     "Date header is {d} before the first Received (backdating, draft or long queue)"),
+    (r"Einlieferung: HELO ist eine IP-Adresse \((?P<h>.*)\)", "submission: HELO is an IP address ({h})"),
+    (r"Einlieferung: HELO „(?P<h>.*)“ ist kein vollständiger Hostname",
+     "submission: HELO “{h}” is not a fully qualified host name"),
+    (r"Einlieferung: HELO „(?P<h>.*)“ gibt sich als Provider-Server aus, IP (?P<ip>\S+) gehört nicht dazu",
+     "submission: HELO “{h}” claims to be a provider server, IP {ip} does not belong to it"),
+    (r"Einlieferung: kein Reverse-DNS für (?P<ip>\S+) protokolliert", "submission: no reverse DNS logged for {ip}"),
+    (r"Einlieferung: HELO (?P<h>\S+) und rDNS (?P<r>\S+) gehören zu verschiedenen Domains",
+     "submission: HELO {h} and rDNS {r} belong to different domains"),
+    (r"Einlieferung ohne erkennbares TLS", "submission without recognisable TLS"),
+    (r"TLS \(laut Protokoll\)", "TLS (per protocol)"),
+    # finding details
+    (r"(?P<h>.*) → Ziel ist (?P<t>.*)", "{h} → target is {t}"),
+    (r"(?P<h>\S+) = (?P<u>\S+) – auf Verwechslung mit bekannten Marken prüfen",
+     "{h} = {u} – check for confusion with known brands"),
+    (r"angezeigt: (?P<s>.*?) · Ziel: (?P<t>.*)", "shown: {s} · target: {t}"),
+    (r"„(?P<v>.*)“ – die angezeigte Endung ist gefälscht", "“{v}” – the displayed extension is fake"),
+    (r"(?P<l>.*) – tarnt sich als \.(?P<e>\S+)", "{l} – disguised as .{e}"),
+    (r"(?P<l>.*): deklariert als (?P<c>.*)", "{l}: declared as {c}"),
+    (r"(?P<l>.*): (?P<n>\d+) verschlüsselte Datei\(en\)", "{l}: {n} encrypted file(s)"),
+    (r"„(?P<n>.*)“ – tatsächlicher Absender (?P<a>.*)", "“{n}” – actual sender {a}"),
+    (r"„(?P<n>.*)“ – Absender-Domain (?P<d>.*)", "“{n}” – sender domain {d}"),
+    (r"Antworten gehen an (?P<r>\S+), nicht an (?P<d>\S+) · DMARC nicht bestanden",
+     "replies go to {r}, not to {d} · DMARC not passed"),
+    (r"Antworten gehen an (?P<r>\S+), nicht an (?P<d>\S+)", "replies go to {r}, not to {d}"),
+    (r"zeigt (?P<s>.*) – der Text steht nicht im Link selbst", "shows {s} – the text is not in the link itself"),
+    (r"sendet an \(leer\)", "sends to (empty)"),
+    (r"sendet an (?P<a>.*)", "sends to {a}"),
+]
+_ANALYSIS_RE = [(re.compile(p, re.S), en) for p, en in _ANALYSIS_PATTERNS]
+_ROUTE_SUMMARY = re.compile(r"(?P<n>\d+) Hops(?:, Gesamtdauer (?P<d>[^,]+))?"
+                            r"(?:, (?P<t>\d+) öffentliche\(r\) Hop\(s\) ohne erkennbares TLS)?"
+                            r"(?:, (?P<a>\d+) Auffälligkeit\(en\))?")
+_EN_WORDS = {" Tage": " days", "fehlt": "missing", " mit VMC/CMC": " with VMC/CMC",
+             " ohne Zertifikat (Gmail/Apple zeigen dann kein Logo)":
+                 " without certificate (Gmail/Apple then show no logo)",
+             "DMARC dieser Mail nicht bestanden": "DMARC of this mail not passed",
+             "DMARC-Policy ": "DMARC policy "}
+
+
+def _words(text: str) -> str:
+    for de, en in _EN_WORDS.items():
+        text = text.replace(de, en)
+    return text
+
+
+def analysis(text: str | None, lang: str = "de") -> str:
+    """A stored analysis text in the interface language (unknown texts stay as they are)."""
+    if not text or lang != "en":
+        return text or ""
+    if text in EN:
+        return EN[text]
+    m = _ROUTE_SUMMARY.fullmatch(text)
+    if m:
+        out = f"{m['n']} hops"
+        if m["d"]:
+            out += f", total {_words(m['d'])}"
+        if m["t"]:
+            out += f", {m['t']} public hop(s) without recognisable TLS"
+        if m["a"]:
+            out += f", {m['a']} anomaly/anomalies"
+        return out
+    for rx, en in _ANALYSIS_RE:
+        m = rx.fullmatch(text)
+        if m:
+            return en.format(**{k: _words(v or "") for k, v in m.groupdict().items()})
+    return text

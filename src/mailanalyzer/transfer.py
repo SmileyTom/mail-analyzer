@@ -27,6 +27,8 @@ FORMAT = "mail-analyzer-export"
 VERSION = 1
 MODES = ("learn", "learned", "manual", "off")
 MAX_ITEMS = 20_000
+MAX_ADDRESSES = 5_000    # new contact addresses per import (each one checks the mail already there)
+BATCH = 200              # commit after this many checked addresses: SQLite stays usable meanwhile
 COLOR = "#0a84ff"
 
 
@@ -60,6 +62,11 @@ def _list(data: dict, key: str) -> list[dict]:
     return [v for v in value if isinstance(v, dict)]
 
 
+def _seq(value) -> list:
+    """A list from the file, or nothing – a number or text in its place is ignored."""
+    return value if isinstance(value, list) else []
+
+
 def _text(value, limit: int) -> str:
     return " ".join(str(value or "").split())[:limit]
 
@@ -85,7 +92,8 @@ def import_data(s: Session, data: dict, display: bool = False) -> dict:
         tag = existing.get(name.lower())
         if tag is None:
             try:
-                color = norm_color(item.get("color")) or COLOR
+                color = norm_color(item["color"]) if isinstance(item.get("color"), str) else COLOR
+                color = color or COLOR
             except ValueError:
                 color = COLOR
             tag = Tag(name=name, color=color)
@@ -93,7 +101,7 @@ def import_data(s: Session, data: dict, display: bool = False) -> dict:
             s.flush()
             existing[name.lower()] = tag
             stats["tags"] += 1
-        ids = [str(m)[:998] for m in (item.get("messages") or []) if m][:MAX_ITEMS]
+        ids = [str(m)[:998] for m in _seq(item.get("messages")) if isinstance(m, (str, int)) and m][:MAX_ITEMS]
         if not ids:
             continue
         have = set(s.scalars(select(MessageTag.message_id).where(MessageTag.tag_id == tag.id)))
@@ -119,24 +127,28 @@ def import_data(s: Session, data: dict, display: bool = False) -> dict:
     touched: list[str] = []
     for item in _list(data, "contacts"):
         fresh = []
-        for a in item.get("addresses") or []:
-            addr = cs.norm_address(a.get("address")) if isinstance(a, dict) else None
+        for a in _seq(item.get("addresses")):
+            addr = cs.norm_address(a.get("address")) if isinstance(a, dict) and isinstance(a.get("address"), str) \
+                else None
             if addr is None:
                 continue
-            if addr in known:
+            if addr in known or len(touched) + len(fresh) >= MAX_ADDRESSES:
                 stats["skipped"] += 1
                 continue
             known.add(addr)
             fresh.append((addr, a))
         if not fresh:
             continue
-        c = Contact(name=_text(item.get("name"), 256) or fresh[0][0], notes=(str(item["notes"])[:10_000]
-                    if item.get("notes") else None), source="import")
+        notes = item.get("notes")
+        c = Contact(name=_text(item.get("name"), 256) or fresh[0][0],
+                    notes=str(notes)[:10_000] if isinstance(notes, (str, int, float)) and notes else None,
+                    source="import")
         s.add(c)
         for addr, a in fresh:
-            mode = a.get("expect_mode") if a.get("expect_mode") in MODES else "learn"
+            mode = a.get("expect_mode") if isinstance(a.get("expect_mode"), str) and a["expect_mode"] in MODES \
+                else "learn"
             dkim = a.get("expect_dkim")
-            dkim = [str(d)[:255] for d in dkim][:20] if isinstance(dkim, list) else None
+            dkim = [str(d)[:255] for d in dkim if isinstance(d, str)][:20] if isinstance(dkim, list) else None
             c.addresses.append(ContactAddress(
                 address=addr, label=_text(a.get("label"), 64) or None, expect_mode=mode,
                 expect_dmarc="pass" if a.get("expect_dmarc") == "pass" else None, expect_dkim=dkim,
@@ -144,12 +156,14 @@ def import_data(s: Session, data: dict, display: bool = False) -> dict:
             touched.append(addr)
             stats["addresses"] += 1
         stats["contacts"] += 1
-    s.flush()
-    for addr in touched:
+    s.commit()       # the new entries first; then the checks in batches (each releases the lock)
+    for i, addr in enumerate(touched, 1):
         ca = s.scalar(select(ContactAddress).where(ContactAddress.address == addr))
         if ca.expect_mode == "learn":
             cs.set_expectation(s, ca, "learn")      # learns from mail already there
         cs.recheck_address(s, addr)
+        if i % BATCH == 0:
+            s.commit()
 
     if display and isinstance(data.get("display"), dict) and data["display"]:
         # only known settings with valid values: a broken file must not break every page

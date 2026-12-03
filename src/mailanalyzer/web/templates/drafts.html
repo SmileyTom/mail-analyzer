@@ -14,6 +14,6 @@
     {% endfor %}
   </table>
   {% else %}<p class="muted">{{ _("Keine Entwürfe.") }}</p>{% endif %}
-  {% if enabled %}<p><a href="/compose" target="_blank" rel="noopener">{{ _("✎ Neue E-Mail") }}</a></p>{% endif %}
+  {% if enabled %}<p><a href="/compose?t={{ compose_t(request) }}" target="_blank" rel="noopener">{{ _("✎ Neue E-Mail") }}</a></p>{% endif %}
 </main>
 {% endblock %}

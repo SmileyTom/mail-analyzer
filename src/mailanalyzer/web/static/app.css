@@ -608,10 +608,17 @@ button.danger { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1p
 .account-card.add .plus { font-size: 28px; color: var(--accent); line-height: 1; }
 .small { font-size: 12px; }
 @media (max-width: 760px) {
-  .settings-layout { grid-template-columns: 1fr; gap: 12px; }
+  /* minmax(0, …) and min-width: 0 – otherwise the widest select or table sets the page width */
+  .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .settings-nav { position: static; flex-direction: row; flex-wrap: wrap; }
   .settings-nav a { padding: 6px 10px; }
-  .fieldset-grid { grid-template-columns: 1fr; }
+  .fieldset-grid { grid-template-columns: minmax(0, 1fr); }
+  .settings-body fieldset { min-width: 0; }
+  .settings-body label:not(.check) { flex-wrap: wrap; }
+  .settings-body label > select { min-width: 0; flex: 1 1 12em; }
+  .settings-body select, .settings-body input:not([type=checkbox]):not([type=radio]), .settings-body textarea { max-width: 100%; }
+  .settings-body table { display: block; max-width: 100%; overflow-x: auto; }
+  .settings-body pre, .settings-body code { overflow-wrap: anywhere; white-space: pre-wrap; }
 }
 
 /* help: sections side by side on wide screens */

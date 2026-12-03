@@ -7,7 +7,7 @@
   {% else %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
   {% if base.scope %}<input type="hidden" name="scope" value="{{ base.scope }}">{% endif %}
   {% if base.order %}<input type="hidden" name="order" value="{{ base.order }}">{% endif %}
-  <input type="search" name="q" value="{{ q }}" placeholder="{{ _("Suchen … z. B. dmarc:fail d:paypal.com has:attachment") }}" title="{{ search_help }}">
+  <input type="search" name="q" value="{{ q }}" placeholder="{{ _("Suchen … z. B. dmarc:fail d:paypal.com has:attachment") }}" title="{{ _("Freitext sucht in Betreff, Absender, Empfänger und Text. Filter: from: to: subject: dkim: spf: dmarc: d: has:attachment is:unread is:flagged is:suspicious tag: contact: account: after:JJJJ-MM-TT before:JJJJ-MM-TT – mit - davor ausschließen. Alle Filter unter Hilfe (?).") }}">
 </form>
 {% if upload_enabled %}
 <form class="upload" method="post" action="/upload" enctype="multipart/form-data">

@@ -37,7 +37,34 @@ class TooDeep(MessageDefect):
     """The MIME structure is nested deeper than we (or Python) follow."""
 
 
+class TooManyParts(MessageDefect):
+    """More boundary lines than MAX_PARTS: the rest was left out."""
+
+
+MAX_PARTS = 2000    # boundary lines parsed; Python's parser needs ~0.2 ms per part (200,000 parts: minutes)
+_BOUNDARY_LINE = re.compile(rb"\n--")
+
+
+def _cap_parts(raw: bytes) -> tuple[bytes, bool]:
+    """``raw`` up to the MAX_PARTS-th boundary line (a cheap count: every line
+    starting with ``--``)."""
+    if raw.count(b"\n--") <= MAX_PARTS:
+        return raw, False
+    for i, m in enumerate(_BOUNDARY_LINE.finditer(raw), 1):
+        if i > MAX_PARTS:
+            return raw[:m.start()], True
+    return raw, False
+
+
 def _parse(raw: bytes) -> Message:
+    raw, capped = _cap_parts(raw)
+    msg = _parse_all(raw)
+    if capped:
+        msg.defects.append(TooManyParts(f"more than {MAX_PARTS} MIME parts"))
+    return msg
+
+
+def _parse_all(raw: bytes) -> Message:
     # policy.default gives us nice header objects but can raise on garbage;
     # compat32 almost never raises.
     try:
@@ -241,6 +268,7 @@ class Part:
     _msg: Message = field(repr=False)
     children: list["Part"] = field(default_factory=list)
     too_deep: bool = False      # (root only) parts below MAX_DEPTH were left out
+    too_many: bool = False      # (root only) parts after MAX_PARTS were left out
 
     def payload(self) -> bytes:
         try:
@@ -295,6 +323,8 @@ def _build_part(msg: Message, path: str, depth: int = 0, root: Part | None = Non
     root = root or part
     if any(isinstance(d, TooDeep) for d in getattr(msg, "defects", ())):
         root.too_deep = True
+    if any(isinstance(d, TooManyParts) for d in getattr(msg, "defects", ())):
+        root.too_many = True
     if msg.is_multipart():
         payload = msg.get_payload()
         if isinstance(payload, list):
@@ -330,7 +360,10 @@ def mime_parts(msg_or_raw: Message | bytes, raw: bytes | None = None) -> list[Pa
         elif not p.content_type.startswith("multipart/"):
             out.append(p)
 
-    walk(mime_tree(msg_or_raw, raw))
+    tree = mime_tree(msg_or_raw, raw)
+    walk(tree)
+    if tree.too_many and out:
+        out[0].too_many = True        # the root's note travels with the first leaf
     return out
 
 

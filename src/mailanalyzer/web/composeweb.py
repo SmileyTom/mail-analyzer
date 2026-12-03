@@ -96,18 +96,40 @@ def _draft_or_404(s, draft_id: int) -> Draft:
 
 
 # ---------------------------------------------------------------- new draft
+def compose_token(request: Request) -> str:
+    """Goes with the app's own links to /compose: a link or image elsewhere – on
+    another website or inside a mail – does not know it and cannot create
+    drafts (bound to the login session and the installation's key)."""
+    import hashlib
+    import hmac
+
+    from .. import auth
+    from ..appconfig import key_for
+    try:
+        key = key_for(request.app.state.config)
+    except Exception:
+        key = b"mail-analyzer-compose"
+    cookie = request.cookies.get(auth.COOKIE, "")
+    return hmac.new(key, f"compose:{cookie}".encode(), hashlib.sha256).hexdigest()[:20]
+
+
 @router.get("/compose")
 def compose_new(request: Request, reply: int | None = None, reply_all: int | None = None,
-                forward: int | None = None, mode: str = "forward", account: str = "", to: str = ""):
+                forward: int | None = None, mode: str = "forward", account: str = "", to: str = "",
+                t: str = ""):
+    import hmac
+    from urllib.parse import urlencode
     config = _require(request)
     store = request.app.state.store
-    if not _webapp()._same_origin(request) and request.headers.get("sec-fetch-site"):
-        # a link or <img> on another website must not create drafts: ask first
+    token = compose_token(request)
+    fetch_site = request.headers.get("sec-fetch-site")
+    if not hmac.compare_digest(t, token) or (fetch_site and fetch_site not in ("same-origin", "none")):
+        # not from one of the app's own buttons: ask first
         with request.app.state.factory() as s:
             ui = _webapp().effective_ui(s, config)
-        url = request.url.path + ("?" + request.url.query if request.url.query else "")
+        query = [(k, v) for k, v in request.query_params.multi_items() if k != "t"] + [("t", token)]
         return _webapp().templates.TemplateResponse(request, "confirm_get.html", {
-            "ui": ui, "title": "Neue Mail schreiben?", "url": url})
+            "ui": ui, "title": "Neue Mail schreiben?", "url": request.url.path + "?" + urlencode(query)})
     with session_scope(request.app.state.factory) as s:
         lang = _lang(request, s)
         ref_id = reply or reply_all or forward
@@ -168,6 +190,8 @@ def compose_page(request: Request, draft_id: int):
         })
 
 
+TRUNCATED_FORWARD = ("Von dieser Mail ist nur der Kopf gespeichert (sie war zu groß) – weiterleiten mit "
+                     "Anhängen geht nicht. Bitte im Mailprogramm weiterleiten.")
 BAD_IDENTITY = "Absender nicht erlaubt – nur Identitäten aus config.yaml"
 
 
@@ -308,6 +332,9 @@ def _send(request: Request, draft_id: int, payload: dict):
                               .order_by(DraftAttachment.id)))
         ref = s.get(Message, d.ref_message_id) if d.ref_message_id else None
         ref_raw = store.get(ref.sha256) if ref is not None else None
+        if ref is not None and ref.truncated and d.mode in ("forward_attachment", "forward_attachments"):
+            # only the header section is stored (too large): the recipient would get a stub
+            return err(TRUNCATED_FORWARD)
         if not payload.get("confirm"):
             warns = compose.warnings(s, config.compose, rcpts=rcpts, to_cc_count=len(to) + len(cc),
                                      subject=d.subject, body=d.body, has_attachments=bool(atts),
@@ -421,7 +448,12 @@ def outbox_action(request: Request, outgoing_id: int, action: str):
     elif fn is None:
         raise HTTPException(404, "unknown action")
     else:
-        ok = fn(outgoing_id)
+        try:
+            ok = fn(outgoing_id)
+        except SendRejected as exc:      # retry: a limit is reached
+            if wants_json:
+                return JSONResponse({"ok": False, "error": str(exc)}, status_code=429)
+            return RedirectResponse("/outbox?" + _q(error=str(exc)), status_code=303)
     if wants_json:
         return {"ok": ok}
     return RedirectResponse("/outbox" + ("" if ok else "?" + _q(error="Aktion nicht möglich")),

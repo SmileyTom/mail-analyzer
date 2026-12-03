@@ -224,8 +224,13 @@ def _require_uv(settings: auth.AuthSettings | None) -> bool:
 _last_cleanup = [0.0]
 
 
+LOGIN_ERRORS = {"password": "Passwort falsch.", "totp": "Code ungültig.", "recovery": "Code ungültig.",
+                "passkey": "Passkey wurde nicht akzeptiert.", "failed": "Fehlgeschlagen."}
+
+
 @router.get("/login", response_class=HTMLResponse)
 def login_page(request: Request, next: str = "", reauth: str = "", error: str = ""):
+    error = LOGIN_ERRORS.get(error, "")
     import time as _t
     if _t.monotonic() - _last_cleanup[0] > 600:  # drop abandoned login attempts and old sessions
         _last_cleanup[0] = _t.monotonic()
@@ -330,12 +335,11 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
             webapp._record_failure(factor_key, _t.monotonic())
         request.state.login_failed = True       # the middleware waits (same pace as Basic auth)
         webapp.auth_log.warning("failed %s from %s", factor, ip)
-        msg = {"password": "Passwort falsch.", "totp": "Code ungültig.", "recovery": "Code ungültig.",
-               "passkey": "Passkey wurde nicht akzeptiert."}.get(factor, "Fehlgeschlagen.")
+        key = factor if factor in LOGIN_ERRORS else "failed"
         if json_reply:
-            resp = JSONResponse({"error": msg}, status_code=400)
-        else:
-            resp = RedirectResponse("/login?" + urlencode({"next": nxt, "reauth": reauth, "error": msg}),
+            resp = JSONResponse({"error": LOGIN_ERRORS[key]}, status_code=400)
+        else:   # only the key goes into the address: a link cannot put its own text on the login page
+            resp = RedirectResponse("/login?" + urlencode({"next": nxt, "reauth": reauth, "error": key}),
                                     status_code=303)
     else:
         target = safe_next(nxt) if done else "/login?" + urlencode({"next": nxt, "reauth": reauth})

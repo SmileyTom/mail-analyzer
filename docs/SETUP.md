@@ -63,6 +63,10 @@ every sender (old behaviour) or an empty value to ignore the header. Until the
 setup is finished, a request that comes through a proxy needs the setup token
 from the container log, even if the proxy sends `Host: localhost`.
 
+Slow clients that send a request byte by byte (Slowloris) are the proxy's job:
+keep its read timeouts on – with Apache `mod_reqtimeout` (`RequestReadTimeout`,
+enabled by default), with nginx `client_header_timeout` and `client_body_timeout`.
+
 ## Login
 
 Settings → Security: first set up the factors (password, one-time code via any

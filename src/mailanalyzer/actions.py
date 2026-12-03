@@ -36,6 +36,28 @@ from .db import session_scope
 from .models import Action, Event, Folder, Location, Message, MessageUserState, Setting, utcnow
 from .storage import RawStore
 
+
+def friendly_error(exc: BaseException) -> str:
+    """A short message for the UI instead of the raw exception text (the log keeps the details)."""
+    import socket
+    import ssl
+    from imapclient.exceptions import LoginError
+    if isinstance(exc, LoginError):
+        return "Anmeldung am Mailserver fehlgeschlagen"
+    if isinstance(exc, ssl.SSLError):
+        return "TLS-Verbindung zum Mailserver fehlgeschlagen"
+    if isinstance(exc, (socket.timeout, TimeoutError)):
+        return "Mailserver antwortet nicht (Zeitüberschreitung)"
+    if isinstance(exc, OSError):
+        return "Mailserver nicht erreichbar"
+    text = exc.args[0] if exc.args else ""
+    if isinstance(text, bytes):
+        text = text.decode("utf-8", "replace")
+    text = re.sub(r"[\x00-\x1f\x7f]+", " ", str(text)).strip()
+    if not text:
+        return "Mailserver-Aktion fehlgeschlagen"
+    return "Mailserver meldet: " + text[:200]
+
 log = logging.getLogger(__name__)
 
 MOVE_PURPOSES = {"archive": "\\Archive", "junk": "\\Junk", "trash": "\\Trash", "move": None}
@@ -44,11 +66,13 @@ FLAG_PURPOSES = {
     "flag": ("add_flag", "\\Flagged"), "unflag": ("remove_flag", "\\Flagged"),
     # set after replying / forwarding from the app (Apple Mail shows the arrow)
     "answered": ("add_flag", "\\Answered"), "forwarded": ("add_flag", "$Forwarded"),
+    "unanswered": ("remove_flag", "\\Answered"), "unforwarded": ("remove_flag", "$Forwarded"),   # their undo
 }
 PURPOSE_LABELS = {"archive": "Archiviert", "junk": "Als Spam markiert", "trash": "In den Papierkorb",
                   "move": "Verschoben", "undo": "Rückgängig gemacht", "seen": "Als gelesen markiert",
                   "unseen": "Als ungelesen markiert", "flag": "Markiert", "unflag": "Markierung entfernt",
-                  "answered": "Beantwortet", "forwarded": "Weitergeleitet"}
+                  "answered": "Beantwortet", "forwarded": "Weitergeleitet",
+                  "unanswered": "Beantwortet entfernt", "unforwarded": "Weitergeleitet entfernt"}
 _COPYUID = re.compile(rb"COPYUID\s+(\d+)\s+([\d:,]+)\s+([\d:,]+)", re.I)
 _HEADER_END = re.compile(rb"\r?\n\r?\n")
 
@@ -278,8 +302,11 @@ class ActionService:
         if not self.writable(account_id):
             raise ActionError(f"Konto {account_id} ist nur lesend (mode: read_only)")
         name = str(name).strip() if existing else " ".join(str(name).split())
-        if not name or len(name) > 200 or any(ord(c) < 32 for c in name) or name.upper() == "INBOX":
-            raise ActionError("Ungültiger Ordnername")
+        if existing:
+            if not name or len(name) > 200 or any(ord(c) < 32 for c in name) or name.upper() == "INBOX":
+                raise ActionError("Ungültiger Ordnername")
+        else:
+            name = self._leaf_name(name)
         cfg = self.config.account(account_id)
         with self.pool.session(cfg) as client:
             full = name if existing else _with_personal_prefix(client, name)
@@ -309,9 +336,13 @@ class ActionService:
 
     # ------------------------------------------------------ folder management
     def _leaf_name(self, name: str) -> str:
+        """A new folder name: no control characters (DEL included) and none of
+        the IMAP wildcards and quoting characters – ``*``, ``%`` and ``"`` break
+        listing and syncing on some servers."""
         name = " ".join(str(name or "").split())
-        if not name or len(name) > 200 or any(ord(c) < 32 for c in name) or name.upper() == "INBOX":
-            raise ActionError("Ungültiger Ordnername")
+        if not name or len(name) > 200 or name.upper() == "INBOX" \
+                or any(ord(c) < 32 or ord(c) == 127 or c in '*%"\\' for c in name):
+            raise ActionError("Ungültiger Ordnername (nicht erlaubt: Steuerzeichen, * % \" \\)")
         return name
 
     def _editable(self, s: Session, folder: Folder) -> AccountConfig:
@@ -507,7 +538,7 @@ class ActionService:
                     self._execute_group(client, folder_id, action_ids, result)
             except Exception as exc:
                 log.warning("[%s] action failed: %s", account_id, exc)
-                self._fail(action_ids, f"{type(exc).__name__}: {exc}", result)
+                self._fail(action_ids, friendly_error(exc), result)
         return result
 
     def _fail(self, action_ids: list[int], error: str, result: Result) -> None:
@@ -650,7 +681,9 @@ class ActionService:
             combined.done += r.done
             combined.failed += r.failed
             self._mark_undone(group, r.done)
-        inverse = {"seen": "unseen", "unseen": "seen", "flag": "unflag", "unflag": "flag"}
+        inverse = {"seen": "unseen", "unseen": "seen", "flag": "unflag", "unflag": "flag",
+                   "answered": "unanswered", "unanswered": "answered",
+                   "forwarded": "unforwarded", "unforwarded": "forwarded"}
         for purpose in {a.purpose for a in flags}:
             group = [a for a in flags if a.purpose == purpose]
             r = self.perform(inverse[purpose], [(a.message_id, None) for a in group])

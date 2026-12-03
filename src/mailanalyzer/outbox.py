@@ -148,11 +148,14 @@ class Outbox:
             return -1
 
     def retry(self, outgoing_id: int) -> bool:
+        """Send again – counts as a new mail for the limits (SendRejected if one is reached)."""
         with session_scope(self.factory) as s:
             row = s.get(Outgoing, outgoing_id)
             if row is None or row.state not in ("failed", "uncertain"):
                 return False
-            row.state, row.send_after, row.updated_at = "queued", self.clock(), self.clock()
+            self.check_limits(s, row.account_id, list(row.rcpt_to), [])
+            now = self.clock()
+            row.state, row.send_after, row.updated_at, row.created_at = "queued", now, now, now
             row.attempts = 0
             return True
 

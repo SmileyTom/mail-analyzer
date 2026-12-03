@@ -19,7 +19,7 @@
   <tr>
     <td><strong>{{ meth|upper }}</strong></td>
     <td>{% if pv %}<span class="st s-{{ pv }}">{{ pv }}</span>{% else %}<span class="muted">–</span>{% endif %}</td>
-    <td>{% if own %}<span class="st s-{{ own.status }}">{{ own.status }}</span> <span class="muted">{{ own.summary }}</span>{% else %}<span class="muted">{{ _("nicht aktiviert") }}</span>{% endif %}</td>
+    <td>{% if own %}<span class="st s-{{ own.status }}">{{ own.status }}</span> <span class="muted">{{ own.summary|at }}</span>{% else %}<span class="muted">{{ _("nicht aktiviert") }}</span>{% endif %}</td>
     <td>{% if own and pv and own.status != pv and own.status not in ("none",) %}<span class="diff">{{ _("abweichend") }}</span>{% endif %}</td>
   </tr>
   {% endfor %}
@@ -57,8 +57,8 @@
 {% if R.spf and R.spf.result %}{% set S = R.spf.result %}
 <h2>{{ _("SPF") }}</h2>
 <table class="kv">
-  <tr><th>{{ _("Ergebnis") }}</th><td><span class="st s-{{ R.spf.status }}">{{ R.spf.status }}</span> <span class="mono">{{ S.explanation or "" }}</span>{% if S.cached %} <span class="muted">{{ _("(Cache)") }}</span>{% endif %}</td></tr>
-  {% if S.boundary %}<tr><th>{{ _("Verbindende IP") }}</th><td class="mono">{{ S.boundary.ip or "–" }} <span class="muted">{{ _("via") }} {{ S.boundary.method or "–" }}: {{ S.boundary.explanation }}</span></td></tr>{% endif %}
+  <tr><th>{{ _("Ergebnis") }}</th><td><span class="st s-{{ R.spf.status }}">{{ R.spf.status }}</span> <span class="mono">{{ (S.explanation or "")|at }}</span>{% if S.cached %} <span class="muted">{{ _("(Cache)") }}</span>{% endif %}</td></tr>
+  {% if S.boundary %}<tr><th>{{ _("Verbindende IP") }}</th><td class="mono">{{ S.boundary.ip or "–" }} <span class="muted">{{ _("via") }} {{ (S.boundary.method or "–")|at }}: {{ S.boundary.explanation|at }}</span></td></tr>{% endif %}
   {% if S.ptr is defined %}<tr><th>{{ _("rDNS") }}</th><td class="mono">{{ S.ptr or _("kein PTR") }}{% if S.ptr %} {{ _("· FCrDNS") }} {{ _("bestätigt") if S.fcrdns else _("nicht bestätigt") }}{% endif %}</td></tr>{% endif %}
   <tr><th>{{ _("MAIL FROM") }}</th><td class="mono">{{ S.mail_from }}{% if S.mail_from_source %} <span class="muted">({{ S.mail_from_source }})</span>{% endif %}</td></tr>
   <tr><th>{{ _("HELO") }}</th><td class="mono">{{ S.helo or "–" }}</td></tr>
@@ -71,7 +71,7 @@
 {% if R.dmarc and R.dmarc.result %}{% set M = R.dmarc.result %}
 <h2>{{ _("DMARC") }}</h2>
 <table class="kv">
-  <tr><th>{{ _("Ergebnis") }}</th><td><span class="st s-{{ R.dmarc.status }}">{{ R.dmarc.status }}</span> {{ R.dmarc.summary }}</td></tr>
+  <tr><th>{{ _("Ergebnis") }}</th><td><span class="st s-{{ R.dmarc.status }}">{{ R.dmarc.status }}</span> {{ R.dmarc.summary|at }}</td></tr>
   <tr><th>{{ _("From-Domain") }}</th><td class="mono">{{ M.from_domain }} <span class="muted">{{ _("(Org-Domain") }} {{ M.org_domain }})</span></td></tr>
   {% if M.record %}<tr><th>{{ _("Record") }}</th><td class="mono">{{ _("_dmarc.") }}{{ M.record_domain }}: {{ M.record }}</td></tr>
   <tr><th>{{ _("Policy") }}</th><td class="mono">p={{ M.p }}{% if M.sp %} {{ _("sp=") }}{{ M.sp }}{% endif %} {{ _("pct=") }}{{ M.pct }} {{ _("→ angewendet:") }} {{ M.effective_policy }}</td></tr>{% endif %}
@@ -85,7 +85,7 @@
 {% if R.bimi and R.bimi.result %}{% set B = R.bimi.result %}
 <h2>{{ _("BIMI") }}</h2>
 <table class="kv">
-  <tr><th>{{ _("Ergebnis") }}</th><td><span class="st s-{{ R.bimi.status }}">{{ R.bimi.status }}</span> {{ R.bimi.summary }}</td></tr>
+  <tr><th>{{ _("Ergebnis") }}</th><td><span class="st s-{{ R.bimi.status }}">{{ R.bimi.status }}</span> {{ R.bimi.summary|at }}</td></tr>
   {% if B.record %}<tr><th>{{ _("Record") }}</th><td class="mono">{{ B.selector }}{{ _("._bimi.") }}{{ B.record_domain }}: {{ B.record }}</td></tr>{% endif %}
   {% if B.logo %}<tr><th>{{ _("Logo (l=)") }}</th><td class="mono">{{ B.logo }} <span class="muted">{{ _("(nicht geladen – externer Inhalt)") }}</span></td></tr>{% endif %}
   {% if B.vmc %}<tr><th>{{ _("Zertifikat (a=)") }}</th><td class="mono">{{ B.vmc }}</td></tr>{% endif %}

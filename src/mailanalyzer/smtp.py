@@ -49,12 +49,16 @@ def _kind(code: int | None) -> Literal["temporary", "permanent"]:
     return "temporary" if code is not None and 400 <= code < 500 else "permanent"
 
 
+# EHLO name: not the machine's (container's) host name – the server learns nothing about the setup
+EHLO_NAME = "[127.0.0.1]"
+
+
 class _PinnedSMTP(smtplib.SMTP):
     """Connects to ``address`` (the checked IP, or the name itself) and greets ``host``."""
 
     def __init__(self, address: str, host: str, port: int, **kw):
         self._address = address
-        super().__init__(host, port, **kw)
+        super().__init__(host, port, local_hostname=EHLO_NAME, **kw)
 
     def _get_socket(self, host, port, timeout):
         return super()._get_socket(self._address, port, timeout)
@@ -63,7 +67,7 @@ class _PinnedSMTP(smtplib.SMTP):
 class _PinnedSMTP_SSL(smtplib.SMTP_SSL):
     def __init__(self, address: str, host: str, port: int, **kw):
         self._address = address
-        super().__init__(host, port, **kw)
+        super().__init__(host, port, local_hostname=EHLO_NAME, **kw)
 
     def _get_socket(self, host, port, timeout):
         sock = socket.create_connection((self._address, port), timeout, self.source_address)
@@ -102,6 +106,8 @@ def submit(cfg: AccountConfig, envelope_from: str, rcpts: list[str], data: bytes
         conn = (connector or connect)(cfg)
     except SendError:
         raise
+    except netguard.PrivateTarget as exc:     # nothing was sent: a clear failure, not "uncertain"
+        raise SendError(f"SMTP-Server nicht erlaubt: {exc}", "permanent") from exc
     except smtplib.SMTPAuthenticationError as exc:
         raise SendError(f"Anmeldung am SMTP-Server abgelehnt: {exc.smtp_code} {_text(exc.smtp_error)}",
                         "permanent", exc.smtp_code) from exc

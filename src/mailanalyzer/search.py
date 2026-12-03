@@ -49,8 +49,12 @@ KNOWN = {"from", "to", "subject", "d", "has", "is", "account", "after", "before"
          *AUTH_FIELDS}
 
 
+MAX_QUERY = 1000      # characters of a search; NUL cannot be stored or compared in Postgres
+
+
 def parse(q: str) -> ParsedQuery:
     out = ParsedQuery()
+    q = (q or "").replace("\x00", "")[:MAX_QUERY]
     try:
         tokens = shlex.split(q)
     except ValueError:

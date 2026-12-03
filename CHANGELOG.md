@@ -81,6 +81,18 @@ because of rotated keys).
   name like `jonas/pwned` led out of the user's backup folder (into another user's folder,
   unencrypted). Every archive path is checked against its folder.
 
+- Opening `/compose?to=…` from another page or from a link without the app's own token no longer
+  creates a draft; it shows a confirmation page first. The login page only shows its own error
+  texts (`?error=` was shown as given).
+- "Known sender" and "known recipient" count only mail synced from the user's own mailboxes (and,
+  for senders, with DMARC `pass`) – an upload or a forged `From` no longer makes an address known.
+- Sending: a retried message counts towards the send limits again; the SMTP greeting no longer
+  carries the computer's name; a mail server refused by the network check is "failed", not
+  "unclear"; folder names with IMAP special characters (`*`, `%`, `"`, `\`, DEL) are refused;
+  "forward as attachment" of a mail stored with headers only is refused (it would send the stub);
+  line breaks in names and subjects become spaces.
+- Changing the special folders of a mailbox needs a fresh login, like other mailbox settings.
+
 ### Fixed
 
 - Backup: an error in one mailbox (folder not writable, …) no longer stops the run – the other
@@ -92,6 +104,24 @@ because of rotated keys).
   first admin with the id `users` is saved in `_account-users/`.
 - Uploading only the headers of a message (Outlook "internet headers") gave "probably fraud" for
   genuine mail; DKIM is now "not checkable" and DMARC relies on SPF, with a note.
+- Error 500 and long computing times: a mail with very many MIME parts is read up to 2,000 parts
+  (finding "unusually many MIME parts"; 200,000 parts took minutes); a damaged file in a zip upload
+  is skipped instead of failing the upload; "analyse attached mails" takes at most 50; the same mail
+  uploaded twice at once no longer fails on SQLite; very long searches, NUL characters, huge ids and
+  deeply nested JSON give "400" instead of "500"; the settings import checks types and writes in
+  batches (at most 5,000 addresses).
+- Interface: analysis texts (route, authentication, findings) follow the interface language; the
+  search field's tooltip explains the search syntax; the keys `/` (search) and `n` (new mail) work
+  again; Display and AI & MCP settings fit on phone screens; messages show "server not reachable"
+  and similar instead of raw error texts; the status page names the reason when the backup service
+  did not start (no password, 7-Zip missing, …).
+
+### Known limitations
+
+- The hourly send limit is per installation – one user can use it up for everyone.
+- Slow clients (Slowloris): the app relies on the reverse proxy's timeouts; with Apache set
+  `RequestReadTimeout` (mod_reqtimeout, on by default), with nginx `client_header_timeout` and
+  `client_body_timeout`.
 
 ## 1.3.1 – 2026-12-03
 

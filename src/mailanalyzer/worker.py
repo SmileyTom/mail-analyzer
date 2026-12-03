@@ -291,11 +291,22 @@ class Supervisor:
     def _apply_backup(self, config: AppConfig) -> None:
         from . import backup
         bcfg = config.backup
+        reason = None
         try:
-            usable = bcfg.enabled and bool(bcfg.password()) and bool(backup.seven_zip())
+            if bcfg.enabled and not bcfg.password():
+                reason = "Kein Backup-Passwort gesetzt"
+            elif bcfg.enabled and not backup.seven_zip():
+                reason = "7-Zip (7z) nicht gefunden"
         except (ConfigError, RuntimeError) as exc:
-            log.error("backup not started: %s", exc)
-            usable = False
+            reason = str(exc)[:300] or type(exc).__name__
+        if reason:
+            log.error("backup not started: %s", reason)
+        usable = bcfg.enabled and reason is None
+        if bcfg.enabled:
+            try:  # the status page shows why the service is not running
+                backup.update_setting(self.factory, backup.STATUS_KEY, not_started=reason)
+            except Exception:  # noqa: BLE001 – the status note must never stop the worker
+                log.exception("could not store the backup start state")
         fp = (bcfg.model_dump_json(), bcfg._stored_password) if usable else None
         if self.backup_job and self.backup_job[0] != fp:
             self.backup_job[1].set()

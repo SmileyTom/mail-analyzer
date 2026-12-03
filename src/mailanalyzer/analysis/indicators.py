@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from email.utils import getaddresses
 from html.parser import HTMLParser
 
-from ..parsing import MAX_DEPTH, extract_body, mime_parts, parse_from
+from ..parsing import MAX_DEPTH, MAX_PARTS, extract_body, mime_parts, parse_from
 from ..textnorm import browser_host, browser_split, visible
 from .base import AnalysisContext, Module, ModuleResult
 from .dmarccheck import _PSL, org_domain
@@ -412,6 +412,9 @@ class IndicatorsModule(Module):
         if any(p.too_deep for p in parts):
             findings.append(Finding("warn", "structure", "Übermäßig verschachtelte MIME-Struktur",
                                     f"> {MAX_DEPTH}"))
+        if any(p.too_many for p in parts):
+            findings.append(Finding("warn", "structure", "Ungewöhnlich viele MIME-Teile",
+                                    f"> {MAX_PARTS}"))
         for part in parts:
             if not part.is_attachment:
                 continue

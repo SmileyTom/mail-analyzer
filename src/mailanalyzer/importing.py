@@ -17,6 +17,7 @@ import io
 import quopri
 import re
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 from typing import BinaryIO, Iterator
 from email.parser import BytesHeaderParser
@@ -166,8 +167,14 @@ def _iter_zip(label: str, fh: BinaryIO, max_total: int, max_member: int | None) 
             yield f"{member}: größer als {max_member // (1024 * 1024)} MB"
             found = True
             continue
-        with zf.open(info) as fh_member:   # one member in memory at a time
-            content = fh_member.read(max_total + 1)
+        try:
+            with zf.open(info) as fh_member:   # one member in memory at a time
+                content = fh_member.read(max_total + 1)
+        except (zipfile.BadZipFile, zlib.error, EOFError, OSError, NotImplementedError, RuntimeError):
+            # damaged or unsupported member: report it, go on with the others
+            yield f"{member}: beschädigt oder nicht lesbar – übersprungen"
+            found = True
+            continue
         for x in iter_upload(member, content, max_total, _nested=True):
             found = True
             if isinstance(x, Item):
@@ -182,6 +189,7 @@ def _iter_zip(label: str, fh: BinaryIO, max_total: int, max_member: int | None) 
 
 
 # ------------------------------------------------------------ attached mails
+MAX_ATTACHED = 50      # attached mails imported in one go ("analyse attached mails")
 _SPLIT = re.compile(rb"\r?\n\r?\n")
 
 

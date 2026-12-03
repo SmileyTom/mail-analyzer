@@ -116,6 +116,33 @@ app = FastAPI(title="mail-analyzer", lifespan=lifespan, docs_url=None, redoc_url
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 templates = Jinja2Templates(directory=HERE / "templates")
 
+
+def _bad_input(request: Request, exc: Exception) -> Response:
+    """Input the database or the parser cannot take – an id beyond 64 bits, a NUL
+    character, JSON nested a thousand levels deep: 400 instead of a server error."""
+    logging.getLogger("mailanalyzer.web").info("bad input on %s: %s", request.url.path, type(exc).__name__)
+    if "application/json" in request.headers.get("accept", "") or request.url.path.startswith("/api"):
+        return JSONResponse({"error": "Ungültige Eingabe"}, status_code=400)
+    return Response("Ungültige Eingabe", status_code=400, media_type="text/plain; charset=utf-8")
+
+
+def _statement_error(request: Request, exc: Exception) -> Response:
+    from sqlalchemy.exc import DataError
+    orig = getattr(exc, "orig", None)
+    if isinstance(exc, DataError) or isinstance(orig, (OverflowError, ValueError)):
+        return _bad_input(request, exc)
+    raise exc
+
+
+def _register_input_errors(application: FastAPI) -> None:
+    from sqlalchemy.exc import StatementError
+    for cls in (RecursionError, OverflowError):
+        application.add_exception_handler(cls, _bad_input)
+    application.add_exception_handler(StatementError, _statement_error)
+
+
+_register_input_errors(app)
+
 # /go is shown inside the sandboxed message frame: no scripts, no remote content
 GO_CSP = ("default-src 'none'; style-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'; "
           "frame-ancestors 'self'")
@@ -291,6 +318,8 @@ async def security(request: Request, call_next):
     path = request.url.path
     if path != "/healthz":
         await run_in_threadpool(reload_config, request)
+    if b"%00" in request.scope.get("query_string", b"") or "\x00" in path:
+        return _with_security_headers(Response("Ungültige Eingabe", status_code=400))   # NUL: never valid here
     pending = getattr(request.app.state, "setup_pending", False)
     mode = await run_in_threadpool(authweb.current_mode, request)
     # without a login a page from elsewhere could reach the app via DNS rebinding; while the
@@ -426,6 +455,19 @@ def _gettext(ctx, text, **kwargs) -> str:
 
 
 templates.env.globals["_"] = _gettext
+
+
+@pass_context
+def _analysis_text(ctx, text) -> str:
+    """``|at``: a stored analysis text (summary, explanation, finding detail) in the UI language."""
+    from ..i18n import analysis
+    ui = ctx.get("ui")
+    if ui is None and isinstance(ctx.get("p"), dict):
+        ui = ctx["p"].get("ui")
+    return analysis(text, getattr(ui, "language", "de"))
+
+
+templates.env.filters["at"] = _analysis_text
 
 
 @pass_context
@@ -896,7 +938,6 @@ def mail(
             "upload_retention": upload_retention(s, config),
             "compose_counts": composeweb.counts(s) if config.sending_accounts else None,
             "search_errors": search_errors,
-            "search_help": search.HELP,
         })
 
 
@@ -1153,7 +1194,9 @@ def _backup_overview(s: Session, config: AppConfig) -> dict:
     warnings: list[str] = []
     if config.backup.enabled:
         beat = status.get("heartbeat_at")
-        if beat is None or now - beat > timedelta(minutes=10):
+        if status.get("not_started"):
+            warnings.append("Backup-Dienst nicht gestartet: " + str(status["not_started"]))
+        elif beat is None or now - beat > timedelta(minutes=10):
             warnings.append("Der Backup-Dienst meldet sich nicht. Läuft der Container? "
                             "(COMPOSE_PROFILES=backup in .env, dann docker compose up -d)")
         if "\\" in host_dir:
@@ -1304,6 +1347,20 @@ def retry_account(request: Request, account_id: str):
 
 # ------------------------------------------------------------ upload/analyze
 def _store_upload(request: Request, raw: bytes, filename: str | None) -> int:
+    """Store one uploaded mail. The same mail uploaded twice at the same time:
+    one insert wins, the other one runs again and finds it."""
+    from sqlalchemy.exc import IntegrityError, OperationalError
+    for attempt in range(3):
+        try:
+            return _store_upload_once(request, raw, filename)
+        except (IntegrityError, OperationalError):
+            if attempt == 2:
+                raise
+            time.sleep(0.2 * (attempt + 1))
+    raise AssertionError("unreachable")
+
+
+def _store_upload_once(request: Request, raw: bytes, filename: str | None) -> int:
     store: RawStore = request.app.state.store
     sha = store.put(raw)
     now = utcnow()
@@ -1404,7 +1461,9 @@ async def import_attached(request: Request, message_id: int):
         raw = request.app.state.store.get(msg.sha256)
         subject = msg.subject or ""
     found = await run_in_threadpool(importing.attached_messages, raw)
-    items = [importing.Item(f"Anhang von „{subject[:80]}“: {name}", data) for name, data in found]
+    # each one is stored and analysed: a mail with thousands of attached mails is cut off
+    items = [importing.Item(f"Anhang von „{subject[:80]}“: {name}", data)
+             for name, data in found[:importing.MAX_ATTACHED]]
     ids = await _import(request, items)
     if not ids:
         raise HTTPException(404, "keine angehängte Mail gefunden")
@@ -1470,15 +1529,18 @@ async def undo(request: Request, batch_id: str):
 @app.post("/accounts/{account_id}/special-folders")
 async def create_special_folder(request: Request, account_id: str, payload: dict = Body(...)):
     """Create the missing archive/junk/trash folder after the user confirmed it."""
+    gate = authweb.require_fresh(request, "actions")      # writes on the mail server, like the actions
+    if gate is not None:
+        return gate
     if request.app.state.config.account(account_id) is None:
         raise HTTPException(404, "unknown account")
-    try:
-        name = await run_in_threadpool(request.app.state.actions.create_special_folder, account_id,
-                                       str(payload.get("purpose", "")), str(payload.get("name", "")),
-                                       bool(payload.get("existing")))
-    except ActionError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
-    return {"account": account_id, "name": name}
+    reply = await run_in_threadpool(_folder_reply, request.app.state.actions.create_special_folder, account_id,
+                                    str(payload.get("purpose", "")), str(payload.get("name", "")),
+                                    bool(payload.get("existing")))
+    if isinstance(reply, dict):
+        return {"account": account_id, "name": reply["result"]}
+    body = json.loads(reply.body)
+    return JSONResponse({"error": body.get("error")}, status_code=reply.status_code)
 
 
 def _folder_reply(fn, *args):
@@ -1918,6 +1980,7 @@ templates.env.globals["upload_only_mode"] = lambda: bool(
     getattr(app.state, "config", None) is not None and upload_only(app.state.config))
 templates.env.globals["compose_on"] = lambda: bool(
     getattr(app.state, "config", None) is not None and composeweb.enabled(app.state.config))
+templates.env.globals["compose_t"] = composeweb.compose_token
 
 
 def _assistant_on() -> bool:

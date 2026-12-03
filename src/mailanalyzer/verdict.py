@@ -253,12 +253,17 @@ def _plain(title: str) -> str:
 
 
 def is_known_sender(s: Session, addr: str | None, before_id: int | None = None) -> bool:
-    """Mail from this address came in before (at least twice) or was sent to it."""
+    """Mail from this address came in before (at least twice) or was sent to it.
+    Only mail that really came from there counts: synced from a mailbox (an
+    upload can claim any sender) and DMARC-authenticated (a forged From
+    proves nothing)."""
     if not addr:
         return False
     from .compose import known_addresses
     low = addr.lower()
-    stmt = select(func.count()).select_from(Message).where(func.lower(Message.from_addr) == low)
+    stmt = select(func.count()).select_from(Message).where(func.lower(Message.from_addr) == low,
+                                                           Message.source == "imap",
+                                                           Message.auth_dmarc == "pass")
     if before_id is not None:
         stmt = stmt.where(Message.id != before_id)
     if (s.scalar(stmt) or 0) >= 2:
