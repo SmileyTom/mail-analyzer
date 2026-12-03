@@ -264,6 +264,21 @@ def test_remote_content_in_style_blocks_is_counted():
     assert sanitize_html("<style>p{color:red}</style><p>x</p>", {})[1] == 0
 
 
+def test_css_escapes_do_not_hide_remote_content():
+    """NEU-08: escaped @import stayed, image-set() and u\\72l() were not counted."""
+    from mailanalyzer.web.sanitize import content_disposition, sanitize_html
+
+    def run(css):
+        return sanitize_html(f"<style>{css}</style><p>x</p>", {})
+    clean, remote = run(r"@\69mport url(https://x.example/a.css); p{color:red}")
+    assert remote == 1 and "x.example" not in clean and "color:red" in clean
+    assert run('p{background:image-set("https://x.example/t.png" 1x)}')[1] == 1
+    assert run(r"p{background:u\72l(https://x.example/t.png)}")[1] == 1
+    assert run("@media screen { p{color:red} } @font-face{font-family:x}")[1] == 0
+    assert "@media screen" in run("@media screen { p{color:red} }")[0]
+    assert 'filename="a_"' in content_disposition("a\\")
+
+
 def test_own_login_does_not_reset_guessing_at_others():
     import time
     from mailanalyzer.web import app as webapp
@@ -312,3 +327,13 @@ def test_trusted_proxy_rules():
     import pytest
     with pytest.raises(ValueError):
         proxy.Trusted("10.0.0.0/8, kaputt")
+
+
+def test_invitation_token_is_hidden_in_the_access_log():
+    import logging
+    from mailanalyzer.web.app import HideTokens
+    rec = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
+                            ("172.20.0.1:5", "POST", "/welcome/abcDEF123_-x/totp/start?x=1", "1.1", 303), None)
+    HideTokens().filter(rec)
+    assert "abcDEF123" not in rec.getMessage() and "/welcome/***/totp/start?x=1" in rec.getMessage()
+    assert logging.getLogger("uvicorn.access").filters

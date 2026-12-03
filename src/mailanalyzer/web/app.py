@@ -60,6 +60,23 @@ from ..i18n import t as translate
 HERE = Path(__file__).parent
 auth_log = logging.getLogger("mailanalyzer.auth")
 
+
+class HideTokens(logging.Filter):
+    """The invitation link is a right to set up an account until it is used:
+    keep it out of the access log (docker logs, log collectors)."""
+    _WELCOME = re.compile(r"(/welcome/)[^/?\s\"]+")
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(self._WELCOME.sub(r"\1***", a) if isinstance(a, str) else a
+                                for a in record.args)
+        elif isinstance(record.msg, str):
+            record.msg = self._WELCOME.sub(r"\1***", record.msg)
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(HideTokens())
+
 # Headers worth highlighting in the analysis view (lower-case).
 KEY_HEADERS = [
     "from", "sender", "reply-to", "return-path", "to", "cc", "date", "message-id",

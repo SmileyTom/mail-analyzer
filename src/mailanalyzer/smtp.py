@@ -20,6 +20,7 @@ import ssl
 from dataclasses import dataclass, field
 from typing import Callable, Literal
 
+from . import netguard
 from .config import AccountConfig
 
 log = logging.getLogger("mailanalyzer.smtp")
@@ -48,6 +49,27 @@ def _kind(code: int | None) -> Literal["temporary", "permanent"]:
     return "temporary" if code is not None and 400 <= code < 500 else "permanent"
 
 
+class _PinnedSMTP(smtplib.SMTP):
+    """Connects to ``address`` (the checked IP, or the name itself) and greets ``host``."""
+
+    def __init__(self, address: str, host: str, port: int, **kw):
+        self._address = address
+        super().__init__(host, port, **kw)
+
+    def _get_socket(self, host, port, timeout):
+        return super()._get_socket(self._address, port, timeout)
+
+
+class _PinnedSMTP_SSL(smtplib.SMTP_SSL):
+    def __init__(self, address: str, host: str, port: int, **kw):
+        self._address = address
+        super().__init__(host, port, **kw)
+
+    def _get_socket(self, host, port, timeout):
+        sock = socket.create_connection((self._address, port), timeout, self.source_address)
+        return self.context.wrap_socket(sock, server_hostname=self._host)   # certificate for the name
+
+
 def connect(cfg: AccountConfig) -> smtplib.SMTP:
     """Connected, encrypted and logged-in SMTP session."""
     smtp = cfg.send.smtp
@@ -56,10 +78,11 @@ def connect(cfg: AccountConfig) -> smtplib.SMTP:
     if not smtp.tls_verify:
         context.check_hostname = False
         context.verify_mode = ssl.CERT_NONE
+    address = netguard.mail_address(smtp.host, smtp.port, cfg._public_only)
     if smtp.security == "tls":
-        conn = smtplib.SMTP_SSL(smtp.host, smtp.port, timeout=smtp.timeout, context=context)
+        conn = _PinnedSMTP_SSL(address, smtp.host, smtp.port, timeout=smtp.timeout, context=context)
     else:
-        conn = smtplib.SMTP(smtp.host, smtp.port, timeout=smtp.timeout)
+        conn = _PinnedSMTP(address, smtp.host, smtp.port, timeout=smtp.timeout)
         conn.ehlo()
         if not conn.has_extn("starttls"):
             conn.close()

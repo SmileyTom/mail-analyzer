@@ -88,16 +88,39 @@ def sanitize_html(html: str, inline_images: dict[str, str], go_prefix: str | Non
     # count it so the "load remote content" choice is offered. @import is dropped altogether.
     def style_block(m: re.Match) -> str:
         nonlocal remote
-        css = _IMPORT.sub("", m.group(2))
-        remote += len(_CSS_REMOTE.findall(css)) + len(_IMPORT.findall(m.group(2)))
+        imports = 0
+
+        def at_rule(r: re.Match) -> str:
+            nonlocal imports
+            if css_unescape(r.group(1)).lower() != "import":
+                return r.group(0)
+            imports += 1
+            return ""
+        css = _AT_RULE.sub(at_rule, m.group(2))
+        # escapes (u\72l, @\69mport) are decoded before counting – the browser decodes them too
+        remote += len(_CSS_REMOTE.findall(css_unescape(css))) + imports
         return m.group(1) + css + m.group(3)
     cleaned = _STYLE_BLOCK.sub(style_block, cleaned)
     return cleaned, remote
 
 
 _STYLE_BLOCK = re.compile(r"(<style[^>]*>)(.*?)(</style>)", re.I | re.S)
-_IMPORT = re.compile(r"@import\b[^;]*;?", re.I)
-_CSS_REMOTE = re.compile(r"url\(\s*['\"]?\s*(?:https?:)?//", re.I)
+# an at-rule up to its end; the name may be written with CSS escapes (@\69mport)
+_AT_RULE = re.compile(r"@((?:\\[0-9a-fA-F]{1,6}\s?|\\[^\n0-9a-fA-F]|[-\w])+)[^;{}]*;?")
+_CSS_REMOTE = re.compile(r"(?:url|image-set|image|src)\(\s*['\"]?\s*(?:https?:)?//", re.I)
+_CSS_ESCAPE = re.compile(r"\\([0-9a-fA-F]{1,6})\s?|\\(.)", re.S)
+
+
+def _escaped_char(m: re.Match) -> str:
+    if m.group(1) is None:
+        return m.group(2)
+    cp = int(m.group(1), 16)
+    return chr(cp) if 0 < cp <= 0x10FFFF and not 0xD800 <= cp <= 0xDFFF else "\ufffd"
+
+
+def css_unescape(css: str) -> str:
+    """CSS as the browser reads it: ``\\72`` → ``r``, ``\\(`` → ``(``."""
+    return _CSS_ESCAPE.sub(_escaped_char, css)
 
 
 def render_frame(body_html: str, same_frame: bool = False) -> str:
@@ -141,7 +164,7 @@ def content_disposition(name: str, inline: bool = False) -> str:
     ``filename`` for old clients plus the full name as ``filename*``. Header
     values must be Latin-1 – a "€" or emoji in the raw name gave HTTP 500."""
     name = re.sub(r"[\x00-\x1f\x7f]", "", name or "").strip()[:200] or "download"
-    plain = re.sub(r'[^\x20-\x7e]|["\;]', "_", name)
+    plain = re.sub(r'[^\x20-\x7e]|["\\;]', "_", name)
     value = f'{"inline" if inline else "attachment"}; filename="{plain}"'
     if plain != name:
         value += f"; filename*=UTF-8''{quote(name, safe='')}"

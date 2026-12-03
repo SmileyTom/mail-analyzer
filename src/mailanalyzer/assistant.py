@@ -20,6 +20,7 @@ import re
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 from dataclasses import dataclass, field
 
 from . import netguard
@@ -138,7 +139,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-_OPENER = urllib.request.build_opener(_NoRedirect)
+_OPENER = urllib.request.build_opener(_NoRedirect, netguard.PinnedHTTPHandler, netguard.PinnedHTTPSHandler)
 
 
 def guard(cfg: dict) -> None:
@@ -150,9 +151,11 @@ def guard(cfg: dict) -> None:
     if not base:
         return                     # the SDK's own address (Anthropic)
     try:
-        netguard.check_url(base)
+        ip = netguard.check_url(base)
     except netguard.PrivateTarget as exc:
         raise AssistantError(f"{exc} (interne Adressen nur für Admins)") from exc
+    # the requests that follow go to this checked address (no second DNS answer)
+    netguard.pin(urlsplit(base).hostname or "", ip)
 
 
 def _http(method: str, url: str, headers: dict, body: dict | None = None) -> dict:

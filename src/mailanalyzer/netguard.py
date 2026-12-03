@@ -10,9 +10,12 @@ the limit for everybody (e.g. a family whose mail server runs at home).
 
 from __future__ import annotations
 
+import http.client
 import ipaddress
 import os
 import socket
+import urllib.request
+from contextvars import ContextVar
 from urllib.parse import urlsplit
 
 ALLOW_ENV = "MA_ALLOW_PRIVATE_HOSTS"
@@ -42,7 +45,8 @@ def public_ip(host: str, port: int) -> str:
     return addrs[0]
 
 
-def check_url(url: str) -> None:
+def check_url(url: str) -> str:
+    """The public IP the URL's host has (PrivateTarget if not public)."""
     u = urlsplit(url)
     if u.scheme not in ("http", "https") or not u.hostname:
         raise PrivateTarget("Adresse muss mit http:// oder https:// beginnen")
@@ -50,10 +54,60 @@ def check_url(url: str) -> None:
         port = u.port or (443 if u.scheme == "https" else 80)
     except ValueError as exc:
         raise PrivateTarget("ungültiger Port") from exc
-    public_ip(u.hostname, port)
+    return public_ip(u.hostname, port)
 
 
 def check_mail_server(host: str, port: int) -> None:
     if port not in MAIL_PORTS:
         raise PrivateTarget(f"Port {port} ist für Mailserver nicht erlaubt (nur {', '.join(map(str, sorted(MAIL_PORTS)))})")
     public_ip(host, port)
+
+
+def mail_address(host: str, port: int, public_only: bool) -> str:
+    """Where to connect for a mail server: for users without admin rights the
+    checked public IP itself – checked right before every connection (the name
+    could point elsewhere by now) and used directly, so a second DNS answer
+    cannot lead somewhere else. Otherwise the name."""
+    if not public_only or private_allowed():
+        return host
+    check_mail_server(host, port)
+    return public_ip(host, port)
+
+
+# ------------------------------------------------------------ pinned HTTP
+# AI requests of users without admin rights: the address checked by guard()
+# is used for the connection (TLS still checks the certificate for the name).
+_PIN: ContextVar[dict[str, str]] = ContextVar("netguard_pin", default={})
+
+
+def pin(host: str, ip: str) -> None:
+    """Connections to ``host`` in this context go to ``ip``."""
+    _PIN.set({**_PIN.get(), host.lower(): ip})
+
+
+def _pinned_connection(address, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, source_address=None, **kw):
+    host, port = address
+    return socket.create_connection((_PIN.get().get(str(host).lower(), host), port), timeout,
+                                    source_address, **kw)
+
+
+class _PinnedHTTP(http.client.HTTPConnection):
+    def __init__(self, *args, **kw):
+        super().__init__(*args, **kw)
+        self._create_connection = _pinned_connection
+
+
+class _PinnedHTTPS(http.client.HTTPSConnection):
+    def __init__(self, *args, **kw):
+        super().__init__(*args, **kw)
+        self._create_connection = _pinned_connection
+
+
+class PinnedHTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(_PinnedHTTP, req)
+
+
+class PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_PinnedHTTPS, req, context=self._context)

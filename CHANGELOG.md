@@ -63,6 +63,14 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   or force the update check.
 - Fix: remote content referenced in a mail's `<style>` block (background images, fonts) is now counted,
   so "load remote content" is offered; `@import` is removed.
+- Security: mail servers of users without admin rights are checked again right before every
+  connection (sync, actions, sending), not only when saved, and the connection goes to the checked
+  address – a name changed to point inside afterwards, or a second DNS answer, no longer reaches
+  internal hosts. The same for AI providers (except a custom address with the Anthropic SDK, which
+  is still checked before each request).
+- Security: CSS escapes (`@\69mport`, `u\72l(`) and `image-set()` in a mail's `<style>` no longer hide
+  remote content from the count, and an escaped `@import` is removed too.
+- Invitation links no longer appear in the access log (`/welcome/***`).
 - Mails above `max_message_mb` are marked as "headers only" (migration 0019): the view says so, DKIM,
   ARC and DMARC report "not checkable" instead of a false "fail", the contact check skips them and
   the backup manifest marks them (`headers_only=yes`). The stored copy no longer depends on the

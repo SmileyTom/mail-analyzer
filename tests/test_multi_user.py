@@ -770,6 +770,23 @@ def test_own_mail_server_of_a_user_must_be_public(two, monkeypatch):
     assert two.post("/settings/accounts/test", headers=ORIGIN, data=form).json()["ok"]
 
 
+def test_mailboxes_of_users_are_checked_before_every_connection(two):
+    """NEU-04: the worker connects to mailboxes of users without admin rights only via a
+    fresh check (the name could point inside by now); the admin's mailboxes are trusted."""
+    from mailanalyzer import appconfig
+    app = two.app
+    key = appconfig.key_for(app.state.live.file_cfg)
+    data = {"host": "imap.example.org", "port": 993, "username": "x@example.org", "mode": "read_only"}
+    with app.state.factory() as s:
+        for uid in (1, 2):
+            with tenancy.as_user(uid):
+                appconfig.save_account(s, key, {**data, "id": f"app{uid}"}, "pw")
+        s.commit()
+        accounts = {a.id: a for a in appconfig.effective(app.state.live.file_cfg, s).all_accounts}
+    assert accounts["app2"]._public_only and not accounts["app1"]._public_only
+    assert not accounts["box2"]._public_only          # config.yaml: written by the admin
+
+
 def test_sync_history_never_mentions_another_users_mailbox(two):
     """SEC-05: the same mail leaving A's mailbox while new at B was logged as "moved to B's folder"."""
     from mailanalyzer.models import Event

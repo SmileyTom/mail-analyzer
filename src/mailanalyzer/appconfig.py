@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from . import secretbox, tenancy
 from .config import AccountConfig, AppConfig, BackupConfig, ComposeConfig, ConfigError, UploadConfig
 from .db import session_scope
-from .models import Account, AccountRecord, Setting, utcnow
+from .models import Account, AccountRecord, AppUser, Setting, utcnow
 
 log = logging.getLogger("mailanalyzer.appconfig")
 
@@ -218,11 +218,14 @@ def _effective(file_cfg: AppConfig, s: Session) -> AppConfig:
             log.error("%s", exc)
     file_ids = {a.id for a in file_cfg.all_accounts}
     accounts = list(file_cfg.all_accounts)
+    admins = set(s.scalars(select(AppUser.id).where(AppUser.role == "admin")))
     for rec in s.scalars(select(AccountRecord).order_by(AccountRecord.created_at, AccountRecord.id)):
         if rec.id in file_ids:
             continue   # config.yaml wins
         try:
-            accounts.append(account_from_record(rec, key))
+            acc = account_from_record(rec, key)
+            acc._public_only = (rec.owner_id or 1) not in admins   # checked before every connection
+            accounts.append(acc)
         except (ValidationError, ConfigError) as exc:
             log.error("[%s] stored account is invalid: %s", rec.id, exc)
     data = overlay(s)

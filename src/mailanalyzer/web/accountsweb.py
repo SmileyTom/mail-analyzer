@@ -342,6 +342,7 @@ async def account_test(request: Request):
     except ValidationError as exc:
         return JSONResponse({"ok": False, "imap": _error_text(exc)})
     cfg.timeout = 20
+    cfg._public_only = not authweb.is_admin(request)   # connect to the address just checked
     result: dict = {"ok": True}
     try:
         result["imap"] = await run_in_threadpool(test_imap, cfg)

@@ -153,6 +153,8 @@ class AccountConfig(BaseModel):
     # Stripe in the message list and dot in the sidebar ("#rrggbb"); none by default.
     color: str | None = None
     _imap_password: str | None = PrivateAttr(default=None)
+    # mailbox of a user without admin rights: only public mail servers (netguard)
+    _public_only: bool = PrivateAttr(default=False)
     _smtp_password: str | None = PrivateAttr(default=None)
 
     @field_validator("color")

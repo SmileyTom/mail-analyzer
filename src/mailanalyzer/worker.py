@@ -10,14 +10,16 @@ from __future__ import annotations
 import logging
 import os
 import signal
+import socket
 import ssl
 import threading
 import time
 from typing import Callable
 
-from imapclient import IMAPClient
+from imapclient import IMAPClient, imap4, tls
 from imapclient.exceptions import LoginError
 
+from . import netguard
 from .threads import backfill as threads_backfill
 from .config import AccountConfig, AppConfig, ConfigError, load_config
 from .db import init_db, make_engine, make_session_factory
@@ -34,13 +36,49 @@ RETRY_POLL_SECONDS = 10
 MAX_BACKOFF = 600
 
 
+class _PinnedTLS(tls.IMAP4_TLS):
+    def __init__(self, address: str, host: str, port: int, ssl_context, timeout):
+        self._address = address
+        super().__init__(host, port, ssl_context, timeout)
+
+    def _create_socket(self, timeout=None):
+        sock = socket.create_connection((self._address, self.port), timeout=timeout or self._timeout)
+        return tls.wrap_socket(sock, self.ssl_context, self.host)    # certificate checked for the name
+
+
+class _PinnedPlain(imap4.IMAP4WithTimeout):
+    def __init__(self, address: str, host: str, port: int, timeout):
+        self._address = address
+        super().__init__(host, port, timeout)
+
+    def _create_socket(self, timeout=None):
+        return socket.create_connection((self._address, self.port), timeout or self._timeout)
+
+
+class PinnedIMAPClient(IMAPClient):
+    """Connects to ``address`` (an IP checked by netguard) and speaks to ``host``
+    (TLS name, STARTTLS)."""
+
+    def __init__(self, host: str, address: str, **kw):
+        self._address = address
+        super().__init__(host, **kw)
+
+    def _create_IMAP4(self):
+        timeout = getattr(self._timeout, "connect", None)
+        if self.ssl:
+            return _PinnedTLS(self._address, self.host, self.port, self.ssl_context, timeout)
+        return _PinnedPlain(self._address, self.host, self.port, timeout)
+
+
 def connect(cfg: AccountConfig) -> IMAPClient:
     context = ssl.create_default_context()
     if not cfg.tls_verify:
         context.check_hostname = False
         context.verify_mode = ssl.CERT_NONE
-    client = IMAPClient(cfg.host, port=cfg.port, ssl=cfg.tls == "implicit", ssl_context=context,
-                        timeout=cfg.timeout)
+    address = netguard.mail_address(cfg.host, cfg.port, cfg._public_only)
+    kw = dict(port=cfg.port, ssl=cfg.tls == "implicit", ssl_context=context, timeout=cfg.timeout)
+    client = (IMAPClient(cfg.host, **kw) if address == cfg.host
+              else PinnedIMAPClient(cfg.host, address, **kw))
     if cfg.tls == "starttls":
         client.starttls(context)
     elif cfg.tls == "none":
