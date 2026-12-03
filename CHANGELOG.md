@@ -5,7 +5,7 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
-**Before updating:** the update changes the database (migration 0020) – make a backup first.
+**Before updating:** the update changes the database (migrations 0020–0021) – make a backup first.
 After the update, stored messages are analysed again in the background (route, provider result,
 DMARC, indicators, BIMI – DKIM and SPF are not checked again, so old mail does not turn to "fail"
 because of rotated keys).
@@ -47,6 +47,18 @@ because of rotated keys).
   longer signs in.
 - Opening wrong invitation links no longer locks the login of that address (own counter), and wrong
   MCP keys from an address no longer lock out a valid key.
+
+- Several users: "flagged" after a reply is set only in the sender's own mailbox, not in another
+  user's copy of the same mail; replies and forwards can only use the user's own identities; the
+  SMTP password must be entered again when the SMTP server of a mailbox changes; the "known
+  domains" cache, the dashboard cache and the trust boundary (own mail servers) are kept per user;
+  a changed role takes effect at once.
+- Postgres row-level security also covers the user's own row (role and disabled flag cannot be
+  changed, an invitation can only be used up) and installation settings (admins only, apart from
+  the few keys every user's requests write).
+- Known limitation: uploading a file with exactly the same bytes as a mail another user already has
+  gives access to that stored copy (mail is stored once per installation) – nothing new is learned,
+  since the uploader already has the file.
 
 ### Fixed
 

@@ -4,7 +4,8 @@ One installation can serve several people, each with their own mailboxes.
 Everyone only sees their own mail, contacts, tags, searches, drafts, AI
 settings and access keys – admins included: they manage the installation, not
 the other users' mail. A mail that reaches two users is stored once and shown
-to both.
+to both. Uploading a file with exactly the same bytes as a stored mail gives
+access to that copy – the uploader already has the content, so nothing is revealed.
 
 1. Settings → Security: set up password and a second factor (one-time code or
    passkey) and choose a level with both. With more than one user only these

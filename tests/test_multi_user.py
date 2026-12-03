@@ -316,7 +316,7 @@ def test_mcp_key_only_reads_its_owners_mail(two):
     with two.app.state.factory() as s:
         for uid in (1, 2):
             with tenancy.as_user(uid):
-                save_settings(s, True, "full", False, system=True)
+                save_settings(s, True, "full", False, system=True if uid == 1 else None)   # installation switch: admin
                 s.commit()
     app = two.app
     for uid in (1, 2):
@@ -686,7 +686,7 @@ def test_dashboard_figures_are_not_shared_between_users(two):
     with app.state.factory() as s:
         for uid in (1, 2):
             with tenancy.as_user(uid):
-                save_settings(s, True, "full", False, system=True)
+                save_settings(s, True, "full", False, system=True if uid == 1 else None)   # installation switch: admin
                 s.commit()
     totals = {}
     for uid in (1, 2, 1):

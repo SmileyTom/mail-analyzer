@@ -400,13 +400,21 @@ def known_addresses(s: Session, addrs: list[str]) -> set[str]:
     return known
 
 
-_DOMAIN_CACHE: dict = {"at": 0.0, "domains": set()}
+# per user: the domains come from the user's own mail and sent messages
+_DOMAIN_CACHE: dict[int | None, tuple[float, set[str]]] = {}
+
+
+def clear_domain_cache() -> None:
+    _DOMAIN_CACHE.clear()
 
 
 def known_domains(s: Session) -> set[str]:
+    from . import tenancy
     from .analysis.dmarccheck import org_domain
-    if time.monotonic() - _DOMAIN_CACHE["at"] < 600:
-        return _DOMAIN_CACHE["domains"]
+    uid = tenancy.user_id()
+    hit = _DOMAIN_CACHE.get(uid)
+    if hit and time.monotonic() - hit[0] < 600:
+        return hit[1]
     out: set[str] = set()
     for (addr,) in s.execute(select(func.lower(Message.from_addr)).where(Message.from_addr.is_not(None))
                              .group_by(func.lower(Message.from_addr)).having(func.count() >= 2).limit(20000)):
@@ -416,7 +424,9 @@ def known_domains(s: Session) -> set[str]:
         for a in rcpts or []:
             if "@" in a:
                 out.add(org_domain(a.rpartition("@")[2].lower()))
-    _DOMAIN_CACHE.update(at=time.monotonic(), domains=out)
+    if len(_DOMAIN_CACHE) > 1000:
+        _DOMAIN_CACHE.clear()
+    _DOMAIN_CACHE[uid] = (time.monotonic(), out)
     return out
 
 

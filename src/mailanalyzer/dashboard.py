@@ -319,6 +319,11 @@ def rows(d: Dashboard, search: str = "/mail?view=all&q=") -> dict:
     }
 
 
+def clear_cache() -> None:
+    with _cache_lock:
+        _cache.clear()
+
+
 def cached(factory: sessionmaker[Session], days: int, account: str) -> Dashboard:
     key = (tenancy.user_id(), days, account)
     with _cache_lock:

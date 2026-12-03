@@ -153,11 +153,15 @@ async def users_edit(request: Request, user_id: int):
             raise users.UserError("Der erste Admin bleibt Admin")
         if u.id == request.state.user_id and role != "admin":
             raise users.UserError("Die eigenen Admin-Rechte lassen sich nicht selbst entziehen")
-        u.role = role
+        if u.role != role:
+            u.role = role
+            from ..appconfig import bump
+            bump(s)     # the role decides which servers the user's mailboxes may reach: reload everywhere
     try:
         _with_user(request, user_id, edit)
     except users.UserError as exc:
         return _back(error=str(exc))
+    _webapp().reload_config(request, force=True)
     return _back(saved="1")
 
 

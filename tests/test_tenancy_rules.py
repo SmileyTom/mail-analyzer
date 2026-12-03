@@ -44,7 +44,8 @@ ALLOWED_BYPASSES = {
     "admin.py": (2, "operator command line: reset the login of a user picked by name; first admin's name"),
     "models.py": (3, "owners_of(): who gets the contact check (worker); add_message(): shared content row; "
                      "state_of(): a user's state row from sync/actions"),
-    "analysis/__init__.py": (1, "upload clean-up: remove content nobody has any more"),
+    "analysis/__init__.py": (2, "upload clean-up: remove content nobody has any more; trust boundaries of "
+                                "every mailbox a shared mail is in (results are stored once for everybody)"),
 }
 
 

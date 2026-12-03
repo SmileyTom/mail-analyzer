@@ -168,11 +168,17 @@ def compose_page(request: Request, draft_id: int):
         })
 
 
-def _apply(d: Draft, payload: dict) -> None:
+BAD_IDENTITY = "Absender nicht erlaubt – nur Identitäten aus config.yaml"
+
+
+def _apply(d: Draft, payload: dict, config: AppConfig) -> None:
+    """Raises ValueError for a sender identity that is not one of the user's own."""
     if "identity" in payload:
-        account_id, _, address = str(payload.get("identity") or "").partition("|")
-        if account_id and address:
-            d.account_id, d.identity = account_id[:64], address[:512]
+        value = str(payload.get("identity") or "")
+        acc, ident = _resolve_identity(config, value)
+        if ident is None:
+            raise ValueError(BAD_IDENTITY)
+        d.account_id, d.identity = acc.id, ident.address
     for key, attr, limit in (("to", "to_addrs", 20_000), ("cc", "cc_addrs", 20_000),
                              ("bcc", "bcc_addrs", 20_000), ("subject", "subject", 2_000),
                              ("body", "body", 2_000_000)):
@@ -188,7 +194,10 @@ def compose_save(request: Request, draft_id: int, payload: dict = Body(...)):
         d = _draft_or_404(s, draft_id)
         if d.state != "editing":
             return JSONResponse({"error": "Mail wird gerade gesendet"}, status_code=409)
-        _apply(d, payload)
+        try:
+            _apply(d, payload, _config(request))
+        except ValueError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
         return {"saved_at": d.updated_at.astimezone().strftime("%H:%M:%S")}
 
 
@@ -267,10 +276,13 @@ def _send(request: Request, draft_id: int, payload: dict):
         d = _draft_or_404(s, draft_id)
         if d.state != "editing":
             return err("Mail wird gerade gesendet", 409)
-        _apply(d, payload)
+        try:
+            _apply(d, payload, config)
+        except ValueError as exc:
+            return err(str(exc))
         acc, ident = _resolve_identity(config, f"{d.account_id}|{d.identity}")
         if ident is None:
-            return err("Absender nicht erlaubt – nur Identitäten aus config.yaml")
+            return err(BAD_IDENTITY)
         to, e1 = compose.parse_addresses(d.to_addrs)
         cc, e2 = compose.parse_addresses(d.cc_addrs)
         bcc, e3 = compose.parse_addresses(d.bcc_addrs)
@@ -336,7 +348,10 @@ def _save_only(request: Request, draft_id: int, payload: dict) -> None:
     with session_scope(request.app.state.factory) as s:
         d = s.get(Draft, draft_id)
         if d is not None and d.state == "editing":
-            _apply(d, payload)
+            try:
+                _apply(d, payload, _config(request))
+            except ValueError:
+                pass
 
 
 @router.post("/compose/testmail")

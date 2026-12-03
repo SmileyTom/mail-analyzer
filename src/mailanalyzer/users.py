@@ -207,6 +207,11 @@ def delete_user(s: Session, user: AppUser) -> None:
         s.delete(user)
         from .appconfig import bump
         bump(s)
+    # caches are keyed by user id – SQLite may give the id to the next new user
+    from .compose import clear_domain_cache
+    from .dashboard import clear_cache
+    clear_domain_cache()
+    clear_cache()
 
 
 def orphaned_messages(s: Session) -> list[int]:

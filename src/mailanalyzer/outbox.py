@@ -309,10 +309,13 @@ class Outbox:
         with self.factory() as s:
             row = s.get(Outgoing, outgoing_id)
             ref, flag = row.ref_message_id, row.ref_flag
-        if not ref or flag not in ("answered", "forwarded"):
+            acc = self.config.account(row.account_id)
+        if not ref or flag not in ("answered", "forwarded") or acc is None:
             return
         try:
-            r = self.actions.perform(flag, [(ref, None)])
+            # as the sender: a mail two users have is flagged in the sender's mailboxes only
+            with tenancy.as_user(acc.owner_id):
+                r = self.actions.perform(flag, [(ref, None)])
             if r.failed:
                 log.info("flag %s on message %s: %s", flag, ref, r.failed[0].get("error"))
         except ActionError as exc:

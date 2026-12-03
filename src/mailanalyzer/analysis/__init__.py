@@ -135,11 +135,15 @@ class AnalysisRunner:
         self.dns = dns_client or DnsClient(timeout=config.analysis.dns_timeout)
 
     def trust_for(self, s: Session, msg: Message) -> list[str]:
-        account_ids = s.scalars(select(Folder.account_id).join(Location, Location.folder_id == Folder.id)
-                                .where(Location.message_id == msg.id).distinct()).all()
+        """Trust boundaries of every mailbox the message is in – of all users:
+        the results are stored once for everybody, so a re-analysis started by
+        a user who only uploaded the mail must not drop the mailbox owner's."""
+        with tenancy.system():
+            account_ids = s.scalars(select(Folder.account_id).join(Location, Location.folder_id == Folder.id)
+                                    .where(Location.message_id == msg.id).distinct()).all()
+            accounts = [self.config.account(a) for a in account_ids]
         trust: list[str] = []
-        for acc_id in account_ids:
-            acc = self.config.account(acc_id)
+        for acc in accounts:
             if acc and acc.trust_boundary:
                 trust.extend(p for p in acc.trust_boundary if p not in trust)
         return trust

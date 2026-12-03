@@ -127,10 +127,13 @@ def _targets(data: dict) -> tuple | None:
             (smtp.host, smtp.port, smtp.security) if smtp else None)
 
 
-def server_changed(old: dict | None, new: dict, password: str, smtp_password: str = "") -> bool:
+def server_changed(old: dict | None, new: dict, password: str, smtp_password: str = "",
+                   smtp_stored: bool = False) -> bool:
     """The stored password may only go to the server it was entered for: a
     changed server (or user name) needs it typed again – otherwise a stolen
-    session could send it to any host."""
+    session could send it to any host. IMAP and SMTP are checked separately:
+    a new SMTP server needs the password SMTP will use – the own SMTP password
+    if one is stored, otherwise the IMAP password – typed now."""
     if old is None:
         return False
     before, after = _targets(old), _targets(new)
@@ -138,7 +141,9 @@ def server_changed(old: dict | None, new: dict, password: str, smtp_password: st
         return not password            # cannot compare: only with a typed password
     if not password and before[0] != after[0]:
         return True
-    return not (password or smtp_password) and after[1] is not None and after[1] != before[1]
+    if after[1] is not None and after[1] != before[1]:
+        return not (smtp_password if smtp_stored else (password or smtp_password))
+    return False
 
 
 def target_error(request: Request, data: dict) -> str | None:
@@ -236,7 +241,8 @@ async def account_save(request: Request):
                 account_id = appconfig.new_account_id(s, request.app.state.config,
                                                       str(form.get("username") or ""))
             data = form_to_data(form, existing.data if existing else None, account_id)
-            if server_changed(existing.data if existing else None, data, password, str(smtp_password or "")):
+            if server_changed(existing.data if existing else None, data, password, str(smtp_password or ""),
+                              smtp_stored=bool(existing and existing.smtp_secret)):
                 raise ValueError(NEW_PASSWORD)
             appconfig.save_account(s, appconfig.key_for(live.file_cfg), data, password or None,
                                    None if smtp_password is None else str(smtp_password) or None)
