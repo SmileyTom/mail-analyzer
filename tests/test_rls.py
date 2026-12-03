@@ -83,3 +83,22 @@ def test_migrations_run_as_the_owner(factory):
     with tenancy.as_user(1), factory() as s:
         assert s.execute(text("SELECT current_user")).scalar() == "ma_rls"
         assert s.get(MessageAccess, (2, 1)) is None
+
+
+def test_full_text_search_uses_the_index_and_stays_per_user(factory):
+    from mailanalyzer import search
+    with factory() as s:
+        s.execute(text("UPDATE message SET body_text = 'Ihre Rechnung'"))
+        m = Message(sha256="1" * 64, size=1, source="imap", subject="admin", body_text="Rechnung vom Admin",
+                    first_seen_at=utcnow())
+        s.add(m)
+        s.flush()
+        grant(s, 1, m.id)
+        s.commit()
+    for uid, subject in ((1, "admin"), (2, "nur-anna")):
+        with tenancy.as_user(uid), factory() as s:
+            stmt, _ = search.apply(select(Message.subject), "rechnung", "postgresql")
+            assert s.scalars(stmt).all() == [subject]
+    with factory() as s:       # the function itself is not open to everybody
+        assert s.execute(text("SELECT has_function_privilege('ma_rls', 'ma_fts(text)', 'EXECUTE')")).scalar()
+        assert not s.execute(text("SELECT has_function_privilege('public', 'ma_fts(text)', 'EXECUTE')")).scalar()

@@ -169,8 +169,9 @@ def apply(stmt: Select, q: str, dialect: str) -> tuple[Select, ParsedQuery]:
     if pq.text:
         text = " ".join(pq.text)
         if dialect == "postgresql":
-            doc = func.to_tsvector(literal_column("'simple'"), literal_column(FTS_DOCUMENT))
-            conds.append(doc.op("@@")(func.websearch_to_tsquery(literal_column("'simple'"), text)))
+            # index search in the database function ma_fts (migration 0016): under row-level
+            # security the index could not be used directly; the ids are filtered as usual
+            conds.append(Message.id.in_(select(func.ma_fts(text))))
         else:
             for word in pq.text:
                 w = f"%{word}%"
