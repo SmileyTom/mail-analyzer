@@ -3,7 +3,14 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
-## Unreleased
+## 1.3.0 – 2026-12-03
+
+**Before updating:** the update changes the database (migrations 0014–0019) – make a backup first
+(e.g. `docker compose exec -T db pg_dump -U mailanalyzer -Fc mailanalyzer > before-1.3.0.dump`).
+All existing data goes to the first admin; nothing changes for a single user.
+`MA_FORWARDED_ALLOW_IPS` is now called `MA_TRUSTED_PROXIES` (the old name is still read).
+
+### New
 
 - Several users on one installation: everyone gets their own mailboxes, mail, contacts, tags,
   searches, drafts, display, AI and MCP settings and access keys – and sees nobody else's, admins
@@ -12,6 +19,9 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   (password and second factor are set by the invited person), disable, reset the login, change the
   role, delete with all data. With more than one user the login asks for the user name and needs
   password and a second factor. See "Several users" in the README.
+- Postgres: row-level security as a second layer – the database itself refuses other users' rows
+  (role `ma_rls`; `MA_DB_RLS=off` switches it off). The full-text search keeps using its index
+  under these rules and only returns the calling user's mail.
 - Admins can share an AI provider with all users (the key stays hidden) and set a daily limit per
   user for it; MCP has a switch for the installation and per-user settings.
 - Backup: the mailboxes of further users go to `users/<name>/`; a user can set an own backup
@@ -19,94 +29,72 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - Settings → Export & Import: tags (with their mails' Message-IDs), saved searches, contacts with
   their expectations and the display settings as one JSON file – to move to another installation
   or user. Import only adds.
-- Postgres: row-level security as a second layer – the database itself refuses other users' rows
-  (role `ma_rls`, migration 0015; `MA_DB_RLS=off` switches it off). The full-text search keeps
-  using its index under these rules (database function `ma_fts`, migration 0016). The function itself
-  only returns the calling user's mail (migration 0018).
-- The database migrations (0014–0016) give all existing data to the first admin; nothing changes
-  for a single user.
 - Folders can be created, renamed and deleted in the app: right click (or a long press on the
   phone) on a folder or a mailbox name. Only for mailboxes with "read + tidy up"; system folders
   (inbox, sent, drafts, archive, junk, trash) are protected. Renaming takes subfolders along and keeps
   the history. Deleting needs an empty folder – or moves its mails to the trash first (Gmail: or just
   removes the label). New folders are subscribed so other mail programs show them.
-- Fix: a draft deleted or sent in its own tab (e.g. on the phone) stayed in the open drafts list
-  until a manual reload. Drafts and outbox lists now refresh when a draft changes in another tab
-  or when you come back to them.
-- Fix: deleting uploaded mails failed on Postgres when they had analysis results (foreign key).
-- Security fix: the dashboard (statistics page and MCP `stats`) cached its figures without the
-  user, so another user could see them for up to ten minutes. The cache is now per user.
-- Security fix (Postgres): after a streamed query (e.g. the dashboard) the row-level security
-  layer could keep the previous user's setting on that database connection. The per-user filter
-  of the app still applied; the database layer now switches reliably.
-- Security fix: a stored mailbox password or AI key is only used for the server it was entered
-  for. If server, port, encryption or user name change, the password (or key) has to be typed
-  again – a stolen session can no longer send it to another host. Unencrypted IMAP can no longer
-  be chosen in the form.
-- Security fix: when the same mail sat in mailboxes of two users, the history of one could show the
-  other's mailbox and folder names ("moved to …"). The sync now only compares mailboxes of the same
-  user.
-- Security fix: uploads and "deleted on the server" are now per user (migration 0017). Before, a
-  user who uploaded a mail another user already had saw that user's file name, and one user's
-  mailbox decided what another saw as deleted. Uploading a mail that another user has from a
-  mailbox now shows it under "Uploaded" and "Delete all uploads" removes it (for this user only).
-- Security: users without admin rights can only connect to public addresses (own mail servers on
-  mail ports, AI providers) – no probing of the internal network through the connection test.
-  Admins are not limited; `MA_ALLOW_PRIVATE_HOSTS=1` lifts the limit for everybody. AI requests no
-  longer follow redirects.
-- Security: login hardening. Wrong second factors are limited per login attempt (5, then the
-  password again) and per user (10 in 15 minutes); wrong passwords for a user name lead to a growing
-  wait (up to 30 seconds) instead of a 15-minute lock that anyone knowing the name could trigger;
-  failed logins in the app wait one second like the browser login does.
-- Security: changing the password asks for the current one and ends the user's other logins.
-- Security: a link or image on another website can no longer create drafts (`/compose` asks first)
-  or force the update check.
-- Fix: remote content referenced in a mail's `<style>` block (background images, fonts) is now counted,
-  so "load remote content" is offered; `@import` is removed.
-- Security: mail servers of users without admin rights are checked again right before every
-  connection (sync, actions, sending), not only when saved, and the connection goes to the checked
-  address – a name changed to point inside afterwards, or a second DNS answer, no longer reaches
-  internal hosts. The same for AI providers (except a custom address with the Anthropic SDK, which
-  is still checked before each request).
-- Security: CSS escapes (`@\69mport`, `u\72l(`) and `image-set()` in a mail's `<style>` no longer hide
-  remote content from the count, and an escaped `@import` is removed too.
-- Invitation links no longer appear in the access log (`/welcome/***`).
-- Mails above `max_message_mb` are marked as "headers only" (migration 0019): the view says so, DKIM,
-  ARC and DMARC report "not checkable" instead of a false "fail", the contact check skips them and
-  the backup manifest marks them (`headers_only=yes`). The stored copy no longer depends on the
-  limit, so a moved mail is still recognised after the limit changed.
-- Uploads: a zip is read member by member from the upload's temporary file instead of being unpacked
-  into memory as a whole; members larger than the upload limit are skipped with a message.
-- Docker Compose: a memory limit per container (`MA_MEM_LIMIT`, 1.5 GB; 2 GB in the quick start), so
-  a container that runs out of memory restarts on its own instead of the database being hit.
-- Fix: "Uploaded: <file>" in the mail view and the upload count under "About" follow the user's
-  own uploads – a mail another user receives by IMAP no longer hides or shows someone else's
-  upload.
-- Fix: wrong MCP access keys no longer count towards the login lock – an AI client with an old key
-  could lock the browser login out for 15 minutes. Revoked or expired keys are reported as such
-  and not counted as guessing.
-- The wait after a failed login no longer holds a server thread, so many failed attempts at once
-  cannot slow down the rest of the app.
-- Security: `X-Forwarded-For` / `X-Forwarded-Proto` only count when the request comes from a
-  trusted proxy – by default loopback and private networks (`MA_TRUSTED_PROXIES`, replaces
-  `MA_FORWARDED_ALLOW_IPS`). A forged header no longer gets around the login limits.
-- Security: until the setup is finished, "opened on this machine" also checks the connection's
-  address and that no proxy is in between – the `Host` header alone could be forged.
-- Security: a successful login only clears the user's own failed attempts; failures from the same
-  address against other accounts stay counted. When the counter table is full, the counters with
-  the fewest failures make room first.
+- Very large mails (above `max_message_mb`, a mailbox setting, default 200 MB) are kept with their
+  headers only and marked as such: the view says so, DKIM, ARC and DMARC report "not checkable"
+  instead of a false "fail", the contact check skips them and the backup manifest marks them
+  (`headers_only=yes`). The full mail stays on the server.
+
+### Security
+
+- Data of several users is kept apart in more places: the dashboard figures (statistics page and
+  MCP `stats`) were cached without the user; uploads and "deleted on the server" are now per user
+  (a user saw another's upload file name, one user's mailbox decided what another saw as deleted);
+  the sync history of one user could name another's mailbox and folder ("moved to …"); after a
+  streamed query the Postgres row-level security layer could keep the previous user's setting on
+  that connection.
+- A stored mailbox password or AI key is only used for the server it was entered for. If server,
+  port, encryption or user name change, the password (or key) has to be typed again – a stolen
+  session can no longer send it to another host. Unencrypted IMAP can no longer be chosen in the form.
+- Users without admin rights can only connect to public addresses (own mail servers on mail ports,
+  AI providers) – no probing of the internal network. The address is checked again right before
+  every connection (sync, actions, sending, AI requests) and the connection goes to the checked
+  address, so a name changed later or a second DNS answer cannot lead inside. Admins are not
+  limited; `MA_ALLOW_PRIVATE_HOSTS=1` lifts the limit for everybody. AI requests no longer follow
+  redirects.
+- Login: wrong second factors are limited per login attempt (5, then the password again) and per
+  user (10 in 15 minutes); wrong passwords for a user name lead to a growing wait (up to 30 seconds)
+  instead of a 15-minute lock that anyone knowing the name could trigger; failed logins wait one
+  second without holding a server thread; a successful login only clears the user's own failed
+  attempts. Wrong MCP access keys have their own counter – an AI client with an old key no longer
+  locks the browser login out; revoked or expired keys are reported as such.
+- `X-Forwarded-For` / `X-Forwarded-Proto` only count when the request comes from a trusted proxy –
+  by default loopback and private networks (`MA_TRUSTED_PROXIES`). A forged header no longer gets
+  around the login limits. Until the setup is finished, "opened on this machine" also checks the
+  connection's address and that no proxy is in between.
+- Changing the password asks for the current one and ends the user's other logins.
+- A link or image on another website can no longer create drafts (`/compose` asks first) or force
+  the update check.
+- Remote content in a mail's `<style>` block (background images, fonts, `image-set()`, also written
+  with CSS escapes) is counted, so "load remote content" is offered; `@import` is removed.
 - Limits against running out of memory: requests with a too large body get "413" before they are
-  read (uploads and attachments keep their own limits); at most two uploads are unpacked at the same
-  time; mails above `max_message_mb` (mailbox setting, default 200 MB) are kept with their headers
-  and a note only.
-- Fix: the send limit "per hour in total" only counted the current user's mail; it now counts all.
-  On Postgres parallel sends can no longer both slip under a limit.
-- Fix: attachments with characters such as € or emoji in the file name could not be downloaded.
-- Fix: a mail with a very deeply nested MIME structure (a trick to make it unreadable) gave an
-  error page. It is now shown as text and the analysis warns about the structure.
-- Fix: importing a damaged export file could break every page of that user; display settings and
-  tag colours are now checked on import.
-- Fix: `%` and `_` in a search (e.g. `from:a_b`) matched any character; they are now searched as typed.
+  read; at most two uploads are processed at a time; a zip is read member by member instead of being
+  unpacked into memory. Docker Compose sets a memory limit per container (`MA_MEM_LIMIT`, 1.5 GB;
+  2 GB in the quick start), so a container that runs out of memory restarts without hitting the
+  database.
+- Invitation links no longer appear in the access log.
+
+### Fixes
+
+- Deleting uploaded mails failed on Postgres when they had analysis results.
+- The send limit "per hour in total" only counted the current user's mail; it now counts all. On
+  Postgres parallel sends can no longer both slip under a limit.
+- Attachments with characters such as € or emoji in the file name could not be downloaded.
+- A mail with a very deeply nested MIME structure (a trick to make it unreadable) gave an error page.
+  It is now shown as text and the analysis warns about the structure.
+- Importing a damaged export file could break every page of that user; display settings and tag
+  colours are now checked on import.
+- `%` and `_` in a search (e.g. `from:a_b`) matched any character; they are now searched as typed.
+- A draft deleted or sent in its own tab (e.g. on the phone) stayed in the open drafts list until a
+  manual reload. Drafts and outbox lists now refresh when a draft changes in another tab or when you
+  come back to them.
+
+### Other
+
 - Tests: SQLite now checks foreign keys like Postgres; CI also runs the tests against Postgres.
 
 ## 1.2.1 – 2026-12-02
