@@ -22,7 +22,7 @@ from starlette.concurrency import run_in_threadpool
 from .. import auth
 from ..db import session_scope
 from .. import tenancy
-from ..models import AppUser, AuthCredential, AuthSession, Setting, utcnow
+from ..models import AppUser, AuthCredential, AuthSession, utcnow
 from ..settings import set_user_value, user_value
 
 router = APIRouter()

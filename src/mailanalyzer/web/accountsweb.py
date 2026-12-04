@@ -16,7 +16,7 @@ from .. import appconfig, netguard
 from ..colors import ACCOUNT_COLORS, PALETTE, norm_color
 from ..config import PROVIDER_PRESETS, SMTP_PRESETS, AccountConfig, AppConfig, ConfigError
 from ..db import session_scope
-from ..models import AccountRecord, utcnow
+from ..models import AccountRecord
 from . import authweb
 
 log = logging.getLogger("mailanalyzer.accounts")
@@ -428,7 +428,6 @@ async def account_colors_all(request: Request):
 
 def list_accounts(request: Request) -> list[dict]:
     """Rows for the settings page: effective accounts plus shadowed app copies."""
-    live = request.app.state.live
     config: AppConfig = request.app.state.config
     with request.app.state.factory() as s:
         app_ids = set(s.scalars(select(AccountRecord.id)))

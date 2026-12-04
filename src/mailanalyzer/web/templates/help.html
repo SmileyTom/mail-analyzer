@@ -3,7 +3,7 @@
                    "contacts": "person", "analysis": "analysis", "knowledge": "shield", "running": "tools",
                    "keys": "keyboard"} %}
 {% block title %}{% if page %}{{ page.title }} · {% endif %}{{ _("Hilfe – mail-analyzer") }}{% endblock %}
-{% block scripts %}<script src="/static/help.js?v={{ help_v }}" defer></script>{% endblock %}
+{% block scripts %}<link rel="stylesheet" href="/static/help.css?v={{ help_v }}"><script src="/static/help.js?v={{ help_v }}" defer></script>{% endblock %}
 {% block content %}
 <main class="page settings-wide help-center{% if page %} has-page{% endif %}">
   <div class="settings-head help-head">

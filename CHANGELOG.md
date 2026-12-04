@@ -3,11 +3,42 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
-## 1.4.1 – 2026-12-04
+## 1.5.0 – 2026-12-04
 
 **Before updating:** the update changes the database (migration 0023) – make a backup first.
 
+### New
+
+- Help center: `?` or "Help" opens pages for every part of the app, laid out like the settings –
+  topics on the left, a search across all pages at the top, a table of contents and previous /
+  next on each page. New: plain-language explanations of how mail travels, why senders can be
+  forged, SPF, DKIM, DMARC, ARC, BIMI, TLS, the mail route, phishing tricks and tracking, with
+  small diagrams that follow the theme, screenshots and a glossary. German and English. The pages
+  are written in Markdown (`src/mailanalyzer/help/`); screenshots are made from the fictional
+  demo data with `tools/help_shots.py`.
+- Explanations on hover: technical terms in the analysis (DKIM, SPF, DMARC, alignment, policy,
+  HELO, rDNS …), the traffic light and its reasons, findings and the statistics explain
+  themselves on hover, keyboard focus or tap – a short text, a small diagram, what the shown
+  result means and a link to the matching help page. Small "?" links lead into the help. On by
+  default in the simple view, off in the expert view; both and the underline can be switched in
+  Settings → Display → Explanations. Pages without explanations load no extra script; the texts
+  are fetched on first use.
+- Colour themes: standard, rainbow, the logo's colours (red, orange, yellow, green, blue,
+  violet), trans and progress, plus graphite and high contrast – each light and dark. A pale mode
+  makes the colours quieter, a larger text size helps reading. With an AI set up, a theme can be
+  made from a description: only the description goes to the AI, only checked colours with
+  enough contrast are kept, at most five own themes. The traffic-light colours stay the same in
+  every theme.
+
 ### Changed
+
+- One look across the app: shared colours, corner radii and text sizes, one style for buttons and
+  focus rings, icons instead of emoji in the navigation and the settings, the current page marked
+  in the top navigation. Tables on simple pages sit in cards.
+- Drafts and outbox open in the mail layout (list and reading pane) instead of separate pages;
+  `/drafts` and `/outbox` lead there.
+- Wording: "mailbox" throughout instead of a mix of account and mailbox; the status page shows
+  mailboxes as cards with "read + tidy" or "read only".
 
 - Address book: "Add contact" and the search are at the top of the page; typing in the search
   narrows the list right away. Contacts are listed compactly under their initial letter, with

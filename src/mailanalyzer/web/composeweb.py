@@ -289,9 +289,9 @@ def compose_save(request: Request, draft_id: int, payload: dict = Body(...)):
     with session_scope(request.app.state.factory) as s:
         d = _draft_or_404(s, draft_id)
         if d.state != "editing":
-            return JSONResponse({"error": "Mail wird gerade gesendet"}, status_code=409)
+            return JSONResponse({"error": translate("Mail wird gerade gesendet", _lang(request, s))}, status_code=409)
         if payload.get("version") and str(payload["version"]) != draft_version(d):
-            return JSONResponse({"error": STALE_DRAFT, "stale": True}, status_code=409)
+            return JSONResponse({"error": translate(STALE_DRAFT, _lang(request, s)), "stale": True}, status_code=409)
         try:
             _apply(d, payload, _config(request))
         except ValueError as exc:

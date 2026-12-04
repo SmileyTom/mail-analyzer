@@ -638,7 +638,9 @@ EN: dict[str, str] = {
     "aus (compose.enabled)": "off (compose.enabled)", "aus": "off",
     "Beantwortet": "Answered", "Weitergeleitet": "Forwarded",
     "Beantwortet entfernt": "Answered removed", "Weitergeleitet entfernt": "Forwarded removed",
-    "Mail wird gerade gesendet": "The mail is being sent", "Absender nicht erlaubt – nur Adressen der eingerichteten Postfächer":
+    "Mail wird gerade gesendet": "The mail is being sent",
+    "Dieser Entwurf wurde inzwischen anderswo gespeichert (anderes Fenster oder vor dem Neuladen). Bitte die Seite neu laden.":
+        "This draft has since been saved elsewhere (another window or before reloading). Please reload the page.", "Absender nicht erlaubt – nur Adressen der eingerichteten Postfächer":
         "Sender not allowed – only addresses of the configured mailboxes", "Kein Empfänger angegeben": "No recipient given",
     "Zu spät – die Mail ist schon unterwegs": "Too late – the mail is already on its way",
     "Aktion nicht möglich": "Action not possible",

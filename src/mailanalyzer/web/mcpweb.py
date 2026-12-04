@@ -21,7 +21,7 @@ from ..mcpserver import MAX_BATCH, McpServer, _error
 from ..mcptools import LEVELS, save_settings as save_mcp, settings as mcp_settings
 from ..assistant import KINDS
 from .assistantweb import active_provider, is_own
-from ..models import AiProvider, ApiToken, AppUser, McpCall, Setting, utcnow
+from ..models import AiProvider, ApiToken, AppUser, McpCall, utcnow
 from ..settings import effective_ui
 from . import authweb
 
