@@ -65,16 +65,20 @@ auth_log = logging.getLogger("mailanalyzer.auth")
 
 
 class HideTokens(logging.Filter):
-    """The invitation link is a right to set up an account until it is used:
-    keep it out of the access log (docker logs, log collectors)."""
+    """The invitation link is a right to set up an account until it is used, the token of a
+    sign-in through Home Assistant until it is used or expires: keep both out of the access log
+    (docker logs, log collectors)."""
     _WELCOME = re.compile(r"(/welcome/)[^/?\s\"]+")
+    _TOKEN = re.compile(r"([?&]token=)[^&\s\"]+")
+
+    def _hide(self, text: str) -> str:
+        return self._TOKEN.sub(r"\1***", self._WELCOME.sub(r"\1***", text))
 
     def filter(self, record: logging.LogRecord) -> bool:
         if isinstance(record.args, tuple):
-            record.args = tuple(self._WELCOME.sub(r"\1***", a) if isinstance(a, str) else a
-                                for a in record.args)
+            record.args = tuple(self._hide(a) if isinstance(a, str) else a for a in record.args)
         elif isinstance(record.msg, str):
-            record.msg = self._WELCOME.sub(r"\1***", record.msg)
+            record.msg = self._hide(record.msg)
         return True
 
 

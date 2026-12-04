@@ -337,3 +337,13 @@ def test_invitation_token_is_hidden_in_the_access_log():
     HideTokens().filter(rec)
     assert "abcDEF123" not in rec.getMessage() and "/welcome/***/totp/start?x=1" in rec.getMessage()
     assert logging.getLogger("uvicorn.access").filters
+
+
+def test_home_assistant_token_is_hidden_in_the_access_log():
+    import logging
+    from mailanalyzer.web.app import HideTokens
+    rec = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
+                            ("172.20.0.1:5", "GET", "/login/ha?token=eyJh.eyJz.c2ln&next=%2Fstatus", "1.1", 303),
+                            None)
+    HideTokens().filter(rec)
+    assert "eyJ" not in rec.getMessage() and "/login/ha?token=***&next=%2Fstatus" in rec.getMessage()
