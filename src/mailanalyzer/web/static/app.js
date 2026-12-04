@@ -84,8 +84,10 @@
     "Tipp: Klick auf eine Zeile wählt jetzt aus, Esc beendet die Auswahl. ⌘-Klick und Shift-Klick gehen auch.": "Tip: a click on a row now selects it, Esc ends the selection. ⌘-click and Shift-click work too.",
     "Server nicht erreichbar – Verbindung prüfen": "Server not reachable – check the connection",
     "Unerwartete Antwort vom Server": "Unexpected answer from the server",
+    "Einen Moment …": "One moment …",
   };
   function T(text) { return (LANG === "en" && EN[text]) || text; }
+  window.maT = T;
 
   // ------------------------------------------------------------- helpers
   async function postJSON(url, body) {
@@ -1632,4 +1634,58 @@
       if (ev.key === "Escape" && input.value) { input.value = ""; apply(); ev.stopPropagation(); }
     });
   }
+})();
+
+// ------------------------------------------------------------------ colour themes
+(function () {
+  document.querySelectorAll(".tp-swatch i[data-c]").forEach(function (i) {
+    if (/^#[0-9a-fA-F]{6}$/.test(i.dataset.c)) i.style.background = i.dataset.c;
+  });
+  const box = document.querySelector(".ai-theme");
+  if (!box) return;
+  const T = window.maT || function (s) { return s; };
+  const desc = box.querySelector(".ai-theme-desc"), go = box.querySelector(".ai-theme-go");
+  const preview = box.querySelector(".ai-theme-preview"), err = box.querySelector(".ai-theme-error");
+  let theme = null;
+  function paint(el, v) {
+    el.textContent = "";
+    ["accent", "bg", "bg2", "line", "fg"].forEach(function (k) { el.style.setProperty("--p-" + k, v[k]); });
+    const side = document.createElement("div"); side.className = "side";
+    const main = document.createElement("div"); main.className = "main";
+    ["txt", "txt short", "btn-demo"].forEach(function (c) { const d = document.createElement("div"); d.className = c; main.appendChild(d); });
+    el.appendChild(side); el.appendChild(main);
+  }
+  function fail(text) { err.textContent = text; err.hidden = false; }
+  async function post(url, data) {
+    const res = await fetch(url, { method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" }, body: JSON.stringify(data) });
+    let out = {};
+    try { out = await res.json(); } catch (e) { /* not JSON */ }
+    if (res.status === 401 && out.reauth) { window.location.href = out.reauth; return null; }
+    return out;
+  }
+  go.addEventListener("click", async function () {
+    err.hidden = true;
+    if (!desc.value.trim()) { desc.focus(); return; }
+    go.disabled = true;
+    const label = go.textContent; go.textContent = T("Einen Moment …");
+    try {
+      const out = await post("/settings/theme/ai", { description: desc.value });
+      if (!out) return;
+      if (!out.ok) { fail(out.error || "?"); return; }
+      theme = out.theme;
+      paint(box.querySelector(".atp-light"), theme.light);
+      paint(box.querySelector(".atp-dark"), theme.dark);
+      box.querySelector(".atp-name").textContent = theme.name;
+      preview.hidden = false;
+    } catch (e) { fail(T("Verbindung fehlgeschlagen")); }
+    finally { go.disabled = false; go.textContent = label; }
+  });
+  desc.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); go.click(); } });
+  box.querySelector(".ai-theme-save").addEventListener("click", async function () {
+    if (!theme) return;
+    const out = await post("/settings/theme/custom", { theme: theme });
+    if (out && out.ok) window.location.reload();
+    else if (out) fail(out.error || "?");
+  });
 })();

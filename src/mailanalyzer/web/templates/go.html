@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="{{ ui.language }}" class="theme-{{ ui.theme }}">
+<html lang="{{ ui.language }}"{{ html_look(ui) }}>
 <head>
   <meta charset="utf-8">
   <meta name="referrer" content="no-referrer">
   <title>{{ _("Link prüfen") }}</title>
-  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/app.css">{{ theme_link(ui) }}
 </head>
 <body class="go-page">
   <main class="go">

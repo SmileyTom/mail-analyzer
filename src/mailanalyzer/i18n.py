@@ -226,6 +226,30 @@ EN: dict[str, str] = {
         "Mails being sent, sent, or that could not be sent appear here.",
     "Kein Entwurf ausgewählt": "No draft selected", "Keine Mail ausgewählt": "No mail selected",
     "Mail ansehen": "View mail", "angekommen": "arrived", "Postfach-Einstellungen": "Mailbox settings",
+    "Helligkeit": "Brightness", "Farbthema": "Colour theme",
+    "Farben passend zum Logo und ein paar ruhige. Die Ampelfarben bleiben in jedem Thema gleich.":
+        "Colours matching the logo and a few calm ones. The traffic-light colours stay the same in every theme.",
+    "Standard": "Standard", "Regenbogen": "Rainbow", "Rot": "Red", "Orange": "Orange", "Gelb": "Yellow",
+    "Grün": "Green", "Blau": "Blue", "Violett": "Violet", "Trans": "Trans", "Progress": "Progress",
+    "Graphit": "Graphite", "Hoher Kontrast": "High contrast", "Blass": "Pale",
+    "Weniger Farbe überall – schlichter und ruhiger. Die Ampel bleibt gut erkennbar.":
+        "Less colour everywhere – plainer and calmer. The traffic light stays easy to see.",
+    "Schriftgröße": "Font size", "groß": "large", "Erklärungen": "Explanations",
+    "Erklärungen beim Überfahren – einfache Ansicht": "Explanations on hover – simple view",
+    "Fachbegriffe wie DKIM oder SPF zeigen beim Überfahren (Handy: Antippen) eine kurze Erklärung mit Link in die Hilfe.":
+        "Technical terms like DKIM or SPF show a short explanation with a link into the help when you hover over them (phone: tap).",
+    "Erklärungen beim Überfahren – Experten-Ansicht": "Explanations on hover – expert view",
+    "Hilfe-Markierungen anzeigen": "Show help markers",
+    "Erklärbare Begriffe sind dezent unterstrichen.": "Terms with an explanation are subtly underlined.",
+    "Eigenes Thema": "Own theme",
+    "Beschreibe Farben und Stimmung – die KI schlägt ein Thema vor. Zur KI geht nur deine Beschreibung; übernommen werden nur geprüfte Farbwerte mit ausreichendem Kontrast.":
+        "Describe colours and mood – the AI suggests a theme. Only your description goes to the AI; only checked colour values with enough contrast are taken.",
+    "z. B. ruhiges Meeresblau mit warmem Sand": "e.g. calm sea blue with warm sand",
+    "Vorschlagen": "Suggest", "Übernehmen": "Apply", "Thema löschen?": "Delete the theme?",
+    "Bitte beschreibe das Thema in ein paar Worten.": "Please describe the theme in a few words.",
+    "Die KI hat kein brauchbares Thema geliefert – bitte anders beschreiben.":
+        "The AI did not return a usable theme – please describe it differently.",
+    "Höchstens fünf eigene Themen – bitte erst eines löschen.": "At most five own themes – please delete one first.",
     "Bei „Nur Passkey“ ohne Ausweichweg helfen diese Codes nicht – dafür unter Schutzstufe „Passwort + Einmalcode als Ausweichweg“ erlauben.":
         "With “Passkey only” and no fallback these codes do not help – allow “password + one-time code as a fallback” under protection level.",
     "Anzeigename und Rolle speichern? Eine geänderte Rolle gilt sofort.":

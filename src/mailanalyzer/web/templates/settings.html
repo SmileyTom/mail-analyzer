@@ -63,8 +63,26 @@
             {% call kit.row(_("Sprache")) %}<select name="language" data-reload="1">
               {% for v, l in [("de", "Deutsch"), ("en", "English")] %}<option value="{{ v }}" {% if ui.language == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
             </select>{% endcall %}
-            {% call kit.row(_("Theme"), _("Hell, dunkel oder wie im Betriebssystem eingestellt.")) %}<select name="theme" data-reload="1">
+            {% call kit.row(_("Helligkeit"), _("Hell, dunkel oder wie im Betriebssystem eingestellt.")) %}<select name="theme" data-reload="1">
               {% for v, l in [("system", _("wie System")), ("light", _("hell")), ("dark", _("dunkel"))] %}<option value="{{ v }}" {% if ui.theme == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+            </select>{% endcall %}
+            <div class="setting-row theme-row" id="themen">
+              <span class="sr-text"><span class="sr-title">{{ _("Farbthema") }}</span><span class="sr-help">{{ _("Farben passend zum Logo und ein paar ruhige. Die Ampelfarben bleiben in jedem Thema gleich.") }}</span></span>
+              <div class="theme-picks" role="radiogroup" aria-label="{{ _("Farbthema") }}">
+                {% for pid, label, colors in palettes %}
+                <label class="theme-pick" title="{{ _(label) }}"><input type="radio" name="palette" value="{{ pid }}" data-reload="1"{% if ui.palette == pid %} checked{% endif %}>
+                  <span class="tp-swatch">{% for c in colors %}<i data-c="{{ c }}"></i>{% endfor %}</span><span class="tp-name">{{ _(label) }}</span></label>
+                {% endfor %}
+                {% for t in ui.custom_themes %}
+                <label class="theme-pick custom" title="{{ t.name }}"><input type="radio" name="palette" value="custom:{{ t.id }}" data-reload="1"{% if ui.palette == "custom:" ~ t.id %} checked{% endif %}>
+                  <span class="tp-swatch">{% for c in (t.light.accent, t.light.bg2, t.dark.bg, t.dark.accent) %}<i data-c="{{ c }}"></i>{% endfor %}</span><span class="tp-name">{{ t.name }}</span></label>
+                {% endfor %}
+              </div>
+            </div>
+            {{ kit.switch("pale", ui.pale, _("Blass"), _("Weniger Farbe überall – schlichter und ruhiger. Die Ampel bleibt gut erkennbar."), attrs='data-reload="1"') }}
+            {% call kit.row(_("Schriftgröße")) %}<select name="font_size" data-reload="1">
+              <option value="normal" {% if ui.font_size == "normal" %}selected{% endif %}>{{ _("normal") }}</option>
+              <option value="large" {% if ui.font_size == "large" %}selected{% endif %}>{{ _("groß") }}</option>
             </select>{% endcall %}
             {% call kit.row(_("Layout")) %}<select name="layout">
               <option value="three_column" {% if ui.layout == "three_column" %}selected{% endif %}>{{ _("3 Spalten (wie Apple Mail)") }}</option>
@@ -74,6 +92,12 @@
               <option value="comfortable" {% if ui.density == "comfortable" %}selected{% endif %}>{{ _("normal") }}</option>
               <option value="compact" {% if ui.density == "compact" %}selected{% endif %}>{{ _("kompakt") }}</option>
             </select>{% endcall %}
+          {% endcall %}
+
+          {% call kit.group(_("Erklärungen"), id="erklaerungen") %}
+            {{ kit.switch("explain_simple", ui.explain_simple, _("Erklärungen beim Überfahren – einfache Ansicht"), _("Fachbegriffe wie DKIM oder SPF zeigen beim Überfahren (Handy: Antippen) eine kurze Erklärung mit Link in die Hilfe.")) }}
+            {{ kit.switch("explain_expert", ui.explain_expert, _("Erklärungen beim Überfahren – Experten-Ansicht")) }}
+            {{ kit.switch("help_marks", ui.help_marks, _("Hilfe-Markierungen anzeigen"), _("Erklärbare Begriffe sind dezent unterstrichen.")) }}
           {% endcall %}
 
           {% call kit.group(_("Mail-Liste")) %}
@@ -98,6 +122,25 @@
             <input type="hidden" name="visible_tabs" value="message">
           {% endcall %}
         </form>
+          {% if assistant_on() %}
+          <div class="s-group ai-theme" data-lang="{{ ui.language }}">
+            <div class="setting-row"><span class="sr-text"><span class="sr-title">{{ icon("ai") }} {{ _("Eigenes Thema") }}</span>
+              <span class="sr-help">{{ _("Beschreibe Farben und Stimmung – die KI schlägt ein Thema vor. Zur KI geht nur deine Beschreibung; übernommen werden nur geprüfte Farbwerte mit ausreichendem Kontrast.") }}</span></span></div>
+            <div class="ai-theme-form">
+              <input type="text" class="ai-theme-desc" maxlength="300" placeholder="{{ _("z. B. ruhiges Meeresblau mit warmem Sand") }}">
+              <button type="button" class="ai-theme-go">{{ _("Vorschlagen") }}</button>
+            </div>
+            <div class="ai-theme-preview" hidden>
+              <div class="atp-boxes"><div class="atp-box atp-light"></div><div class="atp-box atp-dark"></div></div>
+              <span class="atp-name"></span>
+              <button type="button" class="primary ai-theme-save">{{ _("Übernehmen") }}</button>
+            </div>
+            <p class="ai-theme-error err-text" hidden></p>
+            {% if ui.custom_themes %}<div class="ai-theme-list">{% for t in ui.custom_themes %}
+              <form method="post" action="/settings/theme/custom/{{ t.id }}/delete" class="ask-confirm" data-confirm="{{ _("Thema löschen?") }}"><span>{{ t.name }}</span> <button type="submit" class="link danger">{{ _("Löschen") }}</button></form>
+            {% endfor %}</div>{% endif %}
+          </div>
+          {% endif %}
 
         <form method="post" action="/settings" class="autosave">
           <input type="hidden" name="group" value="view">

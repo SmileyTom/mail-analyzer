@@ -275,6 +275,33 @@ class UIConfig(BaseModel):
     # Writing: plain text or formatted (HTML editor); replies like the original or fixed
     compose_format: Literal["plain", "html"] = "plain"
     reply_format: Literal["original", "plain", "html"] = "original"
+    # Look: colour theme (themes.py), calmer colours, larger text
+    custom_themes: list[dict] = Field(default_factory=list)     # before palette: it is checked against them
+    palette: str = "standard"
+    pale: bool = False
+    font_size: Literal["normal", "large"] = "normal"
+    # Explanations: overlay on hover for marked terms, per view; the markers themselves
+    explain_simple: bool = True
+    explain_expert: bool = False
+    help_marks: bool = True
+
+    @field_validator("custom_themes")
+    @classmethod
+    def _custom(cls, v: list[dict]) -> list[dict]:
+        from .themes import clean_list
+        return clean_list(v)
+
+    @field_validator("palette")
+    @classmethod
+    def _palette(cls, v: str, info) -> str:
+        from .themes import valid_palette
+        # an unknown or deleted theme falls back instead of breaking the settings
+        return v if valid_palette(v, info.data.get("custom_themes") or []) else "standard"
+
+    @property
+    def explain(self) -> bool:
+        """Overlay explanations in the current view."""
+        return self.explain_simple if self.view == "simple" else self.explain_expert
 
     @field_validator("visible_tabs")
     @classmethod

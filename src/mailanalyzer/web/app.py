@@ -1908,6 +1908,8 @@ def help_page(request: Request):
                                           {"ui": ui})
 
 
+from ..themes import PALETTES as THEME_PALETTES  # noqa: E402
+
 SETTINGS_TABS = [("accounts", "Postfächer", "mail"), ("display", "Darstellung", "display"),
                  ("features", "Funktionen", "features"), ("backup", "Backup", "backup"),
                  ("transfer", "Export & Import", "transfer")]
@@ -1959,7 +1961,14 @@ def _display_values(form) -> dict:
         "list_badges": form.get("list_badges") == "on",
         "threads": form.get("threads") == "on",
         "visible_tabs": form.getlist("visible_tabs"),
+        "pale": form.get("pale") == "on",
+        "font_size": form.get("font_size") or "normal",
+        "explain_simple": form.get("explain_simple") == "on",
+        "explain_expert": form.get("explain_expert") == "on",
+        "help_marks": form.get("help_marks") == "on",
     }
+    if form.get("palette"):
+        values["palette"] = str(form.get("palette"))
     if form.get("language"):
         values["language"] = form.get("language")
     return values
@@ -2145,6 +2154,7 @@ def _backup_password_set(config: AppConfig) -> bool:
 # --------------------------------------------------------------- login routes
 from . import aboutweb, accountsweb, assistantweb, authweb, composeweb, contactsweb, mcpweb, setupweb  # noqa: E402  (need templates & helpers defined above)
 from . import usersweb  # noqa: E402
+from . import themeweb  # noqa: E402
 
 app.include_router(setupweb.router)
 app.include_router(aboutweb.router)
@@ -2155,6 +2165,7 @@ app.include_router(contactsweb.router)
 app.include_router(mcpweb.router)
 app.include_router(assistantweb.router)
 app.include_router(usersweb.router)
+app.include_router(themeweb.router)
 # user name offered to password managers next to password fields (overridden
 # per page where the user is known; matches the old HTTP Basic user)
 templates.env.globals["login_user"] = os.environ.get("MA_AUTH_USER") or "admin"
@@ -2174,6 +2185,7 @@ def _user_context(request: Request) -> dict:
 
 templates.context_processors.append(_user_context)
 templates.env.globals["settings_tabs"] = SETTINGS_TABS
+templates.env.globals["palettes"] = THEME_PALETTES
 
 
 def icon(name: str, cls: str = "") -> Markup:
@@ -2192,6 +2204,33 @@ def nav_on(active: bool) -> Markup:
 
 
 templates.env.globals["nav_on"] = nav_on
+
+
+def html_look(ui) -> Markup:
+    """Brightness, colour theme, pale and font size as attributes of <html> –
+    set by the server, so nothing flickers."""
+    classes = [f"theme-{getattr(ui, 'theme', 'system')}"]
+    if getattr(ui, "pale", False):
+        classes.append("pale")
+    if getattr(ui, "font_size", "normal") == "large":
+        classes.append("font-l")
+    if getattr(ui, "explain", False):
+        classes.append("explain")
+    if not getattr(ui, "help_marks", True):
+        classes.append("no-help-marks")
+    palette = getattr(ui, "palette", "standard") or "standard"
+    return Markup(' class="{}" data-palette="{}"').format(" ".join(classes), palette)
+
+
+def theme_link(ui) -> Markup:
+    palette = getattr(ui, "palette", "") or ""
+    if not palette.startswith("custom:"):
+        return Markup("")
+    return Markup('\n  <link rel="stylesheet" href="/theme.css?v={}">').format(palette[7:])
+
+
+templates.env.globals["html_look"] = html_look
+templates.env.globals["theme_link"] = theme_link
 templates.env.globals["has_accounts"] = lambda: bool(
     getattr(app.state, "config", None) is not None and app.state.config.accounts)
 templates.env.globals["upload_only_mode"] = lambda: bool(

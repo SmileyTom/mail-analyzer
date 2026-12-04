@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ ui.language }}" class="theme-{{ ui.theme }}">
+<html lang="{{ ui.language }}"{{ html_look(ui) }}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,7 +9,7 @@
   <link rel="icon" href="/static/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
   <meta name="theme-color" content="#26264a">
-  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/app.css">{{ theme_link(ui) }}
   <script src="/static/early.js"></script>
   <script src="/static/app.js" defer></script>
   {% block scripts %}{% endblock %}
