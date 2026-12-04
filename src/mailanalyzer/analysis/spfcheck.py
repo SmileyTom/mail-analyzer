@@ -24,7 +24,7 @@ import spf
 
 from .authresults import parse_ar, parse_received_spf, trusted_headers
 from .base import AnalysisContext, Module, ModuleResult
-from .received import parse_route
+from .received import local_hop, parse_route
 
 
 def _valid_ip(ip: str | None) -> bool:
@@ -55,9 +55,20 @@ def find_boundary(ctx: AnalysisContext) -> dict:
     hops = parse_route(ctx.values("Received"))  # top (newest) first
     if ctx.trust_boundary:
         candidate = None
+        inside = False
+        below = None
         for hop in hops:
             if not ctx.is_trusted_host(hop["by_host"]):
+                below = hop
                 break  # left the provider's infrastructure
+            inside = True
+            if not hop["from_ip"]:
+                if local_hop(hop):
+                    continue  # local delivery inside the provider
+                # the provider took the mail here, but from whom is not readable: what is
+                # below was written by the sender – no guessing (SR6 B6-01)
+                return {"ip": None, "helo": None, "method": None, "hop_index": hop["index"],
+                        "explanation": "Übergabe an den Provider ohne lesbare IP – nicht bestimmbar"}
             if hop["from_ip"] and not hop["public_ip"]:
                 continue  # internal hop
             if hop["from_ip"] and ctx.is_trusted_host(hop["from_rdns"]):   # not the HELO (SR4 B4-01)
@@ -72,7 +83,17 @@ def find_boundary(ctx: AnalysisContext) -> dict:
             return {"ip": candidate["from_ip"], "helo": candidate["from_helo"], "method": "Trust-Boundary",
                     "hop_index": candidate["index"],
                     "explanation": "letzter vertrauenswürdiger Hop mit öffentlicher IP"}
-    for hop in hops:
+        if inside:
+            # the provider's last hop came from one of its own machines: the hop below was
+            # written by that machine (a host missing from the trust boundary) – only that
+            # one, never further down, where the sender writes (SR6 B6-01)
+            if below is not None and below["public_ip"]:
+                return {"ip": below["from_ip"], "helo": below["from_helo"], "method": "Heuristik",
+                        "hop_index": below["index"],
+                        "explanation": "Hop direkt unter der Trust-Boundary (Provider-Host nicht in der Liste?)"}
+            return {"ip": None, "helo": None, "method": None, "hop_index": None,
+                    "explanation": "keine verbindende IP ermittelbar"}
+    for hop in hops:    # only when no hop of the provider is known at all
         if hop["public_ip"]:
             return {"ip": hop["from_ip"], "helo": hop["from_helo"], "method": "Heuristik",
                     "hop_index": hop["index"],

@@ -60,29 +60,83 @@ def _is_public(ip: str) -> bool:
         return False
 
 
+def _groups(text: str) -> list[str]:
+    """The top-level parenthesised groups of ``text`` (contents, without the parentheses)."""
+    out, depth, start = [], 0, 0
+    for i, ch in enumerate(text):
+        if ch == "(":
+            if depth == 0:
+                start = i + 1
+            depth += 1
+        elif ch == ")" and depth:
+            depth -= 1
+            if depth == 0:
+                out.append(text[start:i])
+    return out
+
+
+_CLIENT_TEXT = re.compile(r"\b(?:helo|ehlo|ident|auth|user)=\S*|[^\s()]*@", re.I)
+_LITERAL = re.compile(r"^\[(?:IPv6:)?([0-9a-fA-F:.]+)\](?::\d+)?$", re.I)
+
+
+def _ip(text: str) -> str | None:
+    try:
+        return str(ipaddress.ip_address(text.strip()))
+    except ValueError:
+        return None
+
+
+def _logged_peer(frm: str) -> tuple[str | None, str | None]:
+    """(IP, rDNS) of the connecting client as the receiving server logged them.
+
+    The from-clause starts with the HELO the client chose, and some MTAs add more
+    client text in comments: qmail/CommuniGate "(HELO x)", Exim "helo=x ident=y",
+    Sendmail/qmail "ident@…". None of that may yield the address (SR5 B5-01,
+    SR6 B6-01). The server's own record is the LAST comment that is not a HELO
+    note – Postfix/Sendmail "(rdns [ip])", Exim "([ip]:port helo=…)", qmail and
+    Exchange "(ip)" / "(user@ip)" – or, with no such comment, Exim's and
+    CommuniGate's "[ip]" / "[ip]:port" in the first place."""
+    parts = frm.split(None, 1)
+    if not parts:
+        return None, None
+    first, rest = parts[0], (parts[1] if len(parts) > 1 else "")
+    groups = [g for g in _groups(rest) if not re.match(r"\s*(?:helo|ehlo)\b", g, re.I)]
+    if groups:
+        g = _CLIENT_TEXT.sub(" ", groups[-1])
+        g = " ".join(_groups(g) and re.sub(r"\([^()]*\)", " ", g).split() or g.split())   # "(may be forged)"
+        brackets = _IP_BRACKET.findall(g)
+        if brackets:
+            ip = _ip(brackets[-1])
+            m = re.match(r"^([^\s\[\]]+)\s+\[", g)
+            rdns = m.group(1) if m and _HOST.match(m.group(1)) else None
+            return ip, (rdns if ip else None)
+        tokens = g.split()
+        if len(tokens) == 1:
+            m = _LITERAL.match(tokens[0])
+            return _ip(m.group(1) if m else tokens[0]), None
+        if tokens or len(groups) > 1:
+            return None, None
+        rest = ""            # Exim "[ip] (ident=…)": the comment held only client text
+    elif "(" in rest:        # only HELO notes: the address can only be Exim's/CommuniGate's literal
+        rest = re.sub(r"\([^()]*\)", " ", rest)
+    else:                    # no comment at all: nothing the server logged – "[ip]" may be the HELO
+        return None, None
+    if rest.strip():         # anything else after it: not a layout we know
+        return None, None
+    m = _LITERAL.match(first)
+    return (_ip(m.group(1)) if m else None), None
+
+
 def parse_received(value: str) -> dict:
     head, sep, date_part = value.rpartition(";")
     if not sep:
         head, date_part = value, ""
     clauses = _split_clauses(head.strip())
     hop: dict = {k: clauses.get(k) for k in KEYWORDS}
-    frm = clauses.get("from") or ""
-    first, _, rest = frm.strip().partition(" ")
-    hop["from_helo"] = first or None
-    # The first token is the HELO the client chose – "[10.0.0.5]" there proves
-    # nothing (SR5 B5-01). The address is the one the receiving server logged in
-    # the comment after it: Postfix/Sendmail "(rdns [ip])", Exchange "(ip)",
-    # Exim "([ip] helo=…)" – without the helo= value, which the client chose too.
-    comment = re.sub(r"\b(?:helo|ehlo)=\S+", " ", rest, flags=re.I)
-    ips = _IP_BRACKET.findall(comment) or _IP_PAREN.findall(comment)
-    if not ips and _IP_BRACKET.fullmatch(first) and re.search(r"\bhelo=", rest, re.I):
-        ips = _IP_BRACKET.findall(first)     # Exim without reverse DNS: "[ip] (helo=…)"
-    hop["from_ip"] = ips[0] if ips else None
-    rdns = None
-    m = re.search(r"\(([^()\[\]\s]+)\s*\[", comment)
-    if m and _HOST.match(m.group(1)):
-        rdns = m.group(1)
-    hop["from_rdns"] = rdns
+    frm = (clauses.get("from") or "").strip()
+    parts = frm.split(None, 1)
+    hop["from_helo"] = parts[0] if parts else None
+    hop["from_ip"], hop["from_rdns"] = _logged_peer(frm)
     by = clauses.get("by") or ""
     hop["by_host"] = by.split()[0] if by.split() else None
     hop["protocol"] = (clauses.get("with") or "").split()[0] if clauses.get("with") else None
@@ -141,12 +195,25 @@ def _org(host: str | None) -> str | None:
     return org_domain(host)
 
 
+_LOCAL_PROTOCOLS = {"LMTP", "LMTPS", "LMTPA", "LMTPSA", "LOCAL", "HTTP", "HTTPS", "IMAP", "UTF8LMTP", "UTF8LMTPS"}
+
+
+def local_hop(hop: dict) -> bool:
+    """A hop inside the provider that has no connecting address by nature – a
+    local delivery (LMTP, pickup, webmail) – and may be passed on the way down.
+    Any other hop without a readable address ends the search: what lies below
+    it cannot be told apart from what the sender wrote (SR6 B6-01)."""
+    return not hop.get("from") or (hop.get("protocol") or "").upper() in _LOCAL_PROTOCOLS
+
+
 def entry_hop(chrono: list[dict]) -> dict | None:
     """The hop where the mail entered the provider: oldest hop received by a
     trusted host from an untrusted, public sender."""
     candidate = None
     for hop in reversed(chrono):  # newest first
         if not hop.get("trusted_by"):
+            break
+        if not hop["from_ip"] and not local_hop(hop):
             break
         if hop["from_ip"] and hop["public_ip"] and not hop.get("trusted_from"):
             candidate = hop

@@ -29,6 +29,16 @@ from bisect import bisect_right
 MAX_DEPTH = 256
 MAX_PENDING = 6         # formatting elements reopened after an implicit close
 MAX_REOPEN = 8          # elements reopened when a formatting element ends inside them
+MAX_REOPEN_TAG = 2000   # a longer start tag is reopened without its attributes (SR6 C6-02)
+PASS_THROUGH = 16_384   # inputs this small with few "<" go to the cleaner unchanged
+# the parser lowercases ASCII letters only – "Ä" or the Kelvin sign stay as they are;
+# str.lower() would turn </xÄ> into </xä>, an end tag the parser ignores (SR6 C6-01)
+_ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+
+
+def _ascii_ci(name: str) -> str:
+    """A regex for ``name`` that ignores ASCII case only (re.I also folds "ſ", "K" …)."""
+    return "".join(f"[{c}{c.upper()}]" if "a" <= c <= "z" else re.escape(c) for c in name)
 
 _S = r"[\t\n\f\r ]"
 _VALUE = r"""(?:"[^"]*+(?:"|\Z)|'[^']*+(?:'|\Z)|[^\t\n\f\r >]*+)"""
@@ -77,8 +87,9 @@ class _Model:
     """The stack of open elements, with the positions of each name and of each
     kind of scope boundary, so every lookup is O(1)."""
 
-    def __init__(self, max_depth: int):
+    def __init__(self, max_depth: int, budget: int = 0):
         self.max_depth = max_depth
+        self.budget = budget          # bytes that reopened start tags may add in all (SR6 C6-02)
         self.stack: list[tuple[str, bool, str]] = []       # (name, kept, start tag as written)
         self.pos: dict[str, list[int]] = {}
         self.sets: dict[str, list[int]] = {k: [] for k in _SETS}
@@ -141,10 +152,23 @@ class _Model:
                 self.pending.append((name, tag))
                 del self.pending[:-MAX_PENDING]
 
+    def reopen_tag(self, name: str, tag: str) -> str | None:
+        """The start tag to write again – shortened when long, none once the
+        budget is spent (then the text stays, only that formatting goes)."""
+        if len(tag) > MAX_REOPEN_TAG:
+            tag = f"<{name}>"
+        if len(tag) > self.budget:
+            return None
+        self.budget -= len(tag)
+        return tag
+
     def reconstruct(self) -> None:
         if self.pending:
             todo, self.pending = self.pending, []
             for name, tag in todo:
+                tag = self.reopen_tag(name, tag)
+                if tag is None:
+                    break
                 self.push(name, tag)
 
     def emit(self, text: str) -> None:
@@ -224,6 +248,9 @@ def _end(m: _Model, name: str) -> None:
         if len(above) <= MAX_REOPEN:
             m.pop_to(i, own=name, remember=False)
             for n, _, tag in above:
+                tag = m.reopen_tag(n, tag)
+                if tag is None:        # out of budget: what is still open stays closed
+                    break
                 m.push(n, tag)
         return                                   # deeper: kept open (overestimate, safe)
     i = m.top(name)
@@ -255,9 +282,11 @@ def _end(m: _Model, name: str) -> None:
 def flatten(html: str, max_depth: int = MAX_DEPTH) -> str:
     """``html`` written again with at most ``max_depth`` levels of nesting (text
     kept). Returned unchanged when it cannot be that deep."""
-    if not html or html.count("<") <= max_depth:
+    # Few "<" cannot nest deeply – but the cleaner itself reopens formatting with all
+    # its attributes after every implied close, so only small inputs skip the rewrite
+    if not html or (html.count("<") <= max_depth and len(html) <= PASS_THROUGH):
         return html
-    m = _Model(max_depth)
+    m = _Model(max_depth, budget=len(html) + 65_536)
     pos = 0
     n = len(html)
     while pos < n:
@@ -274,7 +303,7 @@ def flatten(html: str, max_depth: int = MAX_DEPTH) -> str:
         name = t.group(2)
         if name is None or t.group(5) != ">":     # comment, doctype, bogus – or a tag cut off at the end
             continue
-        name = name.lower()
+        name = name.translate(_ASCII_LOWER)
         if t.group(1):
             _end(m, name)
             continue
@@ -283,7 +312,7 @@ def flatten(html: str, max_depth: int = MAX_DEPTH) -> str:
             if name == "plaintext":
                 end = n
             else:
-                e = re.compile(rf"</{re.escape(name)}(?=[\t\n\f\r />])", re.I).search(html, pos)
+                e = re.compile(rf"</{_ascii_ci(name)}(?=[\t\n\f\r />])").search(html, pos)
                 end = e.start() if e else n
             # raw text without any markup in it, for a parser that reads it as
             # markup after all (<style> inside <svg>, a dropped <title>): "<!--"

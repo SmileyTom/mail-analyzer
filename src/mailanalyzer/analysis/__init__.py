@@ -36,7 +36,7 @@ from .spfcheck import SpfModule
 
 log = logging.getLogger(__name__)
 
-PIPELINE_VERSION = 6
+PIPELINE_VERSION = 7
 REGISTRY: list[Module] = [ReceivedModule(), AuthResultsModule(), DkimModule(), ArcModule(),
                           SpfModule(), DmarcModule(), IndicatorsModule(), BimiModule()]
 MODULES = {m.name: m for m in REGISTRY}
@@ -52,7 +52,9 @@ MODULES = {m.name: m for m in REGISTRY}
 # IP is the same (see SpfModule).
 # Version 6 (review 5): the connecting IP is the one the receiving server
 # logged, never an IP literal the client gave as HELO.
-MODULE_SINCE = {"received": 6, "auth_results": 6, "spf": 6, "dmarc": 6, "indicators": 5, "bimi": 6}
+# Version 7 (review 6): no client text in the hop comment (HELO notes, ident)
+# yields the IP; a provider hop without a readable IP ends the boundary search.
+MODULE_SINCE = {"received": 7, "auth_results": 7, "spf": 7, "dmarc": 7, "indicators": 5, "bimi": 7}
 
 
 def modules_for_upgrade(from_version: int, configured: list[str]) -> list[str]:

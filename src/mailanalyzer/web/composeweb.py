@@ -260,6 +260,17 @@ TRUNCATED_FORWARD = ("Von dieser Mail ist nur der Kopf gespeichert (sie war zu g
 BAD_IDENTITY = "Absender nicht erlaubt – nur Adressen der eingerichteten Postfächer"
 
 
+def _preclean(payload: dict) -> dict:
+    """The payload with its formatted text already cleaned – done before a database
+    session is opened, so slow cleaning never holds a pooled connection (SR6 C6-01).
+    Raises HtmlTooLarge (a ValueError)."""
+    if "body_html" not in payload:
+        return payload
+    from .. import composehtml
+    value = payload.get("body_html")
+    return {**payload, "body_html": composehtml.clean(str(value)) if value else None, "_cleaned": True}
+
+
 def _apply(d: Draft, payload: dict, config: AppConfig) -> None:
     """Raises ValueError for a sender identity that is not one of the user's own."""
     if "identity" in payload:
@@ -276,7 +287,10 @@ def _apply(d: Draft, payload: dict, config: AppConfig) -> None:
     if "body_html" in payload:   # formatted text from the editor; empty = plain text
         from .. import composehtml
         value = payload.get("body_html")
-        d.body_html = composehtml.clean(str(value)) if value else None   # HtmlTooLarge is a ValueError
+        if payload.get("_cleaned"):
+            d.body_html = value
+        else:
+            d.body_html = composehtml.clean(str(value)) if value else None   # HtmlTooLarge is a ValueError
     if d.body_html and ("body" in payload or "body_html" in payload):
         from .. import composehtml   # the text part always matches the formatted one (SR4 C-10)
         d.body = composehtml.to_text(d.body_html)[:2_000_000]
@@ -286,6 +300,10 @@ def _apply(d: Draft, payload: dict, config: AppConfig) -> None:
 @router.post("/compose/{draft_id}/save")
 def compose_save(request: Request, draft_id: int, payload: dict = Body(...)):
     _require(request)
+    try:
+        payload = _preclean(payload)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
     with session_scope(request.app.state.factory) as s:
         d = _draft_or_404(s, draft_id)
         if d.state != "editing":
@@ -372,6 +390,10 @@ def _send(request: Request, draft_id: int, payload: dict):
     config = _config(request)
     store = request.app.state.store
     box = outbox(request)
+    try:
+        payload = _preclean(payload)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
     with session_scope(request.app.state.factory) as s:
         lang = _lang(request, s)
 
@@ -454,6 +476,10 @@ async def compose_send(request: Request, draft_id: int, payload: dict = Body(...
 
 
 def _save_only(request: Request, draft_id: int, payload: dict) -> None:
+    try:
+        payload = _preclean(payload)
+    except ValueError:
+        return
     with session_scope(request.app.state.factory) as s:
         d = s.get(Draft, draft_id)
         if d is not None and d.state == "editing":
