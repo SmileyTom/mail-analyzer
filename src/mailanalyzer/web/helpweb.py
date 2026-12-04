@@ -60,9 +60,9 @@ def help_terms(request: Request) -> Response:
 
 @router.get("/help/shots/{name}")
 def help_shot(name: str):
-    m = re.fullmatch(r"([a-z0-9][a-z0-9-]{0,60})\.webp", name)
-    path = helpdocs.shot_file(m.group(1)) if m else None
-    if path is None:
+    m = re.fullmatch(r"([a-z0-9][a-z0-9-]{0,60})(?:\.(de|en))?\.webp", name)
+    path = helpdocs.shot_file(m.group(1), m.group(2) or "") if m else None
+    if path is None or path.name != name:
         raise HTTPException(404)
     return FileResponse(path, media_type="image/webp", headers=_CACHE)
 

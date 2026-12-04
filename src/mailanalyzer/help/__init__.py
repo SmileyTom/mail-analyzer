@@ -73,11 +73,34 @@ def diagram_svg(name: str, lang: str) -> str:
     return ""
 
 
-def shot_file(name: str) -> Path | None:
+def shot_file(name: str, lang: str = "de") -> Path | None:
+    """A screenshot in the page language, else in German, else without language."""
     if not _ID.match(name):
         return None
-    p = ROOT / "shots" / f"{name}.webp"
-    return p if p.is_file() else None
+    for p in (ROOT / "shots" / f"{name}.{lang}.webp", ROOT / "shots" / f"{name}.de.webp",
+              ROOT / "shots" / f"{name}.webp"):
+        if p.is_file():
+            return p
+    return None
+
+
+SHOT_SCALE = 1.5     # screenshots are saved at 1.5 pixels per CSS pixel (tools/help_shots.py)
+
+
+def webp_size(path: Path) -> tuple[int, int] | None:
+    """Width and height of a WebP picture, read from its header (no image library needed)."""
+    head = path.read_bytes()[:30]
+    if len(head) < 30 or head[:4] != b"RIFF" or head[8:12] != b"WEBP":
+        return None
+    kind = head[12:16]
+    if kind == b"VP8X":
+        return 1 + int.from_bytes(head[24:27], "little"), 1 + int.from_bytes(head[27:30], "little")
+    if kind == b"VP8 ":
+        return int.from_bytes(head[26:28], "little") & 0x3FFF, int.from_bytes(head[28:30], "little") & 0x3FFF
+    if kind == b"VP8L":
+        bits = int.from_bytes(head[21:25], "little")
+        return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
+    return None
 
 
 _BLOCK = re.compile(r"^[ \t]*\[\[(details:[^\]\n]*|/details|tip|/tip|warn|/warn)\]\][ \t]*$", re.M)
@@ -155,10 +178,13 @@ def render(src: str, lang: str) -> tuple[str, list[tuple[str, str, int]], list[s
             name, _, caption = arg.partition("|")
             name = name.strip()
             shots.append(name)
-            if shot_file(name) is None:
+            f = shot_file(name, lang)
+            if f is None:
                 return ""
             cap = html.escape(caption.strip())
-            return (f'<figure class="shot"><img src="/help/shots/{name}.webp" alt="{cap}" loading="lazy" '
+            size = webp_size(f)
+            dims = f' width="{round(size[0] / SHOT_SCALE)}" height="{round(size[1] / SHOT_SCALE)}"' if size else ""
+            return (f'<figure class="shot"><img src="/help/shots/{f.name}"{dims} alt="{cap}" loading="lazy" '
                     f'decoding="async"><figcaption>{cap}</figcaption></figure>')
         return m.group(0)
     out = re.sub(r"\[\[((?:pill|key|diagram|shot):[^\]]*)\]\]", inline, out)

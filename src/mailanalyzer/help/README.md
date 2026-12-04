@@ -9,7 +9,7 @@ help/
   de/terms.yaml     short explanations for the hover overlay
   en/terms.yaml
   diagrams/<name>.svg   small diagrams, shared by both languages
-  shots/<name>.webp     screenshots (made by tools/help_shots.py)
+  shots/<name>.<lang>.webp   screenshots per language (made by tools/help_shots.py)
 ```
 
 Pages are rendered once when the app starts. A test checks that every page exists in both
@@ -39,7 +39,7 @@ Plain Markdown (CommonMark plus tables). Raw HTML is not allowed. Additions:
 |---|---|
 | `## Was du siehst {#ergebnis}` | heading with a fixed anchor (`/help/dkim#ergebnis`); use fixed anchors for everything the app links to |
 | `[[diagram:dkim]]` | the diagram `diagrams/dkim.svg` |
-| `[[shot:auth-tab\|Der Reiter Authentifizierung]]` | screenshot `shots/auth-tab.webp` with caption |
+| `[[shot:auth-tab\|Der Reiter Authentifizierung]]` | screenshot `shots/auth-tab.<lang>.webp` with caption; a missing picture is left out |
 | `[[details:Für Fachleute]]` … `[[/details]]` | a folded section |
 | `[[tip]]` … `[[/tip]]`, `[[warn]]` … `[[/warn]]` | a hint or warning box |
 | `[[pill:pass]]` `[[pill:fail]]` … | a result badge as in the app (pass, fail, softfail, neutral, none, temperror, permerror, high, warn, ok) |
@@ -78,3 +78,9 @@ At most three sentences per `text`, written for someone without any mail-securit
 - Short sentences. First what it means for the reader, then how it works; technical details
   go into `[[details:…]]`.
 - The English page is written for English readers, not translated word by word.
+
+## Screenshots
+
+`python tools/help_shots.py [name ...]` builds the fictional demo instance and saves every
+picture listed in its `SHOTS` table in German and English. Add a new picture there (page,
+settings, the part to cut out), then reference it with `[[shot:name|caption]]`.

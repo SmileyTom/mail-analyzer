@@ -1,0 +1,240 @@
+"""Screenshots for the in-app help, made from the fictional demo data.
+
+    pip install playwright pillow && python -m playwright install chromium
+    python tools/help_shots.py [name ...]
+
+Uses the demo instance of tools/screenshots.py (fictional senders on .example
+domains, personal parts blurred) and saves each picture per language as
+src/mailanalyzer/help/shots/<name>.<lang>.webp – cut to the part the help
+text talks about, small enough for the package. A page whose picture is
+missing simply shows none. Run again after UI changes.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import screenshots as base  # noqa: E402
+from mailanalyzer.config import load_config  # noqa: E402
+from mailanalyzer.i18n import t as translate  # noqa: E402
+
+OUT = base.ROOT / "src/mailanalyzer/help/shots"
+PHISH, NORDLICHT, ANNA, BLITZ, DHL, STADTWERKE, KINO, BUCHWURM, TSV = range(901, 910)
+SCALE = 1.5          # pixels per CSS pixel in the saved picture
+QUALITY = 72
+
+# name: dict(url, ui (settings), view (w, h), crop, dark, prepare (callable(page)))
+#   crop: "page" | css selector(s) united | ("section", tag, first heading[, last heading])
+SHOTS: dict[str, dict] = {
+    "welcome-overview": dict(url=f"/mail?view=inbox&msg={PHISH}", ui=dict(view="simple"), crop="page",
+                             view_size=(1200, 720), scale=1.25),
+    "traffic-light-verdict": dict(url=f"/mail?view=inbox&msg={TSV}", ui=dict(view="simple"),
+                                  crop=[".pane-inner .msg-head h1", ".pane-inner .verdict", ".sender-simple"]),
+    "traffic-light-red": dict(url=f"/mail?view=inbox&msg={PHISH}", ui=dict(view="simple"),
+                              crop=[".pane-inner .verdict", ".sender-simple"]),
+    "views-expert-tabs": dict(url=f"/mail?view=inbox&msg={STADTWERKE}&tab=auth", ui=dict(view="expert"),
+                              crop="page", dark=True, view_size=(1200, 720), scale=1.25),
+    "mail-list-sidebar": dict(url="/mail?view=inbox", ui=dict(view="expert"), crop=[".sidebar", ".list"],
+                              max_h=560),
+    "selection-bar": dict(url="/mail?view=inbox", ui=dict(view="expert"), crop=[".list", ".selbar"],
+                          view_size=(1280, 640),
+                          prepare=lambda page: [page.locator("li.msg input.sel").nth(i).check(force=True)
+                                                for i in (1, 2, 3)]),
+    "upload-dropstart": dict(url="/mail?view=uploads", ui=dict(view="expert"), crop=[".dropstart"]),
+    "actions-toolbar": dict(url=f"/mail?view=inbox&msg={NORDLICHT}", ui=dict(view="expert"),
+                            crop=[".pane-inner .msg-head"]),
+    "indicators-tab": dict(url=f"/mail?view=inbox&msg={PHISH}&tab=indicators", ui=dict(view="expert"),
+                           crop=("tab",), max_h=620),
+    "tab-auth-compare": dict(url=f"/mail?view=inbox&msg={STADTWERKE}&tab=auth", ui=dict(view="expert"),
+                             crop=[".auth-head", "table.compare"]),
+    "auth-tab": dict(url=f"/mail?view=inbox&msg={STADTWERKE}&tab=auth", ui=dict(view="expert"),
+                     crop=("section", "h2", "DMARC"), view_size=(1280, 2400)),
+    "auth-spf": dict(url=f"/mail?view=inbox&msg={STADTWERKE}&tab=auth", ui=dict(view="expert"),
+                     crop=("section", "h2", "SPF"), view_size=(1280, 2400)),
+    "auth-dkim": dict(url=f"/mail?view=inbox&msg={STADTWERKE}&tab=auth", ui=dict(view="expert"),
+                      crop=("section", "h2", "DKIM"), view_size=(1280, 2400)),
+    "tab-route": dict(url=f"/mail?view=inbox&msg={STADTWERKE}&tab=route", ui=dict(view="expert"),
+                      crop=("tab",), max_h=520),
+    "headers-tab": dict(url=f"/mail?view=inbox&msg={BUCHWURM}&tab=headers", ui=dict(view="expert"),
+                        crop=("section", "h2", "Wichtige Header"), view_size=(1280, 2400), max_h=380),
+    "stats-dashboard": dict(url="/stats", ui=dict(view="expert"), crop="page", view_size=(1100, 820), dark=True,
+                            scale=1.25),
+    "stats-auth": dict(url="/stats", ui=dict(view="expert"), crop=("card", "DMARC, DKIM und SPF im Verlauf",
+                                                                  "Schutzniveau der Absender"),
+                       view_size=(1280, 1800)),
+    "stats-tls": dict(url="/stats", ui=dict(view="expert"), crop=("card", "Verschlüsselung beim Transport"),
+                      view_size=(1280, 1800)),
+    "search-scope": dict(url="/mail?view=all&q=dmarc%3Anone", ui=dict(view="expert"), crop=[".list"],
+                         max_h=440),
+    "contacts-book": dict(url="/contacts", ui=dict(view="expert"), crop=["main"], max_h=420, view_size=(820, 800)),
+    "compare-view": dict(url=f"/compare?a={DHL}&b={BLITZ}", ui=dict(view="expert"), crop=["main"], max_h=640,
+                         view_size=(1000, 900)),
+    "mailbox-form": dict(url="/settings/accounts/new", ui=dict(view="expert"), crop=["main"], max_h=760),
+    "appearance-themes": dict(url="/settings?tab=display", ui=dict(view="expert"),
+                              crop=[".theme-row"], view_size=(1280, 1200)),
+    "compose-editor": dict(url="compose", ui=dict(view="expert", compose_format="html", reply_format="html"),
+                           crop="page", view_size=(1000, 760)),
+}
+SHOTS["route-tab"] = SHOTS["tab-route"]
+
+CROP_JS = """([kind, a, b]) => {
+  const vis = (el) => el && el.getClientRects().length;
+  const box = (r) => ({x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height});
+  if (kind === "tab") {
+    const nav = document.querySelector(".pane-inner nav.tabs");
+    const pane = document.querySelector(".pane-inner");
+    if (!nav || !pane) return null;
+    const n = nav.getBoundingClientRect(), p = pane.getBoundingClientRect();
+    return {x: p.left + scrollX, y: n.top + scrollY, w: p.width, h: p.bottom - n.top};
+  }
+  if (kind === "card") {
+    const hs = [...document.querySelectorAll("h3")].filter(vis);
+    const pick = (t) => hs.find((h) => h.textContent.trim().startsWith(t));
+    const cards = [a, b].filter(Boolean).map((t) => pick(t)).filter(Boolean).map((h) => h.closest("section, .card") || h.parentElement);
+    if (!cards.length) return null;
+    const rs = cards.map((c) => c.getBoundingClientRect());
+    const l = Math.min(...rs.map((r) => r.left)), t = Math.min(...rs.map((r) => r.top));
+    const r = Math.max(...rs.map((r) => r.right)), bo = Math.max(...rs.map((r) => r.bottom));
+    return {x: l + scrollX, y: t + scrollY, w: r - l, h: bo - t};
+  }
+  // section: from heading a to the heading after b (or after a)
+  const tag = a.tag, hs = [...document.querySelectorAll(tag)].filter(vis);
+  const i = hs.findIndex((h) => h.textContent.trim().startsWith(a.first));
+  if (i < 0) return null;
+  let j = a.last ? hs.findIndex((h, k) => k >= i && h.textContent.trim().startsWith(a.last)) : i;
+  const start = hs[i].getBoundingClientRect(), par = hs[i].parentElement.getBoundingClientRect();
+  const after = hs[j + 1] && hs[j + 1].parentElement === hs[i].parentElement ? hs[j + 1].previousElementSibling : null;
+  const next = after ? after.getBoundingClientRect().bottom : par.bottom;
+  return {x: par.left + scrollX, y: start.top + scrollY, w: par.width, h: next - start.top};
+}"""
+UNION_JS = """(sels) => {
+  const rs = sels.map((s) => document.querySelector(s)).filter((e) => e && e.getClientRects().length)
+                 .map((e) => e.getBoundingClientRect());
+  if (!rs.length) return null;
+  const l = Math.min(...rs.map((r) => r.left)), t = Math.min(...rs.map((r) => r.top));
+  const r = Math.max(...rs.map((r) => r.right)), b = Math.max(...rs.map((r) => r.bottom));
+  return {x: l + scrollX, y: t + scrollY, w: r - l, h: b - t};
+}"""
+
+
+def save_webp(png: Path, dest: Path, scale: float = SCALE) -> int:
+    from PIL import Image
+    with Image.open(png) as im:
+        im = im.convert("RGB")
+        w, h = im.size
+        k = scale / 2                                   # captured at 2x
+        im = im.resize((round(w * k), round(h * k)), Image.Resampling.LANCZOS)
+        im.save(dest, "WEBP", quality=QUALITY, method=6)
+    return dest.stat().st_size
+
+
+def crop_box(page, spec: dict, lang: str) -> dict | None:
+    crop = spec["crop"]
+    if crop == "page":
+        return None
+    if isinstance(crop, list):
+        b = page.evaluate(UNION_JS, crop)
+    elif crop[0] == "section":
+        _, tag, first, *last = crop
+        b = page.evaluate(CROP_JS, ["section", {"tag": tag, "first": translate(first, lang),
+                                                "last": translate(last[0], lang) if last else None}, None])
+    elif crop[0] == "card":
+        b = page.evaluate(CROP_JS, ["card", translate(crop[1], lang), translate(crop[2], lang) if len(crop) > 2 else None])
+    else:
+        b = page.evaluate(CROP_JS, ["tab", None, None])
+    if not b:
+        raise RuntimeError(f"nothing to cut out: {crop}")
+    pad = 8
+    x, y = max(0, b["x"] - pad), max(0, b["y"] - pad)
+    h = b["h"] + 2 * pad
+    if spec.get("max_h"):
+        h = min(h, spec["max_h"])
+    return {"x": x, "y": y, "width": b["w"] + 2 * pad, "height": h}
+
+
+def take(page, ctx_base: str, url_db: str, config, name: str, spec: dict, lang: str, tmp: Path) -> None:
+    base.set_ui(url_db, config, language=lang, theme="dark" if spec.get("dark") else "light",
+                palette="standard", **spec.get("ui", {}))
+    w, h = spec.get("view_size", (1280, 800))
+    page.set_viewport_size({"width": w, "height": h})
+    url = spec["url"]
+    if url == "compose":
+        page.goto(ctx_base + "/mail?view=inbox", wait_until="load")
+        t = page.get_attribute("a.compose-link", "href").split("t=", 1)[1]
+        url = f"/compose?reply={ANNA}&t={t}"
+    page.goto(ctx_base + url, wait_until="load")
+    page.wait_for_timeout(700)
+    if "/login" in page.url:
+        raise SystemExit(f"signed out at {url}")
+    if spec.get("prepare"):
+        spec["prepare"](page)
+        page.wait_for_timeout(300)
+    page.add_style_tag(content=base.BLUR_CSS + " .toast { display: none !important; }")
+    page.evaluate(base.MARK_JS, base.PRIVATE_TEXT)
+    page.wait_for_timeout(200)
+    png = tmp / f"{name}.{lang}.png"
+    page.screenshot(path=str(png), clip=crop_box(page, spec, lang))
+    size = save_webp(png, OUT / f"{name}.{lang}.webp", spec.get("scale", SCALE))
+    print(f"   {name}.{lang}.webp  {size // 1024} KB", flush=True)
+
+
+def main(only: list[str]) -> None:
+    from playwright.sync_api import sync_playwright
+    OUT.mkdir(parents=True, exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(prefix="ma-helpshots-"))
+    data, url = tmp / "data", f"sqlite:///{tmp}/demo.db"
+    subprocess.run([sys.executable, str(HERE / "demo_data.py"), url, str(data)], check=True, cwd=base.ROOT)
+    ai_port, app_port = base.free_port(), base.free_port()
+    server = ThreadingHTTPServer(("127.0.0.1", ai_port), base.FakeAI)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    (tmp / "config.yaml").write_text(base.CONFIG.format(data=data))
+    env = {**os.environ, "DATABASE_URL": url, "MA_CONFIG": str(tmp / "config.yaml"), "MA_DATA_DIR": str(data),
+           "DEMO_PASSWORD": "x", "MA_SETUP": "off", "MA_LOG_LEVEL": "warning", "MA_ALLOW_PRIVATE_HOSTS": "1"}
+    os.environ.update({k: env[k] for k in ("DATABASE_URL", "MA_DATA_DIR")})
+    config = load_config(tmp / "config.yaml")
+    token = base.prepare(url, ai_port)
+    app = subprocess.Popen([str(Path(sys.executable).parent / "mail-analyzer"), "serve", "--role", "web", "--host",
+                            "127.0.0.1", "--port", str(app_port)], env=env, cwd=base.ROOT,
+                           stdout=open(tmp / "app.log", "w"), stderr=subprocess.STDOUT)
+    failed = []
+    try:
+        root = f"http://127.0.0.1:{app_port}"
+        base.wait_for(root)
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            ctx = browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=2,
+                                      bypass_csp=True, timezone_id="Europe/Berlin")
+            ctx.add_cookies([{"name": base.auth.COOKIE, "value": token, "url": root}])
+            ctx.set_default_timeout(15_000)
+            page = ctx.new_page()
+            for name, spec in SHOTS.items():
+                if only and name not in only:
+                    continue
+                for lang in ("de", "en"):
+                    try:
+                        take(page, root, url, config, name, spec, lang, tmp)
+                    except Exception as exc:          # one picture must not stop the others
+                        failed.append(f"{name}.{lang}: {exc}")
+            browser.close()
+    finally:
+        app.terminate()
+        app.wait(timeout=10)
+        server.shutdown()
+        shutil.rmtree(tmp, ignore_errors=True)
+    for f in failed:
+        print("  failed:", f)
+    print(f"pictures in {OUT}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
