@@ -93,7 +93,9 @@
   switches views, the traffic light can also be shown in the expert view.
 * **Writing and sending (opt-in)** – new mail, reply, reply all, forward
   (inline, with attachments, or *as attachment*: the original bytes unchanged as
-  `message/rfc822`, ideal for reporting spam and phishing). Plain text, local drafts with
+  `message/rfc822`, ideal for reporting spam and phishing). Plain text or formatted (bold,
+  lists, quotes, links – per user, switchable per message; sent with a plain-text version,
+  cleaned on the server, quotes without images or styles), local drafts with
   autosave, "undo send" period, outbox with retries; the app stores the copy in
   the server's Sent folder and sets `\Answered`/`$Forwarded` on the original.
   Pre-send warnings for look-alike recipient domains, a diverging Reply-To,

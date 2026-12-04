@@ -204,6 +204,7 @@ class Prefill:
     references: str | None = None
     identity_hint: str | None = None
     attachments: list[tuple[str, str, bytes]] = field(default_factory=list)
+    body_html: str | None = None     # set when the draft starts formatted (HTML editor)
 
 
 def reply_prefill(raw: bytes, mode: str, own: set[str], lang: str) -> Prefill:
@@ -294,7 +295,10 @@ def remove_header(raw: bytes, name: str) -> bytes:
 def build(identity: Identity, to: list[tuple[str, str]], cc: list[tuple[str, str]],
           bcc: list[tuple[str, str]], subject: str, body: str, *, in_reply_to: str | None = None,
           references: str | None = None, attachments: list[tuple[str, str, bytes]] = (),
-          forward_raw: bytes | None = None, x_mailer: str = "", now: datetime | None = None) -> Built:
+          forward_raw: bytes | None = None, x_mailer: str = "", now: datetime | None = None,
+          html: str | None = None) -> Built:
+    """``html``: cleaned formatted text (composehtml.clean); sent as multipart/alternative
+    next to ``body`` (the plain-text version)."""
     subject = one_line(subject)
     domain = identity.address.rpartition("@")[2]
     msg = EmailMessage(policy=policy.SMTP)
@@ -321,6 +325,9 @@ def build(identity: Identity, to: list[tuple[str, str]], cc: list[tuple[str, str
     if not text.endswith("\n"):
         text += "\n"
     msg.set_content(text, subtype="plain", charset="utf-8", cte="quoted-printable")
+    if html:
+        from .composehtml import email_document
+        msg.add_alternative(email_document(html), subtype="html", charset="utf-8", cte="quoted-printable")
     for name, ctype, data in attachments:
         maintype, _, subtype = (ctype or "application/octet-stream").partition("/")
         if maintype in ("multipart", "message") or not subtype:

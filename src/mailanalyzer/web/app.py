@@ -1725,8 +1725,8 @@ SETTINGS_TABS = [("accounts", "Postfächer", "✉"), ("display", "Darstellung", 
                  ("features", "Funktionen", "⚙"), ("backup", "Backup", "⛁"),
                  ("transfer", "Export & Import", "⇄")]
 ADMIN_TABS = {"features"}   # settings of the whole installation (backup: users only see their own part)
-GROUP_TAB = {"display": "display", "view": "display", "features": "features", "backup": "backup",
-             "backup_user": "backup"}
+GROUP_TAB = {"display": "display", "view": "display", "writing": "display", "features": "features",
+             "backup": "backup", "backup_user": "backup"}
 
 
 @app.get("/settings", response_class=HTMLResponse)
@@ -1803,7 +1803,7 @@ async def settings_save(request: Request):
     json_reply = _wants_json(request)
     tab = GROUP_TAB.get(group, "display")
     admin = authweb.is_admin(request)
-    if not admin and group not in ("display", "view", "backup_user"):
+    if not admin and group not in ("display", "view", "writing", "backup_user"):
         if group or form.get("sections") or form.get("max_attachment_mb") is not None \
                 or form.get("upload_retention_days") is not None:
             return authweb.require_admin(request)
@@ -1824,6 +1824,9 @@ async def settings_save(request: Request):
                 save_ui(s, config, {**current, **_display_values(form)})
             elif group == "view":
                 save_ui(s, config, {**current, **_view_values(form)})
+            elif group == "writing":
+                save_ui(s, config, {**current, "compose_format": form.get("compose_format") or "plain",
+                                    "reply_format": form.get("reply_format") or "original"})
             elif group == "features":
                 appconfig.save_sections(s, file_cfg, {
                     "compose": {"enabled": form.get("compose_enabled") == "on",

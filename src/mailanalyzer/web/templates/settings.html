@@ -116,6 +116,23 @@
           {% endcall %}
         </form>
 
+        {% if compose_enabled %}
+        <form method="post" action="/settings" class="autosave">
+          <input type="hidden" name="group" value="writing">
+          {% call kit.group(_("Schreiben"), id="writing", note=_("Formatierte Mails gehen immer mit einer reinen Textfassung hinaus. Beim Zitieren werden Bilder und Formatvorlagen des Originals entfernt; Mails mit roter Ampel werden nur als Text zitiert.")) %}
+            {% call kit.row(_("Neue Mails"), _("Klartext oder mit Formatierung (fett, Listen, Links …). Im Editor lässt sich das für jede Mail umschalten.")) %}<select name="compose_format">
+              <option value="plain" {% if ui.compose_format == "plain" %}selected{% endif %}>{{ _("Klartext") }}</option>
+              <option value="html" {% if ui.compose_format == "html" %}selected{% endif %}>{{ _("Formatiert (HTML)") }}</option>
+            </select>{% endcall %}
+            {% call kit.row(_("Antworten und Weiterleiten")) %}<select name="reply_format">
+              <option value="original" {% if ui.reply_format == "original" %}selected{% endif %}>{{ _("wie die Originalmail") }}</option>
+              <option value="plain" {% if ui.reply_format == "plain" %}selected{% endif %}>{{ _("immer Klartext") }}</option>
+              <option value="html" {% if ui.reply_format == "html" %}selected{% endif %}>{{ _("immer formatiert") }}</option>
+            </select>{% endcall %}
+          {% endcall %}
+        </form>
+        {% endif %}
+
         {% call kit.group(_("Farben"), id="colors") %}
           {% call kit.row(_("Postfach-Farben"), _("Jedes Postfach kann einen farbigen Strich in der Mail-Liste bekommen. Die Farbe wählst du auf der Karte des Postfachs unter Postfächer."), tag="div") %}
             {% if accounts %}<form method="post" action="/settings/account-colors" class="inline-form">

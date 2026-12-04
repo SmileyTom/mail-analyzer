@@ -65,7 +65,28 @@
         <button type="button" class="link ai-discard">{{ _("Verwerfen") }}</button></div>
     </div>
     {% endif %}
-    <textarea name="body" rows="22" spellcheck="true">{{ d.body }}</textarea>
+    <div class="editor-bar" role="toolbar" aria-label="{{ _("Formatierung") }}">
+      <button type="button" class="fmt-toggle" aria-pressed="{{ 'true' if body_html else 'false' }}" title="{{ _("Formatierung für diese Mail ein- oder ausschalten") }}">Aa {{ _("Formatierung") }}</button>
+      <span class="fmt-tools" {% if not body_html %}hidden{% endif %}>
+        <button type="button" data-cmd="bold" title="{{ _("Fett") }} (⌘B)"><b>B</b></button>
+        <button type="button" data-cmd="italic" title="{{ _("Kursiv") }} (⌘I)"><i>I</i></button>
+        <button type="button" data-cmd="underline" title="{{ _("Unterstrichen") }} (⌘U)"><u>U</u></button>
+        <button type="button" data-cmd="strikeThrough" title="{{ _("Durchgestrichen") }}"><s>S</s></button>
+        <span class="sep"></span>
+        <button type="button" data-block="h3" title="{{ _("Überschrift") }}">H</button>
+        <button type="button" data-block="p" title="{{ _("Normaler Text") }}">¶</button>
+        <button type="button" data-cmd="insertUnorderedList" title="{{ _("Aufzählung") }}">•</button>
+        <button type="button" data-cmd="insertOrderedList" title="{{ _("Nummerierte Liste") }}">1.</button>
+        <button type="button" data-block="blockquote" title="{{ _("Zitat") }}">❝</button>
+        <span class="sep"></span>
+        <button type="button" data-cmd="createLink" title="{{ _("Link einfügen") }} (⌘K)">🔗</button>
+        <button type="button" data-cmd="unlink" title="{{ _("Link entfernen") }}">⛓︎̸</button>
+        <button type="button" data-cmd="removeFormat" title="{{ _("Formatierung entfernen") }}">⌫</button>
+      </span>
+    </div>
+    <div class="html-editor" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true"
+         aria-label="{{ _("Text") }}" {% if not body_html %}hidden{% endif %}>{{ (body_html or "")|safe }}</div>
+    <textarea name="body" rows="22" spellcheck="true" {% if body_html %}hidden{% endif %}>{{ d.body }}</textarea>
     <div class="attachments">
       <ul class="att-list">
         {% for a in attachments %}<li data-id="{{ a.id }}">{{ a.filename }} <span class="muted">{{ a.size_label }}</span> <button type="button" class="link att-remove" title="{{ _("Anhang entfernen") }}">×</button></li>{% endfor %}

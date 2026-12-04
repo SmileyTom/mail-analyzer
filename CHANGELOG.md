@@ -5,6 +5,20 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+**Before updating:** the update changes the database (migration 0022) – make a backup first.
+
+### New
+
+- Formatted mail: the editor can write bold, italic, underlined and struck-through text, headings,
+  lists, quotes and links (toolbar, ⌘B/⌘I/⌘U, ⌘K for links). Settings → Display → Writing sets the
+  format of new mail (plain text by default) and of replies and forwards (like the original, always
+  plain text or always formatted); "Aa Formatting" in the editor switches it for one message.
+  Formatted mail is sent with a plain-text version (multipart/alternative). Everything is cleaned on
+  the server with a short allowlist – no scripts, styles, images or forms; links only to https, http
+  or mailto. Quoting a formatted mail keeps its text formatting but leaves out images and styles
+  (nothing loads from the internet when the recipient opens the reply); mail with a red traffic
+  light is quoted as text only. Pasted content is tidied the same way.
+
 ### Changed
 
 - Settings: Display, Features, Backup, Export & Import, AI & MCP, Security and Users follow one

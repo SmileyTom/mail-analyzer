@@ -448,6 +448,7 @@ class Draft(Base):
     bcc_addrs: Mapped[str] = mapped_column(Text, default="")
     subject: Mapped[str] = mapped_column(Text, default="")
     body: Mapped[str] = mapped_column(Text, default="")
+    body_html: Mapped[str | None] = mapped_column(Text)   # cleaned formatted text; None = plain text
     # new | reply | reply_all | forward | forward_attachments | forward_attachment
     mode: Mapped[str] = mapped_column(String(24), default="new")
     ref_message_id: Mapped[int | None] = mapped_column(ForeignKey("message.id"))

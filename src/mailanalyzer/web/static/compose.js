@@ -18,6 +18,9 @@
     "Wartet auf erneuten Versuch – siehe Postausgang": "Waiting for another attempt – see outbox",
     "Anhang wird hochgeladen …": "Uploading attachment …",
     "KI schreibt …": "AI is writing …", "Fehlgeschlagen": "Failed",
+    "Formatierung entfernen und als Klartext weiterschreiben?": "Remove the formatting and continue as plain text?",
+    "Adresse des Links (https://… oder mailto:…)": "Link address (https://… or mailto:…)",
+    "Nur Links mit https://, http:// oder mailto: sind erlaubt.": "Only links with https://, http:// or mailto: are allowed.",
   };
   const T = (t) => (LANG === "en" && EN[t]) || t;
   const status = $(".compose-status");
@@ -25,10 +28,15 @@
   let dirty = false;
   let busy = false;
 
+  const editor = $(".html-editor");
+  const plain = form.elements.body;
+  function htmlMode() { return !!(editor && !editor.hidden); }
   function fields() {
     const fd = new FormData(form);
+    const html = htmlMode();
     return { identity: fd.get("identity"), to: fd.get("to"), cc: fd.get("cc"), bcc: fd.get("bcc"),
-             subject: fd.get("subject"), body: fd.get("body") };
+             subject: fd.get("subject"), body: html ? editor.innerText : fd.get("body"),
+             body_html: html ? editor.innerHTML : "" };
   }
   function showError(text) { errBox.hidden = !text; errBox.textContent = text || ""; }
 
@@ -74,9 +82,16 @@
       const b = ev.target.closest("[data-ai]");
       if (!b) return;
       const body = form.elements.body;
-      const sel = body.value.slice(body.selectionStart, body.selectionEnd);
-      const own = sel || splitBody(body.value)[0];
-      aiAction = { action: b.dataset.ai, selection: sel ? [body.selectionStart, body.selectionEnd] : null };
+      let sel, own;
+      if (htmlMode()) {
+        sel = String(window.getSelection() || "");
+        own = sel || ownHtmlText();
+        aiAction = { action: b.dataset.ai, selection: null, html: true };
+      } else {
+        sel = body.value.slice(body.selectionStart, body.selectionEnd);
+        own = sel || splitBody(body.value)[0];
+        aiAction = { action: b.dataset.ai, selection: sel ? [body.selectionStart, body.selectionEnd] : null };
+      }
       form.querySelectorAll("[data-ai]").forEach(function (x) { x.disabled = true; });
       status.textContent = T("KI schreibt …");
       try {
@@ -93,6 +108,21 @@
     });
     $(".ai-accept").addEventListener("click", function () {
       const body = form.elements.body, text = $(".ai-sugg-text").value;
+      if (aiAction && aiAction.html) {
+        // the suggestion goes on top; the old text stays below it to delete or keep
+        const frag = document.createElement("div");
+        text.replace(/\s+$/, "").split(/\n{2,}/).forEach(function (para) {
+          const p = document.createElement("p");
+          para.split("\n").forEach(function (line, i) {
+            if (i) p.appendChild(document.createElement("br"));
+            p.appendChild(document.createTextNode(line));
+          });
+          frag.appendChild(p);
+        });
+        while (frag.lastChild) editor.insertBefore(frag.lastChild, editor.firstChild);
+        aiBox.hidden = true; dirty = true; editor.focus();
+        return;
+      }
       if (aiAction && aiAction.selection) {
         body.value = body.value.slice(0, aiAction.selection[0]) + text + body.value.slice(aiAction.selection[1]);
       } else {
@@ -177,7 +207,8 @@
 
   function lock(on) {
     busy = on;
-    form.querySelectorAll("input, select, textarea, .send, .discard").forEach(function (el) { el.disabled = on; });
+    form.querySelectorAll("input, select, textarea, .send, .discard, .editor-bar button").forEach(function (el) { el.disabled = on; });
+    if (editor) editor.contentEditable = on ? "false" : "true";
   }
 
   async function send(confirm) {
@@ -381,6 +412,128 @@
         b.classList.add("on"); dirty = true;
       }
       if (ev.target.closest(".cpk-done")) picker.close();
+    });
+  }
+  // ------------------------------------------------------------ formatted text (HTML editor)
+  // The server cleans everything again (composehtml.clean); this only keeps pasted
+  // content tidy while writing.
+  const ALLOWED = { P: 1, BR: 1, DIV: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, S: 1, STRIKE: 1, UL: 1, OL: 1,
+                    LI: 1, A: 1, BLOCKQUOTE: 1, H1: 1, H2: 1, H3: 1, SMALL: 1, HR: 1, PRE: 1, CODE: 1 };
+  const DROP = { SCRIPT: 1, STYLE: 1, TITLE: 1, HEAD: 1, TEMPLATE: 1, NOSCRIPT: 1, IFRAME: 1, OBJECT: 1,
+                 SVG: 1, MATH: 1, TEXTAREA: 1, SELECT: 1, IMG: 1, VIDEO: 1, AUDIO: 1, META: 1, LINK: 1 };
+  function safeHref(href) { return /^(https?:|mailto:)/i.test((href || "").trim()) ? href.trim() : null; }
+  function tidy(node, doc) {
+    const out = doc.createDocumentFragment();
+    node.childNodes.forEach(function (ch) {
+      if (ch.nodeType === 3) { out.appendChild(doc.createTextNode(ch.nodeValue)); return; }
+      if (ch.nodeType !== 1 || DROP[ch.tagName]) return;
+      const inner = tidy(ch, doc);
+      if (!ALLOWED[ch.tagName]) { out.appendChild(inner); return; }
+      const el = doc.createElement(ch.tagName);
+      if (ch.tagName === "A") { const h = safeHref(ch.getAttribute("href")); if (h) el.setAttribute("href", h); }
+      el.appendChild(inner);
+      out.appendChild(el);
+    });
+    return out;
+  }
+  function textToHtml(text) {   // same rules as composehtml.from_text on the server
+    const box = document.createElement("div");
+    const stack = [box];
+    let para = null;
+    (text || "").replace(/\r\n/g, "\n").split("\n").forEach(function (line) {
+      const m = /^((?:>\s?)*)(.*)$/.exec(line);
+      const level = (m[1].match(/>/g) || []).length, body = m[2];
+      if (level !== stack.length - 1) para = null;
+      while (stack.length - 1 < level) {
+        const q = document.createElement("blockquote"); q.setAttribute("type", "cite");
+        stack[stack.length - 1].appendChild(q); stack.push(q);
+      }
+      while (stack.length - 1 > level) stack.pop();
+      if (!body.trim()) { para = null; return; }
+      if (!para) { para = document.createElement("p"); stack[stack.length - 1].appendChild(para); }
+      else para.appendChild(document.createElement("br"));
+      para.appendChild(document.createTextNode(body));
+    });
+    if (!box.firstChild) box.innerHTML = "<p><br></p>";
+    return box.innerHTML;
+  }
+  function ownHtmlText() {   // the editor's text above the first quote
+    let text = "";
+    for (const ch of editor.childNodes) {
+      if (ch.nodeType === 1 && ch.tagName === "BLOCKQUOTE") break;
+      const t = ch.textContent || "";
+      if (/^(Am|On) .{3,200}(schrieb|wrote).*:\s*$|^-{3,} ?(Weitergeleitete|Forwarded)/.test(t.trim())) break;
+      text += t + "\n\n";
+    }
+    return text.trim();
+  }
+  if (editor) {
+    const tools = $(".fmt-tools"), toggle = $(".fmt-toggle");
+    try { document.execCommand("styleWithCSS", false, false); } catch (e) { /* older browsers */ }
+    try { document.execCommand("defaultParagraphSeparator", false, "p"); } catch (e) { /* idem */ }
+    toggle.addEventListener("click", function () {
+      if (htmlMode()) {
+        if (!window.confirm(T("Formatierung entfernen und als Klartext weiterschreiben?"))) return;
+        plain.value = editor.innerText.replace(/\n{3,}/g, "\n\n");
+        editor.hidden = true; tools.hidden = true; plain.hidden = false;
+        toggle.setAttribute("aria-pressed", "false");
+        plain.focus();
+      } else {
+        editor.innerHTML = textToHtml(plain.value);
+        plain.hidden = true; editor.hidden = false; tools.hidden = false;
+        toggle.setAttribute("aria-pressed", "true");
+        editor.focus();
+      }
+      dirty = true;
+    });
+    function link() {
+      const sel = window.getSelection();
+      const range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+      const url = window.prompt(T("Adresse des Links (https://… oder mailto:…)"), "https://");
+      if (!url) return;
+      const href = safeHref(url);
+      if (!href) { window.alert(T("Nur Links mit https://, http:// oder mailto: sind erlaubt.")); return; }
+      if (range) { sel.removeAllRanges(); sel.addRange(range); }
+      if (range && !range.collapsed) document.execCommand("createLink", false, href);
+      else document.execCommand("insertHTML", false, '<a href="' + href.replace(/"/g, "%22") + '">' +
+                                href.replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }) + "</a>");
+      dirty = true;
+    }
+    tools.addEventListener("mousedown", function (ev) { if (ev.target.closest("button")) ev.preventDefault(); });
+    tools.addEventListener("click", function (ev) {
+      const b = ev.target.closest("button");
+      if (!b) return;
+      editor.focus();
+      if (b.dataset.cmd === "createLink") { link(); return; }
+      if (b.dataset.cmd) document.execCommand(b.dataset.cmd, false, null);
+      if (b.dataset.block) {
+        const block = b.dataset.block;
+        const cur = document.queryCommandValue("formatBlock").toLowerCase();
+        document.execCommand("formatBlock", false, cur === block && block !== "p" ? "p" : block);
+      }
+      dirty = true;
+    });
+    editor.addEventListener("keydown", function (ev) {
+      if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "k") { ev.preventDefault(); link(); }
+    });
+    editor.addEventListener("paste", function (ev) {
+      const data = ev.clipboardData;
+      if (!data) return;
+      ev.preventDefault();
+      const html = data.getData("text/html");
+      if (html) {
+        const doc = new DOMParser().parseFromString(html, "text/html");
+        const box = document.createElement("div");
+        box.appendChild(tidy(doc.body, document));
+        document.execCommand("insertHTML", false, box.innerHTML);
+      } else {
+        document.execCommand("insertText", false, data.getData("text/plain"));
+      }
+      dirty = true;
+    });
+    editor.addEventListener("drop", function (ev) { if (ev.dataTransfer && ev.dataTransfer.files.length) ev.preventDefault(); });
+    editor.addEventListener("click", function (ev) {   // links in the editor are edited, not opened
+      if (ev.target.closest("a")) ev.preventDefault();
     });
   }
 })();

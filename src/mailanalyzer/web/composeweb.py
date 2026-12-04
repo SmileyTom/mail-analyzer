@@ -151,8 +151,10 @@ def compose_new(request: Request, reply: int | None = None, reply_all: int | Non
         body = pre.body
         if sig:
             body = "\n\n" + sig + "\n" + (pre.body if pre.body.strip() else "")
+        body_html = _initial_html(s, config, ref, raw if ref is not None else None, kind, lang, sig)
         d = Draft(account_id=ident["account"], identity=ident["identity"].address, to_addrs=pre.to,
                   cc_addrs=pre.cc, bcc_addrs="", subject=pre.subject, body=body, mode=kind,
+                  body_html=body_html,
                   ref_message_id=ref.id if ref else None, in_reply_to=pre.in_reply_to,
                   references=pre.references, state="editing")
         s.add(d)
@@ -162,6 +164,34 @@ def compose_new(request: Request, reply: int | None = None, reply_all: int | Non
                                   size=len(data), data=data))
         draft_id = d.id
     return RedirectResponse(f"/compose/{draft_id}", status_code=303)
+
+
+def _initial_html(s, config: AppConfig, ref: Message | None, raw: bytes | None, kind: str, lang: str,
+                  sig: str) -> str | None:
+    """Formatted start of a new draft, or None for plain text – per the user's
+    setting (Display → Writing). Mail rated red is quoted as text only."""
+    from .. import composehtml
+    from ..verdict import level_for_list
+    ui = _webapp().effective_ui(s, config)
+    if raw is None or kind == "forward_attachment":
+        fmt = ui.compose_format
+    else:
+        fmt = ui.reply_format
+    if fmt == "original":
+        fmt = "html" if raw is not None and composehtml.original_html(raw) is not None else "plain"
+    if fmt != "html":
+        return None
+    red = ref is not None and level_for_list(ref, ui.simple_strict) == "red"
+    quoted = ""
+    if raw is not None and kind in compose.REPLY_MODES:
+        quoted = composehtml.quote(raw, lang, text_only=red)
+    elif raw is not None and kind in ("forward", "forward_attachments"):
+        quoted = composehtml.forward_block(raw, lang, text_only=red)
+    html = "<p><br></p>" + (composehtml.from_text(sig) if sig else "") + quoted
+    try:
+        return composehtml.clean(html)
+    except composehtml.HtmlTooLarge:
+        return composehtml.clean("<p><br></p>" + (composehtml.from_text(sig) if sig else ""))
 
 
 def _attachment_list(s, draft_id: int) -> list[dict]:
@@ -174,6 +204,7 @@ def _attachment_list(s, draft_id: int) -> list[dict]:
 
 @router.get("/compose/{draft_id}", response_class=HTMLResponse)
 def compose_page(request: Request, draft_id: int):
+    from .. import composehtml
     config = _require(request)
     webapp = _webapp()
     with session_scope(request.app.state.factory) as s:
@@ -184,6 +215,7 @@ def compose_page(request: Request, draft_id: int):
         return webapp.templates.TemplateResponse(request, "compose.html", {
             "ui": webapp.effective_ui(s, config), "d": d, "ref": ref,
             "identities": identities(config), "current_identity": f"{d.account_id}|{d.identity}",
+            "body_html": composehtml.clean(d.body_html) if d.body_html else None,
             "attachments": _attachment_list(s, d.id), "limits": compose_limits(s, config),
             "undo_seconds": config.compose.undo_seconds, "autosave": config.compose.draft_autosave_seconds,
             "pending": pending,
@@ -208,6 +240,12 @@ def _apply(d: Draft, payload: dict, config: AppConfig) -> None:
                              ("body", "body", 2_000_000)):
         if key in payload:
             setattr(d, attr, str(payload.get(key) or "")[:limit])
+    if "body_html" in payload:   # formatted text from the editor; empty = plain text
+        from .. import composehtml
+        value = payload.get("body_html")
+        d.body_html = composehtml.clean(str(value)) if value else None   # HtmlTooLarge is a ValueError
+        if d.body_html:
+            d.body = composehtml.to_text(d.body_html)[:2_000_000]
     d.updated_at = utcnow()
 
 
@@ -349,7 +387,7 @@ def _send(request: Request, draft_id: int, payload: dict):
                 ident, to, cc, bcc, d.subject, d.body, in_reply_to=d.in_reply_to, references=d.references,
                 attachments=[(a.filename, a.content_type, a.data) for a in atts],
                 forward_raw=ref_raw if d.mode == "forward_attachment" else None,
-                x_mailer=config.compose.x_mailer)
+                x_mailer=config.compose.x_mailer, html=d.body_html or None)
         except (SendRejected, compose.ComposeError) as exc:
             return err(str(exc))
         flag = ("answered" if d.mode in compose.REPLY_MODES else

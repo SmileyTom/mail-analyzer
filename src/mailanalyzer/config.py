@@ -272,6 +272,9 @@ class UIConfig(BaseModel):
     simple_hide_tabs: bool = True       # technical tabs only on request
     simple_strict: bool = True          # unauthenticated sender (no DMARC pass) → yellow
     light_in_expert: bool = False       # traffic light also in the expert view
+    # Writing: plain text or formatted (HTML editor); replies like the original or fixed
+    compose_format: Literal["plain", "html"] = "plain"
+    reply_format: Literal["original", "plain", "html"] = "original"
 
     @field_validator("visible_tabs")
     @classmethod
