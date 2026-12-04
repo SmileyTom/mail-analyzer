@@ -3,7 +3,7 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
-## Unreleased
+## 1.4.0 – 2026-12-04
 
 **Before updating:** the update changes the database (migration 0022) – make a backup first.
 
