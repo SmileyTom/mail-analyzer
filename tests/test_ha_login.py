@@ -75,19 +75,22 @@ def test_valid_token(key, settings):
 @pytest.mark.parametrize("change, reason", [
     ({"aud": "https://other.example.org"}, "wrong audience"),
     ({"aud": AUD + "/"}, "wrong audience"),
-    ({"iat": int(time.time()) - 61}, "expired"),
-    ({"iat": int(time.time()) + 60}, "issued in the future"),
+    ({"iat": lambda now: now - 61}, "expired"),
+    ({"iat": lambda now: now + 60}, "issued in the future"),
     ({"iat": str(int(time.time()))}, "time is not an integer"),
     ({"jti": "short"}, "bad nonce"),
     ({"jti": "x" * 20 + "/"}, "bad nonce"),
     ({"sub": ""}, "bad subject"),
     ({"sub": "x" * 129}, "bad subject"),
-    ({"exp": int(time.time()) + 600}, "bad expiry"),
-    ({"exp": int(time.time()) - 1}, "bad expiry"),
+    ({"exp": lambda now: now + 600}, "bad expiry"),
+    ({"exp": lambda now: now - 1}, "bad expiry"),
     ({"header": {"alg": "none"}}, "unsupported header"),
     ({"header": {"alg": "EdDSA", "crit": ["x"]}}, "unsupported header"),
 ])
 def test_refused_tokens(key, settings, change, reason):
+    # times are computed when the test runs, not when the tests are collected (slow CI runners)
+    now = int(time.time())
+    change = {k: (v(now) if callable(v) else v) for k, v in change.items()}
     with pytest.raises(halogin.HaTokenError) as err:
         halogin.verify_token(make_token(key, **change), settings)
     assert err.value.reason == reason
