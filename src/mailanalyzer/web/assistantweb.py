@@ -423,17 +423,13 @@ OPINION_SYSTEM = (
 
 
 def _parse_opinion(text: str) -> dict:
-    import json
-    import re
-    m = re.search(r"\{.*\}", text or "", re.S)
-    try:
-        data = json.loads(m.group(0)) if m else {}
-    except ValueError:
-        data = {}
+    from ..assistant import json_object
+    data = json_object(text) or {}
     verdict = data.get("verdict") if data.get("verdict") in ("ok", "caution", "suspicious") else None
     if verdict is None:
         raise AssistantError("Die KI hat keine verwertbare Einschätzung geliefert.")
-    reasons = [str(r)[:300] for r in (data.get("reasons") or []) if r][:5]
+    reasons = data.get("reasons") if isinstance(data.get("reasons"), list) else []
+    reasons = [str(r)[:300] for r in reasons[:5] if r]
     return {"verdict": verdict, "summary": str(data.get("summary") or "")[:1000], "reasons": reasons}
 
 

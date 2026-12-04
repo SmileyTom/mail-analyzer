@@ -37,6 +37,11 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   in the top navigation. Tables on simple pages sit in cards.
 - Drafts and outbox open in the mail layout (list and reading pane) instead of separate pages;
   `/drafts` and `/outbox` lead there.
+- Deleting a draft that is already gone, and actions in the outbox, return to the list with a
+  message (and the outbox entry still selected) instead of showing raw data. The drafts list
+  updates when a draft is saved in another tab.
+- Colours: secondary text, red text and text on coloured buttons meet the WCAG contrast of 4.5:1
+  in all themes, light and dark; the pale mode no longer pales the traffic light.
 - Wording: "mailbox" throughout instead of a mix of account and mailbox; the status page shows
   mailboxes as cards with "read + tidy" or "read only".
 
@@ -61,7 +66,25 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   the user's provider – the client chooses it freely. A spoofed mail whose server said
   `HELO mx2.<provider>` could make its own `Received-SPF`, `Authentication-Results` or `Received`
   headers count as the provider's and turn green. A hop counts as the provider's only by its
-  private IP address or by the reverse-DNS name the provider logged.
+  private IP address or by the reverse-DNS name the provider logged. An address literal as HELO
+  (`[10.0.0.5]`) or an `helo=` note in the provider's comment no longer counts as the connecting
+  address either; stored mail is analysed again.
+- Deeply nested HTML: the flattening now follows the browser's parsing rules (implicitly closed
+  elements, misnested formatting, tables, raw text), so no markup can grow deeper again after it,
+  and it takes linear time on any input.
+- AI answers: a provider's answer is read up to 2 MB and its text up to 200 000 characters; a
+  JSON object in it is found in linear time. Answers of an unexpected shape give an error
+  message instead of an internal error.
+- Login from a known browser: after a successful sign-in the browser is remembered (signed
+  cookie, 180 days), and failed attempts of others under the same user name no longer make it
+  wait.
+- Custom themes: text, links and the text on buttons keep enough contrast on every surface, also
+  in dark themes and on selected rows; a theme name cannot carry direction overrides; a stored
+  theme keeps its id when the checks change; an imported list is only looked at up to a few
+  entries.
+- Help: diagrams are only used when they contain plain drawing elements; the search index and the
+  explanations follow the language (section names in English, cache per language); screenshots
+  carry the version; a broken anchor in the address no longer causes a script error.
 - When the provider's own `Authentication-Results` say DMARC `fail` at delivery, the app's own
   check can no longer make the mail green: it is yellow ("contradictory"). Such mail does not make
   a sender "known", does not teach a contact and shows no brand logo.

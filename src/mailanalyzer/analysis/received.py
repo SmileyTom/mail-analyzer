@@ -67,11 +67,19 @@ def parse_received(value: str) -> dict:
     clauses = _split_clauses(head.strip())
     hop: dict = {k: clauses.get(k) for k in KEYWORDS}
     frm = clauses.get("from") or ""
-    hop["from_helo"] = frm.split()[0] if frm.split() else None
-    ips = _IP_BRACKET.findall(frm) or _IP_PAREN.findall(frm)
+    first, _, rest = frm.strip().partition(" ")
+    hop["from_helo"] = first or None
+    # The first token is the HELO the client chose – "[10.0.0.5]" there proves
+    # nothing (SR5 B5-01). The address is the one the receiving server logged in
+    # the comment after it: Postfix/Sendmail "(rdns [ip])", Exchange "(ip)",
+    # Exim "([ip] helo=…)" – without the helo= value, which the client chose too.
+    comment = re.sub(r"\b(?:helo|ehlo)=\S+", " ", rest, flags=re.I)
+    ips = _IP_BRACKET.findall(comment) or _IP_PAREN.findall(comment)
+    if not ips and _IP_BRACKET.fullmatch(first) and re.search(r"\bhelo=", rest, re.I):
+        ips = _IP_BRACKET.findall(first)     # Exim without reverse DNS: "[ip] (helo=…)"
     hop["from_ip"] = ips[0] if ips else None
     rdns = None
-    m = re.search(r"\(([^()\[\]\s]+)\s*\[", frm)
+    m = re.search(r"\(([^()\[\]\s]+)\s*\[", comment)
     if m and _HOST.match(m.group(1)):
         rdns = m.group(1)
     hop["from_rdns"] = rdns

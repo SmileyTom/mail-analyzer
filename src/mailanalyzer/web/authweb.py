@@ -253,7 +253,8 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
     ip = webapp.client_ip(request)
     name_key = "user:" + username.strip().lower()[:64] if username.strip() else None
     import time as _t
-    wait = webapp.user_wait(name_key, _t.monotonic()) if name_key and factor == "password" else 0
+    wait = webapp.user_wait(name_key, _t.monotonic()) \
+        if name_key and factor == "password" and not webapp.known_device(request, username) else 0
     ipuser_key = webapp.ip_user_key(ip, username) if factor == "password" else None
     if webapp._blocked(ip, _t.monotonic(), webapp.LOGIN_MAX_PER_IP) or wait \
             or (ipuser_key and webapp._blocked(ipuser_key, _t.monotonic())):
@@ -263,6 +264,7 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
             return JSONResponse({"error": msg}, status_code=429)
         return _login_page(request, nxt, reauth, msg, status=429)
     token = None
+    known_as = ""
     with session_scope(_factory(request)) as s:
         settings = auth.load_settings(s)
         if settings is None or settings.level == "none":
@@ -329,6 +331,7 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
                 webapp.forgive(ip, f"uid:{uid}", "user:" + (who.username or "").lower()[:64],
                                also=(webapp.ip_user_key(ip, who.username or "") or "",))
                 done = True
+                known_as = who.username or ""
             else:
                 row.flow = flow
                 done = False
@@ -355,6 +358,8 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
     if token:
         with _factory(request)() as s:
             set_cookie(request, resp, token, auth.load_settings(s))
+    if not failure and done and known_as:
+        webapp.remember_device(request, resp, known_as)
     return resp
 
 

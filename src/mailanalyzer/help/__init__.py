@@ -57,6 +57,31 @@ def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", t).strip("-")[:60] or "abschnitt"
 
 
+_SVG_TAGS = {"svg", "g", "path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text", "tspan",
+             "title", "desc"}
+_SVG_ATTRS = {"aria-label", "aria-hidden", "class", "cx", "cy", "d", "fill", "fill-opacity", "font-family",
+              "font-size", "font-weight", "font-style", "height", "opacity", "points", "r", "role", "rx", "ry",
+              "stroke", "stroke-dasharray", "stroke-linecap", "stroke-linejoin", "stroke-opacity", "stroke-width",
+              "text-anchor", "text-decoration", "transform", "viewBox", "width", "x", "x1", "x2", "y", "y1", "y2",
+              "dx", "dy"}
+
+
+def _svg_allowed(svg: str) -> bool:
+    """Only plain drawing elements and attributes – no scripts, styles, links,
+    foreign content or event handlers, whatever a file contains (SR5)."""
+    import xml.etree.ElementTree as ET
+    try:
+        root = ET.fromstring(svg)
+    except ET.ParseError:
+        return False
+    for el in root.iter():
+        if not isinstance(el.tag, str) or el.tag.rpartition("}")[2] not in _SVG_TAGS:
+            return False
+        if any(a.rpartition("}")[2] not in _SVG_ATTRS or "url(" in v.lower() for a, v in el.attrib.items()):
+            return False
+    return True
+
+
 def diagram_svg(name: str, lang: str) -> str:
     """A diagram as inline SVG (our own files; nothing from outside)."""
     if not _ID.match(name):
@@ -65,6 +90,8 @@ def diagram_svg(name: str, lang: str) -> str:
               ROOT / "diagrams" / f"{name}.svg"):
         if p.is_file():
             svg = p.read_text(encoding="utf-8")
+            if not _svg_allowed(svg):
+                return ""
             svg = re.sub(r"<\?xml[^>]*>|<!--.*?-->", "", svg, flags=re.S).strip()
             # no scripts, handlers or outside references, whatever a file contains
             svg = re.sub(r"<script.*?</script>|\son\w+=\"[^\"]*\"|\s(?:xlink:)?href=\"(?!#)[^\"]*\"", "", svg,
@@ -184,7 +211,8 @@ def render(src: str, lang: str) -> tuple[str, list[tuple[str, str, int]], list[s
             cap = html.escape(caption.strip())
             size = webp_size(f)
             dims = f' width="{round(size[0] / SHOT_SCALE)}" height="{round(size[1] / SHOT_SCALE)}"' if size else ""
-            return (f'<figure class="shot"><img src="/help/shots/{f.name}"{dims} alt="{cap}" loading="lazy" '
+            from .. import __version__        # a new release brings new pictures (SR5)
+            return (f'<figure class="shot"><img src="/help/shots/{f.name}?v={__version__}"{dims} alt="{cap}" loading="lazy" '
                     f'decoding="async"><figcaption>{cap}</figcaption></figure>')
         return m.group(0)
     out = re.sub(r"\[\[((?:pill|key|diagram|shot):[^\]]*)\]\]", inline, out)
@@ -236,7 +264,8 @@ def nav(lang: str) -> list[tuple[str, str, list[Page]]]:
 @lru_cache(maxsize=None)
 def index_json(lang: str) -> str:
     """The search index the help page loads when the search field is used."""
-    labels = dict(SECTIONS)
+    from ..i18n import t as translate
+    labels = {sid: translate(label, lang) for sid, label in SECTIONS}     # in the page language (SR5)
     items = [{"id": p.id, "t": p.title, "s": labels.get(p.section, p.section), "sec": p.section, "sum": p.summary,
               "k": p.keywords, "h": [[a, t] for a, t, _ in p.headings], "x": p.text[:6000]}
              for p in pages(lang).values()]

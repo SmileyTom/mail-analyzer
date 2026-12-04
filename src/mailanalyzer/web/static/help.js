@@ -114,7 +114,9 @@
   });
   // open the section of the page an anchor points to, and the folded part around it
   function reveal() {
-    const el = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    let el = null;
+    try { el = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1))); }
+    catch (e) { el = null; }       // a broken "%" in the address is no reason for an error
     const d = el && el.closest("details");
     if (d) d.open = true;
   }

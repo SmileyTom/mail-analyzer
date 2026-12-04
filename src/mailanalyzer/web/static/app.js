@@ -118,6 +118,16 @@
   function applyTagColors(root) {
     $$("[data-tag-color]", root).forEach(function (el) {
       el.style.setProperty("--tag", el.dataset.tagColor);
+      // dark text on light tag colours (orange, yellow, green …), white on dark ones
+      const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(el.dataset.tagColor || "");
+      if (m && el.classList.contains("tag")) {
+        const lin = function (h) {
+          const c = parseInt(h, 16) / 255;
+          return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+        };
+        const lum = 0.2126 * lin(m[1]) + 0.7152 * lin(m[2]) + 0.0722 * lin(m[3]);
+        el.style.color = lum > 0.18 ? "#1d1d1f" : "#ffffff";
+      }
     });
     $$("[data-acc-color]", root).forEach(function (el) {
       el.style.setProperty("--acc", el.dataset.accColor);
@@ -668,6 +678,10 @@
       if (!inner) return;
       if (inner.dataset.writable !== "1") { toast(T("Konto ist nur lesend (mode: read_only)"), { error: true }); return; }
       items = [paneItem()];
+      // the open mail is a conversation row: the action is for the whole
+      // conversation, as from the selection strip (SR5 C5-07)
+      const row = $('.messages li[data-id="' + items[0].message_id + '"]');
+      if (row && row.dataset.thread) items[0].thread = true;
       account = inner.dataset.account;
     }
     let target = null;
@@ -682,7 +696,7 @@
   // Drafts open in their own tab. When one is deleted or sent there, this
   // list would still show it: reload when another tab signals a change
   // (localStorage event) or when the page becomes visible / is restored.
-  if (document.querySelector("main.drafts, main.outbox")) {
+  if (document.querySelector("main[data-special]")) {
     let shown = Date.now();
     const reload = function () { window.location.reload(); };
     window.addEventListener("storage", function (ev) { if (ev.key === "ma:drafts") reload(); });

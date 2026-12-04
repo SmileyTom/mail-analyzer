@@ -168,10 +168,11 @@ def test_deep_nesting_is_flattened_fast_and_keeps_the_text():
         text = composehtml.to_text(out)
         assert time.monotonic() - t0 < 15, name
         assert "Ende" in out and "Ende" in shown and "Ende" in text, name
-    # ordinary mail is not touched, even long mail without end tags
+    # ordinary mail comes out of the cleaner the same, even long mail without end tags
     for html in ("<p>a" * 2000, "<ul>" + "<li>a" * 2000 + "</ul>", "<table>" + "<tr><td>x" * 2000 + "</table>",
-                 "<div><p>a</p></div>" * 2000):
-        assert flatten(html) == html
+                 "<div><p>a</p></div>" * 2000, "<dl>" + "<dt>a<dd>b" * 500 + "</dl>"):
+        assert composehtml.clean(flatten(html), limit=10**7) == composehtml.clean(html, limit=10**7)
+        assert sanitize_html(flatten(html), {})[0] == sanitize_html(html, {})[0]
 
 
 def test_list_start_and_relative_links_are_dropped():

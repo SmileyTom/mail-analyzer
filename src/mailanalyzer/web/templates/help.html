@@ -13,7 +13,7 @@
       <input type="search" id="help-q" autocomplete="off" spellcheck="false"
              placeholder="{{ _("Hilfe durchsuchen – z. B. DKIM, archivieren, Passwort") }}"
              aria-label="{{ _("Hilfe durchsuchen") }}" aria-controls="help-results"
-             data-index="/help/index.json?v={{ help_v }}" data-none="{{ _("Nichts gefunden. Versuch es mit einem anderen Wort.") }}">
+             data-index="/help/index.json?v={{ help_v }}&amp;l={{ ui.language }}" data-none="{{ _("Nichts gefunden. Versuch es mit einem anderen Wort.") }}">
       <div id="help-results" class="help-results" hidden></div>
     </div>
   </div>

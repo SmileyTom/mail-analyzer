@@ -18,7 +18,7 @@
 {% endif %}
 {% endblock %}
 {% block content %}
-<main class="mail density-{{ ui.density }}{% if pane or out_selected or draft_selected %} show-pane{% endif %}" {% if upload_enabled %}data-upload="1"{% endif %}>
+<main class="mail density-{{ ui.density }}{% if pane or out_selected or draft_selected %} show-pane{% endif %}" {% if upload_enabled %}data-upload="1"{% endif %}{% if special %} data-special="{{ special }}"{% endif %}>
   <div class="dropzone" hidden>{{ _("Mails hier ablegen zur Analyse (.eml, .mbox, .zip)") }}</div>
   <div class="nav-backdrop" hidden></div>
   <aside class="sidebar">

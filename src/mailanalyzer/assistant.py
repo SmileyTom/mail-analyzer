@@ -30,6 +30,8 @@ log = logging.getLogger("mailanalyzer.assistant")
 
 MAX_ROUNDS = 8
 TIMEOUT = 120
+MAX_RESPONSE = 2_000_000     # bytes of one provider answer (SR5 D5-01)
+MAX_TEXT = 200_000           # characters of text taken from an answer
 
 KINDS = {  # kind: (label, default base URL, default model, key needed)
     "anthropic": ("Anthropic (Claude)", "", "claude-opus-5-5", True),
@@ -60,6 +62,26 @@ SYSTEM = (
 
 class AssistantError(Exception):
     pass
+
+
+def json_object(text: str | None) -> dict | None:
+    """The first JSON object in a model's answer (prose or code fences around
+    it allowed). Linear: decodes from the first few "{" instead of a greedy
+    pattern over the whole text (SR5 D5-01)."""
+    text = (text or "")[:MAX_TEXT]
+    dec = json.JSONDecoder()
+    start = text.find("{")
+    for _ in range(20):
+        if start < 0:
+            return None
+        try:
+            obj, _ = dec.raw_decode(text, start)
+        except (ValueError, RecursionError):
+            obj = None
+        if isinstance(obj, dict):
+            return obj
+        start = text.find("{", start + 1)
+    return None
 
 
 # Unicode on both sides: jörg@example.org, mia@müller.example, an IDN top-level domain
@@ -261,7 +283,16 @@ def _http(method: str, url: str, headers: dict, body: dict | None = None) -> dic
                                  headers={**headers, **({"Content-Type": "application/json"} if data else {})})
     try:
         with _OPENER.open(req, timeout=TIMEOUT) as r:
-            return json.loads(r.read().decode("utf-8") or "{}")
+            raw = r.read(MAX_RESPONSE + 1)
+        if len(raw) > MAX_RESPONSE:
+            raise AssistantError("Antwort der KI zu groß")
+        try:
+            out = json.loads(raw.decode("utf-8", errors="replace") or "{}")
+        except (ValueError, RecursionError) as exc:
+            raise AssistantError("Unerwartete Antwort der KI") from exc
+        if not isinstance(out, dict):
+            raise AssistantError("Unerwartete Antwort der KI")
+        return out
     except urllib.error.HTTPError as exc:
         try:
             body = json.loads(exc.read()[:2000].decode("utf-8", errors="replace"))
@@ -608,15 +639,21 @@ def complete(cfg: dict, system: str, prompt: str, max_tokens: int = 4000, learn=
                   {"systemInstruction": {"parts": [{"text": system}]},
                    "contents": [{"role": "user", "parts": [{"text": prompt}]}],
                    "generationConfig": {"maxOutputTokens": max_tokens}})
-        parts = (((r.get("candidates") or [{}])[0]).get("content") or {}).get("parts") or []
-        text = "".join(p.get("text", "") for p in parts)
+        try:
+            parts = (((r.get("candidates") or [{}])[0]).get("content") or {}).get("parts") or []
+            text = "".join(p.get("text", "") for p in parts)
+        except (AttributeError, TypeError, IndexError, KeyError) as exc:
+            raise AssistantError("Unerwartete Antwort der KI") from exc
     elif kind == "openai":
         base = (cfg.get("base_url") or KINDS["openai"][1]).rstrip("/")
         headers = {"Authorization": f"Bearer {cfg['api_key']}"} if cfg.get("api_key") else {}
         r = _http("POST", f"{base}/responses", headers,
                   {"model": cfg["model"], "instructions": system, "max_output_tokens": max_tokens,
                    "input": [{"role": "user", "content": prompt}]})
-        text = _responses_text(r)
+        try:
+            text = _responses_text(r)
+        except (AttributeError, TypeError) as exc:
+            raise AssistantError("Unerwartete Antwort der KI") from exc
     else:
         base = (cfg.get("base_url") or "").rstrip("/")
         if not base:
@@ -635,7 +672,13 @@ def complete(cfg: dict, system: str, prompt: str, max_tokens: int = 4000, learn=
                 raise
             body[other] = body.pop(limit_key)
             r = _http("POST", f"{base}/chat/completions", headers, body)
-        text = ((r.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+        try:
+            text = ((r.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+        except (AttributeError, TypeError, IndexError, KeyError) as exc:
+            raise AssistantError("Unerwartete Antwort der KI") from exc
+    if not isinstance(text, str):
+        raise AssistantError("Unerwartete Antwort der KI")
+    text = text[:MAX_TEXT]
     meter.add(len(system) + len(prompt), len(text))
     return pseudo.unmask(text).strip()
 

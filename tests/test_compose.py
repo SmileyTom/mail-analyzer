@@ -539,3 +539,18 @@ def test_compose_link_from_another_site_asks_first(web):
     r = web.get(compose_url(web, "to=x@example.org"), headers={"sec-fetch-site": "cross-site"},
                 follow_redirects=False)
     assert r.status_code == 200 and "Neue Mail schreiben?" in r.text
+
+
+def test_deleting_a_gone_draft_from_the_form_shows_a_page(web):
+    """SR5: the drafts form never ends in raw JSON, also for a draft gone in another tab."""
+    r = web.post("/compose/99999/delete", headers=ORIGIN, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith("/mail?view=drafts&error=")
+    r = web.post("/compose/99999/delete", headers={**ORIGIN, "accept": "application/json"})
+    assert r.status_code == 404 and "error" in r.json()
+
+
+def test_outbox_actions_return_to_the_selected_entry(web):
+    r = web.post("/outbox/99999/cancel", headers=ORIGIN, follow_redirects=False)
+    assert r.status_code in (303, 404)
+    if r.status_code == 303:
+        assert r.headers["location"].startswith("/mail?view=outbox&out=99999")

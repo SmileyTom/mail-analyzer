@@ -87,7 +87,7 @@ def test_help_routes(web):  # noqa: F811
     if shot:                                    # pictures are optional; when there, served and shown
         r = client.get(f"/help/shots/{shot.name}")
         assert r.status_code == 200 and r.headers["content-type"] == "image/webp"
-        assert f'src="/help/shots/{shot.name}"' in client.get("/help/welcome").text
+        assert f'src="/help/shots/{shot.name}?v=' in client.get("/help/welcome").text
     assert client.get("/help/shots/..%2Fde%2Fdkim.md").status_code == 404
 
 

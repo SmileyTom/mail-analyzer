@@ -36,7 +36,7 @@ from .spfcheck import SpfModule
 
 log = logging.getLogger(__name__)
 
-PIPELINE_VERSION = 5
+PIPELINE_VERSION = 6
 REGISTRY: list[Module] = [ReceivedModule(), AuthResultsModule(), DkimModule(), ArcModule(),
                           SpfModule(), DmarcModule(), IndicatorsModule(), BimiModule()]
 MODULES = {m.name: m for m in REGISTRY}
@@ -50,7 +50,9 @@ MODULES = {m.name: m for m in REGISTRY}
 # duplicate headers judged on the aligned signature, Unicode look-alikes. SPF
 # runs again only to find the connecting IP – the old result is kept when the
 # IP is the same (see SpfModule).
-MODULE_SINCE = {"received": 5, "auth_results": 5, "spf": 5, "dmarc": 5, "indicators": 5, "bimi": 5}
+# Version 6 (review 5): the connecting IP is the one the receiving server
+# logged, never an IP literal the client gave as HELO.
+MODULE_SINCE = {"received": 6, "auth_results": 6, "spf": 6, "dmarc": 6, "indicators": 5, "bimi": 6}
 
 
 def modules_for_upgrade(from_version: int, configured: list[str]) -> list[str]:

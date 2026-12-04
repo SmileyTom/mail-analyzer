@@ -216,6 +216,53 @@ def user_wait(key: str, now: float) -> float:
 
 FAILURE_KEYS = 10_000       # bound memory under a distributed attack
 
+# A browser that signed in as a user before is "known" for that user name: the
+# wait per user name (which anyone who knows the name can start from anywhere)
+# does not keep it out (SR5 A5-02). Limits per address and per address + name stay.
+KNOWN_COOKIE = "ma_known"
+KNOWN_DAYS = 180
+KNOWN_MAX = 5
+
+
+def _known_sig(app_, name: str, ts: int) -> str:
+    import hashlib
+    import hmac
+    return hmac.new(_error_key(app_), f"known:{name}:{ts}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def _known_entries(request: Request) -> list[tuple[int, str]]:
+    out = []
+    for part in (request.cookies.get(KNOWN_COOKIE) or "").split("~")[:KNOWN_MAX]:
+        ts, _, sig = part.partition(".")
+        if ts.isdigit() and len(sig) == 32:
+            out.append((int(ts), sig))
+    return out
+
+
+def known_device(request: Request, username: str) -> bool:
+    import hmac
+    import time as _t
+    name = username.strip().lower()[:64]
+    now = int(_t.time())
+    return bool(name) and any(now - ts < KNOWN_DAYS * 86400
+                              and hmac.compare_digest(sig, _known_sig(request.app, name, ts))
+                              for ts, sig in _known_entries(request))
+
+
+def remember_device(request: Request, response, username: str) -> None:
+    """Marks this browser as known for ``username`` (after a complete login)."""
+    import time as _t
+    name = username.strip().lower()[:64]
+    if not name:
+        return
+    now = int(_t.time())
+    keep = [(ts, sig) for ts, sig in _known_entries(request)      # other users of this browser
+            if now - ts < KNOWN_DAYS * 86400 and sig != _known_sig(request.app, name, ts)]
+    keep = [(now, _known_sig(request.app, name, now))] + keep
+    value = "~".join(f"{ts}.{sig}" for ts, sig in keep[:KNOWN_MAX])
+    response.set_cookie(KNOWN_COOKIE, value, max_age=KNOWN_DAYS * 86400, path="/login", httponly=True,
+                        samesite="lax", secure=request.url.scheme == "https")
+
 
 def _record_failure(ip: str, now: float) -> None:
     with _failures_lock:

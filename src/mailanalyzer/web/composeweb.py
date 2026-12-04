@@ -344,14 +344,19 @@ def compose_detach(request: Request, draft_id: int, att_id: int):
 @router.post("/compose/{draft_id}/delete")
 def compose_delete(request: Request, draft_id: int):
     _require(request)
+    form = "application/json" not in request.headers.get("accept", "")    # the form in the drafts view
     with session_scope(request.app.state.factory) as s:
-        d = _draft_or_404(s, draft_id)
-        if d.state != "editing":
-            return JSONResponse({"error": "Mail wird gerade gesendet"}, status_code=409)
-        s.execute(delete(DraftAttachment).where(DraftAttachment.draft_id == draft_id))
-        s.delete(d)
-    if "application/json" not in request.headers.get("accept", ""):    # the form in the drafts view
-        return RedirectResponse("/mail?view=drafts", status_code=303)
+        d = s.get(Draft, draft_id)
+        problem = ("Entwurf nicht gefunden", 404) if d is None else \
+            ("Mail wird gerade gesendet", 409) if d.state != "editing" else None
+        if problem is None:
+            s.execute(delete(DraftAttachment).where(DraftAttachment.draft_id == draft_id))
+            s.delete(d)
+    if form:      # a page, not raw JSON – also for a draft gone in another tab (SR5 C5-06)
+        return RedirectResponse("/mail?" + _q(view="drafts", error=problem[0] if problem else ""),
+                                status_code=303)
+    if problem:
+        return JSONResponse({"error": problem[0]}, status_code=problem[1])
     return {"ok": True}
 
 
@@ -509,13 +514,12 @@ def outbox_action(request: Request, outgoing_id: int, action: str):
     if action == "cancel":
         draft = box.cancel(outgoing_id)
         if not wants_json:
-            return RedirectResponse("/outbox" + ("" if draft is not None else "?" + _q(
-                error="Zu spät – die Mail ist schon unterwegs")), status_code=303)
+            return _back_to_outbox(outgoing_id, "" if draft is not None else "Zu spät – die Mail ist schon unterwegs")
         if draft is None:
             return JSONResponse({"error": "Zu spät – die Mail ist schon unterwegs"}, status_code=409)
         return {"ok": True, "draft_id": draft if draft and draft > 0 else None}
     if action in ("retry", "mark-sent"):
-        gate = authweb.require_fresh(request, "send", "/outbox")
+        gate = authweb.require_fresh(request, "send", f"/mail?view=outbox&out={outgoing_id}")
         if gate is not None:
             return gate
     fn = {"retry": box.retry, "mark-sent": box.mark_sent, "discard": box.discard}.get(action)
@@ -532,11 +536,15 @@ def outbox_action(request: Request, outgoing_id: int, action: str):
         except SendRejected as exc:      # retry: a limit is reached
             if wants_json:
                 return JSONResponse({"ok": False, "error": str(exc)}, status_code=429)
-            return RedirectResponse("/outbox?" + _q(error=str(exc)), status_code=303)
+            return _back_to_outbox(outgoing_id, str(exc))
     if wants_json:
         return {"ok": ok}
-    return RedirectResponse("/outbox" + ("" if ok else "?" + _q(error="Aktion nicht möglich")),
-                            status_code=303)
+    return _back_to_outbox(outgoing_id, "" if ok else "Aktion nicht möglich")
+
+
+def _back_to_outbox(outgoing_id: int, error: str = "") -> RedirectResponse:
+    """The outbox view with the entry still selected (SR5 C5-09)."""
+    return RedirectResponse("/mail?" + _q(view="outbox", out=outgoing_id, error=error), status_code=303)
 
 
 OUT_STATES = {"queued": "wartet", "sending": "wird gesendet", "sent": "gesendet", "failed": "fehlgeschlagen",
