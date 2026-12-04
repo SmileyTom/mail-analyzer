@@ -526,6 +526,9 @@ class BackupRunner:
         acc_dir.mkdir(parents=True, exist_ok=True)
         with self.factory() as s:
             periods = collect(s, account_id, now)
+            states = {b.period: b for b in s.scalars(
+                select(BackupState).where(BackupState.account_id == account_id))}
+            s.expunge_all()
         for period, entries in list(periods.items()):
             # a message without raw file cannot be archived – leave it out of the manifest too
             # (the restore test would report it as "differs"); it comes back once the file is there
@@ -537,8 +540,6 @@ class BackupRunner:
                 periods[period] = present
             else:
                 del periods[period]
-            states = {b.period: b for b in s.scalars(
-                select(BackupState).where(BackupState.account_id == account_id))}
         changed = False
         for period, entries in sorted(periods.items()):
             stats["messages"] += len(entries)

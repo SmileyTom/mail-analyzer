@@ -156,6 +156,16 @@ def _limit(value, default: int, maximum: int) -> int:
 
 
 # ------------------------------------------------------------------ tools
+def _ai_decrypted_for(s: Session) -> int | None:
+    """The user whose stored decrypted text the AI may read (admin settings
+    "store decrypted text" and "AI may see decrypted content"), else None."""
+    from . import keystore, tenancy
+    policy = keystore.load_policy(s)
+    if not (policy.enabled and policy.keep_plaintext and policy.ai_may_read):
+        return None
+    return tenancy.user_id()
+
+
 class Tools:
     """All tools for one call: a database session factory, the effective
     configuration, the raw store, the access level and the app's address."""
@@ -179,7 +189,8 @@ class Tools:
             stmt = select(Message)
             pq = None
             if query and query.strip():
-                stmt, pq = search.apply(stmt, query.strip()[:500], s.get_bind().dialect.name, body=body)
+                stmt, pq = search.apply(stmt, query.strip()[:500], s.get_bind().dialect.name, body=body,
+                                        decrypted_for=_ai_decrypted_for(s) if body else None)
             if pq and pq.errors:
                 raise ToolError("; ".join(pq.errors))
             score = search.rank(pq, body=body) if pq and order == "relevance" and pq.text else None
@@ -227,8 +238,15 @@ class Tools:
                 granted.append("headers")
             if include_body:
                 self._need("body")
-                out["body_text"] = (m.body_text or "")[:MAX_BODY]
-                out["body_truncated"] = len(m.body_text or "") > MAX_BODY
+                text = m.body_text or ""
+                uid = _ai_decrypted_for(s)
+                if uid:     # encrypted mail: the stored decrypted text, if the admin allows the AI to read it
+                    from .models import DecryptedText
+                    dec = s.get(DecryptedText, (uid, m.id))
+                    if dec is not None and dec.body_text:
+                        text, out["decrypted"] = dec.body_text, True
+                out["body_text"] = text[:MAX_BODY]
+                out["body_truncated"] = len(text) > MAX_BODY
                 granted.append("body")
             if granted:
                 out["_note"] = UNTRUSTED

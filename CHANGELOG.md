@@ -20,6 +20,22 @@ the background (pipeline 8). If your `config.yaml` lists `analysis.modules`, add
   admins per user (off by default, visible to the user). Public keys of all users are in an internal
   directory; keys can be downloaded, revoked and created anew (post-quantum v6 as an expert option).
   `MA_ENCRYPTION=off` switches it all off. Needs `pysequoia` (pinned).
+- Reading encrypted mail: an OpenPGP (and, with an imported certificate, S/MIME) encrypted mail is
+  decrypted when it is opened – only for the recipient, only in their session, never by the worker.
+  Nothing decrypted is stored unless the admin switches on "store decrypted text for search" (never
+  with strict protection; switched off, the stored text is deleted). A decrypted mail never loads
+  remote content; mail without integrity protection, PGP inside HTML and encrypted parts among other
+  parts are not decrypted (EFAIL). The protected subject (RFC 9788) is shown and used for replies;
+  the signature inside is checked (app users and WKD keys count as confirmed). The AI assistant and
+  MCP see decrypted content only if the admin allows it.
+- Sending encrypted: while writing, a line shows whether the mail goes out encrypted. With a key for
+  every recipient (app users across all their mailboxes, Autocrypt from DKIM/DMARC-checked mail, Web
+  Key Directory) it is encrypted and signed as PGP/MIME, also to the sender's own key, with the
+  subject protected as "..." (admin setting). Never automatically with Bcc; "Encrypt" chosen but a
+  key missing means the mail is not sent. A reply to an encrypted mail stays encrypted. Expert view:
+  encrypt, sign only (OpenPGP or S/MIME), do not encrypt. The own key goes along as Autocrypt header.
+- Expert functions: import an existing OpenPGP key (with its passphrase) or an S/MIME certificate
+  (.p12) for an own address; the file for publishing a key in the Web Key Directory.
 - Confirming the security factor returns to the settings page it was asked for (encryption), and
   confirming with the password also unlocks strictly protected keys.
 - Sign-in through Home Assistant (off by default): a small Home Assistant app can hand over a

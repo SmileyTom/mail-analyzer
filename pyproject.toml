@@ -31,7 +31,7 @@ dependencies = [
     "python-multipart>=0.0.9",
     "webauthn>=2.2",        # passkey login
     "segno>=1.6",           # QR code for TOTP setup (pure Python)
-    "cryptography>=42",     # AES-GCM for passwords stored in the database
+    "cryptography>=45",     # AES-GCM for stored passwords; PKCS#12, S/MIME decrypt and sign
     "anthropic>=2.16",      # Claude for the optional in-app assistant
     "markdown-it-py>=3.0",  # in-app help pages (pure Python)
     # S/MIME: CMS structures (signed and enveloped data); pinned, the checks rely on its parsing

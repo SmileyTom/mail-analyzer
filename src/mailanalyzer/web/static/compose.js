@@ -21,6 +21,13 @@
     "Formatierung entfernen und als Klartext weiterschreiben?": "Remove the formatting and continue as plain text?",
     "Adresse des Links (https://… oder mailto:…)": "Link address (https://… or mailto:…)",
     "Nur Links mit https://, http:// oder mailto: sind erlaubt.": "Only links with https://, http:// or mailto: are allowed.",
+    "Wird verschlüsselt gesendet": "Will be sent encrypted",
+    "Wird verschlüsselt gesendet – deine Schlüssel sind noch gesperrt": "Will be sent encrypted – your keys are still locked",
+    "entsperren": "unlock",
+    "Verschlüsselt senden geht nicht – kein Schlüssel für": "Cannot send encrypted – no key for",
+    "Wird signiert gesendet": "Will be sent signed",
+    "Wird mit S/MIME signiert gesendet": "Will be sent signed with S/MIME",
+    "Wird unverschlüsselt gesendet": "Will be sent unencrypted",
   };
   const T = (t) => (LANG === "en" && EN[t]) || t;
   const status = $(".compose-status");
@@ -36,9 +43,11 @@
   function fields() {
     const fd = new FormData(form);
     const html = htmlMode();
-    return { identity: fd.get("identity"), to: fd.get("to"), cc: fd.get("cc"), bcc: fd.get("bcc"),
-             subject: fd.get("subject"), body: html ? editor.innerText : fd.get("body"),
-             body_html: html ? editor.innerHTML : "", version: version };
+    const out = { identity: fd.get("identity"), to: fd.get("to"), cc: fd.get("cc"), bcc: fd.get("bcc"),
+                  subject: fd.get("subject"), body: html ? editor.innerText : fd.get("body"),
+                  body_html: html ? editor.innerHTML : "", version: version };
+    if (fd.has("crypto")) out.crypto = fd.get("crypto");
+    return out;
   }
   function showError(text) { errBox.hidden = !text; errBox.textContent = text || ""; }
 
@@ -71,6 +80,51 @@
     }
   }
   form.addEventListener("input", function () { dirty = true; });
+
+  // ------------------------------------------------------ encryption state (OpenPGP)
+  const cryptoRow = $(".crypto-row");
+  let cryptoTimer = null;
+  async function checkCrypto() {
+    if (!cryptoRow) return;
+    let data;
+    try { ({ data } = await post("/compose/" + draft + "/crypto", fields())); } catch (e) { return; }
+    const state = cryptoRow.querySelector(".crypto-state");
+    const plainBtn = cryptoRow.querySelector(".crypto-plain");
+    state.textContent = ""; plainBtn.hidden = true;
+    cryptoRow.dataset.action = data.action || "plain";
+    if (data.action === "encrypt" && data.possible) {
+      state.textContent = "🔒 " + T(data.locked ? "Wird verschlüsselt gesendet – deine Schlüssel sind noch gesperrt"
+                                                  : "Wird verschlüsselt gesendet");
+      if (data.locked) {
+        const a = document.createElement("a");
+        a.href = "/settings/encryption#unlock"; a.target = "_blank"; a.rel = "noopener";
+        a.textContent = " " + T("entsperren");
+        state.append(a);
+      }
+    } else if (data.action === "encrypt") {
+      state.textContent = "⚠ " + T("Verschlüsselt senden geht nicht – kein Schlüssel für") + ": " + (data.missing || []).join(", ");
+      plainBtn.hidden = false;
+    } else if (data.action === "smime") {
+      state.textContent = data.possible ? "✍ " + T("Wird mit S/MIME signiert gesendet") : "⚠ " + data.reason;
+      plainBtn.hidden = !!data.possible;
+    } else if (data.action === "sign") {
+      state.textContent = "✍ " + T("Wird signiert gesendet");
+    } else {
+      state.textContent = "🔓 " + (data.reason ? data.reason : T("Wird unverschlüsselt gesendet"));
+    }
+  }
+  function cryptoSoon() { clearTimeout(cryptoTimer); cryptoTimer = setTimeout(checkCrypto, 500); }
+  if (cryptoRow) {
+    form.querySelectorAll("input.addr").forEach(function (el) { el.addEventListener("input", cryptoSoon); });
+    form.querySelectorAll("select[name=identity], select[name=crypto]").forEach(function (el) {
+      el.addEventListener("change", checkCrypto);
+    });
+    cryptoRow.querySelector(".crypto-plain").addEventListener("click", function () {
+      const el = form.elements.crypto;
+      el.value = "off"; dirty = true; checkCrypto();
+    });
+    checkCrypto();
+  }
 
   // ------------------------------------------------------ AI reply help
   // Own text = everything above the quoted original ("> …" or "Am … schrieb …").
@@ -245,7 +299,7 @@
       warnBox.querySelector(".send-anyway").focus();
       return;
     }
-    if (!res.ok) { lock(false); showError(data.error || data.detail || ("HTTP " + res.status)); return; }
+    if (!res.ok) { lock(false); showError(data.error || data.detail || ("HTTP " + res.status)); checkCrypto(); return; }
     dirty = false;
     startCountdown(data.outgoing_id, data.undo_seconds);
   }
@@ -327,7 +381,7 @@
   function choose(li) {
     const { head } = lastToken(target.value);
     target.value = (head ? head + " " : "") + li.dataset.value + ", ";
-    box.hidden = true; dirty = true; target.focus();
+    box.hidden = true; dirty = true; target.focus(); cryptoSoon();
   }
   form.querySelectorAll("input.addr").forEach(function (input) {
     input.addEventListener("input", function () {
@@ -418,7 +472,7 @@
         pickFor.value = (v ? v + ", " : "") + b.dataset.value + ", ";
         b.classList.add("on"); dirty = true;
       }
-      if (ev.target.closest(".cpk-done")) picker.close();
+      if (ev.target.closest(".cpk-done")) { picker.close(); cryptoSoon(); }
     });
   }
   // ------------------------------------------------------------ formatted text (HTML editor)

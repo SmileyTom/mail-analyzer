@@ -41,8 +41,9 @@ sie mit seinem privaten Schlüssel.
   Zertifikats-Seriennummern), Algorithmen, Signaturstatus und Hinweise.
 - Die [Statistik](statistics) zählt verschlüsselte und signierte Mails.
 
-Die App kann verschlüsselte Mails **nicht lesen** – sie hat keinen Schlüssel von dir. Sie
-sieht nur, für wen und wie verschlüsselt wurde.
+Die Analyse sieht nur, für wen und wie verschlüsselt wurde – sie liest den Inhalt nicht. Ist die
+[Verschlüsselung](encryption) eingeschaltet, entschlüsselt die App eine Mail an dich erst, wenn du
+sie öffnest, und nur für dich ([Verschlüsselte Mails lesen](encryption#lesen)).
 
 ### Wann gilt eine Signatur als bestätigt? {#bestaetigt}
 

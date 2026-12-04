@@ -47,7 +47,8 @@ ALLOWED_BYPASSES = {
     "admin.py": (2, "operator command line: reset the login of a user picked by name; first admin's name"),
     "models.py": (4, "owners_of(): who gets the contact check (worker); add_message(): shared content row; "
                      "state_of(): a user's state row from sync/actions; grant(): only the app gives access"),
-    "keystore.py": (14, "encryption settings and the admins' escrow public keys (settings rows of the installation); "
+    "keystore.py": (16, "encryption settings and the admins' escrow public keys (settings rows of the installation); "
+                        "switching off stored decrypted text removes it for everybody; "
                         "the key directory: public keys every user may read, written only by the system; "
                         "removing the keys of a deleted user"),
     "web/keysweb.py": (3, "the sealed ring key in the session row during sign-in (no owner yet) and when the "

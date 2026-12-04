@@ -197,10 +197,13 @@ def rank(pq: ParsedQuery, body: bool = True):
 HEADER_COLUMNS = (Message.subject, Message.from_addr, Message.from_name, Message.to_addrs)
 
 
-def apply(stmt: Select, q: str, dialect: str, body: bool = True) -> tuple[Select, ParsedQuery]:
+def apply(stmt: Select, q: str, dialect: str, body: bool = True,
+          decrypted_for: int | None = None) -> tuple[Select, ParsedQuery]:
     """``body=False``: free text only in subject, sender and recipients – for
     callers that may not see the message text (MCP/assistant below level
-    "body"): the number of hits would otherwise tell what the text contains."""
+    "body"): the number of hits would otherwise tell what the text contains.
+    ``decrypted_for``: also search the stored decrypted text of encrypted
+    mail of this user (admin setting, see keystore.store_decrypted)."""
     pq = parse(q)
     conds = []
     for key, value, neg in pq.filters:
@@ -209,15 +212,25 @@ def apply(stmt: Select, q: str, dialect: str, body: bool = True) -> tuple[Select
             conds.append(not_(c) if neg else c)
     if pq.text:
         text = " ".join(pq.text)
+        text_conds = []
         if dialect == "postgresql" and body:
             # index search in the database function ma_fts (migration 0016): under row-level
             # security the index could not be used directly; the ids are filtered as usual
-            conds.append(Message.id.in_(select(func.ma_fts(text))))
+            text_conds.append(Message.id.in_(select(func.ma_fts(text))))
         else:
             for word in pq.text:
                 w = contains_pattern(word)
                 cols = HEADER_COLUMNS + ((Message.body_text,) if body else ())
-                conds.append(or_(*(col.ilike(w, escape=ESC) for col in cols)))
+                text_conds.append(or_(*(col.ilike(w, escape=ESC) for col in cols)))
+        words = [w for w in pq.text if w.strip() and not w.startswith("-") and w.upper() not in ("OR", "AND")]
+        if decrypted_for and words:
+            from .models import DecryptedText
+            dec = select(DecryptedText.message_id).where(DecryptedText.owner_id == decrypted_for, *(
+                or_(DecryptedText.subject.ilike(contains_pattern(w), escape=ESC),
+                    DecryptedText.body_text.ilike(contains_pattern(w), escape=ESC)) for w in words))
+            conds.append(or_(and_(*text_conds), Message.id.in_(dec)))
+        else:
+            conds.extend(text_conds)
     if conds:
         stmt = stmt.where(and_(*conds))
     return stmt, pq

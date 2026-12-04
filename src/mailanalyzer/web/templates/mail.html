@@ -141,7 +141,8 @@
             {% if m.deleted_on_server_at %}<span class="badge del">{{ _("gelöscht") }}</span>{% endif %}
             {% if m.has_attachments %}<span class="badge att" title="{{ _("Anhang") }}">{{ icon("clip") }}</span>{% endif %}
             {% if m.content_risk == "high" and not light %}<span class="badge risk" title="{{ _("Auffälligkeiten: kritisch (Links/Anhänge/Absender)") }}">{{ icon("warn") }}</span>{% endif %}
-            {% if hl_terms and m.subject %}{{ m.subject|hl(hl_terms) }}{% else %}{{ m.subject or _("(kein Betreff)") }}{% endif %}
+            {% set subj = dec_subjects.get(m.id) if dec_subjects else None %}{% if subj %}🔒 {% endif %}
+            {% if hl_terms and (subj or m.subject) %}{{ (subj or m.subject)|hl(hl_terms) }}{% else %}{{ subj or m.subject or _("(kein Betreff)") }}{% endif %}
           </div>
           <div class="snippet">{% if hl_terms %}{{ m|excerpt(hl_terms) }}{% else %}{{ m.snippet or "" }}{% endif %}</div>
           {% if list_tags.get(m.id) %}<div class="mini tags">{% for t in list_tags[m.id] %}<span class="tag small" data-tag-color="{{ t.color }}">{{ t.name }}</span>{% endfor %}</div>{% endif %}

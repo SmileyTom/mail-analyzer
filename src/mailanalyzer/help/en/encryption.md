@@ -2,7 +2,7 @@
 title: Encrypted mail – your keys
 section: running
 order: 35
-keywords: [encryption, encrypt, OpenPGP, PGP, key, key ring, emergency code, passkey, PRF, strict, emergency access, Autocrypt, fingerprint, post-quantum]
+keywords: [encryption, encrypt, OpenPGP, PGP, key, key ring, emergency code, passkey, PRF, strict, emergency access, Autocrypt, fingerprint, post-quantum, S/MIME, import, Web Key Directory, WKD]
 summary: >-
   The app creates an OpenPGP key for each of your sender addresses. Users of this app then read
   and write encrypted mail to each other – in the simple view without doing anything.
@@ -26,6 +26,68 @@ key for every sender address. **Settings → Encryption** then shows a single se
 All users of this app know your public key automatically. Other programs learn it from your mail
 (Autocrypt) if the admin has switched that on.
 
+## Reading encrypted mail {#lesen}
+
+When you open an encrypted mail, the app decrypts it at that moment – only for you and only in
+your session. Above the text you then see **🔒 Decrypted** and, if the mail is signed, whether
+the signature matches and whether the sender's key is confirmed (users of this app and keys from
+the Web Key Directory count as confirmed).
+
+- Nothing of it is stored; the encrypted mail stays unchanged in the archive and the backup. Only
+  if the admin switched on **Store decrypted text for search** does the app keep subject and text
+  for your search – never with strict protection.
+- A decrypted mail never loads **content from outside** (images, fonts).
+- A protected subject ([RFC 9788](e2e#hinweise)) replaces the “...” that was visible on the way.
+
+The app does **not** decrypt when that would be dangerous: mail without integrity protection, PGP
+text inside HTML, and an encrypted part placed between other parts – that is how
+[EFAIL attacks](e2e#hinweise) send decrypted text out through a link.
+
+Other notices above the text:
+
+| Notice | Meaning |
+|---|---|
+| Unlock your keys | strict protection, not yet unlocked in this session |
+| No keys are set up for you yet | set up encryption (Settings → Encryption) |
+| encrypted for a key you do not have here | the mail went to another key, e.g. from another program |
+| encrypted with S/MIME | reading it needs your [S/MIME certificate](#smime) |
+
+## Sending encrypted {#senden}
+
+While you write, the line below the subject says what happens when you send:
+
+| Shown | Meaning |
+|---|---|
+| 🔒 Will be sent encrypted | a key is known for every recipient |
+| 🔓 Not every recipient has a key | the mail goes out readable, as before |
+| ⚠ Cannot send encrypted | you chose “Encrypt”, but a key is missing – the mail is **not** sent until you choose **Send without encryption** or remove the recipient |
+
+In the simple view the app decides by itself: if every recipient has a key the mail is encrypted,
+otherwise not. In the expert view you choose next to it **Encrypt automatically**, **Encrypt**,
+**Sign only** or **Do not encrypt**. A reply to an encrypted mail is set to “Encrypt” by itself.
+
+Where the app knows the recipients' keys from, in this order:
+
+1. **Users of this app** – always, across all their mailboxes.
+2. **Autocrypt** – from the newest mail of that address that passed its DKIM or DMARC check. A key
+   from an unchecked mail could have been planted by anyone.
+3. The **Web Key Directory** of the recipient's domain.
+
+Good to know:
+
+- Every encrypted mail is also encrypted to your own key – the copy in “Sent” stays readable for
+  you.
+- Encrypted mail is always **signed** too: the recipient sees that it comes from you, unchanged.
+- If the admin set it so, the **subject** shows only as “...” on the way to anyone who cannot
+  decrypt the mail ([RFC 9788](e2e#hinweise)). Sender, recipients and date stay visible – otherwise
+  the mail would not arrive.
+- With a **blind copy (Bcc)** the mail is not encrypted automatically: the encrypted mail would
+  show for how many and which keys it is encrypted. If you choose “Encrypt” explicitly, the blind
+  copy is still never written into the protected part.
+- **Drafts** are kept unencrypted in the app's database, as before. Encryption happens when you
+  send.
+- With strict protection and locked keys the app asks you to unlock them before sending.
+
 ## Your keys {#schluessel}
 
 In the expert view you see for each sender address:
@@ -37,6 +99,44 @@ In the expert view you see for each sender address:
   new key.
 - **Create new key**, optionally as a **post-quantum key** (OpenPGP v6) if the admin allows it.
   Older programs cannot read it yet.
+
+## Importing existing keys {#import}
+
+In the expert view, **Settings → Encryption → Import an existing key** lets you bring a key you
+already use:
+
+- An **OpenPGP key** from Thunderbird, GnuPG or another program (`.asc`, `.gpg`) – the *private*
+  key, exported for one of your sender addresses. If it has a passphrase, enter it too. The app
+  then reads mail that went to this key, and the other users of this app encrypt to it.
+- An **S/MIME certificate** with its private key (`.p12`, `.pfx`), as exported by browsers,
+  Outlook or Apple Mail, with the password of the file.
+
+The private key is encrypted in your key ring like your other keys. The passphrase of an imported
+OpenPGP key is stored with it inside the ring – it is then protected as well as your protection
+level.
+
+## S/MIME {#smime}
+
+With an imported S/MIME certificate the app
+
+- **reads** S/MIME-encrypted mail to you (when you open it, as with OpenPGP; an encrypted part
+  between other parts is not opened),
+- **signs** on request: choose **Sign with S/MIME** while writing. The certificate is sent along;
+  the recipient sees that the mail comes from you, unchanged.
+
+Encrypted **sending** uses OpenPGP – the app does not offer S/MIME encryption to others. An
+expired certificate is no longer used for signing; old mail stays readable. **Stop using** takes a
+certificate out of use without deleting it.
+
+## Web Key Directory {#wkd}
+
+The Web Key Directory (WKD) is a fixed place on your domain's web server where other mail programs
+find your public key by themselves. If you run your domain's web server yourself, the expert view
+shows for every key under **Publish in the Web Key Directory** the two possible addresses and the
+matching file to download. Put it at one of the addresses (the “direct” one is usually enough).
+
+For mailboxes of large providers (web.de, GMX, Gmail …) this is not possible – Autocrypt helps
+there.
 
 ## Protecting your keys {#schutz}
 

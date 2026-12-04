@@ -38,7 +38,7 @@ from ..actions import ActionError, ActionService, ImapPool
 from ..analysis import PIPELINE_VERSION, AnalysisRunner, latest_results
 from ..colors import PALETTE, TAG_AUTO, account_colors, norm_color
 from ..bimilogo import logos_for
-from . import cryptoweb
+from . import cryptoweb, e2eview
 from ..contacts import contact_addresses
 from ..config import ALL_TABS, AppConfig, get_config
 from ..folderroles import folder_roles, sort_key as folder_sort_key
@@ -649,6 +649,32 @@ _HIGH_ATTACHMENT = ("Ausführbarer Dateityp", "Doppelte Endung", "Windows-Progra
                     "Archiv enthält ausführbare")
 
 
+def _decrypted_subjects(s: Session, ids: list[int]) -> dict[int, str]:
+    """Protected subjects of encrypted mail the user opened (only with the admin
+    setting "store decrypted text for search")."""
+    from .. import keystore
+    try:
+        return keystore.decrypted_subjects(s, tenancy.user_id(), ids)
+    except Exception:                       # noqa: BLE001 – the list never fails on this
+        return {}
+
+
+def _decrypted_risks(raw: bytes) -> dict[str, str]:
+    """Risky attachments of a decrypted mail (the stored analysis only saw the ciphertext)."""
+    from ..analysis.indicators import check_attachment
+    out: dict[str, str] = {}
+    for part in mime_parts(raw):
+        if not part.is_attachment:
+            continue
+        payload = part.payload() if part.size <= 25_000_000 else None
+        found = check_attachment(part.filename, part.content_type, payload)
+        level = "high" if any(f.level == "high" for f in found) else "warn" if any(
+            f.level == "warn" for f in found) else None
+        if level:
+            out[f"path:{part.path}"] = level
+    return out
+
+
 def _risky_attachments(items: list) -> dict[str, str]:
     """"path:<part>" (or "name:<file>" for older results) → "high" | "warn": the
     wording follows the level, and a harmless attachment with the same name as
@@ -918,7 +944,10 @@ def _message_list(s: Session, view: str, folder: Folder | None, q: str, page: in
         sort = Message.date
     pq = None
     if q:
-        stmt, pq = search.apply(stmt, q, dialect)
+        from .. import keystore
+        policy = keystore.load_policy(s)
+        stmt, pq = search.apply(stmt, q, dialect, decrypted_for=tenancy.user_id()
+                                if policy.enabled and policy.keep_plaintext else None)
     errors = pq.errors if pq else []
     score = search.rank(pq) if pq and order == "relevance" else None
 
@@ -1081,14 +1110,20 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
     ctx["attached_count"] = importing.count_attached(raw) if config.upload.enabled else 0
     ctx["dkim_count"] = len(by_name.get("dkim-signature", []))
     if tab == "message":
-        body = extract_body(raw)
-        if remote is None:
+        shown, opened = (raw, e2eview.Opened("plain")) if raw_missing else e2eview.display_raw(s, request, msg, raw, True)
+        ctx["opened"] = opened
+        body = extract_body(shown)
+        if remote is None or opened.is_open:
             remote = sanitize_html(body.html, body.inline_images)[1] if body.html else 0
         ctx["remote_count"] = remote
         ctx["attachments"] = body.attachments
         # confirmed contacts (authenticated as expected) may load images right away
         ctx["block_remote"] = ui.block_remote_content and not (
             ui.contact_remote_content and msg.contact_check == "ok")
+        if opened.is_open:
+            # decrypted: never load anything from outside (EFAIL), parts come from the decrypted mail
+            ctx["block_remote"], ctx["no_remote"], ctx["part_prefix"] = True, True, "e"
+            ctx["risky_attachments"] = _decrypted_risks(shown)
     elif tab == "headers":
         rows = []
         for i, (name, value) in enumerate(headers, 1):
@@ -1214,6 +1249,7 @@ def mail(
             "sidebar": _sidebar(s, config, _folded(request), current_folder),
             **_sidebar_extras(s),
             "list_tags": _tags_of(s, [m.id for m, _, _ in messages]),
+            "dec_subjects": _decrypted_subjects(s, [m.id for m, _, _ in messages]),
             "palette": PALETTE,
             "contact_addrs": contact_addresses(s),
             "bimi": logos_for(s, [m for m, _, _ in messages], ui.bimi_logos, ui.simple_strict)
@@ -1306,6 +1342,9 @@ def message_body(request: Request, message_id: int, remote: int = 0, links: int 
     with _session(request) as s:
         msg = _message_or_404(s, message_id)
         raw = request.app.state.store.get(msg.sha256)
+        raw, opened = e2eview.display_raw(s, request, msg, raw)
+    if opened.is_open:
+        remote = 0                       # decrypted content never loads anything (EFAIL)
     body = extract_body(raw)
     go = f"/go?m={message_id}&r={int(bool(remote))}&u=" if links else None
     if body.html:
@@ -1323,6 +1362,7 @@ def go_link(request: Request, m: int, u: str, r: int = 0):
     with _session(request) as s:
         msg = _message_or_404(s, m)
         raw = request.app.state.store.get(msg.sha256)
+        raw, _opened = e2eview.display_raw(s, request, msg, raw)
         ind = latest_results(s, m).get("indicators")
         ui = effective_ui(s, request.app.state.config)
     data = ind.result if ind is not None and isinstance(ind.result, dict) else {}
@@ -1418,6 +1458,11 @@ def message_part(request: Request, message_id: int, path: str):
     with _session(request) as s:
         msg = _message_or_404(s, message_id)
         raw = request.app.state.store.get(msg.sha256)
+        if path.startswith("e"):         # a part of the decrypted mail
+            raw, opened = e2eview.display_raw(s, request, msg, raw)
+            if not opened.is_open:
+                raise HTTPException(404, "part not found")
+            path = path[1:]
     part = next((p for p in mime_parts(raw) if p.path == path), None)
     if part is None:
         raise HTTPException(404, "part not found")

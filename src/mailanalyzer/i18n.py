@@ -1924,3 +1924,106 @@ EN.update({  # encryption: key ring, protection levels, emergency code, admin es
         "Your own key ring is not ready yet – please unlock it here first.",
     "Kein Schlüsselbund.": "No key ring.",
 })
+
+
+EN.update({  # reading encrypted mail (web/e2eview.py, _decrypted.html)
+    "Entschlüsselt – nur für dich, gespeichert wird davon nichts. Inhalte von außen bleiben gesperrt.":
+        "Decrypted – only for you, nothing of it is stored. Content from outside stays blocked.",
+    "Entschlüsselt – nur für dich. Der Text ist für deine Suche gespeichert (Einstellung des Admins). Inhalte von außen bleiben gesperrt.":
+        "Decrypted – only for you. The text is stored for your search (admin setting). Content from outside stays blocked.",
+    "Die Signatur passt nicht zum Inhalt – der Text wurde verändert oder stammt nicht vom Unterzeichner.":
+        "The signature does not match the content – the text was changed or does not come from the signer.",
+    "Signiert vom Absender (Schlüssel bestätigt).": "Signed by the sender (key confirmed).",
+    "Signiert, aber der Schlüssel des Absenders ist nicht bestätigt.": "Signed, but the sender's key is not confirmed.",
+    "Nicht signiert – wer die Mail geschrieben hat, ist damit nicht belegt.":
+        "Not signed – this does not show who wrote the mail.",
+    "Mehr dazu": "More about this",
+    "Diese Mail ist verschlüsselt. Entsperre deine Schlüssel, um sie zu lesen.":
+        "This mail is encrypted. Unlock your keys to read it.",
+    "Diese Mail ist verschlüsselt. Für dich sind noch keine Schlüssel eingerichtet.":
+        "This mail is encrypted. No keys are set up for you yet.",
+    "Verschlüsselung einrichten": "Set up encryption",
+    "Diese Mail ist für einen Schlüssel verschlüsselt, den du hier nicht hast – lesen kann sie nur, wer den passenden Schlüssel besitzt.":
+        "This mail is encrypted for a key you do not have here – only the holder of the matching key can read it.",
+    "Diese Mail ist mit S/MIME verschlüsselt. Lesen lässt sie sich hier mit deinem S/MIME-Zertifikat (Einstellungen → Verschlüsselung, Expertenansicht).":
+        "This mail is encrypted with S/MIME. You can read it here with your S/MIME certificate (Settings → Encryption, expert view).",
+    "Diese verschlüsselte Mail wird aus Sicherheitsgründen nicht entschlüsselt:":
+        "For security reasons this encrypted mail is not decrypted:",
+    "Warum?": "Why?",
+    "Diese Mail ist Ende-zu-Ende verschlüsselt. Lesen verschlüsselter Mails ist in dieser App nicht eingeschaltet.":
+        "This mail is end-to-end encrypted. Reading encrypted mail is not switched on in this app.",
+    "Die Mail ließ sich nicht entschlüsseln.": "The mail could not be decrypted.",
+    "Ohne Integritätsschutz, in HTML eingebettet oder zwischen fremde HTML-Teile gesetzt (EFAIL-Muster).":
+        "No integrity protection, embedded in HTML or placed between other HTML parts (EFAIL pattern).",
+    "Der verschlüsselte Teil steht nicht allein, sondern mit anderem Text vermischt.":
+        "The encrypted part does not stand alone but is mixed with other text.",
+})
+
+# sending encrypted (compose, cryptosend.py)
+EN.update({
+    "Ohne Verschlüsselung senden": "Send without encryption",
+    "Verschlüsseln": "Encrypt",
+    "Nur signieren": "Sign only",
+    "Nicht verschlüsseln": "Do not encrypt",
+    "Verschlüsselung ist nicht eingeschaltet.": "Encryption is not switched on.",
+    "Für deine Absenderadresse gibt es noch keinen Schlüssel.": "There is no key for your sender address yet.",
+    "Für diese Empfänger fehlt ein Schlüssel.": "A key is missing for these recipients.",
+    "Mit Blindkopie wird nicht automatisch verschlüsselt.": "With a blind copy (Bcc) the mail is not encrypted automatically.",
+    "Nicht alle Empfänger haben einen Schlüssel.": "Not every recipient has a key.",
+    "Verschlüsselt senden geht nicht – für diese Empfänger fehlt ein Schlüssel":
+        "Cannot send encrypted – a key is missing for these recipients",
+    "Deine Schlüssel sind gesperrt – bitte unter Einstellungen → Verschlüsselung entsperren.":
+        "Your keys are locked – please unlock them under Settings → Encryption.",
+    "Verschlüsseln fehlgeschlagen – die Mail wurde nicht gesendet.": "Encryption failed – the mail was not sent.",
+})
+
+# importing keys, S/MIME, Web Key Directory (keysweb.py, keystore.py, smimecrypt.py)
+EN.update({
+    "Art": "Type",
+    "Datei": "File",
+    "Datei für das Web Key Directory laden": "Download the file for the Web Key Directory",
+    "Dieses Zertifikat nicht mehr verwenden? Mails, die damit verschlüsselt wurden, bleiben lesbar.":
+        "Stop using this certificate? Mail encrypted with it stays readable.",
+    "Für eine deiner Absenderadressen: einen OpenPGP-Schlüssel aus einem anderen Programm (Thunderbird, GnuPG) oder ein S/MIME-Zertifikat mit privatem Schlüssel (.p12/.pfx). Der private Schlüssel wird wie deine anderen Schlüssel im Schlüsselbund verschlüsselt.":
+        "For one of your sender addresses: an OpenPGP key from another program (Thunderbird, GnuPG) or an S/MIME certificate with its private key (.p12/.pfx). The private key is encrypted in your key ring like your other keys.",
+    "Im Web Key Directory veröffentlichen": "Publish in the Web Key Directory",
+    "Importiert": "Imported",
+    "importiert": "imported",
+    "Nicht mehr verwenden": "Stop using",
+    "Nicht mehr verwendet": "No longer used",
+    "OpenPGP-Schlüssel (.asc, .gpg)": "OpenPGP key (.asc, .gpg)",
+    "Passwort der Datei (falls vorhanden)": "Password of the file (if any)",
+    "S/MIME-Zertifikat (.p12, .pfx)": "S/MIME certificate (.p12, .pfx)",
+    "Vorhandenen Schlüssel importieren": "Import an existing key",
+    "Wer den Webserver deiner Domain betreibt, kann den Schlüssel dort ablegen – dann finden ihn andere Mailprogramme von selbst. Datei laden und unter einer dieser Adressen ablegen:":
+        "Whoever runs the web server of your domain can put the key there – other mail programs then find it by themselves. Download the file and place it at one of these addresses:",
+    "Zertifikat laden": "Download certificate",
+    "Mit S/MIME signieren": "Sign with S/MIME",
+    "Für deine Absenderadresse gibt es kein gültiges S/MIME-Zertifikat.":
+        "There is no valid S/MIME certificate for your sender address.",
+    "Bitte eine Datei auswählen.": "Please choose a file.",
+    "Die Datei ist zu groß.": "The file is too large.",
+    "Diesen Schlüssel gibt es hier schon.": "This key is already here.",
+    "Dieser Schlüssel ist zurückgezogen.": "This key is revoked.",
+    "Der Schlüssel gehört zu keiner deiner Absenderadressen.": "The key belongs to none of your sender addresses.",
+    "Der Schlüssel gilt für mehrere deiner Adressen – bitte je Adresse einen eigenen Schlüssel importieren.":
+        "The key is valid for several of your addresses – please import a separate key per address.",
+    "Das Zertifikat gehört zu keiner deiner Absenderadressen.":
+        "The certificate belongs to none of your sender addresses.",
+    "Die Datei ist zu groß für einen Schlüssel.": "The file is too large for a key.",
+    "Das ist kein privater OpenPGP-Schlüssel (nur ein öffentlicher oder etwas anderes).":
+        "This is not a private OpenPGP key (only a public one or something else).",
+    "Das ist kein privater OpenPGP-Schlüssel.": "This is not a private OpenPGP key.",
+    "Mit dieser Passphrase lässt sich der Schlüssel nicht öffnen (oder er kann nicht signieren).":
+        "This passphrase does not open the key (or the key cannot sign).",
+    "Mit diesem Schlüssel lässt sich nicht entschlüsseln (kein Verschlüsselungs-Unterschlüssel oder falsche Passphrase).":
+        "This key cannot decrypt (no encryption subkey or wrong passphrase).",
+    "Die Datei ist zu groß für ein Zertifikat.": "The file is too large for a certificate.",
+    "Die Datei lässt sich nicht öffnen – falsches Passwort oder keine .p12-Datei.":
+        "The file cannot be opened – wrong password or not a .p12 file.",
+    "In der Datei fehlt der private Schlüssel oder das Zertifikat.":
+        "The file lacks the private key or the certificate.",
+    "Das Zertifikat ist nicht für E-Mail (S/MIME) ausgestellt.": "The certificate is not issued for e-mail (S/MIME).",
+    "Das Zertifikat enthält keine E-Mail-Adresse.": "The certificate contains no e-mail address.",
+    "Nur RSA- und EC-Schlüssel werden unterstützt.": "Only RSA and EC keys are supported.",
+})

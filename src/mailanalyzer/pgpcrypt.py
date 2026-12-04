@@ -23,7 +23,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-ALGORITHMS = {"cv25519": "Ed25519/Cv25519 (v4)", "pq": "ML-DSA-65+Ed25519 / ML-KEM-768+X25519 (v6)"}
+ALGORITHMS = {"cv25519": "Ed25519/Cv25519 (v4)", "pq": "ML-DSA-65+Ed25519 / ML-KEM-768+X25519 (v6)",
+              "imported": "importiert", "smime": "S/MIME"}
+_PW_MAGIC = b"MA-PW1\x00"           # an imported key that keeps its own passphrase (see pack_secret)
 MAX_KEY_BYTES = 256 * 1024          # a certificate or key handed in by a user
 
 
@@ -77,6 +79,69 @@ def generate(address: str, pq: bool = False) -> NewKey:
         raise PgpError(f"key generation failed: {exc}") from exc
 
 
+def pack_secret(tsk: bytes, password: str | None) -> bytes:
+    """A secret key as stored in the key ring. Sequoia cannot take the passphrase
+    off an imported key, so it is kept with the key (both inside the encrypted
+    key ring – the ring key protects them like a generated key)."""
+    if not password:
+        return tsk
+    pw = password.encode()
+    return _PW_MAGIC + len(pw).to_bytes(2, "big") + pw + tsk
+
+
+def _tsk(secret: bytes):
+    sq = _sq()
+    password = None
+    if secret.startswith(_PW_MAGIC):
+        n = int.from_bytes(secret[len(_PW_MAGIC):len(_PW_MAGIC) + 2], "big")
+        start = len(_PW_MAGIC) + 2
+        password, secret = secret[start:start + n].decode(), secret[start + n:]
+    return sq.Tsk.from_bytes(secret), password
+
+
+@dataclass(frozen=True)
+class Imported:
+    fingerprint: str
+    public: bytes
+    secret: bytes            # packed (pack_secret)
+    user_ids: tuple[str, ...]
+    revoked: bool
+
+
+def read_secret_key(data: bytes, password: str | None = None) -> Imported:
+    """A secret key handed in by its owner (armored or binary). It must be able
+    to sign and to decrypt – with the passphrase, if it has one."""
+    if len(data) > MAX_KEY_BYTES:
+        raise PgpError("Die Datei ist zu groß für einen Schlüssel.")
+    if not _has_secret(data):
+        raise PgpError("Das ist kein privater OpenPGP-Schlüssel (nur ein öffentlicher oder etwas anderes).")
+    sq = _sq()
+    try:
+        tsk = sq.Tsk.from_bytes(data)
+        cert = tsk.extract_certificate()
+    except Exception as exc:       # noqa: BLE001
+        raise PgpError("Das ist kein privater OpenPGP-Schlüssel.") from exc
+    packed = bytes(tsk)
+    try:
+        sign_detached(b"check", packed, armor=False)        # not protected: a typed passphrase is not needed
+    except PgpError:
+        packed = pack_secret(bytes(tsk), password)
+    try:
+        sign_detached(b"check", packed, armor=False)
+    except PgpError as exc:
+        raise PgpError("Mit dieser Passphrase lässt sich der Schlüssel nicht öffnen (oder er kann nicht signieren).") \
+            from exc
+    try:
+        probe = encrypt(b"check", [bytes(cert)], armor=False)
+        if decrypt(probe, packed).data != b"check":
+            raise PgpError("probe")
+    except PgpError as exc:
+        raise PgpError("Mit diesem Schlüssel lässt sich nicht entschlüsseln (kein Verschlüsselungs-Unterschlüssel "
+                       "oder falsche Passphrase).") from exc
+    return Imported(cert.fingerprint.lower(), bytes(cert), packed, tuple(str(u) for u in cert.user_ids),
+                    bool(cert.is_revoked))
+
+
 def info(data: bytes) -> CertInfo:
     """Facts of a certificate or secret key (binary or armored)."""
     sq = _sq()
@@ -125,8 +190,8 @@ def encrypt(data: bytes, recipients: list[bytes], signer: bytes | None = None, a
         raise PgpError("no recipients")
     try:
         certs = [sq.Cert.from_bytes(r) for r in recipients]
-        tsk = sq.Tsk.from_bytes(signer) if signer else None
-        out = sq.encrypt(data, recipients=certs, signer=tsk.signer() if tsk else None, armor=armor)
+        tsk, pw = _tsk(signer) if signer else (None, None)
+        out = sq.encrypt(data, recipients=certs, signer=tsk.signer(pw) if tsk else None, armor=armor)
         return out.encode() if isinstance(out, str) else bytes(out)
     except Exception as exc:       # noqa: BLE001
         raise PgpError(f"encryption failed: {exc}") from exc
@@ -147,18 +212,18 @@ def decrypt(data: bytes, secret: bytes, verify_with: list[bytes] | None = None) 
         return certs
 
     try:
-        tsk = sq.Tsk.from_bytes(secret)
+        tsk, pw = _tsk(secret)
     except Exception as exc:       # noqa: BLE001
         raise PgpError(f"not a secret key: {exc}") from exc
     out = None
     if certs:
         try:
-            out = sq.decrypt(data, decryptor=tsk.decryptor(), store=store)
+            out = sq.decrypt(data, decryptor=tsk.decryptor(pw), store=store)
         except Exception:          # noqa: BLE001 – also "no valid signature": read it unverified below
             out = None
     if out is None:
         try:
-            out = sq.decrypt(data, decryptor=tsk.decryptor())
+            out = sq.decrypt(data, decryptor=tsk.decryptor(pw))
         except Exception as exc:   # noqa: BLE001
             raise PgpError(f"decryption failed: {exc}") from exc
     signers = tuple(sorted({str(getattr(v, "certificate", "")).lower() for v in (out.valid_sigs or [])} - {""}))
@@ -168,8 +233,8 @@ def decrypt(data: bytes, secret: bytes, verify_with: list[bytes] | None = None) 
 def sign_detached(data: bytes, secret: bytes, armor: bool = True) -> bytes:
     sq = _sq()
     try:
-        tsk = sq.Tsk.from_bytes(secret)
-        out = sq.sign(tsk.signer(), data, mode=sq.SignatureMode.DETACHED, armor=armor)
+        tsk, pw = _tsk(secret)
+        out = sq.sign(tsk.signer(pw), data, mode=sq.SignatureMode.DETACHED, armor=armor)
         return out.encode() if isinstance(out, str) else bytes(out)
     except Exception as exc:       # noqa: BLE001
         raise PgpError(f"signing failed: {exc}") from exc

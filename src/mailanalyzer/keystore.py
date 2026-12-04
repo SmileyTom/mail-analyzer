@@ -34,6 +34,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import os
+import re
 import secrets as _secrets
 from typing import Iterable, Literal
 
@@ -46,7 +47,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from . import pgpcrypt, secretbox, tenancy
-from .models import AuthSession, KeyDirectory, Keyring, Setting, UserKey, utcnow
+from .models import AuthSession, DecryptedText, KeyDirectory, Keyring, Setting, UserKey, utcnow
 
 SETTING_KEY = "encryption"
 ESCROW_SETTING = "encryption_escrow_keys"     # {admin id: X25519 public key} – public data
@@ -105,6 +106,8 @@ def save_policy(s: Session, policy: EncryptionPolicy) -> None:
         row = s.get(Setting, SETTING_KEY) or Setting(key=SETTING_KEY)
         row.value, row.updated_at = policy.model_dump(), utcnow()
         s.add(row)
+        if not policy.enabled or not policy.keep_plaintext:     # switched off: stored plain text goes
+            s.execute(delete(DecryptedText).execution_options(all_users=True))
         s.flush()          # flushed here: as the system, not as a later user context
 
 
@@ -338,6 +341,36 @@ def open_by_escrow(user_ring: Keyring, admin_ring: Keyring, admin_ring_key: byte
 
 
 # ------------------------------------------------------------------ modes
+# ------------------------------------------------------------------ decrypted text for search
+MAX_STORED_TEXT = 200_000
+
+
+def store_decrypted(s: Session, uid: int, message_id: int, subject: str | None, text: str | None) -> None:
+    """Keep the decrypted subject and text for the user's search (only called
+    when the admin allows it and the ring is not under strict protection)."""
+    with tenancy.as_user(uid):
+        row = s.get(DecryptedText, (uid, message_id)) or DecryptedText(owner_id=uid, message_id=message_id)
+        row.subject = (subject or "")[:1000] or None
+        row.body_text = (text or "")[:MAX_STORED_TEXT] or None
+        s.add(row)
+        s.flush()
+
+
+def forget_decrypted(s: Session, uid: int) -> None:
+    with tenancy.as_user(uid):
+        s.execute(delete(DecryptedText).where(DecryptedText.owner_id == uid))
+        s.flush()
+
+
+def decrypted_subjects(s: Session, uid: int | None, message_ids: list[int]) -> dict[int, str]:
+    if not uid or not message_ids:
+        return {}
+    with tenancy.as_user(uid):
+        rows = s.execute(select(DecryptedText.message_id, DecryptedText.subject).where(
+            DecryptedText.owner_id == uid, DecryptedText.message_id.in_(message_ids))).all()
+    return {mid: subj for mid, subj in rows if subj}
+
+
 def to_strict(s: Session, ring: Keyring, ring_key: bytes, password: str | None = None) -> None:
     """Switch to strict protection. Needs the password or a passkey wrap
     already present. The emergency code is made separately (and shown once);
@@ -348,6 +381,7 @@ def to_strict(s: Session, ring: Keyring, ring_key: bytes, password: str | None =
         raise KeystoreError("Für den strengen Schutz braucht es dein Passwort oder einen Passkey mit "
                             "Schlüssel-Unterstützung (PRF).")
     ring.mode, ring.std_box = "strict", None
+    s.execute(delete(DecryptedText).where(DecryptedText.owner_id == ring.owner_id))   # strict: nothing readable at rest
     ring.updated_at = utcnow()
 
 
@@ -441,18 +475,20 @@ def user_addresses(config, uid: int) -> list[str]:
     return out
 
 
-def active_keys(s: Session, uid: int, address: str | None = None) -> list[UserKey]:
+def active_keys(s: Session, uid: int, address: str | None = None, kind: str = "pgp") -> list[UserKey]:
     with tenancy.as_user(uid):
-        q = select(UserKey).where(UserKey.owner_id == uid, UserKey.revoked_at.is_(None))
+        q = select(UserKey).where(UserKey.owner_id == uid, UserKey.revoked_at.is_(None), UserKey.kind == kind)
         if address:
             q = q.where(UserKey.address == norm_address(address))
         return list(s.scalars(q.order_by(UserKey.created_at.desc())))
 
 
-def all_keys(s: Session, uid: int) -> list[UserKey]:
+def all_keys(s: Session, uid: int, kind: str | None = "pgp") -> list[UserKey]:
     with tenancy.as_user(uid):
-        return list(s.scalars(select(UserKey).where(UserKey.owner_id == uid)
-                              .order_by(UserKey.address, UserKey.created_at.desc())))
+        q = select(UserKey).where(UserKey.owner_id == uid)
+        if kind:
+            q = q.where(UserKey.kind == kind)
+        return list(s.scalars(q.order_by(UserKey.address, UserKey.created_at.desc())))
 
 
 def _publish(s: Session, key: UserKey) -> None:
@@ -489,6 +525,56 @@ def create_key(s: Session, uid: int, ring_key_: bytes, address: str, pq: bool = 
     return key
 
 
+def _store_key(s: Session, uid: int, ring_key_: bytes, **fields) -> UserKey:
+    with tenancy.as_user(uid):
+        if s.scalar(select(UserKey.id).where(UserKey.owner_id == uid, UserKey.fingerprint == fields["fingerprint"])):
+            raise KeystoreError("Diesen Schlüssel gibt es hier schon.")
+        secret = fields.pop("secret")
+        key = UserKey(owner_id=uid, secret_box=_seal(ring_key_, secret, _key_aad(uid, fields["fingerprint"])),
+                      source="imported", **fields)
+        s.add(key)
+        s.flush()
+    return key
+
+
+def import_pgp_key(s: Session, uid: int, ring_key_: bytes, data: bytes, password: str | None,
+                   own_addresses: Iterable[str]) -> list[UserKey]:
+    """An existing OpenPGP key of the user (e.g. from Thunderbird or GnuPG): one row
+    per own address among its user ids; published for the other app users."""
+    imp = pgpcrypt.read_secret_key(data, password)
+    if imp.revoked:
+        raise KeystoreError("Dieser Schlüssel ist zurückgezogen.")
+    own = {norm_address(a) for a in own_addresses}
+    found = []
+    for uid_text in imp.user_ids:
+        m = re.search(r"<([^<>\s]+@[^<>\s]+)>", uid_text) or re.fullmatch(r"\s*([^<>\s]+@[^<>\s]+)\s*", uid_text)
+        addr = norm_address(m.group(1)) if m else ""
+        if addr in own and addr not in found:
+            found.append(addr)
+    if not found:
+        raise KeystoreError("Der Schlüssel gehört zu keiner deiner Absenderadressen.")
+    if len(found) > 1:
+        raise KeystoreError("Der Schlüssel gilt für mehrere deiner Adressen – bitte je Adresse einen eigenen "
+                            "Schlüssel importieren.")
+    key = _store_key(s, uid, ring_key_, address=found[0], fingerprint=imp.fingerprint, algorithm="imported",
+                     public_data=imp.public, secret=imp.secret, kind="pgp")
+    _publish(s, key)
+    return [key]
+
+
+def import_smime(s: Session, uid: int, ring_key_: bytes, data: bytes, password: str | None,
+                 own_addresses: Iterable[str]) -> UserKey:
+    """A S/MIME certificate with its private key (.p12) for one of the user's addresses."""
+    from . import smimecrypt
+    ident = smimecrypt.load_p12(data, password)
+    own = {norm_address(a) for a in own_addresses}
+    hit = next((a for a in ident.addresses if a in own), None)
+    if hit is None:
+        raise KeystoreError("Das Zertifikat gehört zu keiner deiner Absenderadressen.")
+    return _store_key(s, uid, ring_key_, address=hit, fingerprint=ident.fingerprint, algorithm=ident.algorithm,
+                      public_data=ident.public, secret=ident.secret, kind="smime", expires_at=ident.not_after)
+
+
 def ensure_keys(s: Session, uid: int, ring_key_: bytes, addresses: Iterable[str]) -> list[UserKey]:
     """A key for every address that has none yet (simple mode: nothing to do by hand)."""
     made = []
@@ -511,7 +597,8 @@ def revoke_key(s: Session, uid: int, key_id: int) -> UserKey:
             raise KeystoreError("Schlüssel nicht gefunden.")
         key.revoked_at = key.revoked_at or utcnow()
         s.flush()
-    _unpublish(s, key)
+    if key.kind == "pgp":
+        _unpublish(s, key)
     return key
 
 
@@ -540,6 +627,7 @@ def forget_user(s: Session, uid: int) -> None:
         s.execute(delete(KeyDirectory).where(KeyDirectory.owner_id == uid).execution_options(all_users=True))
         s.execute(delete(UserKey).where(UserKey.owner_id == uid).execution_options(all_users=True))
         s.execute(delete(Keyring).where(Keyring.owner_id == uid).execution_options(all_users=True))
+        s.execute(delete(DecryptedText).where(DecryptedText.owner_id == uid).execution_options(all_users=True))
         row = s.get(Setting, ESCROW_SETTING)
         if row is not None and isinstance(row.value, dict) and str(uid) in row.value:
             row.value = {k: v for k, v in row.value.items() if k != str(uid)}

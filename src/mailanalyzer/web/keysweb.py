@@ -241,13 +241,24 @@ def _state(s, request: Request, uid: int, policy) -> dict:
     key = try_ring_key(s, request, uid) if ring is not None else None
     state = ("off" if not policy.enabled else "nosetup" if ring is None
              else "locked" if key is None else "open")
-    keys = keystore.all_keys(s, uid)
+    keys = keystore.all_keys(s, uid, kind=None)
     addresses = _addresses(request, uid)
     by_address: dict[str, list] = {a: [] for a in addresses}
     for k in keys:                              # keys of addresses no longer set up stay listed
         by_address.setdefault(k.address, []).append(k)
     return {"ring": keystore.describe(ring), "state": state, "by_address": by_address,
-            "missing": [a for a in addresses if not any(k.revoked_at is None for k in by_address.get(a, []))]}
+            "missing": [a for a in addresses
+                        if not any(k.revoked_at is None and k.kind == "pgp" for k in by_address.get(a, []))],
+            "wkd": {a: _wkd(a) for a in by_address}}
+
+
+def _wkd(address: str) -> dict:
+    """Where another program looks for the key (Web Key Directory) – for experts
+    who run the web server of their domain."""
+    from ..netchecks import wkd_urls
+    advanced, direct = wkd_urls(address)
+    return {"advanced": advanced.split("?")[0], "direct": direct.split("?")[0],
+            "file": direct.split("?")[0].rsplit("/", 1)[1]}
 
 
 def _admin_context(s, policy) -> dict:
@@ -457,6 +468,49 @@ async def new_key(request: Request):
     return _back("keys", saved="1")
 
 
+async def _upload(form, name: str, limit: int) -> bytes:
+    f = form.get(name)
+    if f is None or isinstance(f, str):
+        text = str(form.get(name + "_text") or "")
+        return text.encode()[:limit + 1]
+    return await f.read(limit + 1)
+
+
+@router.post(PAGE + "/import")
+async def import_key(request: Request):
+    """Expert view: an existing OpenPGP key (Thunderbird, GnuPG …) or an S/MIME
+    certificate (.p12) of one of the user's own addresses."""
+    gate = _guard(request)
+    if gate is not None:
+        return gate
+    from .. import smimecrypt
+    form = await request.form()
+    kind = "smime" if form.get("kind") == "smime" else "pgp"
+    limit = smimecrypt.MAX_P12 if kind == "smime" else pgpcrypt.MAX_KEY_BYTES
+    data = await _upload(form, "file", limit)
+    password = str(form.get("password") or "")[:1000] or None
+    anchor = "import"
+    if not data.strip():
+        return _back(anchor, error="Bitte eine Datei auswählen.")
+    if len(data) > limit:
+        return _back(anchor, error="Die Datei ist zu groß.")
+    uid = _uid(request)
+    with session_scope(request.app.state.factory) as s:
+        if not keystore.load_policy(s).enabled:
+            return _back(error="Die Verschlüsselung ist nicht eingeschaltet.")
+        try:
+            key = ring_key(s, request, uid)
+            if kind == "smime":
+                await run_in_threadpool(keystore.import_smime, s, uid, key, data, password, _addresses(request, uid))
+            else:
+                await run_in_threadpool(keystore.import_pgp_key, s, uid, key, data, password,
+                                        _addresses(request, uid))
+        except (keystore.KeystoreError, pgpcrypt.PgpError, smimecrypt.SmimeError) as exc:
+            return _back(anchor, error=str(exc))
+    log.info("user %s imported a %s key", uid, kind)
+    return _back("keys", saved="1")
+
+
 @router.post(PAGE + "/keys/{key_id}/revoke")
 def revoke(request: Request, key_id: int):
     gate = _sensitive(request)
@@ -477,13 +531,32 @@ def download_public(request: Request, key_id: int):
         return gate
     uid = _uid(request)
     with request.app.state.factory() as s:
-        key = next((k for k in keystore.all_keys(s, uid) if k.id == key_id), None)
+        key = next((k for k in keystore.all_keys(s, uid, kind=None) if k.id == key_id), None)
         if key is None:
             return Response("not found", status_code=404)
-        armored = pgpcrypt.armor_public(key.public_data)
         name = key.address.replace("@", "_at_")
+        if key.kind == "smime":            # the certificate (and chain) as PEM
+            return Response(key.public_data, media_type="application/x-pem-file",
+                            headers={"Content-Disposition": f'attachment; filename="{name}.pem"'})
+        armored = pgpcrypt.armor_public(key.public_data)
     return Response(armored, media_type="application/pgp-keys",
                     headers={"Content-Disposition": f'attachment; filename="{name}-{key.fingerprint[-16:]}.asc"'})
+
+
+@router.get(PAGE + "/keys/{key_id}/wkd")
+def download_wkd(request: Request, key_id: int):
+    """The key as the Web Key Directory serves it: binary, named by the hash of the local part."""
+    gate = _guard(request)
+    if gate is not None:
+        return gate
+    uid = _uid(request)
+    with request.app.state.factory() as s:
+        key = next((k for k in keystore.all_keys(s, uid) if k.id == key_id and k.revoked_at is None), None)
+        if key is None:
+            return Response("not found", status_code=404)
+        name = _wkd(key.address)["file"]
+        return Response(key.public_data, media_type="application/octet-stream",
+                        headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 # ------------------------------------------------------------------ passkey (PRF) on this page

@@ -36,6 +36,18 @@
       <label>{{ _("Kopie") }} <span class="addr-row"><input name="cc" class="addr" value="{{ d.cc_addrs }}"><button type="button" class="pick-contacts" data-for="cc" title="{{ _("Aus dem Adressbuch wählen") }}" aria-label="{{ _("Aus dem Adressbuch wählen") }}">{{ icon("person") }}</button></span></label>
       <label>{{ _("Blindkopie") }} <span class="addr-row"><input name="bcc" class="addr" value="{{ d.bcc_addrs }}"><button type="button" class="pick-contacts" data-for="bcc" title="{{ _("Aus dem Adressbuch wählen") }}" aria-label="{{ _("Aus dem Adressbuch wählen") }}">{{ icon("person") }}</button></span></label>
       <label>{{ _("Betreff") }} <input name="subject" value="{{ d.subject }}" maxlength="2000"></label>
+      {% if crypto_on %}
+      <div class="crypto-row" role="group" aria-label="{{ _("Verschlüsselung") }}">
+        <span class="crypto-state" aria-live="polite"></span>
+        <button type="button" class="link crypto-plain" hidden>{{ _("Ohne Verschlüsselung senden") }}</button>
+        {% if ui.view == "simple" %}<input type="hidden" name="crypto" value="{{ d.crypto }}">
+        {% else %}<select name="crypto" aria-label="{{ _("Verschlüsselung") }}">
+          {% for v, label in (("auto", "Automatisch verschlüsseln"), ("encrypt", "Verschlüsseln"), ("sign", "Nur signieren"), ("smime", "Mit S/MIME signieren"), ("off", "Nicht verschlüsseln")) if v != "smime" or smime_on or d.crypto == "smime" %}
+          <option value="{{ v }}" {% if d.crypto == v %}selected{% endif %}>{{ _(label) }}</option>{% endfor %}
+        </select>{% endif %}
+        <a class="help-link" href="/help/encryption#senden" target="_blank" rel="noopener" title="{{ _("Erklärung in der Hilfe") }}">?</a>
+      </div>
+      {% endif %}
     </div>
     <ul class="suggest" hidden role="listbox"></ul>
     <dialog class="contact-picker" aria-label="{{ _("Adressbuch") }}">

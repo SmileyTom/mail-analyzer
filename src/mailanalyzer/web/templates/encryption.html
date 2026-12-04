@@ -52,11 +52,31 @@
   {% for address, keys in by_address.items() %}
   {% call kit.group(address) %}
     {% for k in keys %}
+    {% if k.kind == "smime" %}
+    {% call kit.row((_("Aktiv") if not k.revoked_at else _("Nicht mehr verwendet")) ~ " · S/MIME · " ~ k.algorithm ~ (" · " ~ _("gültig bis") ~ " " ~ (k.expires_at|dt) if k.expires_at else ""),
+                    _("Fingerabdruck") ~ " (SHA-256): " ~ fpr(k.fingerprint) ~ " · " ~ _("Importiert") ~ ": " ~ (k.created_at|dt), tag="div", cls="key-row" ~ (" off" if k.revoked_at else "")) %}
+      <a href="/settings/encryption/keys/{{ k.id }}.asc" download>{{ _("Zertifikat laden") }}</a>
+      {% if not k.revoked_at %}<form method="post" action="/settings/encryption/keys/{{ k.id }}/revoke" class="ask-confirm" data-confirm="{{ _("Dieses Zertifikat nicht mehr verwenden? Mails, die damit verschlüsselt wurden, bleiben lesbar.") }}"><button type="submit" class="link danger">{{ _("Nicht mehr verwenden") }}</button></form>{% endif %}
+    {% endcall %}
+    {% else %}
     {% call kit.row((_("Aktiv") if not k.revoked_at else _("Zurückgezogen")) ~ " · " ~ _(algorithms.get(k.algorithm, k.algorithm)),
                     _("Fingerabdruck") ~ ": " ~ fpr(k.fingerprint) ~ " · " ~ _("Erstellt") ~ ": " ~ (k.created_at|dt), tag="div", cls="key-row" ~ (" off" if k.revoked_at else "")) %}
       <a href="/settings/encryption/keys/{{ k.id }}.asc" download>{{ _("Öffentlichen Schlüssel laden") }}</a>
       {% if not k.revoked_at %}<form method="post" action="/settings/encryption/keys/{{ k.id }}/revoke" class="ask-confirm" data-confirm="{{ _("Diesen Schlüssel zurückziehen? Mails, die damit verschlüsselt wurden, bleiben lesbar; neue Mails an dich werden mit einem neuen Schlüssel verschlüsselt.") }}"><button type="submit" class="link danger">{{ _("Zurückziehen") }}</button></form>{% endif %}
     {% endcall %}
+    {% if not k.revoked_at and not simple and wkd.get(address) %}
+    <details class="s-details wkd">
+      <summary>{{ _("Im Web Key Directory veröffentlichen") }}</summary>
+      <p class="muted">{{ _("Wer den Webserver deiner Domain betreibt, kann den Schlüssel dort ablegen – dann finden ihn andere Mailprogramme von selbst. Datei laden und unter einer dieser Adressen ablegen:") }}</p>
+      <ul class="mono small">
+        <li>{{ wkd[address].direct }}</li>
+        <li>{{ wkd[address].advanced }}</li>
+      </ul>
+      <a href="/settings/encryption/keys/{{ k.id }}/wkd" download>{{ _("Datei für das Web Key Directory laden") }}</a>
+      <a href="/help/encryption#wkd">{{ _("Mehr dazu") }}</a>
+    </details>
+    {% endif %}
+    {% endif %}
     {% else %}
     <p class="muted">{{ _("Noch kein Schlüssel.") }}</p>
     {% endfor %}
@@ -69,6 +89,20 @@
     {% endif %}
   {% endcall %}
   {% endfor %}
+  {% if state == "open" and not simple %}
+  <h3 class="s-section" id="import">{{ _("Vorhandenen Schlüssel importieren") }}</h3>
+  {% call kit.group(note=_("Für eine deiner Absenderadressen: einen OpenPGP-Schlüssel aus einem anderen Programm (Thunderbird, GnuPG) oder ein S/MIME-Zertifikat mit privatem Schlüssel (.p12/.pfx). Der private Schlüssel wird wie deine anderen Schlüssel im Schlüsselbund verschlüsselt.")) %}
+    <form method="post" action="/settings/encryption/import" enctype="multipart/form-data" class="s-actions import-key">
+      <select name="kind" aria-label="{{ _("Art") }}">
+        <option value="pgp">{{ _("OpenPGP-Schlüssel (.asc, .gpg)") }}</option>
+        <option value="smime">{{ _("S/MIME-Zertifikat (.p12, .pfx)") }}</option>
+      </select>
+      <input type="file" name="file" required accept=".asc,.gpg,.key,.pgp,.p12,.pfx" aria-label="{{ _("Datei") }}">
+      <input type="password" name="password" autocomplete="off" placeholder="{{ _("Passwort der Datei (falls vorhanden)") }}" aria-label="{{ _("Passwort der Datei (falls vorhanden)") }}">
+      <button type="submit">{{ _("Importieren") }}</button>
+    </form>
+  {% endcall %}
+  {% endif %}
   {% endif %}
 
   {# ------------------------------------------------------------ protection #}

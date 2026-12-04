@@ -460,6 +460,8 @@ class Draft(Base):
     in_reply_to: Mapped[str | None] = mapped_column(String(998))
     references: Mapped[str | None] = mapped_column(Text)
     state: Mapped[str] = mapped_column(String(16), default="editing")  # editing | queued
+    # OpenPGP: auto (encrypt when every recipient has a key) | encrypt | sign | off
+    crypto: Mapped[str] = mapped_column(String(8), default="auto", server_default="auto")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -826,8 +828,9 @@ class Keyring(Base):
 
 
 class UserKey(Base):
-    """An OpenPGP key of a user for one of their addresses. The private part
-    is encrypted with the user's key-ring key."""
+    """An OpenPGP key (kind "pgp") or an S/MIME certificate (kind "smime") of a
+    user for one of their addresses. The private part is encrypted with the
+    user's key-ring key."""
 
     __tablename__ = "user_key"
     __table_args__ = (UniqueConstraint("owner_id", "fingerprint"),)
@@ -837,9 +840,10 @@ class UserKey(Base):
     address: Mapped[str] = mapped_column(String(320), index=True)          # lower case
     fingerprint: Mapped[str] = mapped_column(String(64))                   # lower-case hex
     algorithm: Mapped[str] = mapped_column(String(32), default="")         # cv25519 | pq | imported …
-    public_data: Mapped[bytes] = mapped_column(LargeBinary)                # binary OpenPGP certificate
-    secret_box: Mapped[bytes] = mapped_column(LargeBinary)                 # nonce + AES-GCM(ring key, TSK)
+    public_data: Mapped[bytes] = mapped_column(LargeBinary)                # OpenPGP certificate | PEM chain
+    secret_box: Mapped[bytes] = mapped_column(LargeBinary)                 # nonce + AES-GCM(ring key, TSK | PKCS#8)
     source: Mapped[str] = mapped_column(String(16), default="generated")   # generated | imported
+    kind: Mapped[str] = mapped_column(String(8), default="pgp")            # pgp | smime
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
@@ -860,9 +864,24 @@ class KeyDirectory(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class DecryptedText(Base):
+    """Decrypted subject and text of an encrypted mail for one user's search –
+    only with the admin setting "store decrypted text for search" and never
+    for a key ring under strict protection (web/e2eview.py)."""
+
+    __tablename__ = "decrypted_text"
+
+    owner_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    message_id: Mapped[int] = mapped_column(ForeignKey("message.id", ondelete="CASCADE"), primary_key=True)
+    subject: Mapped[str | None] = mapped_column(Text)
+    body_text: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 # Models whose rows belong to a user directly (column owner_id).
 OWNED = (Account, AccountRecord, Tag, SavedSearch, AuthCredential, AuthSession, Contact, ContactAddress,
-         ApiToken, McpCall, AiOpinion, AiUsage, MessageAccess, MessageUserState, UserSetting, Keyring, UserKey)
+         ApiToken, McpCall, AiOpinion, AiUsage, MessageAccess, MessageUserState, UserSetting, Keyring, UserKey,
+         DecryptedText)
 # Rows reached through an account the user owns.
 BY_ACCOUNT = (Folder, SyncRun, Action, BackupState, Draft, Outgoing)
 # Shared by everyone on purpose: system values, content-derived caches.

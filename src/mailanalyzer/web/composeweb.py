@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import timezone
 
 from fastapi import APIRouter, Body, File, HTTPException, Request, UploadFile
@@ -11,6 +12,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import compose
 from ..config import AppConfig
+from ..cryptosend import CryptoError
 from ..db import session_scope
 from ..i18n import t as translate
 from ..models import Draft, DraftAttachment, Message, Outgoing, utcnow
@@ -18,6 +20,7 @@ from ..outbox import Outbox, SendRejected
 from ..settings import compose_limits
 from . import authweb
 
+log = logging.getLogger("mailanalyzer.compose")
 router = APIRouter()
 
 OPEN_STATES = ("queued", "sending", "failed", "uncertain")
@@ -140,8 +143,13 @@ def compose_new(request: Request, reply: int | None = None, reply_all: int | Non
             mode if mode in compose.FORWARD_MODES else "forward") if forward else "new"
         pre = compose.Prefill(to=to[:2000])
         ref_account = None
+        crypto = "auto"
         if ref is not None:
             raw = store.get(ref.sha256)
+            from . import e2eview
+            raw, opened = e2eview.display_raw(s, request, ref, raw)   # quote the decrypted text
+            if opened.is_open:
+                crypto = "encrypt"      # an answer to an encrypted mail stays encrypted
             pre = (compose.reply_prefill(raw, kind, compose.own_addresses(config), lang)
                    if kind in compose.REPLY_MODES else compose.forward_prefill(raw, kind, lang))
             loc = next((l for l in ref.locations if l.removed_at is None), None)
@@ -162,7 +170,7 @@ def compose_new(request: Request, reply: int | None = None, reply_all: int | Non
                   cc_addrs=pre.cc, bcc_addrs="", subject=pre.subject, body=body, mode=kind,
                   body_html=body_html,
                   ref_message_id=ref_id, in_reply_to=pre.in_reply_to,
-                  references=pre.references, state="editing")
+                  references=pre.references, state="editing", crypto=crypto)
         s.add(d)
         s.flush()
         for name, ctype, data in pre.attachments:
@@ -262,7 +270,7 @@ def compose_page(request: Request, draft_id: int):
             "body_html": body_html,
             "attachments": _attachment_list(s, d.id), "limits": compose_limits(s, config),
             "undo_seconds": config.compose.undo_seconds, "autosave": config.compose.draft_autosave_seconds,
-            "pending": pending,
+            "pending": pending, "crypto_on": _crypto_on(s), "smime_on": _smime_on(s),
         })
 
 
@@ -304,6 +312,10 @@ def _apply(d: Draft, payload: dict, config: AppConfig) -> None:
             d.body_html = value
         else:
             d.body_html = composehtml.clean(str(value)) if value else None   # HtmlTooLarge is a ValueError
+    if "crypto" in payload:
+        from ..cryptosend import MODES
+        value = str(payload.get("crypto") or "auto")
+        d.crypto = value if value in MODES else "auto"
     if d.body_html and ("body" in payload or "body_html" in payload):
         from .. import composehtml   # the text part always matches the formatted one (SR4 C-10)
         d.body = composehtml.to_text(d.body_html)[:2_000_000]
@@ -471,6 +483,13 @@ def _send(request: Request, draft_id: int, payload: dict):
                 x_mailer=config.compose.x_mailer, html=d.body_html or None)
         except (SendRejected, compose.ComposeError) as exc:
             return err(str(exc))
+        try:
+            built = _protect(request, s, d, ident, built, bool(bcc))
+        except CryptoError as exc:
+            kind = exc.args[1] if len(exc.args) > 1 else ""
+            text = translate(exc.args[0], lang) + (": " + exc.args[2] if len(exc.args) > 2 else "")
+            return JSONResponse({"error": text, **({"unlock": "/settings/encryption#unlock"} if kind == "locked" else {})},
+                                status_code=409 if kind == "locked" else 400)
         flag = ("answered" if d.mode in compose.REPLY_MODES else
                 "forwarded" if d.mode in compose.FORWARD_MODES else None)
         try:
@@ -482,6 +501,92 @@ def _send(request: Request, draft_id: int, payload: dict):
         wait = (row.send_after.replace(tzinfo=row.send_after.tzinfo or timezone.utc) - box.clock()).total_seconds()
         return {"outgoing_id": row.id, "undo_seconds": max(0, round(wait)),     # what was stored
                 "send_after": row.send_after.astimezone(timezone.utc).isoformat()}
+
+
+def _crypto_on(s) -> bool:
+    from .. import keystore
+    return keystore.load_policy(s).enabled
+
+
+def _smime_on(s) -> bool:
+    """The writer has an S/MIME certificate (then "sign with S/MIME" is offered)."""
+    from .. import keystore, tenancy
+    uid = tenancy.user_id()
+    return bool(uid and keystore.active_keys(s, uid, kind="smime"))
+
+
+def _crypto_plan(request: Request, s, d: Draft, ident_address: str, rcpts: list[str], has_bcc: bool):
+    from .. import cryptosend, keystore, tenancy
+    from . import keysweb
+    policy = keystore.load_policy(s)
+    uid = tenancy.user_id()
+    own = cryptosend.own_key(s, uid, ident_address) if policy.enabled and uid else None
+    smime = (cryptosend.own_smime(s, uid, ident_address)
+             if policy.enabled and uid and d.crypto == "smime" else None)
+    key = keysweb.try_ring_key(s, request, uid) if own is not None or smime is not None else None
+    p = cryptosend.plan(s, request.app.state.store, policy, d.crypto or "auto", ident_address, rcpts, has_bcc,
+                        own is not None, key is not None, smime is not None)
+    return p, policy, uid, (smime if p.action == "smime" else own), key
+
+
+def _protect(request: Request, s, d: Draft, ident, built, has_bcc: bool):
+    """Encrypt or sign the built mail as planned; add the Autocrypt header."""
+    import dataclasses
+
+    from .. import cryptosend, keystore
+    p, policy, uid, own, key = _crypto_plan(request, s, d, ident.address, built.rcpts, has_bcc)
+    data = built.data
+    if policy.enabled and policy.autocrypt and own is not None and own.kind == "pgp":
+        data = cryptosend.add_header(data, cryptosend.autocrypt_header(ident.address, own.public_data,
+                                                                       policy.auto_encrypt))
+    if p.action in ("encrypt", "sign", "smime"):
+        if p.action == "encrypt" and not p.possible:
+            raise CryptoError("Verschlüsselt senden geht nicht – für diese Empfänger fehlt ein Schlüssel",
+                              "missing", ", ".join(p.missing[:10]))
+        if p.action == "smime" and not p.possible:
+            raise CryptoError(p.reason)
+        if key is None:
+            raise CryptoError("Deine Schlüssel sind gesperrt – bitte unter Einstellungen → Verschlüsselung "
+                              "entsperren.", "locked")
+        try:
+            secret = keystore.secret_of(s, uid, key, own)
+            if p.action == "encrypt":
+                data = cryptosend.encrypt_mail(data, [k.data for k in p.keys.values()], own.public_data, secret,
+                                               policy.protect_subject)
+            elif p.action == "smime":
+                data = cryptosend.smime_sign_mail(data, own.public_data, secret)
+            else:
+                data = cryptosend.sign_mail(data, secret)
+        except (keystore.KeystoreError, cryptosend.pgpcrypt.PgpError, ValueError) as exc:
+            log.warning("mail not encrypted: %s", exc)
+            raise CryptoError("Verschlüsseln fehlgeschlagen – die Mail wurde nicht gesendet.") from exc
+    return dataclasses.replace(built, data=data)
+
+
+@router.post("/compose/{draft_id}/crypto")
+def compose_crypto(request: Request, draft_id: int, payload: dict = Body(...)):
+    """While writing: will the mail be encrypted, and for whom is a key missing?"""
+    config = _require(request)
+    with session_scope(request.app.state.factory) as s:
+        lang = _lang(request, s)
+        d = _draft_or_404(s, draft_id)
+        if "crypto" in payload:
+            from ..cryptosend import MODES
+            value = str(payload.get("crypto") or "auto")
+            d.crypto = value if value in MODES else "auto"
+        acc, ident = _resolve_identity(config, str(payload.get("identity") or f"{d.account_id}|{d.identity}"))
+        if ident is None:
+            return JSONResponse({"error": translate(BAD_IDENTITY, lang)}, status_code=400)
+        addrs = []
+        for key in ("to", "cc", "bcc"):
+            items, _bad = compose.parse_addresses(str(payload.get(key, getattr(d, key + "_addrs")) or "")[:20_000])
+            addrs += [a for _, a in items]
+        has_bcc = bool(compose.parse_addresses(str(payload.get("bcc", d.bcc_addrs) or ""))[0])
+        p, policy, *_ = _crypto_plan(request, s, d, ident.address, addrs[:100], has_bcc)
+        return {"enabled": policy.enabled, "mode": d.crypto, "action": p.action, "possible": p.possible,
+                "missing": p.missing[:20], "locked": p.locked,
+                "sources": {a: k.source for a, k in p.keys.items()},
+                "reason": translate(p.reason, lang) if p.reason else ""}
 
 
 @router.post("/compose/{draft_id}/send")

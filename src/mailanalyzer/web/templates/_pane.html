@@ -6,7 +6,7 @@
      data-flagged="{{ 1 if p.flagged else 0 }}" {% if p.mark_read %}data-mark-read="1"{% endif %}>
   <div class="msg-head">
     <button type="button" class="pane-back">‹ {{ _("Zurück") }}</button>
-    <h1>{{ m.subject or _("(kein Betreff)") }}{% if p.e2e %}{% set ee = p.e2e %}{% set sg = ee.sig or {} %}
+    <h1>{{ (p.opened.subject if p.opened and p.opened.subject else m.subject) or _("(kein Betreff)") }}{% if p.e2e %}{% set ee = p.e2e %}{% set sg = ee.sig or {} %}
       <a class="e2e-marks" href="/messages/{{ m.id }}/pane?tab=crypto{{ locq }}" data-pane="/messages/{{ m.id }}/pane?tab=crypto{{ locq }}" data-id="{{ m.id }}" data-tab="crypto">
       {%- if ee.encrypted %}<span class="st s-info" title="{{ _("Ende-zu-Ende verschlüsselt") }}">🔒 {{ _("verschlüsselt") }}</span>{% endif %}
       {%- if ee.signed %}{% if sg.status == "invalid" %}<span class="st s-fail" title="{{ _("Die digitale Signatur passt nicht zum Inhalt") }}">✗ {{ _("Signatur ungültig") }}</span>
@@ -136,7 +136,8 @@
 
   <div class="tab-body">
   {% if p.tab == "message" %}
-    {% if p.remote_count and p.block_remote %}
+    {% include "_decrypted.html" %}
+    {% if p.remote_count and p.block_remote and not p.no_remote %}
     <div class="notice">{{ p.remote_count }} {{ _("externe Inhalte blockiert (Tracking-Schutz).") }}{{ help_link("tracking") }}
       <button type="button" class="load-remote" data-src="/messages/{{ m.id }}/body?remote=1{% if p.link_confirm %}&amp;links=1{% endif %}">{{ _("Externe Inhalte laden") }}</button></div>
     {% endif %}
@@ -145,13 +146,13 @@
       {% for a in p.attachments %}
       {% set risk = (p.risky_attachments or {}).get("path:" ~ a.path) or (p.risky_attachments or {}).get("name:" ~ a.filename) %}
       {% if p.simple and risk == "high" %}
-      <a class="att-risky" href="/messages/{{ m.id }}/parts/{{ a.path }}" title="{{ a.content_type }}"
+      <a class="att-risky" href="/messages/{{ m.id }}/parts/{{ p.part_prefix or "" }}{{ a.path }}" title="{{ a.content_type }}"
          data-confirm="{{ _("Dieser Anhang ist gefährlich und kann deinen Rechner infizieren. Wirklich herunterladen?") }}">⚠ {{ a.filename or a.content_type }} <span class="muted">({{ a.size|size }}) · {{ _("gefährlich – nicht öffnen") }}</span></a>
       {% elif p.simple and risk == "warn" %}
-      <a class="att-risky" href="/messages/{{ m.id }}/parts/{{ a.path }}" title="{{ a.content_type }}"
+      <a class="att-risky" href="/messages/{{ m.id }}/parts/{{ p.part_prefix or "" }}{{ a.path }}" title="{{ a.content_type }}"
          data-confirm="{{ _("Bei diesem Anhang ist Vorsicht geboten. Nur öffnen, wenn du ihn erwartet hast. Wirklich herunterladen?") }}">⚠ {{ a.filename or a.content_type }} <span class="muted">({{ a.size|size }}) · {{ _("Vorsicht – nur öffnen, wenn erwartet") }}</span></a>
       {% else %}
-      <a href="/messages/{{ m.id }}/parts/{{ a.path }}" title="{{ a.content_type }}">📎 {{ a.filename or a.content_type }} <span class="muted">({{ a.size|size }})</span></a>
+      <a href="/messages/{{ m.id }}/parts/{{ p.part_prefix or "" }}{{ a.path }}" title="{{ a.content_type }}">📎 {{ a.filename or a.content_type }} <span class="muted">({{ a.size|size }})</span></a>
       {% endif %}
       {% endfor %}
     </div>

@@ -192,11 +192,12 @@ def _purge_orphans(request: Request) -> None:
     """Mail content nobody has any more: database rows and raw file."""
     from sqlalchemy import delete, update
 
-    from ..models import AiOpinion, AnalysisResult, Draft, Event, Message, MessageTag, MessageUserState
+    from ..models import (AiOpinion, AnalysisResult, DecryptedText, Draft, Event, Message, MessageTag,
+                          MessageUserState)
     store = request.app.state.store
     with tenancy.system(), session_scope(_factory(request)) as s:
         for mid in users.orphaned_messages(s):
-            for model in (AnalysisResult, Event, MessageTag, MessageUserState, AiOpinion):
+            for model in (AnalysisResult, Event, MessageTag, MessageUserState, AiOpinion, DecryptedText):
                 s.execute(delete(model).where(model.message_id == mid))
             s.execute(update(Draft).where(Draft.ref_message_id == mid).values(ref_message_id=None))
             msg = s.get(Message, mid)

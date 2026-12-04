@@ -609,6 +609,14 @@ button.primary:disabled { opacity: .5; cursor: default; }
   font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-s); padding: 5px 8px; }
 .compose textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9286rem; line-height: 1.45; resize: vertical; }
 .compose .ref { margin: 0; }
+.compose .crypto-row { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 2px 0 0 88px;
+  color: var(--muted); font-size: 0.9286rem; }
+.compose .crypto-row[data-action="encrypt"] .crypto-state { color: var(--good-text); }
+.compose .crypto-row select { padding: 2px 6px; }
+@media (max-width: 640px) { .compose .crypto-row { margin-left: 0; } }
+.notice.decrypted { margin-bottom: 8px; }
+.emergency-code { font-size: 1.4rem; letter-spacing: 0.08em; padding: 14px 16px; border: 1px dashed var(--line);
+  border-radius: var(--r-s); text-align: center; user-select: all; }
 .compose-sending { display: flex; gap: 12px; align-items: center; background: var(--accent-bg); padding: 8px 12px; border-radius: var(--r-s); }
 .compose-sending button, .compose-warnings button:not(.link) { font: inherit; padding: 3px 12px; border-radius: var(--r-s); border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; }
 .compose-warnings ul { margin: 6px 0; padding-left: 18px; }

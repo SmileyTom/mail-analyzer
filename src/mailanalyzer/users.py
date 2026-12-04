@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from . import auth, tenancy
 from .models import (Account, AccountRecord, Action, AiOpinion, AiProvider, AiUsage, ApiToken, AppUser,
-                     AuthCredential, AuthSession, BackupState, Contact, ContactAddress, Draft, DraftAttachment,
+                     AuthCredential, AuthSession, BackupState, DecryptedText, Contact, ContactAddress, Draft, DraftAttachment,
                      Event, Folder, HaLink, Location, McpCall, Message, MessageAccess, MessageTag, MessageUserState,
                      Outgoing, SavedSearch, Setting, SyncRun, Tag, UserSetting, utcnow)
 
@@ -212,7 +212,7 @@ def delete_user(s: Session, user: AppUser) -> None:
         s.execute(delete(MessageTag).where(MessageTag.tag_id.in_(select(Tag.id).where(Tag.owner_id == uid))))
         s.execute(delete(ContactAddress).where(ContactAddress.owner_id == uid))
         for model in (Tag, SavedSearch, Contact, ApiToken, McpCall, AiOpinion, AiUsage, MessageUserState,
-                      MessageAccess, UserSetting, AuthCredential, AuthSession, AccountRecord):
+                      MessageAccess, UserSetting, AuthCredential, AuthSession, AccountRecord, DecryptedText):
             s.execute(delete(model).where(model.owner_id == uid))
         s.execute(delete(AiProvider).where(AiProvider.owner_id == uid))
         s.execute(delete(HaLink).where(HaLink.user_id == uid))

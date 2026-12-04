@@ -1,0 +1,30 @@
+{# State of an encrypted mail above its text (web/e2eview.py) #}
+{% set o = p.opened %}
+{% if o and o.state != "plain" %}
+{% if o.state == "open" %}{% set sg = o.signature or {} %}
+<div class="notice ok decrypted" role="status">🔒 {% if o.stored %}{{ _("Entschlüsselt – nur für dich. Der Text ist für deine Suche gespeichert (Einstellung des Admins). Inhalte von außen bleiben gesperrt.") }}{% else %}{{ _("Entschlüsselt – nur für dich, gespeichert wird davon nichts. Inhalte von außen bleiben gesperrt.") }}{% endif %}
+  {% if sg.status == "invalid" %}<br><strong class="bad">✗ {{ _("Die Signatur passt nicht zum Inhalt – der Text wurde verändert oder stammt nicht vom Unterzeichner.") }}</strong>
+  {% elif sg.status == "valid" and sg.confirmed and sg.from_match %}<br>✓ {{ _("Signiert vom Absender (Schlüssel bestätigt).") }}
+  {% elif sg.status == "valid" %}<br>{{ _("Signiert, aber der Schlüssel des Absenders ist nicht bestätigt.") }}
+  {% elif not p.simple %}<br><span class="muted">{{ _("Nicht signiert – wer die Mail geschrieben hat, ist damit nicht belegt.") }}</span>{% endif %}
+  <a href="/help/encryption#lesen">{{ _("Mehr dazu") }}</a></div>
+{% elif o.state == "locked" %}
+<div class="warn">🔒 {{ _("Diese Mail ist verschlüsselt. Entsperre deine Schlüssel, um sie zu lesen.") }}
+  <a class="btn" href="/settings/encryption#unlock">{{ _("Schlüssel entsperren") }}</a></div>
+{% elif o.state == "nokeys" %}
+<div class="notice">🔒 {{ _("Diese Mail ist verschlüsselt. Für dich sind noch keine Schlüssel eingerichtet.") }}
+  <a href="/settings/encryption">{{ _("Verschlüsselung einrichten") }}</a></div>
+{% elif o.state == "notmine" %}
+<div class="notice">🔒 {{ _("Diese Mail ist für einen Schlüssel verschlüsselt, den du hier nicht hast – lesen kann sie nur, wer den passenden Schlüssel besitzt.") }}
+  <a href="/help/encryption#lesen">{{ _("Mehr dazu") }}</a></div>
+{% elif o.state == "smime" %}
+<div class="notice">🔒 {{ _("Diese Mail ist mit S/MIME verschlüsselt. Lesen lässt sie sich hier mit deinem S/MIME-Zertifikat (Einstellungen → Verschlüsselung, Expertenansicht).") }}</div>
+{% elif o.state == "unsafe" %}
+<div class="warn">⚠ {{ _("Diese verschlüsselte Mail wird aus Sicherheitsgründen nicht entschlüsselt:") }} {{ _(o.reason) }}
+  <a href="/help/encryption#lesen">{{ _("Warum?") }}</a></div>
+{% elif o.state == "off" %}
+<div class="notice">🔒 {{ _("Diese Mail ist Ende-zu-Ende verschlüsselt. Lesen verschlüsselter Mails ist in dieser App nicht eingeschaltet.") }}</div>
+{% elif o.state == "error" %}
+<div class="warn">{{ _("Die Mail ließ sich nicht entschlüsseln.") }}</div>
+{% endif %}
+{% endif %}

@@ -40,8 +40,9 @@ sender computes a checksum of the content and signs it with their private key.
   algorithms, signature status and notes.
 - The [statistics](statistics) count encrypted and signed messages.
 
-The app **cannot read** encrypted mail – it has none of your keys. It only sees for whom and
-how the message was encrypted.
+The analysis only sees for whom and how the message was encrypted – it does not read the content.
+With [encryption](encryption) switched on, the app decrypts a mail to you only when you open it,
+and only for you ([reading encrypted mail](encryption#lesen)).
 
 ### When is a signature confirmed? {#bestaetigt}
 
