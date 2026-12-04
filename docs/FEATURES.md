@@ -78,7 +78,11 @@
   colour per mailbox that marks its messages in the combined inbox, saved searches,
   UI settings (layout, theme, density, visible tabs) editable in the app; account
   groups in the sidebar can be collapsed (Alt-click: all), sidebar and message list
-  are resizable by dragging the column border (double-click resets).
+  are resizable by dragging the column border (double-click resets). Mailbox
+  colours are off by default:
+
+  <img src="screenshots/list-plain.png" width="49%" alt="Combined inbox without mailbox colours"> <img src="screenshots/list-colours.png" width="49%" alt="The same inbox with a colour per mailbox">
+
 * **Settings** – every area follows one layout: grouped rows with a short
   explanation, switches that save at once, options that depend on another one are
   greyed out while it is off, dangerous actions in a separate danger zone.

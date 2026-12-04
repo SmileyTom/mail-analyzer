@@ -37,7 +37,8 @@ from mailanalyzer.config import load_config  # noqa: E402
 from mailanalyzer.db import make_engine, make_session_factory, session_scope  # noqa: E402
 from mailanalyzer.models import (Account, AiOpinion, AiProvider, AppUser, AuthCredential,  # noqa: E402
                                  Message, MessageTag, Tag, grant, utcnow)
-from mailanalyzer.settings import effective_ui, save_ui  # noqa: E402
+from mailanalyzer.colors import ACCOUNT_COLORS  # noqa: E402
+from mailanalyzer.settings import effective_ui, save_ui, set_user_value  # noqa: E402
 from mailanalyzer import users  # noqa: E402
 
 PHISH, DHL, ANNA, STADTWERKE = 901, 905, 903, 906
@@ -159,6 +160,13 @@ def set_ui(url: str, config, **values) -> None:
         save_ui(s, config, {**effective_ui(s, config).model_dump(), **values})
 
 
+def set_colors(url: str, value: dict) -> None:
+    """Mailbox colours set in the app ("" = no colour); {} = back to config.yaml."""
+    factory = make_session_factory(make_engine(url))
+    with tenancy.as_user(tenancy.ADMIN_ID), session_scope(factory) as s:
+        set_user_value(s, ACCOUNT_COLORS, value or None)
+
+
 def wait_for(url: str, seconds: float = 20) -> None:
     end = time.monotonic() + seconds
     while time.monotonic() < end:
@@ -250,6 +258,14 @@ def pictures(base: str, token: str, url: str, config, out: Path) -> None:
         go("/settings?tab=display")
         shoot(page, out, "settings")
         page.set_viewport_size({"width": 1280, "height": 800})
+        # the same list with and without mailbox colours (colours are optional, off by default)
+        list_clip = {"x": 0, "y": 0, "width": 592, "height": 720}
+        go("/mail?view=inbox")
+        shoot(page, out, "list-colours", clip=list_clip)
+        set_colors(url, {"privat": "", "verein": ""})
+        go("/mail?view=inbox")
+        shoot(page, out, "list-plain", clip=list_clip)
+        set_colors(url, {})
         # writing a formatted reply
         ui(compose_format="html", reply_format="html")
         go("/mail?view=inbox")

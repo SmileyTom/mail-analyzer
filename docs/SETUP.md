@@ -15,8 +15,9 @@ can be changed later under **Settings**, where the wizard can also be run again.
 
 <img src="screenshots/setup-profile.png" alt="Setup wizard: choose between analysis only, reading mailboxes and a full mail client">
 
-Under **Settings → Mailboxes** each mailbox is a card with its access level and a colour; the
-colour marks its messages in the combined inbox.
+Under **Settings → Mailboxes** each mailbox is a card with its access level and an optional
+colour (none by default); the colour marks its messages in the combined inbox. It can also be set
+in `config.yaml` (`color: "#34c759"`).
 
 <img src="screenshots/settings-mailboxes.png" alt="Settings → Mailboxes: one card per mailbox with access level, sending and a colour">
 

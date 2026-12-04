@@ -146,7 +146,18 @@ that the server copy is still the same message. Folders can be created, renamed 
 app. Writing and sending – plain text or formatted – with drafts, "undo send", an outbox and
 warnings before sending (look-alike recipient domains, a diverging Reply-To, forgotten
 attachments). Forward *as attachment* keeps the original bytes – ideal for reporting phishing.
-Tags and a colour per mailbox keep the inbox of several mailboxes readable.
+Tags and – if you like – a colour per mailbox keep the inbox of several mailboxes readable.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/list-plain.png" alt="Combined inbox of two mailboxes without mailbox colours; tags under the messages"></td>
+    <td width="50%"><img src="docs/screenshots/list-colours.png" alt="The same inbox with a colour per mailbox: a coloured edge on each message and a dot next to the mailbox name"></td>
+  </tr>
+  <tr>
+    <td><sub>Without mailbox colours (the default) …</sub></td>
+    <td><sub>… and with a colour per mailbox, set under Settings → Mailboxes.</sub></td>
+  </tr>
+</table>
 
 <img src="docs/screenshots/compose.png" alt="Writing a formatted reply: toolbar for bold, italic, lists, quotes and links, the original quoted below">
 
