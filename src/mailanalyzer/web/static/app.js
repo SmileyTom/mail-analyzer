@@ -1118,6 +1118,7 @@
     const url = new URL(window.location.href);
     showPane(false);
     url.searchParams.delete("msg"); url.searchParams.delete("tab"); url.searchParams.delete("loc");
+    url.searchParams.delete("out"); url.searchParams.delete("draft");
     history.replaceState(null, "", url.pathname + url.search);
   }
   function setNav(open) {

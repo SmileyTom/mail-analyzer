@@ -40,11 +40,11 @@
               {% for c in palette %}<label class="swatch" title="{{ c }}"><input type="radio" name="color" value="{{ c }}"{% if cur == c %} checked{% endif %}><span data-acc-color="{{ c }}"></span></label>{% endfor %}
               <label class="swatch custom" title="{{ _("eigene Farbe") }}"><input type="radio" name="color" value="custom"{% if cur and cur not in palette %} checked{% endif %}><input type="color" name="custom" value="{{ cur or '#888888' }}" aria-label="{{ _("eigene Farbe") }}"></label>
             </form>
-            {% if row.app_copy %}<p class="muted small">{{ _("Kopie in der App – gilt, sobald das Konto aus config.yaml entfernt ist") }}</p>{% endif %}
+            {% if row.app_copy %}<p class="muted small">{{ _("Kopie in der App – gilt, sobald das Postfach aus config.yaml entfernt ist") }}</p>{% endif %}
             <div class="ac-actions">
               {% if row.source == "app" %}<a class="btn" href="/settings/accounts/{{ a.id }}">{{ _("Bearbeiten") }}</a>
               {% elif row.app_copy %}<a class="btn" href="/settings/accounts/{{ a.id }}">{{ _("Kopie bearbeiten") }}</a>
-              {% else %}<form method="post" action="/settings/accounts/{{ a.id }}/import" class="inline-form ask-confirm" data-confirm="{{ _("Konto samt Passwort in die App übernehmen? Danach kann es aus config.yaml und .env entfernt werden.") }}"><button type="submit" class="link">{{ _("In die App übernehmen") }}</button></form>{% endif %}
+              {% else %}<form method="post" action="/settings/accounts/{{ a.id }}/import" class="inline-form ask-confirm" data-confirm="{{ _("Postfach samt Passwort in die App übernehmen? Danach kann es aus config.yaml und .env entfernt werden.") }}"><button type="submit" class="link">{{ _("In die App übernehmen") }}</button></form>{% endif %}
               {% if a.can_send and compose_enabled %}{% for i in a.identities[:1] %}<form method="post" action="/compose/testmail" class="inline-form"><input type="hidden" name="identity" value="{{ a.id }}|{{ i.address }}"><button type="submit" class="link" title="{{ _("Testmail an diese Adresse senden und danach Authentifizierung prüfen") }}">{{ _("Testmail") }}</button></form>{% endfor %}{% endif %}
             </div>
           </div>

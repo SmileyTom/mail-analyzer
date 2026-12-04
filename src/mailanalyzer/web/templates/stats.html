@@ -10,7 +10,7 @@
     <label>{{ _("Zeitraum") }} <select name="days">
       {% for v, t in [(7, _("7 Tage")), (30, _("30 Tage")), (90, _("90 Tage")), (365, _("1 Jahr")), (0, _("alles"))] %}
       <option value="{{ v }}" {% if f.days == v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
-    <label>{{ _("Konto") }} <select name="account"><option value="">{{ _("alle") }}</option>
+    <label>{{ _("Postfach") }} <select name="account"><option value="">{{ _("alle") }}</option>
       {% for a in accounts %}<option value="{{ a.id }}" {% if f.account == a.id %}selected{% endif %}>{{ a.display_name }}</option>{% endfor %}</select></label>
     <label>{{ _("Gruppierung") }} <select name="group">
       <option value="org" {% if f.group == "org" %}selected{% endif %}>{{ _("Org-Domain") }}</option>

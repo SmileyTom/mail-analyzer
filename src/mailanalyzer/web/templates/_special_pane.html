@@ -1,0 +1,54 @@
+{# The chosen draft or outbox entry, right of the list #}
+{% if special == "drafts" and draft_selected %}{% set d = draft_selected %}
+<article class="item-pane">
+  <button type="button" class="pane-back">‹ {{ _("Zurück") }}</button>
+  <h1>{{ d.subject or _("(kein Betreff)") }}</h1>
+  <dl class="facts">
+    <dt>{{ _("An") }}</dt><dd>{{ d.to_addrs or "–" }}</dd>
+    {% if d.cc_addrs %}<dt>{{ _("Cc") }}</dt><dd>{{ d.cc_addrs }}</dd>{% endif %}
+    <dt>{{ _("Von") }}</dt><dd>{{ d.identity }}</dd>
+    <dt>{{ _("Geändert") }}</dt><dd>{{ d.updated_at|dt }}</dd>
+  </dl>
+  <div class="item-actions">
+    <a class="btn primary" href="/compose/{{ d.id }}" target="_blank" rel="noopener">{{ _("Im Editor öffnen") }}</a>
+    {% if d.state == "editing" %}
+    <form method="post" action="/compose/{{ d.id }}/delete" class="ask-confirm" data-confirm="{{ _("Entwurf löschen? Das lässt sich nicht rückgängig machen.") }}"><button type="submit" class="danger">{{ _("Löschen") }}</button></form>
+    {% else %}<span class="muted">{{ _("wird gesendet") }}</span>{% endif %}
+  </div>
+  {% if d.body %}<pre class="item-body">{{ d.body|truncate(4000) }}</pre>{% endif %}
+</article>
+{% elif special == "outbox" and out_selected %}{% set r = out_selected %}
+<article class="item-pane">
+  <button type="button" class="pane-back">‹ {{ _("Zurück") }}</button>
+  <h1>{{ r.subject or _("(kein Betreff)") }}{% if r.kind == "test" %} <span class="pill">{{ _("Testmail") }}</span>{% endif %}</h1>
+  <dl class="facts">
+    <dt>{{ _("Status") }}</dt><dd><span class="pill out-{{ r.state }}">{{ _(out_states.get(r.state, r.state)) }}</span>
+      {% if r.state == "queued" %}<span class="muted">{{ r.send_after|dt }}{% if r.attempts %} · {{ _("Versuch") }} {{ r.attempts + 1 }}{% endif %}</span>{% endif %}
+      {% if r.state == "sent" %}<span class="muted">{{ r.sent_at|dt }}</span>{% endif %}</dd>
+    <dt>{{ _("Postfach") }}</dt><dd>{{ names.get(r.account_id, r.account_id) }}</dd>
+    <dt>{{ _("Empfänger") }}</dt><dd>{{ r.rcpt_to|join(", ") }}</dd>
+    <dt>{{ _("Erstellt") }}</dt><dd>{{ r.created_at|dt }}</dd>
+    {% if r.state == "sent" %}<dt>{{ _("Gesendet-Ordner") }}</dt><dd>{{ _(append_states.get(r.append_state, r.append_state)) }}{% if r.append_error %} <span class="muted">· {{ r.append_error }}</span>{% endif %}</dd>{% endif %}
+    {% if r.last_error %}<dt>{{ _("Fehler") }}</dt><dd class="err-text">{{ r.last_error }}</dd>{% endif %}
+  </dl>
+  {% if r.id in arrived %}<p><a href="/mail?view=all&amp;msg={{ arrived[r.id].id }}&amp;tab=auth">{{ _("Angekommen – Analyse ansehen") }}</a>
+    {% for k, v in [("DKIM", arrived[r.id].auth_dkim), ("SPF", arrived[r.id].auth_spf), ("DMARC", arrived[r.id].auth_dmarc)] if v %}<span class="st s-{{ v }}">{{ k }} {{ v }}</span> {% endfor %}</p>
+  {% elif r.kind == "test" and r.state == "sent" %}<p class="muted">{{ _("Noch nicht im Posteingang angekommen.") }}</p>{% endif %}
+  {% if r.state == "uncertain" %}<div class="notice">{{ _("„unklar“: Die Verbindung brach während der Übertragung ab. Die Mail wird nicht automatisch erneut gesendet – bitte beim Empfänger oder im Gesendet-Ordner des Webmails prüfen.") }}</div>{% endif %}
+  <div class="item-actions">
+    <a class="btn" href="/mail?view=all&amp;msg={{ r.message_id }}">{{ _("Mail ansehen") }}</a>
+    {% if r.state == "queued" %}<form method="post" action="/outbox/{{ r.id }}/cancel"><button type="submit" class="danger">{{ _("Abbrechen") }}</button></form>{% endif %}
+    {% if r.state in ("failed", "uncertain") %}<form method="post" action="/outbox/{{ r.id }}/retry"><button type="submit" class="primary">{{ _("Erneut senden") }}</button></form>{% endif %}
+    {% if r.state == "uncertain" %}<form method="post" action="/outbox/{{ r.id }}/mark-sent"><button type="submit">{{ _("Ist angekommen") }}</button></form>{% endif %}
+    {% if r.state == "sent" and r.append_state == "failed" %}<form method="post" action="/outbox/{{ r.id }}/append"><button type="submit">{{ _("Erneut ablegen") }}</button></form>{% endif %}
+    {% if r.draft_id and r.state in ("failed", "cancelled") %}<a class="btn" href="/compose/{{ r.draft_id }}" target="_blank" rel="noopener">{{ _("Entwurf öffnen") }}</a>{% endif %}
+    {% if r.state in ("failed", "uncertain", "cancelled") %}<form method="post" action="/outbox/{{ r.id }}/discard"><button type="submit" class="link">{{ _("Ausblenden") }}</button></form>{% endif %}
+  </div>
+</article>
+{% else %}
+<div class="placeholder multi">
+  <span>{{ _("Kein Entwurf ausgewählt") if special == "drafts" else _("Keine Mail ausgewählt") }}</span>
+  <span class="muted small">{% if special == "drafts" %}{{ _("Entwürfe liegen nur in der App, nicht im Entwürfe-Ordner des Servers.") }}{% else %}{{ _("Hier stehen Mails, die gerade gesendet werden, gesendet wurden oder nicht gesendet werden konnten.") }}{% endif %}</span>
+  {% if send_enabled %}<a class="btn" href="/compose?t={{ compose_t(request) }}" target="_blank" rel="noopener">{{ _("Neue E-Mail") }}</a>{% endif %}
+</div>
+{% endif %}

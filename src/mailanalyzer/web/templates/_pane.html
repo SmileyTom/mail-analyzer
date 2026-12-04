@@ -44,7 +44,7 @@
       <div>{% if p.bimi %}<img class="bimi-logo" src="/bimi/{{ p.bimi.sha256 }}.svg" alt="{{ _("Markenlogo") }}" title="{{ _("Markenlogo (BIMI)") }} · {% if p.bimi.source == 'vmc' %}{{ _("geprüftes Markenzertifikat von") }} {{ p.bimi.issuer }}{% else %}{{ _("ohne Zertifikat") }}{% endif %}">{% endif %}<strong>{{ m.from_name or "" }}</strong> {% if m.from_addr %}&lt;{{ m.from_addr }}&gt;{% endif %}</div>
       {% endif %}
       {% if p.contact %}<div class="contact-line c-{{ m.contact_check or 'none' }}">
-        <a href="/contacts/{{ p.contact.contact_id }}">👤 {{ p.contact.contact.name or p.contact.address }}</a>
+        <a href="/contacts/{{ p.contact.contact_id }}">{{ icon("person") }} {{ p.contact.contact.name or p.contact.address }}</a>
         {% if m.contact_check == "mismatch" %}<strong>⚠ {{ _("anders bestätigt als sonst") }}</strong>
         {% elif m.contact_check == "changed" %}<span>{{ _("anders signiert als sonst") }}</span>
         {% elif m.contact_check == "ok" %}<span class="muted">✓ {{ _("bestätigt wie gewohnt") }}</span>{% endif %}
@@ -89,7 +89,7 @@
       <button type="button" data-act="{{ 'unseen' if p.seen else 'seen' }}" title="{{ _("Gelesen/ungelesen (u)") }}">{{ _("Ungelesen") if p.seen else _("Gelesen") }}</button>
       <button type="button" data-act="{{ 'unflag' if p.flagged else 'flag' }}" title="{{ _("Markieren (s)") }}">{{ _("★ Markiert") if p.flagged else _("☆ Markieren") }}</button>
       {% else %}
-      <span class="muted" title="{{ _("In config.yaml: mode: read_write") }}">{{ _("Konto nur lesend") }}</span>
+      <span class="muted" title="{{ _("In config.yaml: mode: read_write") }}">{{ _("Postfach nur lesend") }}</span>
       {% endif %}
     </div>
     {% endif %}
@@ -218,7 +218,7 @@
     </table>
     <h2>{{ _("Fundorte") }}</h2>
     <table class="kv">
-      <tr><th>{{ _("Konto / Ordner") }}</th><td>{{ _("UID · Flags · zuerst gesehen · Status") }}</td></tr>
+      <tr><th>{{ _("Postfach / Ordner") }}</th><td>{{ _("UID · Flags · zuerst gesehen · Status") }}</td></tr>
       {% for l in p.locations %}
       <tr><th>{{ l.folder.account_id }} / {{ l.folder.name }}</th>
         <td class="mono">{{ l.uid }} · {{ l.flags or "–" }} · {{ l.first_seen_at|dt }} ·

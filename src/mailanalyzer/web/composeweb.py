@@ -350,6 +350,8 @@ def compose_delete(request: Request, draft_id: int):
             return JSONResponse({"error": "Mail wird gerade gesendet"}, status_code=409)
         s.execute(delete(DraftAttachment).where(DraftAttachment.draft_id == draft_id))
         s.delete(d)
+    if "application/json" not in request.headers.get("accept", ""):    # the form in the drafts view
+        return RedirectResponse("/mail?view=drafts", status_code=303)
     return {"ok": True}
 
 
@@ -537,37 +539,46 @@ def outbox_action(request: Request, outgoing_id: int, action: str):
                             status_code=303)
 
 
+OUT_STATES = {"queued": "wartet", "sending": "wird gesendet", "sent": "gesendet", "failed": "fehlgeschlagen",
+              "cancelled": "abgebrochen", "uncertain": "unklar"}
+APPEND_STATES = {"done": "abgelegt", "failed": "fehlgeschlagen", "skipped": "nicht abgelegt", "pending": "ausstehend"}
+
+
+def outbox_context(s, config, selected: int | None = None) -> dict:
+    """The outbox as a list in the middle column of the mail view, the chosen
+    entry with its actions on the right."""
+    rows = list(s.scalars(select(Outgoing).where(Outgoing.state != "discarded")
+                          .order_by(Outgoing.id.desc()).limit(200)))
+    # test mails: did the copy arrive (same Message-ID, not the local copy)?
+    arrived = {}
+    for r in rows:
+        if r.kind == "test" and r.state == "sent" and r.header_message_id:
+            hit = s.scalar(select(Message).where(Message.message_id == r.header_message_id,
+                                                 Message.source == "imap", Message.id != r.message_id)
+                           .order_by(Message.id.desc()))
+            if hit is not None and hit.sha256 != s.get(Message, r.message_id).sha256:
+                arrived[r.id] = hit
+    return {"out_rows": rows, "arrived": arrived, "out_states": OUT_STATES, "append_states": APPEND_STATES,
+            "out_selected": next((r for r in rows if r.id == selected), None),
+            "send_enabled": enabled(config), "names": {a.id: a.display_name for a in config.accounts}}
+
+
+def drafts_context(s, config, selected: int | None = None) -> dict:
+    rows = list(s.scalars(select(Draft).order_by(Draft.updated_at.desc()).limit(500)))
+    return {"draft_rows": rows, "draft_selected": next((d for d in rows if d.id == selected), None),
+            "send_enabled": enabled(config)}
+
+
 @router.get("/outbox", response_class=HTMLResponse)
 def outbox_page(request: Request, saved: str = "", error: str = ""):
-    config = _config(request)
-    webapp = _webapp()
-    with request.app.state.factory() as s:
-        rows = list(s.scalars(select(Outgoing).where(Outgoing.state != "discarded")
-                              .order_by(Outgoing.id.desc()).limit(200)))
-        # test mails: did the copy arrive (same Message-ID, not the local copy)?
-        arrived = {}
-        for r in rows:
-            if r.kind == "test" and r.state == "sent" and r.header_message_id:
-                hit = s.scalar(select(Message).where(Message.message_id == r.header_message_id,
-                                                     Message.source == "imap", Message.id != r.message_id)
-                               .order_by(Message.id.desc()))
-                if hit is not None and hit.sha256 != s.get(Message, r.message_id).sha256:
-                    arrived[r.id] = hit
-        return webapp.templates.TemplateResponse(request, "outbox.html", {
-            "ui": webapp.effective_ui(s, config), "rows": rows, "arrived": arrived,
-            "saved": saved, "error": error, "enabled": enabled(config),
-            "names": {a.id: a.display_name for a in config.accounts},
-        })
+    """Old address: the outbox is a view of the mail page now."""
+    return RedirectResponse("/mail?" + _q(view="outbox", **({"saved": saved} if saved else {}),
+                                           **({"error": error} if error else {})), status_code=303)
 
 
 @router.get("/drafts", response_class=HTMLResponse)
 def drafts_page(request: Request):
-    config = _config(request)
-    webapp = _webapp()
-    with request.app.state.factory() as s:
-        rows = list(s.scalars(select(Draft).order_by(Draft.updated_at.desc()).limit(500)))
-        return webapp.templates.TemplateResponse(request, "drafts.html", {
-            "ui": webapp.effective_ui(s, config), "rows": rows, "enabled": enabled(config)})
+    return RedirectResponse("/mail?view=drafts", status_code=303)
 
 
 def counts(s) -> dict:

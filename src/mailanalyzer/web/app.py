@@ -1011,8 +1011,15 @@ def mail(
     loc: int | None = None,
     scope: str = "all",
     order: str = "relevance",
+    out: int | None = None,
+    draft: int | None = None,
+    saved: str = "",
+    error: str = "",
 ):
     config: AppConfig = request.app.state.config
+    special = view if view in ("drafts", "outbox") and not q.strip() and not folder else None
+    if special and not config.sending_accounts:
+        special, view = None, "inbox"
     with _session(request) as s:
         ui = effective_ui(s, config)
         current_folder = s.get(Folder, folder) if folder else None
@@ -1022,10 +1029,18 @@ def mail(
         # and uploaded ones) unless the user narrows it to the current folder/view.
         scopable = bool(q.strip()) and (current_folder is not None or view != "all")
         search_all = scopable and scope != "here"
-        messages, has_more, search_errors = _message_list(
-            s, "all" if search_all else view, None if search_all else current_folder,
-            q.strip(), page, ui.page_size, request.app.state.dialect, threads=ui.threads,
-            order="date" if order == "date" else "relevance")
+        if special:      # drafts and outbox: their own list in the same layout
+            messages, has_more, search_errors = [], False, []
+            extra = (composeweb.drafts_context(s, config, draft) if special == "drafts"
+                     else composeweb.outbox_context(s, config, out))
+        else:
+            if view in ("drafts", "outbox"):
+                view = "all"
+            extra = {}
+            messages, has_more, search_errors = _message_list(
+                s, "all" if search_all else view, None if search_all else current_folder,
+                q.strip(), page, ui.page_size, request.app.state.dialect, threads=ui.threads,
+                order="date" if order == "date" else "relevance")
         hl_terms = search.terms(search.parse(q.strip())) if q.strip() else []
         selected = s.get(Message, msg) if msg else None
         pane = _pane_context(request, s, selected, tab, loc) if selected else None
@@ -1034,7 +1049,7 @@ def mail(
         else:
             title = {"inbox": "Alle Posteingänge", "deleted": "Auf Server gelöscht",
                      "all": "Alle Nachrichten", "uploads": "Hochgeladen", "contacts": "Kontakte",
-                     "contacts_all": "Kontakte"}.get(view, view)
+                     "contacts_all": "Kontakte", "drafts": "Entwürfe", "outbox": "Postausgang"}.get(view, view)
         base = {"view": None if current_folder else view, "folder": folder, "q": q,
                 "scope": "here" if scopable and not search_all else None,
                 "order": "date" if (hl_terms and order == "date") else None}
@@ -1078,6 +1093,7 @@ def mail(
             "upload_retention": upload_retention(s, config),
             "compose_counts": composeweb.counts(s) if config.sending_accounts else None,
             "search_errors": search_errors,
+            "special": special, "saved": saved, "error": error, **extra,
         })
 
 
@@ -1892,9 +1908,9 @@ def help_page(request: Request):
                                           {"ui": ui})
 
 
-SETTINGS_TABS = [("accounts", "Postfächer", "✉"), ("display", "Darstellung", "◐"),
-                 ("features", "Funktionen", "⚙"), ("backup", "Backup", "⛁"),
-                 ("transfer", "Export & Import", "⇄")]
+SETTINGS_TABS = [("accounts", "Postfächer", "mail"), ("display", "Darstellung", "display"),
+                 ("features", "Funktionen", "features"), ("backup", "Backup", "backup"),
+                 ("transfer", "Export & Import", "transfer")]
 ADMIN_TABS = {"features"}   # settings of the whole installation (backup: users only see their own part)
 GROUP_TAB = {"display": "display", "view": "display", "writing": "display", "features": "features",
              "backup": "backup", "backup_user": "backup"}
@@ -2158,6 +2174,24 @@ def _user_context(request: Request) -> dict:
 
 templates.context_processors.append(_user_context)
 templates.env.globals["settings_tabs"] = SETTINGS_TABS
+
+
+def icon(name: str, cls: str = "") -> Markup:
+    """An icon of the sprite in _icons.html, in the current text colour."""
+    safe = "".join(c for c in name if c.isalnum() or c == "-")
+    extra = f" {cls}" if cls and cls.replace("-", "").replace(" ", "").isalnum() else ""
+    return Markup(f'<svg class="ic{extra}" aria-hidden="true"><use href="#i-{safe}"/></svg>')
+
+
+templates.env.globals["icon"] = icon
+
+
+def nav_on(active: bool) -> Markup:
+    """Marks the page the user is on in the top navigation."""
+    return Markup(' class="on" aria-current="page"') if active else Markup("")
+
+
+templates.env.globals["nav_on"] = nav_on
 templates.env.globals["has_accounts"] = lambda: bool(
     getattr(app.state, "config", None) is not None and app.state.config.accounts)
 templates.env.globals["upload_only_mode"] = lambda: bool(

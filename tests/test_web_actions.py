@@ -45,7 +45,7 @@ def web(tmp_path, monkeypatch, factory, store, clock):
 
 def test_toolbar_only_for_writable_accounts(web):
     assert "Archivieren" in web.get("/messages/1/pane").text
-    assert "Konto nur lesend" in web.get("/messages/3/pane").text
+    assert "Postfach nur lesend" in web.get("/messages/3/pane").text
 
 
 def test_archive_and_undo_via_api(web):
@@ -225,7 +225,7 @@ def test_contacts_view(web):
     def ids(view):
         return re.findall(r'<li class="msg[^"]*"\s+data-id="(\d+)"', web.get("/mail", params={"view": view}).text)
     page = web.get("/mail", params={"view": "inbox"}).text
-    assert 'href="/mail?view=contacts"' in page and "👤" in page
+    assert 'href="/mail?view=contacts"' in page and '#i-person' in page
     assert ids("contacts") == ["3"]                 # message 2 now sits in the archive
     assert sorted(ids("contacts_all")) == ["2", "3"]
 

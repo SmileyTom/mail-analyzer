@@ -32,9 +32,9 @@
         <select name="identity">
           {% for i in identities %}<option value="{{ i.value }}" {% if i.value == current_identity %}selected{% endif %}>{{ i.label }}{% if identities|map(attribute="account")|unique|list|length > 1 %} – {{ i.account_name }}{% endif %}</option>{% endfor %}
         </select></label>
-      <label>{{ _("An") }} <span class="addr-row"><input name="to" class="addr" value="{{ d.to_addrs }}" autofocus><button type="button" class="pick-contacts" data-for="to" title="{{ _("Aus dem Adressbuch wählen") }}" aria-label="{{ _("Aus dem Adressbuch wählen") }}">👤</button></span></label>
-      <label>{{ _("Kopie") }} <span class="addr-row"><input name="cc" class="addr" value="{{ d.cc_addrs }}"><button type="button" class="pick-contacts" data-for="cc" title="{{ _("Aus dem Adressbuch wählen") }}" aria-label="{{ _("Aus dem Adressbuch wählen") }}">👤</button></span></label>
-      <label>{{ _("Blindkopie") }} <span class="addr-row"><input name="bcc" class="addr" value="{{ d.bcc_addrs }}"><button type="button" class="pick-contacts" data-for="bcc" title="{{ _("Aus dem Adressbuch wählen") }}" aria-label="{{ _("Aus dem Adressbuch wählen") }}">👤</button></span></label>
+      <label>{{ _("An") }} <span class="addr-row"><input name="to" class="addr" value="{{ d.to_addrs }}" autofocus><button type="button" class="pick-contacts" data-for="to" title="{{ _("Aus dem Adressbuch wählen") }}" aria-label="{{ _("Aus dem Adressbuch wählen") }}">{{ icon("person") }}</button></span></label>
+      <label>{{ _("Kopie") }} <span class="addr-row"><input name="cc" class="addr" value="{{ d.cc_addrs }}"><button type="button" class="pick-contacts" data-for="cc" title="{{ _("Aus dem Adressbuch wählen") }}" aria-label="{{ _("Aus dem Adressbuch wählen") }}">{{ icon("person") }}</button></span></label>
+      <label>{{ _("Blindkopie") }} <span class="addr-row"><input name="bcc" class="addr" value="{{ d.bcc_addrs }}"><button type="button" class="pick-contacts" data-for="bcc" title="{{ _("Aus dem Adressbuch wählen") }}" aria-label="{{ _("Aus dem Adressbuch wählen") }}">{{ icon("person") }}</button></span></label>
       <label>{{ _("Betreff") }} <input name="subject" value="{{ d.subject }}" maxlength="2000"></label>
     </div>
     <ul class="suggest" hidden role="listbox"></ul>

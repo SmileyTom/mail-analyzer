@@ -3,7 +3,7 @@
 {% block scripts %}<script src="/static/auth.js" defer></script>{% endblock %}
 {% block content %}
 <main class="page login">
-  <h1>🔒 {{ _("Sicherheitsbereich") }}</h1>
+  <h1>{{ icon("lock") }} {{ _("Sicherheitsbereich") }}</h1>
   <p class="muted">{{ _("Hier lassen sich Anmeldung, Passkeys und Einmalcodes ändern. Bitte bestätige deshalb jedes Mal mit einem Sicherheitsfaktor.") }}</p>
   {% if error %}<div class="warn" role="alert">{{ _(error) }}</div>{% endif %}
   {% for f in factors %}
