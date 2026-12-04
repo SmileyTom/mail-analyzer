@@ -247,7 +247,8 @@ table.route td.n { color: var(--muted); }
 button.link { background: none; border: none; color: var(--accent); cursor: pointer; font: inherit; padding: 0 4px; }
 .messages li { position: relative; }
 .messages li .sel { position: absolute; left: 3px; top: 30px; margin: 0; opacity: 0; z-index: 2; cursor: pointer; }
-.messages li:hover .sel, .messages li .sel:checked { opacity: 1; }
+.messages li .sel:checked { opacity: 1; }
+@media (hover: hover) { .messages li:hover .sel { opacity: 1; } }
 .badge.flag { color: #ff9500; font-size: 12px; }
 /* star left of the date: filled when flagged, faint outline on hover (always faint on touch) */
 .messages .when { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
@@ -926,10 +927,23 @@ h3.s-section { font-size: 16px; margin: 28px 0 6px; max-width: 760px; }
 .messages li a { padding-left: 30px; }
 .messages li.unread a::before { left: 11px; }
 .messages li .sel-hit { position: absolute; left: 0; top: 0; bottom: 0; width: 30px; z-index: 1; cursor: pointer; touch-action: pan-y; }
-.messages li .sel-hit:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .messages li .sel { left: 8px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; pointer-events: none; }
-.messages li:hover a::before, .messages.selecting li a::before { opacity: 0; }   /* box takes the dot's place */
-.messages li:hover .sel, .messages.selecting .sel { opacity: 1; }
+.messages.selecting li a::before { opacity: 0; }   /* box takes the dot's place */
+.messages.selecting .sel { opacity: 1; }
+/* Hover only with a real mouse: on iPhone a hover that changes what is visible
+   swallows the first tap, so every mail would need two taps to open. */
+@media (hover: hover) {
+  .messages li .sel-hit:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .messages li:hover a::before { opacity: 0; }
+  .messages li:hover .sel { opacity: 1; }
+}
+@media (hover: none) {
+  .messages li .sel { opacity: 0; }
+  .messages li .sel:checked, .messages.selecting .sel { opacity: 1; }
+  /* touch: a tap opens the mail, a long press starts the selection */
+  .messages:not(.selecting) li .sel-hit { pointer-events: none; }
+  .messages li a { -webkit-touch-callout: none; }   /* no link preview over the long press */
+}
 .messages.selecting li:not(.picked) .sel { opacity: .6; }
 .messages.selecting li a { cursor: default; user-select: none; -webkit-user-select: none; }
 .messages li.picked a { background: var(--accent-bg); }
