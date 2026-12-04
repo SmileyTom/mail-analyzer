@@ -1,6 +1,8 @@
 """Regression tests for the multi-user findings of security review 3 (phase N)."""
 from __future__ import annotations
 
+from datetime import timedelta
+
 from mailanalyzer import tenancy
 from mailanalyzer.models import Location, Outgoing, grant, utcnow
 
@@ -89,8 +91,9 @@ def test_known_domains_are_per_user(two):  # noqa: F811
     from mailanalyzer.compose import clear_domain_cache, known_domains
     from mailanalyzer.models import Message
     with tenancy.system(), two.app.state.factory() as s:
-        for i in range(2):     # two mails from the same address make a known domain
-            m = Message(sha256=f"{i + 7:064x}", size=1, source="imap", from_addr=f"x{i // 2}@alice-bank.example")
+        for i in range(2):     # two confirmed mails from the same address on two days make a known domain
+            m = Message(sha256=f"{i + 7:064x}", size=1, source="imap", from_addr=f"x{i // 2}@alice-bank.example",
+                        auth_dmarc="pass", first_seen_at=utcnow() - timedelta(days=i))
             s.add(m)
             s.flush()
             grant(s, 1, m.id)

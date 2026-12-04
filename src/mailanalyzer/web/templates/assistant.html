@@ -26,7 +26,7 @@
   <ul class="messages answer-list">
     {% for m in messages %}
     <li class="msg"><a href="/mail?view=all&msg={{ m.id }}">
-      <div class="row1"><span class="from"><span class="light l-{{ m|light(true) }}"></span>{{ m.from_name or m.from_addr }}</span><span class="date">{{ m.date|dt(true) }}</span></div>
+      <div class="row1"><span class="from">{% set lt = _({"red": "Wahrscheinlich Betrug", "yellow": "Vorsicht", "green": "Unauffällig", "grey": "Wird noch geprüft"}[m|light(true)]) %}<span class="light l-{{ m|light(true) }}" role="img" aria-label="{{ lt }}" title="{{ lt }}"></span>{{ m.from_name or m.from_addr }}</span><span class="date">{{ m.date|dt(true) }}</span></div>
       <div class="subject"><span class="muted">#{{ m.id }}</span> {{ m.subject or _("(kein Betreff)") }}</div>
     </a></li>
     {% endfor %}

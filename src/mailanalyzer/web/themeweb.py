@@ -25,7 +25,7 @@ def theme_css(request: Request) -> Response:
     pid = ui.palette[7:] if ui.palette.startswith("custom:") else ""
     body = "".join(themes.css(t) for t in ui.custom_themes if t["id"] == pid)
     return Response(body, media_type="text/css; charset=utf-8",
-                    headers={"Cache-Control": "private, max-age=86400"})   # the URL carries the theme id
+                    headers={"Cache-Control": "private, max-age=86400"})   # the URL carries a hash of this body
 
 
 def _error(request: Request, text: str, status: int = 200) -> JSONResponse:

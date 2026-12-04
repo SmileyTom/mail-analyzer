@@ -238,21 +238,36 @@ def test_every_theme_is_readable_light_dark_and_pale():
     for name, d in pal.items():
         for dark in (False, True):
             for pale in (0, 0.45):
-                base, fg, muted = ("#1c1c1e", "#f2f2f7", "#98989f") if dark else ("#ffffff", "#1d1d1f", "#6e6e73")
+                base, fg, muted = ("#1c1c1e", "#f2f2f7", "#98989f") if dark else ("#ffffff", "#1d1d1f", "#636368")
+                base2, base3 = ("#242426", "#2f2f32") if dark else ("#f5f5f7", "#e8e8ed")
                 if name == "contrast":
                     base, fg, muted = ("#000000", "#ffffff", "#d1d1d6") if dark else (base, "#000000", "#3a3a3c")
+                    base2, base3 = ("#141414", "#232323") if dark else ("#f2f2f2", "#e0e0e0")
                 acc = mix(d["accent-d" if dark else "accent-l"], "#8e8e93" if dark else "#6e6e73", 1 - pale)
-                bg = mix(d["tint"], base, d["tint-d" if dark else "tint-l"] * (1 - pale))
+                amt = d["tint-d" if dark else "tint-l"] * (1 - pale)
+                bg = mix(d["tint"], base, amt)
+                bg2, bg3 = mix(d["tint"], base2, amt), mix(d["tint"], base3, amt)
                 acc_bg = mix(acc, bg, 0.22 if dark else 0.16)
+                err, good_text = ("#ff6961", "#32d74b") if dark else ("#c0262d", "#17702f")
+                # SR6 E6-01: tinted sidebars, grey status pills, coloured boxes, status text
+                checks6 = {"muted on bg2": (contrast(muted, bg2), 4.5),
+                           "grey pill": (contrast(mix(fg, bg3, 0.78), bg3), 4.5),
+                           "muted in red box": (contrast(mix(fg, mix("#d93025", bg, 0.10), 0.74),
+                                                         mix("#d93025", bg, 0.10)), 4.5),
+                           "muted in hint": (contrast(mix(fg, acc_bg, 0.74), acc_bg), 4.5),
+                           "red text": (min(contrast(err, bg), contrast(err, bg2)), 4.5),
+                           "green text": (min(contrast(good_text, bg), contrast(good_text, bg2)), 4.5)}
+                problems += [(name, dark, pale, k) for k, (v, need) in checks6.items() if v < need]
                 checks = {"text": (contrast(fg, bg), 7), "muted": (contrast(muted, bg), 4.5),
                           "link": (contrast(acc, bg), 4.5),
                           "button": (contrast("#141416" if dark else "#ffffff", acc), 4.5),
                           "active": (contrast(mix(acc, fg, 0.7), acc_bg), 4.5),
                           "selected row": (contrast(mix(fg, acc_bg, 0.72), acc_bg), 4.5)}
                 problems += [(name, dark, pale, k) for k, (v, need) in checks.items() if v < need]
-    assert problems == []
+    assert problems == [], problems
     for fill in ("#c5221f", "#1b7f37", "#a86500"):          # status pills with white text
         assert contrast(fill, "#ffffff") >= 4.5
+    assert contrast("#8a5a00", "#ffffff") >= 4.5           # report "warn" (SR6 E6-01)
 
 
 def test_custom_themes_are_readable_whatever_the_ai_says():

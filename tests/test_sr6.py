@@ -127,3 +127,275 @@ def test_reopened_formatting_cannot_blow_up_the_page(html):
     except composehtml.HtmlTooLarge:
         pass
     assert time.perf_counter() - start < 5
+
+
+# ------------------------------------------------------------------ R6-05/06/11 (D6-01 … D6-04)
+import threading as _threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+class _Hostile(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def do_POST(self):
+        if self.path == "/drip":
+            self.send_response(200)
+            self.end_headers()
+            try:
+                for _ in range(200):
+                    self.wfile.write(b" ")
+                    self.wfile.flush()
+                    time.sleep(0.1)
+            except OSError:
+                pass
+        else:                                         # a huge error page
+            self.send_response(500)
+            self.send_header("Content-Length", str(50_000_000))
+            self.end_headers()
+            try:
+                for _ in range(50):
+                    self.wfile.write(b"x" * 1_000_000)
+            except OSError:
+                pass
+
+
+@pytest.fixture()
+def hostile():
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), _Hostile)
+    _threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}"
+    srv.shutdown()
+
+
+def test_ai_call_has_a_total_deadline(hostile):
+    from mailanalyzer import assistant as asst
+    asst._state.deadline = time.monotonic() + 1.0
+    try:
+        start = time.perf_counter()
+        with pytest.raises(asst.AssistantError, match="Zeitüberschreitung"):
+            asst._http("POST", hostile + "/drip", {}, {})
+        assert time.perf_counter() - start < 4
+    finally:
+        asst._state.deadline = None
+
+
+def test_ai_error_page_is_not_read_in_full(hostile):
+    from mailanalyzer import assistant as asst
+    start = time.perf_counter()
+    with pytest.raises(asst.AssistantError, match="HTTP 500"):
+        asst._http("POST", hostile + "/error", {}, {})
+    assert time.perf_counter() - start < 3
+
+
+def test_only_a_few_ai_calls_at_once():
+    from mailanalyzer import assistant as asst
+    cfg = {"limits": {"parallel": 2, "parallel_user": 1}, "owner": 1}
+    seen = []
+
+    def inner():
+        with pytest.raises(asst.AssistantError, match="ausgelastet"):
+            with asst._limited({**cfg, "owner": 1}):
+                pass
+        with asst._limited({**cfg, "owner": 2}):
+            seen.append("other user")
+    t = _threading.Thread(target=lambda: None)
+    with asst._limited(cfg):
+        t = _threading.Thread(target=inner)
+        t.start()
+        t.join()
+    assert seen == ["other user"]
+    assert asst._active == {}
+
+
+def test_limits_are_clamped():
+    from mailanalyzer.assistant import LIMIT_DEFAULTS, clean_limits
+    assert clean_limits(None) == LIMIT_DEFAULTS
+    out = clean_limits({"timeout": 99999, "tools_per_round": 0, "parallel": "x", "tools_per_question": True})
+    assert out["timeout"] == 900 and out["tools_per_round"] == 1
+    assert out["parallel"] == LIMIT_DEFAULTS["parallel"]
+    assert out["tools_per_question"] == LIMIT_DEFAULTS["tools_per_question"]
+
+
+def test_tool_calls_per_answer_and_question_are_limited():
+    from mailanalyzer.assistant import _Runner
+
+    class Tools:
+        n = 0
+
+        def search_messages(self, **kw):
+            Tools.n += 1
+            return {"messages": []}
+    r = _Runner(Tools(), limits={"tools_per_round": 3, "tools_per_question": 5})
+    results = [r("search_messages", {}) for _ in range(1000)]
+    assert Tools.n == 3 and all(err for _, err in results[3:])
+    r.new_round()
+    for _ in range(10):
+        r("search_messages", {})
+    assert Tools.n == 3            # the question's limit (5) was already passed by the first round's calls
+
+
+def test_anthropic_without_key_never_uses_the_servers_credentials(monkeypatch):
+    from mailanalyzer import assistant as asst
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-server-secret")
+    with pytest.raises(asst.AssistantError, match="Schlüssel fehlt"):
+        asst._anthropic_client("https://ai.example", None)
+    c = asst._anthropic_client("", "user-key")
+    assert c.api_key == "user-key" and str(c.base_url).startswith("https://api.anthropic.com")
+
+
+def test_anthropic_answers_are_capped_and_not_decompressed():
+    import gzip
+
+    from mailanalyzer import assistant as asst
+    try:
+        import httpx2 as httpx
+    except ImportError:
+        import httpx
+    class Stream(httpx.SyncByteStream):
+        def __init__(self, data):
+            self.data = data
+
+        def __iter__(self):
+            for i in range(0, len(self.data), 65_536):
+                yield self.data[i:i + 65_536]
+    bomb = gzip.compress(b"{" + b" " * 50_000_000)
+    resp = httpx.Response(200, headers={"Content-Encoding": "gzip"}, stream=Stream(bomb))
+    asst._cap_response(resp)
+    assert len(resp.read()) == len(bomb)        # as sent, not 50 MB
+    big = httpx.Response(200, stream=Stream(b"x" * (asst.MAX_RESPONSE + 10)))
+    asst._cap_response(big)
+    with pytest.raises(asst.AssistantError, match="zu groß"):
+        big.read()
+
+
+# ------------------------------------------------------------------ R6-07 (A6-02)
+def test_password_guesses_without_a_name_count_for_the_single_user(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from mailanalyzer import auth
+    from mailanalyzer.config import AppConfig
+    from mailanalyzer.models import AppUser
+    from mailanalyzer.web import app as webapp
+    monkeypatch.delenv("MA_AUTH_PASSWORD", raising=False)
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/test.db")
+    webapp.app.state.config = AppConfig(data_dir=str(tmp_path))
+    webapp._failures.clear()
+    origin = {"origin": "http://testserver"}
+    pw = "ein-langes-testpasswort-123"
+    with TestClient(webapp.app) as web:
+        with web.app.state.factory() as s:
+            auth.set_password(s, pw)
+            auth.save_settings(s, auth.AuthSettings(level="password"))
+            name = s.get(AppUser, 1).username.lower()
+            s.commit()
+        with TestClient(webapp.app) as other:
+            for _ in range(3):
+                other.post("/login/password", headers=origin, data={"password": "falsch", "next": "/"})
+            assert len(webapp._failures.get("user:" + name, [])) == 3
+            assert len(webapp._failures.get("ipuser:testclient|" + name, [])) == 3
+            r = other.post("/login/password", headers=origin, data={"password": pw, "next": "/"})
+            assert r.status_code == 429          # the wait applies, as with the name typed
+    webapp._failures.clear()
+
+
+# ------------------------------------------------------------------ R6-04 (B6-02)
+def test_a_look_alike_stays_red_after_more_mails(factory):
+    from datetime import timedelta
+
+    from mailanalyzer.compose import clear_domain_cache
+    from mailanalyzer.models import Message, utcnow
+    from mailanalyzer.verdict import is_known_sender, verdict
+    now = utcnow()
+
+    def mail(i, addr, days_ago):
+        return Message(sha256=f"{i:064d}", size=1, source="imap", from_addr=addr, from_name="Shop",
+                       auth_dmarc="pass", analysis_version=7, first_seen_at=now - timedelta(days=days_ago))
+    from mailanalyzer import tenancy
+    with tenancy.as_user(1), factory() as s:
+        s.add_all([mail(1, "info@shop.example", 30), mail(2, "info@shop.example", 20)])
+        fakes = [mail(10 + i, "info@sh0p.example", 3 - i) for i in range(4)]      # four days in a row
+        s.add_all(fakes)
+        s.add(mail(20, "news@shop.com", 12))                                       # same name, other ending
+        s.add(mail(21, "news@shop.com", 11))
+        s.add(mail(22, "news@shop.com", 10))
+        s.commit()
+        clear_domain_cache()
+        for m in fakes:
+            v = verdict(s, m, [], False)
+            assert v.level == "red" and not v.known_sender, m.id
+        assert not is_known_sender(s, "info@sh0p.example", fakes[1].id)   # one earlier day only
+        from sqlalchemy import select
+        v = verdict(s, s.scalar(select(Message).where(Message.sha256 == f"{22:064d}")), [], False)
+        assert v.known_sender and v.level != "red"
+
+
+# ------------------------------------------------------------------ R6-09 (E6-01 … E6-03)
+def test_custom_themes_are_readable_where_they_are_drawn():
+    """Selected rows, active entries, "pale" buttons and the red/green status
+    text stay readable whatever colours the AI answers."""
+    import random
+
+    from mailanalyzer.themes import (KEYS, ON_ACCENT, _mix, _muted, _surfaces, contrast, make,
+                                     pale_accent, status)
+    rnd = random.Random(11)
+
+    def colour():
+        return "#" + "".join(f"{rnd.randrange(256):02x}" for _ in range(3))
+    hostile = [{"accent": "#000000", "bg": "#00ff00", "bg2": "#ffff00", "fg": "#808080"},
+               {"accent": "#ffffff", "bg": "#00ff00", "bg2": "#000000", "fg": "#ff00ff"},
+               {"accent": "#cdff05", "bg": "#415441", "bg2": "#2f308d"}]
+    samples = [(h, h) for h in hostile] + [({k: colour() for k in KEYS}, {k: colour() for k in KEYS})
+                                         for _ in range(300)]
+    for light, dark_raw in samples:
+        t = make("x", light, dark_raw)
+        for dark in (False, True):
+            v = t["dark" if dark else "light"]
+            surf = _surfaces(v, dark)
+            plain, tinted = surf[:3], surf[3:]
+            assert min(contrast(v["fg"], s) for s in plain) >= 7
+            assert min(contrast(v["fg"], s) for s in tinted) >= 4.5
+            assert min(contrast(_mix(s, v["fg"], 0.72), s) for s in tinted) >= 4.5     # selected-row muted
+            assert min(contrast(_muted(v), s) for s in plain) >= 4.5
+            for a in (v["accent"], pale_accent(v["accent"], dark)):
+                assert min(contrast(a, s) for s in plain) >= 4.5
+                assert contrast(ON_ACCENT[dark], a) >= 4.5
+                ab = _mix(v["bg"], a, 0.22 if dark else 0.16)
+                assert contrast(_mix(v["fg"], a, 0.7), ab) >= 4.5                   # active entries
+            assert min(contrast(c, s) for c in status(v, dark).values() for s in surf) >= 4.5
+
+
+@pytest.mark.parametrize("accent", ["#d93025", "#ff0000", "#f2a600", "#ffd60a", "#1e8e3e", "#34c759"])
+def test_traffic_light_colours_are_never_the_accent(accent):
+    from mailanalyzer.themes import make, traffic_hue
+    t = make("x", {"accent": accent}, {"accent": accent})
+    assert not traffic_hue(t["light"]["accent"]) and not traffic_hue(t["dark"]["accent"])
+
+
+def test_custom_theme_css_carries_readable_status_colours():
+    from mailanalyzer.themes import css, make
+    out = css(make("x", {"bg": "#ffe0e0", "bg2": "#ffd0d0"}, {"bg": "#300000", "bg2": "#400000"}))
+    assert out.count("--err:") == 3 and "--good-text:" in out and "--warn:" in out
+    assert "--bad:" not in out and "--good:" not in out and "--caution:" not in out
+
+
+def test_theme_link_changes_when_the_colours_behind_an_id_change():
+    from types import SimpleNamespace
+
+    from mailanalyzer.themes import make
+    from mailanalyzer.web.app import theme_link
+    a = make("x", {"accent": "#2050a0"}, {}, "abcd1234")
+    b = make("x", {"accent": "#203080"}, {}, "abcd1234")
+    link = lambda t: str(theme_link(SimpleNamespace(palette="custom:abcd1234", custom_themes=[t])))  # noqa: E731
+    assert link(a) != link(b) and "abcd1234" not in link(a)
+
+
+def test_traffic_light_dots_have_a_symbol_and_the_yellow_one_an_outline():
+    import re
+    from pathlib import Path
+
+    import mailanalyzer.web as web
+    css = (Path(web.__file__).parent / "static" / "app.css").read_text()
+    for level in ("red", "yellow", "green", "grey"):
+        assert re.search(rf"\.light\.l-{level}::before\s*\{{\s*content:", css), level
+    assert re.search(r"\.light\.l-yellow\s*\{[^}]*box-shadow", css)

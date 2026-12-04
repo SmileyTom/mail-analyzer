@@ -56,6 +56,36 @@ def _mix(a: str, b: str, t: float) -> str:
 
 
 ON_ACCENT = {False: "#ffffff", True: "#141416"}     # text on accent fills (app.css --on-accent)
+PALE_GREY = {False: "#6e6e73", True: "#8e8e93"}     # app.css --pale-grey
+PALE = 0.45                                         # how far "pale" mixes the accent with grey
+ACCENT_BG = {False: 0.16, True: 0.22}               # app.css --accent-bg: accent share over the page
+# the fixed status colours of app.css (text), per brightness
+STATUS = {False: {"err": "#c0262d", "good-text": "#17702f", "warn": "#8a5a00"},
+          True: {"err": "#ff6961", "good-text": "#32d74b", "warn": "#f0c060"}}
+
+
+def _hue_sat(hex_: str) -> tuple[float, float]:
+    import colorsys
+    r, g, b = (int(hex_[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    h, _l, s = colorsys.rgb_to_hls(r, g, b)
+    return h * 360, s
+
+
+def traffic_hue(hex_: str) -> bool:
+    """Red, yellow/orange-yellow or green: reserved for the traffic light and
+    warnings, so never an accent (SR6 E6-02)."""
+    h, s = _hue_sat(hex_)
+    if s < 0.3:
+        return False
+    return h < 22 or h >= 340 or 40 <= h < 70 or 85 <= h < 165
+
+
+def accent_bg(v: dict, dark: bool) -> str:
+    return _mix(v["bg"], v["accent"], ACCENT_BG[dark])
+
+
+def pale_accent(accent: str, dark: bool) -> str:
+    return _mix(accent, PALE_GREY[dark], PALE)
 
 
 def _until(color: str, against: str | list[str], target: float, towards: str) -> str:
@@ -78,9 +108,44 @@ def _muted(v: dict) -> str:
     return _until(_mix(v["fg"], v["bg"], 0.42), [v["bg"], v["bg2"], _bg3(v)], 4.5, v["fg"])
 
 
+def status(v: dict, dark: bool) -> dict:
+    """The red, green and amber text colours of app.css, moved just far enough
+    that they stay readable on this theme's surfaces (the hue stays)."""
+    towards = "#ffffff" if dark else "#000000"
+    return {k: _until(c, _surfaces(v, dark), 4.5, towards) for k, c in STATUS[dark].items()}
+
+
+def _surfaces(out: dict, dark: bool) -> list[str]:
+    """Every background text is drawn on: page, sidebar/cards, bg3 and the
+    tint of selected rows and active entries (also with "pale")."""
+    return [out["bg"], out["bg2"], _bg3(out), accent_bg(out, dark),
+            _mix(out["bg"], pale_accent(out["accent"], dark), ACCENT_BG[dark])]
+
+
+def _accent_ok(c: str, out: dict, dark: bool) -> bool:
+    """Every place the accent is drawn: links on the surfaces, button text on it
+    (also in "pale"), and the accent text on its own tint (active entries)."""
+    plain = [out["bg"], out["bg2"], _bg3(out)]
+    for a in (c, pale_accent(c, dark)):
+        ab = _mix(out["bg"], a, ACCENT_BG[dark])
+        if any(contrast(a, s) < 4.5 for s in plain) or contrast(ON_ACCENT[dark], a) < 4.5:
+            return False
+        if contrast(_mix(out["fg"], a, 0.7), ab) < 4.5:
+            return False
+    return True
+
+
+def _fg_ok(fg: str, surfaces: list[str]) -> bool:
+    """Text 7:1 on the plain surfaces and 4.5:1 on the accent tint, and the
+    secondary text of selected rows (72 % text over the tint) 4.5:1."""
+    return all(contrast(fg, s) >= 7 for s in surfaces[:3]) and \
+        all(contrast(fg, s) >= 4.5 and contrast(_mix(s, fg, 0.72), s) >= 4.5 for s in surfaces[3:])
+
+
 def checked(raw: dict, dark: bool) -> dict:
     """Clean colour values for one brightness: only known keys and #rrggbb,
-    missing ones from the default, text and accent nudged to WCAG AA."""
+    missing ones from the default, text and accent nudged to WCAG AA on every
+    surface they are drawn on (SR5 E5-10, SR6 E6-02)."""
     base = ({"accent": "#4c9bff", "tint": "#808080", "bg": "#1c1c1e", "bg2": "#242426", "line": "#3a3a3c",
              "fg": "#f2f2f7"} if dark else
             {"accent": "#0a64d8", "tint": "#808080", "bg": "#ffffff", "bg2": "#f5f5f7", "line": "#d2d2d7",
@@ -90,6 +155,9 @@ def checked(raw: dict, dark: bool) -> dict:
         v = raw.get(k) if isinstance(raw, dict) else None
         if isinstance(v, str) and _HEX.match(v.strip()):
             out[k] = v.strip().lower()
+    # red, yellow and green belong to the traffic light – never the accent
+    if traffic_hue(out["accent"]):
+        out["accent"] = base["accent"]
     # a light theme keeps light surfaces and a dark one dark surfaces
     if dark and _lum(out["bg"]) > 0.08:
         out["bg"] = _mix(out["bg"], "#000000", 0.8)
@@ -104,11 +172,22 @@ def checked(raw: dict, dark: bool) -> dict:
             out["bg2"] = _mix(out["bg2"], "#ffffff", 0.25)
         else:
             break
-    # text and links on every surface, and the text on accent fills (buttons) – in
-    # both brightnesses (SR5 E5-10)
-    surfaces = [out["bg"], out["bg2"]]
-    out["fg"] = _until(out["fg"], surfaces, 7.0, "#ffffff" if dark else "#000000")
-    out["accent"] = _until(out["accent"], surfaces + [ON_ACCENT[dark]], 4.5, "#ffffff" if dark else "#000000")
+    towards = "#ffffff" if dark else "#000000"
+    away = "#000000" if dark else "#ffffff"
+    for _ in range(10):
+        # the text on all surfaces including the accent tint, then the accent
+        # (which needs the text for its active entries); until both hold – if
+        # even white / black text is not enough, the surfaces move away from it
+        surfaces = _surfaces(out, dark)
+        if not _fg_ok(out["fg"], surfaces):
+            out["fg"] = next((f for f in (_mix(out["fg"], towards, i / 20) for i in range(21))
+                              if _fg_ok(f, surfaces)), towards)
+        if not _accent_ok(out["accent"], out, dark):
+            out["accent"] = next((a for a in (_mix(out["accent"], towards, i / 20) for i in range(21))
+                                  if _accent_ok(a, out, dark)), towards)
+        if _fg_ok(out["fg"], _surfaces(out, dark)) and _accent_ok(out["accent"], out, dark):
+            break
+        out["bg"], out["bg2"] = _mix(out["bg"], away, 0.3), _mix(out["bg2"], away, 0.3)
     out["line"] = out["line"] if 1.15 <= contrast(out["line"], out["bg"]) <= 3.5 else \
         _mix(out["bg"], out["fg"], 0.2)
     return out
@@ -160,16 +239,18 @@ def clean_list(items) -> list[dict]:
     return out
 
 
-def _block(v: dict) -> str:
+def _block(v: dict, dark: bool) -> str:
+    st = status(v, dark)
     return (f"--accent-src: {v['accent']}; --tint: {v['tint']}; --base-bg: {v['bg']}; --base-bg2: {v['bg2']}; "
             f"--base-bg3: {_bg3(v)}; --base-line: {v['line']}; --fg: {v['fg']}; "
-            f"--muted: {_muted(v)}; --tint-amt: 0%;")
+            f"--muted: {_muted(v)}; --tint-amt: 0%; "
+            f"--err: {st['err']}; --good-text: {st['good-text']}; --warn: {st['warn']};")
 
 
 def css(theme: dict) -> str:
     """The stylesheet for one custom theme (served from /theme.css, not inline)."""
     sel = f'html[data-palette="custom:{theme["id"]}"]'
-    light, dark = _block(theme["light"]), _block(theme["dark"])
+    light, dark = _block(theme["light"], False), _block(theme["dark"], True)
     return (f"{sel} {{ {light} }}\n"
             f"html.theme-dark{sel[4:]} {{ {dark} }}\n"
             f"@media (prefers-color-scheme: dark) {{ html.theme-system{sel[4:]} {{ {dark} }} }}\n")

@@ -131,7 +131,8 @@ async def provider_test(request: Request):
         return JSONResponse({"ok": False, "error": "unbekannter Anbieter"}, status_code=400)
     cfg = {"kind": kind, "base_url": str(form.get("base_url") or "").strip() or KINDS[kind][1],
            "api_key": str(form.get("api_key") or "").strip() or None,
-           "public_only": not authweb.is_admin(request)}
+           "public_only": not authweb.is_admin(request),
+           "limits": _call_limits(request.app.state.factory), "owner": tenancy.owner_default()}
     problem = bad_base_url(cfg["base_url"])
     if problem:
         return JSONResponse({"ok": False, "error": problem}, status_code=400)
@@ -197,11 +198,25 @@ def per_day(s) -> int:
     return _int(user_value(s, LIMITS).get("per_day", DEFAULT_PER_DAY), DEFAULT_PER_DAY)
 
 
-def shared_per_day(s) -> int:
+def _installation(s) -> dict:
     from ..models import Setting
     row = s.get(Setting, LIMITS)
-    value = row.value if row is not None and isinstance(row.value, dict) else {}
-    return _int(value.get("shared_per_day", DEFAULT_SHARED_PER_DAY), DEFAULT_SHARED_PER_DAY)
+    return row.value if row is not None and isinstance(row.value, dict) else {}
+
+
+def shared_per_day(s) -> int:
+    return _int(_installation(s).get("shared_per_day", DEFAULT_SHARED_PER_DAY), DEFAULT_SHARED_PER_DAY)
+
+
+def call_limits(s) -> dict:
+    """Deadline, tool calls and parallel calls – set by an admin for the installation."""
+    from ..assistant import clean_limits
+    return clean_limits(_installation(s))
+
+
+def _call_limits(factory) -> dict:
+    with tenancy.system(), factory() as s:
+        return call_limits(s)
 
 
 def _today() -> str:
@@ -305,6 +320,7 @@ def provider_cfg(request: Request, p: AiProvider) -> dict:
 
     return {"kind": p.kind, "base_url": p.base_url, "model": p.model, "api_key": _plain_key(request, p),
             "pseudonymize": bool(p.pseudonymize), "meter": Meter(check, add),
+            "limits": _call_limits(factory), "owner": uid,
             # provider of a user without admin rights: public addresses only (shared ones are an admin's)
             "public_only": not _is_admin_user(factory, p.owner_id)}
 
@@ -320,17 +336,28 @@ async def limits_save(request: Request):
         n = max(0, min(100_000, int(form.get("per_day") or 0)))
     except ValueError:
         return RedirectResponse("/settings/ai?error=Bitte+eine+Zahl+angeben#limits", status_code=303)
-    shared = None
-    if authweb.is_admin(request) and form.get("shared_per_day") is not None:
-        try:
-            shared = max(0, min(100_000, int(form.get("shared_per_day") or 0)))
-        except ValueError:
-            return RedirectResponse("/settings/ai?error=Bitte+eine+Zahl+angeben#limits", status_code=303)
+    installation: dict = {}
+    if authweb.is_admin(request):
+        from ..assistant import LIMIT_RANGES
+        for key in ("shared_per_day", *LIMIT_RANGES):
+            if form.get(key) is None:
+                continue
+            try:
+                installation[key] = int(form.get(key) or 0)
+            except ValueError:
+                return RedirectResponse("/settings/ai?error=Bitte+eine+Zahl+angeben#limits", status_code=303)
+        if "shared_per_day" in installation:
+            installation["shared_per_day"] = max(0, min(100_000, installation["shared_per_day"]))
     with session_scope(request.app.state.factory) as s:
         set_user_value(s, LIMITS, {"per_day": n})
-        if shared is not None:
+        if installation:
+            from ..assistant import clean_limits
             row = s.get(Setting, LIMITS) or Setting(key=LIMITS)
-            row.value, row.updated_at = {"shared_per_day": shared}, utcnow()
+            old = row.value if isinstance(row.value, dict) else {}
+            merged = {**old, **installation}
+            row.value = {"shared_per_day": _int(merged.get("shared_per_day", DEFAULT_SHARED_PER_DAY),
+                                                DEFAULT_SHARED_PER_DAY), **clean_limits(merged)}
+            row.updated_at = utcnow()
             s.add(row)
     return RedirectResponse("/settings/ai?saved=1#limits", status_code=303)
 

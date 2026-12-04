@@ -48,6 +48,13 @@
       {% elif multi_user and shared_per_day and providers|rejectattr("id", "in", mine)|list %}
       <div class="setting-row"><span class="sr-help">{{ _("Geteilte Anbieter: {used} von {limit} Anfragen heute", used=shared_used_today, limit=shared_per_day) }}</span></div>
       {% endif %}
+      {% if is_admin %}
+      {% call kit.row(_("Höchstdauer einer KI-Anfrage (Sekunden)"), _("Danach wird abgebrochen – gilt für Fragen, Antworthilfe, Zweitmeinung, Themen und den Verbindungstest.")) %}<input type="number" name="timeout" min="10" max="900" value="{{ call_limits.timeout }}">{% endcall %}
+      {% call kit.row(_("Werkzeugaufrufe pro Antwort der KI"), _("Mehr Aufrufe in einer Antwort werden nicht ausgeführt.")) %}<input type="number" name="tools_per_round" min="1" max="100" value="{{ call_limits.tools_per_round }}">{% endcall %}
+      {% call kit.row(_("Werkzeugaufrufe pro Frage"), _("Für alle Schritte einer Frage an den Assistenten zusammen.")) %}<input type="number" name="tools_per_question" min="1" max="500" value="{{ call_limits.tools_per_question }}">{% endcall %}
+      {% call kit.row(_("Gleichzeitige KI-Anfragen"), _("Für die ganze Installation – weitere bekommen „ausgelastet“ statt zu warten.")) %}<input type="number" name="parallel" min="1" max="32" value="{{ call_limits.parallel }}">{% endcall %}
+      {% call kit.row(_("Gleichzeitige KI-Anfragen pro Benutzer"), "") %}<input type="number" name="parallel_user" min="1" max="16" value="{{ call_limits.parallel_user }}">{% endcall %}
+      {% endif %}
       {% if shared_usage %}<div class="setting-row"><span class="sr-help">{{ _("Geteilte Anbieter heute:") }} {% for name, n in shared_usage %}{{ name }}: {{ n }}{% if not loop.last %} · {% endif %}{% endfor %}</span></div>{% endif %}
       {% if usage_days %}<div class="setting-row"><span class="sr-help">{{ _("Verbrauch:") }} {% for d, n, ci, co in usage_days %}{{ d }}: {{ n }} {{ _("Anfragen") }} (≈ {{ ((ci or 0) + (co or 0)) // 4000 }}k {{ _("Tokens") }}){% if not loop.last %} · {% endif %}{% endfor %}</span></div>{% endif %}
       <div class="s-actions"><button type="submit">{{ _("Speichern") }}</button></div>

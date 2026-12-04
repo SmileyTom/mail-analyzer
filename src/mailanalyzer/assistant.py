@@ -17,7 +17,10 @@ from __future__ import annotations
 import json
 import logging
 import re
+import threading
 import time
+from contextlib import contextmanager
+from functools import wraps
 import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
@@ -62,6 +65,77 @@ SYSTEM = (
 
 class AssistantError(Exception):
     pass
+
+
+# ------------------------------------------------------------------ limits
+# Installation-wide, set by an admin (Settings → AI & MCP → Limits). Every AI
+# call has a total deadline, a provider answer may ask for only so many tool
+# calls, and only a few calls run at once – so one slow or hostile provider
+# cannot hold the web server's threads (SR6 D6-01, D6-04).
+LIMIT_DEFAULTS = {"timeout": 120, "tools_per_round": 10, "tools_per_question": 30, "parallel": 8,
+                  "parallel_user": 2}
+LIMIT_RANGES = {"timeout": (10, 900), "tools_per_round": (1, 100), "tools_per_question": (1, 500),
+                "parallel": (1, 32), "parallel_user": (1, 16)}
+MAX_TOOL_DATA = 500_000      # characters of tool results in one question
+BUSY = "Die KI ist gerade ausgelastet – bitte gleich noch einmal versuchen"
+
+
+def clean_limits(value) -> dict:
+    out = dict(LIMIT_DEFAULTS)
+    for k, (lo, hi) in LIMIT_RANGES.items():
+        v = value.get(k) if isinstance(value, dict) else None
+        if isinstance(v, (int, float, str)) and not isinstance(v, bool):
+            try:
+                out[k] = max(lo, min(hi, int(v)))
+            except ValueError:
+                pass
+    return out
+
+
+_state = threading.local()          # deadline of the call running in this thread
+_slots_lock = threading.Lock()
+_active: dict = {}                  # owner → calls running
+
+
+def _remaining() -> float:
+    """Seconds left of the current call's deadline (raises when it is over)."""
+    deadline = getattr(_state, "deadline", None)
+    if deadline is None:
+        return float(TIMEOUT)
+    left = deadline - time.monotonic()
+    if left <= 0:
+        raise AssistantError("Zeitüberschreitung")
+    return left
+
+
+@contextmanager
+def _limited(cfg: dict):
+    limits = clean_limits(cfg.get("limits"))
+    owner = cfg.get("owner")
+    nested = getattr(_state, "deadline", None) is not None
+    if not nested:
+        with _slots_lock:
+            if sum(_active.values()) >= limits["parallel"] or _active.get(owner, 0) >= limits["parallel_user"]:
+                raise AssistantError(BUSY)
+            _active[owner] = _active.get(owner, 0) + 1
+        _state.deadline = time.monotonic() + limits["timeout"]
+    try:
+        yield limits
+    finally:
+        if not nested:
+            _state.deadline = None
+            with _slots_lock:
+                _active[owner] -= 1
+                if not _active[owner]:
+                    del _active[owner]
+
+
+def _with_limits(fn):
+    @wraps(fn)
+    def run(cfg, *args, **kwargs):
+        with _limited(cfg):
+            return fn(cfg, *args, **kwargs)
+    return run
 
 
 def json_object(text: str | None) -> dict | None:
@@ -280,10 +354,18 @@ def guard(cfg: dict) -> None:
 def _http(method: str, url: str, headers: dict, body: dict | None = None) -> dict:
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method,
-                                 headers={**headers, **({"Content-Type": "application/json"} if data else {})})
+                                 headers={**headers, "Accept-Encoding": "identity",
+                                          **({"Content-Type": "application/json"} if data else {})})
     try:
-        with _OPENER.open(req, timeout=TIMEOUT) as r:
-            raw = r.read(MAX_RESPONSE + 1)
+        with _OPENER.open(req, timeout=min(TIMEOUT, _remaining())) as r:
+            buf = bytearray()
+            while len(buf) <= MAX_RESPONSE:        # in pieces: the deadline counts for the whole answer
+                chunk = r.read1(65_536)            # what has arrived – read() would wait for all
+                if not chunk:
+                    break
+                buf += chunk
+                _remaining()
+            raw = bytes(buf)
         if len(raw) > MAX_RESPONSE:
             raise AssistantError("Antwort der KI zu groß")
         try:
@@ -295,15 +377,16 @@ def _http(method: str, url: str, headers: dict, body: dict | None = None) -> dic
         return out
     except urllib.error.HTTPError as exc:
         try:
-            body = json.loads(exc.read()[:2000].decode("utf-8", errors="replace"))
-        except ValueError:
+            body = json.loads(exc.read(2000).decode("utf-8", errors="replace"))   # never the whole page (SR6 D6-02)
+        except (ValueError, OSError, RecursionError):
             body = None
         detail = _api_detail(body)       # only the provider's JSON message, never a raw page
         raise AssistantError(f"HTTP {exc.code}" + (f": {detail}" if detail else "")) from exc
     except urllib.error.URLError as exc:
         raise AssistantError(f"nicht erreichbar: {exc.reason}") from exc
-    except TimeoutError as exc:
-        raise AssistantError("Zeitüberschreitung") from exc
+    except (TimeoutError, OSError) as exc:
+        raise AssistantError("Zeitüberschreitung" if isinstance(exc, TimeoutError) else "Verbindung abgebrochen") \
+            from exc
 
 
 def _gemini_schema(schema: dict) -> dict:
@@ -320,15 +403,30 @@ def _gemini_schema(schema: dict) -> dict:
 class _Runner:
     """Executes tool calls and remembers which message ids the model has seen."""
 
-    def __init__(self, tools: Tools, on_call=None, pseudo: "Pseudonymizer | None" = None):
+    def __init__(self, tools: Tools, on_call=None, pseudo: "Pseudonymizer | None" = None,
+                 limits: dict | None = None):
         self.tools = tools
         self.seen: set[int] = set()
         self.calls = 0
+        self.round_calls = 0
+        self.data = 0
         self.on_call = on_call
         self.pseudo = pseudo or Pseudonymizer(False)
+        self.limits = clean_limits(limits)
+
+    def new_round(self) -> None:
+        self.round_calls = 0
 
     def __call__(self, name: str, args: dict) -> tuple[str, bool]:
         self.calls += 1
+        self.round_calls += 1
+        # every call gets an answer (the APIs want one per call), but past the limits
+        # only this one – no database work for the rest (SR6 D6-04)
+        if self.round_calls > self.limits["tools_per_round"] or self.calls > self.limits["tools_per_question"]:
+            return "Tool call limit reached – answer with what you have.", True
+        if self.data > MAX_TOOL_DATA:
+            return "Enough data collected – answer with what you have.", True
+        _remaining()
         known = {t["name"]: t for t in CATALOGUE}
         if name not in known:
             return f"Unknown tool {name}", True
@@ -352,7 +450,9 @@ class _Runner:
                     "_pseudonymised": "decoded (quoted-printable/base64 parts as text) so that names and "
                                       "addresses can be replaced"}
         self.pseudo.learn_names(data)
-        return self.pseudo.mask(json.dumps(data, ensure_ascii=False, default=str)[:60_000]), False
+        out = self.pseudo.mask(json.dumps(data, ensure_ascii=False, default=str)[:60_000])
+        self.data += len(out)
+        return out, False
 
     def _collect(self, data) -> None:
         if isinstance(data, dict):
@@ -407,11 +507,51 @@ def _answer(text: str, runner: _Runner, refused: bool = False) -> Answer:
 
 
 # ------------------------------------------------------------- providers
-def _anthropic_client(base_url: str, api_key: str | None):
+def _anthropic_client(base_url: str, api_key: str | None, retries: int = 0):
     import anthropic
-    # own httpx client: pinned address from guard(), no redirects (the SDK would follow them)
-    return anthropic.Anthropic(api_key=api_key or None, base_url=base_url or None, timeout=TIMEOUT, max_retries=2,
-                               http_client=netguard.httpx_client(TIMEOUT))
+    if not api_key:
+        # without a key the SDK would look for one itself – ANTHROPIC_API_KEY, a profile
+        # on disk – and send the server's own credentials to this address (SR6 D6-03)
+        raise AssistantError("API-Schlüssel fehlt")
+    timeout = min(TIMEOUT, _remaining())
+    # own httpx client: pinned address from guard(), no redirects (the SDK would follow them),
+    # answers cut at MAX_RESPONSE and the deadline, never decompressed (SR6 D6-02)
+    return anthropic.Anthropic(api_key=api_key, base_url=base_url or "https://api.anthropic.com",
+                               timeout=timeout, max_retries=retries,
+                               default_headers={"Accept-Encoding": "identity"},
+                               http_client=netguard.httpx_client(timeout, on_response=_cap_response))
+
+
+def _cap_response(response) -> None:
+    """Wraps an httpx response body: at most MAX_RESPONSE bytes, within the
+    deadline, and as sent (a gzip bomb stays a small undecodable answer)."""
+    try:
+        import httpx2 as httpx       # what the Anthropic SDK uses since 2.x
+    except ImportError:              # pragma: no cover – older SDKs
+        import httpx
+    response.headers.pop("Content-Encoding", None)
+    inner = response.stream
+
+    class _Capped(httpx.SyncByteStream):
+        def __iter__(self):
+            n = 0
+            for chunk in inner:
+                n += len(chunk)
+                if n > MAX_RESPONSE:
+                    raise AssistantError("Antwort der KI zu groß")
+                _remaining()
+                yield chunk
+
+        def close(self):
+            inner.close()
+    response.stream = _Capped()
+
+
+def _anthropic_unreachable(exc) -> AssistantError:
+    cause = exc.__cause__
+    while cause is not None and not isinstance(cause, AssistantError):
+        cause = cause.__cause__
+    return cause if isinstance(cause, AssistantError) else AssistantError("Anthropic nicht erreichbar")
 
 
 def _api_detail(body) -> str:
@@ -441,7 +581,7 @@ def _anthropic_kwargs(model: str) -> dict:
 
 def ask_anthropic(cfg: dict, question: str, runner: _Runner) -> Answer:
     import anthropic
-    client = _anthropic_client(cfg.get("base_url") or "", cfg.get("api_key"))
+    client = _anthropic_client(cfg.get("base_url") or "", cfg.get("api_key"), 0 if cfg.get("public_only") else 1)
     tools = [{"name": t["name"], "description": t["description"], "input_schema": t["inputSchema"]}
              for t in _tool_specs()]
     messages: list = [{"role": "user", "content": question}]
@@ -461,6 +601,7 @@ def ask_anthropic(cfg: dict, question: str, runner: _Runner) -> Answer:
                     text += "\n\n(Antwort gekürzt)"
                 return _answer(text, runner)
             messages.append({"role": "assistant", "content": r.content})
+            runner.new_round()
             results = []
             for b in uses:
                 out, err = runner(b.name, b.input if isinstance(b.input, dict) else {})
@@ -475,7 +616,7 @@ def ask_anthropic(cfg: dict, question: str, runner: _Runner) -> Answer:
     except anthropic.APIStatusError as exc:
         raise _anthropic_status(exc) from exc
     except anthropic.APIConnectionError as exc:
-        raise AssistantError("Anthropic nicht erreichbar") from exc
+        raise _anthropic_unreachable(exc) from exc
     return _answer("Zu viele Schritte – bitte die Frage enger stellen.", runner)
 
 
@@ -499,6 +640,7 @@ def ask_openai(cfg: dict, question: str, runner: _Runner) -> Answer:
         if not calls:
             return _answer(msg.get("content") or "", runner)
         messages.append({"role": "assistant", "content": msg.get("content") or "", "tool_calls": calls})
+        runner.new_round()
         for c in calls:
             fn = c.get("function") or {}
             try:
@@ -532,6 +674,7 @@ def ask_gemini(cfg: dict, question: str, runner: _Runner) -> Answer:
             return _answer("".join(p.get("text", "") for p in parts), runner,
                            refused=cand.get("finishReason") == "SAFETY")
         contents.append({"role": "model", "parts": parts})
+        runner.new_round()
         replies = []
         for c in calls:
             out, err = runner(c.get("name", ""), c.get("args") or {})
@@ -570,6 +713,7 @@ def ask_openai_responses(cfg: dict, question: str, runner: _Runner) -> Answer:
                 return _answer(_responses_text(r) + "\n\n(Antwort gekürzt)", runner)
             return _answer(_responses_text(r), runner)
         outputs = []
+        runner.new_round()
         for c in calls:
             try:
                 args = json.loads(c.get("arguments") or "{}")
@@ -582,6 +726,7 @@ def ask_openai_responses(cfg: dict, question: str, runner: _Runner) -> Answer:
     return _answer("Zu viele Schritte – bitte die Frage enger stellen.", runner)
 
 
+@_with_limits
 def ask(cfg: dict, question: str, tools: Tools, on_call=None) -> Answer:
     """cfg: kind, base_url, model, api_key (plain)."""
     question = (question or "").strip()[:4000]
@@ -589,7 +734,7 @@ def ask(cfg: dict, question: str, tools: Tools, on_call=None) -> Answer:
         raise AssistantError("Bitte eine Frage eingeben")
     guard(cfg)
     pseudo = Pseudonymizer(bool(cfg.get("pseudonymize")))
-    runner = _Runner(tools, on_call, pseudo)
+    runner = _Runner(tools, on_call, pseudo, cfg.get("limits"))
     question = pseudo.mask(question)
     kind = cfg["kind"]
     if kind == "anthropic":
@@ -601,6 +746,7 @@ def ask(cfg: dict, question: str, tools: Tools, on_call=None) -> Answer:
     return ask_openai(cfg, question, runner)
 
 
+@_with_limits
 def complete(cfg: dict, system: str, prompt: str, max_tokens: int = 4000, learn=None) -> str:
     """One request without tools; addresses and the names of senders and
     recipients (in ``learn`` – the message data – and in header lines of the
@@ -616,7 +762,7 @@ def complete(cfg: dict, system: str, prompt: str, max_tokens: int = 4000, learn=
     kind = cfg["kind"]
     if kind == "anthropic":
         import anthropic
-        client = _anthropic_client(cfg.get("base_url") or "", cfg.get("api_key"))
+        client = _anthropic_client(cfg.get("base_url") or "", cfg.get("api_key"), 0 if cfg.get("public_only") else 1)
         try:
             r = client.beta.messages.create(model=cfg["model"], max_tokens=max_tokens, system=system,
                                             messages=[{"role": "user", "content": prompt}],
@@ -628,7 +774,7 @@ def complete(cfg: dict, system: str, prompt: str, max_tokens: int = 4000, learn=
         except anthropic.APIStatusError as exc:
             raise _anthropic_status(exc) from exc
         except anthropic.APIConnectionError as exc:
-            raise AssistantError("Anthropic nicht erreichbar") from exc
+            raise _anthropic_unreachable(exc) from exc
         if r.stop_reason == "refusal":
             raise AssistantError("Die KI hat diese Anfrage abgelehnt.")
         text = "".join(b.text for b in r.content if b.type == "text")
@@ -683,6 +829,7 @@ def complete(cfg: dict, system: str, prompt: str, max_tokens: int = 4000, learn=
     return pseudo.unmask(text).strip()
 
 
+@_with_limits
 def list_models(cfg: dict) -> list[str]:
     """Connection test: the models the provider offers with this key."""
     guard(cfg)
@@ -690,13 +837,13 @@ def list_models(cfg: dict) -> list[str]:
     if kind == "anthropic":
         import anthropic
         try:
-            return [m.id for m in _anthropic_client(cfg.get("base_url") or "", cfg.get("api_key")).models.list()]
+            return [m.id for m in _anthropic_client(cfg.get("base_url") or "", cfg.get("api_key"), 0 if cfg.get("public_only") else 1).models.list()]
         except anthropic.AuthenticationError as exc:
             raise AssistantError("API-Schlüssel ungültig") from exc
         except anthropic.APIStatusError as exc:
             raise _anthropic_status(exc) from exc
         except anthropic.APIConnectionError as exc:
-            raise AssistantError("Anthropic nicht erreichbar") from exc
+            raise _anthropic_unreachable(exc) from exc
     if kind == "gemini":
         base = (cfg.get("base_url") or KINDS["gemini"][1]).rstrip("/")
         r = _http("GET", f"{base}/models?pageSize=200", {"x-goog-api-key": cfg.get("api_key") or ""})

@@ -407,12 +407,13 @@ def suggestions(s: Session, q: str, limit: int = 10) -> list[dict]:
     return sorted(score.values(), key=lambda e: -e["score"])[:limit]
 
 
-def known_addresses(s: Session, addrs: list[str]) -> set[str]:
+def known_addresses(s: Session, addrs: list[str], received: bool = True) -> set[str]:
     """Addresses I already received mail from (synced from a mailbox – an uploaded
-    file can claim any sender) or sent mail to."""
+    file can claim any sender) or sent mail to (only these with ``received=False``)."""
     low = [a.lower() for a in addrs]
     known = set(s.scalars(select(func.lower(Message.from_addr)).where(func.lower(Message.from_addr).in_(low),
-                                                                      Message.source == "imap")))
+                                                                      Message.source == "imap"))) \
+        if received else set()
     for a in set(low) - known:
         hit = s.scalar(select(Outgoing.id).where(Outgoing.state == "sent",
                                                  func.lower(cast(Outgoing.rcpt_to, String)).like(contains_pattern(f'"{a}"'), escape=ESC))
@@ -437,9 +438,14 @@ def known_domains(s: Session) -> set[str]:
     hit = _DOMAIN_CACHE.get(uid)
     if hit and time.monotonic() - hit[0] < 600:
         return hit[1]
+    from .verdict import dmarc_ok_sql
     out: set[str] = set()
-    for (addr,) in s.execute(select(func.lower(Message.from_addr)).where(Message.from_addr.is_not(None))
-                             .group_by(func.lower(Message.from_addr)).having(func.count() >= 2).limit(20000)):
+    # confirmed mail from a mailbox on two different days – not any two mails (SR6 B6-02)
+    day = func.date(func.coalesce(Message.delivered_at, Message.first_seen_at))
+    for (addr,) in s.execute(select(func.lower(Message.from_addr))
+                             .where(Message.from_addr.is_not(None), Message.source == "imap", dmarc_ok_sql())
+                             .group_by(func.lower(Message.from_addr))
+                             .having(func.count(func.distinct(day)) >= 2).limit(20000)):
         if addr and "@" in addr:
             out.add(org_domain(addr.rpartition("@")[2]))
     for (rcpts,) in s.execute(select(Outgoing.rcpt_to).where(Outgoing.state == "sent").limit(5000)):
@@ -467,22 +473,30 @@ def _distance(a: str, b: str) -> int:
 _CONFUSABLE = str.maketrans({"0": "o", "1": "l", "i": "l", "5": "s", "3": "e"})
 
 
-def lookalike_of(domain: str, known: set[str]) -> str | None:
+def lookalike_of(domain: str, known: set[str], same_name_ok: bool = False) -> str | None:
+    """A known domain that ``domain`` can be mistaken for. ``same_name_ok``: the
+    same name with another ending (shop.de / shop.com) does not count."""
+    found = lookalikes(domain, known, same_name_ok)
+    return found[0] if found else None
+
+
+def lookalikes(domain: str, known: set[str], same_name_ok: bool = False) -> list[str]:
     from .analysis.dmarccheck import org_domain
     org = org_domain(domain.lower())
     if org in known:
-        return None
+        return []
+    out = []
     label = org.split(".")[0]
-    for k in known:
+    for k in sorted(known):
         if k == org:
             continue
         kl = k.split(".")[0]
-        if len(kl) < 4:
+        if len(kl) < 4 or (same_name_ok and label == kl):
             continue
         same_shape = label.replace("rn", "m").translate(_CONFUSABLE) == kl.replace("rn", "m").translate(_CONFUSABLE)
         if same_shape or (label == kl and org != k) or _distance(label, kl) <= (1 if len(kl) < 7 else 2):
-            return k
-    return None
+            out.append(k)
+    return out
 
 
 _ATTACH_WORDS = re.compile(r"\b(anhang|anhänge|angehängt|anbei|beigefügt|im anhang|attached|attachment|"

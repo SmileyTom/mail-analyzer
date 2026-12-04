@@ -41,7 +41,11 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   message (and the outbox entry still selected) instead of showing raw data. The drafts list
   updates when a draft is saved in another tab.
 - Colours: more contrast for secondary text, red text and text on coloured buttons in all themes,
-  light and dark; the pale mode no longer pales the traffic light.
+  light and dark – also on selected rows, active entries, chosen cards, tinted sidebars, the
+  boxes of the traffic light and the help; outbox and status labels are solid; the pale mode no
+  longer pales the traffic light.
+- Traffic light: each dot carries a symbol (✕, !, ✓) and the yellow one an outline, so it does not
+  depend on colour alone; in the lists it has a text for screen readers.
 - Wording: "mailbox" throughout instead of a mix of account and mailbox; the status page shows
   mailboxes as cards with "read + tidy" or "read only".
 
@@ -79,13 +83,21 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - AI answers: a provider's answer is read up to 2 MB and its text up to 200 000 characters; a
   JSON object in it is found in linear time. Answers of an unexpected shape give an error
   message instead of an internal error.
+- AI limits: every AI call has a total time limit (also for a server that answers very slowly),
+  only a few calls run at once (overall and per user), and the assistant makes at most a set
+  number of tool calls per answer and per question. All of it is set by an admin in Settings →
+  AI. Error pages of a provider are read only in part, compressed answers are not unpacked.
+- Anthropic as provider: without an API key of its own the app no longer falls back to keys or
+  addresses from the server's environment; the key is needed.
 - Login from a known browser: after a successful sign-in the browser is remembered (signed
   cookie, 180 days), and failed attempts of others under the same user name no longer make it
   wait.
-- Custom themes: text, links and the text on buttons are checked for contrast against the page,
-  the sidebars and the buttons, also in dark themes; a theme name cannot carry direction overrides; a stored
-  theme keeps its id when the checks change; an imported list is only looked at up to a few
-  entries.
+- Custom themes: text, links and the text on buttons are checked for contrast on every surface
+  they are drawn on – page, sidebars, selected rows, active entries and the pale mode – also in
+  dark themes; red, green and amber texts are adjusted to the theme; red, yellow and green are
+  never used as the accent (they belong to the traffic light). A theme name cannot carry
+  direction overrides; a stored theme keeps its id when the checks change, and the browser
+  fetches the new colours at once; an imported list is only looked at up to a few entries.
 - Help: diagrams are only used when they contain plain drawing elements; the search index and the
   explanations follow the language (section names in English, cache per language); screenshots
   carry the version; a broken anchor in the address no longer causes a script error.
@@ -117,7 +129,14 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   gateway) counts as local; other machines of a private network need the setup token.
 - Login: failed attempts are counted per user name and address; the limit for the address as a
   whole is higher, so guessing with made-up names no longer locks out every user behind the same
-  address (NAT, Docker Desktop).
+  address (NAT, Docker Desktop). A password entered without a user name (with a single user)
+  counts for that user, like one with the name.
+- Known senders and look-alikes: a sender counts as known only from earlier mail on at least two
+  different days that passed DMARC, or when you wrote to the address yourself. A new address
+  that looks like an older known one (paypa1 for paypal) stays red, however many mails it
+  sends.
+- Address book: a contact whose mail was signed (DKIM) before is only confirmed with that
+  signature; SPF alone no longer counts as a match.
 - Resetting a login (Settings → Users or `mail-analyzer-admin auth-reset`) also revokes the user's
   MCP access keys.
 - Postgres row-level security: a user's statements can no longer insert or change rows of

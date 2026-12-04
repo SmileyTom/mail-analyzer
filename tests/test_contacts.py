@@ -48,6 +48,8 @@ def test_add_from_authenticated_mail_learns_and_compares(factory):
 
         assert cs.check_message(s, mail(s)) == "ok"
         assert cs.check_message(s, mail(s, dkim=("mailer.example",))) == "changed"
+        # learned "signed by example.org": an unsigned mail that only passes SPF is different (SR6 B6-03)
+        assert cs.check_message(s, mail(s, dkim=(), spf="example.org")) == "changed"
         forged = mail(s, dmarc="fail", dkim=())
         assert cs.check_message(s, forged) == "mismatch"
         assert level_for_list(forged) == "red"
@@ -56,7 +58,7 @@ def test_add_from_authenticated_mail_learns_and_compares(factory):
         # checked late or uploaded: no evidence either way
         assert cs.check_message(s, mail(s, dmarc="fail", dkim=(), late=True)) is None
         assert cs.check_message(s, mail(s, dmarc="fail", dkim=(), source="upload")) is None
-        assert ca.deviation_count == 2 and ca.last_result == "mismatch"
+        assert ca.deviation_count == 3 and ca.last_result == "mismatch"
 
 
 def test_unauthenticated_mail_learns_from_next_confirmed(factory):

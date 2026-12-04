@@ -93,9 +93,11 @@ def compare(s: Session, ca: ContactAddress, m: Message) -> str | None:
     if ca.expect_mode == "manual" or not (ca.expect_dkim or ca.expect_spf):
         return "ok"
     obs = observed(s, m)
-    if set(obs["dkim"]) & set(ca.expect_dkim or []) or (ca.expect_spf and obs["spf"] == ca.expect_spf):
-        return "ok"
-    return "changed"
+    if ca.expect_dkim:
+        # learned from a signed mail: the same signature is the expectation – a mail that
+        # only passes SPF (any server of that domain's mail provider) is "different" (SR6 B6-03)
+        return "ok" if set(obs["dkim"]) & set(ca.expect_dkim) else "changed"
+    return "ok" if obs["spf"] == ca.expect_spf else "changed"
 
 
 def check_message(s: Session, m: Message, learn: bool = True) -> str | None:

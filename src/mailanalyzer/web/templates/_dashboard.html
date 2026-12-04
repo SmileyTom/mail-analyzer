@@ -27,7 +27,7 @@
       <text class="tick" x="{{ x + (W - 12) / 2 }}" y="{{ H + 16 }}" text-anchor="middle">{{ month[5:] }}/{{ month[2:4] }}</text></g>
       {% endfor %}
     </svg>
-    <div class="legend">{% for l in ["red", "yellow", "green"] %}<span><span class="light l-{{ l }}"></span>{{ _(LIGHT[l]) }} {{ d.lights[l] }}</span>{% endfor %}</div>
+    <div class="legend">{% for l in ["red", "yellow", "green"] %}<span><span class="light l-{{ l }}" aria-hidden="true"></span>{{ _(LIGHT[l]) }} {{ d.lights[l] }}</span>{% endfor %}</div>
     {% else %}<p class="muted">{{ _("Keine Daten im gewählten Zeitraum.") }}</p>{% endif %}
   </section>
 

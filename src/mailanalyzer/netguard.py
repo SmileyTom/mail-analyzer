@@ -117,7 +117,7 @@ def pinned_ip(host: str) -> str | None:
     return _PIN.get().get((host or "").lower())
 
 
-def httpx_client(timeout: float):
+def httpx_client(timeout: float, on_response=None):
     """An httpx client for SDKs (Anthropic): connects to the pinned address of a
     host (TLS still checks the certificate for the name) and never follows a
     redirect – the SDK asks httpx to follow them, so the transport drops the
@@ -137,6 +137,8 @@ def httpx_client(timeout: float):
             response = super().handle_request(request)
             if 300 <= response.status_code < 400:
                 response.headers.pop("Location", None)
+            if on_response is not None:
+                on_response(response)
             return response
 
     return httpx.Client(transport=_Transport(), timeout=timeout, follow_redirects=False)

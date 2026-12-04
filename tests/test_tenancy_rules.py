@@ -36,7 +36,8 @@ ALLOWED_BYPASSES = {
                      "the installation-wide send limit counts every user's mail"),
     "web/app.py": (2, "content dedup by SHA-256 on upload – the user has these bytes; is there a second user"),
     "web/authweb.py": (1, "who is logged in (the user row itself)"),
-    "web/assistantweb.py": (2, "admin: requests per user on shared providers (counts only); role of a provider's owner"),
+    "web/assistantweb.py": (3, "admin: requests per user on shared providers (counts only); role of a provider's owner; "
+                            "the installation-wide AI call limits (one settings row, read only)"),
     "web/usersweb.py": (3, "admin area: user list, changes, removing mail nobody has any more"),
     "appconfig.py": (4, "account ids unique across users; configuration of the whole installation"),
     "auth.py": (2, "login: count users, find the user by name"),

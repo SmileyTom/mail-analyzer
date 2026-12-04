@@ -103,6 +103,8 @@ def test_simple_view_in_pane_and_list(client):
     assert "Mail hierher ziehen" in client.get("/mail?view=uploads").text
     listing = client.get("/mail?view=uploads").text
     assert 'class="light l-red"' in listing
+    # not by colour alone: a text alternative for screen readers (SR6 E6-05)
+    assert 'class="light l-red" role="img" aria-label="Wahrscheinlich Betrug"' in listing
     # technical tabs still reachable on request
     assert 'data-tab="headers"' in client.get(f"/messages/{mid}/pane?tab=indicators").text
     # English

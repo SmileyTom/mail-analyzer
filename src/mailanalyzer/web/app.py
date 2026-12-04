@@ -2316,7 +2316,14 @@ def theme_link(ui) -> Markup:
     palette = getattr(ui, "palette", "") or ""
     if not palette.startswith("custom:"):
         return Markup("")
-    return Markup('\n  <link rel="stylesheet" href="/theme.css?v={}">').format(palette[7:])
+    # the URL carries a hash of the stylesheet itself: when the checks change the
+    # colours behind an id, the browser fetches the new ones at once (SR6 E6-03)
+    import hashlib
+
+    from .. import themes
+    body = "".join(themes.css(t) for t in (getattr(ui, "custom_themes", None) or []) if t["id"] == palette[7:])
+    return Markup('\n  <link rel="stylesheet" href="/theme.css?v={}">').format(
+        hashlib.sha256(body.encode()).hexdigest()[:12])
 
 
 templates.env.globals["html_look"] = html_look

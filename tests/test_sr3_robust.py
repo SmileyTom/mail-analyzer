@@ -1,6 +1,8 @@
 """Security review 3, phase Q: robustness and small fixes."""
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 from sqlalchemy import select
 
@@ -164,9 +166,9 @@ def test_known_sender_needs_synced_and_authenticated_mail(factory):
                           from_addr="boss@example.org", first_seen_at=utcnow()))
         s.commit()
         assert not is_known_sender(s, "boss@example.org")
-        for i in (7, 8):
+        for i in (7, 8):           # on two different days (SR6 B6-02)
             s.add(Message(sha256=f"{i}" * 64, size=1, source="imap", auth_dmarc="pass",
-                          from_addr="boss@example.org", first_seen_at=utcnow()))
+                          from_addr="boss@example.org", first_seen_at=utcnow() - timedelta(days=i - 7)))
         s.commit()
         assert is_known_sender(s, "boss@example.org")
 

@@ -288,23 +288,43 @@ def _plain(title: str) -> str:
     return title
 
 
+def _day():
+    """The day a mail arrived (provider's date, else when it was first seen)."""
+    return func.date(func.coalesce(Message.delivered_at, Message.first_seen_at))
+
+
 def is_known_sender(s: Session, addr: str | None, before_id: int | None = None) -> bool:
-    """Mail from this address came in before (at least twice) or was sent to it.
-    Only mail that really came from there counts: synced from a mailbox (an
-    upload can claim any sender) and DMARC-authenticated without the provider
-    contradicting it (a forged From proves nothing)."""
+    """I wrote to this address, or mail from it came in before on at least two
+    different days. Only mail that really came from there counts: synced from a
+    mailbox (an upload can claim any sender), DMARC-authenticated without the
+    provider contradicting it, and older than the mail being judged – so a second
+    mail of a look-alike campaign does not vouch for the first (SR6 B6-02)."""
     if not addr:
         return False
-    from .compose import known_addresses
     low = addr.lower()
-    stmt = select(func.count()).select_from(Message).where(func.lower(Message.from_addr) == low,
-                                                           Message.source == "imap",
-                                                           dmarc_ok_sql())
-    if before_id is not None:
-        stmt = stmt.where(Message.id != before_id)
-    if (s.scalar(stmt) or 0) >= 2:
+    if sent_to(s, low):
         return True
-    return low in known_addresses(s, [low]) and (s.scalar(stmt) or 0) >= 1
+    stmt = select(func.count(func.distinct(_day()))).select_from(Message).where(
+        func.lower(Message.from_addr) == low, Message.source == "imap", dmarc_ok_sql())
+    if before_id is not None:
+        stmt = stmt.where(Message.id < before_id)
+    return (s.scalar(stmt) or 0) >= 2
+
+
+def _older(s: Session, original: str, org: str) -> bool:
+    """Mail from ``original`` came in before the first mail from ``org``."""
+    def first(d: str):
+        return s.scalar(select(func.min(func.coalesce(Message.delivered_at, Message.first_seen_at)))
+                        .where(Message.source == "imap", dmarc_ok_sql(),
+                               or_(func.lower(Message.from_addr).like("%@" + d),
+                                   func.lower(Message.from_addr).like("%." + d))))
+    a, b = first(original), first(org)
+    return a is not None and (b is None or a < b)
+
+
+def sent_to(s: Session, low: str) -> bool:
+    from .compose import known_addresses
+    return low in known_addresses(s, [low], received=False)
 
 
 def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict: bool = True,
@@ -387,14 +407,22 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
                               "Eine zusätzliche Einschätzung durch die KI – kann sich irren. Details oben im Kasten."))
     if known_senders and sender and ca is None:
         v.known_sender = is_known_sender(s, sender, m.id)
+        similar = None
+        if domain and not sent_to(s, sender.lower()):
+            from .compose import known_domains, lookalikes
+            known = known_domains(s)
+            # mail from it that came in before does not make a look-alike of an older
+            # known domain trustworthy – it may be the same campaign (SR6 B6-02). Only the
+            # same name with another ending counts as its own, once it has a history.
+            similar = next((k for k in lookalikes(domain, known - {org}, same_name_ok=org in known or v.known_sender)
+                            if _older(s, k, org)), None)
+            if similar:
+                v.known_sender = False
         if v.known_sender:
             reasons.append(Reason("info", "Von dieser Adresse hast du schon früher Mails bekommen oder an sie geschrieben."))
-        elif domain:
-            from .compose import known_domains, lookalike_of
-            similar = lookalike_of(domain, known_domains(s))
-            if similar:
-                reasons.append(Reason("red", "Neuer Absender, dessen Adresse {similar} zum Verwechseln ähnlich sieht.",
-                                      "{domain} ≠ {similar}", {"similar": similar, "domain": domain}))
+        elif similar:
+            reasons.append(Reason("red", "Neuer Absender, dessen Adresse {similar} zum Verwechseln ähnlich sieht.",
+                                  "{domain} ≠ {similar}", {"similar": similar, "domain": domain}))
 
     levels = {r.level for r in reasons}
     if pending and not levels & {"red", "yellow"}:

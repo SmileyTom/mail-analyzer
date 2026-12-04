@@ -159,7 +159,7 @@ def _usage_ctx(request: Request) -> dict:
     from sqlalchemy import func
 
     from ..models import AiUsage
-    from .assistantweb import per_day, shared_per_day, shared_usage_by_user, usage_today
+    from .assistantweb import call_limits, per_day, shared_per_day, shared_usage_by_user, usage_today
     with request.app.state.factory() as s:
         rows = s.execute(select(AiUsage.day, func.sum(AiUsage.requests), func.sum(AiUsage.chars_in),
                                 func.sum(AiUsage.chars_out)).group_by(AiUsage.day)
@@ -167,7 +167,8 @@ def _usage_ctx(request: Request) -> dict:
         admin = authweb.is_admin(request)
         return {"per_day": per_day(s), "used_today": usage_today(s), "usage_days": rows,
                 "shared_per_day": shared_per_day(s), "shared_used_today": usage_today(s, shared_only=True),
-                "shared_usage": shared_usage_by_user(s) if admin else []}
+                "shared_usage": shared_usage_by_user(s) if admin else [],
+                "call_limits": call_limits(s)}
 
 
 def _gate(request: Request):

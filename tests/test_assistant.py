@@ -56,7 +56,7 @@ def test_anthropic_tool_loop(tools, monkeypatch):
         SimpleNamespace(stop_reason="end_turn", content=[
             block(type="text", text=f"Eine Mail gab sich als PayPal aus: [#{pid}]. Erfunden: [#999999]")]),
     ])
-    monkeypatch.setattr(asst, "_anthropic_client", lambda base, key: fake)
+    monkeypatch.setattr(asst, "_anthropic_client", lambda base, key, *_: fake)
     calls = []
     ans = asst.ask({"kind": "anthropic", "model": "claude-opus-5-5", "api_key": "k"}, "Phishing?", tools,
                    on_call=lambda *a: calls.append(a[0]))
@@ -72,14 +72,14 @@ def test_anthropic_tool_loop(tools, monkeypatch):
     assert json.loads(result["content"])["total"] == 1
     # other models: no fallback parameter
     fake2 = FakeAnthropic([SimpleNamespace(stop_reason="end_turn", content=[block(type="text", text="ok")])])
-    monkeypatch.setattr(asst, "_anthropic_client", lambda base, key: fake2)
+    monkeypatch.setattr(asst, "_anthropic_client", lambda base, key, *_: fake2)
     asst.ask({"kind": "anthropic", "model": "claude-haiku-4-5", "api_key": "k"}, "hi", tools)
     assert "fallbacks" not in fake2.requests[0] and "output_config" not in fake2.requests[0]
 
 
 def test_anthropic_refusal(tools, monkeypatch):
     fake = FakeAnthropic([SimpleNamespace(stop_reason="refusal", content=[])])
-    monkeypatch.setattr(asst, "_anthropic_client", lambda base, key: fake)
+    monkeypatch.setattr(asst, "_anthropic_client", lambda base, key, *_: fake)
     ans = asst.ask({"kind": "anthropic", "model": "claude-opus-5-5", "api_key": "k"}, "x", tools)
     assert ans.refused and "abgelehnt" in ans.text
 
@@ -89,7 +89,7 @@ def test_level_limits_what_the_model_gets(tools, monkeypatch):
         SimpleNamespace(stop_reason="tool_use", content=[block(type="tool_use", id="t", name="get_message",
                                                                input={"id": tools.phish_id, "include_body": True})]),
         SimpleNamespace(stop_reason="end_turn", content=[block(type="text", text="ok")])])
-    monkeypatch.setattr(asst, "_anthropic_client", lambda base, key: fake)
+    monkeypatch.setattr(asst, "_anthropic_client", lambda base, key, *_: fake)
     asst.ask({"kind": "anthropic", "model": "claude-opus-5-5"}, "x", tools)
     res = fake.requests[1]["messages"][-1]["content"][0]
     assert res["is_error"] and "not enabled" in res["content"]
@@ -196,7 +196,7 @@ def test_pseudonymizer_masks_local_parts_and_restores(tools, monkeypatch):
                                                                input={"query": "from:p1@phish.example"})]),
         SimpleNamespace(stop_reason="end_turn", content=[block(type="text", text="Absender p1@phish.example")]),
     ])
-    monkeypatch.setattr(asst, "_anthropic_client", lambda base, key: fake)
+    monkeypatch.setattr(asst, "_anthropic_client", lambda base, key, *_: fake)
     ans = asst.ask({"kind": "anthropic", "model": "claude-opus-5-5", "pseudonymize": True}, "x", tools)
     first_result = fake.requests[1]["messages"][-1]["content"][0]["content"]
     assert "paypal@phish.example" not in first_result and "p1@phish.example" in first_result
@@ -209,7 +209,7 @@ def test_complete_and_meter_for_each_kind(monkeypatch):
     counted = []
     meter = asst.Meter(check=lambda: None, add=lambda i, o: counted.append((i, o)))
     fake = FakeAnthropic([SimpleNamespace(stop_reason="end_turn", content=[block(type="text", text=" Hallo ")])])
-    monkeypatch.setattr(asst, "_anthropic_client", lambda base, key: fake)
+    monkeypatch.setattr(asst, "_anthropic_client", lambda base, key, *_: fake)
     assert asst.complete({"kind": "anthropic", "model": "claude-opus-5-5", "meter": meter}, "sys", "p") == "Hallo"
     assert "tools" not in fake.requests[0] and fake.requests[0]["system"] == "sys"
     monkeypatch.setattr(asst, "_http", lambda m, u, h, b=None: {"choices": [{"message": {"content": "ok"}}]})

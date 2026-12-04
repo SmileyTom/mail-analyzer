@@ -101,9 +101,11 @@ def test_contradicted_mail_does_not_make_a_known_sender(factory):
     with factory() as s:
         assert not is_known_sender(s, "service@sender.example")
     with session_scope(factory) as s:
-        for i in range(3, 5):
+        for i in range(3, 5):      # on two different days (SR6 B6-02)
+            from datetime import datetime, timedelta, timezone
             s.add(Message(sha256=f"{i:064d}", size=1, source="imap", from_addr="service@sender.example",
-                          auth_dmarc="pass", auth_dmarc_delivery="pass"))
+                          auth_dmarc="pass", auth_dmarc_delivery="pass",
+                          first_seen_at=datetime.now(timezone.utc) - timedelta(days=i)))
     with factory() as s:
         assert is_known_sender(s, "service@sender.example")
 

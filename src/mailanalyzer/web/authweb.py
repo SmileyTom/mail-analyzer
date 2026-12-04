@@ -290,6 +290,19 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
             user = s.get(AppUser, uid)
             if user is None or user.disabled_at is not None:
                 uid = 0
+        if factor == "password" and uid:
+            # the user the password is checked for – also without a typed name (single
+            # user, re-auth): counted and slowed down like a typed name (SR6 A6-02)
+            real = (user.username or "").strip().lower()[:64]
+            if real and "user:" + real != name_key:
+                name_key = "user:" + real
+                ipuser_key = webapp.ip_user_key(ip, real)
+                wait = 0 if webapp.known_device(request, real) else webapp.user_wait(name_key, _t.monotonic())
+                if wait or webapp._blocked(ipuser_key, _t.monotonic()):
+                    msg = (f"Zu viele falsche Passwörter – bitte {int(wait) + 1} Sekunden warten." if wait else
+                           "Zu viele fehlgeschlagene Anmeldungen – bitte später erneut versuchen.")
+                    return JSONResponse({"error": msg}, status_code=429) if json_reply else \
+                        _login_page(request, nxt, reauth, msg, status=429)
         ok = False
         factor_key = f"uid:{uid}" if uid and factor != "password" else None
         if factor_key and webapp._blocked(factor_key, _t.monotonic()):

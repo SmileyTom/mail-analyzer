@@ -43,9 +43,13 @@ def test_custom_theme_is_checked_and_served_as_stylesheet(client, monkeypatch): 
     assert themes.contrast(t["dark"]["accent"], t["dark"]["bg"]) >= 4.5
     assert client.post("/settings/theme/custom", headers=ORIGIN, json={"theme": t}).json()["ok"]
     page = client.get("/settings?tab=display").text
-    assert f'data-palette="custom:{t["id"]}"' in page and f'/theme.css?v={t["id"]}' in page
     css = client.get("/theme.css").text
-    assert "<" not in css and "display:none" not in css and "--good" not in css   # no traffic-light colours
+    import hashlib
+    assert f'data-palette="custom:{t["id"]}"' in page           # the URL changes with the colours (SR6 E6-03)
+    assert f'/theme.css?v={hashlib.sha256(css.encode()).hexdigest()[:12]}' in page
+    assert "<" not in css and "display:none" not in css
+    for var in ("--good:", "--bad:", "--caution:", "--neutral:"):   # the traffic light is never themed
+        assert var not in css
     # other display changes keep the saved theme
     _display(client, palette=f"custom:{t['id']}")
     assert f'data-palette="custom:{t["id"]}"' in client.get("/mail").text
