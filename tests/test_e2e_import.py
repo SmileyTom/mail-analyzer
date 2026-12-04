@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import datetime as dt
+import re
 
 import pytest
 from cryptography import x509
@@ -231,3 +232,18 @@ def test_simple_view_hides_expert_functions(send):
     draft_id, _fields = _draft(c)
     assert 'name="crypto"' in c.get(f"/compose/{draft_id}").text
     assert "Mit S/MIME signieren" not in c.get(f"/compose/{draft_id}").text
+
+
+def test_no_wkd_hint_for_large_providers(send):
+    c = send
+    with c.app.state.factory() as s:
+        with tenancy.system():
+            key = s.scalars(select(UserKey).where(UserKey.owner_id == 1)).first()
+            key.address = "jemand@gmx.net"
+        s.commit()
+    from mailanalyzer.web import keysweb
+    assert keysweb._wkd("jemand@gmx.net") is None and keysweb._wkd("box1@example.org")
+    assert c.get(f"{PAGE}/keys/{key.id}/wkd").status_code == 404
+    page = c.get(PAGE).text                       # (box1 gets a new key here: auto keys)
+    assert page.count("Im Web Key Directory veröffentlichen") == 1        # only for example.org
+    assert "Passwort · App-Schlüssel" in page and not re.search(r"<span>\s*·", page)   # no stray separator

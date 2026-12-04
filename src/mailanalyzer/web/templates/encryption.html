@@ -38,8 +38,8 @@
     {% endif %}
   {% endcall %}
   {% else %}
-  <div class="notice ok">✓ {{ _("Verschlüsselung ist eingerichtet. Mails an andere Benutzer dieser App und an alle, deren Schlüssel bekannt ist, werden automatisch verschlüsselt; verschlüsselte Mails an dich werden beim Öffnen entschlüsselt.") }}
-    <a href="/help/encryption">{{ _("So funktioniert es") }}</a></div>
+  <div class="notice ok"><span>✓ {{ _("Verschlüsselung ist eingerichtet. Mails an andere Benutzer dieser App und an alle, deren Schlüssel bekannt ist, werden automatisch verschlüsselt; verschlüsselte Mails an dich werden beim Öffnen entschlüsselt.") }}
+    <a href="/help/encryption">{{ _("So funktioniert es") }}</a></span></div>
   {% if ring.mode == "strict" and not ring.emergency %}
   <div class="warn" id="emergency-missing">{{ _("Es gibt noch keinen Notfall-Code. Ohne ihn sind deine verschlüsselten Mails verloren, wenn du Passwort und Passkey verlierst.") }}
     <form method="post" action="/settings/encryption/emergency" class="inline-form"><button type="submit">{{ _("Notfall-Code erzeugen") }}</button></form></div>
@@ -73,8 +73,8 @@
         <li>{{ wkd[address].direct }}</li>
         <li>{{ wkd[address].advanced }}</li>
       </ul>
-      <a href="/settings/encryption/keys/{{ k.id }}/wkd" download>{{ _("Datei für das Web Key Directory laden") }}</a>
-      <a href="/help/encryption#wkd">{{ _("Mehr dazu") }}</a>
+      <p class="s-actions"><a href="/settings/encryption/keys/{{ k.id }}/wkd" download>{{ _("Datei für das Web Key Directory laden") }}</a>
+        <a href="/help/encryption#wkd">{{ _("Mehr dazu") }}</a></p>
     </details>
     {% endif %}
     {% endif %}
@@ -124,7 +124,13 @@
       {% endif %}
     {% endcall %}
     {% call kit.row(_("Wodurch sie sich öffnen lassen"), tag="div") %}
-      <span>{% if ring.password %}{{ _("Passwort") }}{% endif %}{% if ring.passkeys %}{% if ring.password %} · {% endif %}{{ ring.passkeys|length }} {{ _("Passkey(s)") }}{% endif %}{% if ring.emergency %} · {{ _("Notfall-Code") }}{% endif %}{% if ring.escrow == "on" %} · {{ _("Notfallzugang des Admins") }}{% elif ring.escrow == "pending" %} · {{ _("Notfallzugang des Admins (wird beim nächsten Entsperren eingerichtet)") }}{% endif %}{% if ring.mode == "standard" %} · {{ _("App-Schlüssel") }}{% endif %}</span>
+      {% set openers = [] %}
+      {% if ring.password %}{% set _noop = openers.append(_("Passwort")) %}{% endif %}
+      {% if ring.passkeys %}{% set _noop = openers.append((ring.passkeys|length|string) ~ " " ~ _("Passkey(s)")) %}{% endif %}
+      {% if ring.emergency %}{% set _noop = openers.append(_("Notfall-Code")) %}{% endif %}
+      {% if ring.escrow == "on" %}{% set _noop = openers.append(_("Notfallzugang des Admins")) %}{% elif ring.escrow == "pending" %}{% set _noop = openers.append(_("Notfallzugang des Admins (wird beim nächsten Entsperren eingerichtet)")) %}{% endif %}
+      {% if ring.mode == "standard" %}{% set _noop = openers.append(_("App-Schlüssel")) %}{% endif %}
+      <span>{{ openers|join(" · ") }}</span>
     {% endcall %}
     {% if state == "open" %}
     {% call kit.row(_("Notfall-Code"), (_("Erzeugt am") ~ " " ~ (ring.emergency_at|dt)) if ring.emergency else _("Noch keiner – für den strengen Schutz dringend empfohlen."), tag="div") %}

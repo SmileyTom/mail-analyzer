@@ -253,10 +253,14 @@ def _state(s, request: Request, uid: int, policy) -> dict:
             "wkd": {a: _wkd(a) for a in by_address}}
 
 
-def _wkd(address: str) -> dict:
+def _wkd(address: str) -> dict | None:
     """Where another program looks for the key (Web Key Directory) – for experts
-    who run the web server of their domain."""
+    who run the web server of their domain (not for addresses of the large
+    mail providers: nobody can put a file there)."""
+    from ..analysis.indicators import FREEMAIL
     from ..netchecks import wkd_urls
+    if address.rpartition("@")[2].lower() in FREEMAIL:
+        return None
     advanced, direct = wkd_urls(address)
     return {"advanced": advanced.split("?")[0], "direct": direct.split("?")[0],
             "file": direct.split("?")[0].rsplit("/", 1)[1]}
@@ -586,7 +590,10 @@ def download_wkd(request: Request, key_id: int):
         key = next((k for k in keystore.all_keys(s, uid) if k.id == key_id and k.revoked_at is None), None)
         if key is None:
             return Response("not found", status_code=404)
-        name = _wkd(key.address)["file"]
+        wkd = _wkd(key.address)
+        if wkd is None:
+            return Response("not found", status_code=404)
+        name = wkd["file"]
         return Response(key.public_data, media_type="application/octet-stream",
                         headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
