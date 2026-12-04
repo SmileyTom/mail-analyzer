@@ -30,15 +30,19 @@ from .bimi import BimiModule
 from .dkimcheck import ArcModule, DkimModule
 from .dmarccheck import DmarcModule
 from .dns import DnsClient, RecordingDns
+from .e2e import E2eModule
 from .indicators import IndicatorsModule
 from .received import ReceivedModule
 from .spfcheck import SpfModule
+from .transport import TransportModule
 
 log = logging.getLogger(__name__)
 
-PIPELINE_VERSION = 7
+PIPELINE_VERSION = 8
+# e2e before indicators: an invalid signature becomes a finding (traffic light)
 REGISTRY: list[Module] = [ReceivedModule(), AuthResultsModule(), DkimModule(), ArcModule(),
-                          SpfModule(), DmarcModule(), IndicatorsModule(), BimiModule()]
+                          SpfModule(), DmarcModule(), E2eModule(), IndicatorsModule(), BimiModule(),
+                          TransportModule()]
 MODULES = {m.name: m for m in REGISTRY}
 # Pipeline version in which a module was added or changed. Messages analysed
 # with an older version only get these modules re-run (cheap upgrade instead
@@ -54,7 +58,10 @@ MODULES = {m.name: m for m in REGISTRY}
 # logged, never an IP literal the client gave as HELO.
 # Version 7 (review 6): no client text in the hop comment (HELO notes, ident)
 # yields the IP; a provider hop without a readable IP ends the boundary search.
-MODULE_SINCE = {"received": 7, "auth_results": 7, "spf": 7, "dmarc": 7, "indicators": 5, "bimi": 7}
+# Version 8: S/MIME and OpenPGP (e2e), transport security and delivery time per
+# route section (transport); indicators take over the warnings of e2e.
+MODULE_SINCE = {"received": 7, "auth_results": 7, "spf": 7, "dmarc": 7, "indicators": 8, "bimi": 7,
+                "e2e": 8, "transport": 8}
 
 
 def modules_for_upgrade(from_version: int, configured: list[str]) -> list[str]:
@@ -70,7 +77,8 @@ def _json_safe(data):
 def analyze_raw(raw: bytes, dns_client: DnsClient, modules: list[str], trust_boundary: list[str],
                 message_date: datetime | None = None, now: datetime | None = None,
                 prior: dict[str, ModuleResult] | None = None, truncated: bool = False,
-                previous: dict[str, ModuleResult] | None = None, arrived_at: datetime | None = None
+                previous: dict[str, ModuleResult] | None = None, arrived_at: datetime | None = None,
+                peer_keys: list[bytes] | None = None, smime_roots: str | None = None
                 ) -> tuple[dict[str, ModuleResult], list[dict]]:
     """Run ``modules``. ``prior`` are stored results of modules that are not
     re-run, so later modules can still use them (e.g. BIMI needs DMARC);
@@ -80,7 +88,8 @@ def analyze_raw(raw: bytes, dns_client: DnsClient, modules: list[str], trust_bou
         raw = raw.replace(b"\n", b"\r\n")
     ctx = AnalysisContext(raw=raw, headers=raw_headers(raw), dns=RecordingDns(dns_client),
                           now=now or utcnow(), message_date=_aware(message_date), arrived_at=_aware(arrived_at),
-                          trust_boundary=trust_boundary, truncated=truncated, previous=previous or {})
+                          trust_boundary=trust_boundary, truncated=truncated, previous=previous or {},
+                          peer_keys=list(peer_keys or []), smime_roots=smime_roots or None)
     ctx.results.update(prior or {})
     for module in REGISTRY:
         if module.name not in modules:
@@ -134,6 +143,16 @@ def latest_results(s: Session, message_id: int) -> dict[str, AnalysisResult]:
     for r in rows:
         out[r.module] = r  # later rows overwrite earlier ones
     return out
+
+
+def sender_keys(s: Session, addr: str | None) -> list[bytes]:
+    """OpenPGP keys of the sender from the Web Key Directory (netchecks.py)."""
+    from ..models import PeerKey
+    addr = (addr or "").strip().lower()
+    if not addr or "@" not in addr:
+        return []
+    return [k for k in s.scalars(select(PeerKey.key_data).where(
+        PeerKey.address == addr, PeerKey.status == "ok").limit(5)) if k]
 
 
 class AnalysisRunner:
@@ -192,7 +211,9 @@ class AnalysisRunner:
             results, dns_log = analyze_raw(raw, self.dns, modules, self.trust_for(s, msg), msg.date,
                                            now, prior, truncated=bool(msg.truncated) or headers_only,
                                            previous=previous,
-                                           arrived_at=msg.delivered_at or msg.first_seen_at)
+                                           arrived_at=msg.delivered_at or msg.first_seen_at,
+                                           peer_keys=sender_keys(s, msg.from_addr),
+                                           smime_roots=self.config.checks.smime_roots)
             store_results(s, msg, results, dns_log, now, earlier_dns)
             s.flush()
             from ..contacts import check_message

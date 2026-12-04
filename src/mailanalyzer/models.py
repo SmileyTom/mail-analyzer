@@ -840,3 +840,40 @@ def _stamp_owner(session, obj) -> None:
         uid = tenancy.user_id()
         if uid is not None:
             obj.owner_id = uid
+
+
+# ------------------------------------------------- encryption and transport (netchecks.py)
+class DomainTransport(Base):
+    """Transport security of a mail domain (MTA-STS, DANE, TLS-RPT), looked up in
+    the background and cached – public facts about the domain, shared by everyone."""
+
+    __tablename__ = "domain_transport"
+
+    domain: Mapped[str] = mapped_column(String(255), primary_key=True)     # lower case
+    mta_sts: Mapped[str | None] = mapped_column(String(16))     # enforce | testing | none | missing | error
+    dane: Mapped[str | None] = mapped_column(String(16))        # valid | insecure | missing | unchecked | error
+    tls_rpt: Mapped[str | None] = mapped_column(String(16))     # yes | missing | error
+    details: Mapped[dict | None] = mapped_column(JSON)          # policy, MX hosts, TLSA counts, errors
+    checks: Mapped[str | None] = mapped_column(String(64))      # which look-ups were switched on
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PeerKey(Base):
+    """A public OpenPGP key of a mail address from the Web Key Directory of its
+    domain (public data, shared by everyone). Used to check signatures."""
+
+    __tablename__ = "peer_key"
+    __table_args__ = (UniqueConstraint("address", "source"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    address: Mapped[str] = mapped_column(String(320), index=True)   # lower case
+    source: Mapped[str] = mapped_column(String(16))                 # wkd
+    status: Mapped[str] = mapped_column(String(16))                 # ok | none | error
+    fingerprint: Mapped[str | None] = mapped_column(String(64))
+    key_data: Mapped[bytes | None] = mapped_column(LargeBinary)
+    error: Mapped[str | None] = mapped_column(String(255))
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+GLOBAL = GLOBAL + ("DomainTransport", "PeerKey")

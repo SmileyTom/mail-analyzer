@@ -244,6 +244,8 @@ class Supervisor:
             self.threads.append(self._spawn(lists_loop, (self.factory, self.store, self.stop), "lists"))
             from .bimilogo import refresh_loop as bimi_loop
             self.threads.append(self._spawn(bimi_loop, (self.live, self.factory, self.stop), "bimi"))
+            from .netchecks import refresh_loop as checks_loop
+            self.threads.append(self._spawn(checks_loop, (self.live, self.factory, self.stop), "netchecks"))
             self.runner = AnalysisRunner(config, self.factory, self.store)
             self.threads.append(self._spawn(self.runner.run_forever, (self.stop,), "analysis"))
             self.threads.append(self._spawn(outbox_loop, (self.live.get, self.factory, self.store, self.stop),

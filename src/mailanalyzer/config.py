@@ -243,7 +243,7 @@ def _secret(account_id: str, env: str | None, file: str | None) -> str:
     return value
 
 
-ALL_TABS = ["message", "indicators", "auth", "route", "headers", "mime", "raw", "history"]
+ALL_TABS = ["message", "indicators", "auth", "route", "crypto", "headers", "mime", "raw", "history"]
 
 
 class UIConfig(BaseModel):
@@ -310,7 +310,7 @@ class UIConfig(BaseModel):
         return v if "message" in v else ["message"] + v
 
 
-ALL_MODULES = ["received", "auth_results", "dkim", "arc", "spf", "dmarc", "indicators", "bimi"]
+ALL_MODULES = ["received", "auth_results", "dkim", "arc", "spf", "dmarc", "e2e", "indicators", "bimi", "transport"]
 
 
 class AnalysisConfig(BaseModel):
@@ -404,6 +404,38 @@ class BackupConfig(BaseModel):
         return value
 
 
+class NetChecksConfig(BaseModel):
+    """Look-ups the server makes for encryption and transport security
+    (netchecks.py). Recognising S/MIME and OpenPGP in a mail is always on;
+    each request to the outside can be switched off on its own."""
+    wkd: bool = False               # OpenPGP key of the sender (Web Key Directory, HTTPS)
+    mta_sts: bool = True            # MTA-STS record and policy (DNS + HTTPS)
+    dane: bool = True               # TLSA records of the MX hosts (DNS, needs a validating resolver)
+    tls_rpt: bool = True            # TLS reporting record (DNS)
+    dane_resolver: str = ""         # IP of a DNSSEC-validating resolver; empty: DANE "not checkable"
+    smime_roots: str = ""           # PEM file with additional S/MIME root certificates
+
+    @field_validator("dane_resolver")
+    @classmethod
+    def _resolver(cls, v: str) -> str:
+        v = (v or "").strip()
+        if v:
+            import ipaddress
+            try:
+                ipaddress.ip_address(v)
+            except ValueError:
+                raise ValueError("DANE-Resolver: IP-Adresse angeben") from None
+        return v
+
+    @field_validator("smime_roots")
+    @classmethod
+    def _roots(cls, v: str) -> str:
+        v = (v or "").strip()
+        if len(v) > 500 or "\x00" in v:
+            raise ValueError("S/MIME-Wurzeln: ungültiger Pfad")
+        return v
+
+
 class AppConfig(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
@@ -416,6 +448,7 @@ class AppConfig(BaseModel):
     upload: UploadConfig = Field(default_factory=UploadConfig)
     backup: BackupConfig = Field(default_factory=BackupConfig)
     compose: ComposeConfig = Field(default_factory=ComposeConfig)
+    checks: NetChecksConfig = Field(default_factory=NetChecksConfig)
 
     @model_validator(mode="after")
     def _unique_ids(self) -> "AppConfig":

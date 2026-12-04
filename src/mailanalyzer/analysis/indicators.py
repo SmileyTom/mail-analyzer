@@ -578,6 +578,10 @@ class IndicatorsModule(Module):
 
     def run(self, ctx: AnalysisContext) -> ModuleResult:
         findings, sender_orgs = check_sender(ctx)
+        e2e = ctx.results.get("e2e")     # invalid signature, EFAIL pattern … (e2e.py)
+        for f in ((e2e.data or {}).get("findings") or [])[:10] if e2e else []:
+            if isinstance(f, dict) and f.get("level") in ("warn", "info") and f.get("title"):
+                findings.append(Finding(f["level"], "crypto", str(f["title"])[:200], str(f.get("detail") or "")[:300]))
         body = extract_body(ctx.raw)
         links: list[Link] = []
         forms: list[str] = []
