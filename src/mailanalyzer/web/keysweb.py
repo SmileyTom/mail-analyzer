@@ -1,0 +1,586 @@
+"""Web side of the users' OpenPGP keys (keystore.py): Settings → Encryption,
+and the hooks that open a key ring at sign-in.
+
+Simple mode: an admin switches encryption on – from then on every user gets
+a key ring and a key for each of their addresses at sign-in, without doing
+anything. The page shows one sentence and a green tick. Experts see the
+keys, fingerprints, the protection level and the emergency code; admins the
+settings of the installation and the emergency access per user.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+
+from fastapi import Body, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.routing import APIRouter
+from starlette.concurrency import run_in_threadpool
+from urllib.parse import urlencode
+
+from .. import auth, keystore, pgpcrypt, tenancy
+from ..db import session_scope
+from ..models import AppUser, AuthCredential, AuthSession
+from ..settings import set_user_value, user_value
+from . import authweb
+
+router = APIRouter()
+log = logging.getLogger("mailanalyzer.keys")
+PAGE = "/settings/encryption"
+PRF_CHALLENGE = "encryption_passkey_challenge"
+
+
+def _webapp():
+    from . import app as webapp
+    return webapp
+
+
+def _data_dir(request: Request):
+    return request.app.state.config.data_dir
+
+
+def _uid(request: Request) -> int:
+    return getattr(request.state, "user_id", None) or tenancy.owner_default()
+
+
+def _token(request: Request) -> str | None:
+    return request.cookies.get(auth.COOKIE)
+
+
+def _session_row(s, request: Request) -> AuthSession | None:
+    return auth.get_session(s, _token(request))
+
+
+def _back(anchor: str = "", **params) -> RedirectResponse:
+    query = urlencode({k: v for k, v in params.items() if v})
+    return RedirectResponse(PAGE + ("?" + query if query else "") + (f"#{anchor}" if anchor else ""), status_code=303)
+
+
+def session_mode(request: Request) -> bool:
+    return getattr(request.state, "auth_mode", "none") == "session"
+
+
+# ------------------------------------------------------------------ the ring key of a request
+def ring_key(s, request: Request, uid: int | None = None) -> bytes:
+    """The ring key of the current user – raises keystore.Locked / KeystoreError."""
+    uid = uid or _uid(request)
+    return keystore.ring_key(s, uid, _data_dir(request), _session_row(s, request), _token(request))
+
+
+def try_ring_key(s, request: Request, uid: int | None = None) -> bytes | None:
+    try:
+        return ring_key(s, request, uid)
+    except keystore.KeystoreError:
+        return None
+
+
+# ------------------------------------------------------------------ sign-in hooks (authweb)
+def _seal(s, row: AuthSession | None, token: str | None, uid: int, key: bytes) -> None:
+    """Keep the ring key in the browser session. During the sign-in the session
+    row has no owner yet, so it is written in the system context."""
+    if row is None or not token:
+        return
+    with tenancy.system():
+        keystore.seal_for_session(row, token, uid, key)
+        s.flush()
+
+
+def on_password(s, uid: int, row: AuthSession, token: str | None, password: str, config) -> None:
+    """A correct password at sign-in: open (or make) the ring and keep its key in the session."""
+    try:
+        policy = keystore.load_policy(s)
+        ring = keystore.get_ring(s, uid)
+        with tenancy.as_user(uid):
+            if ring is None:
+                if not (policy.enabled and policy.auto_keys):
+                    return
+                ring, key = keystore.create_ring(s, uid, config.data_dir)
+                keystore.wrap_with_password(ring, key, password)
+                if policy.default_mode == "strict" and policy.allow_strict and token:
+                    keystore.to_strict(s, ring, key, None)
+            elif ring.mode == "strict":
+                key = keystore.unwrap_with_password(ring, password)
+                if key is None:
+                    return                      # e.g. password reset by an admin: stays locked
+            else:
+                key = keystore.ring_key(s, uid, config.data_dir)
+                if not keystore.has_wrap(ring, "password"):
+                    keystore.wrap_with_password(ring, key, password)   # ready for strict later
+            s.flush()
+        _seal(s, row, token, uid, key)
+    except Exception:                           # noqa: BLE001 – keys never block a sign-in
+        log.exception("key ring not opened at sign-in")
+
+
+def _prf_output(credential: dict) -> bytes | None:
+    try:
+        first = ((credential.get("clientExtensionResults") or {}).get("prf") or {}).get("results", {}).get("first")
+        return keystore._unb64(first) if isinstance(first, str) and first else None
+    except (ValueError, AttributeError):
+        return None
+
+
+def on_passkey(s, uid: int, row: AuthSession, token: str | None, credential: dict, config) -> None:
+    """A correct passkey at sign-in: with PRF it opens a strict ring – or is
+    added as a way to open it once the ring is open anyway."""
+    prf = _prf_output(credential)
+    cred_id = str(credential.get("rawId") or credential.get("id") or "").rstrip("=")
+    if not prf or not cred_id:
+        return
+    try:
+        ring = keystore.get_ring(s, uid)
+        if ring is None:
+            return
+        with tenancy.as_user(uid):
+            key = keystore.unwrap_with_passkey(ring, cred_id, prf)
+            if key is None:
+                key = (keystore.open_from_session(row, token, uid) if ring.mode == "strict"
+                       else keystore.ring_key(s, uid, config.data_dir))
+                if key is None:
+                    return
+                keystore.wrap_with_passkey(ring, key, cred_id, prf)
+            s.flush()
+        _seal(s, row, token, uid, key)
+    except Exception:                           # noqa: BLE001
+        log.exception("key ring not opened with the passkey")
+
+
+def on_login_done(s, uid: int, old_box: str | None, old_token: str | None, new_row: AuthSession | None,
+                  new_token: str | None, config) -> None:
+    """Sign-in complete: move the ring key to the new session, finish pending
+    escrow, make missing keys (simple mode: nothing to do by hand)."""
+    try:
+        if new_row is not None and new_token:
+            with tenancy.system():
+                keystore.carry_over(old_box, old_token, new_row, new_token, uid)
+                s.flush()
+        policy = keystore.load_policy(s)
+        if not policy.enabled:
+            return
+        ring = keystore.get_ring(s, uid)
+        if ring is None:
+            return
+        if ring.mode == "strict":
+            key = keystore.open_from_session(new_row, new_token, uid) if new_row is not None else None
+        else:
+            key = keystore.ring_key(s, uid, config.data_dir)
+        if key is None:
+            return
+        prepare_open_ring(s, uid, key, config, policy)
+    except Exception:                           # noqa: BLE001
+        log.exception("keys not prepared after sign-in")
+
+
+def prepare_open_ring(s, uid: int, key: bytes, config, policy=None) -> None:
+    policy = policy or keystore.load_policy(s)
+    keystore.after_unlock(s, uid, key)
+    with tenancy.system():
+        user = s.get(AppUser, uid)
+    if user is not None and user.is_admin and policy.allow_escrow:
+        ring = keystore.get_ring(s, uid)
+        with tenancy.as_user(uid):
+            keystore.ensure_admin_escrow(s, ring, key)
+            s.flush()
+    if policy.auto_keys:
+        keystore.ensure_keys(s, uid, key, keystore.user_addresses(config, uid))
+
+
+def on_password_changed(s, request: Request, uid: int, old_password: str, new_password: str) -> None:
+    """Settings → Security: the new password opens the ring from now on."""
+    try:
+        ring = keystore.get_ring(s, uid)
+        if ring is None:
+            return
+        key = try_ring_key(s, request, uid) or (keystore.unwrap_with_password(ring, old_password)
+                                                if old_password else None)
+        with tenancy.as_user(uid):
+            if key is None:
+                # not open and the old password does not open it: the old wrap is useless now
+                ring.wraps = [w for w in (ring.wraps or []) if w.get("kind") != "password"]
+            else:
+                keystore.wrap_with_password(ring, key, new_password)
+            s.flush()
+    except Exception:                           # noqa: BLE001
+        log.exception("key ring not re-wrapped after a password change")
+
+
+def on_passkey_removed(s, uid: int, cred: AuthCredential) -> None:
+    ring = keystore.get_ring(s, uid)
+    cid = str((cred.data or {}).get("credential_id") or "")
+    if ring is not None and cid:
+        with tenancy.as_user(uid):
+            keystore.drop_passkey(ring, cid)
+            s.flush()
+
+
+def with_prf(options_json: str, s, uid: int) -> str:
+    """Passkey sign-in options plus the PRF extension (salt of the user's ring)."""
+    ring = keystore.get_ring(s, uid)
+    if ring is None or not ring.prf_salt:
+        return options_json
+    data = json.loads(options_json)
+    data.setdefault("extensions", {})["prf"] = {"eval": {"first": ring.prf_salt}}
+    return json.dumps(data)
+
+
+def with_prf_create(options_json: str) -> str:
+    """New passkeys are asked to support PRF (needed by some authenticators at creation)."""
+    data = json.loads(options_json)
+    data.setdefault("extensions", {})["prf"] = {}
+    return json.dumps(data)
+
+
+# ------------------------------------------------------------------ page
+def _addresses(request: Request, uid: int) -> list[str]:
+    return keystore.user_addresses(request.app.state.config, uid)
+
+
+def _state(s, request: Request, uid: int, policy) -> dict:
+    ring = keystore.get_ring(s, uid)
+    key = try_ring_key(s, request, uid) if ring is not None else None
+    state = ("off" if not policy.enabled else "nosetup" if ring is None
+             else "locked" if key is None else "open")
+    keys = keystore.all_keys(s, uid)
+    addresses = _addresses(request, uid)
+    by_address: dict[str, list] = {a: [] for a in addresses}
+    for k in keys:                              # keys of addresses no longer set up stay listed
+        by_address.setdefault(k.address, []).append(k)
+    return {"ring": keystore.describe(ring), "state": state, "by_address": by_address,
+            "missing": [a for a in addresses if not any(k.revoked_at is None for k in by_address.get(a, []))]}
+
+
+def _admin_context(s, policy) -> dict:
+    from .. import users
+    rows = []
+    escrow = keystore.escrow_keys(s)
+    for u in users.all_users(s):
+        ring = keystore.get_ring(s, u.id)
+        rows.append({"user": u, "ring": keystore.describe(ring),
+                     "keys": len(keystore.active_keys(s, u.id))})
+    return {"user_rings": rows, "escrow_admins": escrow}
+
+
+@router.get(PAGE, response_class=HTMLResponse)
+def encryption_page(request: Request, saved: str = "", error: str = "", code: str = ""):
+    gate = authweb.require_fresh(request, "settings", PAGE)
+    if gate is not None:
+        return gate
+    webapp = _webapp()
+    uid = _uid(request)
+    admin = authweb.is_admin(request)
+    with session_scope(request.app.state.factory) as s:
+        policy = keystore.load_policy(s)
+        ctx = _state(s, request, uid, policy)
+        if ctx["state"] == "open" and ctx["missing"] and policy.auto_keys:
+            # simple mode: a mailbox added since the last sign-in gets its key here
+            prepare_open_ring(s, uid, ring_key(s, request, uid), request.app.state.config, policy)
+            ctx = _state(s, request, uid, policy)
+        with tenancy.as_user(uid):
+            has_password = auth.has_password(s)
+            passkeys = auth.passkeys(s)
+        ui = webapp.effective_ui(s, request.app.state.config)
+        return webapp.templates.TemplateResponse(request, "encryption.html", {
+            "ui": ui, "policy": policy, "switch": keystore.env_switch(), "saved": saved, "error": error,
+            "session_mode": session_mode(request), "has_password": has_password, "passkeys": passkeys,
+            "simple": ui.view == "simple", "algorithms": pgpcrypt.ALGORITHMS,
+            "fpr": keystore.fingerprint_groups, "admin": _admin_context(s, policy) if admin else None,
+            **ctx,
+        })
+
+
+def _guard(request: Request) -> Response | None:
+    return authweb.require_fresh(request, "settings", PAGE)
+
+
+def _sensitive(request: Request) -> Response | None:
+    """Protection level, emergency code, escrow: the security factor once more."""
+    return _guard(request) or authweb.require_unlock(request, PAGE)
+
+
+# ------------------------------------------------------------------ admin settings
+@router.post(PAGE + "/policy")
+async def save_policy(request: Request):
+    gate = _sensitive(request) or authweb.require_admin(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+    flags = ("enabled", "allow_strict", "allow_escrow", "auto_keys", "allow_pq", "auto_encrypt", "autocrypt",
+             "protect_subject", "keep_plaintext", "ai_may_read")
+    with session_scope(request.app.state.factory) as s:
+        policy = keystore.EncryptionPolicy(
+            default_mode="strict" if form.get("default_mode") == "strict" else "standard",
+            **{f: form.get(f) == "on" for f in flags})
+        if policy.default_mode == "strict" and not policy.allow_strict:
+            policy.default_mode = "standard"
+        keystore.save_policy(s, policy)
+    log.info("encryption settings saved (on: %s, default: %s)", policy.enabled, policy.default_mode)
+    return _back("admin", saved="1")
+
+
+# ------------------------------------------------------------------ the own ring
+@router.post(PAGE + "/setup")
+async def setup(request: Request):
+    """Make the ring now (otherwise it is made at the next sign-in with password)."""
+    gate = _guard(request)
+    if gate is not None:
+        return gate
+    uid = _uid(request)
+    config = request.app.state.config
+    with session_scope(request.app.state.factory) as s:
+        policy = keystore.load_policy(s)
+        if not policy.enabled:
+            return _back(error="Die Verschlüsselung ist nicht eingeschaltet.")
+        if keystore.get_ring(s, uid) is None:
+            _, key = keystore.create_ring(s, uid, config.data_dir)
+            await run_in_threadpool(prepare_open_ring, s, uid, key, config, policy)
+    return _back(saved="1")
+
+
+@router.post(PAGE + "/unlock")
+async def unlock(request: Request):
+    """Open a strict ring in this session with the password or the emergency code."""
+    gate = _guard(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+    secret = str(form.get("secret") or "")
+    uid = _uid(request)
+    webapp = _webapp()
+    ip = webapp.client_ip(request)
+    import time as _t
+    key_ = f"keyring:{uid}"
+    if webapp._blocked(key_, _t.monotonic()):
+        return _back("ring", error="Zu viele Fehlversuche – bitte später erneut versuchen.")
+    with session_scope(request.app.state.factory) as s:
+        ring = keystore.get_ring(s, uid)
+        row = _session_row(s, request)
+        if ring is None or row is None:
+            return _back("ring")
+        key = await run_in_threadpool(keystore.unwrap_with_password, ring, secret) \
+            or await run_in_threadpool(keystore.unwrap_with_emergency, ring, secret)
+        if key is None:
+            webapp._record_failure(key_, _t.monotonic())
+            webapp._record_failure(ip, _t.monotonic())
+            request.state.login_failed = True
+            return _back("ring", error="Passwort oder Notfall-Code passt nicht.")
+        with tenancy.as_user(uid):
+            keystore.seal_for_session(row, _token(request), uid, key)
+            s.flush()
+        await run_in_threadpool(prepare_open_ring, s, uid, key, request.app.state.config)
+    return _back("ring", saved="1")
+
+
+@router.post(PAGE + "/mode")
+async def set_mode(request: Request):
+    gate = _sensitive(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+    want = "strict" if form.get("mode") == "strict" else "standard"
+    password = str(form.get("password") or "")
+    uid = _uid(request)
+    config = request.app.state.config
+    with session_scope(request.app.state.factory) as s:
+        policy = keystore.load_policy(s)
+        ring = keystore.get_ring(s, uid)
+        row = _session_row(s, request)
+        if ring is None:
+            return _back("ring")
+        try:
+            key = ring_key(s, request, uid)
+        except keystore.KeystoreError as exc:
+            return _back("ring", error=str(exc))
+        with tenancy.as_user(uid):
+            if want == "strict":
+                if not (policy.allow_strict and session_mode(request) and row is not None):
+                    return _back("ring", error="Strenger Schutz ist hier nicht möglich (nur mit Anmeldung).")
+                if password and not await run_in_threadpool(auth.check_password, s, password):
+                    return _back("ring", error="Passwort falsch.")
+                try:
+                    await run_in_threadpool(keystore.to_strict, s, ring, key, password or None)
+                except keystore.KeystoreError as exc:
+                    return _back("ring", error=str(exc))
+                keystore.seal_for_session(row, _token(request), uid, key)
+            else:
+                keystore.to_standard(ring, key, config.data_dir)
+            s.flush()
+    log.info("key ring of user %s now %s", uid, want)
+    return _back("ring", saved="1")
+
+
+@router.post(PAGE + "/emergency", response_class=HTMLResponse)
+def emergency(request: Request):
+    """A new emergency code – shown once, on this page only."""
+    gate = _sensitive(request)
+    if gate is not None:
+        return gate
+    uid = _uid(request)
+    webapp = _webapp()
+    with session_scope(request.app.state.factory) as s:
+        ring = keystore.get_ring(s, uid)
+        if ring is None:
+            return _back("ring")
+        try:
+            key = ring_key(s, request, uid)
+        except keystore.KeystoreError as exc:
+            return _back("ring", error=str(exc))
+        with tenancy.as_user(uid):
+            code = keystore.new_emergency_code(ring, key)
+            s.flush()
+        return webapp.templates.TemplateResponse(request, "emergency_code.html", {
+            "ui": webapp.effective_ui(s, request.app.state.config), "code": code})
+
+
+@router.post(PAGE + "/keys")
+async def new_key(request: Request):
+    gate = _guard(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+    address = keystore.norm_address(str(form.get("address") or ""))
+    pq = form.get("pq") == "on"
+    uid = _uid(request)
+    with session_scope(request.app.state.factory) as s:
+        policy = keystore.load_policy(s)
+        if not policy.enabled:
+            return _back(error="Die Verschlüsselung ist nicht eingeschaltet.")
+        if address not in _addresses(request, uid):
+            return _back("keys", error="Nur für eigene Absenderadressen.")
+        if pq and not policy.allow_pq:
+            return _back("keys", error="Post-Quanten-Schlüssel sind abgeschaltet.")
+        try:
+            key = ring_key(s, request, uid)
+            await run_in_threadpool(keystore.create_key, s, uid, key, address, pq)
+        except (keystore.KeystoreError, pgpcrypt.PgpError) as exc:
+            return _back("keys", error=str(exc))
+    return _back("keys", saved="1")
+
+
+@router.post(PAGE + "/keys/{key_id}/revoke")
+def revoke(request: Request, key_id: int):
+    gate = _sensitive(request)
+    if gate is not None:
+        return gate
+    with session_scope(request.app.state.factory) as s:
+        try:
+            keystore.revoke_key(s, _uid(request), key_id)
+        except keystore.KeystoreError as exc:
+            return _back("keys", error=str(exc))
+    return _back("keys", saved="1")
+
+
+@router.get(PAGE + "/keys/{key_id}.asc")
+def download_public(request: Request, key_id: int):
+    gate = _guard(request)
+    if gate is not None:
+        return gate
+    uid = _uid(request)
+    with request.app.state.factory() as s:
+        key = next((k for k in keystore.all_keys(s, uid) if k.id == key_id), None)
+        if key is None:
+            return Response("not found", status_code=404)
+        armored = pgpcrypt.armor_public(key.public_data)
+        name = key.address.replace("@", "_at_")
+    return Response(armored, media_type="application/pgp-keys",
+                    headers={"Content-Disposition": f'attachment; filename="{name}-{key.fingerprint[-16:]}.asc"'})
+
+
+# ------------------------------------------------------------------ passkey (PRF) on this page
+@router.post(PAGE + "/passkey/options")
+def passkey_options(request: Request):
+    gate = _guard(request)
+    if gate is not None:
+        return gate
+    origin, rp_id = authweb.origin_and_rp(request)
+    uid = _uid(request)
+    with session_scope(request.app.state.factory) as s:
+        if keystore.get_ring(s, uid) is None:
+            return JSONResponse({"error": "Noch kein Schlüsselbund."}, status_code=400)
+        with tenancy.as_user(uid):
+            options, challenge = auth.authentication_options(s, rp_id, True)
+            set_user_value(s, PRF_CHALLENGE, {"challenge": auth._b64(challenge)})
+            options = with_prf(options, s, uid)
+    return Response(options, media_type="application/json")
+
+
+@router.post(PAGE + "/passkey")
+def passkey_use(request: Request, payload: dict = Body(...)):
+    """Confirm a passkey here: opens a strict ring, or adds the passkey as a way to open it."""
+    gate = _guard(request)
+    if gate is not None:
+        return gate
+    origin, rp_id = authweb.origin_and_rp(request)
+    uid = _uid(request)
+    credential = payload.get("credential") or {}
+    with session_scope(request.app.state.factory) as s:
+        with tenancy.as_user(uid):
+            value = user_value(s, PRF_CHALLENGE)
+            set_user_value(s, PRF_CHALLENGE, None)
+            if not value.get("challenge") or auth.verify_passkey(
+                    s, credential, auth._unb64(value["challenge"]), rp_id, origin, True) is None:
+                return JSONResponse({"error": "Passkey nicht bestätigt."}, status_code=400)
+        if _prf_output(credential) is None:
+            return JSONResponse({"error": "Dieser Passkey kann keinen Schlüssel liefern (PRF) – bitte Passwort "
+                                          "oder Notfall-Code verwenden."}, status_code=400)
+        row = _session_row(s, request)
+        on_passkey(s, uid, row, _token(request), credential, request.app.state.config)
+        if try_ring_key(s, request, uid) is None:
+            return JSONResponse({"error": "Mit diesem Passkey lässt sich der Schlüsselbund nicht öffnen."},
+                                status_code=400)
+        prepare_open_ring(s, uid, ring_key(s, request, uid), request.app.state.config)
+    return {"ok": True, "next": PAGE + "?saved=1#ring"}
+
+
+# ------------------------------------------------------------------ admin: emergency access per user
+@router.post(PAGE + "/escrow/{user_id}")
+async def escrow(request: Request, user_id: int):
+    gate = _sensitive(request) or authweb.require_admin(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+    admin_id = _uid(request)
+    with session_scope(request.app.state.factory) as s:
+        policy = keystore.load_policy(s)
+        ring = keystore.get_ring(s, user_id)
+        if ring is None:
+            return _back("admin", error="Dieser Benutzer hat noch keinen Schlüsselbund.")
+        with tenancy.as_user(user_id):
+            if form.get("on") == "on":
+                if not policy.allow_escrow:
+                    return _back("admin", error="Der Notfallzugang ist abgeschaltet.")
+                if not keystore.escrow_keys(s).get(str(admin_id)):
+                    return _back("admin", error="Dein eigener Schlüsselbund ist noch nicht bereit – "
+                                                "bitte zuerst hier entsperren.")
+                keystore.request_escrow(ring, admin_id)
+            else:
+                keystore.cancel_escrow(ring)
+            s.flush()
+    log.info("emergency access for user %s %s by admin %s", user_id, "requested" if form.get("on") == "on"
+             else "removed", admin_id)
+    return _back("admin", saved="1")
+
+
+@router.post(PAGE + "/escrow/{user_id}/restore")
+def escrow_restore(request: Request, user_id: int):
+    """Emergency: open a user's strict ring with the admin's escrow key and
+    put it back to standard protection (the user can switch to strict again)."""
+    gate = _sensitive(request) or authweb.require_admin(request)
+    if gate is not None:
+        return gate
+    admin_id = _uid(request)
+    with session_scope(request.app.state.factory) as s:
+        user_ring = keystore.get_ring(s, user_id)
+        admin_ring = keystore.get_ring(s, admin_id)
+        if user_ring is None or admin_ring is None:
+            return _back("admin", error="Kein Schlüsselbund.")
+        try:
+            admin_key = ring_key(s, request, admin_id)
+            user_key = keystore.open_by_escrow(user_ring, admin_ring, admin_key)
+        except keystore.KeystoreError as exc:
+            return _back("admin", error=str(exc))
+        with tenancy.as_user(user_id):
+            keystore.to_standard(user_ring, user_key, request.app.state.config.data_dir)
+            s.flush()
+    log.warning("admin %s restored the key ring of user %s with the emergency access", admin_id, user_id)
+    return _back("admin", saved="1")

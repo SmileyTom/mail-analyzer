@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Notfall-Code – mail-analyzer") }}{% endblock %}
+{% block content %}
+<main class="page settings">
+  <h1>{{ _("Dein Notfall-Code") }}</h1>
+  <div class="warn">{{ _("Der Code wird nur jetzt angezeigt. Ausdrucken oder im Passwortmanager speichern und gut aufheben – ohne Passwort, Passkey und diesen Code lassen sich deine verschlüsselten Mails nicht mehr lesen. Ein früherer Notfall-Code gilt ab jetzt nicht mehr.") }}</div>
+  <p class="emergency-code mono" aria-label="{{ _("Notfall-Code") }}">{{ code }}</p>
+  <p class="muted">{{ _("Groß- und Kleinschreibung, Leerzeichen und Bindestriche spielen beim Eingeben keine Rolle.") }}</p>
+  <p><a class="btn" href="/settings/encryption?saved=1#ring">{{ _("Gesichert – zurück") }}</a></p>
+</main>
+{% endblock %}

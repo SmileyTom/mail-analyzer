@@ -2337,7 +2337,7 @@ def _backup_password_set(config: AppConfig) -> bool:
 # --------------------------------------------------------------- login routes
 from . import aboutweb, accountsweb, assistantweb, authweb, composeweb, contactsweb, mcpweb, setupweb  # noqa: E402  (need templates & helpers defined above)
 from . import usersweb  # noqa: E402
-from . import helpweb, themeweb  # noqa: E402
+from . import helpweb, keysweb, themeweb  # noqa: E402
 
 app.include_router(setupweb.router)
 app.include_router(aboutweb.router)
@@ -2350,6 +2350,7 @@ app.include_router(assistantweb.router)
 app.include_router(usersweb.router)
 app.include_router(themeweb.router)
 app.include_router(helpweb.router)
+app.include_router(keysweb.router)
 # user name offered to password managers next to password fields (overridden
 # per page where the user is known; matches the old HTTP Basic user)
 templates.env.globals["login_user"] = os.environ.get("MA_AUTH_USER") or "admin"

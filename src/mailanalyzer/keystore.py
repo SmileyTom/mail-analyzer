@@ -1,0 +1,558 @@
+"""The users' OpenPGP keys and how they are protected on the server.
+
+Every user has a **key ring**: 32 random bytes (the *ring key*) that encrypt
+the private parts of the user's OpenPGP keys (AES-256-GCM, bound to owner and
+fingerprint). The ring key itself is stored wrapped:
+
+* **standard** – with the app key (``secret.key``), like the stored mailbox
+  passwords. Nothing to remember, nothing to lose; whoever has the database
+  *and* ``secret.key`` can decrypt.
+* **strict** – only with the user's own secrets, never with the app key:
+
+  - the password (scrypt), entered at sign-in,
+  - each passkey that supports the WebAuthn PRF extension (the browser
+    returns a secret only this passkey can produce for our salt),
+  - an **emergency code** to print (scrypt), and
+  - optionally an admin's **escrow key** (X25519), if the admin switched it
+    on for this user – the user sees that.
+
+  At sign-in the ring key is unwrapped and kept only in the session: sealed
+  with a key derived from the session's cookie token (``AuthSession.key_box``).
+  The database stores just the token's hash, so the server cannot open a
+  ring at rest – only while the user's browser sends its cookie.
+
+The public keys of all users' addresses go into ``key_directory`` (readable
+by every user), so users of this app can write to each other encrypted.
+
+Admin settings (``Setting "encryption"``) decide whether the feature is on,
+the default protection, whether strict protection and escrow are offered,
+post-quantum keys and the defaults for sending and reading.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import os
+import secrets as _secrets
+from typing import Iterable, Literal
+
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from pydantic import BaseModel
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from . import pgpcrypt, secretbox, tenancy
+from .models import AuthSession, KeyDirectory, Keyring, Setting, UserKey, utcnow
+
+SETTING_KEY = "encryption"
+ESCROW_SETTING = "encryption_escrow_keys"     # {admin id: X25519 public key} – public data
+RING_KEY_BYTES = 32
+SCRYPT_N, SCRYPT_R, SCRYPT_P = 2 ** 15, 8, 1
+EMERGENCY_GROUPS, EMERGENCY_GROUP_LEN = 6, 5
+_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"     # no 0/o, 1/l/i
+MODES = ("standard", "strict")
+
+
+class KeystoreError(Exception):
+    """A message for the user (German, translated in the template)."""
+
+
+class Locked(KeystoreError):
+    """The ring is in strict mode and this session has not unlocked it."""
+
+
+# ------------------------------------------------------------------ admin settings
+class EncryptionPolicy(BaseModel):
+    enabled: bool = False                 # the whole feature (keys, decrypting, sending)
+    default_mode: Literal["standard", "strict"] = "standard"
+    allow_strict: bool = True             # users may choose strict protection
+    allow_escrow: bool = True             # admins may keep an emergency access per user
+    auto_keys: bool = True                # a key for every own address, made automatically
+    allow_pq: bool = True                 # users may make post-quantum keys
+    auto_encrypt: bool = True             # encrypt when every recipient has a key
+    autocrypt: bool = True                # send the own key along (Autocrypt header)
+    protect_subject: bool = True          # RFC 9788: subject only inside the encrypted part
+    keep_plaintext: bool = False          # store the decrypted text for search
+    ai_may_read: bool = False             # AI assistant and MCP may see decrypted content
+
+
+def env_switch() -> str:
+    """``MA_ENCRYPTION=off`` always wins (e.g. to rule it out on an installation)."""
+    return os.environ.get("MA_ENCRYPTION", "").strip().lower()
+
+
+def load_policy(s: Session) -> EncryptionPolicy:
+    with tenancy.system():
+        row = s.get(Setting, SETTING_KEY)
+    if row is not None and isinstance(row.value, dict):
+        try:
+            policy = EncryptionPolicy.model_validate(row.value)
+        except ValueError:
+            policy = EncryptionPolicy()
+    else:
+        policy = EncryptionPolicy()
+    if env_switch() == "off":
+        policy = policy.model_copy(update={"enabled": False})
+    return policy
+
+
+def save_policy(s: Session, policy: EncryptionPolicy) -> None:
+    with tenancy.system():
+        row = s.get(Setting, SETTING_KEY) or Setting(key=SETTING_KEY)
+        row.value, row.updated_at = policy.model_dump(), utcnow()
+        s.add(row)
+        s.flush()          # flushed here: as the system, not as a later user context
+
+
+def enabled(s: Session) -> bool:
+    return load_policy(s).enabled
+
+
+# ------------------------------------------------------------------ small crypto helpers
+def _b64(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def _unb64(text: str) -> bytes:
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
+def _seal(key: bytes, data: bytes, aad: str) -> bytes:
+    nonce = os.urandom(12)
+    return nonce + AESGCM(key).encrypt(nonce, data, aad.encode())
+
+
+def _open(key: bytes, box: bytes, aad: str) -> bytes:
+    try:
+        return AESGCM(key).decrypt(box[:12], box[12:], aad.encode())
+    except Exception as exc:       # noqa: BLE001 – wrong key or tampered
+        raise KeystoreError("Der Schlüsselbund lässt sich damit nicht öffnen.") from exc
+
+
+def _scrypt(secret: str, salt: bytes) -> bytes:
+    return hashlib.scrypt(secret.encode(), salt=salt, n=SCRYPT_N, r=SCRYPT_R, p=SCRYPT_P,
+                          maxmem=64 * 1024 * 1024, dklen=32)
+
+
+def _hkdf(material: bytes, info: str, salt: bytes | None = None) -> bytes:
+    return HKDF(algorithm=hashes.SHA256(), length=32, salt=salt, info=info.encode()).derive(material)
+
+
+# ------------------------------------------------------------------ the ring
+def _app_key(data_dir) -> bytes:
+    return secretbox.load_key(data_dir)
+
+
+def _std_purpose(uid: int) -> str:
+    return f"keyring:{uid}"
+
+
+def get_ring(s: Session, uid: int) -> Keyring | None:
+    with tenancy.as_user(uid):
+        return s.get(Keyring, uid)
+
+
+def create_ring(s: Session, uid: int, data_dir) -> tuple[Keyring, bytes]:
+    """A new ring in standard mode (strict needs the user's secrets first)."""
+    ring_key = os.urandom(RING_KEY_BYTES)
+    with tenancy.as_user(uid):
+        ring = Keyring(owner_id=uid, mode="standard", wraps=[], prf_salt=_b64(os.urandom(32)),
+                       std_box=secretbox.encrypt(_app_key(data_dir), _b64(ring_key), _std_purpose(uid)))
+        s.add(ring)
+        s.flush()
+    return ring, ring_key
+
+
+def _wraps(ring: Keyring) -> list[dict]:
+    return [dict(w) for w in (ring.wraps or []) if isinstance(w, dict)]
+
+
+def _set_wraps(ring: Keyring, wraps: list[dict]) -> None:
+    ring.wraps = wraps
+    ring.updated_at = utcnow()
+
+
+def _wrap_aad(uid: int, kind: str, ident: str = "") -> str:
+    return f"keyring-wrap:{uid}:{kind}:{ident}"
+
+
+def has_wrap(ring: Keyring, kind: str, ident: str = "") -> bool:
+    return any(w.get("kind") == kind and str(w.get("id", "")) == ident and not w.get("pending")
+               for w in _wraps(ring))
+
+
+def _put_wrap(ring: Keyring, wrap: dict) -> None:
+    rest = [w for w in _wraps(ring) if not (w.get("kind") == wrap["kind"] and str(w.get("id", "")) == str(wrap.get("id", "")))]
+    _set_wraps(ring, rest + [wrap])
+
+
+def wrap_with_password(ring: Keyring, ring_key: bytes, password: str) -> None:
+    salt = os.urandom(16)
+    kek = _scrypt(password, salt)
+    _put_wrap(ring, {"kind": "password", "id": "", "salt": _b64(salt),
+                     "box": _b64(_seal(kek, ring_key, _wrap_aad(ring.owner_id, "password")))})
+
+
+def unwrap_with_password(ring: Keyring, password: str) -> bytes | None:
+    for w in _wraps(ring):
+        if w.get("kind") == "password" and not w.get("pending"):
+            kek = _scrypt(password, _unb64(w["salt"]))
+            try:
+                return _open(kek, _unb64(w["box"]), _wrap_aad(ring.owner_id, "password"))
+            except KeystoreError:
+                return None
+    return None
+
+
+def _prf_kek(ring: Keyring, prf_output: bytes) -> bytes:
+    return _hkdf(prf_output, f"mail-analyzer keyring passkey {ring.owner_id}")
+
+
+def wrap_with_passkey(ring: Keyring, ring_key: bytes, credential_id: str, prf_output: bytes) -> None:
+    if len(prf_output) < 32:
+        raise KeystoreError("Der Passkey liefert keinen Schlüssel (PRF).")
+    _put_wrap(ring, {"kind": "passkey", "id": credential_id,
+                     "box": _b64(_seal(_prf_kek(ring, prf_output), ring_key,
+                                       _wrap_aad(ring.owner_id, "passkey", credential_id)))})
+
+
+def unwrap_with_passkey(ring: Keyring, credential_id: str, prf_output: bytes) -> bytes | None:
+    for w in _wraps(ring):
+        if w.get("kind") == "passkey" and w.get("id") == credential_id:
+            try:
+                return _open(_prf_kek(ring, prf_output), _unb64(w["box"]),
+                             _wrap_aad(ring.owner_id, "passkey", credential_id))
+            except KeystoreError:
+                return None
+    return None
+
+
+def drop_passkey(ring: Keyring, credential_id: str) -> None:
+    _set_wraps(ring, [w for w in _wraps(ring) if not (w.get("kind") == "passkey" and w.get("id") == credential_id)])
+
+
+def _norm_code(code: str) -> str:
+    return "".join(ch for ch in (code or "").lower() if ch in _ALPHABET)
+
+
+def new_emergency_code(ring: Keyring, ring_key: bytes) -> str:
+    """A new emergency code (the old one stops working). Shown once."""
+    raw = "".join(_secrets.choice(_ALPHABET) for _ in range(EMERGENCY_GROUPS * EMERGENCY_GROUP_LEN))
+    salt = os.urandom(16)
+    _put_wrap(ring, {"kind": "emergency", "id": "", "salt": _b64(salt),
+                     "box": _b64(_seal(_scrypt(raw, salt), ring_key, _wrap_aad(ring.owner_id, "emergency")))})
+    ring.recovery_at = utcnow()
+    return "-".join(raw[i:i + EMERGENCY_GROUP_LEN] for i in range(0, len(raw), EMERGENCY_GROUP_LEN))
+
+
+def unwrap_with_emergency(ring: Keyring, code: str) -> bytes | None:
+    norm = _norm_code(code)
+    if len(norm) != EMERGENCY_GROUPS * EMERGENCY_GROUP_LEN:
+        return None
+    for w in _wraps(ring):
+        if w.get("kind") == "emergency":
+            try:
+                return _open(_scrypt(norm, _unb64(w["salt"])), _unb64(w["box"]), _wrap_aad(ring.owner_id, "emergency"))
+            except KeystoreError:
+                return None
+    return None
+
+
+# ------------------------------------------------------------------ escrow (admin emergency access)
+def escrow_keys(s: Session) -> dict[str, str]:
+    with tenancy.system():
+        row = s.get(Setting, ESCROW_SETTING)
+    return dict(row.value) if row is not None and isinstance(row.value, dict) else {}
+
+
+def ensure_admin_escrow(s: Session, admin_ring: Keyring, admin_ring_key: bytes) -> str:
+    """The admin's X25519 key pair for emergency access; the private part is
+    encrypted with the admin's own ring key."""
+    if admin_ring.escrow_pub and admin_ring.escrow_box:
+        return admin_ring.escrow_pub
+    priv = X25519PrivateKey.generate()
+    raw_priv = priv.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw,
+                                  serialization.NoEncryption())
+    pub = _b64(priv.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw))
+    admin_ring.escrow_pub = pub
+    admin_ring.escrow_box = _b64(_seal(admin_ring_key, raw_priv, f"escrow-private:{admin_ring.owner_id}"))
+    with tenancy.system():
+        row = s.get(Setting, ESCROW_SETTING) or Setting(key=ESCROW_SETTING, value={})
+        row.value = {**(row.value or {}), str(admin_ring.owner_id): pub}
+        row.updated_at = utcnow()
+        s.add(row)
+        s.flush()
+    return pub
+
+
+def request_escrow(ring: Keyring, admin_id: int) -> None:
+    """Admin switched emergency access on: completed the next time the user's ring is open."""
+    if not has_wrap(ring, "escrow", str(admin_id)):
+        _put_wrap(ring, {"kind": "escrow", "id": str(admin_id), "pending": True})
+
+
+def cancel_escrow(ring: Keyring) -> None:
+    _set_wraps(ring, [w for w in _wraps(ring) if w.get("kind") != "escrow"])
+
+
+def escrow_state(ring: Keyring | None) -> str:
+    """off | pending | on"""
+    for w in _wraps(ring) if ring else []:
+        if w.get("kind") == "escrow":
+            return "pending" if w.get("pending") else "on"
+    return "off"
+
+
+def _complete_escrow(s: Session, ring: Keyring, ring_key: bytes) -> None:
+    keys = None
+    for w in _wraps(ring):
+        if w.get("kind") == "escrow" and w.get("pending"):
+            keys = keys if keys is not None else escrow_keys(s)
+            pub = keys.get(str(w.get("id")))
+            if not pub:
+                continue
+            eph = X25519PrivateKey.generate()
+            shared = eph.exchange(X25519PublicKey.from_public_bytes(_unb64(pub)))
+            epk = eph.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+            kek = _hkdf(shared, f"mail-analyzer escrow {ring.owner_id}", salt=epk)
+            _put_wrap(ring, {"kind": "escrow", "id": str(w.get("id")), "epk": _b64(epk), "pub": pub,
+                             "box": _b64(_seal(kek, ring_key, _wrap_aad(ring.owner_id, "escrow", str(w.get("id")))))})
+
+
+def open_by_escrow(user_ring: Keyring, admin_ring: Keyring, admin_ring_key: bytes) -> bytes:
+    """The admin opens a user's ring with the emergency access."""
+    w = next((w for w in _wraps(user_ring) if w.get("kind") == "escrow" and not w.get("pending")
+              and w.get("id") == str(admin_ring.owner_id)), None)
+    if w is None or not admin_ring.escrow_box:
+        raise KeystoreError("Für diesen Benutzer gibt es keinen Notfallzugang von dir.")
+    raw_priv = _open(admin_ring_key, _unb64(admin_ring.escrow_box), f"escrow-private:{admin_ring.owner_id}")
+    priv = X25519PrivateKey.from_private_bytes(raw_priv)
+    epk = _unb64(w["epk"])
+    shared = priv.exchange(X25519PublicKey.from_public_bytes(epk))
+    kek = _hkdf(shared, f"mail-analyzer escrow {user_ring.owner_id}", salt=epk)
+    return _open(kek, _unb64(w["box"]), _wrap_aad(user_ring.owner_id, "escrow", str(admin_ring.owner_id)))
+
+
+# ------------------------------------------------------------------ modes
+def to_strict(s: Session, ring: Keyring, ring_key: bytes, password: str | None = None) -> None:
+    """Switch to strict protection. Needs the password or a passkey wrap
+    already present. The emergency code is made separately (and shown once);
+    until it exists the page keeps asking for it."""
+    if password:
+        wrap_with_password(ring, ring_key, password)
+    if not (has_wrap(ring, "password") or has_wrap_kind(ring, "passkey")):
+        raise KeystoreError("Für den strengen Schutz braucht es dein Passwort oder einen Passkey mit "
+                            "Schlüssel-Unterstützung (PRF).")
+    ring.mode, ring.std_box = "strict", None
+    ring.updated_at = utcnow()
+
+
+def to_standard(ring: Keyring, ring_key: bytes, data_dir) -> None:
+    ring.std_box = secretbox.encrypt(_app_key(data_dir), _b64(ring_key), _std_purpose(ring.owner_id))
+    ring.mode = "standard"
+    # the user's own wraps stay: switching back to strict needs no new emergency code then
+    ring.updated_at = utcnow()
+
+
+def has_wrap_kind(ring: Keyring, kind: str) -> bool:
+    return any(w.get("kind") == kind and not w.get("pending") for w in _wraps(ring))
+
+
+# ------------------------------------------------------------------ the ring key of a session
+def _session_kek(token: str, uid: int) -> bytes:
+    return _hkdf(token.encode(), f"mail-analyzer session keyring {uid}")
+
+
+def seal_for_session(row: AuthSession, token: str, uid: int, ring_key: bytes) -> None:
+    row.key_box = _b64(_seal(_session_kek(token, uid), ring_key, f"session-keyring:{uid}"))
+
+
+def open_from_session(row: AuthSession | None, token: str | None, uid: int) -> bytes | None:
+    if row is None or not token or not row.key_box:
+        return None
+    try:
+        return _open(_session_kek(token, uid), _unb64(row.key_box), f"session-keyring:{uid}")
+    except (KeystoreError, ValueError):
+        return None
+
+
+def carry_over(old_box: str | None, old_token: str | None, new_row: AuthSession, new_token: str, uid: int) -> None:
+    """Login finished with a new session token: move the unlocked ring key along."""
+    if not old_box or not old_token:
+        return
+    tmp = AuthSession(key_box=old_box)
+    key = open_from_session(tmp, old_token, uid)
+    if key is not None:
+        seal_for_session(new_row, new_token, uid, key)
+
+
+def ring_key(s: Session, uid: int, data_dir, session_row: AuthSession | None = None,
+             token: str | None = None) -> bytes:
+    """The user's ring key: from the app key (standard) or the session (strict)."""
+    ring = get_ring(s, uid)
+    if ring is None:
+        raise KeystoreError("Noch kein Schlüsselbund.")
+    if ring.mode == "standard":
+        if not ring.std_box:
+            raise KeystoreError("Schlüsselbund beschädigt.")
+        try:
+            return _unb64(secretbox.decrypt(_app_key(data_dir), ring.std_box, _std_purpose(uid)))
+        except secretbox.SecretError as exc:
+            raise KeystoreError("Der Schlüsselbund passt nicht zum App-Schlüssel (secret.key).") from exc
+    key = open_from_session(session_row, token, uid)
+    if key is None:
+        raise Locked("Schlüsselbund gesperrt – bitte mit Passwort, Passkey oder Notfall-Code entsperren.")
+    return key
+
+
+def after_unlock(s: Session, uid: int, ring_key_: bytes) -> None:
+    """Things that need the open ring: pending escrow, an admin's own escrow key."""
+    ring = get_ring(s, uid)
+    if ring is None:
+        return
+    with tenancy.as_user(uid):
+        _complete_escrow(s, ring, ring_key_)
+        s.flush()
+
+
+# ------------------------------------------------------------------ keys
+def _key_aad(uid: int, fingerprint: str) -> str:
+    return f"user-key:{uid}:{fingerprint}"
+
+
+def norm_address(address: str) -> str:
+    return (address or "").strip().lower()
+
+
+def user_addresses(config, uid: int) -> list[str]:
+    """The sender addresses of a user's mailboxes (the identities)."""
+    out: list[str] = []
+    for acc in config.all_accounts:
+        if acc.owner_id != uid:
+            continue
+        for ident in acc.identities:
+            addr = norm_address(ident.address)
+            if "@" in addr and addr not in out:
+                out.append(addr)
+    return out
+
+
+def active_keys(s: Session, uid: int, address: str | None = None) -> list[UserKey]:
+    with tenancy.as_user(uid):
+        q = select(UserKey).where(UserKey.owner_id == uid, UserKey.revoked_at.is_(None))
+        if address:
+            q = q.where(UserKey.address == norm_address(address))
+        return list(s.scalars(q.order_by(UserKey.created_at.desc())))
+
+
+def all_keys(s: Session, uid: int) -> list[UserKey]:
+    with tenancy.as_user(uid):
+        return list(s.scalars(select(UserKey).where(UserKey.owner_id == uid)
+                              .order_by(UserKey.address, UserKey.created_at.desc())))
+
+
+def _publish(s: Session, key: UserKey) -> None:
+    with tenancy.system():
+        row = s.scalar(select(KeyDirectory).where(KeyDirectory.address == key.address,
+                                                  KeyDirectory.fingerprint == key.fingerprint)
+                       .execution_options(all_users=True))
+        if row is None:
+            row = KeyDirectory(address=key.address, fingerprint=key.fingerprint, owner_id=key.owner_id)
+            s.add(row)
+        row.public_data, row.updated_at = key.public_data, utcnow()
+        s.flush()          # the directory is written by the system only (row-level security)
+
+
+def _unpublish(s: Session, key: UserKey) -> None:
+    with tenancy.system():
+        s.execute(delete(KeyDirectory).where(KeyDirectory.address == key.address,
+                                             KeyDirectory.fingerprint == key.fingerprint)
+                  .execution_options(all_users=True))
+
+
+def create_key(s: Session, uid: int, ring_key_: bytes, address: str, pq: bool = False) -> UserKey:
+    address = norm_address(address)
+    if "@" not in address or len(address) > 320:
+        raise KeystoreError("Ungültige Adresse.")
+    new = pgpcrypt.generate(address, pq=pq)
+    with tenancy.as_user(uid):
+        key = UserKey(owner_id=uid, address=address, fingerprint=new.fingerprint, algorithm=new.algorithm,
+                      public_data=new.public, secret_box=_seal(ring_key_, new.secret, _key_aad(uid, new.fingerprint)),
+                      source="generated")
+        s.add(key)
+        s.flush()
+    _publish(s, key)
+    return key
+
+
+def ensure_keys(s: Session, uid: int, ring_key_: bytes, addresses: Iterable[str]) -> list[UserKey]:
+    """A key for every address that has none yet (simple mode: nothing to do by hand)."""
+    made = []
+    for addr in addresses:
+        if not active_keys(s, uid, addr):
+            made.append(create_key(s, uid, ring_key_, addr))
+    return made
+
+
+def secret_of(s: Session, uid: int, ring_key_: bytes, key: UserKey) -> bytes:
+    if key.owner_id != uid:
+        raise KeystoreError("Fremder Schlüssel.")
+    return _open(ring_key_, key.secret_box, _key_aad(uid, key.fingerprint))
+
+
+def revoke_key(s: Session, uid: int, key_id: int) -> UserKey:
+    with tenancy.as_user(uid):
+        key = s.get(UserKey, key_id)
+        if key is None or key.owner_id != uid:
+            raise KeystoreError("Schlüssel nicht gefunden.")
+        key.revoked_at = key.revoked_at or utcnow()
+        s.flush()
+    _unpublish(s, key)
+    return key
+
+
+def directory_lookup(s: Session, addresses: Iterable[str]) -> dict[str, list[KeyDirectory]]:
+    """Public keys of app users for the given addresses (any user may read them)."""
+    wanted = {norm_address(a) for a in addresses if a}
+    out: dict[str, list[KeyDirectory]] = {a: [] for a in wanted}
+    if not wanted:
+        return out
+    with tenancy.system():
+        for row in s.scalars(select(KeyDirectory).where(KeyDirectory.address.in_(wanted))
+                             .order_by(KeyDirectory.updated_at.desc()).execution_options(all_users=True)):
+            out[row.address].append(row)
+    return out
+
+
+def fingerprint_groups(fingerprint: str) -> str:
+    """For people comparing a fingerprint by eye: groups of four."""
+    fp = (fingerprint or "").upper()
+    return " ".join(fp[i:i + 4] for i in range(0, len(fp), 4))
+
+
+def forget_user(s: Session, uid: int) -> None:
+    """Remove a deleted user's keys (system context)."""
+    with tenancy.system():
+        s.execute(delete(KeyDirectory).where(KeyDirectory.owner_id == uid).execution_options(all_users=True))
+        s.execute(delete(UserKey).where(UserKey.owner_id == uid).execution_options(all_users=True))
+        s.execute(delete(Keyring).where(Keyring.owner_id == uid).execution_options(all_users=True))
+        row = s.get(Setting, ESCROW_SETTING)
+        if row is not None and isinstance(row.value, dict) and str(uid) in row.value:
+            row.value = {k: v for k, v in row.value.items() if k != str(uid)}
+        s.flush()
+
+
+def describe(ring: Keyring | None) -> dict:
+    """What the settings page shows about a ring (no secrets)."""
+    if ring is None:
+        return {"exists": False}
+    kinds = [w.get("kind") for w in _wraps(ring) if not w.get("pending")]
+    return {"exists": True, "mode": ring.mode, "password": "password" in kinds,
+            "passkeys": [w.get("id") for w in _wraps(ring) if w.get("kind") == "passkey"],
+            "emergency": "emergency" in kinds, "emergency_at": ring.recovery_at,
+            "escrow": escrow_state(ring)}
+

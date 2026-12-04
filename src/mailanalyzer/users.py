@@ -216,6 +216,8 @@ def delete_user(s: Session, user: AppUser) -> None:
             s.execute(delete(model).where(model.owner_id == uid))
         s.execute(delete(AiProvider).where(AiProvider.owner_id == uid))
         s.execute(delete(HaLink).where(HaLink.user_id == uid))
+        from .keystore import forget_user
+        forget_user(s, uid)
         s.execute(delete(Account).where(Account.id.in_(account_ids)))
         for aid in account_ids:
             s.execute(delete(Setting).where(Setting.key.like(f"special:{aid}:%")))

@@ -37,13 +37,27 @@
   function requestOptions(o) {
     o.challenge = b64urlToBuf(o.challenge);
     (o.allowCredentials || []).forEach(function (c) { c.id = b64urlToBuf(c.id); });
+    // PRF: the salt of the key ring, so a passkey can also open the encryption keys
+    const prf = o.extensions && o.extensions.prf;
+    if (prf && prf.eval && typeof prf.eval.first === "string") prf.eval.first = b64urlToBuf(prf.eval.first);
     return o;
+  }
+  function extensionResults(cred) {
+    const ext = cred.getClientExtensionResults ? cred.getClientExtensionResults() : {};
+    const out = {};
+    Object.keys(ext || {}).forEach(function (k) { out[k] = ext[k]; });
+    if (ext && ext.prf) {
+      const prf = { enabled: ext.prf.enabled };
+      if (ext.prf.results && ext.prf.results.first) prf.results = { first: bufToB64url(ext.prf.results.first) };
+      out.prf = prf;
+    }
+    return out;
   }
   function credentialJSON(cred) {
     const r = cred.response;
     const out = {
       id: cred.id, rawId: bufToB64url(cred.rawId), type: cred.type,
-      clientExtensionResults: cred.getClientExtensionResults ? cred.getClientExtensionResults() : {},
+      clientExtensionResults: extensionResults(cred),
       response: { clientDataJSON: bufToB64url(r.clientDataJSON) },
     };
     if (cred.authenticatorAttachment) out.authenticatorAttachment = cred.authenticatorAttachment;
@@ -95,7 +109,7 @@
       }
     }
     go.addEventListener("click", run);
-    if (!document.querySelector(".login-step form")) go.focus();
+    if (!login.dataset.options && !document.querySelector(".login-step form")) go.focus();
   }
 
   // ------------------------------------------------------ registration

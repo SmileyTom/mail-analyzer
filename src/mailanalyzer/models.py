@@ -435,6 +435,9 @@ class AuthSession(Base):
     owner_id: Mapped[int | None] = mapped_column(Integer, index=True)
     # how the login happened: None = own factors, "ha" = through Home Assistant (never "fresh")
     via: Mapped[str | None] = mapped_column(String(16))
+    # the user's key-ring key, sealed with a key derived from the cookie token (keystore.py):
+    # without the browser's cookie the database cannot open it
+    key_box: Mapped[str | None] = mapped_column(Text)
 
 
 class Draft(Base):
@@ -801,16 +804,74 @@ def account_owner(s: Session, account_id: str | None) -> int | None:
     return acc.owner_id if acc is not None else None
 
 
+# ------------------------------------------------- OpenPGP keys of the users (keystore.py)
+class Keyring(Base):
+    """A user's key ring: the key-ring key (32 random bytes) that encrypts the
+    user's private keys, stored wrapped – with the app key (protection
+    "standard") or only with the user's own secrets (protection "strict":
+    password, passkey, emergency code, optionally an admin's escrow key)."""
+
+    __tablename__ = "keyring"
+
+    owner_id: Mapped[int] = mapped_column(Integer, primary_key=True, default=tenancy.owner_default)
+    mode: Mapped[str] = mapped_column(String(8), default="standard")      # standard | strict
+    std_box: Mapped[str | None] = mapped_column(Text)                     # secretbox, standard only
+    wraps: Mapped[list | None] = mapped_column(JSON)                      # strict: [{kind, id, salt, box …}]
+    prf_salt: Mapped[str | None] = mapped_column(String(64))              # passkey PRF input (base64url)
+    escrow_pub: Mapped[str | None] = mapped_column(String(64))            # admins: X25519 public key
+    escrow_box: Mapped[str | None] = mapped_column(Text)                  # its private key, under the ring key
+    recovery_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class UserKey(Base):
+    """An OpenPGP key of a user for one of their addresses. The private part
+    is encrypted with the user's key-ring key."""
+
+    __tablename__ = "user_key"
+    __table_args__ = (UniqueConstraint("owner_id", "fingerprint"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
+    address: Mapped[str] = mapped_column(String(320), index=True)          # lower case
+    fingerprint: Mapped[str] = mapped_column(String(64))                   # lower-case hex
+    algorithm: Mapped[str] = mapped_column(String(32), default="")         # cv25519 | pq | imported …
+    public_data: Mapped[bytes] = mapped_column(LargeBinary)                # binary OpenPGP certificate
+    secret_box: Mapped[bytes] = mapped_column(LargeBinary)                 # nonce + AES-GCM(ring key, TSK)
+    source: Mapped[str] = mapped_column(String(16), default="generated")   # generated | imported
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class KeyDirectory(Base):
+    """Public keys of the users' addresses for everybody in this app (so app
+    users can write to each other encrypted). Written by the system only."""
+
+    __tablename__ = "key_directory"
+    __table_args__ = (UniqueConstraint("address", "fingerprint"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    address: Mapped[str] = mapped_column(String(320), index=True)
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    owner_id: Mapped[int] = mapped_column(Integer, index=True)
+    public_data: Mapped[bytes] = mapped_column(LargeBinary)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 # Models whose rows belong to a user directly (column owner_id).
 OWNED = (Account, AccountRecord, Tag, SavedSearch, AuthCredential, AuthSession, Contact, ContactAddress,
-         ApiToken, McpCall, AiOpinion, AiUsage, MessageAccess, MessageUserState, UserSetting)
+         ApiToken, McpCall, AiOpinion, AiUsage, MessageAccess, MessageUserState, UserSetting, Keyring, UserKey)
 # Rows reached through an account the user owns.
 BY_ACCOUNT = (Folder, SyncRun, Action, BackupState, Draft, Outgoing)
 # Shared by everyone on purpose: system values, content-derived caches.
 GLOBAL = ("Setting", "BimiLogo",
           # login through Home Assistant: used before anybody is logged in; links are
           # managed by admins only (Postgres: admins only, migration 0025)
-          "HaLink", "HaLoginNonce")
+          "HaLink", "HaLoginNonce",
+          # public keys of the users' addresses: readable by all users, written by the system
+          "KeyDirectory")
 
 
 def _owned_accounts(uid: int):

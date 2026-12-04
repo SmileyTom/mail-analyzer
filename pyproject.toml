@@ -36,6 +36,9 @@ dependencies = [
     "markdown-it-py>=3.0",  # in-app help pages (pure Python)
     # S/MIME: CMS structures (signed and enveloped data); pinned, the checks rely on its parsing
     "asn1crypto==1.5.1",
+    # OpenPGP with own keys (generate, encrypt, decrypt, sign); its Python API is marked unstable,
+    # so pinned and used only through pgpcrypt.py
+    "pysequoia==0.1.36",
 ]
 
 [project.optional-dependencies]
@@ -54,4 +57,5 @@ artifacts = ["src/mailanalyzer/migrations/script.py.mako"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "."]
-markers = ["real_access: messages are not given to the admin automatically (tests of ownership)"]
+markers = ["real_access: messages are not given to the admin automatically (tests of ownership)",
+           "gate: the security factor is not taken as confirmed"]

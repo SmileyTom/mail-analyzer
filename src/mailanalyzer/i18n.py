@@ -1778,3 +1778,149 @@ def analysis(text: str | None, lang: str = "de") -> str:  # noqa: F811 – exten
         return out
     parts = [_summary_part(p) for p in text.split(", ")]
     return out if None in parts else ", ".join(parts)
+
+
+EN.update({  # encryption: key ring, protection levels, emergency code, admin escrow
+    "Verschlüsselung": "Encryption",
+    "Verschlüsselung – mail-analyzer": "Encryption – mail-analyzer",
+    "Mit Verschlüsselung kann nur der Empfänger eine Mail lesen – nicht die Mailserver unterwegs und nicht der Anbieter des Postfachs.":
+        "With encryption only the recipient can read a mail – not the mail servers on the way and not the mailbox provider.",
+    "Unten einschalten.": "Switch it on below.",
+    "Ein Admin kann sie für diese App einschalten.": "An admin can switch it on for this app.",
+    "Mit MA_ENCRYPTION=off in der .env ist die Verschlüsselung abgeschaltet, egal was hier steht.":
+        "MA_ENCRYPTION=off in the .env switches encryption off, whatever is set here.",
+    "Deine Schlüssel werden bei der nächsten Anmeldung mit Passwort automatisch eingerichtet – oder jetzt:":
+        "Your keys are set up automatically at your next sign-in with password – or now:",
+    "Jetzt einrichten": "Set up now",
+    "Deine Schlüssel sind gesperrt. Verschlüsselte Mails lassen sich erst lesen und senden, wenn du sie in dieser Sitzung entsperrst.":
+        "Your keys are locked. Encrypted mail can only be read and sent once you unlock them in this session.",
+    "Schlüssel entsperren": "Unlock keys",
+    "Passwort oder Notfall-Code": "Password or emergency code",
+    "Entsperren": "Unlock",
+    "Mit Passkey entsperren": "Unlock with passkey",
+    "Verschlüsselung ist eingerichtet. Mails an andere Benutzer dieser App und an alle, deren Schlüssel bekannt ist, werden automatisch verschlüsselt; verschlüsselte Mails an dich werden beim Öffnen entschlüsselt.":
+        "Encryption is set up. Mail to other users of this app and to everybody whose key is known is encrypted automatically; encrypted mail to you is decrypted when you open it.",
+    "So funktioniert es": "How it works",
+    "Es gibt noch keinen Notfall-Code. Ohne ihn sind deine verschlüsselten Mails verloren, wenn du Passwort und Passkey verlierst.":
+        "There is no emergency code yet. Without it your encrypted mail is lost if you lose your password and passkey.",
+    "Notfall-Code erzeugen": "Create emergency code",
+    "Deine Schlüssel": "Your keys",
+    "Aktiv": "Active",
+    "Zurückgezogen": "Revoked",
+    "Fingerabdruck": "Fingerprint",
+    "Öffentlichen Schlüssel laden": "Download public key",
+    "Diesen Schlüssel zurückziehen? Mails, die damit verschlüsselt wurden, bleiben lesbar; neue Mails an dich werden mit einem neuen Schlüssel verschlüsselt.":
+        "Revoke this key? Mail encrypted with it stays readable; new mail to you is encrypted with a new key.",
+    "Zurückziehen": "Revoke",
+    "Noch kein Schlüssel.": "No key yet.",
+    "Post-Quanten (v6, nicht jedes Programm kann ihn lesen)": "Post-quantum (v6, not every program can read it)",
+    "Neuen Schlüssel erzeugen": "Create new key",
+    "Schutz deiner Schlüssel auf dem Server": "Protection of your keys on the server",
+    "Standard: Die App sichert deine Schlüssel mit ihrem eigenen Schlüssel (secret.key) – nichts zu merken, nichts zu verlieren. Streng: Nur dein Passwort, ein Passkey oder dein Notfall-Code öffnen sie; auch wer Server und Datenbank hat, kann deine verschlüsselten Mails dann nicht lesen.":
+        "Standard: the app protects your keys with its own key (secret.key) – nothing to remember, nothing to lose. Strict: only your password, a passkey or your emergency code open them; even someone with the server and the database cannot read your encrypted mail then.",
+    "Schutzstufe": "Protection level",
+    "Streng": "Strict",
+    "Zurück zu Standard? Die App kann deine Schlüssel dann wieder mit ihrem eigenen Schlüssel öffnen.":
+        "Back to standard? The app can then open your keys with its own key again.",
+    "Zu Standard wechseln": "Switch to standard",
+    "Streng schützen": "Protect strictly",
+    "Wodurch sie sich öffnen lassen": "What opens them",
+    "Passkey(s)": "passkey(s)",
+    "Notfall-Code": "Emergency code",
+    "Notfallzugang des Admins": "Admin emergency access",
+    "Notfallzugang des Admins (wird beim nächsten Entsperren eingerichtet)":
+        "Admin emergency access (set up at the next unlock)",
+    "App-Schlüssel": "App key",
+    "Erzeugt am": "Created on",
+    "Noch keiner – für den strengen Schutz dringend empfohlen.": "None yet – strongly recommended for strict protection.",
+    "Neuen Notfall-Code erzeugen? Der bisherige gilt dann nicht mehr.":
+        "Create a new emergency code? The previous one stops working.",
+    "Neuen Notfall-Code erzeugen": "Create new emergency code",
+    "Passkey als Schlüssel hinzufügen": "Add passkey as a key",
+    "Nur Passkeys mit PRF-Unterstützung (z. B. iCloud-Schlüsselbund, Google Passwortmanager, neuere Sicherheitsschlüssel).":
+        "Only passkeys with PRF support (e.g. iCloud Keychain, Google Password Manager, newer security keys).",
+    "Strenger Schutz braucht die Anmeldung der App (Einstellungen → Sicherheit).":
+        "Strict protection needs the app's sign-in (Settings → Security).",
+    "Für diese Installation": "For this installation",
+    "nur Admins": "admins only",
+    "Einstellungen der Verschlüsselung für alle Benutzer speichern?": "Save the encryption settings for all users?",
+    "Grundeinstellungen": "Basics",
+    "Verschlüsselung einschalten": "Switch encryption on",
+    "Schlüssel für alle Benutzer, verschlüsselt lesen und senden.": "Keys for all users, read and send encrypted.",
+    "Schlüssel automatisch erzeugen": "Create keys automatically",
+    "Für jede eigene Absenderadresse bei der Anmeldung – im einfachen Modus ist dann nichts zu tun.":
+        "For every own sender address at sign-in – nothing to do in the simple view.",
+    "Post-Quanten-Schlüssel erlauben": "Allow post-quantum keys",
+    "Nur auf Wunsch im Expertenmodus; ältere Programme können sie nicht lesen.":
+        "Only on request in the expert view; older programs cannot read them.",
+    "Schutz der Schlüssel": "Key protection",
+    "Standard (empfohlen für die meisten)": "Standard (recommended for most)",
+    "Mit dem App-Schlüssel gesichert, nichts zu merken.": "Protected with the app key, nothing to remember.",
+    "Nur mit Passwort, Passkey oder Notfall-Code zu öffnen.": "Opened only with password, passkey or emergency code.",
+    "Benutzer dürfen den strengen Schutz wählen": "Users may choose strict protection",
+    "Notfallzugang durch Admins erlauben": "Allow emergency access by admins",
+    "Pro Benutzer einschaltbar; der Benutzer sieht es. Hilft, wenn jemand Passwort und Notfall-Code verliert.":
+        "Switched on per user; the user sees it. Helps when someone loses password and emergency code.",
+    "Senden und Lesen": "Sending and reading",
+    "Automatisch verschlüsseln": "Encrypt automatically",
+    "Wenn für alle Empfänger ein Schlüssel bekannt ist.": "When a key is known for every recipient.",
+    "Eigenen Schlüssel mitsenden (Autocrypt)": "Send own key along (Autocrypt)",
+    "So lernen die Programme der Empfänger den Schlüssel automatisch.": "So the recipients' programs learn the key automatically.",
+    "Betreff mit verschlüsseln": "Encrypt the subject too",
+    "Unterwegs steht dann nur „...“ als Betreff (RFC 9788).": "On the way the subject is only “...” (RFC 9788).",
+    "Entschlüsselten Text für die Suche speichern": "Store decrypted text for search",
+    "Aus: Verschlüsselte Mails werden nur beim Öffnen entschlüsselt und sind nicht durchsuchbar.":
+        "Off: encrypted mail is decrypted only when opened and cannot be searched.",
+    "KI-Assistent und MCP dürfen entschlüsselte Inhalte sehen": "AI assistant and MCP may see decrypted content",
+    "Aus: Verschlüsselte Mails bleiben für die KI gesperrt.": "Off: encrypted mail stays closed to the AI.",
+    "Schlüssel der Benutzer": "Users' keys",
+    "Der Notfallzugang wird eingerichtet, sobald der Benutzer seine Schlüssel das nächste Mal entsperrt. Wiederherstellen setzt seinen Schutz auf Standard zurück; er kann danach wieder streng wählen.":
+        "Emergency access is set up the next time the user unlocks their keys. Restoring puts their protection back to standard; they can choose strict again afterwards.",
+    "noch nicht eingerichtet": "not set up yet",
+    "Schlüssel": "keys",
+    "Notfallzugang": "Emergency access",
+    "aus": "off",
+    "angefordert": "requested",
+    "an": "on",
+    "Notfallzugang ausschalten": "Switch emergency access off",
+    "Notfallzugang einschalten": "Switch emergency access on",
+    "Die Schlüssel dieses Benutzers mit dem Notfallzugang öffnen und auf Standard-Schutz zurücksetzen?":
+        "Open this user's keys with the emergency access and put them back to standard protection?",
+    "Wiederherstellen": "Restore",
+    "Notfall-Code – mail-analyzer": "Emergency code – mail-analyzer",
+    "Dein Notfall-Code": "Your emergency code",
+    "Der Code wird nur jetzt angezeigt. Ausdrucken oder im Passwortmanager speichern und gut aufheben – ohne Passwort, Passkey und diesen Code lassen sich deine verschlüsselten Mails nicht mehr lesen. Ein früherer Notfall-Code gilt ab jetzt nicht mehr.":
+        "The code is shown only now. Print it or store it in your password manager and keep it safe – without password, passkey and this code your encrypted mail can no longer be read. An earlier emergency code stops working now.",
+    "Groß- und Kleinschreibung, Leerzeichen und Bindestriche spielen beim Eingeben keine Rolle.":
+        "Upper and lower case, spaces and hyphens do not matter when you type it.",
+    "Gesichert – zurück": "Saved – back",
+    "Hier lassen sich Anmeldung, Passkeys, Einmalcodes und der Schutz deiner Schlüssel ändern. Bitte bestätige deshalb jedes Mal mit einem Sicherheitsfaktor.":
+        "Sign-in, passkeys, one-time codes and the protection of your keys can be changed here. Please confirm with a security factor each time.",
+    # messages of the server
+    "Der Schlüsselbund lässt sich damit nicht öffnen.": "This does not open the key ring.",
+    "Der Passkey liefert keinen Schlüssel (PRF).": "The passkey does not provide a key (PRF).",
+    "Für diesen Benutzer gibt es keinen Notfallzugang von dir.": "You have no emergency access for this user.",
+    "Für den strengen Schutz braucht es dein Passwort oder einen Passkey mit Schlüssel-Unterstützung (PRF).":
+        "Strict protection needs your password or a passkey with key support (PRF).",
+    "Noch kein Schlüsselbund.": "No key ring yet.",
+    "Schlüsselbund beschädigt.": "Key ring damaged.",
+    "Der Schlüsselbund passt nicht zum App-Schlüssel (secret.key).": "The key ring does not match the app key (secret.key).",
+    "Schlüsselbund gesperrt – bitte mit Passwort, Passkey oder Notfall-Code entsperren.":
+        "Key ring locked – please unlock with password, passkey or emergency code.",
+    "Ungültige Adresse.": "Invalid address.",
+    "Fremder Schlüssel.": "Not your key.",
+    "Schlüssel nicht gefunden.": "Key not found.",
+    "Die Verschlüsselung ist nicht eingeschaltet.": "Encryption is not switched on.",
+    "Zu viele Fehlversuche – bitte später erneut versuchen.": "Too many failed attempts – please try again later.",
+    "Passwort oder Notfall-Code passt nicht.": "Password or emergency code does not match.",
+    "Strenger Schutz ist hier nicht möglich (nur mit Anmeldung).": "Strict protection is not possible here (needs sign-in).",
+    "Nur für eigene Absenderadressen.": "Only for your own sender addresses.",
+    "Post-Quanten-Schlüssel sind abgeschaltet.": "Post-quantum keys are switched off.",
+    "Passkey nicht bestätigt.": "Passkey not confirmed.",
+    "Mit diesem Passkey lässt sich der Schlüsselbund nicht öffnen.": "This passkey does not open the key ring.",
+    "Dieser Benutzer hat noch keinen Schlüsselbund.": "This user has no key ring yet.",
+    "Der Notfallzugang ist abgeschaltet.": "Emergency access is switched off.",
+    "Dein eigener Schlüsselbund ist noch nicht bereit – bitte zuerst hier entsperren.":
+        "Your own key ring is not ready yet – please unlock it here first.",
+    "Kein Schlüsselbund.": "No key ring.",
+})

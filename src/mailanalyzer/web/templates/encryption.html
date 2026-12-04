@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% import "_ui.html" as kit with context %}
+{% block title %}{{ _("Verschlüsselung – mail-analyzer") }}{% endblock %}
+{% block scripts %}<script src="/static/auth.js" defer></script>{% endblock %}
+{% block content %}
+<main class="page settings settings-wide encryption">
+  <div class="settings-head"><h1>{{ _("Einstellungen") }}</h1></div>
+  <div class="settings-layout">
+    {% set nav_active = "encryption" %}
+    {% include "_settings_nav.html" %}
+    <div class="settings-body">
+  <h2 class="settings-title">{{ _("Verschlüsselung") }}</h2>
+  {% if saved %}<div class="notice ok">{{ _("Gespeichert.") }}</div>{% endif %}
+  {% if error %}<div class="warn" role="alert">{{ _("Nicht gespeichert:") }} {{ _(error) }}</div>{% endif %}
+  {% if switch == "off" %}<div class="notice">{{ _("Mit MA_ENCRYPTION=off in der .env ist die Verschlüsselung abgeschaltet, egal was hier steht.") }}</div>{% endif %}
+
+  {# ------------------------------------------------------------ status in one sentence #}
+  {% if state == "off" %}
+  <p class="s-intro">{{ _("Mit Verschlüsselung kann nur der Empfänger eine Mail lesen – nicht die Mailserver unterwegs und nicht der Anbieter des Postfachs.") }}
+    {% if admin %}{{ _("Unten einschalten.") }}{% else %}{{ _("Ein Admin kann sie für diese App einschalten.") }}{% endif %}
+    <a href="/help/encryption">{{ _("Mehr dazu in der Hilfe") }}</a></p>
+  {% elif state == "nosetup" %}
+  <div class="notice">{{ _("Deine Schlüssel werden bei der nächsten Anmeldung mit Passwort automatisch eingerichtet – oder jetzt:") }}
+    <form method="post" action="/settings/encryption/setup" class="inline-form"><button type="submit">{{ _("Jetzt einrichten") }}</button></form></div>
+  {% elif state == "locked" %}
+  <div class="warn" id="unlock">{{ _("Deine Schlüssel sind gesperrt. Verschlüsselte Mails lassen sich erst lesen und senden, wenn du sie in dieser Sitzung entsperrst.") }}</div>
+  {% call kit.group(_("Schlüssel entsperren"), id="ring") %}
+    <form method="post" action="/settings/encryption/unlock" class="s-actions">
+      <input type="password" name="secret" autocomplete="current-password" required placeholder="{{ _("Passwort oder Notfall-Code") }}" aria-label="{{ _("Passwort oder Notfall-Code") }}">
+      <button type="submit">{{ _("Entsperren") }}</button>
+    </form>
+    {% if ring.passkeys %}
+    <div class="passkey-login s-actions" data-options="/settings/encryption/passkey/options" data-verify="/settings/encryption/passkey">
+      <button type="button" class="passkey-go">{{ _("Mit Passkey entsperren") }}</button>
+      <span class="muted passkey-msg" hidden></span>
+    </div>
+    {% endif %}
+  {% endcall %}
+  {% else %}
+  <div class="notice ok">✓ {{ _("Verschlüsselung ist eingerichtet. Mails an andere Benutzer dieser App und an alle, deren Schlüssel bekannt ist, werden automatisch verschlüsselt; verschlüsselte Mails an dich werden beim Öffnen entschlüsselt.") }}
+    <a href="/help/encryption">{{ _("So funktioniert es") }}</a></div>
+  {% if ring.mode == "strict" and not ring.emergency %}
+  <div class="warn" id="emergency-missing">{{ _("Es gibt noch keinen Notfall-Code. Ohne ihn sind deine verschlüsselten Mails verloren, wenn du Passwort und Passkey verlierst.") }}
+    <form method="post" action="/settings/encryption/emergency" class="inline-form"><button type="submit">{{ _("Notfall-Code erzeugen") }}</button></form></div>
+  {% endif %}
+  {% endif %}
+
+  {% if state in ("open", "locked") %}
+  {# ------------------------------------------------------------ keys per address #}
+  {% if not simple or missing %}
+  <h3 class="s-section" id="keys">{{ _("Deine Schlüssel") }}</h3>
+  {% for address, keys in by_address.items() %}
+  {% call kit.group(address) %}
+    {% for k in keys %}
+    {% call kit.row((_("Aktiv") if not k.revoked_at else _("Zurückgezogen")) ~ " · " ~ _(algorithms.get(k.algorithm, k.algorithm)),
+                    _("Fingerabdruck") ~ ": " ~ fpr(k.fingerprint) ~ " · " ~ _("Erstellt") ~ ": " ~ (k.created_at|dt), tag="div", cls="key-row" ~ (" off" if k.revoked_at else "")) %}
+      <a href="/settings/encryption/keys/{{ k.id }}.asc" download>{{ _("Öffentlichen Schlüssel laden") }}</a>
+      {% if not k.revoked_at %}<form method="post" action="/settings/encryption/keys/{{ k.id }}/revoke" class="ask-confirm" data-confirm="{{ _("Diesen Schlüssel zurückziehen? Mails, die damit verschlüsselt wurden, bleiben lesbar; neue Mails an dich werden mit einem neuen Schlüssel verschlüsselt.") }}"><button type="submit" class="link danger">{{ _("Zurückziehen") }}</button></form>{% endif %}
+    {% endcall %}
+    {% else %}
+    <p class="muted">{{ _("Noch kein Schlüssel.") }}</p>
+    {% endfor %}
+    {% if state == "open" %}
+    <form method="post" action="/settings/encryption/keys" class="s-actions">
+      <input type="hidden" name="address" value="{{ address }}">
+      {% if policy.allow_pq and not simple %}<label class="inline"><input type="checkbox" name="pq"> {{ _("Post-Quanten (v6, nicht jedes Programm kann ihn lesen)") }}</label>{% endif %}
+      <button type="submit">{{ _("Neuen Schlüssel erzeugen") }}</button>
+    </form>
+    {% endif %}
+  {% endcall %}
+  {% endfor %}
+  {% endif %}
+
+  {# ------------------------------------------------------------ protection #}
+  {% if not simple or ring.mode == "strict" %}
+  <h3 class="s-section" id="ring">{{ _("Schutz deiner Schlüssel auf dem Server") }}</h3>
+  {% call kit.group(note=_("Standard: Die App sichert deine Schlüssel mit ihrem eigenen Schlüssel (secret.key) – nichts zu merken, nichts zu verlieren. Streng: Nur dein Passwort, ein Passkey oder dein Notfall-Code öffnen sie; auch wer Server und Datenbank hat, kann deine verschlüsselten Mails dann nicht lesen.")) %}
+    {% call kit.row(_("Schutzstufe"), (_("Streng") if ring.mode == "strict" else _("Standard")), tag="div") %}
+      {% if state == "open" %}
+      {% if ring.mode == "strict" %}
+      <form method="post" action="/settings/encryption/mode" class="ask-confirm" data-confirm="{{ _("Zurück zu Standard? Die App kann deine Schlüssel dann wieder mit ihrem eigenen Schlüssel öffnen.") }}"><input type="hidden" name="mode" value="standard"><button type="submit" class="link">{{ _("Zu Standard wechseln") }}</button></form>
+      {% elif policy.allow_strict and session_mode %}
+      <form method="post" action="/settings/encryption/mode" class="inline-form">
+        <input type="hidden" name="mode" value="strict">
+        {% if has_password %}<input type="password" name="password" autocomplete="current-password" required placeholder="{{ _("Passwort") }}" aria-label="{{ _("Passwort") }}">{% endif %}
+        <button type="submit">{{ _("Streng schützen") }}</button>
+      </form>
+      {% endif %}
+      {% endif %}
+    {% endcall %}
+    {% call kit.row(_("Wodurch sie sich öffnen lassen"), tag="div") %}
+      <span>{% if ring.password %}{{ _("Passwort") }}{% endif %}{% if ring.passkeys %}{% if ring.password %} · {% endif %}{{ ring.passkeys|length }} {{ _("Passkey(s)") }}{% endif %}{% if ring.emergency %} · {{ _("Notfall-Code") }}{% endif %}{% if ring.escrow == "on" %} · {{ _("Notfallzugang des Admins") }}{% elif ring.escrow == "pending" %} · {{ _("Notfallzugang des Admins (wird beim nächsten Entsperren eingerichtet)") }}{% endif %}{% if ring.mode == "standard" %} · {{ _("App-Schlüssel") }}{% endif %}</span>
+    {% endcall %}
+    {% if state == "open" %}
+    {% call kit.row(_("Notfall-Code"), (_("Erzeugt am") ~ " " ~ (ring.emergency_at|dt)) if ring.emergency else _("Noch keiner – für den strengen Schutz dringend empfohlen."), tag="div") %}
+      <form method="post" action="/settings/encryption/emergency" class="ask-confirm" data-confirm="{{ _("Neuen Notfall-Code erzeugen? Der bisherige gilt dann nicht mehr.") }}"><button type="submit">{{ _("Neuen Notfall-Code erzeugen") }}</button></form>
+    {% endcall %}
+    {% if passkeys %}
+    <div class="passkey-login s-actions" data-options="/settings/encryption/passkey/options" data-verify="/settings/encryption/passkey">
+      <button type="button" class="passkey-go">{{ _("Passkey als Schlüssel hinzufügen") }}</button>
+      <span class="sr-help">{{ _("Nur Passkeys mit PRF-Unterstützung (z. B. iCloud-Schlüsselbund, Google Passwortmanager, neuere Sicherheitsschlüssel).") }}</span>
+      <span class="muted passkey-msg" hidden></span>
+    </div>
+    {% endif %}
+    {% endif %}
+    {% if not session_mode %}<p class="muted">{{ _("Strenger Schutz braucht die Anmeldung der App (Einstellungen → Sicherheit).") }}</p>{% endif %}
+  {% endcall %}
+  {% endif %}
+  {% endif %}
+
+  {# ------------------------------------------------------------ admin #}
+  {% if admin %}
+  <h3 class="s-section" id="admin">{{ _("Für diese Installation") }} <span class="muted small">({{ _("nur Admins") }})</span></h3>
+  <form method="post" action="/settings/encryption/policy" class="ask-confirm" data-confirm="{{ _("Einstellungen der Verschlüsselung für alle Benutzer speichern?") }}">
+    {% call kit.group(_("Grundeinstellungen")) %}
+      {{ kit.switch("enabled", policy.enabled, _("Verschlüsselung einschalten"), _("Schlüssel für alle Benutzer, verschlüsselt lesen und senden.")) }}
+      {{ kit.switch("auto_keys", policy.auto_keys, _("Schlüssel automatisch erzeugen"), _("Für jede eigene Absenderadresse bei der Anmeldung – im einfachen Modus ist dann nichts zu tun."), cls="sub", dep="enabled") }}
+      {{ kit.switch("allow_pq", policy.allow_pq, _("Post-Quanten-Schlüssel erlauben"), _("Nur auf Wunsch im Expertenmodus; ältere Programme können sie nicht lesen."), cls="sub", dep="enabled") }}
+    {% endcall %}
+    {% call kit.group(_("Schutz der Schlüssel")) %}
+      <div class="choice-cards">
+        {{ kit.choice("default_mode", "standard", policy.default_mode == "standard", _("Standard (empfohlen für die meisten)"), _("Mit dem App-Schlüssel gesichert, nichts zu merken.")) }}
+        {{ kit.choice("default_mode", "strict", policy.default_mode == "strict", _("Streng"), _("Nur mit Passwort, Passkey oder Notfall-Code zu öffnen.")) }}
+      </div>
+      {{ kit.switch("allow_strict", policy.allow_strict, _("Benutzer dürfen den strengen Schutz wählen")) }}
+      {{ kit.switch("allow_escrow", policy.allow_escrow, _("Notfallzugang durch Admins erlauben"), _("Pro Benutzer einschaltbar; der Benutzer sieht es. Hilft, wenn jemand Passwort und Notfall-Code verliert.")) }}
+    {% endcall %}
+    {% call kit.group(_("Senden und Lesen")) %}
+      {{ kit.switch("auto_encrypt", policy.auto_encrypt, _("Automatisch verschlüsseln"), _("Wenn für alle Empfänger ein Schlüssel bekannt ist.")) }}
+      {{ kit.switch("autocrypt", policy.autocrypt, _("Eigenen Schlüssel mitsenden (Autocrypt)"), _("So lernen die Programme der Empfänger den Schlüssel automatisch.")) }}
+      {{ kit.switch("protect_subject", policy.protect_subject, _("Betreff mit verschlüsseln"), _("Unterwegs steht dann nur „...“ als Betreff (RFC 9788).")) }}
+      {{ kit.switch("keep_plaintext", policy.keep_plaintext, _("Entschlüsselten Text für die Suche speichern"), _("Aus: Verschlüsselte Mails werden nur beim Öffnen entschlüsselt und sind nicht durchsuchbar.")) }}
+      {{ kit.switch("ai_may_read", policy.ai_may_read, _("KI-Assistent und MCP dürfen entschlüsselte Inhalte sehen"), _("Aus: Verschlüsselte Mails bleiben für die KI gesperrt.")) }}
+    {% endcall %}
+    <div class="form-actions s-group"><button type="submit">{{ _("Speichern") }}</button></div>
+  </form>
+  {% if policy.enabled %}
+  {% call kit.group(_("Schlüssel der Benutzer"), note=_("Der Notfallzugang wird eingerichtet, sobald der Benutzer seine Schlüssel das nächste Mal entsperrt. Wiederherstellen setzt seinen Schutz auf Standard zurück; er kann danach wieder streng wählen.")) %}
+    {% for r in admin.user_rings %}
+    {% call kit.row(r.user.label, (_("noch nicht eingerichtet") if not r.ring.exists else ((_("Streng") if r.ring.mode == "strict" else _("Standard")) ~ " · " ~ r.keys ~ " " ~ _("Schlüssel") ~ " · " ~ _("Notfallzugang") ~ ": " ~ {"off": _("aus"), "pending": _("angefordert"), "on": _("an")}[r.ring.escrow])), tag="div") %}
+      {% if r.ring.exists and policy.allow_escrow %}
+      <form method="post" action="/settings/encryption/escrow/{{ r.user.id }}" class="inline-form">
+        <input type="hidden" name="on" value="{{ "off" if r.ring.escrow != "off" else "on" }}">
+        <button type="submit" class="link">{{ _("Notfallzugang ausschalten") if r.ring.escrow != "off" else _("Notfallzugang einschalten") }}</button>
+      </form>
+      {% if r.ring.escrow == "on" and r.ring.mode == "strict" %}
+      <form method="post" action="/settings/encryption/escrow/{{ r.user.id }}/restore" class="ask-confirm" data-confirm="{{ _("Die Schlüssel dieses Benutzers mit dem Notfallzugang öffnen und auf Standard-Schutz zurücksetzen?") }}"><button type="submit" class="link danger">{{ _("Wiederherstellen") }}</button></form>
+      {% endif %}
+      {% endif %}
+    {% endcall %}
+    {% endfor %}
+  {% endcall %}
+  {% endif %}
+  {% endif %}
+    </div>
+  </div>
+</main>
+{% endblock %}

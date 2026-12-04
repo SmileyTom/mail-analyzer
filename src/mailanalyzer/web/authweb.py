@@ -259,10 +259,11 @@ FLOW_MAX_FAILURES = 5   # wrong factors in one login attempt before it starts ov
 
 
 def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_reply: bool = False,
-             username: str = ""):
+             username: str = "", unlock=None):
     """Run one login step. ``verify(s)`` returns True when the factor is valid;
-    it runs as the user who logs in (their factors only). Returns a redirect
-    (or JSON for passkeys)."""
+    it runs as the user who logs in (their factors only). ``unlock(s, uid, row,
+    token)`` runs after a valid factor and may open the user's key ring
+    (keysweb). Returns a redirect (or JSON for passkeys)."""
     webapp = _webapp()
     ip = webapp.client_ip(request)
     name_key = "user:" + username.strip().lower()[:64] if username.strip() else None
@@ -339,6 +340,8 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
                 ok = True
         if ok and uid:
             flow["user"] = uid
+            if unlock is not None:
+                unlock(s, uid, row, token or request.cookies.get(auth.COOKIE))
         flow.pop("challenge", None)
         if not ok:
             flow["fails"] = int(flow.get("fails") or 0) + 1
@@ -350,7 +353,13 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
         else:
             failure = False
             if auth.is_complete(paths, flow["done"]):
+                old_box, old_token = row.key_box, token or request.cookies.get(auth.COOKIE)
                 new_token = auth.finish(s, row, uid, flow["done"])
+                s.flush()
+                _keysweb().on_login_done(
+                    s, uid, old_box, old_token,
+                    s.get(AuthSession, auth._hash_token(new_token)) if new_token else row,
+                    new_token or old_token, request.app.state.config)
                 who = s.get(AppUser, uid)
                 who.last_login_at = utcnow()
                 token = new_token or token
@@ -394,9 +403,11 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
 async def login_password(request: Request):
     form = await request.form()
     pw = str(form.get("password") or "")
+    config = request.app.state.config
     return await run_in_threadpool(_advance, request, "password", lambda s: auth.check_password(s, pw),
                                    str(form.get("next") or ""), str(form.get("reauth") or ""), False,
-                                   str(form.get("username") or ""))
+                                   str(form.get("username") or ""),
+                                   lambda s, uid, row, tok: _keysweb().on_password(s, uid, row, tok, pw, config))
 
 
 @router.post("/login/totp")
@@ -443,6 +454,7 @@ def login_passkey_options(request: Request):
             raise HTTPException(400, "Bitte zuerst Benutzername und Passwort eingeben")
         with tenancy.as_user(uid):
             options, challenge = auth.authentication_options(s, rp_id, _require_uv(settings))
+            options = _keysweb().with_prf(options, s, uid)
         flow["challenge"] = auth._b64(challenge)
         row.flow = flow
     resp = Response(options, media_type="application/json")
@@ -466,8 +478,10 @@ async def login_passkey(request: Request, payload: dict = Body(...)):
         return auth.verify_passkey(s, credential, auth._unb64(challenge), rp_id, origin,
                                    _require_uv(settings)) is not None
 
+    config = request.app.state.config
     return await run_in_threadpool(_advance, request, "passkey", verify, str(payload.get("next") or ""),
-                                   str(payload.get("reauth") or ""), True)
+                                   str(payload.get("reauth") or ""), True, "",
+                                   lambda s, uid, row, tok: _keysweb().on_passkey(s, uid, row, tok, credential, config))
 
 
 @router.post("/logout")
@@ -533,33 +547,50 @@ def drop_unlock(session_id: str | None) -> None:
             _sec_challenges.pop(session_id, None)
 
 
-def require_unlock(request: Request) -> Response | None:
+def unlock_next(value: str | None) -> str:
+    """Where to go after the security factor: only back into the settings."""
+    value = str(value or "")
+    if (value.startswith("/settings/") and "//" not in value and "\\" not in value and ".." not in value
+            and not value.startswith(UNLOCK_URL) and len(value) < 200):
+        return value
+    return "/settings/security"
+
+
+def require_unlock(request: Request, back: str | None = None) -> Response | None:
     if getattr(request.state, "auth_mode", "none") != "session" or has_unlock(request):
         return None
     with _factory(request)() as s:
         if not sec_factors(s):
             return None
+    url = UNLOCK_URL
+    target = unlock_next(back or (request.url.path if request.method == "GET" else ""))
+    if target != "/settings/security":
+        url += "?" + urlencode({"next": target})
     if is_navigation(request):
-        return RedirectResponse(UNLOCK_URL, status_code=303)
-    return JSONResponse({"error": "Bitte Sicherheitsfaktor bestätigen", "reauth": UNLOCK_URL}, status_code=401)
+        return RedirectResponse(url, status_code=303)
+    return JSONResponse({"error": "Bitte Sicherheitsfaktor bestätigen", "reauth": url}, status_code=401)
 
 
 @router.get(UNLOCK_URL, response_class=HTMLResponse)
-def unlock_page(request: Request, error: str = ""):
+def unlock_page(request: Request, error: str = "", next: str = ""):
     webapp = _webapp()
+    target = unlock_next(next)
     if getattr(request.state, "auth_mode", "none") != "session" or has_unlock(request):
-        return RedirectResponse("/settings/security", status_code=303)
+        return RedirectResponse(target, status_code=303)
     with _factory(request)() as s:
         factors = sec_factors(s)
         return webapp.templates.TemplateResponse(request, "unlock.html", {
             "ui": webapp.effective_ui(s, request.app.state.config), "factors": factors, "error": error,
-            "factor_labels": FACTOR_LABELS,
+            "factor_labels": FACTOR_LABELS, "next": target,
             "recovery_possible": auth.recovery_left(s) > 0 and any(f in ("totp", "passkey") for f in factors),
         })
 
 
-def _unlock_step(request: Request, factor: str, verify, json_reply: bool = False) -> Response:
+def _unlock_step(request: Request, factor: str, verify, json_reply: bool = False, next: str = "",
+                 after=None) -> Response:
     webapp = _webapp()
+    target = unlock_next(next)
+    again = UNLOCK_URL + ("?" + urlencode({"next": target}) + "&" if target != "/settings/security" else "?")
     ip = webapp.client_ip(request)
     if getattr(request.state, "auth_mode", "none") != "session" or not _sid(request):
         raise HTTPException(400, "keine Anmeldung aktiv")
@@ -567,11 +598,13 @@ def _unlock_step(request: Request, factor: str, verify, json_reply: bool = False
     if webapp._blocked(ip, time.monotonic(), webapp.LOGIN_MAX_PER_IP) or webapp._blocked(user_key, time.monotonic()):
         msg = "Zu viele fehlgeschlagene Anmeldungen – bitte später erneut versuchen."
         return (JSONResponse({"error": msg}, status_code=429) if json_reply
-                else RedirectResponse(UNLOCK_URL + "?" + urlencode({"error": msg}), status_code=303))
+                else RedirectResponse(again + urlencode({"error": msg}), status_code=303))
     with session_scope(_factory(request)) as s:
         allowed = sec_factors(s)
         ok = (factor in allowed or (factor == "recovery" and any(f in ("totp", "passkey") for f in allowed))) \
             and verify(s)
+        if ok and after is not None:
+            after(s)
     if not ok:
         webapp._record_failure(ip, time.monotonic())
         webapp._record_failure(user_key, time.monotonic())
@@ -579,29 +612,41 @@ def _unlock_step(request: Request, factor: str, verify, json_reply: bool = False
         webapp.auth_log.warning("security unlock failed (%s) from %s", factor, ip)
         msg = {"password": "Passwort falsch.", "passkey": "Passkey wurde nicht akzeptiert."}.get(factor, "Code ungültig.")
         return (JSONResponse({"error": msg}, status_code=400) if json_reply
-                else RedirectResponse(UNLOCK_URL + "?" + urlencode({"error": msg}), status_code=303))
+                else RedirectResponse(again + urlencode({"error": msg}), status_code=303))
     _grant(request)
     webapp.auth_log.info("security area unlocked (%s) from %s", factor, ip)
-    return (JSONResponse({"ok": True, "next": "/settings/security"}) if json_reply
-            else RedirectResponse("/settings/security", status_code=303))
+    return (JSONResponse({"ok": True, "next": target}) if json_reply
+            else RedirectResponse(target, status_code=303))
 
 
 @router.post(UNLOCK_URL + "/password")
 async def unlock_password(request: Request):
-    pw = str((await request.form()).get("password") or "")
-    return await run_in_threadpool(_unlock_step, request, "password", lambda s: auth.check_password(s, pw))
+    form = await request.form()
+    pw = str(form.get("password") or "")
+    token = request.cookies.get(auth.COOKIE)
+    uid = tenancy.user_id()
+
+    def open_keys(s):                           # the password also opens strictly protected keys
+        _keysweb().on_password(s, uid, auth.get_session(s, token), token, pw, request.app.state.config)
+
+    return await run_in_threadpool(_unlock_step, request, "password", lambda s: auth.check_password(s, pw),
+                                   False, str(form.get("next") or ""), open_keys)
 
 
 @router.post(UNLOCK_URL + "/totp")
 async def unlock_totp(request: Request):
-    code = str((await request.form()).get("code") or "")
-    return await run_in_threadpool(_unlock_step, request, "totp", lambda s: auth.check_totp(s, code))
+    form = await request.form()
+    code = str(form.get("code") or "")
+    return await run_in_threadpool(_unlock_step, request, "totp", lambda s: auth.check_totp(s, code),
+                                   False, str(form.get("next") or ""))
 
 
 @router.post(UNLOCK_URL + "/recovery")
 async def unlock_recovery(request: Request):
-    code = str((await request.form()).get("code") or "")
-    return await run_in_threadpool(_unlock_step, request, "recovery", lambda s: auth.use_recovery_code(s, code))
+    form = await request.form()
+    code = str(form.get("code") or "")
+    return await run_in_threadpool(_unlock_step, request, "recovery", lambda s: auth.use_recovery_code(s, code),
+                                   False, str(form.get("next") or ""))
 
 
 @router.post(UNLOCK_URL + "/passkey/options")
@@ -627,7 +672,7 @@ async def unlock_passkey(request: Request, payload: dict = Body(...)):
     def verify(s):
         return bool(challenge) and auth.verify_passkey(s, credential, challenge, rp_id, origin, True) is not None
 
-    return await run_in_threadpool(_unlock_step, request, "passkey", verify, True)
+    return await run_in_threadpool(_unlock_step, request, "passkey", verify, True, str(payload.get("next") or ""))
 
 
 # ------------------------------------------------------------ security page
@@ -670,6 +715,11 @@ def security_page(request: Request, saved: str = "", error: str = "", totp: int 
             "codes": None, "password_min": auth.PASSWORD_MIN, "login_reset": _users().login_reset_info(s),
             "ha": _haweb().page_context(s) if is_admin(request) else None,
         })
+
+
+def _keysweb():
+    from . import keysweb
+    return keysweb
 
 
 def _haweb():
@@ -762,6 +812,8 @@ async def security_password(request: Request):
                 request.state.login_failed = True
                 return _security_redirect(error="Bisheriges Passwort falsch.")
             await run_in_threadpool(auth.set_password, s, pw)
+            await run_in_threadpool(_keysweb().on_password_changed, s, request,
+                                    getattr(request.state, "user_id", None) or tenancy.owner_default(), old, pw)
             # every other login of this user ends (this one stays)
             ended = auth.revoke_all(s, except_id=_sid(request))
     except ValueError as exc:
@@ -824,6 +876,8 @@ def security_delete_credential(request: Request, cred_id: int):
         problem = _can_remove(s, cred)
         if problem:
             return _security_redirect(error=problem)
+        if cred.kind == "passkey":
+            _keysweb().on_passkey_removed(s, cred.owner_id, cred)
         s.delete(cred)
     return _security_redirect(saved="1")
 
@@ -852,6 +906,7 @@ def security_passkey_options(request: Request):
     origin, rp_id = origin_and_rp(request)
     with session_scope(_factory(request)) as s:
         options, challenge = auth.registration_options(s, rp_id, "mail-analyzer")
+        options = _keysweb().with_prf_create(options)
         set_user_value(s, REG_CHALLENGE, {"challenge": auth._b64(challenge), "at": utcnow().isoformat()})
     return Response(options, media_type="application/json")
 

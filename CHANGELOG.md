@@ -5,13 +5,23 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
-**Before updating:** the update changes the database (migrations 0025 and 0026) – save the database and
+**Before updating:** the update changes the database (migrations 0025 to 0027) – save the database and
 `data/secret.key` first (commands in [docs/SETUP.md](docs/SETUP.md#backup)). All mail is analysed again in
 the background (pipeline 8). If your `config.yaml` lists `analysis.modules`, add `e2e` and `transport`
 (see `config/config.example.yaml`).
 
 ### New
 
+- Own OpenPGP keys (off by default, Settings → Encryption): with encryption switched on, every user
+  gets a key ring and a key per sender address at sign-in – nothing to do in the simple view. Two
+  protection levels, the admin picks the default: *Standard* (keys protected with `secret.key`) and
+  *Strict* (only the password, a passkey with PRF or a printable emergency code opens them; the key
+  is held only for the session, sealed with the session cookie). Optional emergency access by
+  admins per user (off by default, visible to the user). Public keys of all users are in an internal
+  directory; keys can be downloaded, revoked and created anew (post-quantum v6 as an expert option).
+  `MA_ENCRYPTION=off` switches it all off. Needs `pysequoia` (pinned).
+- Confirming the security factor returns to the settings page it was asked for (encryption), and
+  confirming with the password also unlocks strictly protected keys.
 - Sign-in through Home Assistant (off by default): a small Home Assistant app can hand over a
   signed one-time token (Ed25519, at most 60 seconds, each nonce only once, only for this app's
   address) to `/login/ha`. By default it counts as one factor – it takes the place of the password

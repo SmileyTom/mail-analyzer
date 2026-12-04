@@ -6,6 +6,7 @@
   {% endif %}{% endfor %}
   <a href="/settings/ai" class="{% if nav_active == "ai" %}active{% endif %}">{{ icon("ai") }} {{ _("KI & MCP") }}</a>
   <a href="/settings/security" class="{% if nav_active == "security" %}active{% endif %}">{{ icon("lock") }} {{ _("Sicherheit") }}</a>
+  <a href="/settings/encryption" class="{% if nav_active == "encryption" %}active{% endif %}">{{ icon("key") }} {{ _("Verschlüsselung") }}</a>
   {% if is_admin %}<a href="/settings/users" class="{% if nav_active == "users" %}active{% endif %}">{{ icon("users") }} {{ _("Benutzer") }}</a>{% endif %}
   <a href="/about" class="{% if nav_active == "about" %}active{% endif %}">{{ icon("info") }} {{ _("Über") }}</a>
   {% if is_admin %}<form method="post" action="/setup/restart" class="setup-restart"><button type="submit" class="link">{{ icon("restart") }} {{ _("Einrichtung erneut ausführen") }}</button></form>{% endif %}
