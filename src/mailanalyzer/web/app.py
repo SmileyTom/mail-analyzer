@@ -38,6 +38,7 @@ from ..actions import ActionError, ActionService, ImapPool
 from ..analysis import PIPELINE_VERSION, AnalysisRunner, latest_results
 from ..colors import PALETTE, TAG_AUTO, account_colors, norm_color
 from ..bimilogo import logos_for
+from . import cryptoweb
 from ..contacts import contact_addresses
 from ..config import ALL_TABS, AppConfig, get_config
 from ..folderroles import folder_roles, sort_key as folder_sort_key
@@ -1064,6 +1065,7 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
     ctx["ai_opinion"] = s.scalar(select(AiOpinion).where(AiOpinion.message_id == msg.id)
                                  .order_by(AiOpinion.id.desc()).limit(1))
     ctx["bimi"] = logos_for(s, [msg], ui.bimi_logos, ui.simple_strict).get(msg.id)
+    ctx["e2e"] = cryptoweb.e2e_of(s, msg.id)     # lock / seal next to the subject
     headers = raw_headers(raw)
     by_name: dict[str, list[str]] = {}
     for name, value in headers:
@@ -1097,7 +1099,7 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
         limit = 2_000_000
         ctx["raw_text"] = raw[:limit].decode("utf-8", errors="replace")
         ctx["raw_truncated"] = len(raw) > limit
-    elif tab in ("auth", "route", "indicators"):
+    elif tab in ("auth", "route", "indicators", "crypto"):
         results = latest_results(s, msg.id)
         ctx["results"] = {k: v for k, v in results.items()}
         ctx["pending"] = msg.analysis_version < PIPELINE_VERSION
@@ -1106,6 +1108,8 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
             from ..models import BimiLogo
             dom = (msg.from_addr or "").rpartition("@")[2].strip(">").lower()
             ctx["bimi_row"] = s.get(BimiLogo, dom) if dom else None
+        if tab == "crypto":
+            cryptoweb.crypto_tab(s, msg, ctx, config)
     elif tab == "history":
         ctx["events"] = list(s.scalars(select(Event).where(Event.message_id == msg.id)
                                        .order_by(Event.created_at, Event.id)))
@@ -1115,7 +1119,7 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
 
 
 TABS = [("message", "Nachricht"), ("indicators", "Auffälligkeiten"), ("auth", "Authentifizierung"),
-        ("route", "Route"),
+        ("route", "Route"), ("crypto", "Verschlüsselung"),
         ("headers", "Header"), ("mime", "Struktur"), ("raw", "Rohdaten"), ("history", "Verlauf")]
 
 
@@ -2116,6 +2120,7 @@ def settings_page(request: Request, saved: int = 0, error: str = "", deleted: in
             "backup_password_unreadable": "backup" in appconfig.UNREADABLE,
             "backup_own_password": backup_mod.has_user_password(s, tenancy.owner_default()),
             "backup_folder": _backup_folder(s), "imported": _imported(imported),
+            "checks": config.checks,
         })
 
 
@@ -2200,7 +2205,8 @@ async def settings_save(request: Request):
                 appconfig.save_sections(s, file_cfg, {
                     "compose": {"enabled": form.get("compose_enabled") == "on",
                                 "undo_seconds": form.get("undo_seconds") or config.compose.undo_seconds},
-                    "upload": {"enabled": form.get("upload_enabled") == "on"}})
+                    "upload": {"enabled": form.get("upload_enabled") == "on"},
+                    **cryptoweb.checks_values(form)})
                 if config.compose.enabled and form.get("max_attachment_mb") is not None:
                     save_compose_limits(s, config, {
                         "max_attachment_mb": str(form.get("max_attachment_mb") or "").replace(",", "."),
