@@ -1,0 +1,98 @@
+---
+title: Suchen
+section: search
+order: 10
+keywords: [Suche, suchen, Filter, Freitext, from, to, subject, dkim, spf, dmarc, risk, tag, account, after, before, verneinen, Relevanz, sortieren]
+summary: >-
+  Freitext findet Wörter in Betreff, Absender, Empfängern und Text. Mit Filtern wie
+  dmarc:fail oder has:attachment suchst du gezielt nach Prüfergebnissen und Eigenschaften.
+---
+
+Das Suchfeld steht oben in der Mail-Ansicht; [[key:/]] springt hinein. Die Suche durchsucht
+**alle** Mails: alle Postfächer, alle Ordner, auch hochgeladene und auf dem Server gelöschte.
+
+## Freitext {#freitext}
+
+Tippe einfach Wörter ein. Gefunden wird, was in Betreff, Absendername, Absenderadresse,
+Empfängern oder im Text vorkommt; mehrere Wörter müssen alle vorkommen. Die Suchbegriffe werden
+in der Liste hervorgehoben, und bei Treffern im Text erscheint die passende Textstelle.
+
+[[tip]]
+Der Freitext sucht nach ganzen Wörtern. Für einen Wortteil nimm einen Filter:
+`subject:rechn` findet auch „Rechnung“ und „Rechnungen“.
+[[/tip]]
+
+## Filter {#filter}
+
+Filter haben die Form `schlüssel:wert`. Werte mit Leerzeichen setzt du in Anführungszeichen:
+`subject:"Ihre Rechnung"`. Groß- und Kleinschreibung spielt keine Rolle.
+
+| Filter | Findet |
+|---|---|
+| `from:example.com` | Absender – Adresse oder Name enthält den Wert |
+| `to:ich@example.org` | Empfänger enthält den Wert |
+| `subject:rechnung` | Betreff enthält den Wert |
+| `dkim:fail` · `spf:softfail` · `dmarc:none` · `arc:pass` | Ergebnis der eigenen Prüfung. Werte: `pass`, `fail`, `softfail`, `neutral`, `none`, `temperror`, `permerror` |
+| `d:example.org` | mit [DKIM](dkim) signiert von genau dieser Domain |
+| `risk:high` · `risk:warn` · `risk:ok` | Stufe der [Auffälligkeiten](tab-indicators): kritisch, Hinweis, unauffällig |
+| `is:suspicious` | dasselbe wie `risk:high` |
+| `has:attachment` | mit Anhang |
+| `is:unread` · `is:read` | ungelesen bzw. gelesen |
+| `is:flagged` | markiert (Stern) |
+| `is:deleted` | auf dem Server gelöscht |
+| `is:upload` | von dir hochgeladen |
+| `is:unanalyzed` | noch nicht geprüft |
+| `tag:phishing` | mit diesem [Tag](tags-searches) (ganzer Name) |
+| `is:contact` | Absender steht im [Adressbuch](contacts) |
+| `contact:"Anna Berg"` | Mails eines Kontakts – Name oder Adresse enthält den Wert |
+| `contact:mismatch` · `contact:changed` · `contact:ok` | Kontakt anders bestätigt als sonst · anders signiert · wie gewohnt ([mehr](contacts#bewertung)) |
+| `account:anna-example-org` | aus diesem Postfach – die Kennung steht in der Adresszeile, wenn du das Postfach unter [Postfächer](mailboxes#bearbeiten) bearbeitest |
+| `after:2025-01-01` | Datum am oder nach diesem Tag |
+| `before:2025-02-01` | Datum vor diesem Tag |
+
+Ein vorangestelltes `-` verneint einen Filter: `-from:newsletter` schließt alles aus, dessen
+Absender „newsletter“ enthält.
+
+Einige Werte gehen auch auf Deutsch: `has:anhang`, `is:ungelesen`, `is:gelesen`, `is:markiert`,
+`is:gelöscht`, `is:kontakt`, `is:verdächtig`, `contact:abweichend`.
+
+Ein unbekannter Wert (etwa `is:irgendwas`) oder ein ungültiges Datum erscheint als Hinweis über
+der Liste.
+
+## Kombinieren {#kombinieren}
+
+Alles, was du eingibst, muss zutreffen. Ein paar Beispiele:
+
+| Suche | Findet |
+|---|---|
+| `dmarc:fail -from:newsletter` | nicht bestätigte Absender, ohne Newsletter |
+| `risk:high has:attachment after:2025-01-01` | kritische Mails mit Anhang seit Jahresbeginn 2025 |
+| `is:contact contact:mismatch` | Mails, die sich als dein Kontakt ausgeben, aber anders bestätigt sind |
+| `dkim:pass -d:example.com from:example.com` | signiert, aber nicht von der Absender-Domain selbst |
+| `tag:phishing is:upload` | hochgeladene Mails, die du als Phishing markiert hast |
+
+## Wo gesucht wird {#bereich}
+
+Standardmäßig sucht die App **überall**. Bist du in einem Ordner oder einer Sammelansicht, steht
+über der Liste **Suchen in:** – dort wählst du „Überall“ oder nur den aktuellen Ordner.
+
+[[shot:search-scope|Suchergebnis mit „Suchen in:“, „Sortieren:“ und hervorgehobenen Treffern]]
+
+## Sortierung {#sortierung}
+
+Mit Freitext sortiert die App nach **Relevanz**: Treffer im Betreff zählen am meisten, dann
+Absender, dann Empfänger, zuletzt der Text. Über **Sortieren:** schaltest du auf **Datum** um.
+Ohne Freitext ist die Liste immer nach Datum sortiert.
+
+## Suche speichern {#speichern}
+
+Eine Suche, die du öfter brauchst, legst du mit **Suche speichern** neben dem Listentitel in die
+Seitenleiste. Siehe [Gespeicherte Suchen](tags-searches#gespeicherte-suchen).
+
+[[details:Für Fachleute]]
+- `after:` und `before:` beziehen sich auf den `Date:`-Header der Mail.
+- `d:` vergleicht mit allen Domains, die eine DKIM-Signatur der Mail tragen (`d=`), unabhängig
+  vom Ergebnis.
+- Die Ergebnisfilter (`dkim:`, `spf:` …) beziehen sich auf die eigene Nachprüfung, nicht auf die
+  Kopfzeilen des Anbieters.
+[[/details]]

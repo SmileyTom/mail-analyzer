@@ -1,0 +1,130 @@
+---
+title: Mails schreiben
+section: writing
+order: 10
+keywords: [schreiben, senden, antworten, weiterleiten, als Anhang, Editor, formatiert, HTML, Klartext, zitieren, Warnung, Limits, Signatur, Anhang]
+summary: >-
+  Neue Mail, Antwort oder Weiterleitung – als Klartext oder formatiert. Vor dem Senden prüft die
+  App Empfänger und Inhalt auf typische Fehler und Fallen.
+---
+
+## Voraussetzungen {#voraussetzungen}
+
+Schreiben ist ausgeschaltet, bis du es brauchst:
+
+1. Ein Admin schaltet unter [Einstellungen → Funktionen](/settings?tab=features) „Mails
+   schreiben und senden“ ein.
+2. Im Postfach schaltest du „Mails aus diesem Postfach senden“ ein. Das braucht den Zugriff
+   „Lesen und aufräumen“, weil die App die gesendete Mail im Ordner „Gesendet“ ablegt und
+   Antworten markiert. Siehe [Postfächer](mailboxes#senden).
+
+Danach erscheint oben **✎ Neue E-Mail** (Taste [[key:n]]), und in jeder Mail die Knöpfe zum
+Antworten. Der Editor öffnet sich in einem eigenen Tab.
+
+## Antworten und weiterleiten {#antworten}
+
+| Knopf | Taste | Wirkung |
+|---|---|---|
+| ↩ Antworten | [[key:r]] | an den Absender (bzw. an die Antwortadresse) |
+| ↩↩ Allen antworten | [[key:a]] | an Absender und alle Empfänger, ohne deine eigenen Adressen |
+| → Weiterleiten | [[key:f]] | den Text weiterleiten, ohne Anhänge |
+| Weiterleiten mit Anhängen | | Text und Anhänge weiterleiten |
+| Als Anhang weiterleiten | | das Original unverändert als `.eml` anhängen |
+
+**Als Anhang weiterleiten** ist der richtige Weg, um Spam oder Phishing an eine Meldestelle oder
+die IT zu schicken: Alle Kopfzeilen und Signaturen bleiben erhalten, die Empfänger können die
+Mail genauso prüfen wie du.
+
+Nach dem Senden legt die App eine Kopie in deinen Gesendet-Ordner und versieht das Original mit
+dem Antwort- bzw. Weiterleitungspfeil – wie andere Mail-Programme auch.
+
+## Der Editor {#editor}
+
+- **Von:** die Absenderadresse; bei mehreren Postfächern wählst du hier.
+- **An, Kopie, Blindkopie:** Beim Tippen schlägt die App Adressen vor – Kontakte aus dem
+  [Adressbuch](contacts) zuerst. Mit [[key:↑]] [[key:↓]] wählen, [[key:↩]] übernehmen. Der Knopf
+  👤 öffnet das Adressbuch zum Auswählen.
+- **Dateien anhängen …:** Daneben stehen die Grenzen für Größe und Anzahl.
+- **Senden:** der Knopf oder [[key:⌘]] + [[key:↩]] (Windows/Linux: [[key:Strg]] + [[key:↩]]).
+
+Ist eine [Signatur](mailboxes#senden) eingerichtet, steht sie schon im Text.
+
+[[shot:compose-editor|Der Editor mit eingeschalteter Formatierung und der Formatierungsleiste]]
+
+## Klartext oder formatiert {#formatiert}
+
+Der Knopf **Aa Formatierung** schaltet für diese Mail zwischen Klartext und formatiertem Text um.
+Formatiert stehen dir zur Verfügung: fett, kursiv, unterstrichen, durchgestrichen, Überschrift,
+normaler Text, Aufzählung, nummerierte Liste, Zitat, Link einfügen und entfernen sowie
+„Formatierung entfernen“.
+
+| Taste | Wirkung (nur formatiert) |
+|---|---|
+| [[key:⌘]] + [[key:B]] | fett |
+| [[key:⌘]] + [[key:I]] | kursiv |
+| [[key:⌘]] + [[key:U]] | unterstrichen |
+| [[key:⌘]] + [[key:K]] | Link einfügen |
+
+- Links sind nur mit `https://`, `http://` oder `mailto:` erlaubt. Ein Klick auf einen Link im
+  Editor öffnet ihn nicht, sondern lässt dich ihn bearbeiten.
+- Eingefügte Inhalte aus Webseiten oder Dokumenten werden bereinigt.
+- Formatierte Mails gehen immer zusammen mit einer reinen Textfassung hinaus.
+- Schaltest du die Formatierung aus, fragt die App nach und schreibt als Klartext weiter.
+
+Womit neue Mails und Antworten starten, legst du unter
+[Einstellungen → Darstellung → Schreiben](/settings?tab=display) fest: „Neue Mails“ als
+„Klartext“ oder „Formatiert (HTML)“, „Antworten und Weiterleiten“ „wie die Originalmail“,
+„immer Klartext“ oder „immer formatiert“.
+
+## Zitieren {#zitate}
+
+Beim Antworten und Weiterleiten zitiert die App das Original.
+
+- Bilder und Formatvorlagen des Originals werden entfernt – so kommen keine Tracking-Pixel und
+  keine versteckten Inhalte in deine Antwort.
+- Eine Mail mit **roter Ampel** wird nur als Text zitiert, auch wenn du formatiert schreibst.
+- Sehr lange Originale werden gekürzt; ein Hinweis im Text sagt das.
+
+## Warnungen vor dem Senden {#warnungen}
+
+Vor dem Senden prüft die App die Mail. Findet sie etwas, erscheint **Bitte prüfen:** mit einer
+Liste. Du entscheidest: **Weiter bearbeiten** oder **Trotzdem senden**.
+
+[[shot:compose-warnings|Der Kasten „Bitte prüfen:“ mit zwei Warnungen]]
+
+| Warnung | Was dahintersteckt |
+|---|---|
+| Empfänger-Domain mit Sonderzeichen (Punycode) | Die Adresse enthält Zeichen, die bekannten Buchstaben ähneln ([mehr](phishing-tricks#lookalike)). |
+| Empfänger-Domain ähnelt einer bekannten Domain | Ein Tippfehler – oder eine Falle, etwa `examp1e.com` statt `example.com`. |
+| Antwort geht an eine andere Domain als der Absender | Die Mail, auf die du antwortest, hat eine abweichende Antwortadresse – ein häufiger Betrugstrick ([mehr](phishing-tricks#reply-to)). |
+| Die beantwortete Mail hat DMARC nicht bestanden | Der Absender des Originals war nicht bestätigt ([DMARC](dmarc)). |
+| Anhang erwähnt, aber nichts angehängt | Im Text steht etwa „im Anhang“, aber es hängt nichts an. |
+| Kein Betreff | |
+| Viele sichtbare Empfänger – Bcc verwenden? | Ab 10 Empfängern in An und Kopie sehen alle die Adressen aller anderen. |
+
+Je nach [Sicherheitseinstellung](app-security#erneut-anmelden) fragt die App vor dem Senden
+außerdem nach einer erneuten Anmeldung.
+
+## Grenzen {#limits}
+
+Damit ein gekapertes Konto nicht zur Spamschleuder wird, gibt es Obergrenzen. Die Standardwerte:
+
+| Grenze | Standard |
+|---|---|
+| Empfänger pro Mail (An, Kopie, Blindkopie) | 50 |
+| neue Empfänger pro Mail (an die du noch nie geschrieben hast) | 10 |
+| Mails pro Stunde und Postfach | 30 |
+| Mails pro Tag und Postfach | 200 |
+| Mails pro Stunde, alle Postfächer | 60 |
+| Anhänge pro Mail | 20 Dateien, zusammen 25 MB |
+
+Die Anhang-Grenzen stellt ein Admin unter [Einstellungen → Funktionen](/settings?tab=features)
+ein, die übrigen in der `config.yaml` unter `compose.limits`. Viele Anbieter nehmen ohnehin nicht
+mehr als 20–50 MB an; beim Senden werden Anhänge um etwa ein Drittel größer.
+
+## KI-Hilfe beim Schreiben {#ki}
+
+Ist ein [KI-Anbieter](ai-mcp#schreibhilfe) eingerichtet, steht über dem Text eine Leiste mit
+„Antwort vorschlagen“ (kurz, freundlich, förmlich), „Kürzen“, „Rechtschreibung“ und Übersetzen.
+Der Vorschlag erscheint daneben; erst mit **Übernehmen** ändert sich dein Text. Senden musst du
+immer selbst.

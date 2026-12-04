@@ -1,0 +1,76 @@
+---
+title: Status und Fehler
+section: running
+order: 70
+keywords: [Status, Synchronisation, Sync, Fehler, Anmeldung abgelehnt, erneut versuchen, Worker, Hintergrund, Backup, Diagnose, Version, Update]
+summary: >-
+  Die Statusseite zeigt, ob deine Postfächer abgeglichen werden, ob die Analyse hinterherkommt und
+  ob das Backup läuft – und was bei Fehlern zu tun ist.
+---
+
+**Status** oben in der Leiste öffnet die Übersicht.
+
+## Was oben steht {#ueberblick}
+
+- Warnungen, wenn **keine Anmeldung** aktiv ist oder im **Postausgang** Mails hängen, die nicht
+  gesendet werden konnten oder deren Versand unklar ist ([Postausgang](drafts-outbox#postausgang)).
+- Die Zahl der **Nachrichten im Archiv**, wie viele noch auf die **Analyse** warten, und die
+  Version der App.
+
+## Postfächer {#konten}
+
+Eine Karte pro Postfach mit Benutzername und Server, dem Zugriff („nur lesen“ oder „lesen +
+aufräumen“), der Zahl der Ordner und Nachrichten und dem letzten Abgleich („Letzter Sync“).
+Ist ein Postfach abgeschaltet, steht „inaktiv“ dahinter. Ging beim letzten Abgleich etwas schief,
+steht der Fehler auf der Karte, mit einem Link zu den **Postfach-Einstellungen**.
+
+## Sync-Fehler {#sync-fehler}
+
+Ein **!** neben einem Postfach in der Seitenleiste heißt: Der letzte Abgleich ist fehlgeschlagen.
+Die Meldung steht auf der Karte des Postfachs. Häufige Ursachen:
+
+| Meldung (sinngemäß) | Was tun |
+|---|---|
+| Anmeldung abgelehnt | Passwort prüfen. Bei Gmail und iCloud ein [App-Passwort](mailboxes#app-passwort) verwenden. IMAP beim Anbieter freigeschaltet? Danach **Erneut versuchen**. |
+| Mailserver nicht erreichbar / Zeitüberschreitung | Meist vorübergehend; die App versucht es von selbst wieder. Bleibt es, Server und Port im Postfach prüfen. |
+| TLS-Verbindung fehlgeschlagen | Verschlüsselung und Port passen nicht zusammen – siehe [Postfächer](mailboxes#hinzufuegen). |
+
+Bei „Anmeldung abgelehnt“ **pausiert** die App das Postfach, damit dein Anbieter es nicht wegen
+wiederholter Fehlversuche sperrt. Erst **Erneut versuchen** auf der Statusseite startet einen neuen
+Versuch.
+
+**Nicht mehr konfigurierte Postfächer** sind Postfächer, die aus der `config.yaml` entfernt
+wurden. Sie werden nicht mehr abgeglichen; ihre Mails bleiben im Archiv der App (Suche, „Alle
+Nachrichten“, Backup-Bestand).
+
+## Was im Hintergrund läuft {#worker}
+
+Ein Hintergrunddienst (der „Worker“) erledigt die eigentliche Arbeit:
+
+- Er hält die Verbindung zu deinen Postfächern und bekommt neue Mails meist innerhalb von Sekunden.
+- Er prüft jede neue Mail – die Zahl „Analyse ausstehend“ zeigt, wie viel noch wartet. Beim ersten
+  Abgleich großer Postfächer kann das eine Weile dauern.
+- Er sendet Mails aus dem Postausgang und führt deine Aktionen auf dem Server aus.
+
+**Letzte Synchronisationen** listet die letzten Abgleiche mit Start, Ende, Status und den
+gefundenen Änderungen.
+
+## Backup {#backup}
+
+Admins sehen hier Zielordner, letzten und nächsten Lauf, die letzte Prüfung sowie die Knöpfe
+**Jetzt sichern** und **Backup prüfen**. Mehr unter [Backup](backup#wiederherstellungstest).
+
+## Über, Diagnose und Updates {#ueber}
+
+Unter [Einstellungen → Über](/about) stehen Version, Datenbank und Datenordner.
+
+- **Diagnose herunterladen** erstellt eine Zip-Datei für Support-Anfragen: Versionen, Einstellungen
+  und letzte Fehler – ohne Passwörter, ohne Mail-Inhalte, mit entfernten Adressen und Kontonamen.
+- **Updates:** Auf Wunsch schaut die App einmal täglich nach einer neuen Version. Das ist
+  standardmäßig aus, weil die App sonst von sich aus keinen Kontakt nach außen aufnimmt.
+
+[[details:Nur bei Installationen mit config.yaml]]
+Änderungen in den Einstellungen gelten sofort. Arbeitest du zusätzlich mit einer `config.yaml`,
+gelten Änderungen an dieser Datei erst nach einem Neustart (`docker compose restart`). Änderungen
+an der `.env` brauchen `docker compose up -d --force-recreate`.
+[[/details]]

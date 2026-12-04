@@ -1,0 +1,83 @@
+---
+title: Message list and sidebar
+section: reading
+order: 10
+keywords: [list, sidebar, mailbox, folder, inbox, conversations, threads, density, phone, swipe, columns]
+summary: >-
+  Mailboxes and folders on the left, messages in the middle, the open message on the right. How to
+  find your way around – on a phone too.
+---
+
+## The sidebar {#seitenleiste}
+
+At the top are combined views, below them your mailboxes with their folders.
+
+| Entry | What it shows |
+|---|---|
+| All inboxes | the inboxes of all mailboxes together |
+| 👤 Contacts | only mail from senders in your [address book](contacts); at the top you choose “Inboxes” or “archived too” |
+| All messages | everything, from every folder |
+| Deleted on server | messages that no longer exist on the server – the app keeps a copy ([more](actions#geloescht)) |
+| Uploaded | messages you [uploaded](upload) for checking |
+| Drafts, Outbox | when writing is switched on ([more](drafts-outbox)) |
+| Saved searches, Tags | see [Tags and saved searches](tags-searches) |
+
+[[shot:mail-list-sidebar|Sidebar with combined views, two mailboxes, saved searches and tags]]
+
+Clicking a mailbox name folds or unfolds it; folded, it shows the number of unread messages in its
+inbox. [[key:⌥]]-click folds or unfolds all of them at once.
+
+Signs next to a mailbox:
+
+- 🔒 – the mailbox is “Read only”; actions such as archiving are off there.
+- **!** – the last sync failed. Details are on the [status page](status#sync-fehler).
+- a coloured dot – the [mailbox colour](mailboxes#farben), which also marks its messages in the
+  list.
+
+Right-clicking (on a phone: long-pressing) a folder or mailbox name opens a menu to
+[create, rename and delete folders](actions#ordner).
+
+## The message list {#liste}
+
+Each row shows sender, date, subject and the start of the text. Unread messages are bold. Small
+signs help you keep track:
+
+- the [traffic light](traffic-light) before the sender (in the simple view),
+- 👤 for senders in the address book, red on a deviation,
+- 📎 attachment, ⚠ critical indicator, “deleted” for messages deleted on the server,
+- ★ for flagged messages – clicking the star flags without opening the message,
+- your tags below the subject.
+
+New messages appear by themselves: the page checks every 20 seconds and keeps the open message,
+your selection and the scroll position. At the bottom, “← Newer” and “Older →” turn the page.
+
+Opening a message does not mark it as read – unless you switch that on for the mailbox (“Mark as
+read when opened”, see [Mailboxes](mailboxes#zugriff)).
+
+## Conversations {#unterhaltungen}
+
+The **Conversations** button above the list groups replies under the first message of a thread
+(permanently also under [Settings → Appearance](/settings?tab=display)). The number next to the
+sender tells you how many messages of the conversation are in this view.
+
+- In the reading pane, “Conversation” lists every message of the thread – from other folders too.
+- If you select a conversation row and archive it, that applies to **all** its messages in this
+  folder.
+- The buttons in the open message act on the message shown only.
+
+## Density and columns {#dichte}
+
+“compact” under Appearance → Density shows more rows at once; “Messages per page” sets how many
+messages a page holds. Drag the column dividers to make columns wider or narrower; double-click
+resets them. See also [Appearance](appearance#layout).
+
+## On a phone {#handy}
+
+On narrow screens the app shows one column at a time:
+
+- **☰** at the top left opens the mailboxes – or swipe right from the left edge. Swipe left to close
+  them again.
+- Tap a message to open it. **‹ Back** or swiping right takes you back to the list.
+- **Long-press a message** to start [selecting](selection#handy).
+- **Long-press a folder** to open the folder menu.
+- The menu items at the top (Address book, Statistics, Settings …) are behind **⋯**.

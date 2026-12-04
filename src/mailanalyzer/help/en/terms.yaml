@@ -1,0 +1,427 @@
+# Short explanations for the hover overlay (format: see ../README.md)
+
+spf:
+  title: SPF
+  text: >-
+    A domain's public list of the servers allowed to send mail in its name. It checks the return
+    address, not the sender you see.
+  diagram: spf
+  more: spf
+  results:
+    pass: "The delivering server is on the domain's list."
+    fail: "The domain says explicitly that this server must not send for it."
+    softfail: "Probably not allowed – but the domain doesn't want a hard rejection."
+    neutral: "The domain makes no statement about this server."
+    none: "No list published, or the delivering server couldn't be determined."
+    temperror: "DNS didn't answer at that moment. Check again later."
+    permerror: "The domain's list is broken."
+
+dkim:
+  title: DKIM
+  text: >-
+    A digital seal from the sending server. If it checks out, the message wasn't changed in transit
+    and comes from the domain that sealed it.
+  diagram: dkim
+  more: dkim
+  results:
+    pass: "The seal is intact."
+    fail: "The seal doesn't fit – the message was changed, or the key is no longer in DNS."
+    none: "The message carries no seal."
+    neutral: "Can't be checked – only the header lines are stored."
+    temperror: "The key couldn't be fetched from DNS at that moment."
+    permerror: "The key is unusable, for example too short."
+
+dmarc:
+  title: DMARC
+  text: >-
+    The sender domain's house rule: the sender you see must be confirmed by SPF or DKIM. It is the
+    most important check behind the traffic light.
+  diagram: dmarc
+  more: dmarc
+  results:
+    pass: "Sender confirmed – the message really comes from this domain."
+    fail: "Sender not confirmed – the address is very likely forged."
+    none: "The domain has no DMARC rule; the sender can't be confirmed reliably."
+    neutral: "Can't be checked – only the header lines are stored."
+    permerror: "No sender line, several, or an ambiguous one."
+
+alignment:
+  title: Alignment
+  text: >-
+    The domain checked by SPF or DKIM has to match the sender you see. A valid seal from some other
+    domain doesn't confirm the sender.
+  diagram: dmarc
+  more: dmarc#alignment
+
+dmarc-policy:
+  title: DMARC policy
+  text: >-
+    What should happen to mail that fails DMARC: none (deliver anyway), quarantine (spam folder) or
+    reject (refuse). The traffic light only cares whether DMARC passes, not about the rule.
+  more: dmarc#policy
+
+arc:
+  title: ARC
+  text: >-
+    A chain of seals for forwarders and mailing lists. Every stop in between confirms how the
+    message reached it. The traffic light doesn't use ARC.
+  diagram: arc
+  more: arc
+  results:
+    pass: "The chain of intermediate stops is intact."
+    fail: "The chain is damaged or incomplete."
+    none: "The message carries no ARC chain."
+    neutral: "Can't be checked – only the header lines are stored."
+
+bimi:
+  title: BIMI
+  text: >-
+    Lets a company have its logo shown next to its messages. A logo alone proves nothing – it only
+    carries weight with a verified mark certificate (VMC).
+  diagram: bimi
+  more: bimi
+  results:
+    pass: "The requirements are met; a logo may be shown."
+    fail: "There's a BIMI record, but the DMARC rule is too weak or this message fails DMARC."
+    neutral: "The domain explicitly wants no logo."
+    none: "The domain doesn't use BIMI."
+
+vmc:
+  title: Mark certificate (VMC)
+  text: >-
+    An authority uses it to confirm that a logo belongs to the brand behind the domain. By default
+    the app only shows logos that come with such a certificate.
+  diagram: bimi
+  more: bimi#wie
+
+tls:
+  title: TLS
+  text: >-
+    Encrypts the connection between two servers so nobody can read along. It says nothing about
+    whether the sender is genuine. The app only shows what the servers recorded themselves.
+  diagram: tls
+  more: tls
+
+route:
+  title: Route
+  text: >-
+    The stops a message made on its way to you, oldest first. Only the information from the point
+    it entered your provider is reliable.
+  diagram: mail-route
+  more: mail-route
+
+received:
+  title: Received
+  text: >-
+    A stamp every stop puts on top of the message: from whom, to whom, when. Stamps below your
+    provider's could have been written by the sender.
+  diagram: mail-route
+  more: mail-route#wie
+
+trust-boundary:
+  title: Trust boundary
+  text: >-
+    Your provider's incoming server. It saw the connection itself – only information from this
+    point on is reliable.
+  diagram: mail-route
+  more: mail-route#wie
+
+helo:
+  title: HELO
+  text: >-
+    The name a server introduces itself with when delivering. It's chosen freely and proves
+    nothing – if it doesn't fit the server, that's worth noting.
+  more: mail-route#fachleute
+
+ptr:
+  title: Reverse DNS (PTR)
+  text: >-
+    The name registered in DNS for an IP address. Legitimate mail servers almost always have one;
+    "confirmed" means name and address point to each other.
+  more: mail-route#fachleute
+
+return-path:
+  title: Return-Path
+  text: >-
+    The return address on the message's "envelope", used for error reports. It may differ from
+    the sender you see; SPF checks its domain.
+  diagram: how-mail-travels
+  more: how-mail-travels#wie
+
+reply-to:
+  title: Reply-To
+  text: >-
+    An address replies should go to. If it differs from the sender, your reply may end up with
+    someone else entirely.
+  more: phishing-tricks#reply-to
+
+display-name:
+  title: Display name
+  text: >-
+    The name in front of the address, such as "Customer Service". The sender picks it freely –
+    what counts is the real address behind it.
+  diagram: spoofing
+  more: phishing-tricks#display-name
+
+lookalike:
+  title: Look-alike domain
+  text: >-
+    An address that looks confusingly like a well-known one, say with a 1 instead of an l. It
+    really belongs to the fraudster, so it often passes every check.
+  diagram: lookalike
+  more: phishing-tricks#lookalike
+
+link-mismatch:
+  title: Link text ≠ target
+  text: >-
+    The visible text of a link shows a different address from the one it really opens. A classic
+    trick to lure you to fake sites.
+  diagram: links
+  more: phishing-tricks#links
+
+attachment:
+  title: Dangerous attachment
+  text: >-
+    Programs, macros, web pages as attachments and password-protected archives are typical hiding
+    places for malware. Only open attachments you're expecting.
+  more: phishing-tricks#attachments
+
+tracking:
+  title: Tracking pixel
+  text: >-
+    An invisible image loaded from the sender's server when you open the message. It tells them
+    that and when you read it.
+  diagram: tracking
+  more: tracking
+
+external-content:
+  title: Remote content
+  text: >-
+    Images, fonts and the like that would be loaded from the internet when you open a message. The
+    app blocks them until you explicitly load them for a message.
+  diagram: tracking
+  more: tracking#ergebnis
+
+traffic-light:
+  title: Traffic light
+  text: >-
+    The overall assessment of a message in plain language. It relies mainly on DMARC and the
+    indicators.
+  more: traffic-light
+  results:
+    red: "Probably fraud – don't reply, don't click, don't open anything."
+    yellow: "Caution – something is unusual or the sender isn't confirmed."
+    green: "Looks fine – sender confirmed, nothing suspicious found."
+    grey: "Still being checked."
+
+known-sender:
+  title: Known sender
+  text: >-
+    Several confirmed messages from this address have reached your mailbox before – or one, and
+    you have written to it. Uploads and unconfirmed messages don't count.
+  more: traffic-light
+
+provider-check:
+  title: Provider vs. own check
+  text: >-
+    "Provider" is the result your mail provider recorded on delivery. "Own check" is the app's own
+    recalculation. If they differ, the row is marked as different.
+  more: tab-auth
+
+own-check-today:
+  title: Own check with current DNS
+  text: >-
+    The app checks against what is in DNS at the time of its check. Senders replace their keys
+    regularly, so on old messages the seal can fail even though it was valid on delivery.
+  more: dkim#ergebnis
+
+dkim-key-size:
+  title: Key size
+  text: >-
+    The length of the DKIM key in bits. RSA below 2048 bits counts as weak today; below 1024 bits
+    the app doesn't accept the seal at all.
+  more: dkim#fachleute
+
+headers-only:
+  title: Headers only
+  text: >-
+    Only the header lines of this message are stored – because it's very large, or only the
+    internet headers were uploaded. DKIM and the content can't be fully checked then.
+  more: upload
+
+dmarc-rate:
+  title: DMARC share
+  text: >-
+    The share of checked messages whose sender is confirmed by DMARC. It's based on the app's own
+    check; uploaded messages aren't included.
+  more: statistics
+
+# --- extra terms for findings shown in the app ---
+
+brand-impersonation:
+  title: Impersonated company
+  text: >-
+    The name claims a well-known company, but the address doesn't belong to it. The traffic light
+    is red then.
+  diagram: spoofing
+  more: spoofing#ergebnis
+
+contact-check:
+  title: Address book check
+  text: >-
+    For contacts, the app remembers how their mail is normally authenticated. If a message
+    deviates, it warns you – "authenticated differently than usual" is red.
+  more: contacts
+
+dmarc-conflict:
+  title: Contradictory result
+  text: >-
+    The own check says DMARC passed, but your provider reported "fail" on delivery. The provider
+    saw the connection itself – when in doubt, the sender counts as not confirmed.
+  more: dmarc#ergebnis
+
+punycode:
+  title: Punycode
+  text: >-
+    The technical spelling of a domain with special characters, recognisable by "xn--". Such
+    domains can look confusingly like well-known addresses.
+  diagram: lookalike
+  more: phishing-tricks#lookalike
+
+url-shortener:
+  title: URL shortener
+  text: >-
+    A service that makes long links short. You only see where the link goes after clicking.
+  more: phishing-tricks#links
+
+ip-link:
+  title: Link to an IP address
+  text: >-
+    The link goes to a bare number address instead of a name. Legitimate companies practically
+    never do that.
+  more: phishing-tricks#links
+
+link-check:
+  title: Check link
+  text: >-
+    In the simple view a click opens this page first. It shows where the link really goes and
+    warns about known tricks.
+  diagram: links
+  more: phishing-tricks#links
+
+password-form:
+  title: Form in the message
+  text: >-
+    The message contains an input field, often for a password. Legitimate senders never ask for
+    passwords by email.
+  more: phishing-tricks#links
+
+double-extension:
+  title: Double extension
+  text: >-
+    A file name like "invoice.pdf.exe": it looks like a document but is really a program. Don't
+    open it.
+  more: phishing-tricks#attachments
+
+macro:
+  title: Macros
+  text: >-
+    Small programs inside Office files. Malware often gets in through macros – never enable them
+    for attachments from emails.
+  more: phishing-tricks#attachments
+
+encrypted-archive:
+  title: Password-protected archive
+  text: >-
+    A ZIP archive that only opens with a password. Virus scanners can't look inside – which is
+    exactly why fraudsters use it.
+  more: phishing-tricks#attachments
+
+html-attachment:
+  title: Web page as attachment
+  text: >-
+    An attachment that opens in the browser. It's often a fake login page.
+  more: phishing-tricks#attachments
+
+multiple-from:
+  title: Several senders
+  text: >-
+    The message has several or ambiguous sender lines. Different programs then show different
+    senders – an attempt at forgery.
+  more: spoofing#fachleute
+
+dkim-l:
+  title: Seal covers only the beginning
+  text: >-
+    The DKIM seal only covers the start of the message. Someone else may have added the rest.
+  more: dkim#fachleute
+
+duplicate-header:
+  title: Duplicate header
+  text: >-
+    A visible header line, such as the subject, appears twice. The value shown isn't reliably
+    sealed by the sender.
+  more: dkim#fachleute
+
+body-hash:
+  title: Content changed
+  text: >-
+    The text of the message no longer matches the seal – it was changed after sealing. Often
+    harmless, for example by a mailing list.
+  diagram: dkim
+  more: dkim#ergebnis
+
+indicator-level:
+  title: Finding level
+  text: >-
+    Every finding in the Indicators tab has a level. Critical turns the traffic light red, a hint
+    yellow.
+  more: tab-indicators
+  results:
+    high: "Critical – typical for fraud, rarely harmless."
+    warn: "Hint – worth a look, often harmless."
+    ok: "Clean – nothing found."
+
+date-header:
+  title: Message date
+  text: >-
+    The date in the letterhead is written by the sender. If it lies well after the first stamp on
+    the route, it's wrong or forged.
+  more: mail-route#fachleute
+
+org-domain:
+  title: Organisational domain
+  text: >-
+    The main domain behind an address, such as example.org for mail.example.org. DMARC and the
+    statistics group by it.
+  more: dmarc#alignment
+
+foreign-signer:
+  title: Third-party DKIM signers
+  text: >-
+    Domains that sealed a message but don't belong to the sender. Typical for mailing services;
+    their seal doesn't count for DMARC.
+  more: dkim#wie
+
+dns:
+  title: DNS
+  text: >-
+    The internet's public phone book. Domains publish their servers, keys and rules there – SPF,
+    DKIM, DMARC and BIMI all rely on it.
+  diagram: how-mail-travels
+  more: how-mail-travels#wie
+
+spoofing:
+  title: Spoofing
+  text: >-
+    Forging a sender. Name and address are just text – only DMARC shows whether the message
+    really comes from there.
+  diagram: spoofing
+  more: spoofing
+
+ai-opinion:
+  title: AI second opinion
+  text: >-
+    An additional assessment of language and content by an AI, if enabled. It can be wrong, and it
+    can only make the traffic light more cautious, never greener.
+  more: ai-mcp

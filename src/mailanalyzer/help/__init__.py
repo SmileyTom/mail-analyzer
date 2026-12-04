@@ -1,0 +1,246 @@
+"""The in-app help: Markdown pages per language (see README.md), rendered once
+and kept in memory, a search index and the short texts for the hover overlay."""
+from __future__ import annotations
+
+import html
+import json
+import re
+import unicodedata
+from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
+
+import yaml
+from markdown_it import MarkdownIt
+
+ROOT = Path(__file__).parent
+LANGS = ("de", "en")
+
+# section id → label (German key for _()), in the order of the navigation
+SECTIONS = [
+    ("start", "Erste Schritte"),
+    ("reading", "Mails lesen"),
+    ("tidy", "Aufräumen"),
+    ("writing", "Schreiben & Senden"),
+    ("search", "Suchen"),
+    ("contacts", "Adressbuch"),
+    ("analysis", "Analyse verstehen"),
+    ("knowledge", "E-Mail-Sicherheit einfach erklärt"),
+    ("running", "Einrichtung & Betrieb"),
+    ("keys", "Tastaturkürzel"),
+]
+PILLS = {"pass", "fail", "softfail", "neutral", "none", "temperror", "permerror", "policy", "high", "warn", "ok",
+         "info", "red", "yellow", "green", "grey"}
+_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,60}$")
+
+
+@dataclass
+class Page:
+    id: str
+    lang: str
+    title: str
+    section: str
+    order: int
+    summary: str
+    keywords: list[str]
+    html: str
+    headings: list[tuple[str, str, int]] = field(default_factory=list)   # (anchor, text, level) of h2/h3
+    text: str = ""                                                   # plain text for the search
+    links: list[str] = field(default_factory=list)                   # help links "page#anchor"
+    shots: list[str] = field(default_factory=list)
+    diagrams: list[str] = field(default_factory=list)
+
+
+def slug(text: str) -> str:
+    t = unicodedata.normalize("NFKD", text.lower().replace("ß", "ss"))
+    t = "".join(c for c in t if not unicodedata.combining(c))
+    return re.sub(r"[^a-z0-9]+", "-", t).strip("-")[:60] or "abschnitt"
+
+
+def diagram_svg(name: str, lang: str) -> str:
+    """A diagram as inline SVG (our own files; nothing from outside)."""
+    if not _ID.match(name):
+        return ""
+    for p in (ROOT / "diagrams" / f"{name}.{lang}.svg", ROOT / "diagrams" / f"{name}.de.svg",
+              ROOT / "diagrams" / f"{name}.svg"):
+        if p.is_file():
+            svg = p.read_text(encoding="utf-8")
+            svg = re.sub(r"<\?xml[^>]*>|<!--.*?-->", "", svg, flags=re.S).strip()
+            # no scripts, handlers or outside references, whatever a file contains
+            svg = re.sub(r"<script.*?</script>|\son\w+=\"[^\"]*\"|\s(?:xlink:)?href=\"(?!#)[^\"]*\"", "", svg,
+                         flags=re.S | re.I)
+            return svg.replace("<svg ", '<svg class="diagram" aria-hidden="true" focusable="false" ', 1)
+    return ""
+
+
+def shot_file(name: str) -> Path | None:
+    if not _ID.match(name):
+        return None
+    p = ROOT / "shots" / f"{name}.webp"
+    return p if p.is_file() else None
+
+
+_BLOCK = re.compile(r"^[ \t]*\[\[(details:[^\]\n]*|/details|tip|/tip|warn|/warn)\]\][ \t]*$", re.M)
+
+
+def _split_markers(src: str) -> str:
+    """Block markers on their own, surrounded by blank lines, as placeholders."""
+    src = re.sub(r"^([ \t]*\[\[(?:tip|warn|details:[^\]\n]*)\]\])[ \t]*(\S.*)$", r"\1\n\2", src, flags=re.M)
+    src = re.sub(r"^(.*\S)[ \t]*(\[\[/(?:tip|warn|details)\]\])[ \t]*$", r"\1\n\2", src, flags=re.M)
+    return _BLOCK.sub(lambda m: f"\n\nMABLOCK{{{m.group(1)}}}\n\n", src)
+
+
+def _open_block(kind: str, lang: str) -> str:
+    if kind.startswith("details:"):
+        return f'<details class="expert"><summary>{html.escape(kind[8:].strip())}</summary>'
+    if kind in ("/details",):
+        return "</details>"
+    if kind in ("tip", "warn"):
+        label = {"tip": ("Tipp", "Tip"), "warn": ("Achtung", "Warning")}[kind][0 if lang == "de" else 1]
+        return f'<div class="hint {kind}"><strong class="hint-label">{label}</strong>'
+    return "</div>"
+
+
+_md = MarkdownIt("commonmark", {"html": False, "linkify": False, "typographer": False}).enable("table")
+
+
+def render(src: str, lang: str) -> tuple[str, list[tuple[str, str, int]], list[str], list[str], list[str]]:
+    out = _md.render(_split_markers(src))
+    out = re.sub(r"<p>MABLOCK\{([^}]*)\}</p>", lambda m: _open_block(html.unescape(m.group(1)), lang), out)
+    headings: list[tuple[str, str, int]] = []
+    seen: set[str] = set()
+
+    def head(m: re.Match) -> str:
+        level, inner = m.group(1), m.group(2)
+        fixed = re.search(r"\s*\{#([a-z0-9-]+)\}\s*$", inner)
+        if fixed:
+            inner = inner[:fixed.start()]
+        text = re.sub(r"<[^>]+>", "", html.unescape(inner)).strip()
+        anchor = fixed.group(1) if fixed else slug(text)
+        while anchor in seen:
+            anchor += "-2"
+        seen.add(anchor)
+        if level in ("2", "3"):
+            headings.append((anchor, text, int(level)))
+        return (f'<h{level} id="{anchor}">{inner}<a class="anchor" href="#{anchor}" '
+                f'aria-label="#">#</a></h{level}>')
+    out = re.sub(r"<h([1-4])>(.*?)</h\1>", head, out, flags=re.S)
+    links: list[str] = []
+
+    def link(m: re.Match) -> str:
+        href = html.unescape(m.group(1))
+        if re.match(r"^[a-z0-9][a-z0-9-]*(#[a-z0-9-]+)?$", href):
+            links.append(href)
+            return f'href="/help/{href}"'
+        if href.startswith(("http://", "https://")):
+            return f'href="{html.escape(href)}" target="_blank" rel="noopener noreferrer"'
+        return m.group(0)
+    out = re.sub(r'href="([^"]*)"', link, out)
+    shots: list[str] = []
+    diagrams: list[str] = []
+
+    def inline(m: re.Match) -> str:
+        kind, _, arg = m.group(1).partition(":")
+        arg = html.unescape(arg)
+        if kind == "pill":
+            v = arg.strip().lower()
+            return f'<span class="st s-{v}">{html.escape(v)}</span>' if v in PILLS else html.escape(arg)
+        if kind == "key":
+            return f"<kbd>{html.escape(arg)}</kbd>"
+        if kind == "diagram":
+            diagrams.append(arg)
+            svg = diagram_svg(arg, lang)
+            return f'<figure class="help-diagram">{svg}</figure>' if svg else ""
+        if kind == "shot":
+            name, _, caption = arg.partition("|")
+            name = name.strip()
+            shots.append(name)
+            if shot_file(name) is None:
+                return ""
+            cap = html.escape(caption.strip())
+            return (f'<figure class="shot"><img src="/help/shots/{name}.webp" alt="{cap}" loading="lazy" '
+                    f'decoding="async"><figcaption>{cap}</figcaption></figure>')
+        return m.group(0)
+    out = re.sub(r"\[\[((?:pill|key|diagram|shot):[^\]]*)\]\]", inline, out)
+    # a figure alone in a paragraph: no <p> around it
+    out = re.sub(r"<p>\s*(<figure.*?</figure>)\s*</p>", r"\1", out, flags=re.S)
+    return out, headings, links, shots, diagrams
+
+
+def _parse(path: Path, lang: str) -> Page:
+    raw = path.read_text(encoding="utf-8")
+    meta: dict = {}
+    body = raw
+    m = re.match(r"^---\n(.*?)\n---\n", raw, re.S)
+    if m:
+        meta = yaml.safe_load(m.group(1)) or {}
+        body = raw[m.end():]
+    page_html, headings, links, shots, diagrams = render(body, lang)
+    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"<svg.*?</svg>", " ", page_html, flags=re.S)))
+    return Page(id=path.stem, lang=lang, title=str(meta.get("title") or path.stem),
+                section=str(meta.get("section") or "start"), order=int(meta.get("order") or 100),
+                summary=str(meta.get("summary") or "").strip(),
+                keywords=[str(k) for k in (meta.get("keywords") or [])],
+                html=page_html, headings=headings, text=html.unescape(text).strip(),
+                links=links, shots=shots, diagrams=diagrams)
+
+
+@lru_cache(maxsize=None)
+def pages(lang: str) -> dict[str, Page]:
+    """All pages of a language (German ones fill gaps in English)."""
+    lang = lang if lang in LANGS else "de"
+    out: dict[str, Page] = {}
+    for base in (["de"] if lang == "de" else ["de", lang]):
+        for p in sorted((ROOT / base).glob("*.md")):
+            if _ID.match(p.stem):
+                out[p.stem] = _parse(p, base)
+    return out
+
+
+def nav(lang: str) -> list[tuple[str, str, list[Page]]]:
+    all_ = pages(lang)
+    out = []
+    for sid, label in SECTIONS:
+        items = sorted((p for p in all_.values() if p.section == sid), key=lambda p: (p.order, p.title))
+        if items:
+            out.append((sid, label, items))
+    return out
+
+
+@lru_cache(maxsize=None)
+def index_json(lang: str) -> str:
+    """The search index the help page loads when the search field is used."""
+    labels = dict(SECTIONS)
+    items = [{"id": p.id, "t": p.title, "s": labels.get(p.section, p.section), "sec": p.section, "sum": p.summary,
+              "k": p.keywords, "h": [[a, t] for a, t, _ in p.headings], "x": p.text[:6000]}
+             for p in pages(lang).values()]
+    return json.dumps(items, ensure_ascii=False, separators=(",", ":"))
+
+
+@lru_cache(maxsize=None)
+def terms(lang: str) -> dict:
+    """Short explanations for the overlay: key → title, text, diagram (SVG), results, link."""
+    lang = lang if lang in LANGS else "de"
+    out: dict = {}
+    for base in (["de"] if lang == "de" else ["de", lang]):
+        f = ROOT / base / "terms.yaml"
+        if f.is_file():
+            for key, v in (yaml.safe_load(f.read_text(encoding="utf-8")) or {}).items():
+                if isinstance(v, dict) and _ID.match(str(key)):
+                    out[str(key)] = v
+    result = {}
+    for key, v in out.items():
+        more = str(v.get("more") or "")
+        result[key] = {
+            "title": str(v.get("title") or key),
+            "text": " ".join(str(v.get("text") or "").split()),
+            "results": {str(k).lower(): " ".join(str(x).split()) for k, x in (v.get("results") or {}).items()},
+            "more": ("/help/" + more) if re.match(r"^[a-z0-9-]+(#[a-z0-9-]+)?$", more) else "",
+            "svg": diagram_svg(str(v["diagram"]), lang) if v.get("diagram") else "",
+        }
+    return result
+
+
+@lru_cache(maxsize=None)
+def terms_json(lang: str) -> str:
+    return json.dumps(terms(lang), ensure_ascii=False, separators=(",", ":"))

@@ -1,0 +1,97 @@
+---
+title: Aufräumen – archivieren, Spam, Papierkorb
+section: tidy
+order: 10
+keywords: [archivieren, Spam, Papierkorb, verschieben, gelesen, ungelesen, markieren, Stern, rückgängig, löschen, Ordner, UID, Server, Gmail]
+summary: >-
+  Mails archivieren, als Spam markieren, in den Papierkorb legen, verschieben und markieren –
+  direkt auf dem Server, mit „Rückgängig“. Endgültig gelöscht wird nie etwas.
+---
+
+Aufräumen geht nur in Postfächern mit dem Zugriff **„Lesen und aufräumen“**
+([Postfächer](mailboxes#zugriff)). Bei „Nur lesen“ siehst du in der Mail stattdessen
+„Konto nur lesend“.
+
+## Die Aktionen {#aktionen}
+
+Du findest sie als Knöpfe in der geöffneten Mail, in der [Aktionsleiste](selection#aktionsleiste)
+für mehrere Mails und als Tasten:
+
+| Knopf | Taste | Wirkung |
+|---|---|---|
+| Archivieren | [[key:e]] | in den Archiv-Ordner |
+| Spam | [[key:!]] | in den Spam-Ordner |
+| Papierkorb | [[key:#]] oder [[key:Entf]] / [[key:⌫]] | in den Papierkorb-Ordner |
+| Verschieben … | [[key:v]] | in einen Ordner deiner Wahl; tippen filtert die Ordnerliste |
+| Gelesen / Ungelesen | [[key:u]] | Gelesen-Status umschalten |
+| ☆ Markieren / ★ Markiert | [[key:s]] | Markierung (Stern) umschalten |
+
+Den Stern kannst du auch direkt in der Liste anklicken.
+
+[[shot:actions-toolbar|Die Knöpfe in der geöffneten Mail und unten die Meldung mit „Rückgängig“]]
+
+## Was auf dem Server passiert {#server}
+
+Alle Aktionen ändern das Postfach auf dem Server. Dein Mail-Programm, das Webmail deines
+Anbieters und dein Handy sehen die Änderung also sofort. Die App merkt sich jede Aktion in ihrem
+Protokoll und im [Verlauf](tab-structure#verlauf) der Mail.
+
+Die Zielordner für Archiv, Spam und Papierkorb erkennt die App selbst: an der Kennzeichnung des
+Servers oder an üblichen Namen wie „Archiv“ oder „Archive“. Fehlt ein Ordner, fragt sie, ob sie
+ihn anlegen soll – oder du wählst mit „Vorhandenen Ordner wählen …“ einen bestehenden. Danach
+wird die Aktion ausgeführt.
+
+[[details:Gmail]]
+Bei Gmail heißt Archivieren: Die Mail verliert das Label „Posteingang“ und bleibt in „Alle
+Nachrichten“. Genau das macht die App auch.
+[[/details]]
+
+## Rückgängig {#rueckgaengig}
+
+Nach jeder Aktion erscheint unten eine kurze Meldung mit **Rückgängig**. Alternativ drückst du
+[[key:z]] – das macht die letzte Aktion rückgängig, auch wenn die Meldung schon weg ist.
+
+## Sicherheitsprüfung vor jeder Aktion {#uid-pruefung}
+
+Bevor die App eine Mail auf dem Server anfasst, prüft sie, ob unter der gespeicherten Nummer
+(der „UID“) noch genau diese Mail liegt – mit allen Kopfzeilen, Byte für Byte. Hat ein anderes
+Gerät die Mail inzwischen verschoben, bricht die App ab, statt versehentlich eine andere Mail zu
+treffen. Du siehst dann „fehlgeschlagen“ mit einem Grund; nach dem nächsten Abgleich klappt es
+wieder.
+
+## Nichts wird endgültig gelöscht {#nie-loeschen}
+
+„Papierkorb“ verschiebt in den Papierkorb-Ordner – leeren musst du ihn selbst, in deinem
+Mail-Programm oder Webmail. Die App kennt keinen Befehl, der Mails endgültig vom Server löscht.
+
+## „Auf Server gelöscht“ {#geloescht}
+
+Verschwindet eine Mail auf dem Server – weil du sie anderswo gelöscht oder den Papierkorb
+geleert hast –, bleibt ihre Kopie in der App. Du findest sie unter **Auf Server gelöscht** in der
+Seitenleiste und mit `is:deleted` in der [Suche](search). In der Mail steht dann „Auf dem Server
+gelöscht am … – nur noch im Archiv“.
+
+[[details:Wie die App Verschieben und Löschen erkennt]]
+Fehlt eine Mail in einem Ordner, wartet die App eine Weile (Standard 15 Minuten). Taucht derselbe
+Inhalt in einem anderen Ordner auf, gilt die Mail als verschoben, sonst als aus dem Ordner
+entfernt bzw. auf dem Server gelöscht. Ordner, die das Postfach auslässt („Ordner auslassen“),
+beobachtet die App nicht – eine Mail, die dorthin wandert, sieht deshalb wie gelöscht aus.
+[[/details]]
+
+## Ordner verwalten {#ordner}
+
+Rechtsklick (am Handy: lange drücken) auf einen Ordner oder den Namen eines Postfachs:
+
+| Menüpunkt | Wirkung |
+|---|---|
+| Neuer Ordner … / Neuer Unterordner … | legt den Ordner auf dem Server an |
+| Umbenennen … | benennt ihn um, Unterordner wandern mit |
+| Löschen … | löscht den Ordner auf dem Server |
+
+Systemordner wie Posteingang oder Papierkorb lassen sich nicht umbenennen oder löschen.
+
+[[warn]]
+Einen Ordner zu löschen lässt sich nicht rückgängig machen. Liegen noch Mails darin, fragt die
+App nach und verschiebt sie zuerst in den Papierkorb. Bei Gmail kannst du stattdessen nur das
+Label entfernen – die Mails bleiben in „Alle Nachrichten“.
+[[/warn]]

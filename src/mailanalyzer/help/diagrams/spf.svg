@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 140" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" font-family="sans-serif" font-size="12" role="img">
+<rect class="d-line" x="10" y="14" width="124" height="112" rx="8"/>
+<text class="d-accent" x="72" y="36" text-anchor="middle" fill="currentColor" stroke="none" font-weight="bold">example.org</text>
+<path class="d-muted" d="M22 46h100"/>
+<path class="d-ok" d="M24 68l4 4 8-9M24 98l4 4 8-9"/>
+<g fill="currentColor" stroke="none"><text x="46" y="73">Server A</text><text x="46" y="103">Server B</text></g>
+<g class="d-line"><rect x="170" y="16" width="34" height="40" rx="5"/><path d="M214 36h40M248 31l6 5-6 5M214 104h40M248 99l6 5-6 5"/></g>
+<text x="187" y="41" text-anchor="middle" fill="currentColor" stroke="none" font-size="14" font-weight="bold">A</text>
+<g class="d-bad"><rect x="170" y="84" width="34" height="40" rx="5"/><text x="187" y="109" text-anchor="middle" fill="currentColor" stroke="none" font-size="14" font-weight="bold">X</text><path d="M270 96l16 16M286 96l-16 16"/></g>
+<path class="d-ok" d="M268 36l7 7 13-14"/>
+<path class="d-muted" stroke-dasharray="3 4" d="M124 70l40-28"/>
+</svg>

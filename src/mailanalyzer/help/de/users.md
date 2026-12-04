@@ -1,0 +1,70 @@
+---
+title: Mehrere Benutzer
+section: running
+order: 40
+keywords: [Benutzer, mehrere, Familie, Rolle, Admin, Einladung, Einladungslink, zurücksetzen, deaktivieren, löschen]
+summary: >-
+  Mehrere Personen können eine Installation mit eigenen Postfächern nutzen. Jeder sieht nur die
+  eigenen Mails – auch Admins sehen fremde Mails nicht.
+---
+
+## Was getrennt ist {#getrennt}
+
+Jede Person hat ihre eigenen Postfächer, Mails, Kontakte, Tags, gespeicherten Suchen, Entwürfe,
+Darstellung, KI-Einstellungen und Zugangsschlüssel. **Auch Admins sehen fremde Mails nicht** – sie
+verwalten die Installation, nicht die Post der anderen.
+
+| | pro Person | für alle (Admins) |
+|---|---|---|
+| Postfächer, Mails, Tags, Suchen, Kontakte, Entwürfe | ✓ | |
+| Darstellung | ✓ | |
+| KI-Anbieter, MCP-Zugriff, Zugangsschlüssel | ✓ | einen Anbieter für alle freigeben, MCP für alle erlauben |
+| Backup | eigenes Passwort (optional) | Zeitplan, Ordner, Passwort der Installation |
+| Funktionen, Schutzstufe, Benutzer, Diagnose | | ✓ |
+
+## Rollen {#rollen}
+
+- **Benutzer** richten nach der Anmeldung ihre Postfächer selbst ein.
+- **Admins** verwalten zusätzlich Benutzer, Funktionen, Backup und Schutzstufe.
+
+## Jemanden einladen {#einladung}
+
+1. Unter [Einstellungen → Sicherheit](/settings/security) Passwort und zweiten Faktor
+   einrichten und eine Schutzstufe mit beidem wählen – mit mehreren Benutzern sind nur solche
+   Stufen erlaubt ([Schutzstufe](app-security#schutzstufe)).
+2. Unter [Einstellungen → Benutzer](/settings/users) **Benutzer hinzufügen**: Anzeigename,
+   Benutzername (Kleinbuchstaben, Ziffern, Punkt, Bindestrich) und Rolle, dann
+   **Anlegen und Einladungslink erzeugen**.
+3. Den **Einladungslink** persönlich oder über einen vertraulichen Weg weitergeben. Er wird nur
+   jetzt angezeigt, gilt 7 Tage und nur einmal.
+4. Die eingeladene Person öffnet den Link, legt Passwort und zweiten Faktor fest, bekommt
+   Wiederherstellungscodes und fügt danach ihre Postfächer hinzu.
+
+Bei der Anmeldung fragt die App dann auch nach dem Benutzernamen.
+
+## Verwalten {#verwalten}
+
+In der Benutzerliste stehen Rolle, Status („aktiv“, „eingeladen“, „deaktiviert“), letzte
+Anmeldung, Zahl der Postfächer, Mails und Speicher. Unter **Verwalten**:
+
+| Aktion | Wirkung |
+|---|---|
+| Anzeigename und Rolle speichern | gilt sofort |
+| Neuen Einladungslink erzeugen | für jemanden, der seine Anmeldung noch nicht eingerichtet hat |
+| Deaktivieren / Aktivieren | Sitzungen enden sofort; Mails und Einstellungen bleiben |
+| Anmeldung zurücksetzen | siehe [unten](#zuruecksetzen) |
+| Benutzer mit allen Daten löschen | endgültig – zur Sicherheit den Benutzernamen eintippen |
+
+## Anmeldung zurücksetzen {#zuruecksetzen}
+
+Hat jemand Passwort und zweiten Faktor verloren, klickst du **Anmeldung zurücksetzen**. Passwort,
+Einmalcodes und Passkeys dieser Person werden gelöscht, und du bekommst einen neuen
+Einladungslink. Mails und Einstellungen bleiben. Die Person sieht nach der neuen Anmeldung, wann
+und von wem ihre Anmeldung zurückgesetzt wurde.
+
+Die eigene Anmeldung des ersten Admins verwaltest du unter Einstellungen → Sicherheit, im Notfall
+mit dem [Befehl auf dem Server](app-security#ausgesperrt).
+
+[[tip]]
+Eine Mail, die zwei Personen bekommen, speichert die App nur einmal und zeigt sie beiden.
+[[/tip]]

@@ -1,0 +1,90 @@
+---
+title: DKIM – das digitale Siegel
+section: knowledge
+order: 40
+keywords: [DKIM, Signatur, Siegel, verändert, Schlüssel, DomainKeys, Selector, Body-Hash, l=]
+summary: >-
+  Der Absender-Server versiegelt die Mail digital. Passt das Siegel beim Empfang, wurde die Mail
+  unterwegs nicht verändert und stammt von der Domain, die gesiegelt hat.
+---
+
+## In einem Satz {#kurz}
+
+DKIM ist ein digitales Siegel: Ist es unversehrt, wurde die Mail unterwegs nicht verändert, und
+die siegelnde Domain hat sie verschickt.
+
+## Wie im Alltag {#alltag}
+
+Früher wurden wichtige Briefe mit Wachs versiegelt. Das Siegel zeigte zweierlei: Der Brief
+wurde nicht geöffnet. Und das Wappen im Wachs verriet, wer gesiegelt hat. Das Muster des
+Wappens war bekannt, jeder konnte es vergleichen.
+
+## So funktioniert es {#wie}
+
+[[diagram:dkim]]
+
+1. Der Absender-Server berechnet aus dem Text und wichtigen Kopfzeilen (Absender, Betreff,
+   Datum …) eine Art Fingerabdruck. Den verschlüsselt er mit einem **geheimen Schlüssel**.
+   Das Ergebnis ist das Siegel, es reist in der Mail mit.
+2. Den passenden **öffentlichen Schlüssel** – das bekannte Wappen – veröffentlicht die Domain
+   im DNS.
+3. Der Empfänger holt diesen Schlüssel und prüft das Siegel. Passt es, ist das Ergebnis
+   [[pill:pass]].
+
+Wichtig: Das Siegel nennt die Domain, die gesiegelt hat. Das muss nicht die Domain im
+angezeigten Absender sein – Newsletter-Dienste siegeln oft mit ihrer eigenen. Ob beides
+zusammenpasst, prüft [DMARC](dmarc#alignment).
+
+Verändert jemand die Mail nach dem Siegeln – etwa eine Mailingliste, die eine Fußzeile
+anhängt –, bricht das Siegel.
+
+## Was du in der App siehst {#ergebnis}
+
+Im Reiter **Authentifizierung** hat jedes Siegel eine eigene Karte: Ergebnis, siegelnde Domain,
+welche Kopfzeilen gesiegelt sind und wie lang der Schlüssel ist.
+
+- [[pill:pass]] – das Siegel ist unversehrt.
+- [[pill:fail]] – das Siegel passt nicht. Die App sagt dazu, ob der Inhalt verändert wurde
+  („Body-Hash stimmt nicht“).
+- [[pill:none]] – die Mail trägt kein Siegel.
+- [[pill:neutral]] – nicht prüfbar, weil nur die Kopfzeilen gespeichert sind.
+- [[pill:temperror]] – der Schlüssel war im DNS gerade nicht abrufbar.
+- [[pill:permerror]] – der Schlüssel ist unbrauchbar, zum Beispiel zu kurz.
+
+Die App prüft mit dem Schlüssel, der **zum Zeitpunkt ihrer Prüfung** im DNS steht. Bei alten
+Mails – etwa beim ersten Einlesen eines Postfachs – ist das lange nach der Zustellung.
+Absender tauschen ihre Schlüssel regelmäßig. Das Siegel kann dann scheitern, obwohl es bei der
+Zustellung gültig war. Die App weist darauf hin.
+
+Ein [[pill:warn]] unter **Auffälligkeiten** gibt es, wenn das Siegel nur den Anfang der Mail
+abdeckt oder eine sichtbare Kopfzeile doppelt vorkommt.
+
+[[shot:auth-dkim|Eine DKIM-Karte im Reiter Authentifizierung]]
+
+## Was du tun solltest {#tun}
+
+Ein [[pill:fail]] bei einer Mail über eine Mailingliste oder Weiterleitung ist häufig harmlos –
+schau dann auf [ARC](arc) und die [Route](mail-route). Entscheidend für den Absender ist
+[DMARC](dmarc).
+
+## Für Fachleute {#fachleute}
+
+[[details:Für Fachleute]]
+- RFC 6376, Ed25519 nach RFC 8463, Schlüssellänge nach RFC 8301. Prüfung mit dkimpy,
+  Mindestlänge 1024 Bit; kürzere Schlüssel ergeben `permerror`. Die Statistik nennt RSA unter
+  2048 Bit „schwach“.
+- Angezeigt pro Signatur: `d=`, `s=`, `a=`, `c=`, `i=`, `t=`/`x=`, Header-Liste `h=`,
+  übersignierte Header, vorhandene aber nicht signierte Header (`subject`, `to`, `date`,
+  `reply-to`, `cc`), „From ist nicht signiert!“, Key-Record mit Abrufzeit, widerrufene Keys
+  (`p=` leer).
+- `l=`: Ist der Body länger als signiert, meldet das Indikator-Modul „Nicht signierter Inhalt
+  angehängt“ – maßgeblich ist die Signatur, mit der DMARC besteht.
+- Doppelte angezeigte Header (`Subject`, `To`, `Cc`, `Date`, `Reply-To`), die nicht übersigniert
+  sind: „Kopfzeile doppelt – angezeigter Wert nicht sicher signiert“.
+- Nur Header gespeichert (große Mail oder hochgeladene Internetkopfzeilen): `b=` wird über die
+  Header geprüft, `bh=` übersprungen. Passt es, `neutral`; scheitert schon das, `fail`.
+- Hinweis „Nachträglich geprüft“, wenn die Mail laut `Date` mehr als 30 Tage alt ist. Die Ampel
+  stützt sich dagegen auf das Ergebnis deines Providers bei der Zustellung, siehe
+  [DMARC](dmarc#ergebnis).
+- `temperror` nur, wenn alle Key-Abfragen in einen Timeout laufen.
+[[/details]]

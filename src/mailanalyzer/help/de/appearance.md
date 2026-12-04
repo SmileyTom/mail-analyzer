@@ -1,0 +1,127 @@
+---
+title: Darstellung
+section: running
+order: 60
+keywords: [Darstellung, Aussehen, Sprache, hell, dunkel, Farbthema, Thema, Theme, Regenbogen, Kontrast, blass, Schriftgröße, eigenes Thema, Erklärungen, Überfahren, Hilfe-Markierungen, Layout, Dichte, Reiter]
+summary: >-
+  Sprache, Helligkeit, Farbthema, Schriftgröße, Layout und Erklärungen beim Überfahren.
+  Alles gilt sofort und nur für dich.
+---
+
+Alle Einstellungen dieser Seite findest du unter
+[Einstellungen → Darstellung](/settings?tab=display). Sie werden beim Ändern sofort gespeichert und
+gelten nur für dich.
+
+## Sprache {#sprache}
+
+Deutsch oder English. Auch die Texte der Analyse – Befunde, Prüfdetails, Hinweise zur Route –
+folgen der Sprache.
+
+## Helligkeit {#helligkeit}
+
+„wie System“ folgt der Einstellung deines Betriebssystems, „hell“ und „dunkel“ legen es fest.
+
+## Farbthema {#themen}
+
+Das **Farbthema** bestimmt die Akzentfarbe der App – Links, Knöpfe, Auswahl – und tönt die Flächen
+ganz leicht. Ein Klick auf ein Muster wechselt sofort:
+
+| Thema | Wirkung |
+|---|---|
+| Standard | das gewohnte Blau |
+| Regenbogen | Violett als Akzent und ein Streifen in allen sechs Logofarben unter der oberen Leiste |
+| Rot, Orange, Gelb, Grün, Blau, Violett | je eine Farbe aus dem Logo als Akzent |
+| Trans, Progress | ein Streifen in den Farben der Flagge unter der oberen Leiste |
+| Graphit | zurückhaltendes Grau |
+| Hoher Kontrast | dunklere Schrift, kräftigere Linien, im Dunkeln ein schwarzer Hintergrund |
+
+Jedes Thema passt sich an hell und dunkel an. Die Farben der [Ampel](traffic-light) und der
+Prüfergebnisse bleiben in jedem Thema gleich – Rot heißt immer Warnung.
+
+[[shot:appearance-themes|Darstellung mit der Auswahl der Farbthemen und dem Schalter „Blass“]]
+
+### Blass {#blass}
+
+**Blass** nimmt überall Farbe heraus – schlichter und ruhiger. Akzente werden gräulich, die Ampel
+wird nur leicht gedämpft und bleibt gut erkennbar.
+
+### Eigenes Thema {#eigenes-thema}
+
+Ist ein [KI-Anbieter](ai-mcp#anbieter) eingerichtet, zeigt die Darstellung zusätzlich den Abschnitt
+**Eigenes Thema**.
+Beschreibe Farben und Stimmung in eigenen Worten – etwa „ruhiges Meeresblau mit warmem Sand“ – und
+klicke **Vorschlagen**. Die App zeigt eine Vorschau für hell und dunkel; **Thema übernehmen** speichert
+das Thema und schaltet es ein. Es erscheint dann bei den Farbthemen; **Löschen** entfernt es
+wieder. Du kannst bis zu fünf eigene Themen speichern.
+
+- Zur KI geht **nur deine Beschreibung** – keine Mails, keine Adressen, nichts aus deinem Postfach.
+- Von der Antwort übernimmt die App **nur Farbwerte** für Akzent, Flächen, Linien und Schrift, sonst
+  nichts.
+- Die App prüft den **Kontrast** und dunkelt oder hellt Farben nach, bis Schrift und Knöpfe gut
+  lesbar sind.
+- Die **Ampelfarben ändern sich nie**; Rot, Gelb und Grün sind als Akzent nicht vorgesehen.
+
+## Schriftgröße {#schriftgroesse}
+
+„normal“ oder „groß“. Groß vergrößert die Schrift in der ganzen App.
+
+## Erklärungen beim Überfahren {#erklaerungen}
+
+Fährst du mit der Maus über einen Fachbegriff wie DKIM oder SPF, erscheint eine kurze Erklärung in
+Alltagssprache; auf dem Handy tippst du den Begriff an. Ein Link darin führt zur passenden Seite
+dieser Hilfe.
+
+Im Abschnitt **Erklärungen** schaltest du das für jede Ansicht getrennt:
+
+- **Erklärungen beim Überfahren – einfache Ansicht** – voreingestellt an,
+- **Erklärungen beim Überfahren – Experten-Ansicht** – voreingestellt aus.
+
+Welche Ansicht du nutzt, steht unter [Einfach oder Experte](views).
+
+### Hilfe-Markierungen anzeigen {#hilfe-markierungen}
+
+Ist der Schalter an (Voreinstellung), sind Begriffe mit Erklärung dezent unterstrichen – so siehst
+du, wo es etwas zu erfahren gibt.
+
+## Layout und Dichte {#layout}
+
+- **Layout:** „3 Spalten (wie Apple Mail)“ oder „Liste oben, Vorschau unten“.
+- **Dichte:** „normal“ oder „kompakt“ – kompakt zeigt mehr Mails auf einmal.
+- **Mails pro Seite:** 10 bis 500.
+- Die Spaltenbreite ziehst du direkt am Trennstrich; Doppelklick setzt zurück.
+
+## Mail-Liste {#mail-liste}
+
+- **Mails nach Unterhaltung gruppieren** – wie der Knopf [Unterhaltungen](mail-list#unterhaltungen).
+- **DKIM/SPF/DMARC-Badges in der Liste** – kleine Prüfergebnisse neben jeder Mail (in der
+  Expertenansicht).
+- **Markenlogos auch in der Mail-Liste** – siehe [BIMI](bimi).
+
+## Datenschutz beim Lesen {#datenschutz}
+
+- **Externe Inhalte (Tracking-Pixel) standardmäßig blockieren** – Bilder und Schriften aus dem
+  Internet lädt die App erst auf Klick; sonst erfährt der Absender, wann du die Mail öffnest
+  ([Tracking](tracking)). Darunter: bei bestätigten Kontakten immer laden.
+- **Markenlogos (BIMI)** – „Nur mit geprüftem Markenzertifikat (empfohlen)“, „Auch ohne Zertifikat
+  bei strenger DMARC-Regel“ oder „Aus“.
+
+## Sichtbare Reiter und Ansicht {#reiter}
+
+- **Sichtbare Tabs** – welche Reiter über einer geöffneten Mail erscheinen
+  ([Einfach oder Experte](views#reiter)).
+- **Ansicht** – „Einfach“ oder „Experte“ mit den Schaltern der einfachen Ansicht, siehe
+  [Einfach oder Experte](views) und [Vorsichtig-Modus](traffic-light#vorsichtig).
+- **Schreiben** – ob neue Mails und Antworten als Klartext oder formatiert beginnen
+  ([Mails schreiben](compose#formatiert)).
+
+## Farben und Tags {#farben}
+
+- **Postfach-Farben** – automatisch verteilen oder alle entfernen
+  ([Postfächer](mailboxes#farben)).
+- **Tags** – umbenennen, Farbe wählen, löschen ([Tags](tags-searches#tags)).
+
+## Zurücksetzen {#zuruecksetzen}
+
+**Zurücksetzen** im Abschnitt ganz unten stellt Darstellung, Funktionen und Backup-Einstellungen
+auf die Grundwerte der Installation zurück – bei Installationen mit einer `config.yaml` auf die
+Werte aus dieser Datei.

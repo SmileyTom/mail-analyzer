@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 140" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" font-family="sans-serif" font-size="12" role="img" aria-label="Link text and real target">
+<g class="d-accent"><rect x="24" y="14" width="200" height="34" rx="17"/><text x="124" y="36" text-anchor="middle" fill="currentColor" stroke="none" font-size="14" text-decoration="underline">www.example.com</text></g>
+<path class="d-muted" d="M124 54v24M119 72l5 6 5-6"/>
+<g class="d-bad"><rect x="24" y="86" width="200" height="34" rx="6"/><text x="124" y="108" text-anchor="middle" fill="currentColor" stroke="none" font-size="14">login.example.net</text></g>
+<g fill="currentColor" stroke="none" font-size="12"><text class="d-muted" x="236" y="36">shown</text><text class="d-bad" x="236" y="108">real target</text></g>
+</svg>

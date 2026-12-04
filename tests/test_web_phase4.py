@@ -56,7 +56,8 @@ def test_compare_stats_and_indicators_tab(web):  # noqa: F811
 
 def test_help_page(web):  # noqa: F811
     r = web.get("/help")
-    assert r.status_code == 200 and "Tastaturkürzel" in r.text and "<kbd>e</kbd>" in r.text
+    assert r.status_code == 200 and "Tastaturkürzel" in r.text and "/help/shortcuts" in r.text
+    assert "<kbd>e</kbd>" in web.get("/help/shortcuts").text
     assert 'href="/help"' in web.get("/mail?view=inbox").text
 
 

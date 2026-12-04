@@ -1,0 +1,431 @@
+# Kurzerklärungen für das Hover-Overlay (Format: siehe ../README.md)
+
+spf:
+  title: SPF
+  text: >-
+    Die öffentliche Liste einer Domain, welche Server in ihrem Namen Mails abschicken dürfen.
+    Geprüft wird die Rücksende-Adresse, nicht der angezeigte Absender.
+  diagram: spf
+  more: spf
+  results:
+    pass: "Der einliefernde Server steht auf der Liste der Domain."
+    fail: "Die Domain sagt ausdrücklich, dass dieser Server nicht für sie senden darf."
+    softfail: "Eher nicht erlaubt – die Domain will aber nicht hart ablehnen."
+    neutral: "Die Domain macht zu diesem Server keine Aussage."
+    none: "Keine Liste vorhanden, oder der einliefernde Server war nicht feststellbar."
+    temperror: "Das DNS hat gerade nicht geantwortet. Später erneut prüfen."
+    permerror: "Die Liste der Domain ist fehlerhaft."
+
+dkim:
+  title: DKIM
+  text: >-
+    Ein digitales Siegel des Absender-Servers. Passt es, wurde die Mail unterwegs nicht verändert
+    und stammt von der Domain, die gesiegelt hat.
+  diagram: dkim
+  more: dkim
+  results:
+    pass: "Das Siegel ist unversehrt."
+    fail: "Das Siegel passt nicht – die Mail wurde verändert, oder der Schlüssel ist nicht mehr im DNS."
+    none: "Die Mail trägt kein Siegel."
+    neutral: "Nicht prüfbar – gespeichert sind nur die Kopfzeilen."
+    temperror: "Der Schlüssel war im DNS gerade nicht abrufbar."
+    permerror: "Der Schlüssel ist unbrauchbar, zum Beispiel zu kurz."
+
+dmarc:
+  title: DMARC
+  text: >-
+    Die Hausregel der Absender-Domain: Der angezeigte Absender muss durch SPF oder DKIM bestätigt
+    sein. Das ist die wichtigste Prüfung für die Ampel.
+  diagram: dmarc
+  more: dmarc
+  results:
+    pass: "Absender bestätigt – die Mail kommt wirklich von dieser Domain."
+    fail: "Absender nicht bestätigt – die Adresse ist sehr wahrscheinlich gefälscht."
+    none: "Die Domain hat keine DMARC-Regel, der Absender lässt sich nicht sicher bestätigen."
+    neutral: "Nicht prüfbar – gespeichert sind nur die Kopfzeilen."
+    permerror: "Keine, mehrere oder eine mehrdeutige Absenderzeile."
+
+alignment:
+  title: Alignment
+  text: >-
+    Die von SPF oder DKIM geprüfte Domain muss zum angezeigten Absender passen. Ein gültiges Siegel
+    einer fremden Domain bestätigt den Absender nicht.
+  diagram: dmarc
+  more: dmarc#alignment
+
+dmarc-policy:
+  title: DMARC-Regel (Policy)
+  text: >-
+    Was mit Mails passieren soll, die DMARC nicht bestehen: none (trotzdem zustellen), quarantine
+    (Spam-Ordner) oder reject (ablehnen). Für die Ampel zählt nur, ob DMARC besteht – nicht die
+    Regel.
+  more: dmarc#policy
+
+arc:
+  title: ARC
+  text: >-
+    Eine Kette von Siegeln für Weiterleitungen und Mailinglisten. Jede Zwischenstation bestätigt,
+    wie die Mail bei ihr ankam. Die Ampel berücksichtigt ARC nicht.
+  diagram: arc
+  more: arc
+  results:
+    pass: "Die Kette der Zwischenstationen ist unversehrt."
+    fail: "Die Kette ist beschädigt oder unvollständig."
+    none: "Die Mail trägt keine ARC-Kette."
+    neutral: "Nicht prüfbar – gespeichert sind nur die Kopfzeilen."
+
+bimi:
+  title: BIMI
+  text: >-
+    Damit kann eine Firma ihr Logo neben ihren Mails anzeigen lassen. Ein Logo allein beweist
+    nichts – vertrauenswürdig ist es erst mit geprüftem Markenzertifikat (VMC).
+  diagram: bimi
+  more: bimi
+  results:
+    pass: "Die Voraussetzungen sind erfüllt, ein Logo darf erscheinen."
+    fail: "BIMI-Eintrag vorhanden, aber die DMARC-Regel ist zu schwach oder diese Mail besteht DMARC nicht."
+    neutral: "Die Domain will ausdrücklich kein Logo."
+    none: "Die Domain nutzt kein BIMI."
+
+vmc:
+  title: Markenzertifikat (VMC)
+  text: >-
+    Eine Prüfstelle bestätigt damit, dass ein Logo zur Marke der Domain gehört. Die App zeigt
+    Logos in der Grundeinstellung nur mit einem solchen Zertifikat.
+  diagram: bimi
+  more: bimi#wie
+
+tls:
+  title: TLS
+  text: >-
+    Verschlüsselt die Verbindung zwischen zwei Servern, damit unterwegs niemand mitliest. Über die
+    Echtheit des Absenders sagt TLS nichts. Die App zeigt nur, was die Server selbst notiert haben.
+  diagram: tls
+  more: tls
+
+route:
+  title: Route
+  text: >-
+    Die Stationen, über die eine Mail zu dir kam, die älteste zuerst. Verlässlich sind nur die
+    Angaben ab dem Eingang bei deinem Provider.
+  diagram: mail-route
+  more: mail-route
+
+received:
+  title: Received
+  text: >-
+    Ein Stempel, den jede Station oben auf die Mail setzt: von wem, an wen, wann. Stempel unterhalb
+    deines Providers kann der Absender selbst geschrieben haben.
+  diagram: mail-route
+  more: mail-route#wie
+
+trust-boundary:
+  title: Trust-Boundary
+  text: >-
+    Die Vertrauensgrenze: der Eingangs-Server deines Providers. Er hat die Verbindung selbst
+    gesehen – nur Angaben ab hier sind verlässlich.
+  diagram: mail-route
+  more: mail-route#wie
+
+helo:
+  title: HELO
+  text: >-
+    Der Name, mit dem sich ein Server bei der Einlieferung vorstellt. Er ist frei gewählt und
+    beweist nichts – passt er nicht zum Server, ist das ein Hinweis.
+  more: mail-route#fachleute
+
+ptr:
+  title: Reverse-DNS (PTR)
+  text: >-
+    Der Name, der im DNS zu einer IP-Adresse eingetragen ist. Seriöse Mailserver haben fast
+    immer einen; „bestätigt“ heißt, Name und Adresse verweisen aufeinander.
+  more: mail-route#fachleute
+
+return-path:
+  title: Return-Path
+  text: >-
+    Die Rücksende-Adresse auf dem „Umschlag“ der Mail, für Fehlermeldungen. Sie darf vom
+    angezeigten Absender abweichen; SPF prüft ihre Domain.
+  diagram: how-mail-travels
+  more: how-mail-travels#wie
+
+reply-to:
+  title: Reply-To
+  text: >-
+    Eine Adresse, an die Antworten gehen sollen. Weicht sie vom Absender ab, landet deine Antwort
+    womöglich bei jemand ganz anderem.
+  more: phishing-tricks#reply-to
+
+display-name:
+  title: Anzeigename
+  text: >-
+    Der Name vor der Adresse, etwa „Kundenservice“. Den wählt der Absender frei – entscheidend ist
+    die echte Adresse dahinter.
+  diagram: spoofing
+  more: phishing-tricks#display-name
+
+lookalike:
+  title: Doppelgänger-Domain
+  text: >-
+    Eine Adresse, die einer bekannten zum Verwechseln ähnlich sieht, etwa mit 1 statt l. Sie gehört
+    wirklich dem Betrüger und besteht deshalb oft alle Prüfungen.
+  diagram: lookalike
+  more: phishing-tricks#lookalike
+
+link-mismatch:
+  title: Linktext ≠ Ziel
+  text: >-
+    Der sichtbare Text eines Links nennt eine andere Adresse als die, die er wirklich öffnet.
+    Ein typischer Trick, um auf gefälschte Seiten zu locken.
+  diagram: links
+  more: phishing-tricks#links
+
+attachment:
+  title: Gefährlicher Anhang
+  text: >-
+    Programme, Makros, Webseiten als Anhang und Archive mit Passwort sind typische Verstecke für
+    Schadsoftware. Öffne nur Anhänge, die du erwartest.
+  more: phishing-tricks#attachments
+
+tracking:
+  title: Tracking-Pixel
+  text: >-
+    Ein unsichtbares Bild, das beim Öffnen vom Server des Absenders geladen wird. So erfährt er,
+    dass und wann du die Mail gelesen hast.
+  diagram: tracking
+  more: tracking
+
+external-content:
+  title: Externe Inhalte
+  text: >-
+    Bilder, Schriften und Ähnliches, die beim Öffnen aus dem Internet nachgeladen würden. Die App
+    blockiert sie, bis du sie für eine Mail ausdrücklich lädst.
+  diagram: tracking
+  more: tracking#ergebnis
+
+traffic-light:
+  title: Ampel
+  text: >-
+    Die Gesamtbewertung einer Mail in einfacher Sprache. Sie stützt sich vor allem auf DMARC und die
+    Auffälligkeiten.
+  more: traffic-light
+  results:
+    red: "Wahrscheinlich Betrug – nicht antworten, nichts anklicken, nichts öffnen."
+    yellow: "Vorsicht – etwas ist ungewöhnlich oder der Absender nicht bestätigt."
+    green: "Unauffällig – Absender bestätigt, nichts Verdächtiges gefunden."
+    grey: "Wird noch geprüft."
+
+known-sender:
+  title: Bekannter Absender
+  text: >-
+    Von dieser Adresse kamen schon mehrere bestätigte Mails in dein Postfach – oder eine, und du
+    hast ihr geschrieben. Hochgeladene und nicht bestätigte Mails zählen nicht mit.
+  more: traffic-light
+
+provider-check:
+  title: Provider und eigene Prüfung
+  text: >-
+    „Provider“ ist das Ergebnis, das dein Mail-Anbieter bei der Zustellung notiert hat. „Eigene
+    Prüfung“ rechnet die App selbst nach. Weichen beide ab, ist die Zeile als abweichend markiert.
+  more: tab-auth
+
+own-check-today:
+  title: Eigene Prüfung mit aktuellem DNS
+  text: >-
+    Die App prüft mit den Einträgen, die zum Zeitpunkt ihrer Prüfung im DNS stehen. Absender
+    wechseln ihre Schlüssel regelmäßig – bei alten Mails kann das Siegel deshalb scheitern, obwohl
+    es bei der Zustellung gültig war.
+  more: dkim#ergebnis
+
+dkim-key-size:
+  title: Schlüssellänge
+  text: >-
+    Wie lang der Schlüssel des DKIM-Siegels ist, in Bit. Unter 2048 Bit gilt RSA heute als schwach,
+    unter 1024 Bit erkennt die App das Siegel nicht an.
+  more: dkim#fachleute
+
+headers-only:
+  title: Nur Kopfzeilen
+  text: >-
+    Von dieser Mail sind nur die Kopfzeilen gespeichert – etwa weil sie sehr groß ist oder nur die
+    Internetkopfzeilen hochgeladen wurden. DKIM und der Inhalt lassen sich dann nicht vollständig
+    prüfen.
+  more: upload
+
+dmarc-rate:
+  title: DMARC-Anteil
+  text: >-
+    Der Anteil der geprüften Mails, deren Absender durch DMARC bestätigt ist. Grundlage ist die
+    eigene Prüfung der App; hochgeladene Mails zählen nicht mit.
+  more: statistics
+
+# --- zusätzliche Begriffe für Befunde in der App ---
+
+brand-impersonation:
+  title: Vorgetäuschte Firma
+  text: >-
+    Der Name nennt eine bekannte Firma, die Adresse gehört aber nicht zu ihr. Die Ampel ist dann
+    rot.
+  diagram: spoofing
+  more: spoofing#ergebnis
+
+contact-check:
+  title: Abgleich mit dem Adressbuch
+  text: >-
+    Bei Kontakten merkt sich die App, wie ihre Mails normalerweise bestätigt sind. Weicht eine Mail
+    davon ab, warnt sie – „anders bestätigt als sonst“ ist rot.
+  more: contacts
+
+dmarc-conflict:
+  title: Widersprüchliches Ergebnis
+  text: >-
+    Die eigene Prüfung ergibt DMARC bestanden, dein Provider meldete bei der Zustellung aber
+    „fail“. Der Provider hat die Verbindung selbst gesehen – im Zweifel gilt der Absender als nicht
+    bestätigt.
+  more: dmarc#ergebnis
+
+punycode:
+  title: Punycode
+  text: >-
+    Die technische Schreibweise einer Domain mit Sonderzeichen, erkennbar an „xn--“. Solche
+    Domains können bekannten Adressen zum Verwechseln ähnlich sehen.
+  diagram: lookalike
+  more: phishing-tricks#lookalike
+
+url-shortener:
+  title: URL-Kürzer
+  text: >-
+    Ein Dienst, der lange Links kurz macht. Wohin der Link führt, siehst du erst nach dem Klick.
+  more: phishing-tricks#links
+
+ip-link:
+  title: Link auf eine IP-Adresse
+  text: >-
+    Der Link führt zu einer bloßen Zahlenadresse statt zu einem Namen. Seriöse Firmen machen das
+    praktisch nie.
+  more: phishing-tricks#links
+
+link-check:
+  title: Link prüfen
+  text: >-
+    In der einfachen Ansicht öffnet ein Klick zuerst diese Seite. Sie zeigt, wohin der Link
+    wirklich führt, und warnt vor bekannten Tricks.
+  diagram: links
+  more: phishing-tricks#links
+
+password-form:
+  title: Formular in der Mail
+  text: >-
+    Die Mail enthält ein Eingabefeld, oft für ein Passwort. Seriöse Absender fragen nie per Mail
+    nach Passwörtern.
+  more: phishing-tricks#links
+
+double-extension:
+  title: Doppelte Endung
+  text: >-
+    Ein Dateiname wie „rechnung.pdf.exe“: Sichtbar wirkt er wie ein Dokument, in Wahrheit ist es
+    ein Programm. Nicht öffnen.
+  more: phishing-tricks#attachments
+
+macro:
+  title: Makros
+  text: >-
+    Kleine Programme in Office-Dateien. Über Makros gelangt häufig Schadsoftware auf den Rechner –
+    aktiviere sie bei Anhängen aus Mails nie.
+  more: phishing-tricks#attachments
+
+encrypted-archive:
+  title: Archiv mit Passwort
+  text: >-
+    Ein ZIP-Archiv, das nur mit Passwort aufgeht. Virenscanner können nicht hineinschauen – genau
+    deshalb nutzen Betrüger das.
+  more: phishing-tricks#attachments
+
+html-attachment:
+  title: Webseite als Anhang
+  text: >-
+    Ein Anhang, der sich im Browser öffnet. Oft ist es eine gefälschte Anmeldeseite.
+  more: phishing-tricks#attachments
+
+multiple-from:
+  title: Mehrere Absender
+  text: >-
+    Die Mail enthält mehrere oder mehrdeutige Absenderzeilen. Verschiedene Programme zeigen dann
+    verschiedene Absender – ein Fälschungsversuch.
+  more: spoofing#fachleute
+
+dkim-l:
+  title: Siegel deckt nur den Anfang ab
+  text: >-
+    Das DKIM-Siegel gilt nur für den Anfang der Mail. Den Rest kann jemand anders angehängt haben.
+  more: dkim#fachleute
+
+duplicate-header:
+  title: Doppelte Kopfzeile
+  text: >-
+    Eine sichtbare Kopfzeile, etwa der Betreff, steht zweimal in der Mail. Der angezeigte Wert ist
+    nicht sicher vom Absender gesiegelt.
+  more: dkim#fachleute
+
+body-hash:
+  title: Inhalt verändert
+  text: >-
+    Der Text der Mail passt nicht mehr zum Siegel – er wurde nach dem Siegeln geändert. Oft
+    harmlos, etwa durch eine Mailingliste.
+  diagram: dkim
+  more: dkim#ergebnis
+
+indicator-level:
+  title: Stufe einer Auffälligkeit
+  text: >-
+    Jeder Befund im Reiter Auffälligkeiten hat eine Stufe. Kritisch macht die Ampel rot, ein
+    Hinweis gelb.
+  more: tab-indicators
+  results:
+    high: "Kritisch – typisch für Betrug, selten harmlos."
+    warn: "Hinweis – einen Blick wert, oft harmlos."
+    ok: "Unauffällig – nichts gefunden."
+
+date-header:
+  title: Datum der Mail
+  text: >-
+    Das Datum im Briefkopf schreibt der Absender selbst. Liegt es deutlich nach dem ersten Stempel
+    der Route, ist es falsch oder gefälscht.
+  more: mail-route#fachleute
+
+org-domain:
+  title: Org-Domain
+  text: >-
+    Die Hauptdomain hinter einer Adresse, etwa example.org bei mail.example.org. DMARC und die
+    Statistik fassen danach zusammen.
+  more: dmarc#alignment
+
+foreign-signer:
+  title: Fremde DKIM-Signer
+  text: >-
+    Domains, die eine Mail gesiegelt haben, aber nicht zum Absender gehören. Typisch für
+    Versanddienste; für DMARC zählt ihr Siegel nicht.
+  more: dkim#wie
+
+dns:
+  title: DNS
+  text: >-
+    Das öffentliche Telefonbuch des Internets. Domains tragen dort ihre Server, Schlüssel und
+    Regeln ein – darauf beruhen SPF, DKIM, DMARC und BIMI.
+  diagram: how-mail-travels
+  more: how-mail-travels#wie
+
+spoofing:
+  title: Spoofing
+  text: >-
+    Das Fälschen eines Absenders. Name und Adresse sind nur Text – erst DMARC zeigt, ob die Mail
+    wirklich von dort kommt.
+  diagram: spoofing
+  more: spoofing
+
+ai-opinion:
+  title: KI-Zweitmeinung
+  text: >-
+    Eine zusätzliche Einschätzung von Sprache und Inhalt durch eine KI, wenn eingeschaltet. Sie
+    kann sich irren und die Ampel nur vorsichtiger machen, nie grüner.
+  more: ai-mcp

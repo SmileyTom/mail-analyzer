@@ -240,12 +240,25 @@ EN: dict[str, str] = {
         "Technical terms like DKIM or SPF show a short explanation with a link into the help when you hover over them (phone: tap).",
     "Erklärungen beim Überfahren – Experten-Ansicht": "Explanations on hover – expert view",
     "Hilfe-Markierungen anzeigen": "Show help markers",
+    # help center
+    "Erste Schritte": "Getting started", "Mails lesen": "Reading mail", "Aufräumen": "Tidying up",
+    "Schreiben & Senden": "Writing & sending", "Suchen": "Searching", "Analyse verstehen": "Understanding the analysis",
+    "E-Mail-Sicherheit einfach erklärt": "Email security made simple", "Einrichtung & Betrieb": "Setup & running",
+    "Tastaturkürzel": "Keyboard shortcuts", "Themen": "Topics", "Auf dieser Seite": "On this page",
+    "Vorherige": "Previous", "Nächste": "Next", "Weitere Seiten": "More pages",
+    "Hilfe durchsuchen": "Search the help",
+    "Hilfe durchsuchen – z. B. DKIM, archivieren, Passwort": "Search the help – e.g. DKIM, archive, password",
+    "Nichts gefunden. Versuch es mit einem anderen Wort.": "Nothing found. Try another word.",
+    "Hier findest du, wie die App funktioniert – und in einfachen Worten, was hinter Begriffen wie SPF, DKIM oder DMARC steckt. Tipp: Die Taste ? öffnet diese Hilfe von überall.":
+        "How the app works – and, in plain words, what terms like SPF, DKIM or DMARC are about. Tip: the ? key opens this help from anywhere.",
+    "Ohne Vorwissen verständlich: Wie E-Mail funktioniert, wie Fälschungen erkannt werden und woran du Betrug erkennst.":
+        "No prior knowledge needed: how email works, how forgeries are detected and how to spot fraud.",
     "Erklärbare Begriffe sind dezent unterstrichen.": "Terms with an explanation are subtly underlined.",
     "Eigenes Thema": "Own theme",
     "Beschreibe Farben und Stimmung – die KI schlägt ein Thema vor. Zur KI geht nur deine Beschreibung; übernommen werden nur geprüfte Farbwerte mit ausreichendem Kontrast.":
         "Describe colours and mood – the AI suggests a theme. Only your description goes to the AI; only checked colour values with enough contrast are taken.",
     "z. B. ruhiges Meeresblau mit warmem Sand": "e.g. calm sea blue with warm sand",
-    "Vorschlagen": "Suggest", "Übernehmen": "Apply", "Thema löschen?": "Delete the theme?",
+    "Vorschlagen": "Suggest", "Thema übernehmen": "Use this theme", "Thema löschen?": "Delete the theme?",
     "Bitte beschreibe das Thema in ein paar Worten.": "Please describe the theme in a few words.",
     "Die KI hat kein brauchbares Thema geliefert – bitte anders beschreiben.":
         "The AI did not return a usable theme – please describe it differently.",
