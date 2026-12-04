@@ -128,7 +128,7 @@
 <p class="muted small">{{ _("Gilt für Mails an diese Domain. TLS und MTA-STS fließen nicht in die Ampel ein.") }}</p>
 {% endif %}
 {% if p.own_domains %}
-<h2>{{ _("Deine Domains") }}</h2>
+<h2>{{ _("Domains deiner Postfächer") }}</h2>
 <p class="muted small">{{ _("Wie gut ist die bei dir eingehende Mail unterwegs geschützt?") }}</p>
 {% for d, row in p.own_domains %}
 <h3 class="mono">{{ d }}</h3>

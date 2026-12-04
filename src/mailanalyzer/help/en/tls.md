@@ -43,7 +43,7 @@ The app only reads what the servers wrote into their stamps ("Received"):
   fully, partly or not encrypted.
 
 - The **Encryption** tab rates every stop (good, outdated, no TLS) and shows whether the sender
-  domain and your own domains use [MTA-STS, DANE and TLS-RPT](mta-sts).
+  domain and the domains of your mailboxes use [MTA-STS, DANE and TLS-RPT](mta-sts).
 
 TLS doesn't affect the traffic light. The app doesn't check the servers' certificates.
 End-to-end encryption (S/MIME, OpenPGP) is explained on [S/MIME and OpenPGP](e2e).

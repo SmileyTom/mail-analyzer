@@ -6,7 +6,7 @@ keywords: [MTA-STS, DANE, TLSA, DNSSEC, TLS-RPT, REQUIRETLS, TLS-Required, Trans
 summary: >-
   Mit MTA-STS und DANE legt eine Domain fest, dass Mails an sie nur verschlüsselt zugestellt
   werden dürfen. TLS-RPT sammelt Berichte über Probleme dabei. Die App fragt das für Absender-
-  und eigene Domains ab.
+  Domains und die Domains deiner Postfächer ab.
 ---
 
 ## In einem Satz {#kurz}
@@ -45,8 +45,10 @@ wie ernst sie Verschlüsselung nimmt – über die Echtheit einer einzelnen Mail
 
 - Im Reiter **Verschlüsselung** stehen für jede Station, ob sie TLS genutzt hat und ob die
   Version veraltet ist (TLS 1.0/1.1, SSLv3).
-- Darunter die Prüfungen der **Absender-Domain** und deiner **eigenen Domains**: MTA-STS-Modus
-  und ob die Mailserver zur Regel passen, DANE, TLS-RPT.
+- Darunter die Prüfungen der **Absender-Domain** und der **Domains deiner Postfächer**:
+  MTA-STS-Modus und ob die Mailserver zur Regel passen, DANE, TLS-RPT. Bei einer Adresse eines
+  Mail-Anbieters ist das dessen Domain – sie gilt für alle Postfächer dort und zeigt, wie gut
+  Mail an dich unterwegs geschützt ist.
 - Die [Statistik](statistics) zählt Absender-Domains mit MTA-STS, DANE und TLS-RPT.
 
 Verlangt eine Absender-Domain TLS und lief die Mail trotzdem über eine Station ohne, steht dort

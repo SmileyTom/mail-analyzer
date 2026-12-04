@@ -6,7 +6,7 @@ keywords: [MTA-STS, DANE, TLSA, DNSSEC, TLS-RPT, REQUIRETLS, TLS-Required, trans
 summary: >-
   With MTA-STS and DANE a domain declares that mail to it may only be delivered encrypted.
   TLS-RPT collects reports about problems with that. The app looks this up for sender domains
-  and your own domains.
+  and the domains of your mailboxes.
 ---
 
 ## In one sentence {#kurz}
@@ -45,8 +45,10 @@ seriously it takes encryption – they say nothing about whether a single messag
 
 - The **Encryption** tab shows for every station whether it used TLS and whether the version
   is outdated (TLS 1.0/1.1, SSLv3).
-- Below that, the checks of the **sender domain** and of **your own domains**: MTA-STS mode and
-  whether the mail servers match the policy, DANE, TLS-RPT.
+- Below that, the checks of the **sender domain** and of the **domains of your mailboxes**:
+  MTA-STS mode and whether the mail servers match the policy, DANE, TLS-RPT. For an address at a
+  mail provider this is the provider's domain – it applies to every mailbox there and shows how
+  well mail to you is protected on its way.
 - The [statistics](statistics) count sender domains with MTA-STS, DANE and TLS-RPT.
 
 If a sender domain demands TLS and the message still passed a station without it, a note says

@@ -1505,9 +1505,9 @@ EN.update({
         "Subject hidden: the real subject is only in the encrypted part (header protection).",
     "DANE": "DANE",
     "DANE/TLSA abfragen": "Look up DANE/TLSA",
-    "DNS-Eintrag und Policy der Absender- und eigenen Domains (HTTPS).":
-        "DNS record and policy of sender domains and your own domains (HTTPS).",
-    "Deine Domains": "Your domains",
+    "DNS-Eintrag und Policy der Absender-Domains und der Domains deiner Postfächer (HTTPS).":
+        "DNS record and policy of sender domains and of the domains of your mailboxes (HTTPS).",
+    "Domains deiner Postfächer": "Domains of your mailboxes",
     "Die Prüfungen sind ausgeschaltet (Einstellungen › Funktionen).": "The checks are switched off (Settings › Features).",
     "Die digitale Signatur passt nicht zum Inhalt": "The digital signature does not match the content",
     "Diese Mail ist weder verschlüsselt noch digital signiert.": "This message is neither encrypted nor digitally signed.",
