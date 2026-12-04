@@ -12,6 +12,10 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   that depend on another one are greyed out while it is off, a "✓" at the row that was just saved,
   and a separate danger zone. AI providers, access keys and users are shown as cards; the MCP setup
   guide and the log can be folded away. The side navigation is unchanged.
+- Selecting mail with the mouse: a wide strip left of each message selects it (the small box was
+  hard to hit); while mail is selected every row shows its box and a click on a row selects instead
+  of opening (Esc ends it); dragging along the strip selects several messages at once; "All on the
+  page" in the action bar; on phones a long press starts the selection.
 
 ### Fixed
 

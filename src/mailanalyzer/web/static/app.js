@@ -81,6 +81,7 @@
     "Danach wird die Aktion für": "The action is then carried out for",
     "ausgeführt.": ".",
     "Bitte erneut anmelden": "Please sign in again",
+    "Tipp: Klick auf eine Zeile wählt jetzt aus, Esc beendet die Auswahl. ⌘-Klick und Shift-Klick gehen auch.": "Tip: a click on a row now selects it, Esc ends the selection. ⌘-click and Shift-click work too.",
     "Server nicht erreichbar – Verbindung prüfen": "Server not reachable – check the connection",
     "Unerwartete Antwort vom Server": "Unexpected answer from the server",
   };
@@ -315,6 +316,64 @@
   }
 
   // ------------------------------------------------------------- selection
+  // Drag over the selection strip: every row passed gets the state of the first one.
+  // Long press on a row (touch) starts the selection with that row.
+  let suppressHitClick = false, suppressRowClick = false;
+  (function dragSelect() {
+    let drag = null, press = null;
+    const liAt = function (x, y) {
+      const el = document.elementFromPoint(x, y);
+      return el && el.closest && el.closest(".messages li");
+    };
+    document.addEventListener("pointerdown", function (ev) {
+      const hit = ev.target.closest && ev.target.closest(".messages .sel-hit");
+      if (hit && ev.button === 0 && !ev.shiftKey) {
+        const li = hit.closest("li");
+        drag = { on: !isSel(li), last: li, moved: false, x: ev.clientX };
+        ev.preventDefault();   // no text selection while dragging over the rows
+        return;
+      }
+      const row = ev.target.closest && ev.target.closest(".messages a[data-pane]");
+      if (row && ev.pointerType === "touch") {
+        const li = row.closest("li");
+        press = { x: ev.clientX, y: ev.clientY,
+                  timer: setTimeout(function () {
+                    press = null;
+                    setSel(li, true); anchorLi = cursorLi = li; updateSelbar();
+                    suppressRowClick = true;
+                    if (navigator.vibrate) navigator.vibrate(15);
+                  }, 500) };
+      }
+    });
+    document.addEventListener("pointermove", function (ev) {
+      if (press && Math.hypot(ev.clientX - press.x, ev.clientY - press.y) > 10) { clearTimeout(press.timer); press = null; }
+      if (!drag || !(ev.buttons & 1)) return;
+      const li = liAt(drag.x, ev.clientY);
+      if (!li || li === drag.last || !$(".sel", li)) return;
+      if (!drag.moved) { setSel(drag.last, drag.on); drag.moved = true; }
+      const lis = listLis();
+      const i = lis.indexOf(drag.last), j = lis.indexOf(li);
+      const lo = Math.min(i, j), hi = Math.max(i, j);
+      for (let x = lo; x <= hi; x++) setSel(lis[x], drag.on);
+      drag.last = li;
+      anchorLi = cursorLi = li;
+      updateSelbar();
+      ev.preventDefault();
+    });
+    document.addEventListener("pointerup", function () {
+      if (press) { clearTimeout(press.timer); press = null; }
+      if (drag && drag.moved) {
+        suppressHitClick = true;   // the click that follows the drag must not toggle again
+        if (selectedItems().length >= 2) showMultiSummary();
+      }
+      drag = null;
+    });
+    document.addEventListener("pointercancel", function () {
+      if (press) { clearTimeout(press.timer); press = null; }
+      drag = null;
+    });
+  })();
+
   function selectedItems() {
     return $$(".messages li").filter(function (li) {
       const cb = $(".sel", li);
@@ -334,6 +393,14 @@
       const cb = $(".sel", li);
       li.classList.toggle("picked", !!(cb && cb.checked));
     });
+    // selection mode: every row shows its box, and a click on a row selects instead of opening
+    $$(".messages").forEach(function (ul) { ul.classList.toggle("selecting", n > 0); });
+    const all = $("[data-bulk=all]", bar);
+    if (all) all.hidden = n === 0 || n >= listLis().length;
+    if (n > 0 && !localStorage.getItem("ma.selhint")) {
+      localStorage.setItem("ma.selhint", "1");
+      toast(T("Tipp: Klick auf eine Zeile wählt jetzt aus, Esc beendet die Auswahl. ⌘-Klick und Shift-Klick gehen auch."));
+    }
   }
 
   function listLis() { return $$(".messages li").filter(function (li) { return $(".sel", li); }); }
@@ -881,6 +948,11 @@
         if (ids.length === 2) window.location.href = "/compare?a=" + ids[0] + "&b=" + ids[1];
         return;
       }
+      if (bulk.dataset.bulk === "all") {
+        listLis().forEach(function (li) { setSel(li, true); });
+        updateSelbar(); showMultiSummary();
+        return;
+      }
       if (bulk.dataset.bulk === "clear") {
         $$(".messages .sel").forEach(function (cb) { cb.checked = false; });
         updateSelbar();
@@ -937,6 +1009,29 @@
         await postJSON("/searches/" + del.dataset.id + "/delete", {});
         window.location.reload();
       }
+      return;
+    }
+    if (t.matches(".messages .sel-hit")) {   // the wide strip left of the row toggles its box
+      ev.preventDefault();
+      if (suppressHitClick) { suppressHitClick = false; return; }
+      const li = t.closest("li");
+      if (ev.shiftKey && anchorLi && anchorLi !== li) selectRange(anchorLi, li);
+      else setSel(li, !isSel(li));
+      anchorLi = cursorLi = li;
+      updateSelbar();
+      if (selectedItems().length >= 2) showMultiSummary();
+      return;
+    }
+    const modeLink = t.closest(".messages.selecting a[data-pane]");
+    if (modeLink && ev.button === 0 && !(ev.metaKey || ev.ctrlKey)) {
+      ev.preventDefault();
+      if (suppressRowClick) { suppressRowClick = false; return; }
+      const li = modeLink.closest("li");
+      if (ev.shiftKey && anchorLi && anchorLi !== li) selectRange(anchorLi, li);
+      else setSel(li, !isSel(li));
+      anchorLi = cursorLi = li;
+      updateSelbar();
+      if (selectedItems().length >= 2) showMultiSummary();
       return;
     }
     if (t.matches(".messages .sel")) {

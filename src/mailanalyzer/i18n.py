@@ -1180,6 +1180,8 @@ EN.update({  # settings pages, rows and groups (SR3 follow-up: settings rework)
     "Zurücksetzen": "Reset",
     "Löscht {n} hochgeladene Mail(s) endgültig. Mails aus Postfächern bleiben.": "Deletes {n} uploaded message(s) for good. Mail from mailboxes stays.",
     "Einfach": "Simple",
+    "Alle auf der Seite": "All on the page",
+    "Auswählen – mit gedrückter Maustaste über weitere Mails ziehen": "Select – drag over further messages with the mouse button held",
     "Experte": "Expert",
 })
 

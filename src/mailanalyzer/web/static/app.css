@@ -334,7 +334,6 @@ button.link { background: none; border: none; color: var(--accent); cursor: poin
 /* density */
 .density-compact .messages li a { padding-top: 4px; padding-bottom: 4px; }
 .density-compact .messages .snippet { display: none; }
-.density-compact .messages li .sel { top: 14px; }
 .density-compact .sidebar .nav { padding-top: 1px; padding-bottom: 1px; }
 
 /* settings */
@@ -922,3 +921,21 @@ h3.s-section { font-size: 16px; margin: 28px 0 6px; max-width: 760px; }
 .setting-row a.button { padding: 3px 10px; border: 1px solid var(--line); border-radius: 6px; color: var(--fg); font-size: 13px; }
 .setting-row a.button:hover { border-color: var(--accent); }
 @media (max-width: 760px) { .s-card .ai-provider-form label:not(.check) { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+
+/* ---------------------------------------------------------------- selection with the mouse */
+.messages li a { padding-left: 30px; }
+.messages li.unread a::before { left: 11px; }
+.messages li .sel-hit { position: absolute; left: 0; top: 0; bottom: 0; width: 30px; z-index: 1; cursor: pointer; touch-action: pan-y; }
+.messages li .sel-hit:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.messages li .sel { left: 8px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; pointer-events: none; }
+.messages li:hover a::before, .messages.selecting li a::before { opacity: 0; }   /* box takes the dot's place */
+.messages li:hover .sel, .messages.selecting .sel { opacity: 1; }
+.messages.selecting li:not(.picked) .sel { opacity: .6; }
+.messages.selecting li a { cursor: default; user-select: none; -webkit-user-select: none; }
+.messages li.picked a { background: var(--accent-bg); }
+.selbar [data-bulk=all][hidden] { display: none; }
+@media (max-width: 760px) {
+  .messages li .sel { width: 18px; height: 18px; left: 6px; }
+  .messages li .sel-hit { width: 34px; }
+  .messages li a { padding-left: 34px; }
+}
