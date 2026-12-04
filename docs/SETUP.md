@@ -120,6 +120,10 @@ With several users `auth-reset` never lowers the protection level and `--disable
 it removes the login of one user (`--user NAME`, default the first admin) and prints a one-time
 link to set password and second factor up again.
 
+Optionally, users can also sign in through a small Home Assistant app that hands over a signed
+one-time token (off by default; one factor by default, so the own second factor is still asked).
+Format, settings and caveats: [HOME_ASSISTANT.md](HOME_ASSISTANT.md).
+
 ## Configuration
 
 Two ways, which can be combined:

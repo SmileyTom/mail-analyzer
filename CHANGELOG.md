@@ -3,6 +3,23 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
+## Unreleased
+
+**Before updating:** the update changes the database (migration 0025) – save the database and
+`data/secret.key` first (commands in [docs/SETUP.md](docs/SETUP.md#backup)).
+
+### New
+
+- Sign-in through Home Assistant (off by default): a small Home Assistant app can hand over a
+  signed one-time token (Ed25519, at most 60 seconds, each nonce only once, only for this app's
+  address) to `/login/ha`. By default it counts as one factor – it takes the place of the password
+  and the user's own second factor is still asked; counting it as the whole sign-in is a separate
+  choice and, with several users, needs a second explicit one. Only Home Assistant users an admin
+  linked to an existing user get in; no user is ever created. Sessions started this way never
+  count as a fresh sign-in for sending and the other sensitive actions. Set up under Settings →
+  Security or with `MA_HA_LOGIN`, `MA_HA_PUBLIC_KEY`, `MA_HA_AUDIENCE`; token format in
+  [docs/HOME_ASSISTANT.md](docs/HOME_ASSISTANT.md), caveats in the help.
+
 ## 1.5.0 – 2026-12-04
 
 **Before updating:** the update changes the database (migrations 0023 and 0024) – save the database and

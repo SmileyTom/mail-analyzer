@@ -29,7 +29,7 @@ router = APIRouter()
 
 OPEN_PREFIXES = ("/login", "/static/", "/welcome/")
 REG_CHALLENGE = "auth_reg_challenge"   # UserSetting
-FACTOR_LABELS = {"password": "Passwort", "totp": "Einmalcode", "passkey": "Passkey"}
+FACTOR_LABELS = {"password": "Passwort", "totp": "Einmalcode", "passkey": "Passkey", "ha": "Home Assistant"}
 
 
 # --------------------------------------------------------------------- helpers
@@ -176,12 +176,19 @@ def _flow_row(s, request: Request) -> tuple[AuthSession, str | None]:
     return row, token
 
 
+def flow_paths(s, settings: auth.AuthSettings | None, row: AuthSession | None) -> list[list[str]]:
+    """A new login may go through Home Assistant; a re-login only with the own factors."""
+    if settings is None:
+        return []
+    return settings.paths() if row is not None and row.auth_at is not None else auth.login_paths(s, settings)
+
+
 def _state(s, request: Request) -> dict:
     settings = auth.load_settings(s)
     row = auth.get_session(s, request.cookies.get(auth.COOKIE))
     active = bool(settings and auth.is_active(row, settings))
     flow = auth.flow_of(row) if row is not None else {"done": []}
-    paths = settings.paths() if settings else []
+    paths = flow_paths(s, settings, row)
     return {"settings": settings, "row": row, "active": active, "flow": flow, "paths": paths,
             "next": auth.next_factors(paths, flow["done"])}
 
@@ -215,7 +222,8 @@ def _login_page(request: Request, nxt: str, reauth: str, error: str = "", status
                 alternatives.append(p)
         return webapp.templates.TemplateResponse(request, "login.html", {
             "ui": ui, "next": safe_next(nxt), "reauth": reauth if reauth in auth.REAUTH_CONTEXTS else "",
-            "error": error, "factors": st["next"], "done": st["flow"]["done"],
+            # "ha" only comes from /login/ha, there is nothing to type for it here
+            "error": error, "factors": [f for f in st["next"] if f != auth.HA_FACTOR], "done": st["flow"]["done"],
             "paths": alternatives, "factor_labels": FACTOR_LABELS,
             "recovery_possible": has_recovery and "password" in st["flow"]["done"]
                                  and any(f in ("totp", "passkey") for f in st["next"]),
@@ -232,7 +240,8 @@ _last_cleanup = [0.0]
 
 
 LOGIN_ERRORS = {"password": "Passwort falsch.", "totp": "Code ungültig.", "recovery": "Code ungültig.",
-                "passkey": "Passkey wurde nicht akzeptiert.", "failed": "Fehlgeschlagen."}
+                "passkey": "Passkey wurde nicht akzeptiert.", "failed": "Fehlgeschlagen.",
+                "ha": "Anmeldung über Home Assistant nicht möglich."}
 
 
 @router.get("/login", response_class=HTMLResponse)
@@ -284,8 +293,8 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
             token, row = auth.new_session(s, ip, request.headers.get("user-agent", ""))
             s.flush()
             flow = auth.flow_of(row)
-        paths = settings.paths()
-        allowed = auth.next_factors(paths, flow["done"])
+        paths = flow_paths(s, settings, row)
+        allowed = [f for f in auth.next_factors(paths, flow["done"]) if f != auth.HA_FACTOR]
         uid = _flow_user(s, row, flow)
         if uid is None and factor == "password":
             user = auth.find_user(s, username)
@@ -341,7 +350,7 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
         else:
             failure = False
             if auth.is_complete(paths, flow["done"]):
-                new_token = auth.finish(s, row, uid)
+                new_token = auth.finish(s, row, uid, flow["done"])
                 who = s.get(AppUser, uid)
                 who.last_login_at = utcnow()
                 token = new_token or token
@@ -427,7 +436,7 @@ def login_passkey_options(request: Request):
             raise HTTPException(400, "keine Anmeldung eingerichtet")
         row, token = _flow_row(s, request)
         flow = auth.flow_of(row)
-        if "passkey" not in auth.next_factors(settings.paths(), flow["done"]):
+        if "passkey" not in auth.next_factors(flow_paths(s, settings, row), flow["done"]):
             raise HTTPException(400, "Passkey ist jetzt nicht dran")
         uid = _flow_user(s, row, flow)
         if uid is None:
@@ -659,7 +668,13 @@ def security_page(request: Request, saved: str = "", error: str = "", totp: int 
             "sessions": sessions, "current_session": current,
             "saved": saved, "error": error, "legacy_basic": bool(os.environ.get("MA_AUTH_PASSWORD")),
             "codes": None, "password_min": auth.PASSWORD_MIN, "login_reset": _users().login_reset_info(s),
+            "ha": _haweb().page_context(s) if is_admin(request) else None,
         })
+
+
+def _haweb():
+    from . import haweb
+    return haweb
 
 
 def _users():

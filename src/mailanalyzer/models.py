@@ -433,6 +433,8 @@ class AuthSession(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # who logged in – None while the login is still running
     owner_id: Mapped[int | None] = mapped_column(Integer, index=True)
+    # how the login happened: None = own factors, "ha" = through Home Assistant (never "fresh")
+    via: Mapped[str | None] = mapped_column(String(16))
 
 
 class Draft(Base):
@@ -679,6 +681,30 @@ class AppUser(Base):
         return self.display_name or self.username
 
 
+class HaLink(Base):
+    """A Home Assistant user (its id, opaque text) linked to a user of this
+    app by an admin – the only way a Home Assistant login finds a user."""
+
+    __tablename__ = "ha_link"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    ha_user_id: Mapped[str] = mapped_column(String(128), unique=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"), index=True)
+    note: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class HaLoginNonce(Base):
+    """Nonce of a Home Assistant login token already used (no replay)."""
+
+    __tablename__ = "ha_login_nonce"
+
+    nonce: Mapped[str] = mapped_column(String(128), primary_key=True)
+    used_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
 class MessageAccess(Base):
     """Which user may see which message. Filled where messages come in (sync
     of the user's account, upload, sending). Kept when the mail is deleted on
@@ -781,7 +807,10 @@ OWNED = (Account, AccountRecord, Tag, SavedSearch, AuthCredential, AuthSession, 
 # Rows reached through an account the user owns.
 BY_ACCOUNT = (Folder, SyncRun, Action, BackupState, Draft, Outgoing)
 # Shared by everyone on purpose: system values, content-derived caches.
-GLOBAL = ("Setting", "BimiLogo")
+GLOBAL = ("Setting", "BimiLogo",
+          # login through Home Assistant: used before anybody is logged in; links are
+          # managed by admins only (Postgres: admins only, migration 0025)
+          "HaLink", "HaLoginNonce")
 
 
 def _owned_accounts(uid: int):

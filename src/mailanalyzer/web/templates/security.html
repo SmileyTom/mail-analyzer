@@ -101,13 +101,49 @@
     {% endcall %}
     <div class="form-actions s-group"><button type="submit">{{ _("Speichern") }}</button></div>
   </form>
+
+  {% if ha %}
+  <h3 class="s-section" id="ha">{{ _("3. Anmeldung über Home Assistant") }}</h3>
+  <div class="warn">{{ _("Wer sich so anmeldet, ist nur so gut geschützt wie die Anmeldung bei Home Assistant – und jeder Admin dort kann Apps installieren. Zählt Home Assistant als ganze Anmeldung, reicht eine noch gültige Home-Assistant-Sitzung für den Zugang zu den Mails.") }} <a href="/help/app-security#home-assistant">{{ _("Mehr dazu in der Hilfe") }}</a></div>
+  {% if ha.switch == "off" %}<div class="notice">{{ _("Mit MA_HA_LOGIN=off in der .env ist die Anmeldung über Home Assistant abgeschaltet, egal was hier steht.") }}</div>{% endif %}
+  <form method="post" action="/settings/security/ha" class="ask-confirm" data-confirm="{{ _("Einstellungen der Anmeldung über Home Assistant speichern?") }}">
+    {% call kit.group(_("Home Assistant"), note=_("Die Home-Assistant-App signiert ein Einmal-Token mit ihrem privaten Schlüssel; hier steht nur der öffentliche.")) %}
+      {{ kit.switch("enabled", ha.settings.enabled, _("Anmeldung über Home Assistant erlauben"), _("Aktiv:") ~ " " ~ (_("ja") if ha.usable else _("nein"))) }}
+      {% call kit.row(_("Öffentlicher Schlüssel (Ed25519)"), (_("Hinterlegt, Fingerabdruck") ~ " " ~ ha.fingerprint) if ha.fingerprint else _("Noch keiner hinterlegt."), cls="stack") %}<textarea name="public_key" rows="3" spellcheck="false" autocomplete="off" placeholder="-----BEGIN PUBLIC KEY-----"></textarea>{% endcall %}
+      {% if ha.fingerprint %}{{ kit.switch("remove_key", False, _("Schlüssel entfernen (schaltet die Anmeldung ab)")) }}{% endif %}
+      {% call kit.row(_("Adresse dieser App (Empfänger im Token)"), _("Genau so, wie die Home-Assistant-App sie einträgt, z. B. https://mail.example.org")) %}<input name="audience" maxlength="256" value="{{ ha.settings.audience or ha.default_audience }}" spellcheck="false" autocomplete="off">{% endcall %}
+      {% call kit.row(_("Token gültig für (Sekunden)"), _("Höchstens {n} Sekunden.", n=ha.max_age_limit)) %}<input type="number" name="max_age" min="5" max="{{ ha.max_age_limit }}" value="{{ ha.settings.max_age }}">{% endcall %}
+    {% endcall %}
+    {% call kit.group(_("Wie viel die Anmeldung über Home Assistant zählt")) %}
+      <div class="choice-cards">
+        {{ kit.choice("counts_as", "factor", ha.settings.counts_as == "factor", _("Ein Faktor (empfohlen)"), _("Home Assistant ersetzt das Passwort; der eigene zweite Faktor (Passkey oder Einmalcode) wird weiter abgefragt.")) }}
+        {{ kit.choice("counts_as", "full", ha.settings.counts_as == "full", _("Ganze Anmeldung"), _("Home Assistant allein meldet an. Vor Senden und anderen heiklen Aktionen fragt die App trotzdem die eigenen Faktoren ab.")) }}
+      </div>
+      {{ kit.switch("full_with_several_users", ha.settings.full_with_several_users, _("Auch mit mehreren Benutzern als ganze Anmeldung zählen"), _("Ohne diese Wahl gilt mit mehreren Benutzern weiter: Passwort oder Home Assistant, dazu ein zweiter Faktor."), cls="sub", dep="counts_as=full") }}
+    {% endcall %}
+    <div class="form-actions s-group"><button type="submit">{{ _("Speichern") }}</button></div>
+  </form>
+  {% call kit.group(_("Verknüpfte Home-Assistant-Benutzer"), note=_("Nur verknüpfte Home-Assistant-Benutzer kommen hinein; neue Benutzer werden dabei nie angelegt. Die ID steht in Home Assistant unter Einstellungen → Personen → Benutzer (erweiterter Modus) oder nach einem abgelehnten Versuch im Protokoll.")) %}
+    {% for link in ha.links %}
+    {% call kit.row(link.ha_user_id ~ ((" · " ~ link.note) if link.note else ""), "→ " ~ ((ha.users[link.user_id].label) if link.user_id in ha.users else "?") ~ " · " ~ _("Zuletzt benutzt") ~ ": " ~ ((link.last_used_at|dt) if link.last_used_at else "–"), tag="div") %}
+      <form method="post" action="/settings/security/ha/links/{{ link.id }}/delete" class="ask-confirm" data-confirm="{{ _("Diese Verknüpfung entfernen?") }}"><button type="submit" class="link danger">{{ _("Entfernen") }}</button></form>
+    {% endcall %}
+    {% endfor %}
+    <form method="post" action="/settings/security/ha/links" class="s-actions">
+      <input name="ha_user_id" maxlength="128" required spellcheck="false" autocomplete="off" placeholder="{{ _("Home-Assistant-Benutzer-ID") }}" aria-label="{{ _("Home-Assistant-Benutzer-ID") }}">
+      <select name="user_id" aria-label="{{ _("Benutzer") }}">{% for u in ha.users.values() %}<option value="{{ u.id }}">{{ u.label }}</option>{% endfor %}</select>
+      <input name="note" maxlength="64" placeholder="{{ _("Notiz (optional)") }}" aria-label="{{ _("Notiz") }}">
+      <button type="submit">{{ _("Verknüpfen") }}</button>
+    </form>
+  {% endcall %}
+  {% endif %}
   {% endif %}
 
   {% if sessions %}
   <h3 class="s-section">{{ _("Aktive Sitzungen") }}</h3>
   {% call kit.group() %}
     {% for r in sessions %}
-    {% call kit.row((r.user_agent or "?")|truncate(70), (r.ip or "") ~ " · " ~ _("Angemeldet") ~ ": " ~ (r.auth_at|dt) ~ " · " ~ _("Zuletzt aktiv") ~ ": " ~ (r.last_seen_at|dt), tag="div") %}
+    {% call kit.row((r.user_agent or "?")|truncate(70), (r.ip or "") ~ " · " ~ _("Angemeldet") ~ ": " ~ (r.auth_at|dt) ~ ((" (" ~ _("über Home Assistant") ~ ")") if r.via == "ha" else "") ~ " · " ~ _("Zuletzt aktiv") ~ ": " ~ (r.last_seen_at|dt), tag="div") %}
       {% if r.id == current_session %}<strong>{{ _("diese Sitzung") }}</strong>{% else %}<form method="post" action="/settings/security/sessions/{{ r.id }}/revoke"><button type="submit" class="link">{{ _("Abmelden") }}</button></form>{% endif %}
     {% endcall %}
     {% endfor %}

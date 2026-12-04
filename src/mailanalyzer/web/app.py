@@ -2488,3 +2488,7 @@ templates.env.globals["assistant_on"] = _assistant_on
 
 # outermost: client address and scheme from a trusted reverse proxy, before anything uses them
 app.add_middleware(proxy.ProxyHeaders)
+
+# login through Home Assistant (off by default)
+from . import haweb  # noqa: E402
+app.include_router(haweb.router)

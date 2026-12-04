@@ -2,7 +2,7 @@
 title: Sign-in and app security
 section: running
 order: 30
-keywords: [security, sign-in, login, password, passkey, one-time code, TOTP, authenticator, recovery codes, protection level, sign out, session, locked out, auth-reset]
+keywords: [security, sign-in, login, password, passkey, one-time code, TOTP, authenticator, recovery codes, protection level, sign out, session, locked out, auth-reset, Home Assistant]
 summary: >-
   Who may use the app and how long a sign-in lasts: protection level, passkeys, one-time codes,
   recovery codes, automatic sign-out and what helps when you're locked out.
@@ -117,3 +117,47 @@ In an installation from source, the service is called `web` instead of `app`.
 - With several users: `--user NAME` resets that person's sign-in; the protection level stays. It
   prints a one-time link through which password and second factor are set up again. Without
   `--user` it applies to the first admin.
+
+## Sign-in through Home Assistant {#home-assistant}
+
+If you like, you can also get in through a small Home Assistant app: you click it in the Home
+Assistant sidebar, it issues a signed one-time token and sends your browser to the app with it.
+This is **off by default**; an admin turns it on under
+[Settings → Security](/settings/security#ha).
+
+[[warn]]
+Signing in through Home Assistant is only as safe as the sign-in to Home Assistant itself. You
+usually stay signed in there for a very long time, and **every admin in Home Assistant can
+install apps** – and with that, issue tokens. If Home Assistant counts as the whole sign-in,
+anyone with a still valid Home Assistant session – say on a tablet left lying around – gets to
+your mail. So keep the default "One factor" and turn on two-factor sign-in in Home Assistant for
+every admin.
+[[/warn]]
+
+You choose how much it counts:
+
+| Setting | What is still asked after Home Assistant |
+|---|---|
+| One factor (default) | your own second factor, i.e. passkey or one-time code – Home Assistant only takes the place of the password |
+| Whole sign-in | nothing – Home Assistant alone signs you in |
+
+- With **several users** the rule "password or Home Assistant, plus a second factor" stays. Home
+  Assistant counts as the whole sign-in then only if you also choose that explicitly.
+- Before **sensitive actions** (sending and whatever is set under
+  [Signing in again](#erneut-anmelden)) the app always asks for your own factors after a sign-in
+  through Home Assistant. The Security page asks for a passkey or one-time code anyway.
+- Recovery codes do not replace the second factor after Home Assistant.
+- Only Home Assistant users an admin has **linked** to a user get in. No new users are ever
+  created. The ID is shown in Home Assistant under Settings → People → Users (advanced mode); after
+  a refused attempt it is also in the app's log.
+- Every token is valid for at most 60 seconds (adjustable, shorter) and **only once**, only for the
+  address of this app that was entered and only with the signature of the Home Assistant app whose
+  public key is stored.
+- In the list of active sessions such sessions say "through Home Assistant".
+
+[[details:For experts]]
+The token is a JWT with `alg: EdDSA` (Ed25519) and the claims `sub` (Home Assistant user ID), `aud`
+(address of this app), `iat` (time) and `jti` (one-time nonce). Format and environment variables
+(`MA_HA_LOGIN`, `MA_HA_PUBLIC_KEY`, `MA_HA_AUDIENCE` …) are in `docs/HOME_ASSISTANT.md` in the
+source code.
+[[/details]]

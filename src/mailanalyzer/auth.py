@@ -33,6 +33,7 @@ SETTING_KEY = "auth"
 USER_HANDLE_KEY = "auth_user_handle"
 COOKIE = "ma_session"
 FACTORS = ("password", "totp", "passkey")
+HA_FACTOR = "ha"          # login through Home Assistant (halogin.py); never set up per user
 
 LEVELS: dict[str, list[list[str]]] = {
     "none": [],
@@ -133,6 +134,30 @@ def find_user(s: Session, username: str) -> AppUser | None:
 
 # levels whose paths are alternatives: one usable path is enough
 EITHER_LEVELS = {"password_passkey_or_totp"}
+
+
+def ha_paths(paths: list[list[str]]) -> list[list[str]]:
+    """Paths with Home Assistant counted as one factor: it takes the place of
+    the password where a second factor follows, otherwise it comes in front –
+    one of the user's own factors is always still asked."""
+    out: list[list[str]] = []
+    for p in paths:
+        alt = [HA_FACTOR] + (p[1:] if p[0] == "password" and len(p) > 1 else p)
+        if alt not in out:
+            out.append(alt)
+    return out
+
+
+def login_paths(s: Session, settings: AuthSettings) -> list[list[str]]:
+    """Paths of a new login: the level's own paths plus, when the login through
+    Home Assistant is on, the same with "ha" (see ha_paths). Re-logins before
+    sensitive actions use ``settings.paths()`` only – always the own factors.
+    Home Assistant alone (counted as the whole login) is decided in /login/ha."""
+    from . import halogin
+    own = settings.paths()
+    if not own or halogin.active(s) is None:
+        return own
+    return own + [p for p in ha_paths(own) if p not in own]
 
 
 def missing_factors(s: Session, settings: AuthSettings, have: set[str] | None = None) -> list[str]:
@@ -457,6 +482,8 @@ def is_fresh(row: AuthSession | None, settings: AuthSettings, context: str,
         return True
     if row is None or row.auth_at is None:
         return False
+    if row.via == HA_FACTOR:
+        return False        # logged in through Home Assistant: sensitive actions need the own factors
     return (now or utcnow()) - _aware(row.auth_at) <= timedelta(minutes=minutes)
 
 
@@ -493,29 +520,32 @@ def is_complete(paths: list[list[str]], done: list[str]) -> bool:
     return any(p == done for p in paths)
 
 
-def finish(s: Session, row: AuthSession, owner_id: int = tenancy.ADMIN_ID) -> str | None:
+def finish(s: Session, row: AuthSession, owner_id: int = tenancy.ADMIN_ID, done: list[str] | None = None) -> str | None:
     """Mark the flow complete. Login: issue a new token (no session fixation)
     and return it; re-auth: refresh auth_at on the same session."""
     now = utcnow()
     if row.auth_at is None:
         token = secrets.token_urlsafe(32)
+        via = HA_FACTOR if HA_FACTOR in (done or []) else None
         new = AuthSession(id=_hash_token(token), created_at=now, last_seen_at=now, auth_at=now,
-                          ip=row.ip, user_agent=row.user_agent, flow=None, owner_id=owner_id)
+                          ip=row.ip, user_agent=row.user_agent, flow=None, owner_id=owner_id, via=via)
         s.add(new)
         s.delete(row)
         return token
-    row.auth_at, row.last_seen_at, row.flow = now, now, None
+    # a re-login always uses the own factors: from now on the session counts as fresh
+    row.auth_at, row.last_seen_at, row.flow, row.via = now, now, None, None
     return None
 
 
-def login_directly(s: Session, ip: str, user_agent: str, owner_id: int | None = None) -> str:
+def login_directly(s: Session, ip: str, user_agent: str, owner_id: int | None = None,
+                   via: str | None = None) -> str:
     """A fully authenticated session (used when protection is switched on from
     inside the app, so the user is not locked out by their own change)."""
     token = secrets.token_urlsafe(32)
     now = utcnow()
     s.add(AuthSession(id=_hash_token(token), created_at=now, last_seen_at=now, auth_at=now,
                       ip=ip[:64], user_agent=(user_agent or "")[:255],
-                      owner_id=owner_id or tenancy.owner_default()))
+                      owner_id=owner_id or tenancy.owner_default(), via=via))
     return token
 
 
