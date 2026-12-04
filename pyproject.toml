@@ -34,6 +34,8 @@ dependencies = [
     "cryptography>=42",     # AES-GCM for passwords stored in the database
     "anthropic>=2.16",      # Claude for the optional in-app assistant
     "markdown-it-py>=3.0",  # in-app help pages (pure Python)
+    # S/MIME: CMS structures (signed and enveloped data); pinned, the checks rely on its parsing
+    "asn1crypto==1.5.1",
 ]
 
 [project.optional-dependencies]
