@@ -3,7 +3,7 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
-## Unreleased
+## 1.4.1 – 2026-12-04
 
 **Before updating:** the update changes the database (migration 0023) – make a backup first.
 
@@ -89,9 +89,9 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   at most 10 000 contacts per file; an address twice in the file no longer fails the import,
   addresses longer than 254 characters are skipped. Export writes every kind of line break in a
   note as `\n`, so a note can no longer hide extra contacts and keeps all its lines.
-- Mouse selection: the selection bar covers the list head instead of pushing the rows down (the
-  next click no longer hits a different mail); a click after dragging over the strip is no longer
-  swallowed. In the conversation view an action on a conversation row takes every mail of the
+- Mouse selection: the selection bar floats at the bottom of the list instead of pushing the rows
+  down (the next click no longer hits a different mail); a click after dragging over the strip is
+  no longer swallowed. In the conversation view an action on a conversation row takes every mail of the
   conversation in that folder, not only the newest.
 - AI: parallel first requests of a day no longer fail on Postgres. Settings import: at most 1 000
   new tags per file, written in batches.

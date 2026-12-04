@@ -68,6 +68,17 @@ released as a new version and mentioned in the CHANGELOG.
 * The app makes no outside connections on its own except to your mail servers and DNS (for
   the analysis). The optional update check (off by default) asks the GitHub API.
 
+## How it is tested
+
+* Automated tests run against SQLite and against Postgres with row-level security switched on,
+  so a missing tenant check fails a test instead of showing another user's mail.
+* The app goes through repeated security reviews. The latest ones ran end to end against
+  isolated, running instances: hostile mail (forged authentication results, look-alike
+  domains, malformed MIME and HTML), several users with different roles, a real mail server in
+  the test setup, and backup and restore.
+* Problems found are fixed before the next release; the fixes are listed in the
+  [changelog](CHANGELOG.md).
+
 ## Supported versions
 
 Security fixes are made for the latest release.

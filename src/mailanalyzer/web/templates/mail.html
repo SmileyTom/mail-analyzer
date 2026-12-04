@@ -117,23 +117,7 @@
       </nav>
       {% endif %}
       </div>
-      {% endif %}
-    {# over the list head, not above the rows: the rows do not move when it appears (SR4 E4-04) #}
-    <div class="selbar" hidden>
-      <span class="selcount" aria-live="polite"></span>
-      <button type="button" data-bulk="all" class="link">{{ _("Alle auf der Seite") }}</button>
-      <button type="button" data-bulk="compare" class="compare-btn" hidden title="{{ _("Header, Authentifizierung und Route der zwei Mails nebeneinander") }}">{{ _("Vergleichen") }}</button>
-      {% if any_writable %}
-      <button type="button" data-bulk="archive">{{ _("Archivieren") }}</button>
-      <button type="button" data-bulk="junk">{{ _("Spam") }}</button>
-      <button type="button" data-bulk="trash">{{ _("Papierkorb") }}</button>
-      <button type="button" data-bulk="move">{{ _("Verschieben …") }}</button>
-      <button type="button" data-bulk="seen">{{ _("Gelesen") }}</button>
-      <button type="button" data-bulk="unseen">{{ _("Ungelesen") }}</button>
-      <button type="button" data-bulk="flag">{{ _("Markieren") }}</button>
-      {% endif %}
-      <button type="button" data-bulk="clear" class="link">{{ _("Auswahl aufheben") }}</button>
-    </div></div>
+      {% endif %}</div>
     {% for e in search_errors %}<div class="notice">{{ e }}</div>{% endfor %}
     <ul class="messages">
       {% for m, loc, n in messages %}
@@ -169,6 +153,22 @@
     <div class="pager">
       {% if page > 0 %}<a href="{{ url(page=page - 1, **base) }}">{{ _("← Neuere") }}</a>{% endif %}
       {% if has_more %}<a href="{{ url(page=page + 1, **base) }}">{{ _("Ältere →") }}</a>{% endif %}
+    </div>
+    {# floats at the bottom of the list: the rows do not move when it appears and none is covered for good (SR4 E4-04) #}
+    <div class="selbar" hidden>
+      <span class="selcount" aria-live="polite"></span>
+      <button type="button" data-bulk="all" class="link">{{ _("Alle auf der Seite") }}</button>
+      <button type="button" data-bulk="compare" class="compare-btn" hidden title="{{ _("Header, Authentifizierung und Route der zwei Mails nebeneinander") }}">{{ _("Vergleichen") }}</button>
+      {% if any_writable %}
+      <button type="button" data-bulk="archive">{{ _("Archivieren") }}</button>
+      <button type="button" data-bulk="junk">{{ _("Spam") }}</button>
+      <button type="button" data-bulk="trash">{{ _("Papierkorb") }}</button>
+      <button type="button" data-bulk="move">{{ _("Verschieben …") }}</button>
+      <button type="button" data-bulk="seen">{{ _("Gelesen") }}</button>
+      <button type="button" data-bulk="unseen">{{ _("Ungelesen") }}</button>
+      <button type="button" data-bulk="flag">{{ _("Markieren") }}</button>
+      {% endif %}
+      <button type="button" data-bulk="clear" class="link">{{ _("Auswahl aufheben") }}</button>
     </div>
   </section>
   <div class="resizer" data-resize="list" role="separator" aria-orientation="vertical"
