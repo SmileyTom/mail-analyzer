@@ -39,6 +39,8 @@ class AnalysisContext:
     results: dict[str, ModuleResult] = field(default_factory=dict)
     truncated: bool = False                 # only the headers are stored (Message.truncated)
     previous: dict[str, ModuleResult] = field(default_factory=dict)   # earlier run of a module run again
+    peer_keys: list[bytes] = field(default_factory=list)   # OpenPGP keys of the sender from WKD (peer_key)
+    smime_roots: str | None = None                         # extra S/MIME root certificates (PEM file)
 
     def values(self, name: str) -> list[str]:
         name = name.lower()

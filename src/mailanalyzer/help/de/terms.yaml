@@ -431,3 +431,45 @@ ai-opinion:
     Eine zusätzliche Einschätzung von Sprache und Inhalt durch eine KI, wenn eingeschaltet. Sie
     kann sich irren und die Ampel nur vorsichtiger machen, nie grüner.
   more: ai-mcp
+
+e2e:
+  title: Ende-zu-Ende (S/MIME, OpenPGP)
+  text: >-
+    Verschlüsselung und Signatur vom Absender bis zum Empfänger. Eine gültige Signatur zeigt, dass
+    der Inhalt unverändert ist – die Prüfung des Absender-Servers ersetzt sie nicht.
+  more: e2e
+
+header-protection:
+  title: Kopfzeilen-Schutz
+  text: >-
+    Betreff und Absender stehen zusätzlich im signierten oder verschlüsselten Teil (RFC 9788).
+    Weicht der geschützte Absender vom sichtbaren ab, ist Vorsicht geboten.
+  more: e2e#kopfzeilen
+
+mta-sts:
+  title: MTA-STS
+  text: >-
+    Eine Regel der Domain: Mails an sie nur verschlüsselt und nur an die genannten Mailserver
+    zustellen. Sagt nichts über die Echtheit einer einzelnen Mail.
+  more: mta-sts
+
+dane:
+  title: DANE
+  text: >-
+    Der Fingerabdruck des Server-Zertifikats im DNS, abgesichert durch DNSSEC. Ohne
+    validierenden Resolver ist er nicht prüfbar.
+  more: mta-sts#dane
+
+tls-rpt:
+  title: TLS-RPT
+  text: >-
+    Eine Adresse, an die andere Server Berichte über gescheiterte verschlüsselte Zustellungen
+    schicken.
+  more: mta-sts#tls-rpt
+
+delivery-time:
+  title: Zustellzeit
+  text: >-
+    Wie lange die Mail vom Absender bis ins Postfach brauchte, aufgeteilt in Abschnitte.
+    Greylisting oder Warteschlangen erklären oft längere Pausen.
+  more: tab-route#zeitleiste

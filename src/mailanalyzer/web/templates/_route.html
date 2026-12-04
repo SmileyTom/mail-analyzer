@@ -5,6 +5,26 @@
 {% if RR and RR.result %}
 <p>{{ RR.summary|at }}{{ help_link("route") }}</p>
 {% for a in RR.result.anomalies %}<div class="notice {{ 'info' if a.level is defined and a.level == 'info' else '' }}">{{ (a.text if a.text is defined else a)|at }}</div>{% endfor %}
+{% set TT = p.results.transport.result if p.results and p.results.transport and p.results.transport.result else None %}
+{% if TT and TT.segments %}{% set SEG = TT.segments %}
+{% set parts = [("submission", _("Absender-Programm")), ("sender", _("beim Absender")), ("handover", _("Übergabe an deinen Provider")), ("provider", _("bei deinem Provider")), ("mailbox", _("ins Postfach"))] %}
+{% set CAUSE_TEXTS = {"greylisting": _("Vermutlich Greylisting: {d} zwischen Absender und deinem Provider."),
+                      "queue": _("Warteschlange oder erneuter Zustellversuch: {d} Verzögerung."),
+                      "provider_slow": _("{d} innerhalb deines Providers (Spamprüfung, Warteschlange)."),
+                      "late_submission": _("Erst {d} nach dem Datum der Mail abgeschickt (Entwurf, Postausgang oder falsche Uhr)."),
+                      "mailbox_slow": _("{d} vom letzten Server bis ins Postfach.")} %}
+{% set ns = namespace(total=0, x=0) %}{% for k, _l in parts %}{% if SEG[k] is not none and SEG[k] > 0 %}{% set ns.total = ns.total + SEG[k] %}{% endif %}{% endfor %}
+{% if ns.total > 0 %}
+<h3>{{ _("Zeitleiste") }}{{ help_link("delivery-time") }}</h3>
+<svg class="timeline" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label="{{ _("Zeitleiste der Zustellung") }}">
+  {% for k, label in parts %}{% if SEG[k] is not none and SEG[k] > 0 %}{% set w = 100 * SEG[k] / ns.total %}
+  <rect class="tl-{{ k }}" x="{{ ns.x }}" y="0" width="{{ [w, 0.4]|max }}" height="6"><title>{{ label }}: {{ SEG[k]|duration }}</title></rect>{% set ns.x = ns.x + w %}
+  {% endif %}{% endfor %}
+</svg>
+<ul class="timeline-legend">{% for k, label in parts %}{% if SEG[k] is not none %}<li><span class="tl-dot tl-{{ k }}"></span>{{ label }}: <strong>{{ SEG[k]|duration }}</strong></li>{% endif %}{% endfor %}</ul>
+{% endif %}
+{% for c in TT.causes or [] %}{% if c.code in CAUSE_TEXTS %}<div class="notice info">{{ CAUSE_TEXTS[c.code]|replace("{d}", c.seconds|duration) }}</div>{% endif %}{% endfor %}
+{% endif %}
 <table class="grid route">
   <tr><th>#</th><th>{{ _("Zeit") }}</th><th>+</th><th>{{ _("Von") }}</th><th>{{ _("An") }}</th><th>{{ hx("tls", _("Protokoll / TLS")) }}</th></tr>
   {% for h in RR.result.hops %}

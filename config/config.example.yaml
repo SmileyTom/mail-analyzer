@@ -15,9 +15,17 @@ ui:
 
 analysis:
   enabled: true
-  modules: [received, auth_results, dkim, arc, spf, dmarc, indicators, bimi]
+  modules: [received, auth_results, dkim, arc, spf, dmarc, e2e, indicators, bimi, transport]
   workers: 4                # messages analysed in parallel in the background
   dns_timeout: 5.0
+
+checks:                     # S/MIME, OpenPGP and transport (Settings → Features → Check encryption)
+  wkd: false                # fetch OpenPGP keys of signers from their domain's Web Key Directory
+  mta_sts: true             # MTA-STS record and policy of sender and own domains
+  dane: true                # TLSA records – only with a validating resolver below
+  tls_rpt: true
+  dane_resolver: ""         # IP of a DNSSEC-validating resolver; empty = DANE "not checkable"
+  smime_roots: ""           # PEM file with extra S/MIME root certificates
 
 upload:
   enabled: true             # analyse foreign .eml files (never part of the backup)

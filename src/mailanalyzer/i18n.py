@@ -1544,3 +1544,237 @@ EN.update({
     "Diese Home-Assistant-Benutzer-ID ist schon verknüpft.": "This Home Assistant user ID is already linked.",
 })
 EN.setdefault("Ungültige Eingabe.", "Invalid input.")
+
+
+# ------------------------------------------------------------------ S/MIME, OpenPGP and transport (stage 1)
+EN.update({
+    "Verschlüsselung": "Encryption",
+    "(verborgen)": "(hidden)",
+    "Absender-Domain": "Sender domain",
+    "Absender-Programm": "Sender's program",
+    "Adresse passt nicht zum Absender": "Address does not match the sender",
+    "Autocrypt: Der Absender bietet einen OpenPGP-Schlüssel an": "Autocrypt: the sender offers an OpenPGP key",
+    "Berichte erwünscht": "Reports wanted",
+    "Betreff verborgen: Der echte Betreff steht nur im verschlüsselten Teil (Header-Schutz).":
+        "Subject hidden: the real subject is only in the encrypted part (header protection).",
+    "DANE": "DANE",
+    "DANE/TLSA abfragen": "Look up DANE/TLSA",
+    "DNS-Eintrag und Policy der Absender- und eigenen Domains (HTTPS).":
+        "DNS record and policy of sender domains and your own domains (HTTPS).",
+    "Deine Domains": "Your domains",
+    "Die Prüfungen sind ausgeschaltet (Einstellungen › Funktionen).": "The checks are switched off (Settings › Features).",
+    "Die digitale Signatur passt nicht zum Inhalt": "The digital signature does not match the content",
+    "Diese Mail ist weder verschlüsselt noch digital signiert.": "This message is neither encrypted nor digitally signed.",
+    "Domains geprüft (MTA-STS, DANE, TLS-RPT) – im Hintergrund, abschaltbar unter Einstellungen › Funktionen.":
+        "Domains checked (MTA-STS, DANE, TLS-RPT) – in the background, can be switched off under Settings › Features.",
+    "Eigene S/MIME-Wurzelzertifikate": "Own S/MIME root certificates",
+    "Eine gültige Signatur bestätigt den Inhalt und den Inhaber des Schlüssels – sie ersetzt DKIM und DMARC nicht und macht keine Warnung der Ampel ungültig.":
+        "A valid signature confirms the content and the key's owner – it does not replace DKIM and DMARC and "
+        "does not cancel any warning of the traffic light.",
+    "Ende-zu-Ende": "End to end",
+    "Ende-zu-Ende verschlüsselt": "End-to-end encrypted",
+    "Ende-zu-Ende verschlüsselt und signiert": "End-to-end encrypted and signed",
+    "Erst {d} nach dem Datum der Mail abgeschickt (Entwurf, Postausgang oder falsche Uhr).":
+        "Only sent {d} after the message's date (draft, outbox or wrong clock).",
+    "Fehler bei der Abfrage": "Error during the look-up",
+    "Gilt für Mails an diese Domain. TLS und MTA-STS fließen nicht in die Ampel ein.":
+        "Applies to mail to this domain. TLS and MTA-STS do not affect the traffic light.",
+    "IP-Adresse, z. B. ein lokaler Unbound. Leer = DANE nicht prüfbar.":
+        "IP address, e.g. a local Unbound. Empty = DANE not checkable.",
+    "Inline-PGP": "Inline PGP",
+    "Kopfzeilen geschützt: Betreff und Absender stehen zusätzlich im signierten Teil.":
+        "Headers protected: subject and sender are repeated in the signed part.",
+    "LibrePGP-AEAD (OCB)": "LibrePGP AEAD (OCB)",
+    "MTA-STS": "MTA-STS",
+    "MTA-STS abfragen": "Look up MTA-STS",
+    "MX passen nicht zur Policy": "MX do not match the policy",
+    "MX passen zur Policy": "MX match the policy",
+    "Noch keine Domain geprüft.": "No domain checked yet.",
+    "Noch nicht geprüft – das geschieht im Hintergrund.": "Not checked yet – this happens in the background.",
+    "Noch nicht geprüft.": "Not checked yet.",
+    "Ob eine Domain Berichte über TLS-Probleme haben möchte (DNS).": "Whether a domain wants reports about TLS problems (DNS).",
+    "OpenPGP-Schlüssel per WKD laden": "Fetch OpenPGP keys via WKD",
+    "PGP/MIME": "PGP/MIME",
+    "Passt zum Absender": "Matches the sender",
+    "Pfad zu einer PEM-Datei auf dem Server, zusätzlich zu den Wurzeln des Systems. Leer = nur System.":
+        "Path to a PEM file on the server, in addition to the system's roots. Empty = system only.",
+    "REQUIRETLS: Der Absender hat verlangt, dass jede Station TLS verwendet (RFC 8689).":
+        "REQUIRETLS: the sender demanded that every station uses TLS (RFC 8689).",
+    "S/MIME und OpenPGP in Mails werden immer erkannt. Die Abfragen hier gehen ins Internet – einmal pro Domain bzw. Adresse, zwischengespeichert, nur über HTTPS und nur zu öffentlichen Adressen. TLS und MTA-STS fließen nicht in die Ampel ein.":
+        "S/MIME and OpenPGP in messages are always recognised. The look-ups here go to the internet – once per "
+        "domain or address, cached, over HTTPS only and only to public addresses. TLS and MTA-STS do not "
+        "affect the traffic light.",
+    "S/MIME und OpenPGP, erkannt in den Mails selbst.": "S/MIME and OpenPGP, recognised in the messages themselves.",
+    "S/MIME, offen signiert": "S/MIME, clear-signed",
+    "S/MIME, verpackt signiert": "S/MIME, opaque-signed",
+    "S/MIME, verschlüsselt (CBC)": "S/MIME, encrypted (CBC)",
+    "S/MIME, verschlüsselt (authentisiert)": "S/MIME, encrypted (authenticated)",
+    "SED ohne Integritätsschutz": "SED without integrity protection",
+    "SEIPD v1 (mit MDC)": "SEIPD v1 (with MDC)",
+    "SEIPD v2 (AEAD)": "SEIPD v2 (AEAD)",
+    "Schlüssel aus": "Key from",
+    "Schlüssel der Absender signierter OpenPGP-Mails aus dem Web Key Directory ihrer Domain – damit wird eine Signatur bestätigt. Die Domain erfährt dabei, dass ihre Mail geprüft wurde.":
+        "Keys of senders of signed OpenPGP mail from their domain's Web Key Directory – this confirms a "
+        "signature. The domain learns that its message was checked.",
+    "Schlüssel unbekannt": "Key unknown",
+    "Seriennr.": "Serial no.",
+    "Signatur gültig und bestätigt, Unterzeichner ist der Absender": "Signature valid and confirmed, signer is the sender",
+    "Signatur gültig, Unterzeichner nicht bestätigt": "Signature valid, signer not confirmed",
+    "Signatur hier nicht prüfbar": "Signature cannot be checked here",
+    "Signatur ungültig": "Signature invalid",
+    "Signiert am": "Signed on",
+    "Signiert am (laut Absender)": "Signed on (according to the sender)",
+    "Station": "Station",
+    "TLS-RPT": "TLS-RPT",
+    "TLS-RPT abfragen": "Look up TLS-RPT",
+    "TLSA ohne DNSSEC – zählt nicht": "TLSA without DNSSEC – does not count",
+    "TLSA vorhanden, DNSSEC-bestätigt": "TLSA present, confirmed by DNSSEC",
+    "TLSA-Einträge der Mailserver. Zählt nur mit einem DNSSEC-validierenden Resolver, sonst „nicht prüfbar“.":
+        "TLSA records of the mail servers. Only counts with a DNSSEC-validating resolver, otherwise “not checkable”.",
+    "Teil": "Part",
+    "Testbetrieb": "Testing",
+    "Transport": "Transport",
+    "Transportschutz der Absender-Domains": "Transport protection of sender domains",
+    "Validierender Resolver für DANE": "Validating resolver for DANE",
+    "Verfahren": "Method",
+    "Vermutlich Greylisting: {d} zwischen Absender und deinem Provider.":
+        "Probably greylisting: {d} between the sender and your provider.",
+    "Verschlüsselung prüfen": "Check encryption",
+    "Warteschlange oder erneuter Zustellversuch: {d} Verzögerung.": "Queue or new delivery attempt: {d} delay.",
+    "Web Key Directory der Domain": "the domain's Web Key Directory",
+    "Wie gut ist die bei dir eingehende Mail unterwegs geschützt?": "How well is your incoming mail protected on its way?",
+    "Zeitleiste": "Timeline",
+    "Zeitleiste der Zustellung": "Delivery timeline",
+    "Zertifikat": "Certificate",
+    "Zertifikat gültig bis": "Certificate valid until",
+    "Zertifikatskette": "Certificate chain",
+    "ausgeschaltet": "switched off",
+    "ausgestellt von": "issued by",
+    "bei deinem Provider": "at your provider",
+    "beim Absender": "at the sender",
+    "dieser Mail (nicht bestätigt)": "this message (not confirmed)",
+    "erzwungen": "enforced",
+    "fehlerhaft": "faulty",
+    "gültig": "valid",
+    "ins Postfach": "into the mailbox",
+    "intern": "internal",
+    "keine TLSA-Einträge": "no TLSA records",
+    "mit Passwort": "with password",
+    "möchte verschlüsselte Antworten": "wants encrypted replies",
+    "nicht eingerichtet": "not set up",
+    "nicht geprüft": "not checked",
+    "nicht lesbar": "unreadable",
+    "nicht prüfbar": "not checkable",
+    "nicht prüfbar – kein validierender Resolver eingestellt": "not checkable – no validating resolver configured",
+    "nur für einen Teil der MX": "only for some of the MX",
+    "ohne TLS": "without TLS",
+    "passt nicht zum Absender": "does not match the sender",
+    "passt zum Absender": "matches the sender",
+    "signiert": "signed",
+    "signiert, nicht bestätigt": "signed, not confirmed",
+    "ungültig": "invalid",
+    "veraltetes TLS": "outdated TLS",
+    "verschlüsselt": "encrypted",
+    "{d} innerhalb deines Providers (Spamprüfung, Warteschlange).": "{d} inside your provider (spam check, queue).",
+    "{d} vom letzten Server bis ins Postfach.": "{d} from the last server into the mailbox.",
+    "Übergabe an deinen Provider": "Handover to your provider",
+    "„TLS-Required: No“ – der Absender erlaubt ausdrücklich eine Zustellung ohne TLS (RFC 8689).":
+        "“TLS-Required: No” – the sender explicitly allows delivery without TLS (RFC 8689).",
+    # hints of the Encryption tab (web/cryptoweb.py)
+    "Veraltetes Hash-Verfahren {hash} in der Signatur.": "Outdated hash method {hash} in the signature.",
+    "Schwacher RSA-Schlüssel mit {bits} Bit (unter 2048).": "Weak RSA key with {bits} bits (below 2048).",
+    "Veraltete Verschlüsselung {cipher}.": "Outdated encryption {cipher}.",
+    "OpenPGP ohne Integritätsschutz (altes SED-Paket ohne MDC) – Inhalt kann unbemerkt verändert werden.":
+        "OpenPGP without integrity protection (old SED packet without MDC) – content can be changed unnoticed.",
+    "Verschlüsselt im LibrePGP-Format (OCB) – nicht jedes Programm kann das lesen.":
+        "Encrypted in LibrePGP format (OCB) – not every program can read it.",
+    "S/MIME mit {cipher} ohne Manipulationsschutz – unsigniert anfällig für EFAIL-artige Angriffe.":
+        "S/MIME with {cipher} without tamper protection – unsigned, it is open to EFAIL-style attacks.",
+    "Post-Quanten-Verfahren {algo} (RFC 9980).": "Post-quantum method {algo} (RFC 9980).",
+    "Mindestens ein Empfänger ist verborgen (anonyme Schlüssel-ID).": "At least one recipient is hidden (anonymous key ID).",
+    "Der Schlüssel stammt nur aus dieser Mail (Autocrypt oder Anhang) – er belegt nicht, wem er gehört.":
+        "The key only comes from this message (Autocrypt or attachment) – it does not prove who owns it.",
+    "Die Signatur stammt von {signer}, nicht von der Absenderadresse.": "The signature comes from {signer}, not from the sender address.",
+    "Signatur-Verfahren {algo} kann hier nicht geprüft werden.": "Signature method {algo} cannot be checked here.",
+    "Das Zertifikat ist nicht für E-Mail-Schutz ausgestellt (Extended Key Usage).":
+        "The certificate is not issued for e-mail protection (Extended Key Usage).",
+    "Zertifikatskette nicht bestätigt: {error}": "Certificate chain not confirmed: {error}",
+    "Zertifikatskette nicht prüfbar (keine Wurzelzertifikate).": "Certificate chain cannot be checked (no root certificates).",
+    "Der geschützte Betreff weicht vom sichtbaren ab – der geschützte gilt.":
+        "The protected subject differs from the visible one – the protected one counts.",
+    "Der geschützte Absender ({inner}) weicht vom sichtbaren ab.": "The protected sender ({inner}) differs from the visible one.",
+    "Der Betreff ist nicht verschlüsselt und für jeden Server unterwegs lesbar.":
+        "The subject is not encrypted and readable by every server on the way.",
+    "Inline-PGP in einem HTML-Teil – unsicher (EFAIL) und oft fehlerhaft dargestellt.":
+        "Inline PGP in an HTML part – unsafe (EFAIL) and often shown wrongly.",
+    "Verschlüsselter Teil zwischen unverschlüsselten HTML-Teilen – typisches EFAIL-Muster.":
+        "Encrypted part between unencrypted HTML parts – a typical EFAIL pattern.",
+    "Nur ein Teil der Mail ist geschützt – {parts} weitere(r) Textteil(e) ohne Schutz (z. B. Fußzeile einer Mailingliste).":
+        "Only part of the message is protected – {parts} more text part(s) without protection (e.g. a mailing list footer).",
+    "Die Absender-Domain verlangt für ihre eingehende Mail TLS (MTA-STS oder DANE) – diese Mail lief trotzdem über eine Station ohne TLS.":
+        "The sender domain demands TLS for its incoming mail (MTA-STS or DANE) – this message still passed a station without TLS.",
+    # findings, verdict and statistics
+    "Digitale Signatur ungültig": "Digital signature invalid",
+    "Signatur gehört nicht zur Absenderadresse": "Signature does not belong to the sender address",
+    "Verschlüsselter Teil zwischen unverschlüsselten HTML-Teilen (EFAIL-Muster)":
+        "Encrypted part between unencrypted HTML parts (EFAIL pattern)",
+    "Geschützter Absender weicht vom sichtbaren ab": "Protected sender differs from the visible one",
+    "Digital signiert – Inhalt unverändert, Unterzeichner ist der Absender":
+        "Digitally signed – content unchanged, signer is the sender",
+    "Digital signiert: Der Inhalt ist unverändert und stammt vom Inhaber der Absenderadresse.":
+        "Digitally signed: the content is unchanged and comes from the owner of the sender address.",
+    "Die Signatur ersetzt die Prüfung des Absender-Servers (DMARC) nicht.":
+        "The signature does not replace the check of the sending server (DMARC).",
+    "signiert, Signatur gültig": "signed, signature valid",
+    "weder noch": "neither",
+    "MTA-STS erzwungen": "MTA-STS enforced",
+    "MTA-STS im Testbetrieb": "MTA-STS in testing",
+    "DANE (DNSSEC-bestätigt)": "DANE (confirmed by DNSSEC)",
+    "TLS-Berichte (TLS-RPT)": "TLS reports (TLS-RPT)",
+    "nichts davon": "none of these",
+    # analysis summaries and details
+    "nicht verschlüsselt, nicht signiert": "not encrypted, not signed",
+    "nicht verschlüsselt, Schlüssel angeboten": "not encrypted, key offered",
+    "keine Zeitangaben": "no times",
+    "komprimiert": "compressed",
+    "keine Signatur": "no signature",
+    "keine Dokument-Signatur": "no document signature",
+    "Schlüssel widerrufen": "key revoked",
+    "Schlüssel war abgelaufen": "key had expired",
+    "Post-Quanten-Signatur": "post-quantum signature",
+    "Zertifikat des Unterzeichners fehlt": "signer's certificate missing",
+    "signierter Inhalt fehlt": "signed content missing",
+    "Inhalt verändert": "content changed",
+    "Signatur nicht prüfbar": "signature cannot be checked",
+    "Signatur nicht prüfbar (Schlüssel unbekannt)": "signature cannot be checked (key unknown)",
+})
+_ANALYSIS_RE.append((re.compile(r"Hash (?P<h>\S+)"), "hash {h}"))
+_SUMMARY_PARTS = {"verschlüsselt": "encrypted", "Signatur gültig": "signature valid",
+                  "Signatur ungültig": "signature invalid", "signiert": "signed",
+                  "Signatur nicht prüfbar (Schlüssel unbekannt)": "signature cannot be checked (key unknown)",
+                  "Signatur nicht prüfbar": "signature cannot be checked", "TLS-Required: No": "TLS-Required: No",
+                  "S/MIME": "S/MIME", "OpenPGP": "OpenPGP", "OpenPGP + S/MIME": "OpenPGP + S/MIME"}
+_SUMMARY_RE = [(re.compile(r"verschlüsselt an (\d+) Empfänger"), "encrypted to {} recipient(s)"),
+               (re.compile(r"Zustellung (.+)"), "delivery {}"),
+               (re.compile(r"(\d+) öffentliche\(r\) Hop\(s\) ohne TLS"), "{} public hop(s) without TLS"),
+               (re.compile(r"(\d+) Hop\(s\) mit veraltetem TLS"), "{} hop(s) with outdated TLS")]
+_analysis_base = analysis
+
+
+def _summary_part(p: str) -> str | None:
+    if p in _SUMMARY_PARTS:
+        return _SUMMARY_PARTS[p]
+    for rx, en in _SUMMARY_RE:
+        m = rx.fullmatch(p)
+        if m:
+            return en.format(_words(m[1]))
+    return None
+
+
+def analysis(text: str | None, lang: str = "de") -> str:  # noqa: F811 – extends the function above
+    """As above, plus the comma-separated summaries of the e2e and transport modules."""
+    out = _analysis_base(text, lang)
+    if lang != "en" or not text or out != text:
+        return out
+    parts = [_summary_part(p) for p in text.split(", ")]
+    return out if None in parts else ", ".join(parts)

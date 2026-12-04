@@ -478,7 +478,13 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
                               "Die Domain veröffentlicht keine DMARC-Regel, oder die Prüfung war nicht möglich."))
 
     seen: set[str] = set()
+    from .analysis.e2e import GOOD as SIGNED_GOOD
     for f in findings:
+        if f.get("area") == "crypto" and f.get("level") == "info" and f.get("title") == SIGNED_GOOD:
+            # a confirmed S/MIME or OpenPGP signature: shown, but it never turns a warning green
+            reasons.append(Reason("green", "Digital signiert: Der Inhalt ist unverändert und stammt vom Inhaber der Absenderadresse.",
+                                  "Die Signatur ersetzt die Prüfung des Absender-Servers (DMARC) nicht.", help="e2e"))
+            continue
         if f.get("level") not in ("high", "warn"):
             continue
         text = _plain(f.get("title", ""))

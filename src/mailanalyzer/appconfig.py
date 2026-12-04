@@ -317,3 +317,10 @@ class Live:
         (log.info if changed else log.debug)("configuration reloaded (version %s, %s accounts)",
                                              v, len(self._config.accounts))
         return True
+
+
+# encryption and transport checks (netchecks.py): each look-up can be switched on its own
+from .config import NetChecksConfig  # noqa: E402
+
+EDITABLE["checks"] = ("wkd", "mta_sts", "dane", "tls_rpt", "dane_resolver", "smime_roots")
+SECTION_MODELS["checks"] = NetChecksConfig

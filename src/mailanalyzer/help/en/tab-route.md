@@ -52,6 +52,14 @@ Notes appear above the table when something doesn't add up, for example:
 
 Single notes are often harmless. Together with an unconfirmed sender they're worth a closer look.
 
+## Timeline {#zeitleiste}
+
+Below the table a bar shows where delivery time was spent: at the sender, on the way to the
+provider, at the provider and into the mailbox. Recognisable causes are listed below it, such as
+**greylisting** (the receiving server deliberately rejects the first attempt, the second follows
+after 4–30 minutes), a queue at the sender or a late submission. The times come from the
+servers' stamps; anything before the [trust boundary](mail-route#wie) is unproven.
+
 **Raw Received headers** shows the original lines, to expand.
 
 [[tip]]

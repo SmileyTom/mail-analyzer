@@ -1,0 +1,137 @@
+{# Tab "Verschlüsselung": S/MIME and OpenPGP (analysis/e2e.py), transport (analysis/transport.py),
+   transport security of the sender domain (netchecks.py) #}
+{% set R = p.results %}
+{% set E = R.e2e if R and R.e2e else None %}
+{% set ED = E.result if E and E.result else {} %}
+{% set T = R.transport.result if R and R.transport and R.transport.result else None %}
+{% set FORMS = {"pgp-mime": _("PGP/MIME"), "inline": _("Inline-PGP"), "detached": _("S/MIME, offen signiert"),
+                "opaque": _("S/MIME, verpackt signiert"), "enveloped": _("S/MIME, verschlüsselt (CBC)"),
+                "auth-enveloped": _("S/MIME, verschlüsselt (authentisiert)")} %}
+{% set SIG = {"valid": _("gültig"), "invalid": _("ungültig"), "unknown_key": _("Schlüssel unbekannt"),
+              "unsupported": _("nicht prüfbar"), "error": _("nicht lesbar")} %}
+{% set SIGCLS = {"valid": "pass", "invalid": "fail", "unknown_key": "neutral", "unsupported": "neutral", "error": "neutral"} %}
+{% set CHAIN = {"trusted": _("bestätigt"), "untrusted": _("nicht bestätigt"), "unknown": _("nicht prüfbar")} %}
+{% set PROT = {"seipd1": _("SEIPD v1 (mit MDC)"), "seipd2": _("SEIPD v2 (AEAD)"), "sed": _("SED ohne Integritätsschutz"),
+               "aead-ocb": _("LibrePGP-AEAD (OCB)")} %}
+{% set RATING = {"good": _("TLS"), "weak": _("veraltetes TLS"), "none": _("ohne TLS"), "internal": _("intern"), "unknown": _("keine Angabe")} %}
+{% set RATECLS = {"good": "pass", "weak": "warn", "none": "fail", "internal": "info", "unknown": "neutral"} %}
+<div class="auth-head">
+  <form class="js-pane-post" method="post" action="/messages/{{ m.id }}/analyze">
+    <button type="submit">{{ _("Jetzt neu prüfen") }}</button>
+  </form>
+  {% if p.pending %}<span class="muted">{{ _("Analyse steht noch aus (läuft im Hintergrund).") }}</span>{% endif %}
+</div>
+
+<h2>{{ _("Ende-zu-Ende") }}{{ help_link("e2e") }}</h2>
+{% if not E %}
+<p class="muted">{{ _("Noch nicht geprüft.") }}</p>
+{% elif not ED.get("items") %}
+<p>{{ _("Diese Mail ist weder verschlüsselt noch digital signiert.") }}</p>
+{% else %}
+<p>{{ E.summary|at }}</p>
+{% for it in ED["items"] %}
+<div class="card">
+  <div class="card-head"><strong>{{ FORMS.get(it.form, it.form) }}</strong>
+    <span class="muted">· {{ _("verschlüsselt") if it.what == "encrypted" else _("signiert") }} · {{ _("Teil") }} {{ it.path }}</span></div>
+  <table class="kv">
+    {% if it.error %}<tr><th>{{ _("Fehler") }}</th><td>{{ it.error|at }}</td></tr>{% endif %}
+    {% if it.what == "encrypted" and not it.error %}
+    <tr><th>{{ _("Empfänger") }}</th><td>{{ it.recipient_count }}{% if it.passwords %} · {{ it.passwords }} {{ _("mit Passwort") }}{% endif %}</td></tr>
+    {% for r in it.recipients %}
+    <tr><th></th><td class="mono">{% if r.key_id is defined %}{{ r.key_id or _("(verborgen)") }}{% elif r.serial %}{{ _("Seriennr.") }} {{ r.serial }}{% if r.issuer %} · {{ r.issuer }}{% endif %}{% endif %} · {{ r.algo }}</td></tr>
+    {% endfor %}
+    {% if it.protection %}<tr><th>{{ _("Schutz") }}</th><td>{{ PROT.get(it.protection, it.protection) }}{% if it.cipher %} · {{ it.cipher }}{% endif %}{% if it.aead %} · {{ it.aead }}{% endif %}</td></tr>
+    {% elif it.cipher %}<tr><th>{{ _("Verfahren") }}</th><td>{{ it.cipher }}</td></tr>{% endif %}
+    {% endif %}
+    {% if it.signature %}{% set sg = it.signature %}
+    <tr><th>{{ _("Signatur") }}</th><td><span class="st s-{{ SIGCLS.get(sg.status, 'neutral') }}">{{ SIG.get(sg.status, sg.status) }}</span>
+      {% if sg.detail %}<span class="muted">{{ sg.detail|at }}</span>{% endif %}</td></tr>
+    {% if sg.key_id %}<tr><th>{{ _("Schlüssel") }}</th><td class="mono">{{ sg.fingerprint or sg.key_id }}{% if sg.algo %} · {{ sg.algo }}{% endif %}{% if sg.hash %} · {{ sg.hash }}{% endif %}</td></tr>{% endif %}
+    {% if sg.key_source %}<tr><th>{{ _("Schlüssel aus") }}</th><td>{{ _("Web Key Directory der Domain") if sg.key_source == "wkd" else _("dieser Mail (nicht bestätigt)") }}</td></tr>{% endif %}
+    {% if sg.uid_match is not none and sg.uid_match is defined %}<tr><th>{{ _("Passt zum Absender") }}</th><td>{{ _("ja") if sg.uid_match else _("nein") }}</td></tr>{% endif %}
+    {% if sg.created %}<tr><th>{{ _("Signiert am") }}</th><td>{{ sg.created|replace("T", " ") }}</td></tr>{% endif %}
+    {% endif %}
+    {% for sg in it.signers or [] %}
+    <tr><th>{{ _("Signatur") }}</th><td><span class="st s-{{ SIGCLS.get(sg.status, 'neutral') }}">{{ SIG.get(sg.status, sg.status) }}</span>
+      {% if sg.detail %}<span class="muted">{{ sg.detail|at }}</span>{% endif %}</td></tr>
+    {% if sg.subject %}<tr><th>{{ _("Zertifikat") }}</th><td class="mono">{{ sg.subject }}<div class="muted">{{ _("ausgestellt von") }} {{ sg.issuer }} · {{ _("Seriennr.") }} {{ sg.serial }}</div></td></tr>{% endif %}
+    {% if sg.emails %}<tr><th>{{ _("Adressen") }}</th><td class="mono">{{ sg.emails|join(", ") }}{% if sg.from_match is not none %} · {{ _("passt zum Absender") if sg.from_match else _("passt nicht zum Absender") }}{% endif %}</td></tr>{% endif %}
+    {% if sg.chain %}<tr><th>{{ _("Zertifikatskette") }}</th><td>{{ CHAIN.get(sg.chain, sg.chain) }}{% if sg.chain_error %} <span class="muted">({{ sg.chain_error }})</span>{% endif %}</td></tr>{% endif %}
+    {% if sg.algo %}<tr><th>{{ _("Verfahren") }}</th><td>{{ sg.algo }}{% if sg.bits %}-{{ sg.bits }}{% endif %} · {{ sg.hash }}</td></tr>{% endif %}
+    {% if sg.signing_time %}<tr><th>{{ _("Signiert am (laut Absender)") }}</th><td>{{ sg.signing_time|replace("T", " ") }}</td></tr>{% endif %}
+    {% if sg.not_after %}<tr><th>{{ _("Zertifikat gültig bis") }}</th><td>{{ sg.not_after[:10] }}</td></tr>{% endif %}
+    {% endfor %}
+  </table>
+</div>
+{% endfor %}
+{% endif %}
+{% if ED.get("header_protection") == "hidden" %}<p>{{ _("Betreff verborgen: Der echte Betreff steht nur im verschlüsselten Teil (Header-Schutz).") }}{{ help_link("header-protection") }}</p>
+{% elif ED.get("header_protection") == "signed" %}<p>{{ _("Kopfzeilen geschützt: Betreff und Absender stehen zusätzlich im signierten Teil.") }}{{ help_link("header-protection") }}</p>{% endif %}
+{% if ED.get("autocrypt") %}{% set ac = ED["autocrypt"] %}
+<p>{{ _("Autocrypt: Der Absender bietet einen OpenPGP-Schlüssel an") }} <span class="mono">{{ ac.fingerprint }}</span> ({{ ac.algo }}){% if ac.prefer_encrypt %} · {{ _("möchte verschlüsselte Antworten") }}{% endif %}{% if not ac.matches_from %} · <strong>{{ _("Adresse passt nicht zum Absender") }}</strong>{% endif %}.</p>
+{% endif %}
+{% if ED.get("hints") %}
+<ul class="reasons">
+  {% for h in ED["hints"] %}{% if h.code in p.hint_texts %}
+  <li class="r-{{ 'yellow' if h.code in p.warn_hints else 'info' }}">{{ _(p.hint_texts[h.code], **h.params) }}</li>
+  {% endif %}{% endfor %}
+</ul>
+{% endif %}
+{% if E and ED.get("items") %}<p class="muted small">{{ _("Eine gültige Signatur bestätigt den Inhalt und den Inhaber des Schlüssels – sie ersetzt DKIM und DMARC nicht und macht keine Warnung der Ampel ungültig.") }}</p>{% endif %}
+
+<h2>{{ _("Transport") }}{{ help_link("tls") }}</h2>
+{% if T %}
+<table class="grid">
+  <tr><th>#</th><th>{{ _("Station") }}</th><th>{{ _("TLS") }}</th></tr>
+  {% set hops = R.received.result.hops if R.received and R.received.result else [] %}
+  {% for h in T.hops %}{% set hop = hops[loop.index0] if loop.index0 < hops|length else {} %}
+  <tr><td class="n">{{ h.pos }}</td>
+    <td class="mono">{{ hop.from_helo or "–" }} → {{ hop.by_host or "–" }}</td>
+    <td><span class="st s-{{ RATECLS.get(h.rating, 'neutral') }}">{{ RATING.get(h.rating, h.rating) }}</span>
+      {% if h.tls %}<span class="mono">{{ h.tls|at }}{% if h.cipher %} {{ h.cipher }}{% endif %}</span>{% endif %}</td></tr>
+  {% endfor %}
+</table>
+{% if T.tls_required == "no" %}<p>{{ _("„TLS-Required: No“ – der Absender erlaubt ausdrücklich eine Zustellung ohne TLS (RFC 8689).") }}</p>{% endif %}
+{% if T.requiretls %}<p>{{ _("REQUIRETLS: Der Absender hat verlangt, dass jede Station TLS verwendet (RFC 8689).") }}</p>{% endif %}
+{% else %}<p class="muted">{{ _("Noch nicht geprüft.") }}</p>{% endif %}
+
+{% set dv = p.domain_view %}
+{% macro domain_rows(row) %}
+  {% set dd = row.details or {} %}
+  <tr><th>{{ hx("mta-sts", _("MTA-STS")) }}</th><td>{% if row.mta_sts is none %}<span class="muted">{{ _("nicht geprüft") }}</span>
+    {% elif row.mta_sts == "enforce" %}<span class="st s-pass">{{ _("erzwungen") }}</span>
+    {% elif row.mta_sts == "testing" %}<span class="st s-neutral">{{ _("Testbetrieb") }}</span>
+    {% elif row.mta_sts == "none" %}<span class="st s-neutral">{{ _("ausgeschaltet") }}</span>
+    {% elif row.mta_sts == "missing" %}<span class="muted">{{ _("nicht eingerichtet") }}</span>
+    {% else %}<span class="st s-warn">{{ _("fehlerhaft") }}</span> <span class="muted">{{ (dd.mta_sts or {}).error|at }}</span>{% endif %}
+    {% if dd.mta_sts and dd.mta_sts.mx_match is defined %} · {{ _("MX passen zur Policy") if dd.mta_sts.mx_match else _("MX passen nicht zur Policy") }}{% endif %}</td></tr>
+  <tr><th>{{ hx("dane", _("DANE")) }}</th><td>{% if row.dane is none %}<span class="muted">{{ _("nicht geprüft") }}</span>
+    {% elif row.dane == "valid" %}<span class="st s-pass">{{ _("TLSA vorhanden, DNSSEC-bestätigt") }}</span>
+    {% elif row.dane == "partial" %}<span class="st s-neutral">{{ _("nur für einen Teil der MX") }}</span>
+    {% elif row.dane == "insecure" %}<span class="st s-warn">{{ _("TLSA ohne DNSSEC – zählt nicht") }}</span>
+    {% elif row.dane == "missing" %}<span class="muted">{{ _("keine TLSA-Einträge") }}</span>
+    {% elif row.dane == "unchecked" %}<span class="muted">{{ _("nicht prüfbar – kein validierender Resolver eingestellt") }}</span>
+    {% else %}<span class="st s-warn">{{ _("Fehler bei der Abfrage") }}</span>{% endif %}</td></tr>
+  <tr><th>{{ hx("tls-rpt", _("TLS-RPT")) }}</th><td>{% if row.tls_rpt is none %}<span class="muted">{{ _("nicht geprüft") }}</span>
+    {% elif row.tls_rpt == "yes" %}{{ _("Berichte erwünscht") }}{% elif row.tls_rpt == "missing" %}<span class="muted">{{ _("nicht eingerichtet") }}</span>
+    {% else %}<span class="st s-warn">{{ _("Fehler bei der Abfrage") }}</span>{% endif %}</td></tr>
+  <tr><th>{{ _("Geprüft") }}</th><td class="muted">{{ row.checked_at|dt }}</td></tr>
+{% endmacro %}
+{% if dv %}
+<h2>{{ _("Absender-Domain") }} <span class="mono">{{ dv.domain }}</span>{{ help_link("mta-sts") }}</h2>
+{% if dv.row %}
+<table class="kv">{{ domain_rows(dv.row) }}</table>
+{% for n in dv.notes %}<div class="notice info">{{ _(p.note_texts[n.code]) }}</div>{% endfor %}
+{% elif not (p.checks.mta_sts or p.checks.dane or p.checks.tls_rpt) %}
+<p class="muted">{{ _("Die Prüfungen sind ausgeschaltet (Einstellungen › Funktionen).") }}</p>
+{% else %}<p class="muted">{{ _("Noch nicht geprüft – das geschieht im Hintergrund.") }}</p>{% endif %}
+<p class="muted small">{{ _("Gilt für Mails an diese Domain. TLS und MTA-STS fließen nicht in die Ampel ein.") }}</p>
+{% endif %}
+{% if p.own_domains %}
+<h2>{{ _("Deine Domains") }}</h2>
+<p class="muted small">{{ _("Wie gut ist die bei dir eingehende Mail unterwegs geschützt?") }}</p>
+{% for d, row in p.own_domains %}
+<h3 class="mono">{{ d }}</h3>
+{% if row %}<table class="kv">{{ domain_rows(row) }}</table>{% else %}<p class="muted">{{ _("Noch nicht geprüft.") }}</p>{% endif %}
+{% endfor %}
+{% endif %}

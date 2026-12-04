@@ -93,6 +93,22 @@
     <p class="muted small">{{ _("Laut Received-Kopfzeilen der Stationen im Internet (ohne interne Weiterleitungen).") }}</p>
     {% else %}<p class="muted">{{ _("Keine Daten im gewählten Zeitraum.") }}</p>{% endif %}
   </section>
+
+  <section class="dash-card">
+    <h3>{{ _("Ende-zu-Ende verschlüsselt und signiert") }}{{ help_link("e2e") }}</h3>
+    {% if d.e2e %}
+    {{ bars(e2e_rows) }}
+    <p class="muted small">{{ _("S/MIME und OpenPGP, erkannt in den Mails selbst.") }}</p>
+    {% else %}<p class="muted">{{ _("Keine Daten im gewählten Zeitraum.") }}</p>{% endif %}
+  </section>
+
+  <section class="dash-card">
+    <h3>{{ _("Transportschutz der Absender-Domains") }}{{ help_link("mta-sts") }}</h3>
+    {% if d.domains_checked %}
+    {{ bars(domain_rows) }}
+    <p class="muted small">{{ d.domains_checked }} {{ _("Domains geprüft (MTA-STS, DANE, TLS-RPT) – im Hintergrund, abschaltbar unter Einstellungen › Funktionen.") }}</p>
+    {% else %}<p class="muted">{{ _("Noch keine Domain geprüft.") }}</p>{% endif %}
+  </section>
 </div>
 
 <h2 class="dash-h">{{ _("Postfächer") }}</h2>

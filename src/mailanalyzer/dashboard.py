@@ -71,6 +71,10 @@ class Dashboard:
     newsletter_share: float | None = None
     storage: list[dict] = field(default_factory=list)
     generated_at: datetime | None = None
+    # end-to-end encryption (per mail) and transport security (per sender domain)
+    e2e: Counter = field(default_factory=Counter)
+    domain_security: Counter = field(default_factory=Counter)
+    domains_checked: int = 0
 
 
 def _aware(d: datetime | None) -> datetime | None:
@@ -121,7 +125,8 @@ def _key_bucket(key: dict | None) -> str:
 
 # only the parts of the stored results the dashboard needs (less JSON to decode)
 FIELDS = {"indicators": ("findings",), "dmarc": ("from_domain", "org_domain", "effective_policy", "p"),
-          "dkim": ("signatures",), "received": ("hops", "total_seconds")}
+          "dkim": ("signatures",), "received": ("hops", "total_seconds"),
+          "e2e": ("encrypted", "signed", "signature")}
 CHUNK = 2000
 
 
@@ -297,6 +302,8 @@ def build(s: Session, days: int = 90, account: str = "", now: datetime | None = 
             label = next(lbl for limit, lbl in DELAY_BUCKETS if limit is None or v < limit)
             d.delay_buckets[label] += 1
 
+    _crypto_stats(s, d, ids, ids_stmt)
+
     # storage per account (all time, not filtered by period)
     accounts = s.execute(
         select(Folder.account_id, func.count(func.distinct(Message.id)))
@@ -323,6 +330,46 @@ def build(s: Session, days: int = 90, account: str = "", now: datetime | None = 
     return d
 
 
+E2E_LABELS = {"encrypted": "verschlüsselt", "signed_valid": "signiert, Signatur gültig",
+              "signed_other": "signiert, nicht bestätigt", "signed_invalid": "Signatur ungültig",
+              "plain": "weder noch"}
+DOMAIN_LABELS = {"mta_sts_enforce": "MTA-STS erzwungen", "mta_sts_testing": "MTA-STS im Testbetrieb",
+                 "dane": "DANE (DNSSEC-bestätigt)", "tls_rpt": "TLS-Berichte (TLS-RPT)",
+                 "none": "nichts davon"}
+
+
+def _crypto_stats(s: Session, d: Dashboard, ids: list[int], ids_stmt) -> None:
+    from .models import DomainTransport
+    for _mid, (_status, r) in _latest(s, "e2e", ids).items():
+        r = r if isinstance(r, dict) else {}
+        sig = r.get("signature") if isinstance(r.get("signature"), dict) else {}
+        if r.get("encrypted"):
+            d.e2e["encrypted"] += 1
+        if r.get("signed"):
+            st = sig.get("status")
+            d.e2e["signed_valid" if st == "valid" else "signed_invalid" if st == "invalid" else "signed_other"] += 1
+        if not r.get("encrypted") and not r.get("signed"):
+            d.e2e["plain"] += 1
+    doms = {(a or "").rpartition("@")[2].strip(">").lower()
+            for (a,) in s.execute(select(Message.from_addr).where(Message.id.in_(ids_stmt)).distinct())}
+    doms.discard("")
+    rows = []
+    doms_list = sorted(doms)
+    for i in range(0, len(doms_list), CHUNK):
+        rows += s.execute(select(DomainTransport.mta_sts, DomainTransport.dane, DomainTransport.tls_rpt)
+                          .where(DomainTransport.domain.in_(doms_list[i:i + CHUNK]))).all()
+    d.domains_checked = len(rows)
+    for sts, dane, rpt in rows:
+        if sts in ("enforce", "testing"):
+            d.domain_security["mta_sts_" + sts] += 1
+        if dane == "valid":
+            d.domain_security["dane"] += 1
+        if rpt == "yes":
+            d.domain_security["tls_rpt"] += 1
+        if sts not in ("enforce", "testing") and dane != "valid" and rpt != "yes":
+            d.domain_security["none"] += 1
+
+
 TLS_LABELS = {"all": "alle Stationen verschlüsselt", "partly": "teilweise verschlüsselt",
               "none": "unverschlüsselt", "unknown": "keine Angabe"}
 
@@ -343,6 +390,10 @@ def rows(d: Dashboard, search: str = "/mail?view=all&q=") -> dict:
         "delay_rows": [(lbl, d.delay_buckets[lbl], None, "neutral") for _, lbl in DELAY_BUCKETS
                        if d.delay_buckets[lbl]],
         "sender_rows": [(org, n, q("from:" + org), "neutral") for org, n, _lists in d.top_senders],
+        "e2e_rows": [(E2E_LABELS[k], d.e2e[k], None, "lv-high" if k == "signed_invalid" else
+                      "neutral" if k == "plain" else "tls-all") for k in E2E_LABELS if d.e2e[k]],
+        "domain_rows": [(DOMAIN_LABELS[k], d.domain_security[k], None, "neutral" if k == "none" else "tls-all")
+                        for k in DOMAIN_LABELS if d.domain_security[k]],
     }
 
 
