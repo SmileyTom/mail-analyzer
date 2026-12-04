@@ -44,7 +44,7 @@ Die App liest nur, was die Server selbst in ihre Stempel („Received“) geschr
   ganz, teilweise oder gar nicht verschlüsselt reisten.
 
 - Der Reiter **Verschlüsselung** bewertet jede Station (gut, veraltet, ohne TLS) und zeigt, ob
-  die Absender-Domain und deine eigenen Domains [MTA-STS, DANE und TLS-RPT](mta-sts) nutzen.
+  die Absender-Domain und die Domains deiner Postfächer [MTA-STS, DANE und TLS-RPT](mta-sts) nutzen.
 
 TLS beeinflusst die Ampel nicht. Zertifikate der beteiligten Server prüft die App nicht.
 Ende-zu-Ende-Verschlüsselung (S/MIME, OpenPGP) erklärt die Seite [S/MIME und OpenPGP](e2e).

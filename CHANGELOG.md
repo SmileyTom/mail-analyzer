@@ -57,7 +57,7 @@ the background (pipeline 8). If your `config.yaml` lists `analysis.modules`, add
   green.
 - Transport security: every station is rated (good, outdated TLS, no TLS), `TLS-Required` and
   REQUIRETLS are shown. MTA-STS, DANE (with a validating resolver only) and TLS-RPT of sender
-  domains and own domains are looked up in the background – each can be switched off under
+  domains and the domains of your mailboxes are looked up in the background – each can be switched off under
   Settings → Features → Check encryption; HTTPS only, no redirects, public addresses only, cached
   for a week. These checks never change the traffic light.
 - Delivery timeline in the Route tab: where the time went (sender, handover, provider, mailbox) and

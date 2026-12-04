@@ -233,7 +233,7 @@
           {% endcall %}
           <input type="hidden" name="checks_form" value="1">
           {% call kit.group(_("Verschlüsselung prüfen"), note=_("S/MIME und OpenPGP in Mails werden immer erkannt. Die Abfragen hier gehen ins Internet – einmal pro Domain bzw. Adresse, zwischengespeichert, nur über HTTPS und nur zu öffentlichen Adressen. TLS und MTA-STS fließen nicht in die Ampel ein.")) %}
-            {{ kit.switch("check_mta_sts", checks.mta_sts, _("MTA-STS abfragen"), _("DNS-Eintrag und Policy der Absender- und eigenen Domains (HTTPS).")) }}
+            {{ kit.switch("check_mta_sts", checks.mta_sts, _("MTA-STS abfragen"), _("DNS-Eintrag und Policy der Absender-Domains und der Domains deiner Postfächer (HTTPS).")) }}
             {{ kit.switch("check_tls_rpt", checks.tls_rpt, _("TLS-RPT abfragen"), _("Ob eine Domain Berichte über TLS-Probleme haben möchte (DNS).")) }}
             {{ kit.switch("check_dane", checks.dane, _("DANE/TLSA abfragen"), _("TLSA-Einträge der Mailserver. Zählt nur mit einem DNSSEC-validierenden Resolver, sonst „nicht prüfbar“.")) }}
             {% call kit.row(_("Validierender Resolver für DANE"), _("IP-Adresse, z. B. ein lokaler Unbound. Leer = DANE nicht prüfbar."), cls="sub", dep="check_dane") %}<input type="text" name="dane_resolver" maxlength="64" value="{{ checks.dane_resolver }}" placeholder="127.0.0.1" autocomplete="off">{% endcall %}

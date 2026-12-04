@@ -21,7 +21,7 @@ analysis:
 
 checks:                     # S/MIME, OpenPGP and transport (Settings → Features → Check encryption)
   wkd: false                # fetch OpenPGP keys of signers from their domain's Web Key Directory
-  mta_sts: true             # MTA-STS record and policy of sender and own domains
+  mta_sts: true             # MTA-STS record and policy of sender and mailbox domains
   dane: true                # TLSA records – only with a validating resolver below
   tls_rpt: true
   dane_resolver: ""         # IP of a DNSSEC-validating resolver; empty = DANE "not checkable"
