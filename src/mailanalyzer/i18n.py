@@ -1490,3 +1490,57 @@ def analysis(text: str | None, lang: str = "de") -> str:
         if m:
             return en.format(**{k: _words(v or "") for k, v in m.groupdict().items()})
     return text
+
+
+# ------------------------------------------------- login through Home Assistant
+EN.update({
+    "3. Anmeldung über Home Assistant": "3. Sign-in through Home Assistant",
+    "Adresse dieser App (Empfänger im Token)": "Address of this app (audience in the token)",
+    "Aktiv:": "Active:",
+    "Anmeldung über Home Assistant erlauben": "Allow sign-in through Home Assistant",
+    "Auch mit mehreren Benutzern als ganze Anmeldung zählen": "Count as the whole sign-in with several users too",
+    "Die Home-Assistant-App signiert ein Einmal-Token mit ihrem privaten Schlüssel; hier steht nur der öffentliche.":
+        "The Home Assistant app signs a one-time token with its private key; only the public key is stored here.",
+    "Diese Verknüpfung entfernen?": "Remove this link?",
+    "Ein Faktor (empfohlen)": "One factor (recommended)",
+    "Einstellungen der Anmeldung über Home Assistant speichern?": "Save the settings of the sign-in through Home Assistant?",
+    "Ganze Anmeldung": "Whole sign-in",
+    "Genau so, wie die Home-Assistant-App sie einträgt, z. B. https://mail.example.org":
+        "Exactly as the Home Assistant app writes it, e.g. https://mail.example.org",
+    "Hinterlegt, Fingerabdruck": "Stored, fingerprint",
+    "Home Assistant": "Home Assistant",
+    "Home Assistant allein meldet an. Vor Senden und anderen heiklen Aktionen fragt die App trotzdem die eigenen Faktoren ab.":
+        "Home Assistant alone signs in. Before sending and other sensitive actions the app still asks for your own factors.",
+    "Home Assistant ersetzt das Passwort; der eigene zweite Faktor (Passkey oder Einmalcode) wird weiter abgefragt.":
+        "Home Assistant takes the place of the password; your own second factor (passkey or one-time code) is still asked.",
+    "Home-Assistant-Benutzer-ID": "Home Assistant user ID",
+    "Mehr dazu in der Hilfe": "More in the help",
+    "Mit MA_HA_LOGIN=off in der .env ist die Anmeldung über Home Assistant abgeschaltet, egal was hier steht.":
+        "With MA_HA_LOGIN=off in .env the sign-in through Home Assistant is off, whatever is set here.",
+    "Noch keiner hinterlegt.": "None stored yet.",
+    "Notiz (optional)": "Note (optional)",
+    "Nur verknüpfte Home-Assistant-Benutzer kommen hinein; neue Benutzer werden dabei nie angelegt. Die ID steht in Home Assistant unter Einstellungen → Personen → Benutzer (erweiterter Modus) oder nach einem abgelehnten Versuch im Protokoll.":
+        "Only linked Home Assistant users get in; no user is ever created by this. The ID is shown in Home Assistant under Settings → People → Users (advanced mode) or in the log after a refused attempt.",
+    "Ohne diese Wahl gilt mit mehreren Benutzern weiter: Passwort oder Home Assistant, dazu ein zweiter Faktor.":
+        "Without this choice, several users still need the password or Home Assistant plus a second factor.",
+    "Schlüssel entfernen (schaltet die Anmeldung ab)": "Remove the key (turns the sign-in off)",
+    "Token gültig für (Sekunden)": "Token valid for (seconds)",
+    "Höchstens {n} Sekunden.": "At most {n} seconds.",
+    "Verknüpfen": "Link",
+    "Verknüpfte Home-Assistant-Benutzer": "Linked Home Assistant users",
+    "Wer sich so anmeldet, ist nur so gut geschützt wie die Anmeldung bei Home Assistant – und jeder Admin dort kann Apps installieren. Zählt Home Assistant als ganze Anmeldung, reicht eine noch gültige Home-Assistant-Sitzung für den Zugang zu den Mails.":
+        "Whoever signs in this way is only as well protected as the Home Assistant sign-in – and every admin there can install apps. If Home Assistant counts as the whole sign-in, a still valid Home Assistant session is enough to reach the mail.",
+    "Wie viel die Anmeldung über Home Assistant zählt": "How much the sign-in through Home Assistant counts",
+    "Öffentlicher Schlüssel (Ed25519)": "Public key (Ed25519)",
+    "über Home Assistant": "through Home Assistant",
+    "Anmeldung über Home Assistant nicht möglich.": "Sign-in through Home Assistant not possible.",
+    "Für die Anmeldung über Home Assistant fehlen Schlüssel oder Adresse.":
+        "The sign-in through Home Assistant needs a key and an address.",
+    "Öffentlicher Schlüssel fehlt oder ist zu lang.": "Public key missing or too long.",
+    "Kein gültiger Ed25519-Schlüssel.": "Not a valid Ed25519 key.",
+    "Die Adresse muss die Form https://name[:port] haben.": "The address must look like https://name[:port].",
+    "Home-Assistant-Benutzer-ID fehlt oder ist ungültig.": "Home Assistant user ID missing or invalid.",
+    "Benutzer nicht gefunden.": "User not found.",
+    "Diese Home-Assistant-Benutzer-ID ist schon verknüpft.": "This Home Assistant user ID is already linked.",
+})
+EN.setdefault("Ungültige Eingabe.", "Invalid input.")
