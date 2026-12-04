@@ -54,6 +54,16 @@ def test_writes_to_other_users_rows_are_refused(factory):
         with pytest.raises(Exception, match="row-level security"):
             s.execute(text("INSERT INTO tag (owner_id, name, color, created_at) VALUES (2, 'x', '#fff', now())"))
         s.rollback()
+        # a user can never give themself access to a message (SR4 A4-03)
+        mid = s.execute(text("SELECT id FROM message")).scalar()
+        assert mid is None                                                  # anna's mail: invisible
+        with pytest.raises(Exception, match="row-level security"):
+            s.execute(text("INSERT INTO message_access (owner_id, message_id) "
+                           "SELECT 1, max(message_id) FROM message_access"))
+        s.rollback()
+        with pytest.raises(Exception, match="row-level security"):
+            s.execute(text("INSERT INTO message_access (owner_id, message_id) VALUES (1, 1)"))
+        s.rollback()
         # after the rollback the connection is limited again
         assert s.execute(text("SELECT name FROM tag")).scalars().all() == ["a"]
 

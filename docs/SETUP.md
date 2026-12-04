@@ -68,8 +68,9 @@ networks, which covers a proxy on the same machine (with Docker it shows up as
 the Docker network's gateway). Set `MA_TRUSTED_PROXIES` to a comma-separated
 list of addresses or networks to narrow it (e.g. `172.17.0.1`), `*` to trust
 every sender (old behaviour) or an empty value to ignore the header. Until the
-setup is finished, a request that comes through a proxy needs the setup token
-from the container log, even if the proxy sends `Host: localhost`.
+setup is finished, only the machine the app runs on gets in without the setup token
+from the container log (`localhost`, with Docker through the published port); a request
+through a proxy or from another machine needs the token, even with `Host: localhost`.
 
 Slow clients that send a request byte by byte (Slowloris) are the proxy's job:
 keep its read timeouts on – with Apache `mod_reqtimeout` (`RequestReadTimeout`,

@@ -13,9 +13,11 @@ instance (their Host header is a foreign domain).
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import logging
 import os
 import secrets
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -48,7 +50,7 @@ STEPS = {  # profile → steps
 STEP_LABELS = {"welcome": "Willkommen", "profile": "Nutzung", "protection": "Schutz",
                "accounts": "Postfächer", "backup": "Backup", "display": "Darstellung", "done": "Fertig"}
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "[::1]"}
-LOCAL_PEERS = proxy.Trusted(proxy.DEFAULT)   # loopback and private networks, independent of MA_TRUSTED_PROXIES
+ROUTE_FILE = "/proc/net/route"
 PW_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # no l/1/O/0
 
 
@@ -132,19 +134,42 @@ def host_refused() -> Response:
         status_code=400)
 
 
+@lru_cache(maxsize=1)
+def _gateways() -> frozenset[str]:
+    """Default gateways of this machine (in a Docker container: the host side of
+    the network, where the browser on the host arrives from)."""
+    out = set()
+    try:
+        with open(ROUTE_FILE) as fh:
+            for line in fh.readlines()[1:]:
+                f = line.split()
+                if len(f) > 2 and f[1] == "00000000" and f[2] != "00000000":
+                    out.add(str(ipaddress.IPv4Address(int(f[2], 16).to_bytes(4, "little"))))
+    except (OSError, ValueError):
+        pass
+    return frozenset(out)
+
+
 def is_local(request: Request) -> bool:
     """Opened on the machine it runs on: a localhost name (not a foreign name
-    via DNS rebinding), a loopback or private peer (with Docker: the network's
-    gateway) and no reverse proxy in between – the Host header alone can be
-    set by anybody, and a proxy without ProxyPreserveHost sends "localhost"
-    for every internet client."""
+    via DNS rebinding), a loopback peer or – with Docker – the network's
+    gateway, and no reverse proxy in between. The Host header alone can be set
+    by anybody, a proxy without ProxyPreserveHost sends "localhost" for every
+    internet client, and other machines of a private network are not local
+    (SR4 D4-10)."""
     host = _host(request)
     if not (host in LOCAL_HOSTS or host.endswith(".localhost")):
         return False
     if proxy.via_proxy(request.scope):
         return False
-    peer = request.client.host if request.client else ""
-    return peer in LOCAL_PEERS
+    peer = (request.client.host if request.client else "").split("%")[0]
+    try:
+        ip = ipaddress.ip_address(peer)
+    except ValueError:
+        return False
+    if ip.version == 6 and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return ip.is_loopback or str(ip) in _gateways()
 
 
 def guard(request: Request) -> Response | None:
@@ -234,7 +259,11 @@ def setup_page(request: Request, step: str = "", error: str = "", choose: int = 
             extra["passkey_count"] = len(auth.passkeys(s))
             extra["locked"] = not getattr(request.app.state, "setup_pending", False) \
                 and bool(settings and settings.level != "none")
-            if st.get("second") == "passkey":   # page reloads after registering: keep the unlock
+            # the page reloads after registering a passkey: keep the unlock – but never from the
+            # stored state alone; re-running the wizard needs a fresh sign-in for that (SR4 A4-01)
+            if st.get("second") == "passkey" and (
+                    getattr(request.app.state, "setup_pending", False)
+                    or authweb.require_fresh(request, "security") is None):
                 authweb.grant_unlock(getattr(request.state, "auth_session", None))
         elif step == "accounts":
             from .accountsweb import list_accounts
@@ -315,7 +344,11 @@ async def setup_post(request: Request):
                 return _go("profile")
             if auth.load_settings(s) is None:      # the protection step is not optional
                 return _go("protection", "Bitte zuerst den Schutz der App festlegen.")
-            _save(s, done=True, step="done", backup_pw=None, token_hash=None)
+            if st.get("second"):                   # a second factor was chosen but not finished (SR4 A4-02)
+                return _go("protection", "Der zweite Faktor ist noch nicht fertig eingerichtet – "
+                                         "abschließen oder eine andere Schutzstufe wählen.")
+            _drop_pending_totp(s)
+            _save(s, done=True, step="done", backup_pw=None, token_hash=None, second=None, totp_pending=None)
             request.app.state.setup_pending = False
             target = "/mail?view=uploads" if st.get("profile") == "upload" else "/status"
             resp = RedirectResponse(target, status_code=303)

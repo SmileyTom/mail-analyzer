@@ -156,7 +156,8 @@ APP_CSP = (
 # icon even while the browser's login prompt is open). Nothing sensitive.
 PUBLIC_PATHS = {"/healthz", "/favicon.ico", "/static/favicon.svg", "/static/favicon-32.png",
                 "/static/apple-touch-icon.png", "/static/icon-192.png"}
-LOGIN_MAX_FAILURES = 10
+LOGIN_MAX_FAILURES = 10    # per user name at one address, per user, per access key
+LOGIN_MAX_PER_IP = 50      # all names together: several users can share one address (NAT, Docker Desktop)
 LOGIN_WINDOW = 15 * 60  # seconds
 LOGIN_FAIL_DELAY = 1.0  # slows down guessing
 _failures: dict[str, list[float]] = {}
@@ -169,11 +170,21 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def _blocked(ip: str, now: float) -> bool:
+def _blocked(ip: str, now: float, limit: int = LOGIN_MAX_FAILURES) -> bool:
     with _failures_lock:
         recent = [t for t in _failures.get(ip, []) if now - t < LOGIN_WINDOW]
-        _failures[ip] = recent
-        return len(recent) >= LOGIN_MAX_FAILURES
+        if recent:
+            _failures[ip] = recent
+        else:
+            _failures.pop(ip, None)
+        return len(recent) >= limit
+
+
+def ip_user_key(ip: str, username: str) -> str | None:
+    """Counter of one user name at one address: ten wrong guesses for any name
+    must not lock out every other user behind the same address (SR4 A4-06)."""
+    name = username.strip().lower()[:64]
+    return f"ipuser:{ip}|{name}" if name else None
 
 
 USER_FREE_FAILURES = 3      # wrong passwords per user name before waiting starts
@@ -220,13 +231,16 @@ def _evict(now: float) -> None:
         del _failures[k]
 
 
-def forgive(ip: str, *own_keys: str) -> None:
+def forgive(ip: str, *own_keys: str, also: tuple[str, ...] = ()) -> None:
     """After a successful login: drop the user's own counters and take as many
     failures off the address as were this user's. Failures against other
     accounts from the same address stay counted (a successful login of one's
-    own must not reset guessing at someone else's)."""
+    own must not reset guessing at someone else's). ``also``: further own keys
+    that count the same failures again (dropped, not subtracted twice)."""
     now = time.monotonic()
     with _failures_lock:
+        for k in also:
+            _failures.pop(k, None)
         own = 0
         for k in own_keys:
             own += sum(1 for t in _failures.pop(k, []) if now - t < LOGIN_WINDOW)
@@ -1843,14 +1857,14 @@ async def settings_save(request: Request):
                     backup_mod.save_user_password(s, appconfig.key_for(file_cfg), tenancy.owner_default(), None)
                 elif form.get("backup_own_password"):
                     backup_mod.save_user_password(s, appconfig.key_for(file_cfg), tenancy.owner_default(),
-                                                  str(form.get("backup_own_password")))
+                                                  _repeated(form, "backup_own_password"))
             elif group == "backup":
                 appconfig.save_sections(s, file_cfg, {"backup": {
                     "enabled": form.get("backup_enabled") == "on",
                     "run_at": form.get("backup_run_at") or config.backup.run_at,
                     "target_dir": form.get("backup_target_dir") or config.backup.target_dir}})
-                if form.get("backup_password"):
-                    appconfig.save_backup_password(s, appconfig.key_for(file_cfg), str(form.get("backup_password")))
+            elif group == "backup_password":     # own form with repetition, never autosaved
+                appconfig.save_backup_password(s, appconfig.key_for(file_cfg), _repeated(form, "backup_password"))
             else:   # whole form (older clients, tests)
                 values = _display_values(form)
                 if form.get("view"):
@@ -1873,7 +1887,7 @@ async def settings_save(request: Request):
                     })
                     if form.get("backup_password"):
                         appconfig.save_backup_password(s, appconfig.key_for(file_cfg),
-                                                       str(form.get("backup_password")))
+                                                       _repeated(form, "backup_password"))
     except ValueError as exc:
         if json_reply:
             return JSONResponse({"ok": False, "error": _short_error(exc)}, status_code=422)
@@ -1882,6 +1896,16 @@ async def settings_save(request: Request):
     if json_reply:
         return JSONResponse({"ok": True})
     return RedirectResponse(f"/settings?tab={tab}&saved=1", status_code=303)
+
+
+def _repeated(form, name: str) -> str:
+    """A new password typed twice (a typo would lock every archive)."""
+    pw = str(form.get(name) or "")
+    if not pw:
+        raise ValueError("Bitte ein Passwort eingeben.")
+    if pw != str(form.get(name + "2") or ""):
+        raise ValueError("Die Passwörter stimmen nicht überein.")
+    return pw
 
 
 def _imported(value: str) -> dict | None:

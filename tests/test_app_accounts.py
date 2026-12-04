@@ -236,15 +236,17 @@ def test_features_and_backup_in_settings(client):
     data = {"layout": "three_column", "theme": "system", "density": "compact", "page_size": "50",
             "sections": "1", "upload_enabled": "on", "compose_enabled": "on", "undo_seconds": "15",
             "backup_enabled": "on", "backup_run_at": "04:30", "backup_target_dir": "/backup",
-            "backup_password": "x" * 20}
+            "backup_password": "x" * 20, "backup_password2": "x" * 20}
     r = client.post("/settings", headers=ORIGIN, data=data)
     assert "saved=1" in str(r.url)
     cfg = client.app.state.config
     assert cfg.compose.enabled and cfg.compose.undo_seconds == 15
     assert cfg.backup.enabled and cfg.backup.run_at == "04:30" and cfg.backup.password() == "x" * 20
-    assert "gespeichert – leer lassen" in client.get("/settings").text
-    r = client.post("/settings", headers=ORIGIN, data={**data, "backup_password": "kurz"})
+    assert "gesetzt" in client.get("/settings").text
+    r = client.post("/settings", headers=ORIGIN, data={**data, "backup_password": "kurz", "backup_password2": "kurz"})
     assert "error=" in str(r.url)
+    r = client.post("/settings", headers=ORIGIN, data={**data, "backup_password": "y" * 20})   # not repeated
+    assert "error=" in str(r.url) and client.app.state.config.backup.password() == "x" * 20
     client.post("/settings", headers=ORIGIN, data={"reset": "1"})
     assert not client.app.state.config.compose.enabled and not client.app.state.config.backup.enabled
 

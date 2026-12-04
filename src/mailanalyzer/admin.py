@@ -59,6 +59,7 @@ def _reset_multi(factory, username: str | None, disable: bool) -> int:
             from sqlalchemy import delete
             from .models import AuthCredential
             s.execute(delete(AuthCredential).where(AuthCredential.owner_id == user.id))
+            users.revoke_access_keys(s, user.id)
             users.revoke_sessions(s, user)
             token = users._invite_token(user)
         else:
@@ -97,6 +98,8 @@ def cmd_reset(factory, disable: bool, password: str | None, username: str | None
             settings.level = "password"
         auth.save_settings(s, settings)
         n = auth.revoke_all(s)
+        from .users import revoke_access_keys
+        keys = revoke_access_keys(s)        # whoever took the login over must not keep a way in
         # unfinished one-time code setups (e.g. abandoned in the setup wizard)
         from sqlalchemy import delete
         from .models import AuthCredential, Setting
@@ -104,7 +107,8 @@ def cmd_reset(factory, disable: bool, password: str | None, username: str | None
         row = s.get(Setting, "setup")
         if row is not None and isinstance(row.value, dict):
             row.value = {**row.value, "totp_pending": None, "second": None}
-    print(f"Schutzstufe jetzt: {auth.LEVEL_LABELS[settings.level]} – {n} Sitzung(en) abgemeldet.")
+    print(f"Schutzstufe jetzt: {auth.LEVEL_LABELS[settings.level]} – {n} Sitzung(en) abgemeldet"
+          + (f", {keys} MCP-Zugangsschlüssel widerrufen." if keys else "."))
     if not disable:
         print("Nach der Anmeldung unter Einstellungen → Sicherheit wieder Einmalcode/Passkey aktivieren.")
     return 0

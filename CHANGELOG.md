@@ -5,6 +5,8 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+**Before updating:** the update changes the database (migration 0023) – make a backup first.
+
 ### Changed
 
 - Address book: "Add contact" and the search are at the top of the page; typing in the search
@@ -12,6 +14,9 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   labels, the learned confirmation and a warning when the last mail differed; a click anywhere on a
   row opens the contact. The contact page follows the layout of the settings (contact, addresses,
   delete). Import and export can be folded away.
+- Settings → Backup: the backup password is no longer saved when leaving the field. It has its
+  own form with a repetition field and a confirmation question, because all archives are rewritten
+  with it; the same for a user's own backup password.
 
 ### Security
 
@@ -39,6 +44,20 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   the display name is compared with the sender.
 - All stored mail is analysed again in the background after the update; SPF keeps the result of
   the time when the connecting IP is unchanged.
+- HTML editor: the app's keyboard shortcuts no longer act while typing in the formatted editor
+  (`e`, `z`, Delete, `n`, `?` …).
+- Setup wizard: a second factor chosen but not finished no longer stays behind as stored state that
+  later unlocked the security area for any admin session; "Done" asks to finish it first. Running
+  the wizard again needs a fresh sign-in for that.
+- Setup of a fresh installation: only the machine the app runs on (loopback, or the Docker network's
+  gateway) counts as local; other machines of a private network need the setup token.
+- Login: failed attempts are counted per user name and address; the limit for the address as a
+  whole is higher, so guessing with made-up names no longer locks out every user behind the same
+  address (NAT, Docker Desktop).
+- Resetting a login (Settings → Users or `mail-analyzer-admin auth-reset`) also revokes the user's
+  MCP access keys.
+- Postgres row-level security: a user's statements can no longer insert or change rows of
+  `message_access` (which messages a user sees); only the app grants access.
 
 ## 1.4.0 – 2026-12-04
 

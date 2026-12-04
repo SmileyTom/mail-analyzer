@@ -252,7 +252,9 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
     name_key = "user:" + username.strip().lower()[:64] if username.strip() else None
     import time as _t
     wait = webapp.user_wait(name_key, _t.monotonic()) if name_key and factor == "password" else 0
-    if webapp._blocked(ip, _t.monotonic()) or wait:
+    ipuser_key = webapp.ip_user_key(ip, username) if factor == "password" else None
+    if webapp._blocked(ip, _t.monotonic(), webapp.LOGIN_MAX_PER_IP) or wait \
+            or (ipuser_key and webapp._blocked(ipuser_key, _t.monotonic())):
         msg = (f"Zu viele falsche Passwörter – bitte {int(wait) + 1} Sekunden warten." if wait else
                "Zu viele fehlgeschlagene Anmeldungen – bitte später erneut versuchen.")
         if json_reply:
@@ -322,7 +324,8 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
                 who.last_login_at = utcnow()
                 token = new_token or token
                 webapp.auth_log.info("login %s from %s", "re-auth" if new_token is None else "ok", ip)
-                webapp.forgive(ip, f"uid:{uid}", "user:" + (who.username or "").lower()[:64])
+                webapp.forgive(ip, f"uid:{uid}", "user:" + (who.username or "").lower()[:64],
+                               also=(webapp.ip_user_key(ip, who.username or "") or "",))
                 done = True
             else:
                 row.flow = flow
@@ -331,6 +334,8 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
         webapp._record_failure(ip, _t.monotonic())
         if name_key and factor == "password":
             webapp._record_failure(name_key, _t.monotonic())
+        if ipuser_key:
+            webapp._record_failure(ipuser_key, _t.monotonic())
         if factor_key:
             webapp._record_failure(factor_key, _t.monotonic())
         request.state.login_failed = True       # the middleware waits (same pace as Basic auth)
@@ -524,7 +529,7 @@ def _unlock_step(request: Request, factor: str, verify, json_reply: bool = False
     if getattr(request.state, "auth_mode", "none") != "session" or not _sid(request):
         raise HTTPException(400, "keine Anmeldung aktiv")
     user_key = f"uid:{tenancy.user_id()}"
-    if webapp._blocked(ip, time.monotonic()) or webapp._blocked(user_key, time.monotonic()):
+    if webapp._blocked(ip, time.monotonic(), webapp.LOGIN_MAX_PER_IP) or webapp._blocked(user_key, time.monotonic()):
         msg = "Zu viele fehlgeschlagene Anmeldungen – bitte später erneut versuchen."
         return (JSONResponse({"error": msg}, status_code=429) if json_reply
                 else RedirectResponse(UNLOCK_URL + "?" + urlencode({"error": msg}), status_code=303))

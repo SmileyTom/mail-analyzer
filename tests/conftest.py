@@ -62,7 +62,7 @@ def _messages_belong_to_admin(request):
     from sqlalchemy import event
     from sqlalchemy.orm import Session
 
-    from mailanalyzer.models import Message, MessageAccess
+    from mailanalyzer.models import Message, grant
 
     def grant_admin(session, flush_context, instances):
         new = [o for o in session.new if isinstance(o, Message)]
@@ -72,8 +72,7 @@ def _messages_belong_to_admin(request):
     def after(session, flush_context):
         pending = session.info.pop("_grant_admin", [])
         for m in pending:
-            if session.get(MessageAccess, (1, m.id), execution_options={"all_users": True}) is None:
-                session.add(MessageAccess(owner_id=1, message_id=m.id))
+            grant(session, 1, m.id)
 
     event.listen(Session, "before_flush", grant_admin)
     event.listen(Session, "after_flush_postexec", after)

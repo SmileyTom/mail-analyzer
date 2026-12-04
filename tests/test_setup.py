@@ -58,6 +58,8 @@ def make_client(tmp_path, monkeypatch):
     monkeypatch.setenv("MA_CONFIG", str(tmp_path / "missing.yaml"))
     monkeypatch.setenv("MA_SETUP_TOKEN", "the-token")
     secretbox.clear_cache()
+    from mailanalyzer.web import setupweb
+    monkeypatch.setattr(setupweb, "_gateways", lambda: frozenset({"172.17.0.1"}))   # Docker network
     clients = []
 
     def make(base_url="http://localhost:8080", config=None, peer="172.17.0.1"):
@@ -117,6 +119,24 @@ def test_localhost_name_alone_is_not_enough(make_client):
     assert c2.get("/setup").status_code == 200
     c3 = make_client(peer="127.0.0.1")
     assert c3.get("/setup").status_code == 200
+    # another machine in the same private network is not local (SR4 D4-10)
+    for peer in ("192.168.1.50", "10.0.0.7", "172.17.0.5"):
+        assert make_client(peer=peer).get("/setup").status_code == 403, peer
+    assert make_client(peer="::1").get("/setup").status_code == 200
+
+
+def test_gateway_is_read_from_the_routing_table(tmp_path, monkeypatch):
+    from mailanalyzer.web import setupweb
+    route = tmp_path / "route"
+    route.write_text("Iface\tDestination\tGateway \tFlags\n"
+                     "eth0\t00000000\t010011AC\t0003\n"
+                     "eth0\t000011AC\t00000000\t0001\n")
+    monkeypatch.setattr(setupweb, "ROUTE_FILE", str(route))
+    setupweb._gateways.cache_clear()
+    try:
+        assert setupweb._gateways() == {"172.17.0.1"}
+    finally:
+        setupweb._gateways.cache_clear()
 
 
 def test_upload_profile_flow(make_client):

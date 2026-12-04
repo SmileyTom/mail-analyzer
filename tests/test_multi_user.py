@@ -586,7 +586,8 @@ def test_backup_per_user_folder_and_password(two, tmp_path, monkeypatch):
 
     _login(two, 2, two.secrets[2])
     r = two.post("/settings", headers=ORIGIN, follow_redirects=False,
-                 data={"group": "backup_user", "backup_own_password": "annas-eigenes-passwort"})
+                 data={"group": "backup_user", "backup_own_password": "annas-eigenes-passwort",
+                       "backup_own_password2": "annas-eigenes-passwort"})
     assert "error" not in r.headers["location"]
     written.clear()
     runner().run()
@@ -957,6 +958,26 @@ def test_password_guessing_slows_down_instead_of_locking_out(two, monkeypatch):
     webapp._failures[key] = [t - 5 for t in webapp._failures[key]]          # … a few seconds later
     _login(two, 2, two.secrets[2])
     assert key not in webapp._failures                                    # success resets the user's count
+
+
+def test_guessing_other_names_does_not_lock_out_the_address(two, monkeypatch):
+    """SR4 A4-06: ten failures with made-up names locked every user behind the same address."""
+    from mailanalyzer.web import app as webapp
+    webapp._failures.clear()
+    for i in range(webapp.LOGIN_MAX_FAILURES + 2):
+        two.cookies.clear()
+        two.post("/login/password", headers=ORIGIN, data={"username": f"gast{i}", "password": "x", "next": "/"})
+    _login(two, 2, two.secrets[2])                                          # a real user still gets in
+    for _ in range(webapp.LOGIN_MAX_FAILURES):
+        two.cookies.clear()
+        two.post("/login/password", headers=ORIGIN, data={"username": "gast", "password": "x", "next": "/"})
+    r = two.post("/login/password", headers=ORIGIN, data={"username": "gast", "password": "x", "next": "/"})
+    assert r.status_code == 429                                           # one name at one address: limited
+    webapp._failures["testclient"] = [time.monotonic()] * webapp.LOGIN_MAX_PER_IP
+    two.cookies.clear()
+    r = two.post("/login/password", headers=ORIGIN, data={"username": NAMES[2], "password": PASSWORD[2],
+                                                          "next": "/"})
+    assert r.status_code == 429                                           # the address as a whole: limited
 
 
 def test_second_factor_attempts_are_limited_per_login_and_user(two, monkeypatch):

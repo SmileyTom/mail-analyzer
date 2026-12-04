@@ -40,10 +40,10 @@ ALLOWED_BYPASSES = {
     "web/usersweb.py": (3, "admin area: user list, changes, removing mail nobody has any more"),
     "appconfig.py": (4, "account ids unique across users; configuration of the whole installation"),
     "auth.py": (2, "login: count users, find the user by name"),
-    "users.py": (8, "admin area"),
+    "users.py": (9, "admin area; revoking access keys on a login reset"),
     "admin.py": (2, "operator command line: reset the login of a user picked by name; first admin's name"),
-    "models.py": (3, "owners_of(): who gets the contact check (worker); add_message(): shared content row; "
-                     "state_of(): a user's state row from sync/actions"),
+    "models.py": (4, "owners_of(): who gets the contact check (worker); add_message(): shared content row; "
+                     "state_of(): a user's state row from sync/actions; grant(): only the app gives access"),
     "analysis/__init__.py": (2, "upload clean-up: remove content nobody has any more; trust boundaries of "
                                 "every mailbox a shared mail is in (results are stored once for everybody)"),
 }

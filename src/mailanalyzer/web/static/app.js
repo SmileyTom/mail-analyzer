@@ -1167,7 +1167,7 @@
 
   // ------------------------------------------------------------- keyboard
   document.addEventListener("keydown", function (ev) {
-    if (ev.target.matches("input, textarea, select")) return;
+    if (ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable]")) return;   // editor keys stay in the editor
     if ($("dialog[open]")) return;
     if ((ev.metaKey || ev.ctrlKey) && !ev.altKey && ev.key.toLowerCase() === "a" && listLis().length) {
       ev.preventDefault();   // Cmd/Ctrl+A: select all messages on this page

@@ -139,12 +139,25 @@ def revoke_sessions(s: Session, user: AppUser) -> None:
                   .values(revoked_at=utcnow()))
 
 
+def revoke_access_keys(s: Session, owner_id: int | None = None) -> int:
+    """Revoke the MCP access keys of a user (all keys with ``None``) – after a
+    login reset whoever had taken the login over must not keep a way in
+    (SR4 A4-13). Revoked, not deleted: the list still shows them."""
+    with tenancy.system():
+        stmt = update(ApiToken).where(ApiToken.revoked_at.is_(None)).values(revoked_at=utcnow())
+        if owner_id is not None:
+            stmt = stmt.where(ApiToken.owner_id == owner_id)
+        return s.execute(stmt).rowcount or 0
+
+
 def reset_login(s: Session, user: AppUser, by: str = "") -> str:
-    """Forget the user's password, codes and passkeys; returns a new invitation
-    link token for setting them up again. Mail and settings stay. The user is
-    told when and by whom (invitation page and Settings → Security)."""
+    """Forget the user's password, codes and passkeys and revoke the access
+    keys; returns a new invitation link token for setting them up again. Mail
+    and settings stay. The user is told when and by whom (invitation page and
+    Settings → Security)."""
     if user.id == tenancy.ADMIN_ID:
         raise UserError("Die Anmeldung des ersten Admins wird unter Sicherheit verwaltet")
+    revoke_access_keys(s, user.id)
     with tenancy.system():
         s.execute(delete(AuthCredential).where(AuthCredential.owner_id == user.id))
         s.execute(delete(UserSetting).where(UserSetting.owner_id == user.id,

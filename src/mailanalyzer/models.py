@@ -28,7 +28,7 @@ from sqlalchemy import (
     UniqueConstraint,
     false,
 )
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, insert, or_, select
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, with_loader_criteria
 
@@ -740,9 +740,14 @@ def add_message(s: Session, msg: "Message", owner_id: int) -> None:
 
 
 def grant(s: Session, owner_id: int, message_id: int) -> None:
-    """Make a message visible to a user (idempotent)."""
-    if s.get(MessageAccess, (owner_id, message_id)) is None:
-        s.add(MessageAccess(owner_id=owner_id, message_id=message_id))
+    """Make a message visible to a user (idempotent). Only the app grants
+    access – after a sync, an upload of the same bytes or a sent mail – never
+    a user's own statement: with row-level security the database refuses
+    inserts into message_access for users (SR4 A4-03). So only this one
+    statement runs as the system."""
+    if s.get(MessageAccess, (owner_id, message_id), execution_options={"all_users": True}) is None:
+        s.execute(insert(MessageAccess).values(owner_id=owner_id, message_id=message_id)
+                  .execution_options(all_users=True))
 
 
 def owners_of(s: Session, message_id: int) -> list[int]:

@@ -204,7 +204,7 @@
         <h2>{{ _("Backup") }}</h2>
         <p class="s-intro">{{ _("Verschlüsselte 7z-Archive deiner Postfächer, täglich – lesbar auch ohne diese App. Fortschritt, Fehler und Wiederherstellungstest stehen auf der Status-Seite.") }} <a href="/status#backup">{{ _("Zum Backup-Status") }} ›</a></p>
         {% if multi_user %}
-        <form method="post" action="/settings">
+        <form method="post" action="/settings" class="ask-confirm" data-confirm="{{ _("Eigenes Backup-Passwort speichern? Deine Archive werden beim nächsten Lauf neu geschrieben.") }}">
           <input type="hidden" name="group" value="backup_user">
           {% call kit.group(_("Mein Backup"), id="backup-own", note=_("Mit eigenem Passwort kann nur, wer es kennt, deine Archive öffnen – auch der Admin nicht. Ohne Passwort sind deine Mails im Backup verloren, also im Passwortmanager aufbewahren. Nach einer Änderung werden deine Archive beim nächsten Lauf neu geschrieben.")) %}
             {% if backup.enabled %}
@@ -213,6 +213,7 @@
             <div class="setting-row"><span class="sr-help">{{ _("Das Backup ist für diese Installation abgeschaltet.") }}</span></div>
             {% endif %}
             {% call kit.row(_("Eigenes Backup-Passwort (optional)"), _("Mindestens 16 Zeichen.")) %}<input type="password" name="backup_own_password" minlength="16" autocomplete="new-password" placeholder="{{ _("gespeichert – leer lassen") if backup_own_password else _("mindestens 16 Zeichen") }}">{% endcall %}
+            {% call kit.row(_("Passwort wiederholen"), cls="sub") %}<input type="password" name="backup_own_password2" minlength="16" autocomplete="new-password">{% endcall %}
             {% if backup_own_password %}{{ kit.switch("backup_own_clear", false, _("eigenes Passwort entfernen (dann gilt wieder das Passwort der Installation)"), cls="sub") }}{% endif %}
             <div class="s-actions"><button type="submit">{{ _("Speichern") }}</button></div>
           {% endcall %}
@@ -225,7 +226,16 @@
             {{ kit.switch("backup_enabled", backup.enabled, _("Verschlüsseltes Backup aller Postfächer"), _("7z mit AES-256 – auch ohne diese App zu öffnen.")) }}
             {% call kit.row(_("Täglich um"), cls="sub", dep="backup_enabled") %}<input type="time" name="backup_run_at" value="{{ backup.run_at }}">{% endcall %}
             {% call kit.row(_("Zielordner (im Container)"), cls="sub", dep="backup_enabled") %}<input name="backup_target_dir" value="{{ backup.target_dir }}">{% endcall %}
-            {% call kit.row(_("Neues Backup-Passwort"), _("Mindestens 16 Zeichen. Nach einer Änderung werden alle Archive beim nächsten Lauf neu geschrieben."), cls="sub", dep="backup_enabled") %}<input type="password" name="backup_password" minlength="16" autocomplete="new-password" data-clear="1" placeholder="{{ _("gespeichert – leer lassen") if backup_password_set else _("mindestens 16 Zeichen") }}">{% endcall %}
+          {% endcall %}
+        </form>
+        {# not saved on leaving the field: a typo would become the password of every archive (SR4 E4-02) #}
+        <form method="post" action="/settings" class="ask-confirm" data-confirm="{{ _("Backup-Passwort ändern? Alle Archive werden beim nächsten Lauf mit dem neuen Passwort neu geschrieben.") }}">
+          <input type="hidden" name="group" value="backup_password">
+          {% call kit.group(_("Backup-Passwort"), id="backup-password", note=_("Mindestens 16 Zeichen. Zuerst im Passwortmanager speichern, dann hier eintragen.")) %}
+            {% call kit.row(_("Status"), tag="div") %}{{ _("gesetzt") if backup_password_set else _("noch keines") }}{% endcall %}
+            {% call kit.row(_("Neues Backup-Passwort")) %}<input type="password" name="backup_password" minlength="16" autocomplete="new-password" required>{% endcall %}
+            {% call kit.row(_("Passwort wiederholen")) %}<input type="password" name="backup_password2" minlength="16" autocomplete="new-password" required>{% endcall %}
+            <div class="s-actions"><button type="submit">{{ _("Backup-Passwort ändern") }}</button></div>
           {% endcall %}
         </form>
         {% endif %}

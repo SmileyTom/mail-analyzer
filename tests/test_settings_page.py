@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from mailanalyzer.config import AppConfig
 from mailanalyzer.settings import effective_ui
+from mailanalyzer.web import app as webapp
 
 JSON = {"origin": "http://testserver", "accept": "application/json"}
 
@@ -49,8 +50,19 @@ def test_autosave_groups_only_touch_their_fields(client):
     r = client.post("/settings", headers=JSON, data={"group": "features", "upload_enabled": "on",
                                                      "undo_seconds": "20", "upload_retention_days": "9"})
     assert r.json()["ok"] and client.app.state.config.compose.undo_seconds == 20
-    r = client.post("/settings", headers=JSON, data={"group": "backup", "backup_password": "short"})
+    # the backup password is never saved with the autosave group (SR4 E4-02) …
+    r = client.post("/settings", headers=JSON, data={"group": "backup", "backup_password": "x" * 20})
+    assert r.json()["ok"] and not webapp._backup_password_set(client.app.state.config)
+    # … but in its own form, typed twice
+    r = client.post("/settings", headers=JSON, data={"group": "backup_password", "backup_password": "short",
+                                                     "backup_password2": "short"})
     assert r.status_code == 422 and "16" in r.json()["error"]
+    r = client.post("/settings", headers=JSON, data={"group": "backup_password", "backup_password": "x" * 20,
+                                                     "backup_password2": "x" * 19 + "y"})
+    assert r.status_code == 422 and not webapp._backup_password_set(client.app.state.config)
+    r = client.post("/settings", headers=JSON, data={"group": "backup_password", "backup_password": "x" * 20,
+                                                     "backup_password2": "x" * 20})
+    assert r.json()["ok"] and client.app.state.config.backup.password() == "x" * 20
     # without JavaScript: redirect back to the same tab
     r = client.post("/settings", headers={"origin": "http://testserver"},
                     data={"group": "backup", "backup_run_at": "04:00"}, follow_redirects=False)
