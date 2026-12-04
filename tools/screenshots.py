@@ -36,13 +36,20 @@ from mailanalyzer import auth, contacts, tenancy  # noqa: E402
 from mailanalyzer.config import load_config  # noqa: E402
 from mailanalyzer.db import make_engine, make_session_factory, session_scope  # noqa: E402
 from mailanalyzer.models import (Account, AiOpinion, AiProvider, AppUser, AuthCredential,  # noqa: E402
-                                 Message, grant, utcnow)
+                                 Message, MessageTag, Tag, grant, utcnow)
 from mailanalyzer.settings import effective_ui, save_ui  # noqa: E402
 from mailanalyzer import users  # noqa: E402
 
 PHISH, DHL, ANNA, STADTWERKE = 901, 905, 903, 906
+# local tags (colours from the app's palette) on some of the messages in the list
+TAGS = [("Bills", "#ff9500"), ("Club", "#34c759"), ("Family", "#bf5af2"), ("Orders", "#0a84ff")]
+TAGGED = {ANNA: ["Family"], 904: ["Orders"], STADTWERKE: ["Bills"], 909: ["Club"], 910: ["Club", "Family"]}
+REPLY = ("<p>Hi Anna,</p><p>thank you for the <b>wonderful photos</b>! Two of them would be great for the "
+         "<i>club website</i>:</p><ul><li>the team photo at the lake</li><li>the one with the trophy</li></ul>"
+         "<p>Can you send them in full size? <a href=\"https://tsv-musterstadt.example/gallery\">Here</a> is "
+         "the gallery.</p><p>Best wishes</p>")
 # blurred in every picture: what would be personal in a real installation
-PRIVATE = [".me", "input[type=email]", "input[name=username]"]
+PRIVATE = [".me", "input[type=email]", "input[name=username]", "select[name=identity]", "input[name=to]"]
 # ... and every element whose own text contains one of these (own addresses, user names)
 PRIVATE_TEXT = [r"[\w.-]+@mailbox\.example", r"kasse@tsv-musterstadt\.example", r"^\s*(alex|jonas|mia)\s*(\(.*\))?\s*$"]
 MARK_JS = """pats => {
@@ -126,6 +133,12 @@ def prepare(url: str, ai_port: int) -> str:
         with session_scope(factory) as s:
             for mid in (ANNA, STADTWERKE):
                 contacts.add_from_message(s, s.get(Message, mid))
+            tags = {name: Tag(name=name, color=color) for name, color in TAGS}
+            s.add_all(tags.values())
+            s.flush()
+            for mid, names in TAGGED.items():
+                for name in names:
+                    s.add(MessageTag(message_id=mid, tag_id=tags[name].id))
             s.add(AiProvider(kind="compatible", name="Local model", base_url=f"http://127.0.0.1:{ai_port}/v1",
                              model="demo-model", level="meta", active=True, shared=True))
             s.add(AiOpinion(message_id=DHL, provider="Local model · demo-model", verdict=OPINION["verdict"],
@@ -230,6 +243,22 @@ def pictures(base: str, token: str, url: str, config, out: Path) -> None:
         shoot(page, out, "users")
         go("/contacts")
         shoot(page, out, "contacts")
+        go("/settings?tab=accounts")
+        shoot(page, out, "settings-mailboxes", clip={"x": 0, "y": 0, "width": 1280, "height": 420})
+        ui(compose_format="html")
+        page.set_viewport_size({"width": 1280, "height": 1000})
+        go("/settings?tab=display")
+        shoot(page, out, "settings")
+        page.set_viewport_size({"width": 1280, "height": 800})
+        # writing a formatted reply
+        ui(compose_format="html", reply_format="html")
+        go("/mail?view=inbox")
+        t = page.get_attribute("a.compose-link", "href").split("t=", 1)[1]
+        go(f"/compose?reply={ANNA}&t={t}", 900)
+        page.evaluate("html => { const e = document.querySelector('.html-editor');"
+                      " e.innerHTML = html + e.innerHTML; }", REPLY)
+        page.click(".html-editor b")
+        shoot(page, out, "compose")
         # phone
         phone = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=3,
                                     is_mobile=True, has_touch=True, bypass_csp=True, locale="en-US", timezone_id="Europe/Berlin")
@@ -240,6 +269,41 @@ def pictures(base: str, token: str, url: str, config, out: Path) -> None:
         go(f"/mail?view=inbox&msg={PHISH}")
         shoot(page, out, "phone-message")
         browser.close()
+
+
+def setup_pictures(out: Path) -> None:
+    """The setup wizard of a fresh install: an empty database, nothing configured."""
+    from playwright.sync_api import sync_playwright
+    tmp = Path(tempfile.mkdtemp(prefix="ma-setup-"))
+    (tmp / "data").mkdir()
+    (tmp / "config.yaml").write_text(f"data_dir: {tmp / 'data'}\n")
+    port = free_port()
+    env = {**os.environ, "DATABASE_URL": f"sqlite:///{tmp}/fresh.db", "MA_CONFIG": str(tmp / "config.yaml"),
+           "MA_DATA_DIR": str(tmp / "data"), "MA_LOG_LEVEL": "warning"}
+    env.pop("MA_SETUP", None)
+    app = subprocess.Popen([str(Path(sys.executable).parent / "mail-analyzer"), "serve", "--role", "web", "--host",
+                            "127.0.0.1", "--port", str(port)], env=env, cwd=ROOT,
+                           stdout=open(tmp / "app.log", "w"), stderr=subprocess.STDOUT)
+    try:
+        base = f"http://127.0.0.1:{port}"
+        wait_for(base)
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1100, "height": 720}, device_scale_factor=2, bypass_csp=True,
+                                    locale="en-US", timezone_id="Europe/Berlin")
+            page.goto(base + "/setup")
+            page.check("input[name=language][value=en]")
+            with page.expect_navigation():
+                page.click("form button[type=submit]")
+            page.check("input[name=profile][value=client]")
+            shoot(page, out, "setup-profile", clip={"x": 0, "y": 0, "width": 1100, "height": 470})
+            page.goto(base + "/setup?step=welcome")
+            shoot(page, out, "setup-welcome", clip={"x": 0, "y": 0, "width": 1100, "height": 640})
+            browser.close()
+    finally:
+        app.terminate()
+        app.wait(timeout=10)
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def main(out_dir: str = "docs/screenshots") -> None:
@@ -269,6 +333,7 @@ def main(out_dir: str = "docs/screenshots") -> None:
         app.wait(timeout=10)
         server.shutdown()
         shutil.rmtree(tmp, ignore_errors=True)
+    setup_pictures(out)
     print(f"pictures in {out}")
 
 
@@ -282,6 +347,7 @@ accounts:
     host: imap.mailbox.example
     username: alex@mailbox.example
     password_env: DEMO_PASSWORD
+    color: "#0a84ff"
     mode: read_write
     trust_boundary: ["*.mailbox.example"]
     send:
@@ -292,6 +358,7 @@ accounts:
     host: imap.mailbox.example
     username: kasse@tsv-musterstadt.example
     password_env: DEMO_PASSWORD
+    color: "#34c759"
     trust_boundary: ["*.mailbox.example"]
 """
 

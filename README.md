@@ -49,6 +49,16 @@ Open <http://localhost:8080>. A **setup wizard** asks what the app is for (only 
 reading mailboxes, or a full mail client), sets up the login, connects your mailboxes (provider
 detected from the address, connection test) and the encrypted backup.
 
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/setup-welcome.png" alt="Setup wizard, first step: what the app does and the choice of language"></td>
+    <td width="50%"><img src="docs/screenshots/setup-profile.png" alt="Setup wizard: choose between analysis only, reading mailboxes and a full mail client"></td>
+  </tr>
+  <tr>
+    <td colspan="2"><sub>The setup wizard – everything it sets up can be changed later under Settings.</sub></td>
+  </tr>
+</table>
+
 * Update: `docker compose pull && docker compose up -d` – check the [changelog](CHANGELOG.md)
   first; some releases ask for a database backup before updating.
 * Other port: `MA_PORT=8081 docker compose up -d` · remove including all data: `docker compose down -v`
@@ -133,9 +143,12 @@ makes the database itself refuse other users' rows. Details: [docs/USERS.md](doc
 
 Opt-in per mailbox: archive, junk, move, trash, flags – with keyboard shortcuts, undo and a check
 that the server copy is still the same message. Folders can be created, renamed and deleted in the
-app. Writing and sending with drafts, "undo send", an outbox and warnings before sending
-(look-alike recipient domains, a diverging Reply-To, forgotten attachments). Forward *as
-attachment* keeps the original bytes – ideal for reporting phishing.
+app. Writing and sending – plain text or formatted – with drafts, "undo send", an outbox and
+warnings before sending (look-alike recipient domains, a diverging Reply-To, forgotten
+attachments). Forward *as attachment* keeps the original bytes – ideal for reporting phishing.
+Tags and a colour per mailbox keep the inbox of several mailboxes readable.
+
+<img src="docs/screenshots/compose.png" alt="Writing a formatted reply: toolbar for bold, italic, lists, quotes and links, the original quoted below">
 
 <table>
   <tr>
@@ -167,7 +180,8 @@ folder, and can be verified with a restore test.
   the address is checked again right before every connection.
 
 Also: drag & drop `.eml`, `.mbox` and `.zip` files for a one-off analysis, full-text search with
-filters such as `dmarc:fail` or `risk:high`, saved searches, tags, German and English interface.
+filters such as `dmarc:fail` or `risk:high`, saved searches, tags and mailbox colours, German and
+English interface.
 The complete list: [docs/FEATURES.md](docs/FEATURES.md).
 
 ## How it works
