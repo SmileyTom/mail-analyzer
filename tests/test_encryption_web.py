@@ -13,7 +13,7 @@ import pytest
 from sqlalchemy import select, update
 
 from mailanalyzer import auth, keystore, tenancy
-from mailanalyzer.models import AuthSession, KeyDirectory, Keyring, UserKey
+from mailanalyzer.models import AuthCredential, AuthSession, KeyDirectory, Keyring, UserKey
 from test_multi_user import ORIGIN, PASSWORD, _login, two  # noqa: F401
 
 pytestmark = pytest.mark.real_access
@@ -338,3 +338,28 @@ def test_sensitive_steps_ask_for_the_security_factor(two):
                 "/settings//evil.example", "/settings/security/unlock"):
         assert authweb.unlock_next(bad) == "/settings/security", bad
     assert authweb.unlock_next("/settings/encryption") == "/settings/encryption"
+
+
+@pytest.mark.gate
+def test_confirmed_factor_holds_on_the_encryption_page(two):
+    """Back on the encryption page after confirming the factor, saving works
+    (the page view itself used to end the step-up – saving asked again and again)."""
+    import time
+    nav = {**ORIGIN, "sec-fetch-mode": "navigate", "sec-fetch-site": "same-origin"}
+    r = two.post(PAGE + "/policy", headers=nav, data={"enabled": "on"}, follow_redirects=False)
+    assert r.headers["location"].startswith("/settings/security/unlock")
+    code = auth.totp_code(two.secrets[1], int(time.time() // 30))
+    with two.app.state.factory() as s:
+        with tenancy.system():
+            for row in s.scalars(select(AuthCredential).where(AuthCredential.kind == "totp")):
+                row.data = {**row.data, "last_counter": -1}
+        s.commit()
+    r = two.post("/settings/security/unlock/totp", headers=nav, follow_redirects=False,
+                 data={"code": code, "next": "/settings/encryption"})
+    assert r.headers["location"] == "/settings/encryption"
+    assert two.get("/settings/encryption", headers=nav).status_code == 200
+    r = two.post(PAGE + "/policy", headers=nav, data={"enabled": "on", "auto_keys": "on"}, follow_redirects=False)
+    assert "saved=1" in r.headers["location"], r.headers["location"]
+    two.get("/mail", headers=nav)                                  # leaving the area ends it
+    r = two.post(PAGE + "/policy", headers=nav, data={"enabled": "on"}, follow_redirects=False)
+    assert r.headers["location"].startswith("/settings/security/unlock")

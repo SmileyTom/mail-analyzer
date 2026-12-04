@@ -102,7 +102,9 @@ def check_session(request: Request) -> Response | None:
                 auth.touch(row)
             request.state.auth_session = row.id
             request.state.auth_at = row.auth_at
-            if is_navigation(request) and not request.url.path.startswith(("/settings/security", "/setup")):
+            # leaving the protected pages ends the step-up; the encryption page is one of them
+            # (after confirming the factor the user is sent back there to save)
+            if is_navigation(request) and not request.url.path.startswith(UNLOCK_AREAS):
                 drop_unlock(row.id)
             return None
     return _deny_login(request)
@@ -502,6 +504,7 @@ def logout(request: Request):
 # the user stays on the security pages (max. SEC_GRANT_SECONDS) and is dropped as
 # soon as another page is opened. Kept in memory: a restart simply asks again.
 SEC_GRANT_SECONDS = 600
+UNLOCK_AREAS = ("/settings/security", "/settings/encryption", "/setup")   # the step-up stays valid here
 UNLOCK_URL = "/settings/security/unlock"
 _sec_grants: dict[str, float] = {}
 _sec_challenges: dict[str, bytes] = {}
