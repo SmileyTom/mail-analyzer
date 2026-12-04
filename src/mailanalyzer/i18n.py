@@ -220,6 +220,7 @@ EN: dict[str, str] = {
     "Noch keine Kontakte. Im Lesebereich einer Mail fügst du den Absender mit „+ Ins Adressbuch“ hinzu.": "No contacts yet. In the reading pane, add the sender with “+ Add to contacts”.",
     "Noch nichts gelernt": "Nothing learned yet",
     "Unbekannte Erwartung": "Unknown expectation",
+    "Zu viele Kontakte in der Datei (höchstens 10 000)": "Too many contacts in the file (at most 10,000)",
     "Kontakt unbekannt": "Unknown contact",
     "Ungültige Adresse": "Invalid address",
     "Adresse muss mit http:// oder https:// beginnen": "The address must start with http:// or https://",

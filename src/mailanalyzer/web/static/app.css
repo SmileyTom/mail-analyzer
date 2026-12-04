@@ -261,7 +261,8 @@ button.link { background: none; border: none; color: var(--accent); cursor: poin
 @media (hover: none) { .messages .star { opacity: .35; } .messages .star.on { opacity: 1; } }
 .ro { font-size: 10px; }
 
-.selbar { position: sticky; top: 34px; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+.selbar { position: absolute; left: 0; right: 0; top: 0; min-height: 100%; box-sizing: border-box; z-index: 2;
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-weight: normal;
   padding: 6px 10px; background: var(--accent-bg); border-bottom: 1px solid var(--line); }
 .selbar .selcount { font-weight: 600; margin-right: 4px; }
 .selbar button:not(.link), .toolbar button, .settings button[type=submit]:not(.link) {

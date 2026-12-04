@@ -25,6 +25,8 @@ def _unescape(v: str) -> str:
 
 
 def _escape(v: str) -> str:
+    # every kind of line break as \n: a bare CR would start a new line (and card) on import (SR4 D4-06)
+    v = v.replace("\r\n", "\n").replace("\r", "\n")
     return v.replace("\\", "\\\\").replace("\n", "\\n").replace(",", "\\,").replace(";", "\\;")
 
 
@@ -86,7 +88,7 @@ def dump(cards: list[tuple[str, str | None, list[tuple[str, str | None]]]]) -> s
         lines += ["BEGIN:VCARD", "VERSION:3.0", f"FN:{_escape(name)}", f"N:{_escape(name)};;;;"]
         for addr, label in addrs:
             t = {"privat": "HOME", "Arbeit": "WORK"}.get(label or "", "INTERNET")
-            lines.append(f"EMAIL;TYPE={t}:{addr}")
+            lines.append(f"EMAIL;TYPE={t}:{_escape(addr)}")
         if notes:
             lines.append(f"NOTE:{_escape(notes)}")
         lines.append("END:VCARD")

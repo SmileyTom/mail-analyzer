@@ -112,3 +112,125 @@ def test_ai_base_url_check_and_connection_see_the_same_host():
     for good in ("https://api.openai.com/v1", "http://localhost:11434", "http://[::1]:8080/v1",
                  "https://AI.Example/"):
         assert bad_base_url(good) is None, good
+
+
+# ---------------------------------------------------------------- A4-07 / D4-06 / D4-07
+def test_vcard_export_escapes_every_line_break():
+    from mailanalyzer import vcard
+    text = vcard.dump([("Anna", "Zeile 1\rBEGIN:VCARD\rFN:Versteckt\rEMAIL:x@evil.example\rEND:VCARD\r\nZeile 2",
+                        [("anna@example.org", None)])])
+    cards = vcard.parse(text)
+    assert len(cards) == 1 and cards[0][1].count("\n") == 5 and cards[0][1].endswith("Zeile 2")
+
+
+def test_vcard_import_dedupes_skips_long_addresses_and_is_bounded(client):  # noqa: F811
+    from mailanalyzer.web import contactsweb
+    long_addr = "a" * 250 + "@example.org"
+    vcf = ("BEGIN:VCARD\r\nFN:Eins\r\nEMAIL:dup@example.org\r\nEMAIL:dup@example.org\r\nEND:VCARD\r\n"
+           "BEGIN:VCARD\r\nFN:Zwei\r\nEMAIL:DUP@example.org\r\nEND:VCARD\r\n"
+           f"BEGIN:VCARD\r\nFN:Lang\r\nEMAIL:{long_addr}\r\nEND:VCARD\r\n")
+    r = client.post("/contacts/import", headers=ORIGIN, follow_redirects=False,
+                    files={"file": ("k.vcf", vcf.encode(), "text/vcard")})
+    assert r.headers["location"] == "/contacts?imported=1"
+    with client.app.state.factory() as s:
+        assert list(s.scalars(select(ContactAddress.address))) == ["dup@example.org"]
+    many = "".join(f"BEGIN:VCARD\r\nEMAIL:p{i}@example.org\r\nEND:VCARD\r\n"
+                   for i in range(contactsweb.MAX_CARDS + 1))
+    r = client.post("/contacts/import", headers=ORIGIN, follow_redirects=False,
+                    files={"file": ("k.vcf", many.encode(), "text/vcard")})
+    assert "error=" in r.headers["location"]
+
+
+# ---------------------------------------------------------------- C-08
+def test_conversation_row_action_takes_the_whole_conversation(web):  # noqa: F811
+    from mailanalyzer.models import Location, Message
+    from mailanalyzer.web.app import _whole_threads
+    with session_scope(web.factory) as s:
+        locs = list(s.scalars(select(Location).where(Location.removed_at.is_(None)).order_by(Location.id)))
+        for loc in locs:
+            s.get(Message, loc.message_id).thread_key = "t1"
+        newest = locs[-1]
+        expected = sorted((loc.message_id, loc.id) for loc in locs if loc.folder_id == newest.folder_id)
+        assert len(expected) >= 2
+    with web.factory() as s:
+        assert sorted(_whole_threads(s, [(newest.message_id, newest.id)], {0})) == expected
+        assert _whole_threads(s, [(newest.message_id, newest.id)], set()) == [(newest.message_id, newest.id)]
+    r = web.post("/actions", headers=ORIGIN, json={"purpose": "seen", "items": [
+        {"message_id": newest.message_id, "location_id": newest.id, "thread": True}]})
+    assert r.status_code == 200 and len(r.json()["done"]) == len(expected)
+
+
+# ---------------------------------------------------------------- D4-08 / D4-11
+def test_parallel_first_ai_requests_of_the_day_all_count(factory):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from mailanalyzer.models import AiProvider, AiUsage
+    from mailanalyzer.web import assistantweb
+    with factory() as s:
+        p = AiProvider(kind="ollama", name="x", model="m", base_url="http://x")
+        s.add(p)
+        s.commit()
+        pid = p.id
+    with ThreadPoolExecutor(8) as pool:      # no counter row yet: every request creates it at once
+        list(pool.map(lambda _: assistantweb.reserve_request(factory, pid, 1, False), range(12)))
+    with factory() as s:
+        assert s.get(AiUsage, (assistantweb._today(), pid, 1)).requests == 12
+
+
+def test_settings_import_caps_new_tags(factory, monkeypatch):
+    from mailanalyzer import transfer
+    from mailanalyzer.models import Tag
+    monkeypatch.setattr(transfer, "MAX_NEW_TAGS", 3)
+    monkeypatch.setattr(transfer, "BATCH", 2)
+    with factory() as s:
+        stats = transfer.import_data(s, {"format": transfer.FORMAT, "version": 1,
+                                         "tags": [{"name": f"t{i}"} for i in range(5)]})
+        s.commit()
+    assert stats["tags"] == 3 and stats["skipped"] == 2
+    with factory() as s:
+        assert s.scalar(select(func.count()).select_from(Tag)) == 3
+
+
+# ---------------------------------------------------------------- D4-09
+def test_pseudonyms_cover_recipients_and_encoded_parts():
+    from mailanalyzer import assistant
+    p = assistant.Pseudonymizer()
+    data = {"from": "anna@familie.example", "from_name": "Anna Berg",
+            "to": "Jonas Tester <jonas@pub.example>, Max Muster <max@pub.example>",
+            "headers": "From: Anna Berg <anna@familie.example>\nCc: =?utf-8?q?Bernd_B=C3=B6te?=\n <bb@x.example>",
+            "body": "Grüße, oder an Anna Berg direkt"}
+    p.learn_names(data)
+    import json
+    text = p.mask(json.dumps(data, ensure_ascii=False))
+    for name in ("Anna", "Jonas", "Max Muster", "Bernd"):
+        assert name not in text, name
+    eml = ("From: =?utf-8?q?Bernd_Bote?= <bernd@x.example>\r\nTo: a@b.example\r\nSubject: x\r\nMIME-Version: 1.0\r\n"
+           "Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain; charset=utf-8\r\n"
+           "Content-Transfer-Encoding: quoted-printable\r\n\r\nKontakt: qp.person=40familie.example\r\n--b\r\n"
+           "Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
+           "S29udGFrdDogZ2VoZWltLnBlcnNvbkBmYW1pbGllLmV4YW1wbGU=\r\n--b--\r\n")
+    decoded = assistant.decoded_mail(eml)
+    q = assistant.Pseudonymizer()
+    q.learn_text(decoded)
+    masked = q.mask(decoded)
+    assert "Bernd" not in masked and "qp.person" not in masked and "geheim.person" not in masked
+    assert "@familie.example" in masked
+
+
+def test_reply_help_masks_the_names_in_its_prompt(monkeypatch):
+    from mailanalyzer import assistant
+    sent = {}
+    monkeypatch.setattr(assistant, "guard", lambda cfg: None)
+
+    def fake_http(method, url, headers, body=None):
+        sent["b"] = body
+        return {"choices": [{"message": {"content": "Hallo Person 1"}}]}
+    monkeypatch.setattr(assistant, "_http", fake_http)
+    cfg = {"kind": "compatible", "base_url": "http://ai.example", "model": "m", "api_key": "k", "pseudonymize": True}
+    out = assistant.complete(cfg, "sys", "From: Anna Berg <anna@familie.example>\nSubject: x\n\nHallo Anna Berg")
+    assert "Anna" not in json_dump(sent["b"]) and out == "Hallo Anna Berg"
+
+
+def json_dump(obj) -> str:
+    import json
+    return json.dumps(obj, ensure_ascii=False)

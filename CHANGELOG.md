@@ -85,6 +85,19 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   behind; the message is shown in the interface language.
 - Undo right after moving mail works with servers that report the new UIDs of `MOVE` in an
   untagged response (most do).
+- Address book import: runs outside the request loop with one query for the existing addresses;
+  at most 10 000 contacts per file; an address twice in the file no longer fails the import,
+  addresses longer than 254 characters are skipped. Export writes every kind of line break in a
+  note as `\n`, so a note can no longer hide extra contacts and keeps all its lines.
+- Mouse selection: the selection bar covers the list head instead of pushing the rows down (the
+  next click no longer hits a different mail); a click after dragging over the strip is no longer
+  swallowed. In the conversation view an action on a conversation row takes every mail of the
+  conversation in that folder, not only the newest.
+- AI: parallel first requests of a day no longer fail on Postgres. Settings import: at most 1 000
+  new tags per file, written in batches.
+- AI pseudonymisation: the display names of recipients (To, Cc) and names in header lines are
+  replaced as well, also in the second opinion and the writing help; raw mail is decoded first,
+  so names and addresses in quoted-printable or base64 parts are replaced too.
 
 ## 1.4.0 – 2026-12-04
 

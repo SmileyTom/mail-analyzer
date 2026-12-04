@@ -1519,6 +1519,10 @@ async def actions(request: Request, payload: dict = Body(...)):
         raise HTTPException(400, "ungültige Auswahl") from None
     if not items:
         raise HTTPException(400, "keine Mails ausgewählt")
+    threads = {i for i, raw in enumerate(raw_items[:500]) if isinstance(raw, dict) and raw.get("thread")}
+    if threads:
+        with _session(request) as s:
+            items = _whole_threads(s, items, threads)
     target = payload.get("target")
     if target is not None and not isinstance(target, (str, int)):
         raise HTTPException(400, "ungültiges Ziel")
@@ -1527,6 +1531,26 @@ async def actions(request: Request, payload: dict = Body(...)):
     except ActionError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
     return _localized(request, result.as_dict())
+
+
+def _whole_threads(s, items: list, threads: set[int]) -> list:
+    """A conversation row in the list stands for every mail of the conversation
+    in the same folder, not only its newest (SR4 C-08)."""
+    out: list = []
+    for n, (mid, lid) in enumerate(items):
+        found = []
+        if n in threads and lid:
+            loc, msg = s.get(Location, lid), s.get(Message, mid)
+            if loc is not None and msg is not None and msg.thread_key:
+                found = s.execute(select(Location.message_id, Location.id)
+                                  .join(Message, Message.id == Location.message_id)
+                                  .where(Location.folder_id == loc.folder_id, Location.removed_at.is_(None),
+                                         Message.thread_key == msg.thread_key)
+                                  .order_by(Location.id).limit(500)).all()
+        for item in [tuple(r) for r in found] or [(mid, lid)]:
+            if item not in out:
+                out.append(item)
+    return out[:500]
 
 
 def _localized(request: Request, data: dict) -> dict:

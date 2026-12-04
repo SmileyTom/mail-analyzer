@@ -28,6 +28,7 @@ VERSION = 1
 MODES = ("learn", "learned", "manual", "off")
 MAX_ITEMS = 20_000
 MAX_ADDRESSES = 5_000    # new contact addresses per import (each one checks the mail already there)
+MAX_NEW_TAGS = 1_000     # new tags per import, written in batches (SR4 D4-11)
 BATCH = 200              # commit after this many checked addresses: SQLite stays usable meanwhile
 COLOR = "#0a84ff"
 
@@ -90,6 +91,9 @@ def import_data(s: Session, data: dict, display: bool = False) -> dict:
         if not name:
             continue
         tag = existing.get(name.lower())
+        if tag is None and stats["tags"] >= MAX_NEW_TAGS:
+            stats["skipped"] += 1
+            continue
         if tag is None:
             try:
                 color = norm_color(item["color"]) if isinstance(item.get("color"), str) else COLOR
@@ -101,6 +105,8 @@ def import_data(s: Session, data: dict, display: bool = False) -> dict:
             s.flush()
             existing[name.lower()] = tag
             stats["tags"] += 1
+            if stats["tags"] % BATCH == 0:
+                s.commit()       # releases the write lock (SQLite) for the other users now and then
         ids = [str(m)[:998] for m in _seq(item.get("messages")) if isinstance(m, (str, int)) and m][:MAX_ITEMS]
         if not ids:
             continue

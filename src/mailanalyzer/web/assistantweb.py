@@ -241,22 +241,15 @@ def reserve_request(factory, pid: int, uid: int, borrowed: bool) -> None:
     ``requests = requests + 1``) means parallel requests cannot all pass the
     check and the counter loses no updates."""
     from sqlalchemy import update
-    from sqlalchemy.exc import IntegrityError
 
     from ..models import AiUsage
     day = _today()
     key = (AiUsage.day == day, AiUsage.provider_id == pid, AiUsage.owner_id == uid)
     with tenancy.as_user(uid), factory() as s:
+        _usage_row(s, day, pid, uid)
         # write first: the row lock (Postgres) or the write lock (SQLite) orders parallel requests
-        done = s.execute(update(AiUsage).where(*key).values(requests=AiUsage.requests + 1)
-                         .execution_options(synchronize_session=False)).rowcount
-        if not done:
-            try:
-                with s.begin_nested():
-                    s.add(AiUsage(day=day, provider_id=pid, owner_id=uid, requests=1, chars_in=0, chars_out=0))
-            except IntegrityError:      # created by a parallel request in the meantime
-                s.execute(update(AiUsage).where(*key).values(requests=AiUsage.requests + 1)
-                          .execution_options(synchronize_session=False))
+        s.execute(update(AiUsage).where(*key).values(requests=AiUsage.requests + 1)
+                  .execution_options(synchronize_session=False))
         why = None
         limit = per_day(s)
         if limit and usage_today(s) > limit:
@@ -270,6 +263,18 @@ def reserve_request(factory, pid: int, uid: int, borrowed: bool) -> None:
             s.rollback()
             raise AssistantError(why)
         s.commit()
+
+
+def _usage_row(s, day: str, pid: int, uid: int) -> None:
+    """Today's counter row, created once even by parallel first requests: a
+    plain INSERT fails for all but one of them (SR4 D4-08)."""
+    from ..models import AiUsage
+    if s.get_bind().dialect.name == "postgresql":
+        from sqlalchemy.dialects.postgresql import insert
+    else:
+        from sqlalchemy.dialects.sqlite import insert
+    s.execute(insert(AiUsage).values(day=day, provider_id=pid, owner_id=uid, requests=0, chars_in=0, chars_out=0)
+              .on_conflict_do_nothing())
 
 
 def _is_admin_user(factory, uid: int) -> bool:
@@ -290,12 +295,13 @@ def provider_cfg(request: Request, p: AiProvider) -> dict:
         reserve_request(factory, pid, uid, borrowed)
 
     def add(chars_in: int, chars_out: int):
+        from sqlalchemy import update
+        day = _today()
         with tenancy.as_user(uid), session_scope(factory) as s:
-            row = s.get(AiUsage, (_today(), pid, uid)) or AiUsage(day=_today(), provider_id=pid, owner_id=uid,
-                                                                   requests=0, chars_in=0, chars_out=0)
-            row.chars_in += chars_in          # the request itself was counted by check()
-            row.chars_out += chars_out
-            s.add(row)
+            _usage_row(s, day, pid, uid)      # the request itself was counted by check()
+            s.execute(update(AiUsage).where(AiUsage.day == day, AiUsage.provider_id == pid, AiUsage.owner_id == uid)
+                      .values(chars_in=AiUsage.chars_in + chars_in, chars_out=AiUsage.chars_out + chars_out)
+                      .execution_options(synchronize_session=False))
 
     return {"kind": p.kind, "base_url": p.base_url, "model": p.model, "api_key": _plain_key(request, p),
             "pseudonymize": bool(p.pseudonymize), "meter": Meter(check, add),
@@ -447,7 +453,7 @@ async def message_ai_opinion(request: Request, message_id: int):
     prompt = (f"Write summary and reasons in {'German' if lang == 'de' else 'English'}.\n\n<message>\n"
               f"{json.dumps(data, ensure_ascii=False, default=str)[:40_000]}\n</message>")
     try:
-        text = await run_in_threadpool(complete, cfg, OPINION_SYSTEM, prompt, 1500)
+        text = await run_in_threadpool(complete, cfg, OPINION_SYSTEM, prompt, 1500, data)
         op = _parse_opinion(text)
     except AssistantError as exc:
         return JSONResponse({"ok": False, "error": str(exc)})

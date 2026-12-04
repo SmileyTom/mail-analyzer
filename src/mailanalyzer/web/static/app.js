@@ -318,7 +318,9 @@
   // ------------------------------------------------------------- selection
   // Drag over the selection strip: every row passed gets the state of the first one.
   // Long press on a row (touch) starts the selection with that row.
-  let suppressHitClick = false, suppressRowClick = false;
+  // a drag ends with a click on the strip only if it ended where it began: ignore
+  // clicks for a moment instead of waiting for one that may never come (SR4 E4-05)
+  let suppressHitUntil = 0, suppressRowClick = false;
   (function dragSelect() {
     let drag = null, press = null;
     const liAt = function (x, y) {
@@ -363,7 +365,7 @@
     document.addEventListener("pointerup", function () {
       if (press) { clearTimeout(press.timer); press = null; }
       if (drag && drag.moved) {
-        suppressHitClick = true;   // the click that follows the drag must not toggle again
+        suppressHitUntil = Date.now() + 300;   // the click that follows the drag must not toggle again
         if (selectedItems().length >= 2) showMultiSummary();
       }
       drag = null;
@@ -434,9 +436,12 @@
     pane.appendChild(div);
   }
 
-  function itemsFromLis(lis) {
+  // whole: a conversation row stands for all its mails in that folder (SR4 C-08)
+  function itemsFromLis(lis, whole) {
     return lis.map(function (li) {
-      return { message_id: +li.dataset.id, location_id: li.dataset.loc ? +li.dataset.loc : null };
+      const item = { message_id: +li.dataset.id, location_id: li.dataset.loc ? +li.dataset.loc : null };
+      if (whole && li.dataset.thread) item.thread = true;
+      return item;
     });
   }
 
@@ -649,7 +654,7 @@
     let items, account;
     if (scope === "selection") {
       const lis = selectedItems();
-      items = itemsFromLis(lis);
+      items = itemsFromLis(lis, true);
       const accounts = new Set(lis.map(function (li) { return li.dataset.account; }));
       account = accounts.size === 1 ? lis[0].dataset.account : null;
       if (purpose === "move" && accounts.size !== 1) {
@@ -1013,7 +1018,7 @@
     }
     if (t.matches(".messages .sel-hit")) {   // the wide strip left of the row toggles its box
       ev.preventDefault();
-      if (suppressHitClick) { suppressHitClick = false; return; }
+      if (Date.now() < suppressHitUntil) { suppressHitUntil = 0; return; }
       const li = t.closest("li");
       if (ev.shiftKey && anchorLi && anchorLi !== li) selectRange(anchorLi, li);
       else setSel(li, !isSel(li));

@@ -67,6 +67,11 @@ _EMAIL = re.compile(r"(?<![\w.+-])([\w.%+-]{1,64})@((?:[\w-]+\.)+[^\W\d_]{2,})(?
 # keys of tool results that hold a person's display name
 _NAME_KEYS = {"from_name"}
 _NAME_WITH = {"address", "expected"}       # "name" next to these keys: a contact
+# keys whose text is a list of addresses with names ("Anna Berg <anna@…>, …")
+_ADDRESS_KEYS = {"to", "cc", "bcc", "from", "reply_to", "sender"}
+# header lines with addresses, also inside header blocks and raw mail (SR4 D4-09)
+_ADDRESS_LINE = re.compile(r"^(?:from|to|cc|bcc|reply-to|sender|resent-from|resent-to|delivered-to)[ \t]*:(.*)$",
+                           re.I | re.M)
 
 
 class Pseudonymizer:
@@ -94,8 +99,37 @@ class Pseudonymizer:
             for k, v in obj.items():
                 if isinstance(v, str) and (k in _NAME_KEYS or (k == "name" and _NAME_WITH & obj.keys())):
                     self._name(v)
+                elif isinstance(v, str) and k in _ADDRESS_KEYS:
+                    self._names_in(v)
+                elif isinstance(v, str):
+                    self.learn_text(v)
                 elif isinstance(v, (dict, list)):
                     self.learn_names(v)
+        elif isinstance(obj, str):
+            self.learn_text(obj)
+
+    def learn_text(self, text: str) -> None:
+        """The display names in address header lines of ``text`` (headers, raw
+        mail, a prompt): To and Cc as well as From."""
+        if not self.active or ":" not in text:
+            return
+        for m in _ADDRESS_LINE.finditer(re.sub(r"\r?\n[ \t]+", " ", text[:200_000])):
+            self._names_in(m.group(1))
+
+    def _names_in(self, value: str) -> None:
+        from email.header import decode_header, make_header
+        from email.utils import getaddresses
+        for name, _addr in getaddresses([value]):
+            raw = name
+            if "=?" in name:
+                try:
+                    name = str(make_header(decode_header(name)))
+                except Exception:
+                    pass
+            if name:
+                self._name(name)
+                if raw != name and name.strip() in self.names:    # the encoded form is replaced too
+                    self.names.setdefault(raw.strip(), self.names[name.strip()])
 
     def _name(self, real: str) -> None:
         real = real.strip()
@@ -282,6 +316,10 @@ class _Runner:
         if self.on_call:
             n = len(data["messages"]) if isinstance(data, dict) and isinstance(data.get("messages"), list) else 1
             self.on_call(name, args, "ok", n, started, None)
+        if self.pseudo.active and name == "get_raw_message" and isinstance(data, dict) and data.get("eml"):
+            data = {**data, "eml": decoded_mail(data["eml"]),
+                    "_pseudonymised": "decoded (quoted-printable/base64 parts as text) so that names and "
+                                      "addresses can be replaced"}
         self.pseudo.learn_names(data)
         return self.pseudo.mask(json.dumps(data, ensure_ascii=False, default=str)[:60_000]), False
 
@@ -294,6 +332,37 @@ class _Runner:
         elif isinstance(data, list):
             for v in data:
                 self._collect(v)
+
+
+def decoded_mail(eml: str) -> str:
+    """Raw mail with its header values and text parts decoded – what the
+    pseudonymisation can see. Encoded parts would carry names and addresses
+    past it (SR4 D4-09); other parts are only listed."""
+    import email
+    from email import policy
+    try:
+        msg = email.message_from_string(eml, policy=policy.default)
+        lines = []
+        for k, v in msg.items():
+            try:
+                lines.append(f"{k}: {' '.join(str(v).split())}")
+            except Exception:
+                lines.append(f"{k}: (unreadable)")
+        out = ["\n".join(lines), ""]
+        for part in msg.walk():
+            if part.is_multipart():
+                continue
+            ctype = part.get_content_type()
+            if part.get_content_maintype() == "text" and not part.get_filename():
+                try:
+                    out.append(f"--- {ctype}\n{part.get_content()}")
+                except Exception:
+                    out.append(f"--- {ctype} (unreadable)")
+            else:
+                out.append(f"--- {ctype} {part.get_filename() or ''} (not included)".rstrip())
+        return "\n".join(out)
+    except Exception:
+        return "(could not be decoded)"
 
 
 def _answer(text: str, runner: _Runner, refused: bool = False) -> Answer:
@@ -501,10 +570,15 @@ def ask(cfg: dict, question: str, tools: Tools, on_call=None) -> Answer:
     return ask_openai(cfg, question, runner)
 
 
-def complete(cfg: dict, system: str, prompt: str, max_tokens: int = 4000) -> str:
-    """One request without tools; addresses are pseudonymised when the provider wants that."""
+def complete(cfg: dict, system: str, prompt: str, max_tokens: int = 4000, learn=None) -> str:
+    """One request without tools; addresses and the names of senders and
+    recipients (in ``learn`` – the message data – and in header lines of the
+    prompt) are pseudonymised when the provider wants that."""
     guard(cfg)
     pseudo = Pseudonymizer(bool(cfg.get("pseudonymize")))
+    if learn is not None:
+        pseudo.learn_names(learn)
+    pseudo.learn_text(prompt)
     prompt = pseudo.mask(prompt)
     meter = cfg.get("meter") or Meter()
     meter.check()

@@ -245,7 +245,7 @@ def test_reply_help_opinion_and_limit(client, monkeypatch, store):
         assert level_for_list(m) == "green"
     prompts = []
 
-    def fake_complete(cfg, system, prompt, max_tokens=4000):
+    def fake_complete(cfg, system, prompt, max_tokens=4000, learn=None):
         prompts.append((cfg, prompt))
         cfg["meter"].check()
         cfg["meter"].add(10, 5)

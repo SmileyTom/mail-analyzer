@@ -8,6 +8,7 @@ from fastapi import APIRouter, Body, File, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
+from starlette.concurrency import run_in_threadpool
 
 from .. import contacts as cs
 from .. import vcard
@@ -224,25 +225,51 @@ async def contacts_import(request: Request, file: UploadFile = File(...)):
     if len(raw) > 5_000_000:
         return _back(None, error="Datei zu groß (höchstens 5 MB)")
     try:
-        cards = vcard.parse(raw.decode("utf-8", errors="replace"))
+        cards = await run_in_threadpool(vcard.parse, raw.decode("utf-8", errors="replace"))
     except ValueError as exc:
         return _back(None, error=str(exc))
-    added = 0
-    with session_scope(request.app.state.factory) as s:
+    if len(cards) > MAX_CARDS:
+        return _back(None, error="Zu viele Kontakte in der Datei (höchstens 10 000)")
+    # off the event loop: a big file must not stall the app for everybody (SR4 A4-07)
+    added = await run_in_threadpool(_import_cards, request.app.state.factory, cards)
+    return RedirectResponse("/contacts?" + urlencode({"imported": added}), status_code=303)
+
+
+MAX_CARDS = 10_000
+
+
+def _import_cards(factory, cards) -> int:
+    """New contacts for addresses not in the address book yet. One query for the
+    existing addresses; an address twice in the file is taken once; only
+    addresses with mail are learned from and rechecked (SR4 A4-07, D4-07)."""
+    with session_scope(factory) as s:
+        taken = set(s.scalars(select(ContactAddress.address)))
+        plan = []
         for name, notes, addrs in cards:
-            fresh = [(a, lab) for a, lab in addrs
-                     if (n := cs.norm_address(a)) and s.scalar(
-                         select(ContactAddress.id).where(ContactAddress.address == n)) is None]
-            if not fresh:
-                continue
-            c = Contact(name=(name or fresh[0][0])[:256], notes=notes, source="import")
+            fresh = []
+            for a, lab in addrs:
+                n = cs.norm_address(a)
+                if n and len(n) <= 254 and n not in taken:
+                    taken.add(n)
+                    fresh.append((n, lab))
+            if fresh:
+                plan.append(((name or fresh[0][0])[:256], notes, fresh))
+        wanted = [a for _, _, fresh in plan for a, _ in fresh]
+        with_mail: set[str] = set()
+        sender = func.lower(Message.from_addr)
+        for i in range(0, len(wanted), 500):
+            with_mail |= set(s.scalars(select(sender).where(sender.in_(wanted[i:i + 500])).distinct()))
+        learn = []
+        for name, notes, fresh in plan:
+            c = Contact(name=name, notes=notes, source="import")
             s.add(c)
             for a, lab in fresh:
-                c.addresses.append(ContactAddress(address=cs.norm_address(a), label=lab, expect_mode="learn",
-                                                  deviation_count=0))
-            s.flush()
-            for ca in c.addresses:
-                cs.set_expectation(s, ca, "learn")
-                cs.recheck_address(s, ca.address)
-            added += 1
-    return RedirectResponse("/contacts?" + urlencode({"imported": added}), status_code=303)
+                ca = ContactAddress(address=a, label=lab, expect_mode="learn", deviation_count=0)
+                c.addresses.append(ca)
+                if a in with_mail:
+                    learn.append(ca)
+        s.flush()
+        for ca in learn:
+            cs.set_expectation(s, ca, "learn")
+            cs.recheck_address(s, ca.address)
+        return len(plan)

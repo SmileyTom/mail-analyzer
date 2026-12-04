@@ -117,7 +117,8 @@
       </nav>
       {% endif %}
       </div>
-      {% endif %}</div>
+      {% endif %}
+    {# over the list head, not above the rows: the rows do not move when it appears (SR4 E4-04) #}
     <div class="selbar" hidden>
       <span class="selcount" aria-live="polite"></span>
       <button type="button" data-bulk="all" class="link">{{ _("Alle auf der Seite") }}</button>
@@ -132,14 +133,14 @@
       <button type="button" data-bulk="flag">{{ _("Markieren") }}</button>
       {% endif %}
       <button type="button" data-bulk="clear" class="link">{{ _("Auswahl aufheben") }}</button>
-    </div>
+    </div></div>
     {% for e in search_errors %}<div class="notice">{{ e }}</div>{% endfor %}
     <ul class="messages">
       {% for m, loc, n in messages %}
       {% set lq = ("?loc=" ~ loc.id) if loc else "" %}
       {% set acolor = acc_colors.get(loc.folder.account_id if loc else row_acc.get(m.id)) %}
       <li class="msg {% if loc and not loc.is_seen %}unread{% endif %} {% if m.id == selected_id %}selected{% endif %}{% if acolor %} colored{% endif %}"
-          data-id="{{ m.id }}" data-loc="{{ loc.id if loc else '' }}" data-account="{{ loc.folder.account_id if loc else '' }}"{% if acolor %} data-acc-color="{{ acolor }}"{% endif %}>
+          data-id="{{ m.id }}" data-loc="{{ loc.id if loc else '' }}"{% if n > 1 %} data-thread="{{ n }}"{% endif %} data-account="{{ loc.folder.account_id if loc else '' }}"{% if acolor %} data-acc-color="{{ acolor }}"{% endif %}>
         <span class="sel-hit" title="{{ _("Auswählen – mit gedrückter Maustaste über weitere Mails ziehen") }}"></span>
         <input type="checkbox" class="sel" aria-label="{{ _("auswählen") }}">
         <a href="{{ url(msg=m.id, page=page, loc=loc.id if loc else None, **base) }}" data-pane="/messages/{{ m.id }}/pane{{ lq }}" data-id="{{ m.id }}">
