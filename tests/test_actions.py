@@ -44,6 +44,8 @@ def events(factory, type_):
 def test_parse_copyuid():
     assert parse_copyuid(b"[COPYUID 7 3:5,9 20:22,30] Done") == (7, {3: 20, 4: 21, 5: 22, 9: 30})
     assert parse_copyuid(b"OK") == (None, {})
+    # MOVE: imaplib keeps "* OK [COPYUID 7 3 20]" as {"COPYUID": [b"7 3 20"]} (SR4 C-06)
+    assert parse_copyuid(b"Move completed", codes=[b"1 1 1", b"7 3:4 20:21"]) == (7, {3: 20, 4: 21})
 
 
 def test_archive_moves_on_server_and_records_history(setup, factory, clock):

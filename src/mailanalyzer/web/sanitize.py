@@ -19,6 +19,8 @@ from urllib.parse import quote
 
 import nh3
 
+from ..htmldepth import flatten
+
 ALLOWED_TAGS = {
     "a", "abbr", "address", "b", "big", "blockquote", "br", "caption", "center", "cite",
     "code", "col", "colgroup", "dd", "del", "div", "dl", "dt", "em", "font", "h1", "h2",
@@ -75,7 +77,7 @@ def sanitize_html(html: str, inline_images: dict[str, str], go_prefix: str | Non
         return value
 
     cleaned = nh3.clean(
-        html,
+        flatten(html),          # absurd nesting costs the cleaner quadratic time (SR4 D4-02)
         tags=ALLOWED_TAGS,
         clean_content_tags={"script"},
         attributes=ALLOWED_ATTRS,

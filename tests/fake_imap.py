@@ -33,6 +33,8 @@ class FakeIMAP:
         self.prefix = ""              # personal namespace, e.g. "INBOX."
         self.fetch_log: list[tuple] = []
         self.write_log: list[tuple] = []
+        # what imaplib keeps of untagged "* OK [CODE data]" answers: {"CODE": [b"data"]}
+        self._imap = type("Imaplib", (), {"untagged_responses": {}})()
 
     # -- test helpers --------------------------------------------------
     def add(self, folder: str, raw: bytes, flags: tuple = ()) -> int:
@@ -153,9 +155,10 @@ class FakeIMAP:
         for uid in uids:
             src.append(uid)
             dst.append(self.move_msg(self.selected, uid, folder))
-        if self.copyuid:
+        if self.copyuid:   # like real servers: in an untagged OK before the expunges (RFC 6851)
             dv = self.folders[folder].uidvalidity
-            return (f"[COPYUID {dv} {','.join(map(str, src))} {','.join(map(str, dst))}] Move done").encode()
+            self._imap.untagged_responses.setdefault("COPYUID", []).append(
+                f"{dv} {','.join(map(str, src))} {','.join(map(str, dst))}".encode())
         return b"Move done"
 
     def move_msg(self, src, uid, dst):

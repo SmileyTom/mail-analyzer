@@ -74,6 +74,7 @@ PURPOSE_LABELS = {"archive": "Archiviert", "junk": "Als Spam markiert", "trash":
                   "answered": "Beantwortet", "forwarded": "Weitergeleitet",
                   "unanswered": "Beantwortet entfernt", "unforwarded": "Weitergeleitet entfernt"}
 _COPYUID = re.compile(rb"COPYUID\s+(\d+)\s+([\d:,]+)\s+([\d:,]+)", re.I)
+_COPYUID_DATA = re.compile(rb"^\s*(?:COPYUID\s+)?(\d+)\s+([\d:,]+)\s+([\d:,]+)", re.I)
 _HEADER_END = re.compile(rb"\r?\n\r?\n")
 
 
@@ -164,18 +165,21 @@ def expand_uid_set(text: str) -> list[int]:
     return out
 
 
-def parse_copyuid(*responses) -> tuple[int | None, dict[int, int]]:
-    """Find COPYUID in any of the given responses → (uidvalidity, {src: dst})."""
-    for resp in responses:
-        items = resp if isinstance(resp, (list, tuple)) else [resp]
-        for item in items:
-            data = item if isinstance(item, bytes) else str(item).encode()
-            m = _COPYUID.search(data)
-            if m:
-                src = expand_uid_set(m.group(2).decode())
-                dst = expand_uid_set(m.group(3).decode())
-                if len(src) == len(dst):
-                    return int(m.group(1)), dict(zip(src, dst))
+def parse_copyuid(*responses, codes=()) -> tuple[int | None, dict[int, int]]:
+    """Find COPYUID in any of the given responses → (uidvalidity, {src: dst}).
+    ``codes``: what imaplib keeps of ``* OK [COPYUID v src dst]`` – the data
+    without the word COPYUID; MOVE answers this way (RFC 6851, SR4 C-06)."""
+    candidates = [(r, _COPYUID.search) for resp in responses
+                  for r in (resp if isinstance(resp, (list, tuple)) else [resp])]
+    candidates += [(r, _COPYUID_DATA.match) for r in reversed(list(codes))]
+    for item, find in candidates:
+        data = item if isinstance(item, bytes) else str(item).encode()
+        m = find(data)
+        if m:
+            src = expand_uid_set(m.group(2).decode())
+            dst = expand_uid_set(m.group(3).decode())
+            if len(src) == len(dst):
+                return int(m.group(1)), dict(zip(src, dst))
     return None, {}
 
 
@@ -624,7 +628,8 @@ class ActionService:
         else:
             raise ActionError("Server kann weder MOVE noch UID EXPUNGE – Verschieben nicht sicher möglich")
         untagged = getattr(getattr(client, "_imap", None), "untagged_responses", {}) or {}
-        dst_validity, mapping = parse_copyuid(tagged, untagged.pop("COPYUID", []) if isinstance(untagged, dict) else [])
+        dst_validity, mapping = parse_copyuid(
+            tagged, codes=untagged.pop("COPYUID", []) if isinstance(untagged, dict) else [])
         dest_folder = s.scalar(select(Folder).where(Folder.account_id == folder.account_id,
                                                     Folder.name == dest))
         now = self.clock()

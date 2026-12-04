@@ -105,7 +105,8 @@ def form_to_data(form, existing: dict | None, account_id: str) -> dict:
     address = data["username"] if "@" in data["username"] else None
     identities = list(data.get("identities") or [])
     if address:
-        first = {"address": address, "name": str(form.get("sender_name") or "").strip(),
+        from ..compose import one_line   # no line breaks in the From header (SR4 C-04)
+        first = {"address": address, "name": one_line(str(form.get("sender_name") or ""))[:200],
                  "signature": str(form.get("signature") or "").replace("\r\n", "\n")}
         rest = [i for i in identities[1:] if i.get("address", "").lower() != address.lower()]
         data["identities"] = [first] + rest

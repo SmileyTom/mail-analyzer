@@ -17,6 +17,12 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - Settings → Backup: the backup password is no longer saved when leaving the field. It has its
   own form with a repetition field and a confirmation question, because all archives are rewritten
   with it; the same for a user's own backup password.
+- Very large, deeply nested HTML mail opens and can be answered quickly: nesting deeper than
+  256 levels is flattened before cleaning (the text stays, only that deep formatting goes). A
+  1 MB mail of 200 000 nested elements took up to a minute; now well under a second. No size
+  limit was lowered.
+- Replying to a mail too long for the editor quotes it as text, shortened with a notice, instead
+  of leaving the quote out. A draft that is too large for the editor opens as plain text.
 
 ### Security
 
@@ -58,6 +64,27 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   MCP access keys.
 - Postgres row-level security: a user's statements can no longer insert or change rows of
   `message_access` (which messages a user sees); only the app grants access.
+- Formatted mail: `<ol start>` only keeps a plain number (a quoted `start="²"` made the reply
+  impossible to save); links without `http:`, `https:` or `mailto:` (relative, `//host`) are
+  removed.
+- Mail rated red in the message view (a new sender whose address looks like a known one, say) is
+  quoted as text only, as red mail in the list already was.
+- Drafts: an editor that shows an older state (another window, a reload right after typing) can
+  no longer overwrite the newer draft – it asks to reload. Unsaved typing is sent when the page
+  closes. The text part of a formatted draft always follows its formatted part.
+- Outbox: a changed configuration (undo period, accounts) reaches the outbox and the marking of
+  the original as answered/forwarded without a restart.
+- Sender name with a line break no longer breaks sending; it is stored and sent on one line.
+- Malformed input gives an error message instead of an internal error: selection actions, AI help
+  in the editor, the contact form, "Add to contacts", tag names, copying to the Sent folder of an
+  unknown mail. Copying to Sent twice no longer leaves two copies.
+- AI provider address: addresses with a user name, a backslash or anything the check and the
+  connection could read as different hosts are refused.
+- Address book: saving a contact is all or nothing – an error ("address belongs to another
+  contact", unknown expectation) no longer keeps the other changes or leaves an empty contact
+  behind; the message is shown in the interface language.
+- Undo right after moving mail works with servers that report the new UIDs of `MOVE` in an
+  untagged response (most do).
 
 ## 1.4.0 – 2026-12-04
 

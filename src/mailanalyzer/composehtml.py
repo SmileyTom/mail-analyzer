@@ -17,7 +17,11 @@ from html.parser import HTMLParser
 
 import nh3
 
+from .htmldepth import flatten
+
 MAX_HTML = 1_000_000          # characters of formatted text in one mail
+MAX_TEXT = 2_000_000          # characters of the plain-text version
+_DEPTH_SHOWN = 30             # "> " and list indentation stop growing here
 
 TAGS = {"p", "br", "div", "b", "strong", "i", "em", "u", "s", "strike", "ul", "ol", "li", "a",
         "blockquote", "h1", "h2", "h3", "small", "hr", "pre", "code"}
@@ -32,17 +36,32 @@ class HtmlTooLarge(ValueError):
     pass
 
 
-def clean(html: str | None) -> str:
-    """Only the allowed tags, links only to http(s)/mailto, no comments."""
+def _attribute(tag: str, attr: str, value: str) -> str | None:
+    v = value.strip()
+    if attr == "start":                      # <ol start="²"> or a huge number (SR4 C-03)
+        return v if re.fullmatch(r"[0-9]{1,6}", v) else None
+    if attr == "href":                       # no relative or //host links (SR4 D4-14)
+        return v if re.match(r"(?:https?:|mailto:)", v, re.I) else None
+    return value
+
+
+def clean(html: str | None, limit: int | None = None) -> str:
+    """Only the allowed tags, links only to http(s)/mailto, no comments.
+    Absurdly deep nesting is flattened first (the cleaner's time grows with the
+    square of the depth); the text stays."""
     if not html:
         return ""
-    if len(html) > MAX_HTML:
+    limit = limit or MAX_HTML
+    if len(html) > limit:
         raise HtmlTooLarge("Formatierter Text zu lang")
-    out = nh3.clean(html, tags=TAGS, attributes=ATTRIBUTES, url_schemes=SCHEMES,
+    out = nh3.clean(flatten(html), tags=TAGS, attributes=ATTRIBUTES, url_schemes=SCHEMES,
+                    attribute_filter=_attribute,
                     clean_content_tags={"script", "style", "title", "head", "template", "noscript",
                                         "iframe", "object", "svg", "math", "textarea", "select"},
-                    link_rel="noopener noreferrer", strip_comments=True)
-    return out.strip()
+                    link_rel="noopener noreferrer", strip_comments=True).strip()
+    if len(out) > limit:                     # links grow by their rel attribute (SR4 D4-04)
+        raise HtmlTooLarge("Formatierter Text zu lang")
+    return out
 
 
 def is_empty(html: str | None) -> bool:
@@ -51,35 +70,61 @@ def is_empty(html: str | None) -> bool:
 
 # ------------------------------------------------------------------- HTML → text
 class _Text(HTMLParser):
+    """Linear in the size of the input: the current line is a list of pieces,
+    and the output stops at ``limit`` characters (SR4 C-01, D4-03)."""
     BLOCK = {"p", "div", "h1", "h2", "h3", "ul", "ol", "pre", "hr", "blockquote"}
 
-    def __init__(self) -> None:
+    def __init__(self, limit: int = MAX_TEXT) -> None:
         super().__init__(convert_charrefs=True)
-        self.lines: list[str] = [""]
+        self.done: list[str] = []          # finished lines
+        self.done_text: list[bool] = []    # … whether they have text besides "> "
+        self.cur: list[str] = []
+        self.cur_len = 0
+        self.cur_text = False
+        self.size = 0
+        self.limit = limit
         self.quote = 0
-        self.lists: list[list] = []      # [kind, counter]
+        self.lists: list[list] = []        # [kind, counter]
         self.href: list[str | None] = []
-        self.link_text: list[str] = []
+        self.link_text: list[list] = []    # [pieces, length]
         self.pre = 0
 
     def _prefix(self) -> str:
-        return "> " * self.quote
+        return "> " * min(self.quote, _DEPTH_SHOWN)
+
+    def _commit(self) -> None:
+        if self.size >= self.limit and not self.cur:
+            return                          # full: no more empty lines either
+        self.done.append("".join(self.cur))
+        self.done_text.append(self.cur_text)
+        self.cur, self.cur_len, self.cur_text = [], 0, False
+        self.size += 1
 
     def _newline(self, force: bool = False) -> None:
-        if force or self.lines[-1].strip(" >"):
-            self.lines.append("")
+        if force or self.cur_text:
+            self._commit()
 
     def _blank(self) -> None:
         self._newline()
-        if len(self.lines) > 1 and self.lines[-2].strip(" >"):
-            self.lines.append("")
+        if self.done and self.done_text[-1]:
+            self._commit()
 
     def _write(self, text: str) -> None:
-        if not self.lines[-1]:
-            self.lines[-1] = self._prefix()
-        self.lines[-1] += text
-        if self.link_text:
-            self.link_text[-1] += text
+        if self.size >= self.limit:
+            return
+        if not self.cur_len:
+            prefix = self._prefix()
+            self.cur.append(prefix)
+            self.cur_len += len(prefix)
+            self.size += len(prefix)
+        self.cur.append(text)
+        self.cur_len += len(text)
+        self.size += len(text)
+        if not self.cur_text and text.strip(" >"):
+            self.cur_text = True
+        if self.link_text and self.link_text[-1][1] < 2000:
+            self.link_text[-1][0].append(text)
+            self.link_text[-1][1] += len(text)
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
@@ -90,11 +135,11 @@ class _Text(HTMLParser):
             self.quote += 1
         elif tag in ("ul", "ol"):
             self._newline()
-            start = int(a.get("start") or 1) if str(a.get("start") or "1").isdigit() else 1
-            self.lists.append([tag, start])
+            start = str(a.get("start") or "1")
+            self.lists.append([tag, int(start) if re.fullmatch(r"[0-9]{1,6}", start) else 1])
         elif tag == "li":
             self._newline()
-            indent = "  " * (len(self.lists) - 1)
+            indent = "  " * min(len(self.lists) - 1, _DEPTH_SHOWN) if self.lists else ""
             if self.lists and self.lists[-1][0] == "ol":
                 self._write(f"{indent}{self.lists[-1][1]}. ")
                 self.lists[-1][1] += 1
@@ -111,13 +156,13 @@ class _Text(HTMLParser):
             self._blank()
         elif tag == "a":
             self.href.append(a.get("href"))
-            self.link_text.append("")
+            self.link_text.append([[], 0])
 
     def handle_endtag(self, tag):
         if tag == "blockquote":
             self._newline()
             self.quote = max(0, self.quote - 1)
-            self.lines.append("")
+            self._commit()
         elif tag in ("ul", "ol"):
             if self.lists:
                 self.lists.pop()
@@ -128,7 +173,7 @@ class _Text(HTMLParser):
         elif tag in self.BLOCK:
             self._blank()
         elif tag == "a" and self.href:
-            href, text = self.href.pop(), self.link_text.pop()
+            href, text = self.href.pop(), "".join(self.link_text.pop()[0])
             if href and href.rstrip("/") != text.strip().rstrip("/") and not href.startswith("mailto:"):
                 self._write(f" <{href}>")
 
@@ -140,21 +185,23 @@ class _Text(HTMLParser):
                 self._write(part)
             return
         text = re.sub(r"\s+", " ", data)
-        if not self.lines[-1].strip(" >"):
+        if not self.cur_text:
             text = text.lstrip()
         if text:
             self._write(text)
 
+    def lines(self) -> list[str]:
+        return self.done + ["".join(self.cur)]
 
-def to_text(html: str | None) -> str:
+
+def to_text(html: str | None, limit: int = MAX_TEXT) -> str:
     """Plain-text version of (cleaned) HTML: paragraphs, "- " lists, "> " quotes, links as <url>."""
     if not html:
         return ""
-    p = _Text()
+    p = _Text(limit)
     p.feed(html)
     p.close()
-    lines = [ln.rstrip() for ln in p.lines]
-    text = "\n".join(lines)
+    text = "\n".join(ln.rstrip() for ln in p.lines())
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip("\n") + "\n"
 
@@ -215,25 +262,38 @@ def original_html(raw: bytes) -> str | None:
         return None
 
 
-def quote(raw: bytes, lang: str, text_only: bool = False) -> str:
-    from .compose import QUOTE_HEAD, _date_label, _first, _headers, original_text
+CUT_NOTE = {"de": "[… gekürzt – die Mail ist zu lang für den Editor]",
+            "en": "[… shortened – the mail is too long for the editor]"}
+
+
+def _inner(raw: bytes, lang: str, text_only: bool, cut: int | None) -> str:
+    """The original as HTML, or as text; ``cut`` shortens the text to that many
+    characters and says so (SR4 C-05: a long original is shortened, not dropped)."""
+    from .compose import original_text
+    inner = None if text_only or cut is not None else original_html(raw)
+    if inner is None:
+        text = original_text(raw)
+        if cut is not None and len(text) > cut:
+            text = text[:cut].rstrip() + "\n\n" + CUT_NOTE.get(lang, CUT_NOTE["de"])
+        inner = from_text(text)
+    return inner
+
+
+def quote(raw: bytes, lang: str, text_only: bool = False, cut: int | None = None) -> str:
+    from .compose import QUOTE_HEAD, _date_label, _first, _headers
     h = _headers(raw)
     d, t = _date_label(h, lang)
     head = QUOTE_HEAD.get(lang, QUOTE_HEAD["de"]).format(date=d, time=t, who=_first(h, "from") or "?")
-    inner = None if text_only else original_html(raw)
-    if inner is None:
-        inner = from_text(original_text(raw))
+    inner = _inner(raw, lang, text_only, cut)
     return f"<p>{htmllib.escape(head)}</p><blockquote type=\"cite\">{inner}</blockquote>"
 
 
-def forward_block(raw: bytes, lang: str, text_only: bool = False) -> str:
-    from .compose import FWD_HEAD, _first, _headers, original_text
+def forward_block(raw: bytes, lang: str, text_only: bool = False, cut: int | None = None) -> str:
+    from .compose import FWD_HEAD, _first, _headers
     title, f, dt, subj, to, cc = FWD_HEAD.get(lang, FWD_HEAD["de"])
     h = _headers(raw)
     rows = [(f, _first(h, "from")), (dt, _first(h, "date")), (subj, _first(h, "subject")),
             (to, _first(h, "to")), (cc, _first(h, "cc"))]
     head = "<br>".join(f"<b>{htmllib.escape(k)}:</b> {htmllib.escape(v)}" for k, v in rows if v)
-    inner = None if text_only else original_html(raw)
-    if inner is None:
-        inner = from_text(original_text(raw))
+    inner = _inner(raw, lang, text_only, cut)
     return f"<p>---------- {htmllib.escape(title)} ----------<br>{head}</p>{inner}"

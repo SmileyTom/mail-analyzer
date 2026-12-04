@@ -274,6 +274,9 @@ def apply_config(app_: FastAPI, config: AppConfig) -> None:
     if actions is not None:
         actions.config = config
         actions.pool.forget_all()
+    outbox = getattr(app_.state, "outbox", None)
+    if outbox is not None:      # undo period, limits, accounts of the next mail (SR4 C-02)
+        outbox.config = config
 
 
 def reload_config(request: Request, force: bool = False) -> None:
@@ -1508,13 +1511,19 @@ async def actions(request: Request, payload: dict = Body(...)):
     if gate is not None:
         return gate
     purpose = str(payload.get("purpose", ""))
-    items = [(int(i["message_id"]), int(i["location_id"]) if i.get("location_id") else None)
-             for i in payload.get("items", [])][:500]
+    raw_items = payload.get("items")
+    try:
+        items = [(int(i["message_id"]), int(i["location_id"]) if i.get("location_id") else None)
+                 for i in (raw_items if isinstance(raw_items, list) else [])[:500]]
+    except (TypeError, ValueError, KeyError, AttributeError):
+        raise HTTPException(400, "ungültige Auswahl") from None
     if not items:
         raise HTTPException(400, "keine Mails ausgewählt")
+    target = payload.get("target")
+    if target is not None and not isinstance(target, (str, int)):
+        raise HTTPException(400, "ungültiges Ziel")
     try:
-        result = await run_in_threadpool(request.app.state.actions.perform, purpose, items,
-                                         payload.get("target"))
+        result = await run_in_threadpool(request.app.state.actions.perform, purpose, items, target)
     except ActionError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
     return _localized(request, result.as_dict())
@@ -1626,7 +1635,8 @@ TAG_COLORS = TAG_AUTO
 
 @app.post("/messages/{message_id}/tags")
 def add_tag(request: Request, message_id: int, payload: dict = Body(...)):
-    name = " ".join(str(payload.get("name", "")).split())[:64]
+    raw_name = payload.get("name")
+    name = " ".join(raw_name.split())[:64] if isinstance(raw_name, str) else ""
     if not name:
         raise HTTPException(400, "Tag-Name fehlt")
     with session_scope(request.app.state.factory) as s:

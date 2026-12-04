@@ -180,6 +180,28 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 _OPENER = urllib.request.build_opener(_NoRedirect, netguard.PinnedHTTPHandler, netguard.PinnedHTTPSHandler)
 
 
+def bad_base_url(base: str) -> str | None:
+    """Why a provider address is refused, or None. The check and the connection
+    must see the same host: no user name, no backslash, nothing between the
+    host and the port that parsers read differently (SR4 D4-13)."""
+    if not base:
+        return None
+    try:
+        p = urlsplit(base)
+        port = p.port
+    except ValueError:
+        return "Ungültige Adresse"
+    host = p.hostname
+    if p.scheme not in ("http", "https") or not host:
+        return "Adresse muss mit http:// oder https:// beginnen"
+    if "\\" in base or "@" in p.netloc or any(ord(ch) < 33 for ch in base):
+        return "Ungültige Adresse"
+    expected = (f"[{host}]" if ":" in host else host) + (f":{port}" if port is not None else "")
+    if p.netloc.lower() != expected.lower():
+        return "Ungültige Adresse"
+    return None
+
+
 def guard(cfg: dict) -> None:
     """Providers of users without admin rights only reach public addresses
     (cfg["public_only"], set by the web layer)."""
@@ -188,6 +210,9 @@ def guard(cfg: dict) -> None:
     base = cfg.get("base_url") or KINDS.get(cfg.get("kind"), ("", "", "", ""))[1]
     if not base:
         return                     # the SDK's own address (Anthropic)
+    problem = bad_base_url(base)
+    if problem:
+        raise AssistantError(problem)
     try:
         ip = netguard.check_url(base)
     except netguard.PrivateTarget as exc:

@@ -2,7 +2,7 @@
 {% block title %}{{ d.subject or _("Neue E-Mail") }} – mail-analyzer{% endblock %}
 {% block scripts %}<script src="/static/compose.js" defer></script>{% endblock %}
 {% block content %}
-<main class="page compose" data-draft="{{ d.id }}" data-autosave="{{ autosave }}" data-undo="{{ undo_seconds }}"
+<main class="page compose" data-draft="{{ d.id }}" data-version="{{ version }}" data-autosave="{{ autosave }}" data-undo="{{ undo_seconds }}"
       data-max-mb="{{ limits.max_attachment_mb }}" {% if pending %}data-pending="{{ pending.id }}"{% endif %}>
   <form class="compose-form" autocomplete="off">
     <div class="compose-bar">

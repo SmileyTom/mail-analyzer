@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import email
+import re
 from datetime import timedelta
 from email import policy
 
@@ -149,3 +150,117 @@ def test_switching_back_to_plain_text_clears_the_html(web):  # noqa: F811
     with session_scope(web.factory) as s:
         d = s.get(Draft, draft_id)
         assert d.body_html is None and d.body == "nur Text"
+
+
+# ------------------------------------------------------------------- robustness (SR4)
+def test_deep_nesting_is_flattened_fast_and_keeps_the_text():
+    import time
+
+    from mailanalyzer.htmldepth import flatten
+    from mailanalyzer.web.sanitize import sanitize_html
+    cases = {"div": "<p>Rechnung</p>" + "<div>" * 150_000 + "Ende",
+             "ul": "<p>Rechnung</p>" + "<ul><li>" * 100_000 + "Ende",
+             "bq": "<blockquote>" * 40_000 + "Ende" + "<br>" * 50_000}
+    for name, html in cases.items():
+        t0 = time.monotonic()
+        out = composehtml.clean(html)
+        shown = sanitize_html(html, {})[0]
+        text = composehtml.to_text(out)
+        assert time.monotonic() - t0 < 15, name
+        assert "Ende" in out and "Ende" in shown and "Ende" in text, name
+    # ordinary mail is not touched, even long mail without end tags
+    for html in ("<p>a" * 2000, "<ul>" + "<li>a" * 2000 + "</ul>", "<table>" + "<tr><td>x" * 2000 + "</table>",
+                 "<div><p>a</p></div>" * 2000):
+        assert flatten(html) == html
+
+
+def test_list_start_and_relative_links_are_dropped():
+    out = composehtml.clean('<ol start="²"><li>a</li></ol><ol start="99999999"><li>b</li></ol>'
+                            '<ol start="3"><li>c</li></ol><a href="/x">rel</a><a href="//evil.example/">pr</a>'
+                            '<a href="https://ok.example/">ok</a>')
+    assert 'start="²"' not in out and "99999999" not in out and 'start="3"' in out
+    assert 'href="/x"' not in out and "evil.example" not in out and 'href="https://ok.example/"' in out
+    assert "3. c" in composehtml.to_text(out)
+
+
+def test_text_version_is_linear_and_bounded():
+    import time
+    html = "<blockquote>" * 5_000 + "x<br>" * 200_000
+    t0 = time.monotonic()
+    text = composehtml.to_text(html)
+    assert time.monotonic() - t0 < 10
+    assert len(text) <= composehtml.MAX_TEXT + 1000
+    assert text.splitlines()[0].count("> ") == 30          # "> " stops growing
+
+
+def test_long_original_is_quoted_shortened_not_dropped(web, monkeypatch):  # noqa: F811
+    web.post("/settings", headers={**ORIGIN, "accept": "application/json"},
+             data={"group": "writing", "compose_format": "plain", "reply_format": "html"})
+    monkeypatch.setattr(composehtml, "MAX_HTML", 8000)
+    monkeypatch.setattr(compose, "original_text", lambda raw: "Zeile\n" * 5000)
+    with session_scope(web.factory) as s:
+        html = s.get(Draft, _new_draft(web, "reply=1")).body_html
+    assert '<blockquote type="cite">' in html and "gekürzt" in html
+
+
+def test_stale_editor_cannot_overwrite_a_newer_draft(web):  # noqa: F811
+    draft_id = _new_draft(web)
+    page = web.get(f"/compose/{draft_id}").text
+    version = re.search(r'data-version="(\d+)"', page).group(1)
+    base = {"identity": "test|me@web.de", "to": "a@example.org", "subject": "x"}
+    r = web.post(f"/compose/{draft_id}/save", headers=ORIGIN, json={**base, "body": "neu", "version": version})
+    assert r.status_code == 200 and r.json()["version"] != version
+    r = web.post(f"/compose/{draft_id}/save", headers=ORIGIN, json={**base, "body": "alt", "version": version})
+    assert r.status_code == 409 and r.json()["stale"]
+    with session_scope(web.factory) as s:
+        assert s.get(Draft, draft_id).body == "neu"
+
+
+def test_text_part_always_follows_the_formatted_one(web):  # noqa: F811
+    draft_id = _new_draft(web)
+    base = {"identity": "test|me@web.de", "to": "a@example.org", "subject": "x"}
+    web.post(f"/compose/{draft_id}/save", headers=ORIGIN, json={**base, "body_html": "<p>Echt</p>", "body": "x"})
+    web.post(f"/compose/{draft_id}/save", headers=ORIGIN, json={"body": "Anderer Text"})
+    with session_scope(web.factory) as s:
+        assert s.get(Draft, draft_id).body.strip() == "Echt"
+
+
+def test_oversized_stored_draft_opens_as_text(web):  # noqa: F811
+    draft_id = _new_draft(web)
+    with session_scope(web.factory) as s:
+        d = s.get(Draft, draft_id)
+        d.body_html, d.body = "<p>" + "x" * (composehtml.MAX_HTML + 10) + "</p>", "Text bleibt"
+    r = web.get(f"/compose/{draft_id}")
+    assert r.status_code == 200 and "Text bleibt" in r.text
+
+
+def test_red_in_the_view_is_quoted_as_text(web, monkeypatch):  # noqa: F811
+    """The quote follows the view's verdict (look-alike sender included), not only the list colour."""
+    from types import SimpleNamespace
+
+    from mailanalyzer import verdict as verdict_mod
+    web.post("/settings", headers={**ORIGIN, "accept": "application/json"},
+             data={"group": "writing", "compose_format": "plain", "reply_format": "html"})
+    seen = []
+    real = composehtml.quote
+    monkeypatch.setattr(composehtml, "quote", lambda raw, lang, text_only=False, cut=None:
+                        seen.append(text_only) or real(raw, lang, text_only, cut))
+    monkeypatch.setattr(verdict_mod, "verdict", lambda *a, **k: SimpleNamespace(level="red"))
+    _new_draft(web, "reply=1")
+    monkeypatch.setattr(verdict_mod, "verdict", lambda *a, **k: SimpleNamespace(level="yellow"))
+    _new_draft(web, "reply=1")
+    assert seen == [True, False]
+
+
+def test_outbox_follows_a_changed_configuration(web):  # noqa: F811
+    """Undo period and flagging of the original use the current settings (SR4 C-02)."""
+    from mailanalyzer.web.app import apply_config
+    box = web.app.state.outbox
+    cfg = web.app.state.config
+    new = cfg.model_copy(update={"compose": cfg.compose.model_copy(update={"undo_seconds": 3})})
+    apply_config(web.app, new)
+    assert box.config is new and box.actions.config is new
+    draft_id = _new_draft(web)
+    fields = {"identity": "test|me@web.de", "to": "a@example.org", "subject": "x", "body": "y", "confirm": True}
+    r = web.post(f"/compose/{draft_id}/send", headers=ORIGIN, json=fields)
+    assert r.status_code == 200 and r.json()["undo_seconds"] == 3

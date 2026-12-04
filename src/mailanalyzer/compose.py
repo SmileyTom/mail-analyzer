@@ -302,7 +302,7 @@ def build(identity: Identity, to: list[tuple[str, str]], cc: list[tuple[str, str
     subject = one_line(subject)
     domain = identity.address.rpartition("@")[2]
     msg = EmailMessage(policy=policy.SMTP)
-    msg["From"] = Address(display_name=identity.name, addr_spec=identity.address)
+    msg["From"] = Address(display_name=_display_name(identity.name or ""), addr_spec=identity.address)
     if to:
         msg["To"] = format_addresses(to)
     if cc:

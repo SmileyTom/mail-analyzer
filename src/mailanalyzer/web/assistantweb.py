@@ -12,7 +12,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import netguard, secretbox, tenancy
 from ..appconfig import key_for
-from ..assistant import KINDS, AssistantError, ask, list_models
+from ..assistant import KINDS, AssistantError, ask, bad_base_url, list_models
 from ..db import session_scope
 from ..mcptools import LEVELS, Tools
 from ..models import AiProvider, McpCall, Message, utcnow
@@ -87,8 +87,10 @@ async def provider_save(request: Request):
     base = str(form.get("base_url") or "").strip()[:512] or KINDS[kind][1]
     if base and not base.startswith(("https://", "http://")):
         return RedirectResponse("/settings/ai?error=Adresse+muss+mit+http+beginnen", status_code=303)
+    if bad_base_url(base):
+        return RedirectResponse("/settings/ai?error=Ung%C3%BCltige+Adresse", status_code=303)
     key = str(form.get("api_key") or "").strip()
-    pid = int(form.get("id") or 0) or None
+    pid = _int(form.get("id"), 0) or None
     if not authweb.is_admin(request) and not netguard.private_allowed():
         try:
             await run_in_threadpool(netguard.check_url, base or "https://api.anthropic.com")
@@ -130,7 +132,10 @@ async def provider_test(request: Request):
     cfg = {"kind": kind, "base_url": str(form.get("base_url") or "").strip() or KINDS[kind][1],
            "api_key": str(form.get("api_key") or "").strip() or None,
            "public_only": not authweb.is_admin(request)}
-    pid = int(form.get("id") or 0) or None
+    problem = bad_base_url(cfg["base_url"])
+    if problem:
+        return JSONResponse({"ok": False, "error": problem}, status_code=400)
+    pid = _int(form.get("id"), 0) or None
     if not cfg["api_key"] and pid:
         with request.app.state.factory() as s:
             p = s.get(AiProvider, pid)
@@ -346,7 +351,12 @@ async def compose_ai(request: Request, draft_id: int):
     from ..assistant import complete
     from ..mcptools import at_least
     from ..models import Draft
-    data = await request.json()
+    try:
+        data = await request.json()
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        return JSONResponse({"ok": False, "error": "ungültige Anfrage"}, status_code=400)
     action = str(data.get("action") or "")
     if action not in REPLY_TASKS:
         return JSONResponse({"ok": False, "error": "unbekannte Aktion"}, status_code=400)

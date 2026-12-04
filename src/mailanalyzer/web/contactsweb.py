@@ -83,8 +83,28 @@ async def contact_save(request: Request):
     """Create (no id) or update a contact: name, notes, addresses with label
     and expectation. Addresses that are left out are removed."""
     form = await request.form()
-    cid = int(form.get("id") or 0) or None
+    raw_id = str(form.get("id") or "0")
+    if not raw_id.isdigit() or len(raw_id) > 12:
+        raise HTTPException(400, "Kontakt unbekannt")
+    cid = int(raw_id) or None
     name = " ".join(str(form.get("name") or "").split())[:256]
+    modes = [str(form.get("new_mode") or "learn")] + [str(v) for k, v in form.multi_items() if k.startswith("mode_")]
+    if any(m not in EXPECT_MODES for m in modes):
+        return _back(cid, error="Unbekannte Erwartung")
+    try:
+        return _save_contact(request, form, cid, name)
+    except _Refused as exc:      # nothing of this form was saved (SR4 A4-04)
+        return _back(cid, error=str(exc))
+
+
+EXPECT_MODES = ("learn", "manual", "off", "learned")
+
+
+class _Refused(Exception):
+    pass
+
+
+def _save_contact(request: Request, form, cid: int | None, name: str):
     with session_scope(request.app.state.factory) as s:
         c = s.get(Contact, cid) if cid else None
         if cid and c is None:
@@ -92,7 +112,7 @@ async def contact_save(request: Request):
         new_addrs = cs.parse_addresses(str(form.get("new_address") or ""))
         if c is None:
             if not new_addrs:
-                return _back(None, error="Bitte mindestens eine gültige E-Mail-Adresse angeben")
+                raise _Refused("Bitte mindestens eine gültige E-Mail-Adresse angeben")
             c = Contact(name=name or new_addrs[0], source="manual")
             s.add(c)
         else:
@@ -113,19 +133,21 @@ async def contact_save(request: Request):
                 try:
                     cs.set_expectation(s, ca, mode)
                 except ValueError as exc:
-                    return _back(c.id, error=str(exc))
+                    raise _Refused(str(exc)) from None
                 touched.add(ca.address)
         for a in new_addrs:
             other = s.scalar(select(ContactAddress).where(ContactAddress.address == a))
             if other is not None:
                 if other.contact_id != c.id:
-                    return _back(c.id if c.id else None,
-                                 error=f"{a} gehört schon zum Kontakt „{other.contact.name}“")
+                    raise _Refused(f"Adresse gehört schon zu einem anderen Kontakt: {a} ({other.contact.name})")
                 continue
             ca = ContactAddress(address=a, expect_mode="learn", deviation_count=0)
             c.addresses.append(ca)
             s.flush()
-            cs.set_expectation(s, ca, str(form.get("new_mode") or "learn"))
+            try:
+                cs.set_expectation(s, ca, str(form.get("new_mode") or "learn"))
+            except ValueError as exc:
+                raise _Refused(str(exc)) from None
             touched.add(a)
         s.flush()
         if not c.addresses:
@@ -159,9 +181,13 @@ def contact_from_message(request: Request, message_id: int, payload: dict = Body
         m = s.get(Message, message_id)
         if m is None:
             raise HTTPException(404, "Mail unbekannt")
+        target = payload.get("contact_id")
+        if target and not (isinstance(target, int) or str(target).isdigit()):
+            return JSONResponse({"ok": False, "error": "Kontakt unbekannt"}, status_code=400)
+        name = payload.get("name")
         try:
-            ca = cs.add_from_message(s, m, payload.get("name"),
-                                     int(payload["contact_id"]) if payload.get("contact_id") else None)
+            ca = cs.add_from_message(s, m, name if isinstance(name, str) else None,
+                                     int(target) if target else None)
         except ValueError as exc:
             return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
         return {"ok": True, "contact_id": ca.contact_id, "mode": ca.expect_mode,

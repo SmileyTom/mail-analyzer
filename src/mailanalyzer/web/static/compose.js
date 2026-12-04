@@ -27,6 +27,8 @@
   const errBox = $(".compose-error");
   let dirty = false;
   let busy = false;
+  let version = page.dataset.version || "";
+  let stale = false;
 
   const editor = $(".html-editor");
   const plain = form.elements.body;
@@ -36,7 +38,7 @@
     const html = htmlMode();
     return { identity: fd.get("identity"), to: fd.get("to"), cc: fd.get("cc"), bcc: fd.get("bcc"),
              subject: fd.get("subject"), body: html ? editor.innerText : fd.get("body"),
-             body_html: html ? editor.innerHTML : "" };
+             body_html: html ? editor.innerHTML : "", version: version };
   }
   function showError(text) { errBox.hidden = !text; errBox.textContent = text || ""; }
 
@@ -55,11 +57,13 @@
   }
 
   async function save() {
-    if (!dirty || busy) return;
+    if (!dirty || busy || stale) return;
     dirty = false;
     try {
       const { res, data } = await post("/compose/" + draft + "/save", fields());
+      if (data.stale) { stale = true; dirty = true; showError(data.error); status.textContent = ""; return; }
       if (!res.ok) throw new Error(data.error || res.status);
+      if (data.version) version = data.version;
       status.textContent = T("Gespeichert") + " " + data.saved_at;
       changed();
     } catch (e) {
@@ -134,8 +138,10 @@
     $(".ai-discard").addEventListener("click", function () { aiBox.hidden = true; });
   }
   setInterval(save, (parseInt(page.dataset.autosave, 10) || 5) * 1000);
-  window.addEventListener("beforeunload", function () {
-    if (dirty && !busy) {
+  // unsaved typing goes out while the page closes or reloads
+  window.addEventListener("pagehide", function () {
+    if (dirty && !busy && !stale) {
+      dirty = false;
       fetch("/compose/" + draft + "/save", {
         method: "POST", credentials: "same-origin", keepalive: true,
         headers: { "Content-Type": "application/json" }, body: JSON.stringify(fields()),

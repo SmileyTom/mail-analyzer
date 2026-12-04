@@ -169,9 +169,9 @@ def compose_new(request: Request, reply: int | None = None, reply_all: int | Non
 def _initial_html(s, config: AppConfig, ref: Message | None, raw: bytes | None, kind: str, lang: str,
                   sig: str) -> str | None:
     """Formatted start of a new draft, or None for plain text – per the user's
-    setting (Display → Writing). Mail rated red is quoted as text only."""
+    setting (Display → Writing). Mail rated red is quoted as text only; an
+    original too long for the editor is quoted as shortened text."""
     from .. import composehtml
-    from ..verdict import level_for_list
     ui = _webapp().effective_ui(s, config)
     if raw is None or kind == "forward_attachment":
         fmt = ui.compose_format
@@ -181,17 +181,44 @@ def _initial_html(s, config: AppConfig, ref: Message | None, raw: bytes | None, 
         fmt = "html" if raw is not None and composehtml.original_html(raw) is not None else "plain"
     if fmt != "html":
         return None
-    red = ref is not None and level_for_list(ref, ui.simple_strict) == "red"
-    quoted = ""
-    if raw is not None and kind in compose.REPLY_MODES:
-        quoted = composehtml.quote(raw, lang, text_only=red)
-    elif raw is not None and kind in ("forward", "forward_attachments"):
-        quoted = composehtml.forward_block(raw, lang, text_only=red)
-    html = "<p><br></p>" + (composehtml.from_text(sig) if sig else "") + quoted
-    try:
-        return composehtml.clean(html)
-    except composehtml.HtmlTooLarge:
-        return composehtml.clean("<p><br></p>" + (composehtml.from_text(sig) if sig else ""))
+    red = ref is not None and _is_red(s, ref, ui)
+    top = "<p><br></p>" + (composehtml.from_text(sig) if sig else "")
+    if raw is None or kind not in compose.REPLY_MODES + ("forward", "forward_attachments"):
+        return composehtml.clean(top)
+    block = composehtml.quote if kind in compose.REPLY_MODES else composehtml.forward_block
+    # as HTML, as text, then as text shortened until it fits
+    tries = [(red, None)] + ([] if red else [(True, None)]) + [
+        (True, n) for n in (composehtml.MAX_HTML // 2, composehtml.MAX_HTML // 4, composehtml.MAX_HTML // 8)]
+    for text_only, cut in tries:
+        try:
+            return composehtml.clean(top + block(raw, lang, text_only=text_only, cut=cut))
+        except composehtml.HtmlTooLarge:
+            continue
+    return composehtml.clean(top)
+
+
+def _is_red(s, ref: Message, ui) -> bool:
+    """Red as in the message view (with the look-alike sender check), not only
+    as in the list – such mail is quoted as text (SR4 B4-05)."""
+    from ..analysis import PIPELINE_VERSION, latest_results
+    from ..verdict import level_for_list, verdict
+    if level_for_list(ref, ui.simple_strict) == "red":
+        return True
+    ind = latest_results(s, ref.id).get("indicators")
+    data = ind.result if ind is not None and isinstance(ind.result, dict) else {}
+    return verdict(s, ref, data.get("findings") or [], pending=ref.analysis_version < PIPELINE_VERSION,
+                   strict=ui.simple_strict, known_senders=True).level == "red"
+
+
+def draft_version(d: Draft) -> str:
+    """Changes with every save; an editor that loaded an older state cannot
+    overwrite a newer one (SR4 E4-09)."""
+    dt = d.updated_at
+    if dt is None:
+        return "0"
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return str(int(dt.timestamp() * 1_000_000))
 
 
 def _attachment_list(s, draft_id: int) -> list[dict]:
@@ -212,16 +239,22 @@ def compose_page(request: Request, draft_id: int):
         ref = s.get(Message, d.ref_message_id) if d.ref_message_id else None
         pending = s.scalar(select(Outgoing).where(Outgoing.draft_id == d.id, Outgoing.state == "queued")
                            .order_by(Outgoing.id.desc()))
+        try:
+            body_html = composehtml.clean(d.body_html) if d.body_html else None
+        except composehtml.HtmlTooLarge:     # older drafts: open as text instead of failing (SR4 C-05)
+            body_html = None
         return webapp.templates.TemplateResponse(request, "compose.html", {
-            "ui": webapp.effective_ui(s, config), "d": d, "ref": ref,
+            "ui": webapp.effective_ui(s, config), "d": d, "ref": ref, "version": draft_version(d),
             "identities": identities(config), "current_identity": f"{d.account_id}|{d.identity}",
-            "body_html": composehtml.clean(d.body_html) if d.body_html else None,
+            "body_html": body_html,
             "attachments": _attachment_list(s, d.id), "limits": compose_limits(s, config),
             "undo_seconds": config.compose.undo_seconds, "autosave": config.compose.draft_autosave_seconds,
             "pending": pending,
         })
 
 
+STALE_DRAFT = ("Dieser Entwurf wurde inzwischen anderswo gespeichert (anderes Fenster oder vor dem Neuladen). "
+               "Bitte die Seite neu laden.")
 TRUNCATED_FORWARD = ("Von dieser Mail ist nur der Kopf gespeichert (sie war zu groß) – weiterleiten mit "
                      "Anhängen geht nicht. Bitte im Mailprogramm weiterleiten.")
 BAD_IDENTITY = "Absender nicht erlaubt – nur Identitäten aus config.yaml"
@@ -244,8 +277,9 @@ def _apply(d: Draft, payload: dict, config: AppConfig) -> None:
         from .. import composehtml
         value = payload.get("body_html")
         d.body_html = composehtml.clean(str(value)) if value else None   # HtmlTooLarge is a ValueError
-        if d.body_html:
-            d.body = composehtml.to_text(d.body_html)[:2_000_000]
+    if d.body_html and ("body" in payload or "body_html" in payload):
+        from .. import composehtml   # the text part always matches the formatted one (SR4 C-10)
+        d.body = composehtml.to_text(d.body_html)[:2_000_000]
     d.updated_at = utcnow()
 
 
@@ -256,11 +290,13 @@ def compose_save(request: Request, draft_id: int, payload: dict = Body(...)):
         d = _draft_or_404(s, draft_id)
         if d.state != "editing":
             return JSONResponse({"error": "Mail wird gerade gesendet"}, status_code=409)
+        if payload.get("version") and str(payload["version"]) != draft_version(d):
+            return JSONResponse({"error": STALE_DRAFT, "stale": True}, status_code=409)
         try:
             _apply(d, payload, _config(request))
         except ValueError as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
-        return {"saved_at": d.updated_at.astimezone().strftime("%H:%M:%S")}
+        return {"saved_at": d.updated_at.astimezone().strftime("%H:%M:%S"), "version": draft_version(d)}
 
 
 @router.post("/compose/{draft_id}/attachments")
@@ -394,7 +430,8 @@ def _send(request: Request, draft_id: int, payload: dict):
                 "forwarded" if d.mode in compose.FORWARD_MODES else None)
         row = box.enqueue(s, acc.id, built, draft_id=d.id, ref_message_id=d.ref_message_id, ref_flag=flag)
         s.flush()
-        return {"outgoing_id": row.id, "undo_seconds": config.compose.undo_seconds,
+        wait = (row.send_after.replace(tzinfo=row.send_after.tzinfo or timezone.utc) - box.clock()).total_seconds()
+        return {"outgoing_id": row.id, "undo_seconds": max(0, round(wait)),     # what was stored
                 "send_after": row.send_after.astimezone(timezone.utc).isoformat()}
 
 
@@ -482,6 +519,8 @@ def outbox_action(request: Request, outgoing_id: int, action: str):
     fn = {"retry": box.retry, "mark-sent": box.mark_sent, "discard": box.discard}.get(action)
     if action == "append":
         state = box.append_sent(outgoing_id)
+        if state == "missing":
+            raise HTTPException(404, "not found")
         ok = state == "done"
     elif fn is None:
         raise HTTPException(404, "unknown action")

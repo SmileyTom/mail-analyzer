@@ -47,13 +47,25 @@ class Outbox:
     def __init__(self, config: AppConfig, factory: sessionmaker[Session], store: RawStore,
                  pool: ImapPool, submit: Callable = smtp_mod.submit,
                  clock: Callable[[], datetime] = utcnow):
-        self.config = config
         self.factory = factory
         self.store = store
         self.pool = pool
         self.submit = submit
         self.clock = clock
         self.actions = ActionService(config, factory, pool, store, clock)
+        self.config = config
+
+    @property
+    def config(self) -> AppConfig:
+        return self._config
+
+    @config.setter
+    def config(self, value: AppConfig) -> None:
+        """A changed configuration reaches the sending and the flagging of the
+        original alike (SR4 C-02)."""
+        self._config = value
+        if getattr(self, "actions", None) is not None:
+            self.actions.config = value
 
     # ------------------------------------------------------------ limits
     def check_limits(self, s: Session, account_id: str, rcpts: list[str], attachments: list[int]) -> None:
@@ -279,10 +291,14 @@ class Outbox:
         return min(named, key=lambda n: (len(n), n)) if named else None
 
     def append_sent(self, outgoing_id: int) -> str:
+        """Copy into the Sent folder; "missing" for an unknown id. Once done it is
+        not copied a second time (SR4 C-07)."""
         with session_scope(self.factory) as s:
             row = s.get(Outgoing, outgoing_id)
+            if row is None:
+                return "missing"
             acc = self.config.account(row.account_id)
-            if row.state != "sent":
+            if row.state != "sent" or row.append_state == "done":
                 return row.append_state
             if acc is None or not acc.send.save_sent:
                 row.append_state = "skipped"
