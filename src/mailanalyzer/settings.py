@@ -45,6 +45,9 @@ def effective_ui(s: Session, config: AppConfig) -> UIConfig:
     known = overrides.pop(KNOWN_TABS, LEGACY_TABS)
     if not isinstance(known, list):
         known = LEGACY_TABS
+    # only the tab names this version knows, and only a few looked at – an imported
+    # list of a million entries must not cost every page view (SR6 A6-06)
+    known = {t for t in known[:len(ALL_TABS) * 4] if isinstance(t, str) and t in ALL_TABS}
     if "visible_tabs" in overrides and isinstance(overrides["visible_tabs"], list):
         # tabs added in a newer version are shown until the user hides them
         overrides["visible_tabs"] = overrides["visible_tabs"] + [t for t in ALL_TABS if t not in known]

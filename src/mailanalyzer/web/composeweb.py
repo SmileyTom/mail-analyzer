@@ -151,11 +151,17 @@ def compose_new(request: Request, reply: int | None = None, reply_all: int | Non
         body = pre.body
         if sig:
             body = "\n\n" + sig + "\n" + (pre.body if pre.body.strip() else "")
-        body_html = _initial_html(s, config, ref, raw if ref is not None else None, kind, lang, sig)
-        d = Draft(account_id=ident["account"], identity=ident["identity"].address, to_addrs=pre.to,
+        plan = _initial_plan(s, config, ref, raw if ref is not None else None, kind)
+        ref_id = ref.id if ref else None
+        account_id, identity = ident["account"], ident["identity"].address
+    # the quote is cleaned outside any database session: a big original never
+    # holds a connection while it is cleaned (SR6 phase 1)
+    body_html = _build_initial_html(plan, raw if ref_id else None, kind, lang, sig)
+    with session_scope(request.app.state.factory) as s:
+        d = Draft(account_id=account_id, identity=identity, to_addrs=pre.to,
                   cc_addrs=pre.cc, bcc_addrs="", subject=pre.subject, body=body, mode=kind,
                   body_html=body_html,
-                  ref_message_id=ref.id if ref else None, in_reply_to=pre.in_reply_to,
+                  ref_message_id=ref_id, in_reply_to=pre.in_reply_to,
                   references=pre.references, state="editing")
         s.add(d)
         s.flush()
@@ -166,11 +172,10 @@ def compose_new(request: Request, reply: int | None = None, reply_all: int | Non
     return RedirectResponse(f"/compose/{draft_id}", status_code=303)
 
 
-def _initial_html(s, config: AppConfig, ref: Message | None, raw: bytes | None, kind: str, lang: str,
-                  sig: str) -> str | None:
-    """Formatted start of a new draft, or None for plain text – per the user's
-    setting (Display → Writing). Mail rated red is quoted as text only; an
-    original too long for the editor is quoted as shortened text."""
+def _initial_plan(s, config: AppConfig, ref: Message | None, raw: bytes | None, kind: str) -> bool | None:
+    """What the database decides for the start of a draft: None = plain text
+    (the user's setting, Display → Writing), else whether the original is
+    rated red (then quoted as text only)."""
     from .. import composehtml
     ui = _webapp().effective_ui(s, config)
     if raw is None or kind == "forward_attachment":
@@ -181,7 +186,15 @@ def _initial_html(s, config: AppConfig, ref: Message | None, raw: bytes | None, 
         fmt = "html" if raw is not None and composehtml.original_html(raw) is not None else "plain"
     if fmt != "html":
         return None
-    red = ref is not None and _is_red(s, ref, ui)
+    return ref is not None and _is_red(s, ref, ui)
+
+
+def _build_initial_html(red: bool | None, raw: bytes | None, kind: str, lang: str, sig: str) -> str | None:
+    """The formatted start itself – no database needed. An original too long
+    for the editor is quoted as shortened text."""
+    from .. import composehtml
+    if red is None:
+        return None
     top = "<p><br></p>" + (composehtml.from_text(sig) if sig else "")
     if raw is None or kind not in compose.REPLY_MODES + ("forward", "forward_attachments"):
         return composehtml.clean(top)

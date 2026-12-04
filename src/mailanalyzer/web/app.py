@@ -224,10 +224,29 @@ KNOWN_DAYS = 180
 KNOWN_MAX = 5
 
 
-def _known_sig(app_, name: str, ts: int) -> str:
+def _user_stamp(app_, name: str) -> str:
+    """What makes a known browser valid besides the name: the user row and the
+    time its password was set. A reset, a new password or a user created anew
+    under the same name ends it (SR6 A6-01)."""
+    from ..models import AuthCredential
+    try:
+        with app_.state.factory() as s:
+            user = auth_mod.find_user(s, name)
+            if user is None:
+                return ""
+            with tenancy.system():      # the factors of the user who logs in (read only)
+                at = s.scalar(select(AuthCredential.created_at).where(
+                    AuthCredential.owner_id == user.id, AuthCredential.kind == "password").limit(1))
+            return f"{user.id}:{at.isoformat() if at else '-'}"
+    except Exception:
+        return ""
+
+
+def _known_sig(app_, name: str, ts: int, stamp: str | None = None) -> str:
     import hashlib
     import hmac
-    return hmac.new(_error_key(app_), f"known:{name}:{ts}".encode(), hashlib.sha256).hexdigest()[:32]
+    stamp = _user_stamp(app_, name) if stamp is None else stamp
+    return hmac.new(_error_key(app_), f"known:{name}:{stamp}:{ts}".encode(), hashlib.sha256).hexdigest()[:32]
 
 
 def _known_entries(request: Request) -> list[tuple[int, str]]:
@@ -244,9 +263,12 @@ def known_device(request: Request, username: str) -> bool:
     import time as _t
     name = username.strip().lower()[:64]
     now = int(_t.time())
-    return bool(name) and any(now - ts < KNOWN_DAYS * 86400
-                              and hmac.compare_digest(sig, _known_sig(request.app, name, ts))
-                              for ts, sig in _known_entries(request))
+    entries = [(ts, sig) for ts, sig in _known_entries(request) if now - ts < KNOWN_DAYS * 86400]
+    if not name or not entries:
+        return False
+    stamp = _user_stamp(request.app, name)
+    return bool(stamp) and any(hmac.compare_digest(sig, _known_sig(request.app, name, ts, stamp))
+                               for ts, sig in entries)
 
 
 def remember_device(request: Request, response, username: str) -> None:
@@ -256,9 +278,12 @@ def remember_device(request: Request, response, username: str) -> None:
     if not name:
         return
     now = int(_t.time())
+    stamp = _user_stamp(request.app, name)
+    if not stamp:
+        return
     keep = [(ts, sig) for ts, sig in _known_entries(request)      # other users of this browser
-            if now - ts < KNOWN_DAYS * 86400 and sig != _known_sig(request.app, name, ts)]
-    keep = [(now, _known_sig(request.app, name, now))] + keep
+            if now - ts < KNOWN_DAYS * 86400 and sig != _known_sig(request.app, name, ts, stamp)]
+    keep = [(now, _known_sig(request.app, name, now, stamp))] + keep
     value = "~".join(f"{ts}.{sig}" for ts, sig in keep[:KNOWN_MAX])
     response.set_cookie(KNOWN_COOKIE, value, max_age=KNOWN_DAYS * 86400, path="/login", httponly=True,
                         samesite="lax", secure=request.url.scheme == "https")
@@ -389,12 +414,15 @@ app.add_middleware(BodyLimit)
 UNKNOWN_ERROR = "Aktion nicht möglich"
 
 
+_FALLBACK_KEY = secrets.token_bytes(32)    # only for this process: nothing to guess (SR6 A6-03)
+
+
 def _error_key(app_) -> bytes:
     from ..appconfig import key_for
     try:
         return key_for(app_.state.config)
     except Exception:
-        return b"mail-analyzer-errors"
+        return _FALLBACK_KEY
 
 
 def _error_sig(app_, text: str) -> str:
@@ -924,7 +952,26 @@ def _stand_in(msg: Message) -> bytes:
     return (head + "Content-Type: text/plain; charset=utf-8\r\n\r\n" + (msg.snippet or "")).encode("utf-8")
 
 
-def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: int | None = None) -> dict:
+def _remote_count(request: Request, message_id: int | None, tab: str) -> int | None:
+    """Remote content of a mail's HTML, counted before the pane's database
+    session opens: cleaning a big mail never holds a connection (SR6 phase 1)."""
+    if not message_id or tab != "message":
+        return None
+    with _session(request) as s:
+        msg = s.get(Message, message_id)
+        sha = msg.sha256 if msg is not None else None
+    if sha is None:
+        return None
+    try:
+        raw = request.app.state.store.get(sha)
+    except FileNotFoundError:
+        return None
+    body = extract_body(raw)
+    return sanitize_html(body.html, body.inline_images)[1] if body.html else 0
+
+
+def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: int | None = None,
+                  remote: int | None = None) -> dict:
     try:
         raw, raw_missing = request.app.state.store.get(msg.sha256), False
     except FileNotFoundError:
@@ -976,9 +1023,8 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
     ctx["dkim_count"] = len(by_name.get("dkim-signature", []))
     if tab == "message":
         body = extract_body(raw)
-        remote = 0
-        if body.html:
-            _, remote = sanitize_html(body.html, body.inline_images)
+        if remote is None:
+            remote = sanitize_html(body.html, body.inline_images)[1] if body.html else 0
         ctx["remote_count"] = remote
         ctx["attachments"] = body.attachments
         # confirmed contacts (authenticated as expected) may load images right away
@@ -1068,6 +1114,7 @@ def mail(
     special = view if view in ("drafts", "outbox") and not q.strip() and not folder else None
     if special and not config.sending_accounts:
         special, view = None, "inbox"
+    remote = _remote_count(request, msg, tab)
     with _session(request) as s:
         ui = effective_ui(s, config)
         current_folder = s.get(Folder, folder) if folder else None
@@ -1091,7 +1138,7 @@ def mail(
                 order="date" if order == "date" else "relevance")
         hl_terms = search.terms(search.parse(q.strip())) if q.strip() else []
         selected = s.get(Message, msg) if msg else None
-        pane = _pane_context(request, s, selected, tab, loc) if selected else None
+        pane = _pane_context(request, s, selected, tab, loc, remote) if selected else None
         if current_folder:
             title = f"{current_folder.account.name} · {current_folder.name}"
         else:
@@ -1183,9 +1230,10 @@ def bimi_svg(request: Request, digest: str):
 def message_pane(request: Request, message_id: int, tab: str = "message", loc: int | None = None):
     if tab not in dict(TABS):
         tab = "message"
+    remote = _remote_count(request, message_id, tab if tab in dict(TABS) else "message")
     with _session(request) as s:
         msg = _message_or_404(s, message_id)
-        p = _pane_context(request, s, msg, tab, loc)
+        p = _pane_context(request, s, msg, tab, loc, remote)
         return templates.TemplateResponse(request, "_pane.html", {"p": p, "ui": p["ui"]})
 
 

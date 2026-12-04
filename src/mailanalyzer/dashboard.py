@@ -89,7 +89,8 @@ def _light(auth_dmarc, risk, analysis_version, from_name, from_addr, auth_dmarc_
     if risk == "warn" or not ok or dmarc_conflict(auth_dmarc, auth_dmarc_delivery) \
             or brand_lookalike(from_name, from_addr, True):
         return "yellow"
-    return "green"
+    from .verdict import checked_now
+    return "green" if checked_now(analysis_version) else "grey"
 
 
 def _tls_version(value: str) -> str:

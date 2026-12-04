@@ -47,14 +47,16 @@ def help_home(request: Request):
 
 
 @router.get("/help/index.json")
-def help_index(request: Request) -> Response:
-    lang, _ = _lang(request)
+def help_index(request: Request, l: str = "") -> Response:  # noqa: E741
+    # the language named in the (cached) address, so address and content always agree (SR6 D6-07)
+    lang = l if l in ("de", "en") else _lang(request)[0]
     return Response(helpdocs.index_json(lang), media_type="application/json", headers=_CACHE)
 
 
 @router.get("/help/terms.json")
-def help_terms(request: Request) -> Response:
-    lang, _ = _lang(request)
+def help_terms(request: Request, l: str = "") -> Response:  # noqa: E741
+    # the language named in the (cached) address, so address and content always agree (SR6 D6-07)
+    lang = l if l in ("de", "en") else _lang(request)[0]
     return Response(helpdocs.terms_json(lang), media_type="application/json", headers=_CACHE)
 
 

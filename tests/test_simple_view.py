@@ -27,7 +27,7 @@ PHISH = (
 
 
 def msg(**kw) -> Message:
-    base = dict(id=1, sha256="0" * 64, size=1, source="upload", analysis_version=1,
+    base = dict(id=1, sha256="0" * 64, size=1, source="upload", analysis_version=99,
                 from_name=None, from_addr=None, auth_dmarc=None, content_risk=None)
     base.update(kw)
     return Message(**base)

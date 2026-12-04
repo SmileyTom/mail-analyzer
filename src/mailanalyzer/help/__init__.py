@@ -69,17 +69,27 @@ _SVG_ATTRS = {"aria-label", "aria-hidden", "class", "cx", "cy", "d", "fill", "fi
 def _svg_allowed(svg: str) -> bool:
     """Only plain drawing elements and attributes – no scripts, styles, links,
     foreign content or event handlers, whatever a file contains (SR5)."""
+    return _svg_tree(svg) is not None
+
+
+def _svg_tree(svg: str):
+    """The checked element tree, or None. DOCTYPE/entities, processing
+    instructions and CDATA are refused outright: the parser would hide them
+    from the check (SR6 D6-08)."""
     import xml.etree.ElementTree as ET
+    body = re.sub(r"^\s*<\?xml[^>]*\?>", "", svg)
+    if "<!DOCTYPE" in body.upper() or "<!ENTITY" in body.upper() or "<?" in body or "<![CDATA[" in body:
+        return None
     try:
-        root = ET.fromstring(svg)
+        root = ET.fromstring(body)
     except ET.ParseError:
-        return False
+        return None
     for el in root.iter():
         if not isinstance(el.tag, str) or el.tag.rpartition("}")[2] not in _SVG_TAGS:
-            return False
+            return None
         if any(a.rpartition("}")[2] not in _SVG_ATTRS or "url(" in v.lower() for a, v in el.attrib.items()):
-            return False
-    return True
+            return None
+    return root
 
 
 def diagram_svg(name: str, lang: str) -> str:
@@ -89,14 +99,16 @@ def diagram_svg(name: str, lang: str) -> str:
     for p in (ROOT / "diagrams" / f"{name}.{lang}.svg", ROOT / "diagrams" / f"{name}.de.svg",
               ROOT / "diagrams" / f"{name}.svg"):
         if p.is_file():
-            svg = p.read_text(encoding="utf-8")
-            if not _svg_allowed(svg):
+            root = _svg_tree(p.read_text(encoding="utf-8"))
+            if root is None:
                 return ""
-            svg = re.sub(r"<\?xml[^>]*>|<!--.*?-->", "", svg, flags=re.S).strip()
-            # no scripts, handlers or outside references, whatever a file contains
-            svg = re.sub(r"<script.*?</script>|\son\w+=\"[^\"]*\"|\s(?:xlink:)?href=\"(?!#)[^\"]*\"", "", svg,
-                         flags=re.S | re.I)
-            return svg.replace("<svg ", '<svg class="diagram" aria-hidden="true" focusable="false" ', 1)
+            # what goes into the page is the checked tree itself, written anew –
+            # never the file text the check looked at (SR6 D6-08)
+            import xml.etree.ElementTree as ET
+            ET.register_namespace("", "http://www.w3.org/2000/svg")
+            root.attrib.pop("class", None)
+            return ET.tostring(root, encoding="unicode").replace(
+                "<svg ", '<svg class="diagram" aria-hidden="true" focusable="false" ', 1)
     return ""
 
 

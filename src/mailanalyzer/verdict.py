@@ -276,7 +276,14 @@ def level_for_list(m: Message, strict: bool = True) -> str:
             or dmarc_conflict(m.auth_dmarc, m.auth_dmarc_delivery)
             or (strict and not ok)):
         return "yellow"
-    return "green"
+    return "green" if checked_now(m.analysis_version) else "grey"
+
+
+def checked_now(version) -> bool:
+    """A result of an older analysis is not trusted to be green: until the
+    background re-analysis has run it shows grey, like the reading pane (SR6 E6-04)."""
+    from .analysis import PIPELINE_VERSION
+    return (version or 0) >= PIPELINE_VERSION
 
 
 def _plain(title: str) -> str:

@@ -54,7 +54,7 @@ def _stored(res) -> Message:
         def add(self, _):
             pass
     m = Message(sha256="0" * 64, size=1, source="imap", from_addr="service@sender.example",
-                from_name="Bank Service", analysis_version=1)
+                from_name="Bank Service", analysis_version=99)
     store_results(S(), m, res, [], datetime.now(timezone.utc))
     return m
 
@@ -83,7 +83,7 @@ def test_provider_fail_is_never_green():
 
 def _never_green():
     m = Message(sha256="0" * 64, size=1, source="imap", from_addr="a@sender.example",
-                analysis_version=1, auth_dmarc="pass", auth_dmarc_delivery="fail")
+                analysis_version=99, auth_dmarc="pass", auth_dmarc_delivery="fail")
     assert not dmarc_ok(m.auth_dmarc, m.auth_dmarc_delivery)
     assert level_for_list(m) == "yellow"
     assert level_for_list(m, strict=False) == "yellow"

@@ -1264,6 +1264,8 @@ EN.update({  # settings pages, rows and groups (SR3 follow-up: settings rework)
     "Gleichzeitige KI-Anfragen pro Benutzer": "AI requests at the same time per user",
     "Die KI ist gerade ausgelastet – bitte gleich noch einmal versuchen": "The AI is busy right now – please try again shortly",
     "API-Schlüssel fehlt": "API key missing",
+    "Unerwartete Antwort der KI": "Unexpected answer from the AI",
+    "Die Mail ist nicht mehr vollständig gespeichert": "The mail is no longer fully stored",
     "Verbindung abgebrochen": "Connection lost",
     "Kleinbuchstaben, Ziffern, Punkt, Bindestrich; damit meldet sich die Person an.": "Lower-case letters, digits, dot, hyphen; the person signs in with it.",
     "Kleine Prüfergebnisse neben jeder Mail.": "Small check results next to each message.",

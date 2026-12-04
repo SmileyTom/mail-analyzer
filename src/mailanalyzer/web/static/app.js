@@ -1356,6 +1356,18 @@
       state.textContent = text;
       state.className = "save-state " + (cls || "muted");
     };
+    (function refocus() {
+      let want = null;
+      try { want = JSON.parse(sessionStorage.getItem("ma-refocus") || "null"); sessionStorage.removeItem("ma-refocus"); }
+      catch (e) { want = null; }
+      if (!want || !want.name) return;
+      let sel = '[name="' + CSS.escape(want.name) + '"]';
+      if (want.value !== null && want.value !== undefined) sel += '[value="' + CSS.escape(String(want.value)) + '"]';
+      const el = document.querySelector(sel);
+      if (!el) return;
+      if (typeof want.y === "number") window.scrollTo(0, want.y);
+      el.focus({ preventScroll: true });
+    })();
     const timers = new WeakMap();
     async function save(form, field) {
       say(T("Speichere …"));
@@ -1373,7 +1385,17 @@
         }
         form.querySelectorAll(".invalid").forEach(function (el) { el.classList.remove("invalid"); });
         if (field && field.dataset.clear) field.value = "";
-        if (field && field.dataset.reload) { window.location.reload(); return; }
+        if (field && field.dataset.reload) {
+          // the page reloads with the new look; the focus comes back to the same field,
+          // so a keyboard user can go on with the arrow keys (SR6 E6-06)
+          try {
+            sessionStorage.setItem("ma-refocus", JSON.stringify({
+              name: field.name || "", value: field.type === "radio" || field.type === "submit" ? field.value : null,
+              y: window.scrollY }));
+          } catch (e) { /* storage off: plain reload */ }
+          window.location.reload();
+          return;
+        }
         say(T("Gespeichert") + " ✓", "ok");
         const row = field && field.closest && field.closest(".setting-row");
         if (row) { row.classList.remove("just-saved"); void row.offsetWidth; row.classList.add("just-saved"); }

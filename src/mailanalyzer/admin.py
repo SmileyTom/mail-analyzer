@@ -138,6 +138,10 @@ def main(argv: list[str] | None = None) -> int:
     reset.add_argument("--user", help="Benutzername (Standard: der erste Admin)")
     sub.add_parser("auth-logout-all", help="alle Sitzungen abmelden")
     args = parser.parse_args(argv)
+    if args.cmd == "auth-reset" and args.user is not None and not args.user.strip():
+        # an empty name must not fall back to the first admin (SR6 E6-08)
+        print("--user braucht einen Benutzernamen.", file=sys.stderr)
+        return 2
     factory = _factory()
     if args.cmd == "auth-status":
         return cmd_status(factory)

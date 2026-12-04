@@ -11,13 +11,15 @@ import re
 
 
 def _unfold(text: str) -> list[str]:
-    lines: list[str] = []
+    # parts collected per logical line and joined once: appending to a growing
+    # string was quadratic for long folded lines (SR6 D6-06)
+    parts: list[list[str]] = []
     for line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
-        if line[:1] in (" ", "\t") and lines:
-            lines[-1] += line[1:]
+        if line[:1] in (" ", "\t") and parts:
+            parts[-1].append(line[1:])
         else:
-            lines.append(line)
-    return lines
+            parts.append([line])
+    return ["".join(p) for p in parts]
 
 
 def _unescape(v: str) -> str:

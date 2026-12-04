@@ -194,6 +194,21 @@ deleted, or its mails are moved to the trash first.
 
 ## Backup
 
+The backup below saves the **mailboxes** (as encrypted archives). The database –
+settings, users, contacts, tags, analysis results – and `data/secret.key` (it
+decrypts the passwords stored in the app) are not part of it. Before an update
+that changes the database, save both:
+
+```bash
+docker compose exec -T db pg_dump -U mailanalyzer -d mailanalyzer -Fc > mail-analyzer-db.dump
+cp data/secret.key secret.key.copy
+```
+
+Restore (into an empty database): `docker compose exec -T db pg_restore -U mailanalyzer -d mailanalyzer --clean --if-exists < mail-analyzer-db.dump`
+and put `secret.key` back into `data/`.
+
+### Mailbox archives
+
 1. Generate a long password and store it in your password manager:
    `openssl rand -base64 32`
 2. In `.env`: `MA_BACKUP_PASSWORD='…'`, `MA_BACKUP_DIR="/Users/<you>/Library/Mobile Documents/com~apple~CloudDocs/MailBackup"`

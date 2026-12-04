@@ -12,6 +12,8 @@ from mailanalyzer.verdict import level_for_list
 
 from tests.test_analysis import TRUST, dns_for_sender, fake_spf  # noqa: F401
 from tests.test_sr4_analysis import BODY, FAKE_AR, FAKE_RCV, RSPF, _stored
+from test_multi_user import two  # noqa: F401  (fixture)
+from test_simple_view import client  # noqa: F401  (fixture)
 
 # ------------------------------------------------------------------ R6-01 (B6-01)
 # The provider's hop as different MTAs write it; the spoof came from 90.1.2.7.
@@ -106,7 +108,8 @@ def test_non_ascii_capitals_do_not_hide_nesting(letter):
 def test_raw_text_end_ignores_unicode_case_folding():
     from mailanalyzer.htmldepth import flatten
     out = flatten("<style>p{}</ſtyle><p>Text</p>" + "<div>" * 300 + "x")
-    assert "<p>Text</p>" not in out       # still inside the style element, as the parser reads it
+    end = out.find("</style>")             # still inside the style element, as the parser reads it
+    assert out.startswith("<style>") and (end < 0 or end > out.find("<p>Text</p>"))
 
 
 # ------------------------------------------------------------------ R6-03 (C6-02)
@@ -399,3 +402,227 @@ def test_traffic_light_dots_have_a_symbol_and_the_yellow_one_an_outline():
     for level in ("red", "yellow", "green", "grey"):
         assert re.search(rf"\.light\.l-{level}::before\s*\{{\s*content:", css), level
     assert re.search(r"\.light\.l-yellow\s*\{[^}]*box-shadow", css)
+
+
+# ------------------------------------------------------------------ R6-12 (A6-01, A6-03)
+def test_known_browser_ends_with_a_new_password_and_logout(two):  # noqa: F811
+    from test_multi_user import NAMES, ORIGIN, PASSWORD, _login
+
+    from mailanalyzer import auth, tenancy
+    from mailanalyzer.db import session_scope
+    from mailanalyzer.web import app as webapp
+    webapp._failures.clear()
+    _login(two, 2, two.secrets[2])
+    known = two.cookies.get(webapp.KNOWN_COOKIE)
+    assert known and webapp.known_device(_Req(two, known), NAMES[2])
+    with session_scope(webapp.app.state.factory) as s, tenancy.as_user(2):
+        auth.set_password(s, PASSWORD[2] + "-neu")              # reset / new password
+    assert not webapp.known_device(_Req(two, known), NAMES[2])
+    r = two.post("/logout", headers=ORIGIN, follow_redirects=False)
+    assert any(h.startswith(webapp.KNOWN_COOKIE + "=") and "Max-Age=0" in h
+               for h in r.headers.get_list("set-cookie"))
+
+
+class _Req:
+    def __init__(self, client, value):
+        from mailanalyzer.web import app as webapp
+        self.app = webapp.app
+        self.cookies = {webapp.KNOWN_COOKIE: value}
+
+
+def test_error_key_without_app_key_is_not_a_constant(monkeypatch):
+    from types import SimpleNamespace
+
+    from mailanalyzer.web import app as webapp
+
+    def broken(cfg):
+        raise RuntimeError("no key")
+    monkeypatch.setattr("mailanalyzer.appconfig.key_for", broken)
+    key = webapp._error_key(SimpleNamespace(state=SimpleNamespace(config=None)))
+    assert key != b"mail-analyzer-errors" and len(key) == 32
+
+
+# ------------------------------------------------------------------ R6-18 (E6-04, E6-08)
+def test_older_green_results_show_grey_until_checked_again():
+    from types import SimpleNamespace
+
+    from mailanalyzer.analysis import PIPELINE_VERSION
+    from mailanalyzer.dashboard import _light
+    m = SimpleNamespace(analysis_version=PIPELINE_VERSION - 1, auth_dmarc="pass", auth_dmarc_delivery=None,
+                        content_risk="ok", contact_check=None, ai_verdict=None, from_name="Shop",
+                        from_addr="news@shop.example")
+    assert level_for_list(m) == "grey"
+    assert _light("pass", "ok", PIPELINE_VERSION - 1, "Shop", "news@shop.example") == "grey"
+    m.analysis_version = PIPELINE_VERSION
+    assert level_for_list(m) == "green"
+    m.analysis_version, m.auth_dmarc = PIPELINE_VERSION - 1, "fail"
+    assert level_for_list(m) == "red"                        # an old warning stays a warning
+
+
+def test_auth_reset_refuses_an_empty_user_name(capsys, tmp_path, monkeypatch):
+    from mailanalyzer import admin
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/t.db")   # never the real data folder
+    monkeypatch.setattr(admin, "_factory", lambda: pytest.fail("no database for a refused call"))
+    assert admin.main(["auth-reset", "--user", "  "]) == 2
+    assert "Benutzernamen" in capsys.readouterr().err
+
+
+# ------------------------------------------------------------------ R6-13 (B6-04)
+@pytest.mark.parametrize("ip, public", [
+    ("100.64.12.34", True), ("2001:0:5ef5:79fd:0:59d:a0e5:ba1", True), ("2002:550a:141e::1", True),
+    ("198.18.0.1", True), ("10.1.2.3", False), ("172.20.0.1", False), ("192.168.1.1", False),
+    ("127.0.0.1", False), ("fe80::1", False), ("fd00::5", False), ("::ffff:10.0.0.1", False),
+    ("::ffff:100.64.0.1", True), ("not-an-ip", False)])
+def test_only_private_addresses_count_as_inside_the_provider(ip, public):
+    from mailanalyzer.analysis.received import _is_public
+    assert _is_public(ip) is public
+
+
+# ------------------------------------------------------------------ R6-14 (D6-05)
+@pytest.mark.parametrize("body", [
+    {"choices": "abc"}, {"choices": [None]}, {"choices": [{"message": "hi"}]},
+    {"choices": [{"message": {"content": None, "tool_calls": "abc"}}]},
+    {"choices": [{"message": {"content": None, "tool_calls": [{"function": "x"}]}}]},
+    {"choices": [{"message": {"content": None, "tool_calls": [{"id": "1", "function": {"name": "x",
+                                                                                       "arguments": "[1]"}}]}}]},
+    {"choices": [{"message": {"content": ["a"]}}]}, {"choices": [{"message": {"content": 5}}]}])
+def test_odd_assistant_answers_are_an_error_message(monkeypatch, body):
+    import io
+    import json as _json
+
+    from mailanalyzer import assistant
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+    monkeypatch.setattr(assistant._OPENER, "open", lambda req, timeout=None: Resp(_json.dumps(body).encode()))
+    monkeypatch.setattr(assistant, "guard", lambda cfg: None)
+    cfg = {"kind": "compatible", "base_url": "http://ai.example/v1", "model": "m"}
+    try:                    # an error message or an answer – never an internal error
+        assistant.ask(cfg, "Frage", _NoTools())
+    except assistant.AssistantError:
+        pass
+
+
+class _NoTools:
+    def __getattr__(self, name):
+        def call(*a, **k):
+            return {}
+        return call
+
+
+@pytest.mark.parametrize("kind, body", [
+    ("compatible", {"data": "abc"}), ("compatible", {"data": [{"id": 1}, {"id": "a"}]}), ("compatible", {"data": [None]}),
+    ("gemini", {"models": "abc"}), ("gemini", {"models": [{"supportedGenerationMethods": ["generateContent"]}]})])
+def test_odd_model_lists_are_an_error_message_or_empty(monkeypatch, kind, body):
+    import io
+    import json as _json
+
+    from mailanalyzer import assistant
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+    monkeypatch.setattr(assistant._OPENER, "open", lambda req, timeout=None: Resp(_json.dumps(body).encode()))
+    monkeypatch.setattr(assistant, "guard", lambda cfg: None)
+    try:
+        out = assistant.list_models({"kind": kind, "base_url": "http://ai.example/v1", "api_key": "k"})
+    except assistant.AssistantError:
+        return
+    assert isinstance(out, list)
+
+
+# ------------------------------------------------------------------ R6-15 (A6-04, A6-06, D6-06)
+def test_theme_name_drops_lone_surrogates():
+    from mailanalyzer.themes import clean_list, make
+    assert make("a\ud800b\U000f0000c", {}, {})["name"] == "abc"
+    stored = clean_list([{"id": "abcd1234", "name": "x\udfffy", "light": {}, "dark": {}}])
+    assert stored[0]["name"] == "xy" and stored[0]["id"] == "abcd1234"
+    stored[0]["name"].encode("utf-8")
+
+
+def test_a_huge_known_tab_list_is_not_walked():
+    from mailanalyzer.config import ALL_TABS, AppConfig
+    from mailanalyzer import settings as st
+    huge = ["x"] * 2_000_000 + list(ALL_TABS)
+
+    class S:
+        pass
+    orig = st.user_value
+    try:
+        st.user_value = lambda s, key: {st.KNOWN_TABS: huge, "visible_tabs": ["message"]}
+        t0 = time.monotonic()
+        ui = st.effective_ui(S(), AppConfig())
+        assert time.monotonic() - t0 < 0.5
+        assert "message" in ui.visible_tabs
+    finally:
+        st.user_value = orig
+
+
+def test_vcard_unfold_is_linear():
+    from mailanalyzer.vcard import _unfold
+    text = "BEGIN:VCARD\r\nNOTE:" + "\r\n x" * 400_000 + "\r\nEND:VCARD\r\n"
+    t0 = time.monotonic()
+    lines = _unfold(text)
+    assert time.monotonic() - t0 < 1
+    assert lines[1] == "NOTE:" + "x" * 400_000 and lines[2] == "END:VCARD"
+
+
+# ------------------------------------------------------------------ R6-16 (D6-07, D6-08)
+@pytest.mark.parametrize("svg", [
+    '<!DOCTYPE svg [<!ENTITY a "x">]><svg xmlns="http://www.w3.org/2000/svg"><text>&a;</text></svg>',
+    '<svg xmlns="http://www.w3.org/2000/svg"><?foo > <img src=x onerror=alert(1)> ?><rect/></svg>',
+    '<svg xmlns="http://www.w3.org/2000/svg"><text><![CDATA[<img src=x>]]></text></svg>'])
+def test_svg_with_hidden_markup_is_refused(svg):
+    from mailanalyzer import help as helpdocs
+    assert not helpdocs._svg_allowed(svg)
+
+
+def test_diagrams_are_written_from_the_checked_tree():
+    from mailanalyzer import help as helpdocs
+    files = sorted((helpdocs.ROOT / "diagrams").glob("*.svg"))
+    for f in files:
+        name = f.name.split(".")[0]
+        out = helpdocs.diagram_svg(name, "de")
+        assert out.startswith("<svg") and 'class="diagram"' in out and "<?" not in out and "<!" not in out
+
+
+def test_help_index_follows_the_language_in_the_address(client):
+    import json
+    de = json.loads(client.get("/help/index.json?v=1&l=de").text)
+    en = json.loads(client.get("/help/index.json?v=1&l=en").text)
+    assert {i["sec"]: i["s"] for i in de}["start"] == "Erste Schritte"
+    assert {i["sec"]: i["s"] for i in en}["start"] == "Getting started"
+
+
+# ------------------------------------------------------------------ R6-17 (C6-03)
+_FIDELITY = {
+    "font-table": '<font face=Georgia color=green><table><tr><td>A</font></td><td>B</td></tr></table>',
+    "b-div": '<b>fett<div style="border:2px solid red">innen</b> weiter</div>',
+    "colours": '<p><font color=red><font color=blue>eins<p>zwei<p>drei',
+    "deep-b": '<b>x' + '<div>' * 9 + 'y</b>' + '</div>' * 9 + '<p>soll normal sein</p>',
+    "xmp": '<xmp>if a < b then</xmp>',
+    "mi": '<span>a<mi>b</span>c</mi>d',
+    "fuzz": '<b>w1<table><tr><td>w3</pre>w5<col>w7</center>w9<button>w11</b>w13',
+}
+
+
+@pytest.mark.parametrize("name", list(_FIDELITY))
+def test_flattened_misnested_mail_looks_as_in_the_browser(name):
+    """The cleaner's result is the same with and without the rewrite – the
+    rewrite runs for any mail with many tags, so it must not change the look."""
+    import nh3
+
+    from mailanalyzer.htmldepth import flatten
+    tags = set(nh3.ALLOWED_TAGS) | {"font", "div", "table", "tbody", "tr", "td", "p", "b", "xmp", "span"}
+
+    def clean(h):
+        return nh3.clean(h, tags=tags, attributes={"*": {"style", "color", "face", "class"}})
+    html = _FIDELITY[name] + "<br>" * 300                    # enough tags for the rewrite to run
+    assert clean(flatten(html)) == clean(html)

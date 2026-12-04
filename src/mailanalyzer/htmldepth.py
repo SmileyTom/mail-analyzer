@@ -72,6 +72,8 @@ _SETS = {
     "listitem": _SCOPE | {"ol", "ul"},
     "table": {"html", "table", "template"},
 }
+# special only inside <math>/<svg>; elsewhere ordinary unknown elements (SR6 C6-03)
+_FOREIGN_ONLY = {"mi", "mo", "mn", "ms", "mtext", "annotation-xml", "foreignobject", "desc"}
 _FORMATTING = {"a", "b", "big", "code", "em", "font", "i", "nobr", "s", "small", "strike", "strong", "tt", "u"}
 _MARKERS = {"applet", "marquee", "object", "template", "td", "th", "caption"}
 _HEADINGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
@@ -118,13 +120,20 @@ class _Model:
         return best
 
     # -- changes
+    def foreign(self) -> bool:
+        return self.top("svg") >= 0 or self.top("math") >= 0
+
+    def special(self, name: str) -> bool:
+        return name in _SPECIAL and (name not in _FOREIGN_ONLY or self.foreign())
+
     def push(self, name: str, tag: str) -> None:
         keep = self.kept < self.max_depth
         idx = len(self.stack)
+        plain = name in _FOREIGN_ONLY and not self.foreign()
         self.stack.append((name, keep, tag))
         self.pos.setdefault(name, []).append(idx)
         for kind, names in _SETS.items():
-            if name in names:
+            if name in names and not plain:
                 self.sets[kind].append(idx)
         if keep:
             self.kept += 1
@@ -136,21 +145,26 @@ class _Model:
         """Close everything down to and including position ``idx``. Formatting
         elements closed on the way (not by their own end tag) are reopened later,
         as the parser does."""
+        closed: list[tuple[str, str]] = []
         while len(self.stack) > idx:
             name, keep, tag = self.stack.pop()
             i = len(self.stack)
             self.pos[name].pop()
-            for kind, names in _SETS.items():
-                if name in names:
+            for kind in _SETS:
+                if self.sets[kind] and self.sets[kind][-1] == i:
                     self.sets[kind].pop()
-            if keep:
+            if keep is not False:
                 self.kept -= 1
+            if keep:
                 self.out.append(f"</{name}>")
             if name in _MARKERS:
                 self.pending.clear()
-            elif remember and name in _FORMATTING and not (i == idx and name == own):
-                self.pending.append((name, tag))
-                del self.pending[:-MAX_PENDING]
+                closed.clear()
+            elif keep is not None and remember and name in _FORMATTING and not (i == idx and name == own):
+                closed.append((name, tag))
+        # reopened outermost first, as the parser does (SR6 C6-03: innermost first swapped colours)
+        self.pending.extend(reversed(closed))
+        del self.pending[:-MAX_PENDING]
 
     def reopen_tag(self, name: str, tag: str) -> str | None:
         """The start tag to write again – shortened when long, none once the
@@ -212,7 +226,7 @@ def _start(m: _Model, name: str, tag: str, self_closing: bool) -> None:
             m.pop_to(i)
     if name in ("a", "nobr") and m.top(name) >= 0:
         _end(m, name)                             # a second <a> closes the first one
-    if name not in _SPECIAL or name in ("applet", "marquee", "object") or name in _VOID:
+    if not m.special(name) or name in ("applet", "marquee", "object") or name in _VOID:
         m.reconstruct()
     if name in _VOID or self_closing:
         if m.kept < m.max_depth:
@@ -237,22 +251,24 @@ def _end(m: _Model, name: str) -> None:
                 del m.pending[k]
                 return
         i = m.top(name)
-        if i < 0:
+        if i < 0 or m.stack[i][1] is None:
+            return
+        if i < m.top_set("scope"):               # not in scope (<font><table><td>…</font>): ignored
             return
         if i >= m.top_set("special"):
             m.pop_to(i, own=name)
             return
-        # across a block (<font><p>a</font>…): the parser ends the formatting but
-        # keeps the block open – close both here and reopen the block
-        above = m.stack[i + 1:]
-        if len(above) <= MAX_REOPEN:
-            m.pop_to(i, own=name, remember=False)
-            for n, _, tag in above:
-                tag = m.reopen_tag(n, tag)
-                if tag is None:        # out of budget: what is still open stays closed
-                    break
-                m.push(n, tag)
-        return                                   # deeper: kept open (overestimate, safe)
+        # across a block (<b>a<div>b</b> c</div>): the parser's adoption agency ends the
+        # formatting inside the block and keeps the block. The end tag is written as it
+        # stands and the parser does that work; here the element stays on the stack,
+        # silent (counted for the depth, never closed or reopened) – an overestimate,
+        # so the limit still holds (SR6 C6-03: closing and reopening the block drew it
+        # twice, and deep cases dropped the end tag)
+        if m.stack[i][1]:
+            m.emit(f"</{name}>")
+        n_, _keep, tag_ = m.stack[i]
+        m.stack[i] = (n_, None if _keep else False, tag_)
+        return
     i = m.top(name)
     if name == "p":
         if i >= 0 and i > m.top_set("button"):
@@ -271,7 +287,7 @@ def _end(m: _Model, name: str) -> None:
         ok = i >= m.top_set("listitem")
     elif name in {"table", "tr", "td", "th", "caption"} | _TABLE_PARTS:
         ok = i >= m.top_set("table")
-    elif name in _SPECIAL:
+    elif m.special(name):
         ok = i >= m.top_set("scope")
     else:                                         # "any other end tag": not across a special element
         ok = i >= m.top_set("special")
@@ -314,10 +330,14 @@ def flatten(html: str, max_depth: int = MAX_DEPTH) -> str:
             else:
                 e = re.compile(rf"</{_ascii_ci(name)}(?=[\t\n\f\r />])").search(html, pos)
                 end = e.start() if e else n
-            # raw text without any markup in it, for a parser that reads it as
-            # markup after all (<style> inside <svg>, a dropped <title>): "<!--"
-            # goes (CSS ignores it), every other "<" becomes "&lt;" (the same
-            # character in <title>/<textarea>; CSS has no use for it)
-            m.emit(html[pos:end].replace("<!--", "").replace("<", "&lt;"))
+            raw = html[pos:end]
+            if m.foreign() or name in ("noscript", "title", "textarea") or not m.stack \
+                    or m.stack[-1][0] != name or not m.stack[-1][1]:
+                # a parser may read it as markup after all (<style> inside <svg>, <noscript>
+                # without scripting, a dropped element): no markup in it – "<!--" goes,
+                # every other "<" becomes "&lt;" (the same character in <title>/<textarea>)
+                raw = raw.replace("<!--", "").replace("<", "&lt;")
+            # elsewhere raw text stays as written: "a < b" in <xmp>, "<" in CSS (SR6 C6-03)
+            m.emit(raw)
             pos = end
     return "".join(m.out)

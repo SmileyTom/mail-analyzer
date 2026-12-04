@@ -478,7 +478,12 @@ async def message_ai_opinion(request: Request, message_id: int):
         lang = effective_ui(s, request.app.state.config).language
     tools = Tools(request.app.state.factory, request.app.state.config, request.app.state.store, level,
                   str(request.base_url).rstrip("/"))
-    data = await run_in_threadpool(tools.get_message, message_id, at_least(level, "headers"), at_least(level, "body"))
+    from ..mcptools import ToolError
+    try:
+        data = await run_in_threadpool(tools.get_message, message_id, at_least(level, "headers"),
+                                       at_least(level, "body"))
+    except ToolError:                 # e.g. the raw mail is missing in the archive (SR6 D6-05)
+        return _fail(request, "Die Mail ist nicht mehr vollständig gespeichert")
     data.pop("link", None)
     prompt = (f"Write summary and reasons in {'German' if lang == 'de' else 'English'}.\n\n<message>\n"
               f"{json.dumps(data, ensure_ascii=False, default=str)[:40_000]}\n</message>")

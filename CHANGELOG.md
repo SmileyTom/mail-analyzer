@@ -5,7 +5,9 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## 1.5.0 – 2026-12-04
 
-**Before updating:** the update changes the database (migration 0023) – make a backup first.
+**Before updating:** the update changes the database (migration 0023) – save the database and
+`data/secret.key` first (commands in [docs/SETUP.md](docs/SETUP.md#backup); the app's own backup holds
+the mailboxes, not the database).
 
 ### New
 
@@ -46,6 +48,12 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   longer pales the traffic light.
 - Traffic light: each dot carries a symbol (✕, !, ✓) and the yellow one an outline, so it does not
   depend on colour alone; in the lists it has a text for screen readers.
+- Display settings by keyboard: after choosing a theme, brightness, language or text size the
+  focus returns to the same field, so the arrow keys go on through the choices.
+- Mail with many tags keeps its look: the rewrite that limits deep nesting now follows the
+  browser for misnested formatting (no split tables, doubled boxes, swapped colours or text that
+  stays bold) and leaves text in `<xmp>` and style sheets as written. The quote of a reply and
+  the count of remote content are prepared outside the database session.
 - Wording: "mailbox" throughout instead of a mix of account and mailbox; the status page shows
   mailboxes as cards with "read + tidy" or "read only".
 
@@ -137,6 +145,26 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   sends.
 - Address book: a contact whose mail was signed (DKIM) before is only confirmed with that
   signature; SPF alone no longer counts as a match.
+- Known browser: the mark that spares a browser the wait after wrong guesses for its user name now
+  ends with a new password, a reset of the login, a user created anew under the same name and
+  with signing out. Without an app key the server signs it with a key of its own process instead
+  of a fixed one.
+- Trust boundary: only private, loopback and link-local addresses count as inside a provider;
+  shared address space of internet providers (100.64.0.0/10), Teredo, 6to4 and similar ranges are
+  outside.
+- After an update, mail whose last analysis is older than the current one shows a grey "still
+  being checked" light in the list, the statistics and MCP until it has been analysed again,
+  instead of an earlier green. Earlier warnings stay.
+- AI answers of any unexpected shape (assistant, connection test, every provider kind) give an
+  error message instead of an internal error; so does a second opinion for a mail whose stored
+  original is missing.
+- Settings: a theme name with a broken character can no longer lock the settings; long lists of
+  known tabs from an import are cut; folded vCard lines are joined in linear time (a 5 MB file
+  took 11 seconds).
+- Help: the search index and the explanations come in the language named in their address; the
+  diagrams are written from the checked drawing, not from the file text, and files with
+  declarations or processing instructions are refused.
+- `mail-analyzer-admin auth-reset --user ""` is refused instead of resetting the first admin.
 - Resetting a login (Settings → Users or `mail-analyzer-admin auth-reset`) also revokes the user's
   MCP access keys.
 - Postgres row-level security: a user's statements can no longer insert or change rows of

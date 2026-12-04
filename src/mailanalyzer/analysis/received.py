@@ -53,11 +53,22 @@ def _split_clauses(value: str) -> dict[str, str]:
     return clauses
 
 
+# Inside a provider's own network: private, loopback and link-local addresses
+# only. "Not globally routable" is not "internal" – CGNAT (100.64/10), Teredo,
+# 6to4, benchmark and documentation ranges are somebody else's (SR6 B6-04).
+_INTERNAL = [ipaddress.ip_network(n) for n in (
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "169.254.0.0/16", "0.0.0.0/8",
+    "::1/128", "::/128", "fe80::/10", "fc00::/7")]
+
+
 def _is_public(ip: str) -> bool:
     try:
-        return ipaddress.ip_address(ip).is_global
+        addr = ipaddress.ip_address(ip)
     except ValueError:
         return False
+    if addr.version == 6 and addr.ipv4_mapped is not None:
+        addr = addr.ipv4_mapped
+    return not any(addr in net for net in _INTERNAL if net.version == addr.version)
 
 
 def _groups(text: str) -> list[str]:

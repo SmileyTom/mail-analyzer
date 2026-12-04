@@ -464,6 +464,7 @@ def logout(request: Request):
             row.revoked_at = utcnow()
     resp = RedirectResponse("/login", status_code=303)
     resp.delete_cookie(auth.COOKIE, path="/")
+    resp.delete_cookie(_webapp().KNOWN_COOKIE, path="/login")    # signing out forgets the browser (SR6 A6-01)
     return resp
 
 

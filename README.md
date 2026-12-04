@@ -60,7 +60,7 @@ detected from the address, connection test) and the encrypted backup.
 </table>
 
 * Update: `docker compose pull && docker compose up -d` – check the [changelog](CHANGELOG.md)
-  first; some releases ask for a database backup before updating.
+  first; some releases ask for a database backup before updating ([how](docs/SETUP.md#backup)).
 * Other port: `MA_PORT=8081 docker compose up -d` · remove including all data: `docker compose down -v`
 
 The app is only reachable from this computer. Opened from another address before the setup is

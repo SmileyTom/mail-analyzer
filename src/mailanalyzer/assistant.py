@@ -134,7 +134,15 @@ def _with_limits(fn):
     @wraps(fn)
     def run(cfg, *args, **kwargs):
         with _limited(cfg):
-            return fn(cfg, *args, **kwargs)
+            try:
+                return fn(cfg, *args, **kwargs)
+            except AssistantError:
+                raise
+            except (TypeError, KeyError, AttributeError, IndexError, ValueError, RecursionError) as exc:
+                # an answer of a shape nobody expected (any provider format, also
+                # the SDK's objects): an error message, never an internal error (SR6 D6-05)
+                log.warning("unexpected AI answer in %s: %r", fn.__name__, exc)
+                raise AssistantError("Unerwartete Antwort der KI") from exc
     return run
 
 

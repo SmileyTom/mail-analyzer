@@ -210,8 +210,8 @@ _ID = re.compile(r"^[0-9a-f]{8}$")
 def make(name: str, light: dict, dark: dict, theme_id: str | None = None) -> dict:
     """A checked theme. A stored theme keeps its id (``theme_id``), so the
     user's choice stays when the checks get stricter."""
-    name = "".join(c for c in str(name or "")[:200] if unicodedata.category(c) not in ("Cc", "Cf"))
-    name = " ".join(name.split())[:40] or "Eigenes Thema"      # no direction overrides (SR5 A5-08)
+    name = "".join(c for c in str(name or "")[:200] if unicodedata.category(c) not in ("Cc", "Cf", "Cs", "Co", "Cn"))
+    name = " ".join(name.split())[:40] or "Eigenes Thema"      # SR5 A5-08, SR6 A6-04
     theme = {"name": name, "light": _stable(light, False), "dark": _stable(dark, True)}
     if isinstance(theme_id, str) and _ID.match(theme_id):
         theme["id"] = theme_id
