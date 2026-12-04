@@ -20,7 +20,7 @@ from functools import lru_cache
 from datetime import datetime, timezone
 from dataclasses import dataclass, field
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from .analysis.dmarccheck import org_domain
@@ -69,8 +69,21 @@ BRANDS: dict[str, tuple[str, ...]] = {
     "Facebook": ("facebook.com", "facebookmail.com", "meta.com"),
     "WhatsApp": ("whatsapp.com",),
 }
-_BRAND_RE = {name: re.compile(r"(?<![a-z0-9])" + re.escape(name.lower()).replace(r"\ ", r"[\s._-]*") + r"(?![a-z0-9])")
-             for name in BRANDS}
+# in longer names I/l/1 and o/0 are taken for each other ("PayPaI", "Amaz0n");
+# short ones (O2, UPS) would match ordinary text that way
+_ALIKE = {"l": "[l1i]", "i": "[il1]", "o": "[o0]"}
+
+
+def _brand_rx(name: str) -> re.Pattern:
+    """Brand name as a reader takes it: in the skeleton form, with up to two
+    separators between letters ("Pay Pal", "P.a.y.P.a.l") (SR4 B4-02)."""
+    letters = [c for c in skeleton(name) if not c.isspace()]
+    fuzzy = sum(c.isalpha() for c in letters) >= 4
+    parts = [(_ALIKE.get(c) if fuzzy else None) or re.escape(c) for c in letters]
+    return re.compile(r"(?<![a-z0-9])" + r"[\s._-]{0,2}".join(parts) + r"(?![a-z0-9])")
+
+
+_BRAND_RE = {name: _brand_rx(name) for name in BRANDS}
 
 # technical finding title → plain-language explanation
 PLAIN: dict[str, str] = {
@@ -89,6 +102,7 @@ PLAIN: dict[str, str] = {
     "Reply-To führt zu anderer Domain (Freemail)": "Antworten würden an eine private Freemail-Adresse gehen, nicht an den angeblichen Absender – typisch für Betrug.",
     "Reply-To führt zu anderer Domain": "Antworten würden an eine andere Adresse gehen als die des Absenders.",
     "Mehrere From-Header": "Die Mail gibt mehrere Absender an – ein Fälschungsversuch.",
+    "Richtungszeichen im Linktext": "Ein Linktext enthält unsichtbare Zeichen, die die Schreibrichtung umdrehen – so lässt sich eine andere Adresse vortäuschen.",
     "Linktext per CSS eingeblendet": "Ein Link bekommt seinen sichtbaren Text erst über die Gestaltung – so lässt sich ein harmloses Ziel vortäuschen.",
     "Absenderzeile mehrdeutig": "Die Absenderzeile ist so gebaut, dass Programme verschiedene Absender lesen – ein Fälschungsversuch.",
     "Nicht signierter Inhalt angehängt (DKIM l=)": "Die Signatur deckt nur den Anfang der Mail ab – der Rest kann von jemand anderem angehängt worden sein.",
@@ -229,16 +243,36 @@ def hard_fail(auth_dmarc: str | None, auth_dmarc_delivery: str | None) -> bool:
     return auth_dmarc == "fail" and auth_dmarc_delivery != "pass"
 
 
+def dmarc_conflict(auth_dmarc: str | None, auth_dmarc_delivery: str | None) -> bool:
+    """Our own check passes, but the provider's trusted Authentication-Results
+    said fail at delivery (SR4 B4-01). Never green, the provider saw the
+    connection itself."""
+    return auth_dmarc == "pass" and auth_dmarc_delivery == "fail"
+
+
+def dmarc_ok(auth_dmarc: str | None, auth_dmarc_delivery: str | None) -> bool:
+    """The sender is confirmed: DMARC passes and the provider did not say fail."""
+    return auth_dmarc == "pass" and auth_dmarc_delivery != "fail"
+
+
+def dmarc_ok_sql():
+    """dmarc_ok() as a WHERE clause."""
+    return (Message.auth_dmarc == "pass") & or_(Message.auth_dmarc_delivery.is_(None),
+                                                Message.auth_dmarc_delivery != "fail")
+
+
 def level_for_list(m: Message, strict: bool = True) -> str:
     if m.analysis_version == 0 and not (m.auth_dmarc or m.content_risk):
         return "grey"
+    ok = dmarc_ok(m.auth_dmarc, m.auth_dmarc_delivery)
     if (m.content_risk == "high" or hard_fail(m.auth_dmarc, m.auth_dmarc_delivery)
             or m.contact_check == "mismatch"
-            or claimed_brand(m.from_name, m.from_addr, m.auth_dmarc == "pass")):
+            or claimed_brand(m.from_name, m.from_addr, ok)):
         return "red"
     if (m.content_risk == "warn" or m.contact_check == "changed" or m.ai_verdict in ("caution", "suspicious")
-            or brand_lookalike(m.from_name, m.from_addr, m.auth_dmarc == "pass")
-            or (strict and m.auth_dmarc not in ("pass",))):
+            or brand_lookalike(m.from_name, m.from_addr, ok)
+            or dmarc_conflict(m.auth_dmarc, m.auth_dmarc_delivery)
+            or (strict and not ok)):
         return "yellow"
     return "green"
 
@@ -255,15 +289,15 @@ def _plain(title: str) -> str:
 def is_known_sender(s: Session, addr: str | None, before_id: int | None = None) -> bool:
     """Mail from this address came in before (at least twice) or was sent to it.
     Only mail that really came from there counts: synced from a mailbox (an
-    upload can claim any sender) and DMARC-authenticated (a forged From
-    proves nothing)."""
+    upload can claim any sender) and DMARC-authenticated without the provider
+    contradicting it (a forged From proves nothing)."""
     if not addr:
         return False
     from .compose import known_addresses
     low = addr.lower()
     stmt = select(func.count()).select_from(Message).where(func.lower(Message.from_addr) == low,
                                                            Message.source == "imap",
-                                                           Message.auth_dmarc == "pass")
+                                                           dmarc_ok_sql())
     if before_id is not None:
         stmt = stmt.where(Message.id != before_id)
     if (s.scalar(stmt) or 0) >= 2:
@@ -279,21 +313,26 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
     v = Verdict(level="green", headline="", sender=sender, sender_domain=domain)
     reasons = v.reasons
 
-    brand = claimed_brand(m.from_name, m.from_addr, m.auth_dmarc == "pass")
+    ok = dmarc_ok(m.auth_dmarc, m.auth_dmarc_delivery)
+    brand = claimed_brand(m.from_name, m.from_addr, ok)
     if brand:
         v.impersonates = brand
         reasons.append(Reason("red", "Gibt sich als {brand} aus – kommt aber von {domain}.",
                               "Echte Mails von {brand} kommen von {domains}.",
                               {"brand": brand, "domain": domain or "?", "domains": ", ".join(BRANDS[brand][:3])}))
 
-    lookalike = brand_lookalike(m.from_name, m.from_addr, m.auth_dmarc == "pass")
+    lookalike = brand_lookalike(m.from_name, m.from_addr, ok)
     if lookalike:
         reasons.append(Reason("yellow", "Nennt sich {brand}, kommt aber von {domain} – gehört diese Domain wirklich zu {brand}?",
                               "Die Domain ist bestätigt, enthält aber nur den Namen {brand}. Echte Mails von {brand} kommen von {domains}.",
                               {"brand": lookalike, "domain": domain, "domains": ", ".join(BRANDS[lookalike][:3])}))
 
     dmarc = m.auth_dmarc
-    if dmarc == "pass":
+    if dmarc_conflict(dmarc, m.auth_dmarc_delivery):
+        reasons.append(Reason("yellow", "Widersprüchlich: Dein Provider hat den Absender bei der Zustellung nicht bestätigt.",
+                              "Das Prüfergebnis deines Providers lautet DMARC „fail“, die eigene Prüfung ergibt „pass“. "
+                              "Der Provider hat die Verbindung selbst gesehen – im Zweifel gilt der Absender als nicht bestätigt."))
+    elif dmarc == "pass":
         reasons.append(Reason("green", "Absender bestätigt: Die Mail kommt wirklich von {org}.",
                               "DMARC bestanden – der Server ist von der Domain dafür freigegeben.", {"org": org}))
     elif dmarc == "fail" and m.auth_dmarc_delivery == "pass":

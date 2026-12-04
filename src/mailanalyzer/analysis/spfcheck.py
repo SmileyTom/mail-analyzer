@@ -60,7 +60,7 @@ def find_boundary(ctx: AnalysisContext) -> dict:
                 break  # left the provider's infrastructure
             if hop["from_ip"] and not hop["public_ip"]:
                 continue  # internal hop
-            if hop["from_ip"] and (ctx.is_trusted_host(hop["from_rdns"]) or ctx.is_trusted_host(hop["from_helo"])):
+            if hop["from_ip"] and ctx.is_trusted_host(hop["from_rdns"]):   # not the HELO (SR4 B4-01)
                 candidate = hop  # provider-internal relay with public IP
                 continue
             if hop["from_ip"]:
@@ -140,6 +140,13 @@ class SpfModule(Module):
         domain = sender.rpartition("@")[2].lower() if "@" in sender else ""
         data["domain"] = domain
         data["scope"] = "mfrom" if mfrom else "helo"
+        old = ctx.previous.get("spf")
+        if (old is not None and old.status not in ("error", "temperror")
+                and (old.data.get("boundary") or {}).get("ip") == boundary["ip"]
+                and old.data.get("domain", "") == domain):
+            # upgrade with the same connecting IP: keep the check of that time
+            # (SPF records change, today's answer could wrongly say fail)
+            return old
         if domain:
             recs, err = ctx.dns.txt(domain)
             data["record"] = next((r for r in recs if r.lower().startswith("v=spf1")), None)

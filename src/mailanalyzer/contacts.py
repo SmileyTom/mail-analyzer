@@ -65,7 +65,8 @@ def observed(s: Session, m: Message) -> dict:
 
 def learn_from(s: Session, ca: ContactAddress, m: Message) -> bool:
     """Take the expectation from this mail – only if it is authenticated and checked in time."""
-    if m.auth_dmarc != "pass" or not _timely(m):
+    from .verdict import dmarc_ok
+    if not dmarc_ok(m.auth_dmarc, m.auth_dmarc_delivery) or not _timely(m):
         return False
     obs = observed(s, m)
     ca.expect_mode = "learned"
@@ -87,6 +88,8 @@ def compare(s: Session, ca: ContactAddress, m: Message) -> str | None:
         return None     # headers only: DKIM could not be checked, that is no deviation
     if m.auth_dmarc != "pass":
         return "mismatch"
+    if m.auth_dmarc_delivery == "fail":
+        return "changed"    # provider contradicts our own check (SR4 B4-01)
     if ca.expect_mode == "manual" or not (ca.expect_dkim or ca.expect_spf):
         return "ok"
     obs = observed(s, m)
@@ -178,8 +181,9 @@ def set_expectation(s: Session, ca: ContactAddress, mode: str) -> None:
     ca.learned_from_message_id = None
     ca.learned_at = None
     if mode == "learn":             # take the latest confirmed mail at once, if there is one
+        from .verdict import dmarc_ok_sql
         latest = s.scalars(select(Message).where(func.lower(Message.from_addr) == ca.address,
-                                                 Message.auth_dmarc == "pass")
+                                                 dmarc_ok_sql())
                            .order_by(Message.date.desc()).limit(10))
         for m in latest:
             if learn_from(s, ca, m):

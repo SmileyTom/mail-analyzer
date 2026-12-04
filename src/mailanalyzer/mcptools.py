@@ -404,9 +404,8 @@ class Tools:
             raise ToolError("raw message is missing in the archive")
 
     def _headers(self, m) -> str:
-        from .actions import header_block
-        head = header_block(self._raw(m)).decode("utf-8", errors="replace")
-        return head[:MAX_HEADERS]
+        from .parsing import parsed_header_text
+        return parsed_header_text(self._raw(m))[:MAX_HEADERS]     # never the body (SR4 B4-08)
 
 
 def _fill(text: str, params: dict) -> str:

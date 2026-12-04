@@ -36,7 +36,7 @@ from .spfcheck import SpfModule
 
 log = logging.getLogger(__name__)
 
-PIPELINE_VERSION = 4
+PIPELINE_VERSION = 5
 REGISTRY: list[Module] = [ReceivedModule(), AuthResultsModule(), DkimModule(), ArcModule(),
                           SpfModule(), DmarcModule(), IndicatorsModule(), BimiModule()]
 MODULES = {m.name: m for m in REGISTRY}
@@ -46,7 +46,11 @@ MODULES = {m.name: m for m in REGISTRY}
 # Version 4 (review 3): one From parser, the provider's result at delivery.
 # DKIM and SPF are deliberately not checked again for old mail (rotated keys
 # and changed records would turn them into "fail"); DMARC re-uses their results.
-MODULE_SINCE = {"received": 4, "auth_results": 4, "dmarc": 4, "indicators": 4, "bimi": 4}
+# Version 5 (review 4): the HELO never moves the trust boundary, DKIM l= and
+# duplicate headers judged on the aligned signature, Unicode look-alikes. SPF
+# runs again only to find the connecting IP – the old result is kept when the
+# IP is the same (see SpfModule).
+MODULE_SINCE = {"received": 5, "auth_results": 5, "spf": 5, "dmarc": 5, "indicators": 5, "bimi": 5}
 
 
 def modules_for_upgrade(from_version: int, configured: list[str]) -> list[str]:
@@ -61,16 +65,18 @@ def _json_safe(data):
 
 def analyze_raw(raw: bytes, dns_client: DnsClient, modules: list[str], trust_boundary: list[str],
                 message_date: datetime | None = None, now: datetime | None = None,
-                prior: dict[str, ModuleResult] | None = None, truncated: bool = False
+                prior: dict[str, ModuleResult] | None = None, truncated: bool = False,
+                previous: dict[str, ModuleResult] | None = None
                 ) -> tuple[dict[str, ModuleResult], list[dict]]:
     """Run ``modules``. ``prior`` are stored results of modules that are not
-    re-run, so later modules can still use them (e.g. BIMI needs DMARC)."""
+    re-run, so later modules can still use them (e.g. BIMI needs DMARC);
+    ``previous`` the stored results of modules that run again (upgrade)."""
     if b"\r\n" not in raw[:4096]:
         # .eml files saved on macOS/Linux often have bare LF; DKIM needs CRLF.
         raw = raw.replace(b"\n", b"\r\n")
     ctx = AnalysisContext(raw=raw, headers=raw_headers(raw), dns=RecordingDns(dns_client),
                           now=now or utcnow(), message_date=_aware(message_date),
-                          trust_boundary=trust_boundary, truncated=truncated)
+                          trust_boundary=trust_boundary, truncated=truncated, previous=previous or {})
     ctx.results.update(prior or {})
     for module in REGISTRY:
         if module.name not in modules:
@@ -166,18 +172,22 @@ class AnalysisRunner:
             configured = self.config.analysis.modules
             modules = configured if full else modules_for_upgrade(msg.analysis_version, configured)
             prior: dict[str, ModuleResult] = {}
+            previous: dict[str, ModuleResult] = {}
             earlier_dns: list[dict] = []
             if set(modules) != set(configured):
                 stored = latest_results(s, msg.id)
                 prior = {k: ModuleResult(r.status, r.summary or "", r.result or {})
                          for k, r in stored.items() if k in MODULES and k not in modules}
+                previous = {k: ModuleResult(r.status, r.summary or "", r.result or {})
+                            for k, r in stored.items() if k in MODULES and k in modules}
                 if "dns" in stored and stored["dns"].result:
                     earlier_dns = stored["dns"].result.get("lookups", [])
             # an upload of the headers alone (Outlook "internet headers") is checked like a mail
             # stored with its headers only: DKIM covers the missing body, so it is not checkable
             headers_only = msg.source == "upload" and not has_body(raw)
             results, dns_log = analyze_raw(raw, self.dns, modules, self.trust_for(s, msg), msg.date,
-                                           now, prior, truncated=bool(msg.truncated) or headers_only)
+                                           now, prior, truncated=bool(msg.truncated) or headers_only,
+                                           previous=previous)
             store_results(s, msg, results, dns_log, now, earlier_dns)
             s.flush()
             from ..contacts import check_message

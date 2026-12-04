@@ -49,8 +49,8 @@ from ..backup import REQUEST_KEY as BACKUP_REQUEST, STATUS_KEY as BACKUP_STATUS,
 from ..settings import (compose_limits, effective_ui, reset_compose_limits, reset_ui,
                         reset_upload_retention, save_compose_limits, save_ui, save_upload_retention,
                         upload_retention)
-from ..parsing import (body_text, decode_header_value, extract_body, header_block, mime_parts, mime_tree,
-                       raw_headers, summarize)
+from ..parsing import (body_text, decode_header_value, extract_body, mime_parts, mime_tree,
+                       parsed_header_text, raw_headers, summarize)
 from ..storage import RawStore
 from ..verdict import level_for_list, verdict as verdict_of, _plain as verdict_plain
 from ..threads import key_from_raw
@@ -1078,7 +1078,7 @@ def message_report(request: Request, message_id: int, download: int = 0):
         page = templates.get_template("report.html").render({
             "request": request, "ui": ui, "m": msg, "v": v, "R": results, "data": data,
             "key_headers": [(n, by_name[n]) for n in KEY_HEADERS if n in by_name],
-            "raw_header_text": header_block(raw).decode("utf-8", "replace"),
+            "raw_header_text": parsed_header_text(raw),
             "attachments": attachments, "version": __version__, "now": utcnow(),
         })
     headers_out = {"Content-Security-Policy": REPORT_CSP}

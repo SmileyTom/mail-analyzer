@@ -14,40 +14,102 @@ import re
 import unicodedata
 from urllib.parse import SplitResult, unquote, urlsplit
 
-# Letters from other scripts that look like Latin ones (a practical subset of
-# Unicode's confusables list, UTS #39: the ones used against brand names).
-_CONFUSABLES = str.maketrans({
+# Letters from other scripts (and Latin variants) that look like Latin ones:
+# the part of Unicode's confusables list (UTS #39) that is used against brand
+# names and host names. Accents are removed before (NFKD), mathematical,
+# fullwidth and other compatibility forms are folded by NFKD as well.
+_CONFUSABLE_PAIRS = {
     # Cyrillic
     "а": "a", "в": "b", "е": "e", "ё": "e", "к": "k", "м": "m", "н": "h", "о": "o", "р": "p",
     "с": "c", "т": "t", "у": "y", "х": "x", "ѕ": "s", "і": "i", "ї": "i", "ј": "j", "ԁ": "d",
-    "ԛ": "q", "ԝ": "w", "ӏ": "l", "һ": "h", "ɡ": "g", "ո": "n", "ս": "u",
+    "ԛ": "q", "ԝ": "w", "ӏ": "l", "Ӏ": "l", "һ": "h", "ɡ": "g", "ь": "b", "Ь": "b", "г": "r",
+    "ү": "y", "Ү": "y", "ѵ": "v", "Ѵ": "v", "ԍ": "g", "Ԍ": "g", "ҽ": "e", "ӕ": "ae", "ԧ": "h",
     "А": "a", "В": "b", "Е": "e", "К": "k", "М": "m", "Н": "h", "О": "o", "Р": "p", "С": "c",
-    "Т": "t", "У": "y", "Х": "x", "Ѕ": "s", "І": "i", "Ј": "j", "Ԁ": "d", "Ԛ": "q", "Ԝ": "w",
+    "Т": "t", "У": "y", "Х": "x", "Ѕ": "s", "І": "l", "Ј": "j", "Ԁ": "d", "Ԛ": "q", "Ԝ": "w",
     # Greek
     "α": "a", "β": "b", "ε": "e", "ι": "i", "κ": "k", "ν": "v", "ο": "o", "ρ": "p", "τ": "t",
-    "υ": "u", "χ": "x", "Α": "a", "Β": "b", "Ε": "e", "Ζ": "z", "Η": "h", "Ι": "i", "Κ": "k",
-    "Μ": "m", "Ν": "n", "Ο": "o", "Ρ": "p", "Τ": "t", "Υ": "y", "Χ": "x",
-    # look-alike digits and signs
-    "ı": "i", "ℓ": "l",
-})
+    "υ": "u", "χ": "x", "γ": "y", "ϲ": "c", "ϳ": "j", "ϱ": "p", "ϵ": "e",
+    "Α": "a", "Β": "b", "Ε": "e", "Ζ": "z", "Η": "h", "Ι": "l", "Κ": "k", "Μ": "m", "Ν": "n",
+    "Ο": "o", "Ρ": "p", "Τ": "t", "Υ": "y", "Χ": "x", "Ϲ": "c", "Ϳ": "j",
+    # Armenian
+    "օ": "o", "Օ": "o", "ս": "u", "Ս": "u", "ո": "n", "հ": "h", "զ": "q", "ց": "g", "ա": "w",
+    "ւ": "l", "Լ": "l", "ք": "p", "ɦ": "h",
+    # Cherokee (capital letters; the small ones are mapped below)
+    "Ꭺ": "a", "Ᏼ": "b", "Ꮯ": "c", "Ꭰ": "d", "Ꭼ": "e", "Ꮐ": "g", "Ꮋ": "h", "Ꭻ": "j", "Ꮶ": "k",
+    "Ꮮ": "l", "Ꮇ": "m", "Ꮲ": "p", "Ꮢ": "r", "Ꮪ": "s", "Ꭲ": "t", "Ꮩ": "v", "Ꮃ": "w", "Ꮤ": "w",
+    "Ꮍ": "y", "Ꮓ": "z", "Ꭵ": "i",
+    # Lisu
+    "ꓐ": "b", "ꓑ": "p", "ꓒ": "d", "ꓓ": "d", "ꓔ": "t", "ꓖ": "g", "ꓗ": "k", "ꓙ": "j", "ꓚ": "c",
+    "ꓜ": "z", "ꓝ": "f", "ꓟ": "m", "ꓠ": "n", "ꓡ": "l", "ꓢ": "s", "ꓣ": "r", "ꓦ": "v", "ꓧ": "h",
+    "ꓩ": "w", "ꓫ": "x", "ꓬ": "y", "ꓮ": "a", "ꓰ": "e", "ꓲ": "l", "ꓳ": "o", "ꓴ": "u",
+    # Latin variants without a decomposition
+    "ɑ": "a", "ɩ": "i", "ɪ": "i", "ʟ": "l", "ᴀ": "a", "ʙ": "b", "ᴄ": "c", "ᴅ": "d", "ᴇ": "e",
+    "ɢ": "g", "ʜ": "h", "ᴊ": "j", "ᴋ": "k", "ᴍ": "m", "ɴ": "n", "ᴏ": "o", "ᴘ": "p", "ʀ": "r",
+    "ꜱ": "s", "ᴛ": "t", "ᴜ": "u", "ᴠ": "v", "ᴡ": "w", "ʏ": "y", "ᴢ": "z", "ƅ": "b", "ǀ": "l",
+    "ł": "l", "Ł": "l", "ø": "o", "Ø": "o", "đ": "d", "Đ": "d", "ħ": "h", "ŧ": "t", "ƀ": "b",
+    "ı": "i", "ȷ": "j", "ℓ": "l", "ɵ": "o", "ɔ": "c", "ʋ": "u", "ɯ": "w", "ʂ": "s", "ɾ": "r",
+    "|": "l",
+}
+for _k, _v in list(_CONFUSABLE_PAIRS.items()):
+    if "Ꭰ" <= _k <= "Ᏼ":        # Cherokee small letters look like the capitals
+        _CONFUSABLE_PAIRS[_k.lower()] = _v
+_CONFUSABLES = str.maketrans(_CONFUSABLE_PAIRS)
+
+# Default_Ignorable_Code_Point (Unicode DerivedCoreProperties): characters that
+# render as nothing – combining grapheme joiner, variation selectors, Khmer and
+# Mongolian invisible vowels/selectors, Hangul fillers, tags, ... – plus format
+# characters (category Cf: zero-width space, soft hyphen, direction controls).
+_IGNORABLE = re.compile(
+    "[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e"
+    "\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8"
+    "\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]")
+# bidi overrides, embeddings and isolates: they reorder what is shown (RLO turns
+# "moc.elpmaxe.www" into "www.example.com"); the marks LRM/RLM/ALM do not
+BIDI_CONTROLS = re.compile("[\u202a-\u202e\u2066-\u2069]")
 _WS = re.compile(r"\s+")
+# full stops that browsers take as the dot of a host name (IDNA)
+_DOTS = str.maketrans({"\u3002": ".", "\uff61": ".", "\ufe12": "."})
 
 
 def visible(text: str | None) -> str:
     """What a reader sees: NFKC (fullwidth ``ＰａｙＰａｌ`` → ``PayPal``, ``．`` and
-    ``․`` → ``.``, ``＠`` → ``@``) without invisible format characters
-    (zero-width space, soft hyphen, direction marks, …)."""
+    ``․`` → ``.``, ``＠`` → ``@``) without invisible characters (zero-width
+    space, soft hyphen, combining grapheme joiner, variation selectors,
+    direction marks, …). A right-to-left override is applied first, as the
+    browser does."""
     if not text:
         return ""
-    text = unicodedata.normalize("NFKC", text)
-    text = "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
+    text = unicodedata.normalize("NFKC", apply_overrides(text)).translate(_DOTS)
+    text = "".join(ch for ch in _IGNORABLE.sub("", text) if unicodedata.category(ch) != "Cf")
     return _WS.sub(" ", text).strip()
 
 
+def apply_overrides(text: str) -> str:
+    """Reverse what a right-to-left override (U+202E … U+202C or end) shows
+    reversed – enough to read a link text the way it is rendered."""
+    if "\u202e" not in text:
+        return text
+    out, i = [], 0
+    while i < len(text):
+        j = text.find("\u202e", i)
+        if j < 0:
+            out.append(text[i:])
+            break
+        out.append(text[i:j])
+        k = text.find("\u202c", j + 1)
+        k = len(text) if k < 0 else k
+        out.append(text[j + 1:k][::-1])
+        i = k + 1
+    return "".join(out)
+
+
 def skeleton(text: str | None) -> str:
-    """``visible`` in lower case with look-alike letters of other scripts
-    mapped to Latin – for comparing against brand names."""
-    return visible(text).translate(_CONFUSABLES).lower()
+    """``visible`` in lower case without accents and combining marks, with
+    look-alike letters of other scripts mapped to Latin – for comparing
+    against brand names (UTS #39 skeleton, Latin part)."""
+    text = unicodedata.normalize("NFKD", visible(text))
+    text = "".join(ch for ch in text if unicodedata.category(ch) not in ("Mn", "Me", "Cf"))
+    return text.translate(_CONFUSABLES).lower()
 
 
 _C0_EDGE = re.compile(r"^[\x00-\x20]+|[\x00-\x20]+$")
@@ -82,4 +144,33 @@ def browser_host(url: str) -> tuple[str | None, str]:
         host = None
     if host:
         host = visible(unquote(host)).lower().rstrip(".") or None
+    if host and parts.scheme.lower() in _SPECIAL:
+        host = whatwg_ipv4(host) or host
     return host, parts.scheme.lower()
+
+
+def whatwg_ipv4(host: str) -> str | None:
+    """A host the browser reads as an IPv4 address, dotted – also the forms
+    ``3232235777``, ``0xC0A80101``, ``0300.0250.1.1`` and ``192.168.257``
+    (WHATWG URL standard, IPv4 parser). None for every other host."""
+    labels = host.split(".")
+    if labels and labels[-1] == "":
+        labels.pop()
+    if not labels or len(labels) > 4 or not re.fullmatch(r"(?:0x[0-9a-f]*|\d+)", labels[-1]):
+        return None
+    nums = []
+    for lbl in labels:
+        if re.fullmatch(r"0x[0-9a-f]*", lbl):
+            nums.append(int(lbl[2:] or "0", 16))
+        elif re.fullmatch(r"0[0-7]+", lbl):
+            nums.append(int(lbl, 8))
+        elif re.fullmatch(r"\d+", lbl) and not re.fullmatch(r"0\d+", lbl):
+            nums.append(int(lbl))
+        else:
+            return None
+    if any(n > 255 for n in nums[:-1]) or nums[-1] >= 256 ** (5 - len(nums)):
+        return None
+    value = nums[-1]
+    for i, n in enumerate(nums[:-1]):
+        value += n * 256 ** (3 - i)
+    return ".".join(str((value >> s) & 255) for s in (24, 16, 8, 0))

@@ -367,8 +367,9 @@ def refresh(factory, config, dns=None, limit: int = 40, now: datetime | None = N
         known = {d: (_aware(f), st, cm) for d, f, st, cm in
                  s.execute(select(BimiLogo.domain, BimiLogo.fetched_at, BimiLogo.status, BimiLogo.checked_mode))}
         addr = func.lower(Message.from_addr)
+        from .verdict import dmarc_ok_sql
         rows = s.execute(select(addr, func.max(Message.date)).where(
-            Message.auth_dmarc == "pass", Message.from_addr.like("%@%"),
+            dmarc_ok_sql(), Message.from_addr.like("%@%"),
             Message.date >= now - timedelta(days=90)).group_by(addr)).all()
     latest: dict[str, datetime] = {}
     for a, d in rows:
@@ -423,8 +424,8 @@ def refresh_loop(live, factory, stop) -> None:
 def eligible(m, strict: bool = True) -> bool:
     """A logo only for mail that is confirmed and looks fine: DMARC pass,
     checked in time, not uploaded, green traffic light, contact as usual."""
-    from .verdict import checked_late, level_for_list
-    return (m is not None and m.auth_dmarc == "pass" and m.source != "upload"
+    from .verdict import checked_late, dmarc_ok, level_for_list
+    return (m is not None and dmarc_ok(m.auth_dmarc, m.auth_dmarc_delivery) and m.source != "upload"
             and not checked_late(m) and m.contact_check in (None, "ok")
             and level_for_list(m, strict) == "green")
 

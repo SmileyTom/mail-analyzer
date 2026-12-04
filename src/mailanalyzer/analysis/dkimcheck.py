@@ -66,6 +66,16 @@ def _header_counts(headers: list[tuple[str, str]]) -> dict[str, int]:
 NOT_CHECKABLE = "nicht prüfbar – gespeichert sind nur die Kopfzeilen, nicht der Mailtext"
 
 
+class _HeaderOnlyDKIM(dkim.DKIM):
+    """Verifies b= over the headers only. The body hash (bh=) needs the body,
+    which is not stored – but a signature that fails over the headers is
+    invalid whatever the body was (SR4 B4-07)."""
+
+    def verify_sig_process(self, sig, include_headers, sig_header, dnsfunc):
+        sig = {k: v for k, v in sig.items() if k != b"bh"}
+        return super().verify_sig_process(sig, include_headers, sig_header, dnsfunc)
+
+
 class DkimModule(Module):
     name = "dkim"
     title = "DKIM"
@@ -75,8 +85,6 @@ class DkimModule(Module):
         sig_values = ctx.values("DKIM-Signature")
         if not sig_values:
             return ModuleResult("none", "keine DKIM-Signatur", {"signatures": []})
-        if ctx.truncated:   # the signature covers the body, which is not stored
-            return ModuleResult("neutral", NOT_CHECKABLE, {"signatures": [], "truncated": True})
         counts = _header_counts(ctx.headers)
         # trailing empty lines do not count for DKIM (both canonicalisations drop them)
         body_len = (len(ctx.raw.split(b"\r\n\r\n", 1)[-1].rstrip(b"\r\n")) + 2
@@ -95,12 +103,13 @@ class DkimModule(Module):
                 "unsigned_present": sorted({h for h in ("subject", "to", "date", "reply-to", "cc")
                                             if counts.get(h) and h not in h_list}),
             }
-            if tags.get("l") and body_len is not None:
+            if tags.get("l") and body_len is not None and not ctx.truncated:
                 entry["l_warning"] = int(tags["l"]) < body_len if tags["l"].isdigit() else True
             try:
-                d = dkim.DKIM(ctx.raw, logger=log, minkey=1024)
+                # headers only: the signature covers the body, which is not stored
+                d = (_HeaderOnlyDKIM if ctx.truncated else dkim.DKIM)(ctx.raw, logger=log, minkey=1024)
                 ok = d.verify(idx=idx, dnsfunc=ctx.dns.dkim_dnsfunc)
-                entry["result"] = "pass" if ok else "fail"
+                entry["result"] = ("neutral" if ctx.truncated else "pass") if ok else "fail"
                 entry["keysize"] = getattr(d, "keysize", None) or None
             except dkim.DKIMException as exc:
                 entry["result"] = "permerror" if "KeyFormat" in type(exc).__name__ else "fail"
@@ -120,11 +129,18 @@ class DkimModule(Module):
             sigs.append(entry)
 
         passed = [s for s in sigs if s["result"] == "pass"]
-        status = "pass" if passed else ("temperror" if all(
-            (s.get("key_lookup") or {}).get("error") == "TIMEOUT" for s in sigs) else "fail")
+        timeout = all((s.get("key_lookup") or {}).get("error") == "TIMEOUT" for s in sigs)
+        status = "pass" if passed else ("temperror" if timeout else "fail")
         summary = ", ".join(f"{s['d']}: {s['result']}" for s in sigs)
         data = {"signatures": sigs, "domains": sorted({s["d"].lower() for s in sigs if s.get("d")}),
                 "pass_domains": sorted({s["d"].lower() for s in passed if s.get("d")})}
+        if ctx.truncated:
+            header_ok = sorted({s["d"].lower() for s in sigs if s["result"] == "neutral" and s.get("d")})
+            data.update({"truncated": True, "header_ok_domains": header_ok})
+            if header_ok:
+                status, summary = "neutral", NOT_CHECKABLE
+            elif status == "fail":
+                summary = "Signatur schon über die Kopfzeilen ungültig – " + summary
         if ctx.message_date and (ctx.now - ctx.message_date).days > 30:
             data["late_verification_days"] = (ctx.now - ctx.message_date).days
         return ModuleResult(status, summary, data)

@@ -37,6 +37,7 @@ class AnalysisContext:
     trust_boundary: list[str] = field(default_factory=list)
     results: dict[str, ModuleResult] = field(default_factory=dict)
     truncated: bool = False                 # only the headers are stored (Message.truncated)
+    previous: dict[str, ModuleResult] = field(default_factory=dict)   # earlier run of a module run again
 
     def values(self, name: str) -> list[str]:
         name = name.lower()

@@ -13,6 +13,33 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   row opens the contact. The contact page follows the layout of the settings (contact, addresses,
   delete). Import and export can be folded away.
 
+### Security
+
+- Trust boundary: the HELO name of a connecting server no longer decides whether a hop belongs to
+  the user's provider – the client chooses it freely. A spoofed mail whose server said
+  `HELO mx2.<provider>` could make its own `Received-SPF`, `Authentication-Results` or `Received`
+  headers count as the provider's and turn green. A hop counts as the provider's only by its
+  private IP address or by the reverse-DNS name the provider logged.
+- When the provider's own `Authentication-Results` say DMARC `fail` at delivery, the app's own
+  check can no longer make the mail green: it is yellow ("contradictory"). Such mail does not make
+  a sender "known", does not teach a contact and shows no brand logo.
+- DKIM `l=` and duplicate headers are judged on the signature that makes DMARC pass. An extra
+  valid signature of another domain no longer hides the finding.
+- Headers only (pasted or stored): DKIM signatures are now verified over the headers. A made-up
+  or altered signature is a `fail` (red for a domain with DMARC) instead of "not checkable".
+- Report and MCP: the header section is rebuilt from the parsed headers, so text after an
+  unusual header/body separator (none, blanks, NUL, form feed) no longer ends up in it.
+- Look-alike tricks: invisible characters (combining grapheme joiner, variation selectors and
+  other default-ignorable code points), accents and more look-alike letters (Latin alpha,
+  Armenian, Cherokee, Lisu, small capitals, `I` for `l`, `0` for `o`) no longer hide a brand
+  name; separators between its letters ("Pay Pal") neither. Link texts: an address in the text,
+  ideographic full stops, hidden parts (`display:none`), right-to-left overrides and `<bdo>`,
+  and CSS `content:` with escapes, concatenated strings or `attr()` are read the way the browser
+  shows them. Numeric hosts such as `https://3232235777/` count as IP links. A domain anywhere in
+  the display name is compared with the sender.
+- All stored mail is analysed again in the background after the update; SPF keeps the result of
+  the time when the connecting IP is unchanged.
+
 ## 1.4.0 – 2026-12-04
 
 **Before updating:** the update changes the database (migration 0022) – make a backup first.

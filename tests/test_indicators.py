@@ -170,8 +170,8 @@ def test_upgrade_runs_only_new_modules(factory, store, fake_spf):  # noqa: F811
     with factory() as s:
         msg = s.get(Message, mid)
         mods = sorted(s.scalars(select(AnalysisResult.module).where(AnalysisResult.message_id == mid)))
-        assert msg.content_risk == "high" and msg.auth_dkim == "pass" and msg.analysis_version == 4
-    assert mods == ["auth_results", "bimi", "dkim", "dmarc", "dns", "indicators", "received"]
+        assert msg.content_risk == "high" and msg.auth_dkim == "pass" and msg.analysis_version == 5
+    assert mods == ["auth_results", "bimi", "dkim", "dmarc", "dns", "indicators", "received", "spf"]
     assert not any("_domainkey" in q[0] for q in dns.queries)  # DKIM not re-verified
 
 

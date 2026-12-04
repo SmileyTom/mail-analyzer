@@ -26,7 +26,7 @@ from . import tenancy
 from .db import session_scope
 from .models import AnalysisResult, Folder, Location, Message
 from .storage import RawStore
-from .verdict import _plain, brand_lookalike, claimed_brand, hard_fail
+from .verdict import _plain, brand_lookalike, claimed_brand, dmarc_conflict, dmarc_ok, hard_fail
 
 log = logging.getLogger("mailanalyzer.dashboard")
 
@@ -82,10 +82,12 @@ def _aware(d: datetime | None) -> datetime | None:
 def _light(auth_dmarc, risk, analysis_version, from_name, from_addr, auth_dmarc_delivery=None) -> str:
     if not analysis_version and not (auth_dmarc or risk):
         return "grey"
+    ok = dmarc_ok(auth_dmarc, auth_dmarc_delivery)
     if risk == "high" or hard_fail(auth_dmarc, auth_dmarc_delivery) \
-            or claimed_brand(from_name, from_addr, auth_dmarc == "pass"):
+            or claimed_brand(from_name, from_addr, ok):
         return "red"
-    if risk == "warn" or auth_dmarc != "pass" or brand_lookalike(from_name, from_addr, True):
+    if risk == "warn" or not ok or dmarc_conflict(auth_dmarc, auth_dmarc_delivery) \
+            or brand_lookalike(from_name, from_addr, True):
         return "yellow"
     return "green"
 

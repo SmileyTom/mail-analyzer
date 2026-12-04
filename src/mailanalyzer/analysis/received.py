@@ -164,10 +164,10 @@ class ReceivedModule(Module):
 
         for pos, hop in enumerate(chrono, 1):
             hop["trusted_by"] = ctx.is_trusted_host(hop["by_host"])
-            # a logged rDNS name wins; HELO is only used when no rDNS was logged
-            # (provider-internal hops often log just "helo ([ip])")
-            hop["trusted_from"] = (ctx.is_trusted_host(hop["from_rdns"]) if hop["from_rdns"]
-                                   else ctx.is_trusted_host(hop["from_helo"]))
+            # only what the provider logged counts: a private IP or a (forward-confirmed) rDNS
+            # name – never the HELO, which the connecting client chooses (SR4 B4-01)
+            hop["trusted_from"] = bool(hop["from_ip"] and not hop["public_ip"]) \
+                or ctx.is_trusted_host(hop["from_rdns"])
             d = datetime.fromisoformat(hop["date"]) if hop["date"] else None
             hop["delay"] = None
             if d and prev:

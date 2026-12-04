@@ -59,8 +59,9 @@ def trusted_headers(ctx: AnalysisContext, name: str) -> list[str]:
             if not hop or not ctx.is_trusted_host(hop[0]["by_host"]):
                 break
             h = hop[0]
-            internal = (h["from_ip"] and not h["public_ip"]) or ctx.is_trusted_host(h["from_rdns"]) \
-                or ctx.is_trusted_host(h["from_helo"])
+            # never the HELO: the connecting client chooses it (SR4 B4-01). A provider-logged
+            # rDNS name is forward-confirmed by the MTA (Postfix writes "unknown" otherwise).
+            internal = (h["from_ip"] and not h["public_ip"]) or ctx.is_trusted_host(h["from_rdns"])
             if not internal:
                 break   # the hop that received the mail from outside
         elif low == name.lower():

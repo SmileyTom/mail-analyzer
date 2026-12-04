@@ -83,8 +83,12 @@ class DmarcModule(Module):
         data.update({"p": tags.get("p"), "sp": tags.get("sp"), "pct": tags.get("pct", "100"),
                      "rua": tags.get("rua"), "ruf": tags.get("ruf"), "effective_policy": policy})
         passed = bool(dkim_aligned) or spf_aligned
-        if not passed and dkim_res is not None and dkim_res.data.get("truncated"):
-            # DKIM could not be checked (headers only): no verdict rather than a false "fail"
+        if (not passed and dkim_res is not None and dkim_res.data.get("truncated")
+                and (dkim_res.status == "temperror"
+                     or any(aligned(d, from_domain, adkim) for d in dkim_res.data.get("header_ok_domains", [])))):
+            # headers only: an aligned signature valid over the headers, the body could not be
+            # checked – no verdict rather than a false "fail". A signature that fails even over
+            # the headers proves nothing (SR4 B4-07).
             return ModuleResult("neutral", "nicht prüfbar – DKIM ohne Mailinhalt nicht prüfbar, SPF passt nicht",
                                 {**data, "truncated": True})
         status = "pass" if passed else "fail"

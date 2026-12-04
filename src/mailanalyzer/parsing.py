@@ -223,6 +223,21 @@ def header_block(raw: bytes) -> bytes:
     return raw if m is None else raw[: m.start()]
 
 
+def parsed_header_text(raw: bytes) -> str:
+    """The header section as the mail parser reads it, rebuilt from the parsed
+    fields. Ends where the parser starts the body – also without an empty line
+    or with a separator line of blanks, NUL or form feed (SR4 B4-08)."""
+    from email.parser import BytesParser
+    from email.policy import compat32
+    msg = BytesParser(policy=compat32).parsebytes(header_block(raw), headersonly=True)
+    lines = []
+    for name, value in msg.raw_items():
+        value = value.encode("ascii", "surrogateescape").decode("utf-8", "replace") \
+            if isinstance(value, str) else str(value)
+        lines.append(f"{name}: {value.lstrip(' ')}".replace("\r\n", "\n").replace("\r", "\n").rstrip("\n"))
+    return "\n".join(lines)
+
+
 def has_body(raw: bytes) -> bool:
     """False for a header block alone (e.g. "internet headers" pasted from Outlook)."""
     m = _HEADER_END.search(raw)

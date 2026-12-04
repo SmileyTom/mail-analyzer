@@ -21,7 +21,7 @@ from email.utils import getaddresses
 from html.parser import HTMLParser
 
 from ..parsing import MAX_DEPTH, MAX_PARTS, extract_body, mime_parts, parse_from
-from ..textnorm import browser_host, browser_split, visible
+from ..textnorm import BIDI_CONTROLS, browser_host, browser_split, visible
 from .base import AnalysisContext, Module, ModuleResult
 from .dmarccheck import _PSL, org_domain
 
@@ -82,7 +82,11 @@ ESP_TRACKING = {
     "e.customeriomail.com", "customeriomail.com", "sailthru.com", "braze.com", "iterable.com",
 }
 _URL_IN_TEXT = re.compile(r"\bhttps?://[^\s<>\"')\]]+", re.I)
-_CSS_CONTENT = re.compile(r"content\s*:\s*([\"'])(.{1,300}?)\1", re.I | re.S)
+# content: 'a' "b" attr(x) … – strings with escapes, concatenated (SR4 B4-03)
+_CSS_CONTENT = re.compile(r"""content\s*:\s*((?:(?:"(?:[^"\\\n]|\\.){0,300}"|'(?:[^'\\\n]|\\.){0,300}'"""
+                          r"""|attr\(\s*[\w-]{1,60}\s*\))\s*){1,20})""", re.I | re.S)
+_CSS_PIECE = re.compile(r""""((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|attr\(\s*([\w-]+)\s*\)""", re.I | re.S)
+_CSS_ESCAPE = re.compile(r"\\(?:([0-9a-f]{1,6})\s?|(\n)|(.))", re.I | re.S)
 _EMAIL = re.compile(r"[\w.+-]+@([\w-]+\.)+[\w-]{2,}", re.I)
 
 
@@ -104,6 +108,36 @@ class Link:
     source: str = "html"   # html | text | form
     host: str | None = None
     findings: list[str] = field(default_factory=list)
+    attrs: dict = field(default_factory=dict)       # attributes of <a> (CSS attr() can show them)
+
+
+_VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+
+def css_content(html: str) -> list[tuple[str, list[str]]]:
+    """Text that CSS ``content:`` puts on the page: (decoded strings joined,
+    names of attributes shown with attr()) per declaration."""
+    out = []
+    for m in _CSS_CONTENT.finditer(html):
+        text, attrs = [], []
+        for p in _CSS_PIECE.finditer(m.group(1)):
+            if p.group(3):
+                attrs.append(p.group(3).lower())
+            else:
+                text.append(_css_unescape(p.group(1) if p.group(1) is not None else p.group(2)))
+        out.append(("".join(text), attrs))
+        if len(out) >= 200:
+            break
+    return out
+
+
+def _css_unescape(s: str) -> str:
+    def one(m):
+        if m.group(1):
+            n = int(m.group(1), 16)
+            return chr(n) if 0 < n <= 0x10FFFF and not 0xD800 <= n <= 0xDFFF else "\ufffd"
+        return "" if m.group(2) else m.group(3)
+    return _CSS_ESCAPE.sub(one, s)
 
 
 class _LinkParser(HTMLParser):
@@ -114,12 +148,20 @@ class _LinkParser(HTMLParser):
         self.password_fields = 0
         self._href: str | None = None
         self._text: list[str] = []
+        self._attrs: dict = {}
+        self._rtl: list[str] = []       # open elements inside the link and whether they turn text around
 
     def handle_starttag(self, tag, attrs):
         a = {k.lower(): (v or "") for k, v in attrs}
         if tag == "a" and a.get("href"):
             self._flush()
-            self._href, self._text = a["href"].strip(), []
+            self._href, self._text, self._attrs, self._rtl = a["href"].strip(), [], a, []
+        elif self._href is not None and tag not in _VOID:
+            # <bdo dir=rtl> shows its text reversed, display:none not at all (SR4 B4-03)
+            hidden = "hidden" in a or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden",
+                                                a.get("style", ""), re.I)
+            self._rtl.append("hidden" if hidden else
+                             "rtl" if tag == "bdo" and a.get("dir", "").lower() == "rtl" else "")
         elif tag == "img" and self._href is not None and a.get("alt"):
             self._text.append(" " + a["alt"] + " ")   # shown when images are blocked
         elif tag == "area" and a.get("href"):
@@ -132,15 +174,18 @@ class _LinkParser(HTMLParser):
     def handle_endtag(self, tag):
         if tag == "a":
             self._flush()
+        elif self._href is not None and self._rtl and tag not in _VOID:
+            self._rtl.pop()
 
     def handle_data(self, data):
-        if self._href is not None:
-            self._text.append(data)
+        if self._href is not None and "hidden" not in self._rtl:
+            self._text.append(data[::-1] if "rtl" in self._rtl else data)
 
     def _flush(self):
         if self._href is not None and len(self.links) < MAX_LINKS:
-            self.links.append(Link(self._href, " ".join("".join(self._text).split()), "html"))
-        self._href, self._text = None, []
+            self.links.append(Link(self._href, " ".join("".join(self._text).split()), "html",
+                                   attrs={k: v[:500] for k, v in list(self._attrs.items())[:30]}))
+        self._href, self._text, self._attrs, self._rtl = None, [], {}, []
 
     def close(self):
         super().close()
@@ -201,6 +246,9 @@ def check_link(link: Link, sender_orgs: set[str]) -> list[Finding]:
         out.append(Finding("warn", "link", "URL-Kürzer verschleiert das Ziel", href[:200]))
     if scheme == "http" and link.source == "form":
         out.append(Finding("high", "form", "Formular sendet unverschlüsselt (http)", href[:200]))
+    if link.text and BIDI_CONTROLS.search(link.text):
+        out.append(Finding("warn", "link", "Richtungszeichen im Linktext",
+                           f"angezeigt: {visible(link.text)[:120]} · Ziel: {host}"))
     # visible text shows another domain than the real target
     shown_host = shown_domain(link.text or "")
     if shown_host and org_domain(shown_host) != org_domain(host):
@@ -220,8 +268,10 @@ def shown_domain(text: str) -> str | None:
     """The domain a link text pretends to point to, or None. Only text that
     looks like an address counts: "https://…", "www.…" or the whole text being
     a host name – and the TLD must exist (so "Nebenwirkungen. Das" is no domain)."""
-    text = visible(text)
-    if not text or _EMAIL.search(text):
+    # an address in the text is no link target, but the text may show one
+    # besides it ("www.bank.example (Hilfe: support@bank.example)") (SR4 B4-03)
+    text = _EMAIL.sub(" ", visible(text)).strip()
+    if not text:
         return None
     m = _DOMAIN_IN_TEXT.search(text)
     if not m:
@@ -236,6 +286,16 @@ def shown_domain(text: str) -> str | None:
     if _PSL.publicsuffix(host, accept_unknown=False) is None:
         return None
     return host
+
+
+def _domain_in_name(name: str) -> str | None:
+    """A domain anywhere in a display name ("bank.example Kundenservice"), if
+    its public suffix exists."""
+    for m in _DOMAIN_IN_TEXT.finditer(_EMAIL.sub(" ", name)):
+        host = m.group(1).lower().rstrip(".")
+        if _PSL.publicsuffix(host, accept_unknown=False) is not None and _PSL.privatesuffix(host):
+            return host
+    return None
 
 
 def check_attachment(name: str | None, ctype: str, payload: bytes | None) -> list[Finding]:
@@ -308,7 +368,7 @@ def check_sender(ctx: AnalysisContext) -> tuple[list[Finding], set[str]]:
             out.append(Finding("high", "sender", "Anzeigename enthält eine andere E-Mail-Adresse",
                                f"„{name}“ – tatsächlicher Absender {addr}"))
         else:
-            shown = shown_domain(name)
+            shown = shown_domain(name) or _domain_in_name(name)
             if shown and domain and org_domain(shown) != org_domain(domain):
                 out.append(Finding("warn", "sender", "Anzeigename nennt eine fremde Domain",
                                    f"„{name}“ – Absender-Domain {domain}"))
@@ -345,6 +405,11 @@ def check_signed_scope(ctx: AnalysisContext) -> list[Finding]:
     passed = [s for s in (dkim.data.get("signatures", []) if dkim else []) if s.get("result") == "pass"]
     if not passed:
         return out
+    # the signature that makes DMARC pass decides: another valid signature of some
+    # other domain vouches for nothing about the From domain (SR4 B4-04)
+    dmarc = ctx.results.get("dmarc")
+    aligned = {d.lower() for d in ((dmarc.data.get("dkim_aligned_domains") or []) if dmarc else [])}
+    passed = [s for s in passed if (s.get("d") or "").lower() in aligned] or passed
     if all(s.get("l_warning") for s in passed):
         out.append(Finding("warn", "sender", "Nicht signierter Inhalt angehängt (DKIM l=)",
                            ", ".join(f"{s.get('d')}: l={s.get('l')}" for s in passed)))
@@ -360,6 +425,24 @@ FREEMAIL = {"gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.c
             "gmx.de", "gmx.net", "gmx.at", "gmx.ch", "web.de", "t-online.de", "aol.com", "icloud.com",
             "me.com", "mail.com", "proton.me", "protonmail.com", "yandex.ru", "mail.ru", "zoho.com",
             "freenet.de", "posteo.de", "outlook.de", "hotmail.de", "yahoo.de"}
+
+
+def _css_link_text(html: str, links: list[Link], sender_orgs: set[str]) -> list[Finding]:
+    """Link text put in by CSS (``a::after{content:…}``) with escapes, string
+    concatenation or ``attr()``: compared with where the links really go."""
+    targets = {org_domain(h) for h in (_host(l.href)[0] for l in links) if h}
+    for text, attrs in css_content(html):
+        candidates = [text] + [l.attrs.get(a, "") for l in links for a in attrs]
+        for c in candidates:
+            shown = shown_domain(c) if c else None
+            if not shown:
+                continue
+            org = org_domain(shown)
+            level = "warn" if org in targets or org in sender_orgs or not targets else "high"
+            return [Finding(level, "link", "Linktext per CSS eingeblendet",
+                            f"zeigt {shown} – der Text steht nicht im Link selbst"
+                            + (f" · Ziel: {', '.join(sorted(targets))[:200]}" if level == "high" else ""))]
+    return []
 
 
 def _plain_links(text: str) -> list[Link]:
@@ -385,12 +468,7 @@ class IndicatorsModule(Module):
             except Exception:  # broken HTML must not stop the analysis
                 pass
             links, forms, password_fields = p.links, p.forms, p.password_fields
-            for m in _CSS_CONTENT.finditer(body.html[:3_000_000]):
-                shown = shown_domain(m.group(2))
-                if shown:
-                    findings.append(Finding("warn", "link", "Linktext per CSS eingeblendet",
-                                            f"zeigt {shown} – der Text steht nicht im Link selbst"))
-                    break
+            findings += _css_link_text(body.html[:3_000_000], links, sender_orgs)
         if body.text:
             known = {l.href for l in links}
             links += [l for l in _plain_links(body.text) if l.href not in known]
