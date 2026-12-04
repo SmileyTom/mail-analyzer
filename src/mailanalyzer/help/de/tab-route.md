@@ -53,6 +53,15 @@ sich fälschen. Alles darunter stammt von deinem Anbieter.
 Einzelne Hinweise sind oft harmlos. Kommen sie mit einem nicht bestätigten Absender zusammen,
 lohnt ein genauer Blick.
 
+## Zeitleiste {#zeitleiste}
+
+Unter der Tabelle zeigt ein Balken, wo die Zustellzeit verloren ging: beim Absender, auf dem Weg
+zum Provider, beim Provider und bis ins Postfach. Erkennbare Ursachen stehen darunter, etwa
+**Greylisting** (der empfangende Server weist den ersten Versuch bewusst ab, der zweite kommt
+nach 4–30 Minuten), eine Warteschlange beim Absender oder eine späte Einlieferung. Die Zeiten
+stammen aus den Stempeln der Server; Angaben vor der [Trust-Boundary](mail-route#wie) sind
+unbelegt.
+
 **Rohe Received-Header** zeigt die Originalzeilen zum Aufklappen.
 
 [[tip]]

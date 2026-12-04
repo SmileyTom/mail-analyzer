@@ -42,8 +42,11 @@ The app only reads what the servers wrote into their stamps ("Received"):
 - The [statistics](statistics) show under "Encryption in transit" how many messages travelled
   fully, partly or not encrypted.
 
-TLS doesn't affect the traffic light. The app doesn't check encryption any further
-(certificates, MTA-STS, DANE), and it doesn't evaluate end-to-end encryption (S/MIME, PGP).
+- The **Encryption** tab rates every stop (good, outdated, no TLS) and shows whether the sender
+  domain and your own domains use [MTA-STS, DANE and TLS-RPT](mta-sts).
+
+TLS doesn't affect the traffic light. The app doesn't check the servers' certificates.
+End-to-end encryption (S/MIME, OpenPGP) is explained on [S/MIME and OpenPGP](e2e).
 
 [[shot:stats-tls|The statistics card "Encryption in transit"]]
 
@@ -59,6 +62,8 @@ to outdated technology, not to forgery.
   and protocols `ESMTPS`/`ESMTPSA` (RFC 3848) count as "TLS (according to protocol)".
 - Only hops with a public IP are counted; internal relays don't.
 - Anything below the [trust boundary](mail-route#wie) comes from the sender and is unproven.
-- Not checked: MTA-STS (RFC 8461), DANE/TLSA (RFC 7672), TLS-RPT, certificate chains of the
-  servers involved.
+- Outdated means SSLv3, TLS 1.0 or 1.1. `TLS-Required: No` (RFC 8689) is shown.
+- MTA-STS, DANE and TLS-RPT are looked up per domain (can be switched off), see
+  [here](mta-sts#fachleute).
+- Not checked: certificate chains of the servers involved.
 [[/details]]

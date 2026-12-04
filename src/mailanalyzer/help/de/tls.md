@@ -43,9 +43,11 @@ Die App liest nur, was die Server selbst in ihre Stempel („Received“) geschr
 - Die [Statistik](statistics) zeigt unter „Verschlüsselung beim Transport“, wie viele Mails
   ganz, teilweise oder gar nicht verschlüsselt reisten.
 
-TLS beeinflusst die Ampel nicht. Weitere Prüfungen der Verschlüsselung (Zertifikate, MTA-STS,
-DANE) führt die App nicht durch. Ende-zu-Ende-Verschlüsselung (S/MIME, PGP) wertet sie
-ebenfalls nicht aus.
+- Der Reiter **Verschlüsselung** bewertet jede Station (gut, veraltet, ohne TLS) und zeigt, ob
+  die Absender-Domain und deine eigenen Domains [MTA-STS, DANE und TLS-RPT](mta-sts) nutzen.
+
+TLS beeinflusst die Ampel nicht. Zertifikate der beteiligten Server prüft die App nicht.
+Ende-zu-Ende-Verschlüsselung (S/MIME, OpenPGP) erklärt die Seite [S/MIME und OpenPGP](e2e).
 
 [[shot:stats-tls|Die Statistik-Karte „Verschlüsselung beim Transport“]]
 
@@ -63,6 +65,7 @@ ein Hinweis auf veraltete Technik, kein Zeichen für Fälschung.
 - Bewertet werden nur Hops mit öffentlicher IP; interne Weiterleitungen zählen nicht.
 - Angaben unterhalb der [Trust-Boundary](mail-route#wie) stammen vom Absender und sind
   unbelegt.
-- Nicht geprüft: MTA-STS (RFC 8461), DANE/TLSA (RFC 7672), TLS-RPT, Zertifikatsketten der
-  beteiligten Server.
+- Veraltet heißt: SSLv3, TLS 1.0 oder 1.1. `TLS-Required: No` (RFC 8689) wird angezeigt.
+- MTA-STS, DANE und TLS-RPT werden pro Domain abgefragt (abschaltbar), siehe [hier](mta-sts#fachleute).
+- Nicht geprüft: Zertifikatsketten der beteiligten Server.
 [[/details]]

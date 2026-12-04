@@ -3,6 +3,34 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
+## Unreleased
+
+**Before updating:** the update changes the database (migration 0026: tables `domain_transport` and
+`peer_key`) – save the database first. All mail is analysed again in the background (pipeline 8).
+If your `config.yaml` lists `analysis.modules`, add `e2e` and `transport` (see
+`config/config.example.yaml`).
+
+### New
+
+- S/MIME and OpenPGP: encrypted and signed mail is recognised (PGP/MIME, inline PGP, S/MIME
+  clear-signed, opaque-signed, enveloped and authEnveloped). Signatures are checked – S/MIME
+  against the system's root certificates (optionally own roots), OpenPGP v4 and v6 with keys from
+  the sender domain's Web Key Directory (off by default). A lock or seal next to the subject, a new
+  tab "Encryption" with method, recipients, algorithms and notes on weak methods, EFAIL patterns
+  and header protection (RFC 9788). An invalid signature or a signer who is not the sender makes
+  the traffic light yellow; a valid signature is shown as a good reason but never turns a light
+  green.
+- Transport security: every station is rated (good, outdated TLS, no TLS), `TLS-Required` and
+  REQUIRETLS are shown. MTA-STS, DANE (with a validating resolver only) and TLS-RPT of sender
+  domains and own domains are looked up in the background – each can be switched off under
+  Settings → Features → Check encryption; HTTPS only, no redirects, public addresses only, cached
+  for a week. These checks never change the traffic light.
+- Delivery timeline in the Route tab: where the time went (sender, handover, provider, mailbox) and
+  likely causes such as greylisting or a queue.
+- Statistics: shares of encrypted and signed mail and of sender domains with MTA-STS, DANE and
+  TLS-RPT.
+- Help pages "S/MIME and OpenPGP" and "MTA-STS, DANE and TLS-RPT"; TLS and route pages updated.
+
 ## 1.5.0 – 2026-12-04
 
 **Before updating:** the update changes the database (migrations 0023 and 0024) – save the database and

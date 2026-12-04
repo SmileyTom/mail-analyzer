@@ -427,3 +427,44 @@ ai-opinion:
     An additional assessment of language and content by an AI, if enabled. It can be wrong, and it
     can only make the traffic light more cautious, never greener.
   more: ai-mcp
+
+e2e:
+  title: End to end (S/MIME, OpenPGP)
+  text: >-
+    Encryption and signature from sender to recipient. A valid signature shows the content is
+    unchanged – it does not replace the check of the sending server.
+  more: e2e
+
+header-protection:
+  title: Header protection
+  text: >-
+    Subject and sender are repeated inside the signed or encrypted part (RFC 9788). If the
+    protected sender differs from the visible one, be careful.
+  more: e2e#kopfzeilen
+
+mta-sts:
+  title: MTA-STS
+  text: >-
+    A rule of the domain: deliver mail to it only encrypted and only to the named mail servers.
+    It says nothing about whether a single message is genuine.
+  more: mta-sts
+
+dane:
+  title: DANE
+  text: >-
+    The fingerprint of the server certificate in DNS, secured by DNSSEC. Without a validating
+    resolver it cannot be checked.
+  more: mta-sts#dane
+
+tls-rpt:
+  title: TLS-RPT
+  text: >-
+    An address where other servers send reports about failed encrypted deliveries.
+  more: mta-sts#tls-rpt
+
+delivery-time:
+  title: Delivery time
+  text: >-
+    How long the message took from the sender to the mailbox, split into sections. Greylisting or
+    queues often explain longer pauses.
+  more: tab-route#zeitleiste
