@@ -62,7 +62,9 @@ def https_get(url: str, limit: int, agent: str = "mail-analyzer") -> bytes:
         raise FetchError(str(exc)) from exc
     raw = socket.create_connection((ip, port), timeout=TIMEOUT)
     try:
-        sock = ssl.create_default_context().wrap_socket(raw, server_hostname=u.hostname)
+        ctx = ssl.create_default_context()
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2      # explicit (the default of current OpenSSL)
+        sock = ctx.wrap_socket(raw, server_hostname=u.hostname)
     except Exception:
         raw.close()
         raise

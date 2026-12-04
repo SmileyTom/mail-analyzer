@@ -71,7 +71,9 @@ def fetch(url: str, limit: int, redirects: int = 3) -> bytes:
     ip = _public_ip(u.hostname, port)
     raw = socket.create_connection((ip, port), timeout=TIMEOUT)
     try:
-        sock = ssl.create_default_context().wrap_socket(raw, server_hostname=u.hostname)
+        ctx = ssl.create_default_context()
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2      # explicit (the default of current OpenSSL)
+        sock = ctx.wrap_socket(raw, server_hostname=u.hostname)
     except Exception:
         raw.close()
         raise

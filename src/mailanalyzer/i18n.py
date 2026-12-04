@@ -2033,3 +2033,7 @@ EN.update({
         "Not saved yet: your choice is filled in below – please click “Save” once more.",
     "Zu den Einstellungen": "To the settings",
 })
+
+EN.update({
+    "Passkey nicht registriert – bitte erneut versuchen.": "Passkey not registered – please try again.",
+})

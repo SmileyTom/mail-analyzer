@@ -71,6 +71,7 @@ def help_shot(name: str):
 
 @router.get("/help/{page_id}", response_class=HTMLResponse)
 def help_page(request: Request, page_id: str):
-    if page_id.endswith(".md"):
-        return RedirectResponse(f"/help/{page_id[:-3]}", status_code=301)
+    m = re.fullmatch(r"([a-z0-9][a-z0-9-]{0,60})\.md", page_id)
+    if m:
+        return RedirectResponse(f"/help/{m.group(1)}", status_code=301)
     return _page(request, page_id)

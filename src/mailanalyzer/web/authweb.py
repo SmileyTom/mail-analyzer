@@ -8,6 +8,7 @@ lazily inside the handlers because ``app.py`` includes this router at its end.
 
 from __future__ import annotations
 
+import logging
 import os
 import threading
 import time
@@ -37,6 +38,9 @@ def _webapp():
     from . import app as webapp
     return webapp
 
+
+log = logging.getLogger("mailanalyzer.auth")
+PASSKEY_FAILED = "Passkey nicht registriert – bitte erneut versuchen."
 
 def safe_next(value: str | None) -> str:
     """Only local paths – never an open redirect."""
@@ -931,8 +935,9 @@ def security_passkey_register(request: Request, payload: dict = Body(...)):
         try:
             auth.register_passkey(s, payload.get("credential") or {}, auth._unb64(value["challenge"]),
                                   rp_id, origin, str(payload.get("name") or ""))
-        except Exception as exc:
-            return JSONResponse({"error": f"Passkey nicht registriert: {exc}"}, status_code=400)
+        except Exception:                 # noqa: BLE001 – the library's text stays in the log
+            log.warning("passkey not registered", exc_info=True)
+            return JSONResponse({"error": PASSKEY_FAILED}, status_code=400)
     return {"ok": True}
 
 

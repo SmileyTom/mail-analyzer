@@ -7,6 +7,7 @@ asks for, gets recovery codes and is logged in.
 
 from __future__ import annotations
 
+import logging
 import time
 from datetime import datetime, timedelta
 from urllib.parse import urlencode
@@ -19,9 +20,11 @@ from .. import auth, tenancy, users
 from ..db import session_scope
 from ..models import AppUser, AuthCredential, utcnow
 from ..settings import set_user_value, user_value
-from .authweb import FACTOR_LABELS, REG_CHALLENGE, origin_and_rp, require_admin, require_fresh, set_cookie
+from .authweb import FACTOR_LABELS, PASSKEY_FAILED, REG_CHALLENGE, origin_and_rp, require_admin, require_fresh, set_cookie
 
 router = APIRouter()
+
+log = logging.getLogger("mailanalyzer.auth")
 
 
 def _webapp():
@@ -353,8 +356,9 @@ def welcome_passkey(request: Request, token: str, payload: dict = Body(...)):
         try:
             auth.register_passkey(s, payload.get("credential") or {}, auth._unb64(value["challenge"]), rp_id, origin,
                                   str(payload.get("name") or "Passkey"))
-        except Exception as exc:
-            return JSONResponse({"error": f"Passkey nicht registriert: {exc}"[:300]}, status_code=400)
+        except Exception:                 # noqa: BLE001 – the library's text stays in the log
+            log.warning("passkey not registered", exc_info=True)
+            return JSONResponse({"error": PASSKEY_FAILED}, status_code=400)
     return JSONResponse({"ok": True})
 
 
