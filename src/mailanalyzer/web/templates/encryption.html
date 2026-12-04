@@ -11,6 +11,7 @@
     <div class="settings-body">
   <h2 class="settings-title">{{ _("Verschlüsselung") }}</h2>
   {% if saved %}<div class="notice ok">{{ _("Gespeichert.") }}</div>{% endif %}
+  {% if form_policy %}<div class="warn" role="status">{{ _("Noch nicht gespeichert: Deine Auswahl ist unten eingetragen – bitte noch einmal „Speichern“.") }} <a href="#admin">{{ _("Zu den Einstellungen") }}</a></div>{% endif %}
   {% if error %}<div class="warn" role="alert">{{ _("Nicht gespeichert:") }} {{ _(error) }}</div>{% endif %}
   {% if switch == "off" %}<div class="notice">{{ _("Mit MA_ENCRYPTION=off in der .env ist die Verschlüsselung abgeschaltet, egal was hier steht.") }}</div>{% endif %}
 
@@ -145,33 +146,34 @@
   {# ------------------------------------------------------------ admin #}
   {% if admin %}
   <h3 class="s-section" id="admin">{{ _("Für diese Installation") }} <span class="muted small">({{ _("nur Admins") }})</span></h3>
+  {% set fp = form_policy or policy %}
   <form method="post" action="/settings/encryption/policy" class="ask-confirm" data-confirm="{{ _("Einstellungen der Verschlüsselung für alle Benutzer speichern?") }}">
     {% call kit.group(_("Grundeinstellungen")) %}
-      {{ kit.switch("enabled", policy.enabled, _("Verschlüsselung einschalten"), _("Schlüssel für alle Benutzer, verschlüsselt lesen und senden.")) }}
-      {{ kit.switch("auto_keys", policy.auto_keys, _("Schlüssel automatisch erzeugen"), _("Für jede eigene Absenderadresse bei der Anmeldung – im einfachen Modus ist dann nichts zu tun."), cls="sub", dep="enabled") }}
-      {{ kit.switch("allow_pq", policy.allow_pq, _("Post-Quanten-Schlüssel erlauben"), _("Nur auf Wunsch im Expertenmodus; ältere Programme können sie nicht lesen."), cls="sub", dep="enabled") }}
+      {{ kit.switch("enabled", fp.enabled, _("Verschlüsselung einschalten"), _("Schlüssel für alle Benutzer, verschlüsselt lesen und senden.")) }}
+      {{ kit.switch("auto_keys", fp.auto_keys, _("Schlüssel automatisch erzeugen"), _("Für jede eigene Absenderadresse bei der Anmeldung – im einfachen Modus ist dann nichts zu tun."), cls="sub", dep="enabled") }}
+      {{ kit.switch("allow_pq", fp.allow_pq, _("Post-Quanten-Schlüssel erlauben"), _("Nur auf Wunsch im Expertenmodus; ältere Programme können sie nicht lesen."), cls="sub", dep="enabled") }}
     {% endcall %}
     {% call kit.group(_("Schutz der Schlüssel")) %}
       <div class="choice-cards">
-        {{ kit.choice("default_mode", "standard", policy.default_mode == "standard", _("Standard (empfohlen für die meisten)"), _("Mit dem App-Schlüssel gesichert, nichts zu merken.")) }}
-        {{ kit.choice("default_mode", "strict", policy.default_mode == "strict", _("Streng"), _("Nur mit Passwort, Passkey oder Notfall-Code zu öffnen.")) }}
+        {{ kit.choice("default_mode", "standard", fp.default_mode == "standard", _("Standard (empfohlen für die meisten)"), _("Mit dem App-Schlüssel gesichert, nichts zu merken.")) }}
+        {{ kit.choice("default_mode", "strict", fp.default_mode == "strict", _("Streng"), _("Nur mit Passwort, Passkey oder Notfall-Code zu öffnen.")) }}
       </div>
-      {{ kit.switch("allow_strict", policy.allow_strict, _("Benutzer dürfen den strengen Schutz wählen")) }}
-      {{ kit.switch("allow_escrow", policy.allow_escrow, _("Notfallzugang durch Admins erlauben"), _("Pro Benutzer einschaltbar; der Benutzer sieht es. Hilft, wenn jemand Passwort und Notfall-Code verliert.")) }}
+      {{ kit.switch("allow_strict", fp.allow_strict, _("Benutzer dürfen den strengen Schutz wählen")) }}
+      {{ kit.switch("allow_escrow", fp.allow_escrow, _("Notfallzugang durch Admins erlauben"), _("Pro Benutzer einschaltbar; der Benutzer sieht es. Hilft, wenn jemand Passwort und Notfall-Code verliert.")) }}
     {% endcall %}
     {% call kit.group(_("Senden und Lesen")) %}
-      {{ kit.switch("auto_encrypt", policy.auto_encrypt, _("Automatisch verschlüsseln"), _("Wenn für alle Empfänger ein Schlüssel bekannt ist.")) }}
-      {{ kit.switch("autocrypt", policy.autocrypt, _("Eigenen Schlüssel mitsenden (Autocrypt)"), _("So lernen die Programme der Empfänger den Schlüssel automatisch.")) }}
-      {{ kit.switch("protect_subject", policy.protect_subject, _("Betreff mit verschlüsseln"), _("Unterwegs steht dann nur „...“ als Betreff (RFC 9788).")) }}
-      {{ kit.switch("keep_plaintext", policy.keep_plaintext, _("Entschlüsselten Text für die Suche speichern"), _("Aus: Verschlüsselte Mails werden nur beim Öffnen entschlüsselt und sind nicht durchsuchbar.")) }}
-      {{ kit.switch("ai_may_read", policy.ai_may_read, _("KI-Assistent und MCP dürfen entschlüsselte Inhalte sehen"), _("Aus: Verschlüsselte Mails bleiben für die KI gesperrt.")) }}
+      {{ kit.switch("auto_encrypt", fp.auto_encrypt, _("Automatisch verschlüsseln"), _("Wenn für alle Empfänger ein Schlüssel bekannt ist.")) }}
+      {{ kit.switch("autocrypt", fp.autocrypt, _("Eigenen Schlüssel mitsenden (Autocrypt)"), _("So lernen die Programme der Empfänger den Schlüssel automatisch.")) }}
+      {{ kit.switch("protect_subject", fp.protect_subject, _("Betreff mit verschlüsseln"), _("Unterwegs steht dann nur „...“ als Betreff (RFC 9788).")) }}
+      {{ kit.switch("keep_plaintext", fp.keep_plaintext, _("Entschlüsselten Text für die Suche speichern"), _("Aus: Verschlüsselte Mails werden nur beim Öffnen entschlüsselt und sind nicht durchsuchbar.")) }}
+      {{ kit.switch("ai_may_read", fp.ai_may_read, _("KI-Assistent und MCP dürfen entschlüsselte Inhalte sehen"), _("Aus: Verschlüsselte Mails bleiben für die KI gesperrt.")) }}
     {% endcall %}
     <div class="form-actions s-group"><button type="submit">{{ _("Speichern") }}</button></div>
   </form>
   {% if policy.enabled %}
   {% call kit.group(_("Schlüssel der Benutzer"), note=_("Der Notfallzugang wird eingerichtet, sobald der Benutzer seine Schlüssel das nächste Mal entsperrt. Wiederherstellen setzt seinen Schutz auf Standard zurück; er kann danach wieder streng wählen.")) %}
     {% for r in admin.user_rings %}
-    {% call kit.row(r.user.label, (_("noch nicht eingerichtet") if not r.ring.exists else ((_("Streng") if r.ring.mode == "strict" else _("Standard")) ~ " · " ~ r.keys ~ " " ~ _("Schlüssel") ~ " · " ~ _("Notfallzugang") ~ ": " ~ {"off": _("aus"), "pending": _("angefordert"), "on": _("an")}[r.ring.escrow])), tag="div") %}
+    {% call kit.row(r.user.label, (_("noch nicht eingerichtet") if not r.ring.exists else ((_("Streng") if r.ring.mode == "strict" else _("Standard")) ~ " · " ~ r.key_count ~ " " ~ _("Schlüssel") ~ " · " ~ _("Notfallzugang") ~ ": " ~ {"off": _("aus"), "pending": _("angefordert"), "on": _("an")}[r.ring.escrow])), tag="div") %}
       {% if r.ring.exists and policy.allow_escrow %}
       <form method="post" action="/settings/encryption/escrow/{{ r.user.id }}" class="inline-form">
         <input type="hidden" name="on" value="{{ "off" if r.ring.escrow != "off" else "on" }}">

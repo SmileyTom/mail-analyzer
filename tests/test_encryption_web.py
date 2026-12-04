@@ -363,3 +363,25 @@ def test_confirmed_factor_holds_on_the_encryption_page(two):
     two.get("/mail", headers=nav)                                  # leaving the area ends it
     r = two.post(PAGE + "/policy", headers=nav, data={"enabled": "on"}, follow_redirects=False)
     assert r.headers["location"].startswith("/settings/security/unlock")
+
+
+def test_admin_list_counts_the_keys(two):
+    _enable(two)
+    _post(two, "/setup")
+    page = two.get(PAGE).text
+    assert "Standard · 1 Schlüssel" in page and "built-in" not in page
+
+
+@pytest.mark.gate
+def test_choice_survives_the_factor_check(two):
+    """The admin's switches are filled in again after confirming the factor (not lost)."""
+    nav = {**ORIGIN, "sec-fetch-mode": "navigate", "sec-fetch-site": "same-origin"}
+    r = two.post(PAGE + "/policy", headers=nav, data={"enabled": "on", "keep_plaintext": "on"},
+                 follow_redirects=False)
+    assert r.headers["location"].startswith("/settings/security/unlock")
+    page = two.get(PAGE).text
+    assert "Noch nicht gespeichert" in page
+    assert re.search(r'name="keep_plaintext"[^>]*checked', page)
+    assert "Noch nicht gespeichert" not in two.get(PAGE).text           # shown once
+    with two.app.state.factory() as s:
+        assert not keystore.load_policy(s).enabled                      # nothing saved without the factor

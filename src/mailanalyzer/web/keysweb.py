@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 
 from fastapi import Body, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
@@ -268,7 +269,7 @@ def _admin_context(s, policy) -> dict:
     for u in users.all_users(s):
         ring = keystore.get_ring(s, u.id)
         rows.append({"user": u, "ring": keystore.describe(ring),
-                     "keys": len(keystore.active_keys(s, u.id))})
+                     "key_count": len(keystore.active_keys(s, u.id))})
     return {"user_rings": rows, "escrow_admins": escrow}
 
 
@@ -296,6 +297,7 @@ def encryption_page(request: Request, saved: str = "", error: str = "", code: st
             "session_mode": session_mode(request), "has_password": has_password, "passkeys": passkeys,
             "simple": ui.view == "simple", "algorithms": pgpcrypt.ALGORITHMS,
             "fpr": keystore.fingerprint_groups, "admin": _admin_context(s, policy) if admin else None,
+            "form_policy": _pending_form(request) if admin else None,
             **ctx,
         })
 
@@ -310,20 +312,50 @@ def _sensitive(request: Request) -> Response | None:
 
 
 # ------------------------------------------------------------------ admin settings
+POLICY_FLAGS = ("enabled", "allow_strict", "allow_escrow", "auto_keys", "allow_pq", "auto_encrypt", "autocrypt",
+                "protect_subject", "keep_plaintext", "ai_may_read")
+PENDING_SECONDS = 600
+_pending: dict[str, tuple[float, keystore.EncryptionPolicy]] = {}
+
+
+def _policy_from(form) -> keystore.EncryptionPolicy:
+    policy = keystore.EncryptionPolicy(default_mode="strict" if form.get("default_mode") == "strict" else "standard",
+                                       **{f: form.get(f) == "on" for f in POLICY_FLAGS})
+    if policy.default_mode == "strict" and not policy.allow_strict:
+        policy.default_mode = "standard"
+    return policy
+
+
+def _remember_form(request: Request, policy: keystore.EncryptionPolicy) -> None:
+    sid = getattr(request.state, "auth_session", None)
+    if not sid:
+        return
+    now = time.monotonic()
+    for k in [k for k, (at, _) in _pending.items() if now - at > PENDING_SECONDS]:
+        _pending.pop(k, None)
+    _pending[sid] = (now, policy)
+
+
+def _pending_form(request: Request) -> keystore.EncryptionPolicy | None:
+    sid = getattr(request.state, "auth_session", None)
+    item = _pending.pop(sid, None) if sid else None
+    if item is None or time.monotonic() - item[0] > PENDING_SECONDS:
+        return None
+    return item[1]
+
 @router.post(PAGE + "/policy")
 async def save_policy(request: Request):
-    gate = _sensitive(request) or authweb.require_admin(request)
+    gate = authweb.require_admin(request) or _guard(request)
     if gate is not None:
         return gate
     form = await request.form()
-    flags = ("enabled", "allow_strict", "allow_escrow", "auto_keys", "allow_pq", "auto_encrypt", "autocrypt",
-             "protect_subject", "keep_plaintext", "ai_may_read")
+    policy = _policy_from(form)
+    gate = authweb.require_unlock(request, PAGE)
+    if gate is not None:
+        # the factor is confirmed on another page: the choice is shown again when coming back
+        _remember_form(request, policy)
+        return gate
     with session_scope(request.app.state.factory) as s:
-        policy = keystore.EncryptionPolicy(
-            default_mode="strict" if form.get("default_mode") == "strict" else "standard",
-            **{f: form.get(f) == "on" for f in flags})
-        if policy.default_mode == "strict" and not policy.allow_strict:
-            policy.default_mode = "standard"
         keystore.save_policy(s, policy)
     log.info("encryption settings saved (on: %s, default: %s)", policy.enabled, policy.default_mode)
     return _back("admin", saved="1")

@@ -2027,3 +2027,9 @@ EN.update({
     "Das Zertifikat enthält keine E-Mail-Adresse.": "The certificate contains no e-mail address.",
     "Nur RSA- und EC-Schlüssel werden unterstützt.": "Only RSA and EC keys are supported.",
 })
+
+EN.update({
+    "Noch nicht gespeichert: Deine Auswahl ist unten eingetragen – bitte noch einmal „Speichern“.":
+        "Not saved yet: your choice is filled in below – please click “Save” once more.",
+    "Zu den Einstellungen": "To the settings",
+})
