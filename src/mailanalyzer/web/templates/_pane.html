@@ -7,6 +7,7 @@
   <div class="msg-head">
     <button type="button" class="pane-back">‹ {{ _("Zurück") }}</button>
     <h1>{{ m.subject or _("(kein Betreff)") }}</h1>
+    {% if p.raw_missing %}<p class="notice bad">{{ _("Die Originaldaten dieser Mail fehlen im Datenordner – zu sehen sind nur die gespeicherten Angaben.") }}</p>{% endif %}
     {% set v = p.verdict %}
     {% if v and (p.ui.simple_traffic_light or not p.simple) %}
     <section class="verdict v-{{ v.level }}" aria-label="{{ _("Bewertung") }}">

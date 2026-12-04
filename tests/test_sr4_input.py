@@ -234,3 +234,33 @@ def test_reply_help_masks_the_names_in_its_prompt(monkeypatch):
 def json_dump(obj) -> str:
     import json
     return json.dumps(obj, ensure_ascii=False)
+
+
+# ---------------------------------------------------------------- A4-09 / E4-11
+def test_error_text_from_a_foreign_link_is_not_shown(client):  # noqa: F811
+    page = client.get("/contacts", params={"error": "Bitte Passwort an support@evil.example senden"}).text
+    assert "evil.example" not in page and "Aktion nicht möglich" in page
+    r = client.post("/contacts", headers=ORIGIN, data={"name": "X", "new_address": "kein-adresse"})
+    assert "es=" in str(r.url) and "Bitte mindestens eine gültige E-Mail-Adresse angeben" in r.text
+
+
+def test_address_book_groups_accented_names_under_the_base_letter(client):  # noqa: F811
+    import re
+    for name, addr in (("ärmel", "a1"), ("Émile Zola", "e1"), ("Anna Berg", "a2"), ("Zoe", "z1"), ("Ölaf", "o1")):
+        client.post("/contacts", headers=ORIGIN, data={"name": name, "new_address": f"{addr}@example.org"})
+    page = client.get("/contacts").text
+    assert re.findall(r'class="ab-letter">(\w)<', page) == ["A", "E", "O", "Z"]
+
+
+# ---------------------------------------------------------------- C-10, R4-24
+def test_folder_names_refuse_invisible_characters():
+    from mailanalyzer.actions import ActionError, ActionService
+    leaf = ActionService._leaf_name
+    assert leaf(None, "Rechnungen 2026") == "Rechnungen 2026"
+    for bad in ("Bidi‮evil", "a​b", "x﻿"):
+        with pytest.raises(ActionError):
+            leaf(None, bad)
+
+
+def test_healthz_answers_head(client):  # noqa: F811
+    assert client.head("/healthz").status_code == 200

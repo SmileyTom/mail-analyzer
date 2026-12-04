@@ -98,6 +98,27 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - AI pseudonymisation: the display names of recipients (To, Cc) and names in header lines are
   replaced as well, also in the second opinion and the writing help; raw mail is decoded first,
   so names and addresses in quoted-printable or base64 parts are replaced too.
+- Backup: very long folder names are shortened with a short hash (file systems take 255 bytes per
+  name), so such a folder no longer stops the backup of its mailbox. Cells of the manifest CSV that a
+  spreadsheet would run as a formula start with `'`. The restore test lists a mailbox that was never
+  backed up as an error instead of leaving it out.
+- SQLite: going back to an older version (`alembic downgrade`) with attachments in drafts no longer
+  fails on foreign keys; the keys are checked after every migration.
+- A mail whose original file is missing (a restore of the database only, say) opens with a notice
+  and its stored details instead of an internal error; the original download answers 404.
+- Error messages in addresses (`?error=…`) are signed by the app: a link with made-up text shows a
+  general message instead.
+- Pages without a signed-in user (expired invitation) and the error messages of the AI help follow
+  the browser or interface language. The report translates its findings and summaries.
+- Settings: the features panel and the protection level are only shown to admins; changing the
+  protection level, signing out all other sessions, changing a user's role and disabling a user
+  ask for confirmation first. With "Passkey only" and no fallback, the recovery codes section says
+  that they do not help.
+- Address book: contacts are sorted and grouped by their initial letter without accents (Ä under
+  A); the browser's password manager no longer covers the user field.
+- Folder names with invisible or direction characters are refused. Account settings are checked
+  before deciding whether the server changed. Security headers are sent with the CSRF error too,
+  and `/healthz` answers `HEAD`.
 
 ## 1.4.0 – 2026-12-04
 

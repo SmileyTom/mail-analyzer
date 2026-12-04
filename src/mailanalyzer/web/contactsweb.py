@@ -35,6 +35,23 @@ def _wants_json(request: Request) -> bool:
     return "application/json" in request.headers.get("accept", "")
 
 
+def _base(name: str | None) -> str:
+    """"Ärmel" → "armel", "Émile" → "emile": letters without accents, for sorting
+    and the letter headings (SR4 E4-11)."""
+    import unicodedata
+    text = unicodedata.normalize("NFKD", (name or "").strip())
+    return "".join(ch for ch in text if not unicodedata.combining(ch)).casefold()
+
+
+def _letter(name: str | None) -> str:
+    first = _base(name)[:1].upper()
+    return first if first.isalpha() else "#"
+
+
+def _sort_key(name: str | None) -> tuple:
+    return (_letter(name) != "#", _base(name), (name or "").casefold())
+
+
 @router.get("/contacts")
 def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = "", imported: int | None = None):
     with request.app.state.factory() as s:
@@ -44,14 +61,14 @@ def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = ""
             stmt = stmt.where(or_(func.lower(Contact.name).like(like, escape=ESC),
                                   Contact.id.in_(select(ContactAddress.contact_id)
                                                  .where(ContactAddress.address.like(like, escape=ESC)))))
-        rows = list(s.scalars(stmt))
+        rows = sorted(s.scalars(stmt), key=lambda c: _sort_key(c.name))
         counts = dict(s.execute(
             select(func.lower(Message.from_addr), func.count())
             .where(func.lower(Message.from_addr).in_([a.address for c in rows for a in c.addresses]))
             .group_by(func.lower(Message.from_addr))).all()) if rows else {}
         return _templates().TemplateResponse(request, "contacts.html", {
             "rows": rows, "q": q, "counts": counts, "saved": saved, "error": error, "imported": imported,
-            "choices": EXPECT_CHOICES, "edit": None,
+            "choices": EXPECT_CHOICES, "edit": None, "letters": {c.id: _letter(c.name) for c in rows},
             "ui": effective_ui(s, request.app.state.config),
         })
 

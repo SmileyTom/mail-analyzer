@@ -352,6 +352,13 @@ REPLY_TASKS = {
 }
 
 
+def _fail(request: Request, text: str, status: int = 200) -> JSONResponse:
+    """An error for the editor or the second opinion, in the interface language (SR4 E4-12)."""
+    from ..i18n import t as translate
+    from .app import request_language
+    return JSONResponse({"ok": False, "error": translate(text, request_language(request))}, status_code=status)
+
+
 @router.post("/compose/{draft_id:int}/ai")
 async def compose_ai(request: Request, draft_id: int):
     from ..assistant import complete
@@ -362,10 +369,10 @@ async def compose_ai(request: Request, draft_id: int):
     except ValueError:
         data = None
     if not isinstance(data, dict):
-        return JSONResponse({"ok": False, "error": "ungültige Anfrage"}, status_code=400)
+        return _fail(request, "ungültige Anfrage", 400)
     action = str(data.get("action") or "")
     if action not in REPLY_TASKS:
-        return JSONResponse({"ok": False, "error": "unbekannte Aktion"}, status_code=400)
+        return _fail(request, "unbekannte Aktion", 400)
     own = str(data.get("text") or "")[:20_000]
     with request.app.state.factory() as s:
         d = s.get(Draft, draft_id)
@@ -373,7 +380,7 @@ async def compose_ai(request: Request, draft_id: int):
             raise HTTPException(404)
         p = active_provider(s)
         if p is None:
-            return JSONResponse({"ok": False, "error": "Noch kein KI-Anbieter eingerichtet."})
+            return _fail(request, "Noch kein KI-Anbieter eingerichtet.")
         cfg, level = provider_cfg(request, p), p.level
         lang = effective_ui(s, request.app.state.config).language
         ref = s.get(Message, d.ref_message_id) if d.ref_message_id else None
@@ -387,19 +394,19 @@ async def compose_ai(request: Request, draft_id: int):
                 original += "\n(Text not shared – only the subject; access level of the AI provider)"
     if action.startswith("reply"):
         if not original:
-            return JSONResponse({"ok": False, "error": "Keine Mail, auf die geantwortet wird."})
+            return _fail(request, "Keine Mail, auf die geantwortet wird.")
         notes = f" and use these notes of the user: {own.strip()}" if own.strip() else ""
         prompt = (f"{REPLY_TASKS[action].format(notes=notes)} Write in "
                   f"{'German' if lang == 'de' else 'English'} unless the original is clearly in another "
                   f"language.\n\n<original_message>\n{original}\n</original_message>")
     else:
         if not own.strip():
-            return JSONResponse({"ok": False, "error": "Kein eigener Text zum Bearbeiten."})
+            return _fail(request, "Kein eigener Text zum Bearbeiten.")
         prompt = f"{REPLY_TASKS[action]}\n\n<user_text>\n{own}\n</user_text>"
     try:
         text = await run_in_threadpool(complete, cfg, REPLY_SYSTEM, prompt, 4000)
     except AssistantError as exc:
-        return JSONResponse({"ok": False, "error": str(exc)})
+        return _fail(request, str(exc))
     return {"ok": True, "text": text}
 
 
@@ -443,7 +450,7 @@ async def message_ai_opinion(request: Request, message_id: int):
             raise HTTPException(404)
         p = active_provider(s)
         if p is None:
-            return JSONResponse({"ok": False, "error": "Noch kein KI-Anbieter eingerichtet."})
+            return _fail(request, "Noch kein KI-Anbieter eingerichtet.")
         cfg, level, label = provider_cfg(request, p), p.level, f"{p.name} · {p.model}"[:160]
         lang = effective_ui(s, request.app.state.config).language
     tools = Tools(request.app.state.factory, request.app.state.config, request.app.state.store, level,
@@ -456,7 +463,7 @@ async def message_ai_opinion(request: Request, message_id: int):
         text = await run_in_threadpool(complete, cfg, OPINION_SYSTEM, prompt, 1500, data)
         op = _parse_opinion(text)
     except AssistantError as exc:
-        return JSONResponse({"ok": False, "error": str(exc)})
+        return _fail(request, str(exc))
     with session_scope(request.app.state.factory) as s:
         s.add(AiOpinion(message_id=message_id, created_at=utcnow(), provider=label, verdict=op["verdict"],
                         summary=op["summary"], reasons=op["reasons"], level=level))

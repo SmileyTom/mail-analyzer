@@ -258,7 +258,9 @@ def _welcome_page(request: Request, token: str, user: AppUser, error: str = "", 
 
 def _expired(request: Request):
     webapp = _webapp()
-    return webapp.templates.TemplateResponse(request, "welcome.html", {"ui": None, "step": "expired",
+    from ..config import UIConfig
+    ui = UIConfig(language=webapp.browser_language(request))       # nobody signed in (SR4 E4-12)
+    return webapp.templates.TemplateResponse(request, "welcome.html", {"ui": ui, "step": "expired",
                                                                        "token": "", "user": None}, status_code=404)
 
 

@@ -43,39 +43,39 @@
 <h2>{{ _("Authentifizierung") }}</h2>
 <table>
   {% for meth in ["dkim", "spf", "dmarc", "arc", "bimi"] if meth in R %}
-  <tr><th>{{ meth|upper }}</th><td><span class="st s-{{ R[meth].status }}">{{ R[meth].status }}</span> {{ R[meth].summary or "" }}</td></tr>
+  <tr><th>{{ meth|upper }}</th><td><span class="st s-{{ R[meth].status }}">{{ R[meth].status }}</span> {{ (R[meth].summary or "")|at }}</td></tr>
   {% endfor %}
-  {% if R.auth_results %}<tr><th>{{ _("Provider") }}</th><td>{{ R.auth_results.summary or "" }}</td></tr>{% endif %}
+  {% if R.auth_results %}<tr><th>{{ _("Provider") }}</th><td>{{ (R.auth_results.summary or "")|at }}</td></tr>{% endif %}
 </table>
 {% if R.dkim and R.dkim.result and R.dkim.result.signatures %}
 <table>{% for sig in R.dkim.result.signatures %}
-  <tr><th>DKIM d={{ sig.d }}</th><td><span class="st s-{{ sig.result }}">{{ sig.result }}</span> s={{ sig.s }} a={{ sig.a }}{% if sig.reason %} – {{ sig.reason }}{% endif %}</td></tr>
+  <tr><th>DKIM d={{ sig.d }}</th><td><span class="st s-{{ sig.result }}">{{ sig.result }}</span> s={{ sig.s }} a={{ sig.a }}{% if sig.reason %} – {{ sig.reason|at }}{% endif %}</td></tr>
 {% endfor %}</table>
 {% endif %}
 
 {% if R.received and R.received.result %}
 <h2>{{ _("Weg der Mail") }}</h2>
-<p>{{ R.received.summary }}</p>
+<p>{{ (R.received.summary or "")|at }}</p>
 <table>
   {% for h in R.received.result.hops %}
   <tr><th>{{ loop.index }}. {{ h.date[:19]|replace("T", " ") if h.date else "–" }}</th>
     <td class="mono">{{ h.from_helo or "–" }}{% if h.from_ip %} [{{ h.from_ip }}]{% endif %} → {{ h.by_host or "–" }}{% if h.tls %} · {{ h.tls }}{% endif %}</td></tr>
   {% endfor %}
 </table>
-{% for a in R.received.result.anomalies %}<p class="lv-warn">⚠ {{ a.text if a.text is defined else a }}</p>{% endfor %}
+{% for a in R.received.result.anomalies %}<p class="lv-warn">⚠ {{ (a.text if a.text is defined else a)|at }}</p>{% endfor %}
 {% endif %}
 
 <h2>{{ _("Auffälligkeiten") }}</h2>
 {% if data.findings %}
 <table>{% for f in data.findings %}
-  <tr><th class="lv-{{ f.level }}">{{ f.level }}</th><td><strong>{{ f.title }}</strong>{% if f.detail %}<br><span class="mono">{{ f.detail }}</span>{% endif %}</td></tr>
+  <tr><th class="lv-{{ f.level }}">{{ f.level }}</th><td><strong>{{ _(f.title) }}</strong>{% if f.detail %}<br><span class="mono">{{ f.detail|at }}</span>{% endif %}</td></tr>
 {% endfor %}</table>
 {% else %}<p class="muted">{{ _("keine") }}</p>{% endif %}
 
 {% if data.links %}
 <h2>{{ _("Links") }} ({{ data.link_count }})</h2>
 <table>{% for l in data.links[:100] %}
-  <tr><th class="mono">{{ l.host or "–" }}</th><td class="mono">{{ l.href }}{% if l.text and l.text != l.href %}<br><span class="muted">{{ _("angezeigt:") }} {{ l.text }}</span>{% endif %}{% if l.findings %}<br><span class="lv-high">{{ l.findings|join(", ") }}</span>{% endif %}</td></tr>
+  <tr><th class="mono">{{ l.host or "–" }}</th><td class="mono">{{ l.href }}{% if l.text and l.text != l.href %}<br><span class="muted">{{ _("angezeigt:") }} {{ l.text }}</span>{% endif %}{% if l.findings %}<br><span class="lv-high">{% for x in l.findings %}{{ _(x) }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}</td></tr>
 {% endfor %}</table>
 {% endif %}
 

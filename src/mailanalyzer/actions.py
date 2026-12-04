@@ -343,9 +343,12 @@ class ActionService:
         """A new folder name: no control characters (DEL included) and none of
         the IMAP wildcards and quoting characters – ``*``, ``%`` and ``"`` break
         listing and syncing on some servers."""
+        import unicodedata
         name = " ".join(str(name or "").split())
+        # invisible and direction characters too: "Bidi\u202eevil" would be shown reversed (SR4 C-10)
         if not name or len(name) > 200 or name.upper() == "INBOX" \
-                or any(ord(c) < 32 or ord(c) == 127 or c in '*%"\\' for c in name):
+                or any(ord(c) < 32 or ord(c) == 127 or c in '*%"\\' or unicodedata.category(c) == "Cf"
+                       for c in name):
             raise ActionError("Ungültiger Ordnername (nicht erlaubt: Steuerzeichen, * % \" \\)")
         return name
 

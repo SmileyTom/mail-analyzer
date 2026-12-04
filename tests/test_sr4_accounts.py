@@ -59,3 +59,26 @@ def test_stored_wizard_state_does_not_unlock_the_security_area(make_client, monk
                         None if context == "settings" else "stale")
     c.get("/setup?step=protection")
     assert granted == []
+
+
+# ---------------------------------------------------------------- A4-08 / A4-10
+def _unlocked_security(c, uid: int) -> str:
+    import time
+
+    from mailanalyzer import auth
+    code = auth.totp_code(c.secrets[uid], int(time.time() // 30) + 1)    # not the one used for the login
+    return c.post("/settings/security/unlock/totp", headers=ORIGIN, data={"code": code}).text
+
+
+def test_admin_controls_are_only_rendered_for_admins_and_ask_first(two):  # noqa: F811
+    from test_multi_user import _login
+    page = two.get("/settings").text
+    assert 'data-panel="features"' in page
+    users = two.get("/settings/users").text
+    assert "Benutzer deaktivieren?" in users and "Eine geänderte Rolle gilt sofort" in users
+    security = _unlocked_security(two, 1)
+    assert "/settings/security/level" in security and "Andere Geräte müssen sich neu anmelden" in security
+    _login(two, 2, two.secrets[2])
+    assert 'data-panel="features"' not in two.get("/settings").text
+    security = _unlocked_security(two, 2)
+    assert "Einmalcode" in security and "/settings/security/level" not in security

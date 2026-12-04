@@ -134,8 +134,18 @@ def _statement_error(request: Request, exc: Exception) -> Response:
     raise exc
 
 
+def _raw_missing(request: Request, exc: Exception) -> Response:
+    """A message whose original file is gone: 404 with a notice, not 500 (SR4 E4-06)."""
+    logging.getLogger("mailanalyzer.web").warning("original missing on %s: %s", request.url.path, exc)
+    text = "Die Originaldaten dieser Mail fehlen im Datenordner."
+    if "application/json" in request.headers.get("accept", ""):
+        return JSONResponse({"error": text}, status_code=404)
+    return Response(text, status_code=404, media_type="text/plain; charset=utf-8")
+
+
 def _register_input_errors(application: FastAPI) -> None:
     from sqlalchemy.exc import StatementError
+    application.add_exception_handler(FileNotFoundError, _raw_missing)
     for cls in (RecursionError, OverflowError):
         application.add_exception_handler(cls, _bad_input)
     application.add_exception_handler(StatementError, _statement_error)
@@ -326,6 +336,79 @@ class BodyLimit:
 
 
 app.add_middleware(BodyLimit)
+
+
+UNKNOWN_ERROR = "Aktion nicht möglich"
+
+
+def _error_key(app_) -> bytes:
+    from ..appconfig import key_for
+    try:
+        return key_for(app_.state.config)
+    except Exception:
+        return b"mail-analyzer-errors"
+
+
+def _error_sig(app_, text: str) -> str:
+    import hashlib
+    import hmac
+    return hmac.new(_error_key(app_), f"error:{text}".encode(), hashlib.sha256).hexdigest()[:16]
+
+
+class SignedErrors:
+    """``?error=`` shows text the app put there itself: the app's own redirects
+    get a signature (``es=``); a link from elsewhere with its own text ("send
+    your password to …") shows a fixed message instead (SR4 A4-09). Short keys
+    (``error=password``) are looked up by the page and stay as they are."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.inner(scope, receive, send)
+        app_ = scope["app"]
+        if scope["method"] in ("GET", "HEAD") and b"error=" in scope.get("query_string", b""):
+            scope = {**scope, "query_string": self._checked(app_, scope["query_string"])}
+
+        async def sending(message):
+            if message["type"] == "http.response.start" and 300 <= message["status"] < 400:
+                message = {**message, "headers": [(k, self._signed(app_, v) if k.lower() == b"location" else v)
+                                                  for k, v in message["headers"]]}
+            await send(message)
+        return await self.inner(scope, receive, sending)
+
+    @staticmethod
+    def _checked(app_, query: bytes) -> bytes:
+        import hmac
+        from urllib.parse import parse_qsl, urlencode
+        pairs = parse_qsl(query.decode("latin-1"), keep_blank_values=True)
+        sig = next((v for k, v in pairs if k == "es"), "")
+        out = []
+        for k, v in pairs:
+            if k == "error" and v and not re.fullmatch(r"[a-z_]{1,20}", v) and \
+                    not hmac.compare_digest(sig, _error_sig(app_, v)):
+                v = UNKNOWN_ERROR
+            out.append((k, v))
+        return urlencode(out).encode("latin-1")
+
+    @staticmethod
+    def _signed(app_, location: bytes) -> bytes:
+        from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+        try:
+            url = urlsplit(location.decode("latin-1"))
+        except ValueError:
+            return location
+        if url.netloc or "error=" not in url.query:
+            return location
+        pairs = [(k, v) for k, v in parse_qsl(url.query, keep_blank_values=True) if k != "es"]
+        error = next((v for k, v in pairs if k == "error"), "")
+        if error:
+            pairs.append(("es", _error_sig(app_, error)))
+        return urlunsplit(url._replace(query=urlencode(pairs))).encode("latin-1")
+
+
+app.add_middleware(SignedErrors)
 UPLOAD_SLOTS = asyncio.Semaphore(2)    # uploads unpacked at the same time (each can hold 4 × max size in memory)
 
 
@@ -352,7 +435,7 @@ async def security(request: Request, call_next):
         # send Origin: a page from elsewhere (or DNS rebinding) is refused.
         origin = request.headers.get("origin")
         if origin and origin.split("://", 1)[-1].split("/", 1)[0] != request.headers.get("host", ""):
-            return Response("Cross-origin request blocked", status_code=403)
+            return _with_security_headers(Response("Cross-origin request blocked", status_code=403))
         return _with_security_headers(await call_next(request))
     request.state.auth_mode = mode
     if mode == "session" and path not in PUBLIC_PATHS and not path.startswith(authweb.OPEN_PREFIXES):
@@ -391,7 +474,7 @@ async def security(request: Request, call_next):
         with _failures_lock:
             _failures.pop(ip, None)
     if request.method not in ("GET", "HEAD", "OPTIONS") and not _same_origin(request):
-        return Response("Cross-origin request blocked", status_code=403)
+        return _with_security_headers(Response("Cross-origin request blocked", status_code=403))
     # From here on every database query only sees this user's data (tenancy.py).
     # Without login protection there is only one user: the admin.
     if mode == "session":
@@ -462,13 +545,39 @@ EVENT_LABELS = {
     "folder_reset": "Ordner neu indiziert",
 }
 
+def browser_language(request: Request | None) -> str:
+    """For pages without a signed-in user (invitation, errors): the browser's
+    first choice of German or English (SR4 E4-12)."""
+    header = request.headers.get("accept-language", "") if request is not None else ""
+    for part in header.split(","):
+        tag = part.split(";")[0].strip().lower()
+        if tag.startswith("de"):
+            return "de"
+        if tag.startswith("en"):
+            return "en"
+    return "de"
+
+
+def request_language(request: Request) -> str:
+    """The signed-in user's interface language, else the browser's."""
+    from . import authweb
+    try:
+        if authweb.current_user(request) is None:
+            return browser_language(request)
+        with request.app.state.factory() as s:
+            return effective_ui(s, request.app.state.config).language
+    except Exception:
+        return browser_language(request)
+
+
 @pass_context
 def _gettext(ctx, text, **kwargs) -> str:
     """Jinja ``_()``: translate into the language of the current UI settings."""
     ui = ctx.get("ui")
     if ui is None and isinstance(ctx.get("p"), dict):
         ui = ctx["p"].get("ui")
-    return translate(text or "", getattr(ui, "language", "de"), **kwargs)
+    lang = getattr(ui, "language", None) or browser_language(ctx.get("request"))
+    return translate(text or "", lang, **kwargs)
 
 
 templates.env.globals["_"] = _gettext
@@ -756,8 +865,22 @@ def _tags_of(s: Session, message_ids: list[int]) -> dict[int, list[Tag]]:
     return out
 
 
+def _stand_in(msg: Message) -> bytes:
+    """A mail from the stored details, for a message whose original file is
+    missing (a restore of the database only, say) – SR4 E4-06."""
+    from ..compose import one_line
+    rows = [("From", f"{msg.from_name or ''} <{msg.from_addr or ''}>".strip()), ("To", msg.to_addrs),
+            ("Subject", msg.subject), ("Date", msg.date.strftime("%a, %d %b %Y %H:%M:%S +0000") if msg.date else None),
+            ("Message-ID", msg.message_id)]
+    head = "".join(f"{k}: {one_line(v)}\r\n" for k, v in rows if v)
+    return (head + "Content-Type: text/plain; charset=utf-8\r\n\r\n" + (msg.snippet or "")).encode("utf-8")
+
+
 def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: int | None = None) -> dict:
-    raw = request.app.state.store.get(msg.sha256)
+    try:
+        raw, raw_missing = request.app.state.store.get(msg.sha256), False
+    except FileNotFoundError:
+        raw, raw_missing = _stand_in(msg), True
     config: AppConfig = request.app.state.config
     ui = effective_ui(s, config)
     if tab not in ui.visible_tabs:
@@ -766,7 +889,7 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
     account = config.account(loc.folder.account_id) if loc else None
     writable = bool(loc and request.app.state.actions.writable(loc.folder.account_id))
     flags = set(loc.flags.split()) if loc else set()
-    ctx: dict = {"msg": msg, "tab": tab, "loc": loc, "writable": writable, "ui": ui,
+    ctx: dict = {"msg": msg, "tab": tab, "loc": loc, "writable": writable, "ui": ui, "raw_missing": raw_missing,
                  "seen": "\\Seen" in flags, "flagged": "\\Flagged" in flags,
                  "mark_read": bool(writable and account and account.mark_read_on_open
                                    and "\\Seen" not in flags),
@@ -850,7 +973,7 @@ TABS = [("message", "Nachricht"), ("indicators", "Auffälligkeiten"), ("auth", "
 
 
 # ------------------------------------------------------------------- routes
-@app.get("/healthz", response_class=PlainTextResponse)
+@app.api_route("/healthz", methods=["GET", "HEAD"], response_class=PlainTextResponse)
 def healthz() -> str:
     return "ok"
 

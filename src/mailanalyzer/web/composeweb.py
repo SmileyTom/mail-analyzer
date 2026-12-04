@@ -257,7 +257,7 @@ STALE_DRAFT = ("Dieser Entwurf wurde inzwischen anderswo gespeichert (anderes Fe
                "Bitte die Seite neu laden.")
 TRUNCATED_FORWARD = ("Von dieser Mail ist nur der Kopf gespeichert (sie war zu groß) – weiterleiten mit "
                      "Anhängen geht nicht. Bitte im Mailprogramm weiterleiten.")
-BAD_IDENTITY = "Absender nicht erlaubt – nur Identitäten aus config.yaml"
+BAD_IDENTITY = "Absender nicht erlaubt – nur Adressen der eingerichteten Postfächer"
 
 
 def _apply(d: Draft, payload: dict, config: AppConfig) -> None:

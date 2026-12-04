@@ -93,8 +93,7 @@
   <div class="s-box ab-list">
     {% set ns = namespace(letter="") %}
     {% for c in rows %}
-    {% set first = (c.name or "?")[:1]|upper %}
-    {% set first = first if first.isalpha() else "#" %}
+    {% set first = letters[c.id] %}
     {% if first != ns.letter %}{% set ns.letter = first %}<div class="ab-letter">{{ first }}</div>{% endif %}
     {% set bad = c.addresses|selectattr("last_result", "equalto", "mismatch")|list %}
     <div class="ab-row{% if bad %} bad{% endif %}" data-ab-text="{{ (c.name ~ ' ' ~ c.addresses|map(attribute='address')|join(' ') ~ ' ' ~ c.addresses|map(attribute='label')|select|join(' '))|lower }}">

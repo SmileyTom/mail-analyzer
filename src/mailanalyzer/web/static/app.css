@@ -494,7 +494,8 @@ button.danger { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1p
 
 /* username field only for password managers (see login.html): present for
    autofill heuristics, invisible for people */
-.autofill-user { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+.autofill-user { position: absolute; left: 0; top: 0; width: 1px !important; min-width: 0 !important;
+  max-width: 1px !important; height: 1px; padding: 0; margin: -1px; overflow: hidden;
   clip: rect(0 0 0 0); clip-path: inset(50%); border: 0; white-space: nowrap; opacity: 0; }
 
 /* Settings → mailbox form */

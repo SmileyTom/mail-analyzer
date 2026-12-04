@@ -38,7 +38,7 @@
       {% if u.id != me_id %}
       <div class="sc-actions">
         <details class="user-edit"><summary class="link">{{ _("Verwalten") }}</summary>
-          <form method="post" action="/settings/users/{{ u.id }}/edit" class="user-form">
+          <form method="post" action="/settings/users/{{ u.id }}/edit" class="user-form ask-confirm" data-confirm="{{ _("Anzeigename und Rolle speichern? Eine geänderte Rolle gilt sofort.") }}">
             <label>{{ _("Anzeigename") }} <input name="display_name" maxlength="128" value="{{ u.display_name }}"></label>
             <label>{{ _("Rolle") }} <select name="role"><option value="user">{{ _("Rolle::Benutzer") }}</option><option value="admin" {% if u.role == "admin" %}selected{% endif %}>{{ _("Admin") }}</option></select></label>
             <button type="submit">{{ _("Speichern") }}</button>
@@ -47,7 +47,7 @@
           <div class="user-links">
             {% if not logins[u.id] %}<form method="post" action="/settings/users/{{ u.id }}/invite"><button type="submit" class="link">{{ _("Neuen Einladungslink erzeugen") }}</button></form>{% endif %}
             <form method="post" action="/settings/users/{{ u.id }}/reset" class="ask-confirm" data-confirm="{{ _("Passwort, Einmalcodes und Passkeys dieses Benutzers löschen und einen neuen Einladungslink erzeugen? Mails und Einstellungen bleiben. Der Benutzer sieht, wann und von wem die Anmeldung zurückgesetzt wurde.") }}"><button type="submit" class="link">{{ _("Anmeldung zurücksetzen") }}</button></form>
-            <form method="post" action="/settings/users/{{ u.id }}/disable"><input type="hidden" name="disabled" value="{{ 0 if u.disabled_at else 1 }}"><button type="submit" class="link">{{ _("Aktivieren") if u.disabled_at else _("Deaktivieren") }}</button></form>
+            <form method="post" action="/settings/users/{{ u.id }}/disable"{% if not u.disabled_at %} class="ask-confirm" data-confirm="{{ _("Benutzer deaktivieren? Seine Sitzungen enden sofort; Mails und Einstellungen bleiben.") }}"{% endif %}><input type="hidden" name="disabled" value="{{ 0 if u.disabled_at else 1 }}"><button type="submit" class="link">{{ _("Aktivieren") if u.disabled_at else _("Deaktivieren") }}</button></form>
           </div>
           <form method="post" action="/settings/users/{{ u.id }}/delete" class="danger-zone user-form">
             <label>{{ _("Zum Löschen Benutzernamen eintippen") }} <input name="confirm" autocomplete="off" placeholder="{{ u.username }}"></label>

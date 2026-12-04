@@ -52,9 +52,10 @@ def make_engine(url: str | URL | None = None) -> Engine:
         kwargs["connect_args"] = {"check_same_thread": False}
     engine = create_engine(url, **kwargs)
     if engine.dialect.name == "sqlite":
-        # enforce foreign keys like Postgres does (SQLite leaves them off by default)
-        @event.listens_for(engine, "connect")
-        def _foreign_keys(dbapi_connection, record):
+        # enforce foreign keys like Postgres does (SQLite leaves them off by default) – at every
+        # checkout: a migration switches them off for its batch steps (see migrations/env.py)
+        @event.listens_for(engine, "checkout")
+        def _foreign_keys(dbapi_connection, record, proxy):
             cur = dbapi_connection.cursor()
             cur.execute("PRAGMA foreign_keys=ON")
             cur.close()

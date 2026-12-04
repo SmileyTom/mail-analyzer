@@ -167,6 +167,7 @@
         {% endcall %}
       </section>
 
+      {% if is_admin %}{# installation-wide: not rendered for other users (SR4 A4-10) #}
       {# ---------------------------------------------------------------- features #}
       <section class="settings-panel" data-panel="features" {% if tab != "features" %}hidden{% endif %}>
         <h2>{{ _("Funktionen") }}</h2>
@@ -198,6 +199,7 @@
         {% endcall %}
         {% endif %}
       </section>
+      {% endif %}
 
       {# ---------------------------------------------------------------- backup #}
       <section class="settings-panel" data-panel="backup" {% if tab != "backup" %}hidden{% endif %}>

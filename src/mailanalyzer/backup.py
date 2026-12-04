@@ -137,8 +137,18 @@ def safe_folder(name: str, delimiter: str | None) -> str:
     clean = []
     for p in parts:
         p = _UNSAFE.sub("_", p).strip().strip(".") or "_"
-        clean.append(p)
+        clean.append(_short(p))
     return "/".join(clean)
+
+
+def _short(part: str, limit: int = 200) -> str:
+    """File systems take 255 bytes per name: a longer folder name is cut and
+    gets a short hash of the full name, so it stays unique (SR4 E4-08)."""
+    data = part.encode("utf-8")
+    if len(data) <= limit:
+        return part
+    head = data[:limit - 12].decode("utf-8", errors="ignore").rstrip(". ")
+    return f"{head}~{hashlib.sha256(data).hexdigest()[:10]}"
 
 
 def inside(root: Path, rel: str) -> bool:
@@ -210,14 +220,27 @@ def content_hash(entries: list[Entry]) -> str:
     return h.hexdigest()
 
 
+_FORMULA = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _cell(value) -> str:
+    """Text a spreadsheet would run as a formula gets a leading ' (SR4 D4-16)."""
+    text = "" if value is None else str(value)
+    return "'" + text if text.startswith(_FORMULA) else text
+
+
+def _uncell(text: str) -> str:
+    return text[1:] if text.startswith("'") and text[1:].startswith(_FORMULA) else text
+
+
 def manifest_csv(entries: list[Entry], archive: str | None = None) -> bytes:
     buf = io.StringIO()
     fields = MANIFEST_FIELDS + (["archive"] if archive is not None else [])
     w = csv.writer(buf)
     w.writerow(fields)
     for e in entries:
-        row = [e.path, e.date.isoformat(), e.from_, e.to, e.subject, e.folder, e.message_id,
-               e.sha256, e.status, e.deleted_at, "yes" if e.headers_only else ""]
+        row = [_cell(v) for v in (e.path, e.date.isoformat(), e.from_, e.to, e.subject, e.folder, e.message_id,
+                                  e.sha256, e.status, e.deleted_at, "yes" if e.headers_only else "")]
         if archive is not None:
             row.append(archive)
         w.writerow(row)
@@ -422,6 +445,10 @@ class BackupRunner:
                 by_acc.setdefault(st.account_id, []).append(st)
         if not by_acc:
             result.update(ok=False, error="Noch keine Archive vorhanden")
+        for account_id in sorted(current - by_acc.keys()):   # never written: say so (SR4 E4-08)
+            result["accounts"].append({"account": account_id, "archive": None, "checked": 0, "ok": False,
+                                       "error": "Noch nie gesichert – Fehler siehe Status"})
+            result["ok"] = False
         for account_id, rows in sorted(by_acc.items()):
             acc_dir = self.account_dir(account_id)
             password, _ = self.password_for(self._owners.get(account_id, tenancy.ADMIN_ID), default)
@@ -444,7 +471,7 @@ class BackupRunner:
                     _extract(exe, archive, "manifest.csv", password).decode("utf-8"))))
                 picks = rng.sample(manifest, min(sample, len(manifest)))
                 for m in picks:
-                    data = _extract(exe, archive, m["path"], password)
+                    data = _extract(exe, archive, _uncell(m["path"]), password)
                     if hashlib.sha256(data).hexdigest() != m["sha256"]:
                         raise RuntimeError(f"{m['path']}: Inhalt weicht vom Original ab")
                     entry["checked"] += 1

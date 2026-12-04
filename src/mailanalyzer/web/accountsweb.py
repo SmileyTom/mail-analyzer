@@ -116,6 +116,12 @@ def form_to_data(form, existing: dict | None, account_id: str) -> dict:
 NEW_PASSWORD = "Server oder Benutzername geändert – bitte das Passwort erneut eingeben."
 
 
+def _check(data: dict) -> AccountConfig:
+    """Raises the validation error of a mailbox form (ValidationError)."""
+    return AccountConfig.model_validate({"id": "x", **{k: v for k, v in data.items() if k not in appconfig.NOT_STORED},
+                                         "source": "app"})
+
+
 def _targets(data: dict) -> tuple | None:
     """Where the passwords go: (IMAP server and user, SMTP server or None) – presets resolved."""
     try:
@@ -242,6 +248,7 @@ async def account_save(request: Request):
                 account_id = appconfig.new_account_id(s, request.app.state.config,
                                                       str(form.get("username") or ""))
             data = form_to_data(form, existing.data if existing else None, account_id)
+            _check(data)      # the real problem first, not "type the password again" (SR4 C-09)
             if server_changed(existing.data if existing else None, data, password, str(smtp_password or ""),
                               smtp_stored=bool(existing and existing.smtp_secret)):
                 raise ValueError(NEW_PASSWORD)

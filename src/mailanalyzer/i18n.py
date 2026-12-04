@@ -220,6 +220,35 @@ EN: dict[str, str] = {
     "Noch keine Kontakte. Im Lesebereich einer Mail fügst du den Absender mit „+ Ins Adressbuch“ hinzu.": "No contacts yet. In the reading pane, add the sender with “+ Add to contacts”.",
     "Noch nichts gelernt": "Nothing learned yet",
     "Unbekannte Erwartung": "Unknown expectation",
+    "Bei „Nur Passkey“ ohne Ausweichweg helfen diese Codes nicht – dafür unter Schutzstufe „Passwort + Einmalcode als Ausweichweg“ erlauben.":
+        "With “Passkey only” and no fallback these codes do not help – allow “password + one-time code as a fallback” under protection level.",
+    "Anzeigename und Rolle speichern? Eine geänderte Rolle gilt sofort.":
+        "Save display name and role? A changed role applies at once.",
+    "Benutzer deaktivieren? Seine Sitzungen enden sofort; Mails und Einstellungen bleiben.":
+        "Disable this user? Their sessions end at once; mail and settings stay.",
+    "Schutzstufe und Zeiten für alle Benutzer speichern?": "Save protection level and times for all users?",
+    "Alle anderen Sitzungen abmelden? Andere Geräte müssen sich neu anmelden.":
+        "Sign out all other sessions? Other devices have to sign in again.",
+    "Erst die Konten speichern": "Save the mailboxes first",
+    "Bitte zuerst den Schutz der App festlegen.": "Please choose how the app is protected first.",
+    "Die bestehende Anmeldung wird unter Einstellungen → Sicherheit geändert.":
+        "The existing sign-in is changed under Settings → Security.",
+    "Mit mehreren Benutzern braucht die App Passwort und zweiten Faktor.":
+        "With several users the app needs a password and a second factor.",
+    "Für diesen Benutzer ist schon ein Passwort festgelegt.": "A password is already set for this user.",
+    "Einladung ungültig oder abgelaufen": "Invitation invalid or expired",
+    "Diesen Tag gibt es schon": "This tag already exists",
+    "Tag-Name fehlt": "Tag name missing",
+    "Tag unbekannt": "Unknown tag",
+    "Name und Suche erforderlich": "Name and search required",
+    "Mail unbekannt": "Unknown mail",
+    "Entwurf nicht gefunden": "Draft not found",
+    "unbekannte Aktion": "unknown action",
+    "Ungültige Eingabe": "Invalid input",
+    "Die Originaldaten dieser Mail fehlen im Datenordner – zu sehen sind nur die gespeicherten Angaben.":
+        "The original of this mail is missing from the data folder – only the stored details are shown.",
+    "Die Originaldaten dieser Mail fehlen im Datenordner.": "The original of this mail is missing from the data folder.",
+    "Noch nie gesichert – Fehler siehe Status": "Never backed up – see Status for the error",
     "Zu viele Kontakte in der Datei (höchstens 10 000)": "Too many contacts in the file (at most 10,000)",
     "Kontakt unbekannt": "Unknown contact",
     "Ungültige Adresse": "Invalid address",
@@ -565,8 +594,8 @@ EN: dict[str, str] = {
     "aus (compose.enabled)": "off (compose.enabled)", "aus": "off",
     "Beantwortet": "Answered", "Weitergeleitet": "Forwarded",
     "Beantwortet entfernt": "Answered removed", "Weitergeleitet entfernt": "Forwarded removed",
-    "Mail wird gerade gesendet": "The mail is being sent", "Absender nicht erlaubt – nur Identitäten aus config.yaml":
-        "Sender not allowed – only identities from config.yaml", "Kein Empfänger angegeben": "No recipient given",
+    "Mail wird gerade gesendet": "The mail is being sent", "Absender nicht erlaubt – nur Adressen der eingerichteten Postfächer":
+        "Sender not allowed – only addresses of the configured mailboxes", "Kein Empfänger angegeben": "No recipient given",
     "Zu spät – die Mail ist schon unterwegs": "Too late – the mail is already on its way",
     "Aktion nicht möglich": "Action not possible",
     "Freitext sucht in Betreff, Absender, Empfänger und Text. Filter: from: to: subject: dkim: spf: dmarc: d: has:attachment is:unread is:flagged is:suspicious tag: contact: account: after:JJJJ-MM-TT before:JJJJ-MM-TT – mit - davor ausschließen. Alle Filter unter Hilfe (?).":

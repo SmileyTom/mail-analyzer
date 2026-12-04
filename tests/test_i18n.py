@@ -56,3 +56,29 @@ def test_switch_ui_to_english(web):  # noqa: F811
     r = web.post("/actions", headers=ORIGIN, json={"purpose": "flag", "items": [{"message_id": 1}]}).json()
     assert r["label"] == "Flagged"
     assert web.post("/settings", headers=ORIGIN, data={"language": "xx"}).text.count("Not saved") == 1
+
+
+def test_analysis_report_follows_the_interface_language(web):  # noqa: F811
+    """SR4 E4-03: the report used the stored German texts as they are."""
+    from mailanalyzer.analysis import AnalysisRunner
+    from mailanalyzer.config import AppConfig
+    runner = AnalysisRunner(AppConfig(accounts=[]), web.app.state.factory, web.app.state.store,
+                            dns_client=_NoDns())
+    runner.analyze_message(1)
+    web.post("/settings", headers=ORIGIN, data={
+        "language": "en", "layout": "three_column", "theme": "system", "density": "comfortable",
+        "page_size": "50", "visible_tabs": ["message", "indicators", "auth"]})
+    report = web.get("/messages/1/report").text
+    assert '<html lang="en"' in report
+    for german in ("keine DKIM-Signatur", "kein DMARC-Record", "keine ARC-Kette", "Auffälligkeiten"):
+        assert german not in report, german
+
+
+class _NoDns:
+    queries: list = []
+
+    def txt(self, name):
+        return []
+
+    def __getattr__(self, name):
+        return lambda *a, **k: []

@@ -75,10 +75,14 @@
     {% call kit.row(_("Noch gültig:") ~ " " ~ recovery_left, _("Ein Code ersetzt einmalig den Einmalcode- oder Passkey-Schritt, falls das Gerät fehlt."), tag="div") %}
       <form method="post" action="/settings/security/recovery" class="ask-confirm" data-confirm="{{ _("Neue Codes erzeugen? Die bisherigen werden ungültig.") }}"><button type="submit">{{ _("Neue Codes erzeugen") }}</button></form>
     {% endcall %}
+    {% if settings.level == "passkey" and not settings.passkey_fallback %}
+    <p class="notice">{{ _("Bei „Nur Passkey“ ohne Ausweichweg helfen diese Codes nicht – dafür unter Schutzstufe „Passwort + Einmalcode als Ausweichweg“ erlauben.") }}</p>
+    {% endif %}
   {% endcall %}
 
+  {% if is_admin %}{# installation-wide: not rendered for other users (SR4 A4-10) #}
   <h3 class="s-section">{{ _("2. Schutzstufe und Zeiten") }}</h3>
-  <form method="post" action="/settings/security/level">
+  <form method="post" action="/settings/security/level" class="ask-confirm" data-confirm="{{ _("Schutzstufe und Zeiten für alle Benutzer speichern?") }}">
     {% call kit.group(_("Schutzstufe")) %}
       <div class="choice-cards">
         {% for key, label in levels.items() %}{{ kit.choice("level", key, settings.level == key, _(label)) }}{% endfor %}
@@ -97,6 +101,7 @@
     {% endcall %}
     <div class="form-actions s-group"><button type="submit">{{ _("Speichern") }}</button></div>
   </form>
+  {% endif %}
 
   {% if sessions %}
   <h3 class="s-section">{{ _("Aktive Sitzungen") }}</h3>
@@ -106,7 +111,7 @@
       {% if r.id == current_session %}<strong>{{ _("diese Sitzung") }}</strong>{% else %}<form method="post" action="/settings/security/sessions/{{ r.id }}/revoke"><button type="submit" class="link">{{ _("Abmelden") }}</button></form>{% endif %}
     {% endcall %}
     {% endfor %}
-    <form method="post" action="/settings/security/sessions/revoke-others" class="s-actions"><button type="submit" class="link">{{ _("Alle anderen Sitzungen abmelden") }}</button></form>
+    <form method="post" action="/settings/security/sessions/revoke-others" class="s-actions ask-confirm" data-confirm="{{ _("Alle anderen Sitzungen abmelden? Andere Geräte müssen sich neu anmelden.") }}"><button type="submit" class="link">{{ _("Alle anderen Sitzungen abmelden") }}</button></form>
   {% endcall %}
   {% endif %}
 

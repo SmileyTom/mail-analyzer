@@ -137,7 +137,9 @@ def require_admin(request: Request) -> Response | None:
         return None
     if is_navigation(request):
         return RedirectResponse("/settings?tab=accounts", status_code=303)
-    return JSONResponse({"error": "Nur für Admins"}, status_code=403)
+    from ..i18n import t as translate
+    from .app import request_language
+    return JSONResponse({"error": translate("Nur für Admins", request_language(request))}, status_code=403)
 
 
 def require_fresh(request: Request, context: str, next_url: str | None = None) -> Response | None:
