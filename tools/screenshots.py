@@ -200,6 +200,22 @@ def small(path: Path) -> None:
     im.save(path, optimize=True)
 
 
+def montage(tiles: list[Path], dest: Path) -> None:
+    """Four pictures in a 2 × 2 grid at half size, with a thin gap."""
+    from PIL import Image
+    ims = [Image.open(p).convert("RGB") for p in tiles]
+    w, h = ims[0].width // 2, ims[0].height // 2
+    gap = 12
+    sheet = Image.new("RGB", (2 * w + gap, 2 * h + gap), "white")
+    for i, im in enumerate(ims):
+        sheet.paste(im.resize((w, h), Image.Resampling.LANCZOS), ((i % 2) * (w + gap), (i // 2) * (h + gap)))
+    sheet.save(dest)
+    small(dest)
+    for p in tiles:
+        p.unlink()
+    print("  ", dest.stem, flush=True)
+
+
 def pictures(base: str, token: str, url: str, config, out: Path) -> None:
     from playwright.sync_api import sync_playwright
 
@@ -275,6 +291,28 @@ def pictures(base: str, token: str, url: str, config, out: Path) -> None:
                       " e.innerHTML = html + e.innerHTML; }", REPLY)
         page.click(".html-editor b")
         shoot(page, out, "compose")
+        # the built-in help, and an explanation on hover in the simple view
+        ui(theme="light", palette="standard", pale=False, view="simple")
+        go("/help/dkim")
+        shoot(page, out, "help")
+        go(f"/mail?view=inbox&msg={PHISH}&tab=auth")
+        term = page.locator('table.compare [data-help="dmarc"]')
+        term.scroll_into_view_if_needed()
+        term.hover()
+        page.wait_for_timeout(900)
+        b = term.bounding_box()
+        shoot(page, out, "explain", clip={"x": max(0, b["x"] - 30), "y": max(0, b["y"] - 150), "width": 560,
+                                          "height": 520})
+        # colour themes: the same message in four of them, put together into one picture
+        tiles = []
+        for theme, palette, pale in (("light", "standard", False), ("dark", "rainbow", False),
+                                     ("light", "trans", True), ("dark", "violet", False)):
+            ui(theme=theme, palette=palette, pale=pale, view="simple")
+            go(f"/mail?view=inbox&msg={PHISH}")
+            shoot(page, out, f"_theme-{palette}", clip={"x": 0, "y": 0, "width": 1280, "height": 560})
+            tiles.append(out / f"_theme-{palette}.png")
+        ui(theme="light", palette="standard", pale=False)
+        montage(tiles, out / "themes.png")
         # phone
         phone = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=3,
                                     is_mobile=True, has_touch=True, bypass_csp=True, locale="en-US", timezone_id="Europe/Berlin")

@@ -104,9 +104,15 @@ steht die Bewertung mit den Gründen:
 - **Links** öffnen sich in der einfachen Ansicht nicht sofort. Erst erscheint, **wohin der
   Link wirklich führt**. Steht dort nicht die erwartete Adresse: nicht öffnen.
 - **Anhänge**, die Programme enthalten (z. B. `rechnung.pdf.exe`), sind rot markiert. Nie öffnen.
-- **„✓ bekannt“** heißt: Von dieser Adresse kamen schon früher Mails, oder du hast ihr
-  geschrieben. Ein *neuer* Absender, dessen Adresse einer bekannten nur ähnlich sieht
-  (`amaz0n.de` statt `amazon.de`), wird gewarnt.
+- **„✓ bekannt“** heißt: Von dieser Adresse kamen schon mindestens zwei bestätigte Mails
+  (DMARC bestanden) – oder eine, und du hast ihr selbst geschrieben. Ein *neuer* Absender,
+  dessen Adresse einer bekannten nur ähnlich sieht (`amaz0n.de` statt `amazon.de`), wird
+  gewarnt.
+- **Was bedeutet das?** Fährst du mit der Maus über einen Begriff wie *DKIM* oder auf das
+  kleine **?** neben einem Grund (am Handy: antippen), erscheint eine kurze Erklärung mit einem
+  kleinen Bild und einem Link in die **Hilfe**. Die Hilfe (oben rechts oder Taste `?`) erklärt
+  alle Begriffe in einfachen Worten. Die Erklärungen lassen sich unter *Einstellungen →
+  Darstellung → Erklärungen* abschalten.
 
 **Faustregeln, die immer gelten:**
 

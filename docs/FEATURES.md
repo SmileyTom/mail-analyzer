@@ -94,7 +94,24 @@
   wide strip left of each message selects it, dragging along the strip selects
   several, and while something is selected a click on a row selects instead of
   opening; "All on the page" in the action bar. On phones a long press starts the
-  selection. Built-in help page with all shortcuts (`?`).
+  selection.
+* **Built-in help** – `?` opens it from anywhere: pages for every part of the app and
+  plain-language explanations of SPF, DKIM, DMARC, ARC, BIMI, TLS, the mail route and
+  typical phishing tricks, with small diagrams, screenshots, a search across all pages
+  and a list of all shortcuts. German and English.
+* **Explanations on hover** – technical terms in the analysis, the traffic-light
+  reasons and the statistics explain themselves on hover, focus or tap: a short text,
+  a small diagram, what the shown result means and a link to the matching help page.
+  On by default in the simple view, off in the expert view; both, and the dotted
+  underline, can be switched in Settings → Display. Pages without explanations load
+  no extra script.
+* **Themes** – colour themes from the logo's colours (rainbow, red, orange, yellow,
+  green, blue, violet, trans, progress) and calm ones (graphite, high contrast), each
+  light and dark; a pale mode for quieter colours; larger text. With an AI set up, a
+  theme can be made from a description – only checked colours with enough contrast
+  are kept, at most five own themes. The traffic-light colours never change.
+
+  <img src="screenshots/themes.png" alt="The same message in four themes">
 
 * **Simple view for non-experts** – a traffic light per message (red "probably
   fraud", yellow "caution", green "looks fine"), the real sender address next to

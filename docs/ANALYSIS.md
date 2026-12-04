@@ -31,7 +31,7 @@ configurable number of days (default 30 without mailboxes).
 | `spf` | re-evaluation with the connecting IP taken from the first hop outside the **trust boundary** (provider MTA host patterns, per preset, extendable per account), FCrDNS |
 | `dmarc` | alignment (relaxed/strict) of SPF and DKIM with the From domain, effective policy incl. `sp=`, organisational domain via the Public Suffix List |
 | `indicators` | no network access: links (text ≠ target, IP links, `user@host`, punycode, shorteners, dangerous schemes), forms with password fields, display names containing another address or domain, Reply-To to another (free-mail) domain, multiple From; attachments (executables, double extensions, RTL override, `MZ` header behind a harmless name, content-type mismatch, macros, HTML/SVG, password-protected or executable-containing archives) |
-| `bimi` | record lookup (selector aware), VMC presence, DMARC prerequisites; the logo is not fetched |
+| `bimi` | record lookup (selector aware), VMC presence, DMARC prerequisites; the check itself fetches nothing – the logo is loaded separately, once per domain and only with the `default` selector, verified (VMC chain), rebuilt from an SVG allowlist and shown only on green, DMARC-authenticated mail |
 
 Every DNS answer used is stored with a timestamp, so a result can be explained later even if
 the DNS changed.

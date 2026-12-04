@@ -171,6 +171,26 @@ Tags and – if you like – a colour per mailbox keep the inbox of several mail
   </tr>
 </table>
 
+### 🎨 Help, explanations and themes
+
+The built-in help explains every part of the app and, in plain words, what SPF, DKIM, DMARC, ARC,
+BIMI and TLS are about – with small diagrams, screenshots and a search. Technical terms in the
+analysis explain themselves when you hover over them (or tap them on a phone), with a link to the
+matching help page; switch this on or off per view under Settings → Display.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/help.png" alt="Help page about DKIM: sections on the left, search at the top, a diagram of how the seal is checked"></td>
+    <td width="50%"><img src="docs/screenshots/explain.png" alt="Hovering over DMARC in the analysis shows a short explanation with a diagram, the meaning of the result and a link into the help"></td>
+  </tr>
+</table>
+
+Colour themes based on the logo's colours plus a few calm ones, each light and dark, a pale mode,
+larger text – and, if an AI is set up, your own theme from a description (only checked colours
+with enough contrast are taken). The traffic-light colours stay the same in every theme.
+
+<img src="docs/screenshots/themes.png" alt="The same message in four themes: standard light, rainbow dark, trans pale, violet dark">
+
 ### 🗄️ Archive and backup
 
 Every message is stored byte for byte as `.eml` (content-addressed by SHA-256), so DKIM can still
