@@ -11,10 +11,10 @@
     {% set v = p.verdict %}
     {% if v and (p.ui.simple_traffic_light or not p.simple) %}
     <section class="verdict v-{{ v.level }}" aria-label="{{ _("Bewertung") }}">
-      <div class="verdict-head"><span class="light l-{{ v.level }}" aria-hidden="true"></span><strong>{{ _(v.headline) }}</strong></div>
+      <div class="verdict-head"><span class="light l-{{ v.level }}" aria-hidden="true"></span><strong>{{ _(v.headline) }}</strong>{{ help_link("traffic-light", v.level) }}</div>
       {% if p.simple and p.ui.simple_explanations and v.reasons %}
       <ul class="reasons">
-        {% for r in v.reasons %}<li class="r-{{ r.level }}">{{ _(r.text, **r.params) }}{% if r.detail and (r.detail != "{detail}" or r.params.detail) %}<details><summary>{{ _("Mehr erfahren") }}</summary><span class="muted">{{ _(r.detail, **r.params) }}</span></details>{% endif %}</li>{% endfor %}
+        {% for r in v.reasons %}<li class="r-{{ r.level }}">{{ _(r.text, **r.params) }}{{ help_link(r.help or term_for(r.text)) }}{% if r.detail and (r.detail != "{detail}" or r.params.detail) %}<details><summary>{{ _("Mehr erfahren") }}</summary><span class="muted">{{ _(r.detail, **r.params) }}</span></details>{% endif %}</li>{% endfor %}
       </ul>
       {% endif %}
     </section>
@@ -23,7 +23,7 @@
     {% if op or assistant_on() %}
     <section class="ai-opinion{% if op %} v-{{ op.verdict }}{% endif %}" aria-label="{{ _("Einschätzung der KI") }}">
       {% if op %}
-      <div class="ai-op-head"><strong>✦ {{ _("Einschätzung der KI – kann sich irren") }}:</strong>
+      <div class="ai-op-head"><strong>✦ {{ _("Einschätzung der KI – kann sich irren") }}:</strong>{{ help_link("ai-opinion") }}
         {{ _({"ok": "unauffällig", "caution": "Vorsicht", "suspicious": "verdächtig"}[op.verdict]) }}</div>
       {% if op.summary %}<div>{{ op.summary }}</div>{% endif %}
       {% if op.reasons %}<ul>{% for r in op.reasons %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
@@ -53,7 +53,7 @@
       {% elif m.from_addr and m.source != "sent" %}<div class="contact-line"><button type="button" class="link add-contact" data-message="{{ m.id }}" title="{{ _("Absender ins Adressbuch übernehmen – die App merkt sich, wie seine Mails bestätigt sind") }}">+ {{ _("Ins Adressbuch") }}</button></div>{% endif %}
       {% if m.to_addrs %}<div class="muted">{{ _("An:") }} {{ m.to_addrs }}</div>{% endif %}
       <div class="muted">{{ m.date|dt }} · {{ m.size|size }} · {{ p.received_count }} {{ _("Received ·") }} {{ p.dkim_count }} {{ _("DKIM-Signatur(en)") }}</div>
-      {% if not p.simple and (m.auth_dkim or m.auth_spf or m.auth_dmarc or m.content_risk in ("warn", "high")) %}<div class="badges">{% for k, v in [("DKIM", m.auth_dkim), ("SPF", m.auth_spf), ("DMARC", m.auth_dmarc)] if v %}<span class="st s-{{ v }}">{{ k }} {{ v }}</span>{% endfor %}
+      {% if not p.simple and (m.auth_dkim or m.auth_spf or m.auth_dmarc or m.content_risk in ("warn", "high")) %}<div class="badges">{% for k, v in [("DKIM", m.auth_dkim), ("SPF", m.auth_spf), ("DMARC", m.auth_dmarc)] if v %}<span class="st s-{{ v }}"{{ hx_attrs(k|lower, v) }}>{{ k }} {{ v }}</span>{% endfor %}
         {% if m.content_risk in ("warn", "high") %}<a class="st s-{{ m.content_risk }}" href="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-pane="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-id="{{ m.id }}" data-tab="indicators">{{ _("⚠ auffällig") if m.content_risk == "high" else _("Hinweise") }}</a>{% endif %}</div>{% endif %}
       {% if m.truncated %}<div class="notice">{{ _("Diese Mail ist sehr groß – gespeichert sind nur die Kopfzeilen. Vollständig liegt sie auf dem Mailserver; DKIM und Inhalt konnten nicht geprüft werden.") }}</div>
       {% elif m.source == "upload" and m.auth_dkim == "neutral" %}<div class="notice">{{ _("Nur Kopfzeilen hochgeladen – DKIM prüft auch den Mailtext und ist daher nicht prüfbar; der Absender wird nur über SPF bestätigt.") }}</div>{% endif %}
@@ -129,7 +129,7 @@
   <div class="tab-body">
   {% if p.tab == "message" %}
     {% if p.remote_count and p.block_remote %}
-    <div class="notice">{{ p.remote_count }} {{ _("externe Inhalte blockiert (Tracking-Schutz).") }}
+    <div class="notice">{{ p.remote_count }} {{ _("externe Inhalte blockiert (Tracking-Schutz).") }}{{ help_link("tracking") }}
       <button type="button" class="load-remote" data-src="/messages/{{ m.id }}/body?remote=1{% if p.link_confirm %}&amp;links=1{% endif %}">{{ _("Externe Inhalte laden") }}</button></div>
     {% endif %}
     {% if p.attachments %}

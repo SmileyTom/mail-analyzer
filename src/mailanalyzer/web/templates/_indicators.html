@@ -8,13 +8,13 @@
 <table class="grid findings">
   <tr><th></th><th>{{ _("Bereich") }}</th><th>{{ _("Befund") }}</th><th>{{ _("Details") }}</th></tr>
   {% for f in X.findings %}
-  <tr class="lv-{{ f.level }}"><td><span class="st s-{{ f.level }}">{{ LV.get(f.level, f.level) }}</span></td>
-    <td>{{ AREA.get(f.area, f.area) }}</td><td>{{ _(f.title) }}</td><td class="mono">{{ f.detail|at }}</td></tr>
+  <tr class="lv-{{ f.level }}"><td><span class="st s-{{ f.level }}"{{ hx_attrs("indicator-level", f.level) }}>{{ LV.get(f.level, f.level) }}</span></td>
+    <td>{{ AREA.get(f.area, f.area) }}</td><td>{{ _(f.title) }}{{ help_link(term_for(f.title)) }}</td><td class="mono">{{ f.detail|at }}</td></tr>
   {% endfor %}
 </table>
 {% endif %}
 {% if X.attachments %}
-<h2>{{ _("Anhänge") }}</h2>
+<h2>{{ _("Anhänge") }}{{ help_link("attachment") }}</h2>
 <table class="grid">
   <tr><th>{{ _("Name") }}</th><th>{{ _("Typ") }}</th><th>{{ _("Größe") }}</th><th>{{ _("Befunde") }}</th></tr>
   {% for a in X.attachments %}<tr><td class="mono">{{ a.name or "–" }}</td><td class="mono">{{ a.type }}</td><td>{{ a.size|size }}</td>
@@ -22,7 +22,7 @@
 </table>
 {% endif %}
 {% if X.link_domains %}
-<h2>{{ _("Link-Ziele") }} <span class="muted">({{ X.link_count }} {{ _("Links)") }}</span></h2>
+<h2>{{ _("Link-Ziele") }}{{ help_link("link-check") }} <span class="muted">({{ X.link_count }} {{ _("Links)") }}</span></h2>
 <p class="mono domains">{% for d, n in X.link_domains %}<span class="chip">{{ d }} <span class="muted">×{{ n }}</span></span> {% endfor %}</p>
 <details><summary>{{ _("Alle Links anzeigen") }}</summary>
 <table class="grid links">

@@ -244,3 +244,65 @@ def terms(lang: str) -> dict:
 @lru_cache(maxsize=None)
 def terms_json(lang: str) -> str:
     return json.dumps(terms(lang), ensure_ascii=False, separators=(",", ":"))
+
+
+# Which explanation belongs to a traffic-light reason or a finding (German source texts, as stored)
+TEXT_TERMS = {
+    "Gibt sich als {brand} aus – kommt aber von {domain}.": "brand-impersonation",
+    "Nennt sich {brand}, kommt aber von {domain} – gehört diese Domain wirklich zu {brand}?": "brand-impersonation",
+    "Widersprüchlich: Dein Provider hat den Absender bei der Zustellung nicht bestätigt.": "dmarc-conflict",
+    "Absender bestätigt: Die Mail kommt wirklich von {org}.": "dmarc",
+    "Bei der Zustellung bestätigt, heute nicht mehr prüfbar.": "provider-check",
+    "Absender nicht bestätigt: Die Mail stammt nicht von einem Server, den {org} dafür freigegeben hat.": "dmarc",
+    "Der Absender lässt sich nicht sicher bestätigen.": "dmarc-policy",
+    "Gibt sich als dein Kontakt {name} aus, ist aber anders bestätigt als sonst.": "contact-check",
+    "Mail von deinem Kontakt {name}, aber anders signiert als sonst.": "contact-check",
+    "Kontakt {name}: bestätigt wie gewohnt.": "contact-check",
+    "Absender steht in deinem Adressbuch: {name}.": "contact-check",
+    "Die KI-Zweitmeinung rät zur Vorsicht.": "ai-opinion",
+    "Von dieser Adresse hast du schon früher Mails bekommen oder an sie geschrieben.": "known-sender",
+    "Neuer Absender, dessen Adresse {similar} zum Verwechseln ähnlich sieht.": "lookalike",
+    "Link auf eine IP-Adresse statt Domain": "ip-link",
+    "Link mit „user@“-Teil (verschleiert das echte Ziel)": "link-mismatch",
+    "Internationalisierte Domain (Punycode)": "punycode",
+    "URL-Kürzer verschleiert das Ziel": "url-shortener",
+    "Formular sendet unverschlüsselt (http)": "password-form",
+    "Doppelte Endung": "double-extension",
+    "Viele Leerzeichen im Dateinamen (versteckt die Endung)": "double-extension",
+    "Unsichtbare Richtungszeichen im Dateinamen": "double-extension",
+    "Windows-Programm mit harmloser Endung": "double-extension",
+    "Dateiendung passt nicht zum Content-Type": "attachment",
+    "Passwortgeschütztes Archiv (Virenscanner sehen nichts)": "encrypted-archive",
+    "Archiv enthält ausführbare Dateien": "attachment",
+    "Archiv enthält riskante Dateien": "attachment",
+    "Absenderzeile mehrdeutig": "multiple-from",
+    "Mehrere From-Header": "multiple-from",
+    "Anzeigename enthält eine andere E-Mail-Adresse": "display-name",
+    "Anzeigename nennt eine fremde Domain": "display-name",
+    "Absender-Domain in Punycode": "punycode",
+    "Nicht signierter Inhalt angehängt (DKIM l=)": "dkim-l",
+    "Kopfzeile doppelt – angezeigter Wert nicht sicher signiert": "duplicate-header",
+    "Angezeigter Link ≠ echtes Ziel": "link-mismatch",
+    "Richtungszeichen im Linktext": "link-mismatch",
+    "Linktext per CSS eingeblendet": "link-mismatch",
+    "Formular in der Mail mit Passwortfeld": "password-form",
+    "Formular in der Mail": "password-form",
+    "Reply-To führt zu anderer Domain (Freemail)": "reply-to",
+    "Reply-To führt zu anderer Domain": "reply-to",
+    "Office-Datei mit Makros": "macro",
+    "HTML-Anhang (HTML-Smuggling, gefälschte Login-Seiten)": "html-attachment",
+}
+
+
+def term_for(text: str) -> str:
+    """The explanation key for a stored reason or finding text, or ''."""
+    key = TEXT_TERMS.get(text or "", "")
+    if not key and (text or "").startswith(("Ausführbarer Dateityp", "Archiv enthält riskante")):
+        key = "attachment"
+    return key if key in terms("de") else ""
+
+
+def term_link(key: str) -> str:
+    """The help page (and anchor) behind an explanation key."""
+    t = terms("de").get(key)
+    return t["more"] if t else ""

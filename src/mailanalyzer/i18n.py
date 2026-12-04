@@ -246,7 +246,8 @@ EN: dict[str, str] = {
     "E-Mail-Sicherheit einfach erklärt": "Email security made simple", "Einrichtung & Betrieb": "Setup & running",
     "Tastaturkürzel": "Keyboard shortcuts", "Themen": "Topics", "Auf dieser Seite": "On this page",
     "Vorherige": "Previous", "Nächste": "Next", "Weitere Seiten": "More pages",
-    "Hilfe durchsuchen": "Search the help",
+    "Hilfe durchsuchen": "Search the help", "Erklärung in der Hilfe": "Explanation in the help",
+    "Mehr in der Hilfe": "More in the help",
     "Hilfe durchsuchen – z. B. DKIM, archivieren, Passwort": "Search the help – e.g. DKIM, archive, password",
     "Nichts gefunden. Versuch es mit einem anderen Wort.": "Nothing found. Try another word.",
     "Hier findest du, wie die App funktioniert – und in einfachen Worten, was hinter Begriffen wie SPF, DKIM oder DMARC steckt. Tipp: Die Taste ? öffnet diese Hilfe von überall.":

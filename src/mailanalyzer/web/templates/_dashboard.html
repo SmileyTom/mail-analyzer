@@ -14,7 +14,7 @@
 <h2 class="dash-h">{{ _("Sicherheitslage") }}</h2>
 <div class="dash-grid">
   <section class="dash-card wide2">
-    <h3>{{ _("Ampel pro Monat") }}</h3>
+    <h3>{{ _("Ampel pro Monat") }}{{ help_link("traffic-light") }}</h3>
     {% if d.lights_by_month %}
     {% set peak = lights_peak %}
     {% set W = 44 %}{% set H = 120 %}
@@ -39,7 +39,7 @@
   </section>
 
   <section class="dash-card">
-    <h3>{{ _("Vorgetäuschte Firmen") }}</h3>
+    <h3>{{ _("Vorgetäuschte Firmen") }}{{ help_link("brand-impersonation") }}</h3>
     {% if d.brands %}
     {{ bars(brand_rows, "red") }}
     <p class="muted small">{{ _("Mails, deren Anzeigename eine bekannte Firma nennt, die aber nicht von deren Domains kommen.") }}</p>
@@ -50,7 +50,7 @@
 <h2 class="dash-h">{{ _("Authentifizierung") }}</h2>
 <div class="dash-grid">
   <section class="dash-card">
-    <h3>{{ _("DMARC, DKIM und SPF im Verlauf") }} <span class="muted small">{{ _("Anteil „pass“") }}</span></h3>
+    <h3>{{ _("DMARC, DKIM und SPF im Verlauf") }}{{ help_link("dmarc-rate") }} <span class="muted small">{{ _("Anteil „pass“") }}</span></h3>
     {% if d.auth_by_month|length > 0 %}
     {% set W = 60 %}{% set H = 120 %}{% set n = d.auth_by_month|length %}
     <svg class="chart lines" viewBox="0 0 {{ [n, 2]|max * W }} {{ H + 34 }}" role="img" aria-label="{{ _("DMARC, DKIM und SPF im Verlauf") }}">
@@ -67,7 +67,7 @@
   </section>
 
   <section class="dash-card">
-    <h3>{{ _("Schutzniveau der Absender") }}</h3>
+    <h3>{{ _("Schutzniveau der Absender") }}{{ help_link("dmarc-policy") }}</h3>
     {% if d.policies %}
     {{ bars(policy_rows) }}
     <p class="muted small">{{ _("DMARC-Policy je Absender-Domain. „reject“ schützt am besten vor gefälschten Absendern.") }}</p>
@@ -77,7 +77,7 @@
   </section>
 
   <section class="dash-card">
-    <h3>{{ _("DKIM-Schlüssel") }}</h3>
+    <h3>{{ _("DKIM-Schlüssel") }}{{ help_link("dkim-key-size") }}</h3>
     {% if d.keys %}
     {{ bars(key_rows) }}
     <p class="muted small">{{ _("Je signierendem Schlüssel. Unter 2048 Bit gilt RSA als schwach.") }}</p>
@@ -86,7 +86,7 @@
   </section>
 
   <section class="dash-card">
-    <h3>{{ _("Verschlüsselung beim Transport") }}</h3>
+    <h3>{{ _("Verschlüsselung beim Transport") }}{{ help_link("tls") }}</h3>
     {% if d.tls %}
     {{ bars(tls_rows) }}
     {% if d.tls_versions %}<p class="small">{% for v, n in d.tls_versions.most_common() %}<span class="tag-pill">{{ _(v) }} · {{ n }}</span> {% endfor %}</p>{% endif %}

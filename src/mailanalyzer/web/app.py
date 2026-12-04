@@ -23,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
-from markupsafe import Markup
+from markupsafe import Markup, escape
 from sqlalchemy import String, and_, case, cast, delete, exists, func, literal, select
 from sqlalchemy.orm import Session
 
@@ -31,6 +31,7 @@ from .. import __version__, appconfig, importing, search, tenancy
 from . import proxy
 from .. import backup as backup_mod
 from .. import transfer
+from .. import help as helpdocs
 from .. import auth as auth_mod
 from ..actions import ActionError, ActionService, ImapPool
 from ..analysis import PIPELINE_VERSION, AnalysisRunner, latest_results
@@ -2197,6 +2198,55 @@ def nav_on(active: bool) -> Markup:
 
 
 templates.env.globals["nav_on"] = nav_on
+
+
+def _ui_of(ctx):
+    ui = ctx.get("ui")
+    if ui is None and isinstance(ctx.get("p"), dict):
+        ui = ctx["p"].get("ui")
+    return ui
+
+
+@pass_context
+def hx(ctx, key: str, text=None, result=None) -> Markup:
+    """A technical term that explains itself on hover – only when explanations are on;
+    otherwise plain text, so pages without explanations carry nothing extra."""
+    label = escape(key.upper() if text is None else text)
+    ui = _ui_of(ctx)
+    if not (ui and ui.explain) or key not in helpdocs.terms("de"):
+        return Markup(label)
+    r = f' data-help-r="{escape(str(result).lower())}"' if result else ""
+    return Markup(f'<span class="hx" data-help="{escape(key)}"{r} tabindex="0">{label}</span>')
+
+
+@pass_context
+def help_link(ctx, key: str, result=None) -> Markup:
+    """A small "?" leading into the help (with the overlay when explanations are on)."""
+    ui = _ui_of(ctx)
+    more = helpdocs.term_link(key)
+    if not more or not ui or not getattr(ui, "help_marks", True):     # markers switched off
+        return Markup("")
+    extra = f' data-help="{escape(key)}"' if ui.explain else ""
+    if result and ui.explain:
+        extra += f' data-help-r="{escape(str(result).lower())}"'
+    title = escape(translate("Erklärung in der Hilfe", getattr(ui, "language", "de")))
+    return Markup(f'<a class="help-link" href="{escape(more)}"{extra} title="{title}" aria-label="{title}">?</a>')
+
+
+@pass_context
+def hx_attrs(ctx, key: str, result=None) -> Markup:
+    """The attributes that make an existing element explain itself (or nothing)."""
+    ui = _ui_of(ctx)
+    if not (ui and ui.explain) or key not in helpdocs.terms("de"):
+        return Markup("")
+    r = f' data-help-r="{escape(str(result).lower())}"' if result else ""
+    return Markup(f' data-help="{escape(key)}"{r} tabindex="0"')
+
+
+templates.env.globals["hx"] = hx
+templates.env.globals["hx_attrs"] = hx_attrs
+templates.env.globals["help_link"] = help_link
+templates.env.globals["term_for"] = helpdocs.term_for
 
 
 def html_look(ui) -> Markup:

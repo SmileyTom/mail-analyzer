@@ -3,10 +3,10 @@
 {% set boundary = (p.results.spf.result.boundary if p.results and p.results.spf and p.results.spf.result else {}) %}
 {% set entry_index = RR.result.entry_index if RR and RR.result and RR.result.entry_index is defined else none %}
 {% if RR and RR.result %}
-<p>{{ RR.summary|at }}</p>
+<p>{{ RR.summary|at }}{{ help_link("route") }}</p>
 {% for a in RR.result.anomalies %}<div class="notice {{ 'info' if a.level is defined and a.level == 'info' else '' }}">{{ (a.text if a.text is defined else a)|at }}</div>{% endfor %}
 <table class="grid route">
-  <tr><th>#</th><th>{{ _("Zeit") }}</th><th>+</th><th>{{ _("Von") }}</th><th>{{ _("An") }}</th><th>{{ _("Protokoll / TLS") }}</th></tr>
+  <tr><th>#</th><th>{{ _("Zeit") }}</th><th>+</th><th>{{ _("Von") }}</th><th>{{ _("An") }}</th><th>{{ hx("tls", _("Protokoll / TLS")) }}</th></tr>
   {% for h in RR.result.hops %}
   <tr class="{% if boundary.hop_index is not none and boundary.hop_index == h.index %}boundary{% endif %}">
     <td class="n">{{ loop.index }}</td>
@@ -16,7 +16,7 @@
       {% if h.from_rdns and h.from_rdns != h.from_helo %}<div class="muted">{{ _("rDNS") }} {{ h.from_rdns }}</div>{% endif %}
       {% if h.from_ip %}<div>{{ h.from_ip }}{% if not h.public_ip %} <span class="muted">{{ _("(intern)") }}</span>{% endif %}</div>{% endif %}
       {% if boundary.hop_index is not none and boundary.hop_index == h.index %}<span class="st s-info">{{ _("Absender laut Trust-Boundary") }}</span>
-      {% elif entry_index is not none and entry_index == h.index %}<span class="st s-info">{{ _("Einlieferung beim Provider") }}</span>{% endif %}</td>
+      {% elif entry_index is not none and entry_index == h.index %}<span class="st s-info"{{ hx_attrs("trust-boundary") }}>{{ _("Einlieferung beim Provider") }}</span>{% endif %}</td>
     <td class="mono">{{ h.by_host or "–" }}{% if h.trusted_by %} <span class="st s-pass" title="{{ _("in Trust-Boundary") }}">{{ _("Provider") }}</span>{% endif %}</td>
     <td class="mono">{{ h.protocol or "–" }}{% if h.tls %}<div>{{ h.tls|at }}{% if h.cipher %} {{ h.cipher }}{% endif %}</div>{% endif %}</td>
   </tr>

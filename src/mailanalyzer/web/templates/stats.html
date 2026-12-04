@@ -36,7 +36,7 @@
 
   <h2 class="dash-h">{{ _("Absender-Domains im Detail") }}</h2>
   {% if r.months %}
-  <h3>{{ _("DMARC-Ergebnisse pro Monat") }}</h3>
+  <h3>{{ _("DMARC-Ergebnisse pro Monat") }}{{ help_link("dmarc") }}</h3>
   {% set W = 34 %}{% set H = 140 %}
   <svg class="chart" viewBox="0 0 {{ r.months|length * W + 40 }} {{ H + 34 }}"
        width="{{ r.months|length * W + 40 }}" height="{{ H + 34 }}" role="img"

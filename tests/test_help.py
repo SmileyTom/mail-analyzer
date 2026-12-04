@@ -90,3 +90,53 @@ def test_help_page_is_not_on_other_pages(web):  # noqa: F811
     client = web
     assert "/static/help.js" not in client.get("/settings").text
     assert json.loads(helpdocs.index_json("en"))[0]["t"]
+
+
+# ------------------------------------------------------------------ explanations in the app
+import re  # noqa: E402
+
+from test_contacts import client as contacts_client, mail  # noqa: E402,F401
+
+ORIGIN = {"origin": "http://testserver"}
+SRC = helpdocs.ROOT.parent / "web" / "templates"
+
+
+def test_every_key_used_in_the_app_has_an_explanation():
+    terms = helpdocs.terms("de")
+    used = set()
+    for f in SRC.glob("*.html"):
+        used |= set(re.findall(r'(?:help_link|hx|hx_attrs)\("([a-z0-9-]+)"', f.read_text(encoding="utf-8")))
+    assert used and used <= set(terms), used - set(terms)
+    assert set(helpdocs.TEXT_TERMS.values()) <= set(terms)
+
+
+def _display(c, **extra):
+    data = {"group": "display", "layout": "three_column", "theme": "light", "density": "comfortable",
+            "page_size": "100", "visible_tabs": ["message", "auth"], **extra}
+    assert c.post("/settings", headers={**ORIGIN, "accept": "application/json"}, data=data).json()["ok"]
+
+
+def test_overlay_follows_the_settings(contacts_client):  # noqa: F811
+    c = contacts_client
+    with c.app.state.factory() as s:
+        mid = mail(s, dmarc="fail", dkim=(), store=c.app.state.store).id
+        s.commit()
+
+    def head():
+        return c.get("/mail").text.split("<body", 1)[0]
+    # expert view (the default): explanations off, the "?" links lead into the help
+    assert "/static/explain.js" not in head() and " explain" not in head()
+    pane = c.get(f"/messages/{mid}/pane?tab=auth").text
+    assert 'class="help-link" href="/help/dmarc"' in pane and "data-help=" not in pane
+    # simple view: explanations on by default – script, marked terms and "?" with the overlay
+    c.post("/settings/view", headers=ORIGIN, data={"back": "/mail"})
+    assert " explain" in head() and "/static/explain.js" in head()
+    pane = c.get(f"/messages/{mid}/pane").text
+    assert 'data-help="traffic-light"' in pane
+    # explanations switched off by the user
+    _display(c, help_marks="on")
+    assert "/static/explain.js" not in head()
+    assert "data-help=" not in c.get(f"/messages/{mid}/pane").text
+    # markers off as well: nothing at all
+    _display(c)
+    assert 'class="help-link"' not in c.get(f"/messages/{mid}/pane").text

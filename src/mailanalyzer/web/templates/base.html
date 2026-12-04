@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/static/app.css">{{ theme_link(ui) }}
   <script src="/static/early.js"></script>
   <script src="/static/app.js" defer></script>
+  {% if ui is defined and ui and ui.explain %}<script src="/static/explain.js?v={{ version }}" defer data-terms="/help/terms.json?v={{ version }}" data-more="{{ _("Mehr in der Hilfe") }}"></script>{% endif %}
   {% block scripts %}{% endblock %}
 </head>
 <body class="layout-{{ ui.layout }}">

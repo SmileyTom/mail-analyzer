@@ -24,6 +24,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from .analysis.dmarccheck import org_domain
+from .help import term_for
 from .models import Message
 from .textnorm import skeleton
 
@@ -134,6 +135,7 @@ class Reason:
     text: str           # German text with {placeholders} (translated in the template)
     detail: str = ""
     params: dict = field(default_factory=dict)
+    help: str = ""      # key of the overlay explanation, if there is one
 
 
 @dataclass
@@ -359,7 +361,8 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
             continue
         seen.add(text)
         reasons.append(Reason("red" if f["level"] == "high" else "yellow", text, "{detail}",
-                              {"detail": f.get("detail", "")} if f.get("detail") else {}))
+                              {"detail": f.get("detail", "")} if f.get("detail") else {},
+                              help=term_for(f.get("title", ""))))
 
     from .contacts import describe, find_address
     ca = find_address(s, sender)

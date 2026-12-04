@@ -597,6 +597,23 @@ svg.diagram .d-fill { fill: var(--bg); }
   .help-article h1 { font-size: 1.5rem; }
   .help-article table { display: block; overflow-x: auto; }
 }
+/* explanations: marked terms, "?" links into the help, the overlay */
+html.explain [data-help]:not(.help-link) { cursor: help; text-decoration: underline dotted color-mix(in srgb, var(--accent) 70%, transparent);
+  text-decoration-thickness: 1px; text-underline-offset: 3px; }
+html.explain .st[data-help], html.no-help-marks [data-help]:not(.help-link) { text-decoration: none; }
+.help-link { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; margin-left: 6px;
+  border-radius: 50%; border: 1px solid var(--line); font-size: 0.7143rem; font-weight: 600; line-height: 1; color: var(--muted);
+  vertical-align: 2px; text-decoration: none; flex-shrink: 0; }
+.help-link:hover, .help-link:focus-visible { color: var(--accent); border-color: var(--accent); text-decoration: none; }
+.help-pop { position: absolute; z-index: 1000; width: max-content; max-width: min(340px, calc(100vw - 16px)); padding: 12px 14px;
+  background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: var(--r-l);
+  box-shadow: 0 10px 30px rgb(0 0 0 / .22); font-size: 0.9286rem; line-height: 1.45; font-weight: 400; text-align: left; }
+.help-pop .pop-title { display: block; font-size: 1rem; }
+.help-pop p { margin: 6px 0 0; }
+.help-pop .pop-fig { margin: 8px 0 2px; padding: 6px; border-radius: var(--r-m); background: var(--bg2); }
+.help-pop .pop-fig svg.diagram { display: block; max-width: 100%; max-height: 120px; margin: 0 auto; }
+.help-pop .pop-result { padding: 6px 8px; border-radius: var(--r-m); background: var(--bg2); }
+.help-pop .pop-more { display: inline-block; margin-top: 8px; font-weight: 600; }
 kbd { font-family: var(--mono); font-size: 0.8571rem; display: inline-block; min-width: 20px; text-align: center;
   padding: 0 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: var(--r-s); background: var(--bg2); }
 
