@@ -1,5 +1,13 @@
 {% extends "base.html" %}
+{% import "_ui.html" as kit with context %}
 {% block title %}{{ _("Adressbuch – mail-analyzer") }}{% endblock %}
+{% macro initials(name) -%}
+{%- set parts = (name or "?").split() -%}
+{{ (parts[0][:1] ~ (parts[-1][:1] if parts|length > 1 else ""))|upper }}
+{%- endmacro %}
+{% macro mails(a) -%}
+{% if counts.get(a.address) %}<a href="/mail?view=all&q={{ ('from:' ~ a.address)|urlencode }}" class="ab-count" title="{{ _("Mails von") }} {{ a.address }}">{{ counts[a.address] }} ✉</a>{% else %}<span class="ab-count muted">0 ✉</span>{% endif %}
+{%- endmacro %}
 {% block content %}
 <main class="page contacts">
   {% if saved %}<p class="notice ok">{{ _("Gespeichert") }} ✓</p>{% endif %}
@@ -7,84 +15,118 @@
   {% if imported is not none %}<p class="notice ok">{{ imported }} {{ _("Kontakte importiert") }}</p>{% endif %}
 
   {% if edit %}
+  {# ---------------------------------------------------------------- one contact #}
   {% set c = edit %}
-  <p><a href="/contacts">← {{ _("Adressbuch") }}</a></p>
-  <h1>👤 {{ c.name }}</h1>
+  <p class="ab-back"><a href="/contacts">← {{ _("Adressbuch") }}</a></p>
+  <div class="ab-title"><span class="ab-avatar big">{{ initials(c.name) }}</span><h1>{{ c.name }}</h1></div>
+
   <form method="post" action="/contacts" class="contact-form">
     <input type="hidden" name="id" value="{{ c.id }}">
-    <label>{{ _("Name") }} <input type="text" name="name" value="{{ c.name }}" maxlength="256" required></label>
-    <table class="grid addr-table">
-      <tr><th>{{ _("Adresse") }}</th><th>{{ _("Bezeichnung") }}</th><th>{{ _("Erwartete Bestätigung") }}</th><th>{{ _("Spalte::Mails") }}</th><th></th></tr>
+    {% call kit.group(_("Kontakt")) %}
+      {% call kit.row(_("Name")) %}<input type="text" name="name" value="{{ c.name }}" maxlength="256" required>{% endcall %}
+      <label class="setting-row stack">
+        <span class="sr-text"><span class="sr-title">{{ _("Notiz") }}</span></span>
+        <textarea name="notes" rows="3" maxlength="4000">{{ c.notes or '' }}</textarea>
+      </label>
+    {% endcall %}
+
+    {% call kit.group(_("Adressen"), note=_("„Automatisch lernen“: Die App merkt sich, wie Mails dieser Adresse normalerweise bestätigt sind (DMARC, DKIM-Signatur). Weicht eine neue Mail davon ab, wird sie rot markiert.")) %}
       {% for a in addresses %}
-      <tr class="{% if a.last_result == 'mismatch' %}bad{% endif %}">
-        <td><input type="hidden" name="addr_id" value="{{ a.id }}"><a href="/mail?view=all&q={{ ('from:' ~ a.address)|urlencode }}">{{ a.address }}</a></td>
-        <td><input type="text" name="label_{{ a.id }}" value="{{ a.label or '' }}" maxlength="64" placeholder="{{ _("privat, Arbeit …") }}"></td>
-        <td>
-          <select name="mode_{{ a.id }}">
+      <div class="setting-row ab-addr{% if a.last_result == 'mismatch' %} bad{% endif %}">
+        <input type="hidden" name="addr_id" value="{{ a.id }}">
+        <span class="sr-text">
+          <span class="sr-title"><a href="/mail?view=all&q={{ ('from:' ~ a.address)|urlencode }}">{{ a.address }}</a> {{ mails(a) }}</span>
+          {% if a.expect_mode == "learn" %}<span class="sr-help">{{ _("Wird bei der nächsten bestätigten Mail gelernt") }}</span>{% endif %}
+          {% if a.learned_at %}<span class="sr-help">{{ _("gelernt am") }} {{ a.learned_at|dt }}{% if a.learned_from_message_id %} · <a href="/mail?msg={{ a.learned_from_message_id }}&view=all">{{ _("aus dieser Mail") }}</a>{% endif %}</span>{% endif %}
+          {% if a.deviation_count %}<span class="sr-help {% if a.last_result == 'mismatch' %}bad{% endif %}">⚠ {{ a.deviation_count }} × {{ _("abweichend") }}</span>{% endif %}
+        </span>
+        <span class="sr-control ab-addr-fields">
+          <input type="text" name="label_{{ a.id }}" value="{{ a.label or '' }}" maxlength="64" placeholder="{{ _("privat, Arbeit …") }}" aria-label="{{ _("Bezeichnung") }}">
+          <select name="mode_{{ a.id }}" aria-label="{{ _("Erwartete Bestätigung") }}">
             {% if a.expect_mode == "learned" %}<option value="learned" selected>{{ _("Gelernt:") }} {{ describe_contact(a) }}</option>{% endif %}
             {% for v, l in choices %}<option value="{{ v }}" {% if a.expect_mode == v %}selected{% endif %}>{{ _(l) }}</option>{% endfor %}
           </select>
-          {% if a.expect_mode == "learn" %}<div class="muted small">{{ _("Wird bei der nächsten bestätigten Mail gelernt") }}</div>{% endif %}
-          {% if a.learned_at %}<div class="muted small">{{ _("gelernt am") }} {{ a.learned_at|dt }}{% if a.learned_from_message_id %} · <a href="/mail?msg={{ a.learned_from_message_id }}&view=all">{{ _("aus dieser Mail") }}</a>{% endif %}</div>{% endif %}
-          {% if a.deviation_count %}<div class="small {% if a.last_result == 'mismatch' %}bad{% else %}muted{% endif %}">{{ a.deviation_count }} × {{ _("abweichend") }}</div>{% endif %}
-        </td>
-        <td>{% if counts.get(a.address) %}<a href="/mail?view=all&q={{ ('from:' ~ a.address)|urlencode }}" title="{{ _("Mails von") }} {{ a.address }}">{{ counts[a.address] }}</a>{% else %}0{% endif %}</td>
-        <td><label class="check small"><input type="checkbox" name="drop" value="{{ a.id }}"> {{ _("entfernen") }}</label></td>
-      </tr>
+          <label class="check small"><input type="checkbox" name="drop" value="{{ a.id }}"> {{ _("entfernen") }}</label>
+        </span>
+      </div>
       {% endfor %}
-      <tr>
-        <td><input type="email" name="new_address" placeholder="{{ _("weitere Adresse") }}" maxlength="512"></td>
-        <td></td>
-        <td><select name="new_mode">{% for v, l in choices %}<option value="{{ v }}">{{ _(l) }}</option>{% endfor %}</select></td>
-        <td></td><td></td>
-      </tr>
-    </table>
-    <label>{{ _("Notiz") }} <textarea name="notes" rows="3" maxlength="4000">{{ c.notes or '' }}</textarea></label>
-    <p class="muted small">{{ _("„Automatisch lernen“: Die App merkt sich, wie Mails dieser Adresse normalerweise bestätigt sind (DMARC, DKIM-Signatur). Weicht eine neue Mail davon ab, wird sie rot markiert.") }}</p>
-    <div class="form-actions"><button type="submit" class="primary">{{ _("Speichern") }}</button></div>
-  </form>
-  <form method="post" action="/contacts/{{ c.id }}/delete" class="ask-confirm" data-confirm="{{ _("Kontakt löschen? Die Mails bleiben erhalten.") }}">
-    <button type="submit" class="link danger">{{ _("Kontakt löschen") }}</button>
+      <div class="setting-row ab-addr ab-addr-new">
+        <span class="sr-text"><span class="sr-title">{{ _("weitere Adresse") }}</span></span>
+        <span class="sr-control ab-addr-fields">
+          <input type="email" name="new_address" placeholder="name@example.org" maxlength="512" aria-label="{{ _("weitere Adresse") }}">
+          <select name="new_mode" aria-label="{{ _("Erwartete Bestätigung") }}">{% for v, l in choices %}<option value="{{ v }}">{{ _(l) }}</option>{% endfor %}</select>
+        </span>
+      </div>
+      <div class="s-actions"><button type="submit" class="primary">{{ _("Speichern") }}</button></div>
+    {% endcall %}
   </form>
 
+  {% call kit.group(_("Löschen"), cls="danger") %}
+    {% call kit.row(_("Kontakt löschen"), _("Die Mails bleiben erhalten."), tag="div") %}
+      <form method="post" action="/contacts/{{ c.id }}/delete" class="ask-confirm" data-confirm="{{ _("Kontakt löschen? Die Mails bleiben erhalten.") }}">
+        <button type="submit" class="danger">{{ _("Kontakt löschen") }}</button>
+      </form>
+    {% endcall %}
+  {% endcall %}
+
   {% else %}
-  <div class="contacts-head">
-    <h1>{{ _("Adressbuch") }}</h1>
-    <form method="get" action="/contacts" class="contacts-search"><input type="search" name="q" value="{{ q }}" placeholder="{{ _("Name oder Adresse suchen") }}"></form>
+  {# ---------------------------------------------------------------- list #}
+  <div class="ab-head">
+    <h1>{{ _("Adressbuch") }}{% if rows %} <span class="muted ab-total">{{ rows|length }}</span>{% endif %}</h1>
+    <form method="get" action="/contacts" class="ab-search" role="search">
+      <input type="search" name="q" value="{{ q }}" placeholder="{{ _("Name oder Adresse suchen") }}" aria-label="{{ _("Name oder Adresse suchen") }}" data-ab-filter>
+    </form>
   </div>
-  <p class="muted">{{ _("Kontakte liegen nur in der App. Für jede Adresse merkt sich die App, wie ihre Mails normalerweise bestätigt sind – eine Mail, die sich als Kontakt ausgibt, aber anders bestätigt ist, wird rot markiert.") }}</p>
+  <p class="s-intro">{{ _("Kontakte liegen nur in der App. Für jede Adresse merkt sich die App, wie ihre Mails normalerweise bestätigt sind – eine Mail, die sich als Kontakt ausgibt, aber anders bestätigt ist, wird rot markiert.") }}</p>
+
+  <details class="s-panel ab-add" {% if not rows and not q %}open{% endif %}>
+    <summary><span class="plus">＋</span> {{ _("Kontakt hinzufügen") }}</summary>
+    <form method="post" action="/contacts" class="ab-add-form">
+      <label>{{ _("Name") }} <input type="text" name="name" maxlength="256"></label>
+      <label>{{ _("E-Mail-Adresse") }} <input type="email" name="new_address" maxlength="512" required></label>
+      <label>{{ _("Erwartete Bestätigung") }} <select name="new_mode">{% for v, l in choices %}<option value="{{ v }}">{{ _(l) }}</option>{% endfor %}</select></label>
+      <button type="submit" class="primary">{{ _("Hinzufügen") }}</button>
+    </form>
+  </details>
+
   {% if rows %}
-  <table class="grid contacts-table">
-    <tr><th>{{ _("Name") }}</th><th>{{ _("Adressen") }}</th><th>{{ _("Erwartete Bestätigung") }}</th><th>{{ _("Spalte::Mails") }}</th></tr>
+  <div class="s-box ab-list">
+    {% set ns = namespace(letter="") %}
     {% for c in rows %}
-    <tr>
-      <td><a href="/contacts/{{ c.id }}">👤 {{ c.name }}</a></td>
-      <td>{% for a in c.addresses %}<div>{{ a.address }}{% if a.label %} <span class="muted small">{{ a.label }}</span>{% endif %}</div>{% endfor %}</td>
-      <td>{% for a in c.addresses %}<div class="small {% if a.last_result == 'mismatch' %}bad{% elif a.expect_mode == 'learn' %}muted{% endif %}">{{ describe_contact(a) }}{% if a.last_result == "mismatch" %} · ⚠ {{ _("zuletzt abweichend") }}{% endif %}</div>{% endfor %}</td>
-      <td>{% for a in c.addresses %}<div>{% if counts.get(a.address) %}<a href="/mail?view=all&q={{ ('from:' ~ a.address)|urlencode }}" title="{{ _("Mails von") }} {{ a.address }}">{{ counts[a.address] }}</a>{% else %}0{% endif %}</div>{% endfor %}</td>
-    </tr>
+    {% set first = (c.name or "?")[:1]|upper %}
+    {% set first = first if first.isalpha() else "#" %}
+    {% if first != ns.letter %}{% set ns.letter = first %}<div class="ab-letter">{{ first }}</div>{% endif %}
+    {% set bad = c.addresses|selectattr("last_result", "equalto", "mismatch")|list %}
+    <div class="ab-row{% if bad %} bad{% endif %}" data-ab-text="{{ (c.name ~ ' ' ~ c.addresses|map(attribute='address')|join(' ') ~ ' ' ~ c.addresses|map(attribute='label')|select|join(' '))|lower }}">
+      <span class="ab-avatar">{{ initials(c.name) }}</span>
+      <div class="ab-main">
+        <a class="ab-name" href="/contacts/{{ c.id }}">{{ c.name }}</a>
+        {% for a in c.addresses %}
+        <div class="ab-line">
+          <span class="ab-addr-text">{{ a.address }}</span>{% if a.label %} <span class="ab-label">{{ a.label }}</span>{% endif %}
+          <span class="ab-expect {% if a.last_result == 'mismatch' %}bad{% elif a.expect_mode == 'learned' %}ok{% else %}muted{% endif %}">{% if a.last_result == "mismatch" %}⚠ {{ _("zuletzt abweichend") }}{% elif a.expect_mode == "learned" %}✓ {{ describe_contact(a) }}{% else %}{{ describe_contact(a) }}{% endif %}</span>
+          {% if counts.get(a.address) %}{{ mails(a) }}{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
     {% endfor %}
-  </table>
+    <div class="ab-none muted" hidden>{{ _("Keine Treffer.") }}</div>
+  </div>
   {% elif q %}<p class="muted">{{ _("Keine Treffer.") }}</p>
   {% else %}<p class="muted">{{ _("Noch keine Kontakte. Im Lesebereich einer Mail fügst du den Absender mit „+ Ins Adressbuch“ hinzu.") }}</p>{% endif %}
 
-  <h2>{{ _("Kontakt hinzufügen") }}</h2>
-  <form method="post" action="/contacts" class="contact-form inline-grid">
-    <label>{{ _("Name") }} <input type="text" name="name" maxlength="256"></label>
-    <label>{{ _("E-Mail-Adresse") }} <input type="email" name="new_address" maxlength="512" required></label>
-    <label>{{ _("Erwartete Bestätigung") }} <select name="new_mode">{% for v, l in choices %}<option value="{{ v }}">{{ _(l) }}</option>{% endfor %}</select></label>
-    <button type="submit" class="primary">{{ _("Hinzufügen") }}</button>
-  </form>
-
-  <h2>{{ _("Import und Export") }}</h2>
-  <div class="vcard-io">
-    <form method="post" action="/contacts/import" enctype="multipart/form-data" class="inline-form">
-      <label>{{ _("vCard-Datei (.vcf) importieren") }} <input type="file" name="file" accept=".vcf,text/vcard" required></label>
-      <button type="submit">{{ _("Importieren") }}</button>
-    </form>
-    <a class="btn" href="/contacts/export.vcf">{{ _("Alle als vCard exportieren") }}</a>
-  </div>
-  <p class="muted small">{{ _("Funktioniert mit Apple Kontakte, Outlook, Thunderbird und Google Kontakte. Vorhandene Adressen werden beim Import übersprungen.") }}</p>
+  <details class="s-panel ab-io">
+    <summary>{{ _("Import und Export") }}</summary>
+    <div class="vcard-io">
+      <form method="post" action="/contacts/import" enctype="multipart/form-data" class="inline-form">
+        <label>{{ _("vCard-Datei (.vcf) importieren") }} <input type="file" name="file" accept=".vcf,text/vcard" required></label>
+        <button type="submit">{{ _("Importieren") }}</button>
+      </form>
+      <a class="btn" href="/contacts/export.vcf">{{ _("Alle als vCard exportieren") }}</a>
+    </div>
+    <p class="muted small">{{ _("Funktioniert mit Apple Kontakte, Outlook, Thunderbird und Google Kontakte. Vorhandene Adressen werden beim Import übersprungen.") }}</p>
+  </details>
   {% endif %}
 </main>
 {% endblock %}

@@ -1598,5 +1598,32 @@
     // stats: widths of the inline stacked bars (no inline styles under our CSP)
     $$(".stackbar [data-w]").forEach(function (el) { el.style.width = el.dataset.w + "%"; });
     if ($(".pane-inner")) afterPaneLoad();
+    addressBookFilter();
   });
+
+  // Address book: the search field narrows the list while typing (Enter still searches on the server).
+  function addressBookFilter() {
+    const input = $("[data-ab-filter]"), list = $(".ab-list");
+    if (!input || !list) return;
+    const rows = $$(".ab-row", list), none = $(".ab-none", list);
+    function apply() {
+      const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+      let shown = 0, letter = null, letterHas = false;
+      const close = function () { if (letter) letter.hidden = !letterHas; };
+      Array.prototype.forEach.call(list.children, function (el) {
+        if (el.classList.contains("ab-letter")) { close(); letter = el; letterHas = false; return; }
+        if (!el.classList.contains("ab-row")) return;
+        const text = el.dataset.abText || "";
+        const hit = words.every(function (w) { return text.indexOf(w) !== -1; });
+        el.hidden = !hit;
+        if (hit) { shown++; letterHas = true; }
+      });
+      close();
+      if (none) none.hidden = shown > 0 || !rows.length;
+    }
+    input.addEventListener("input", apply);
+    input.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && input.value) { input.value = ""; apply(); ev.stopPropagation(); }
+    });
+  }
 })();

@@ -210,6 +210,7 @@ EN: dict[str, str] = {
     "Kontakt hinzufügen": "Add contact",
     "Kontakt löschen": "Delete contact",
     "Kontakt löschen? Die Mails bleiben erhalten.": "Delete the contact? The messages stay.",
+    "Die Mails bleiben erhalten.": "The messages stay.",
     "Kontakt {name}: bestätigt wie gewohnt.": "Contact {name}: authenticated as usual.",
     "Kontakte": "Contacts",
     "Kontakte importiert": "contacts imported",

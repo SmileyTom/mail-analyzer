@@ -3,6 +3,16 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
+## Unreleased
+
+### Changed
+
+- Address book: "Add contact" and the search are at the top of the page; typing in the search
+  narrows the list right away. Contacts are listed compactly under their initial letter, with
+  labels, the learned confirmation and a warning when the last mail differed; a click anywhere on a
+  row opens the contact. The contact page follows the layout of the settings (contact, addresses,
+  delete). Import and export can be folded away.
+
 ## 1.4.0 – 2026-12-04
 
 **Before updating:** the update changes the database (migration 0022) – make a backup first.
