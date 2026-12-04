@@ -171,3 +171,22 @@ def test_shared_content_is_changed_by_the_system_only(factory):
         s.rollback()
     with factory() as s:
         assert s.execute(text("SELECT status FROM analysis_result")).scalars().all() == ["fail"]
+
+
+def test_domain_checks_and_keys_are_read_only_for_users(factory):
+    """Migration 0026: transport checks and WKD keys are written by the system only."""
+    with factory() as s:
+        s.execute(text("INSERT INTO domain_transport (domain, mta_sts, checks, checked_at) "
+                       "VALUES ('example.org', 'enforce', 'mta_sts', now())"))
+        s.execute(text("INSERT INTO peer_key (address, source, status, first_seen_at, fetched_at) "
+                       "VALUES ('a@example.org', 'wkd', 'none', now(), now())"))
+        s.commit()
+    with tenancy.as_user(2), factory() as s:
+        assert s.execute(text("SELECT mta_sts FROM domain_transport")).scalars().all() == ["enforce"]
+        assert s.execute(text("SELECT count(*) FROM peer_key")).scalar() == 1
+        assert s.execute(text("UPDATE domain_transport SET mta_sts = 'none'")).rowcount == 0
+        assert s.execute(text("DELETE FROM peer_key")).rowcount == 0
+        with pytest.raises(Exception, match="row-level security"):
+            s.execute(text("INSERT INTO peer_key (address, source, status, first_seen_at, fetched_at) "
+                           "VALUES ('b@example.org', 'wkd', 'ok', now(), now())"))
+        s.rollback()
