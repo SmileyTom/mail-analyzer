@@ -2,7 +2,7 @@
 title: Anmeldung und Sicherheit der App
 section: running
 order: 30
-keywords: [Sicherheit, Anmeldung, Passwort, Passkey, Einmalcode, TOTP, Authenticator, Wiederherstellungscodes, Schutzstufe, abmelden, Sitzung, ausgesperrt, auth-reset]
+keywords: [Sicherheit, Anmeldung, Passwort, Passkey, Einmalcode, TOTP, Authenticator, Wiederherstellungscodes, Schutzstufe, abmelden, Sitzung, ausgesperrt, auth-reset, Home Assistant]
 summary: >-
   Wer die App benutzen darf und wie lange eine Anmeldung gilt: Schutzstufe, Passkeys,
   Einmalcodes, Wiederherstellungscodes, automatisches Abmelden und was hilft, wenn du
@@ -122,3 +122,47 @@ Bei der Installation aus dem Quellcode heißt der Dienst `web` statt `app`.
 - Mit mehreren Benutzern: `--user NAME` setzt die Anmeldung dieser Person zurück, die Schutzstufe
   bleibt. Ausgegeben wird ein einmaliger Link, über den Passwort und zweiter Faktor neu
   eingerichtet werden. Ohne `--user` trifft es den ersten Admin.
+
+## Anmeldung über Home Assistant {#home-assistant}
+
+Auf Wunsch kommst du auch über eine kleine Home-Assistant-App hinein: Du klickst sie in der
+Seitenleiste von Home Assistant an, sie stellt ein signiertes Einmal-Token aus und schickt deinen
+Browser damit zur App. Das ist **standardmäßig aus**; ein Admin schaltet es unter
+[Einstellungen → Sicherheit](/settings/security#ha) ein.
+
+[[warn]]
+Die Anmeldung über Home Assistant ist nur so sicher wie die Anmeldung bei Home Assistant selbst.
+Dort bleibt man meist sehr lange angemeldet, und **jeder Admin in Home Assistant kann Apps
+installieren** – und damit Tokens ausstellen. Zählt Home Assistant als ganze Anmeldung, kommt an
+deine Mails, wer eine noch gültige Home-Assistant-Sitzung hat, etwa auf einem liegen gelassenen
+Tablet. Lass deshalb die Voreinstellung „Ein Faktor“ und schalte in Home Assistant die
+Zwei-Faktor-Anmeldung für alle Admins ein.
+[[/warn]]
+
+Wie viel sie zählt, stellst du ein:
+
+| Einstellung | Was nach Home Assistant noch kommt |
+|---|---|
+| Ein Faktor (Standard) | dein eigener zweiter Faktor, also Passkey oder Einmalcode – Home Assistant ersetzt nur das Passwort |
+| Ganze Anmeldung | nichts – Home Assistant allein meldet an |
+
+- Mit **mehreren Benutzern** gilt weiter „Passwort oder Home Assistant, dazu ein zweiter Faktor“.
+  Als ganze Anmeldung zählt Home Assistant dann nur, wenn du das zusätzlich ausdrücklich wählst.
+- Vor **heiklen Aktionen** (Senden und was unter [Erneut anmelden](#erneut-anmelden) eingestellt
+  ist) fragt die App bei einer Anmeldung über Home Assistant immer deine eigenen Faktoren ab. Die
+  Seite Sicherheit fragt ohnehin Passkey oder Einmalcode ab.
+- Wiederherstellungscodes ersetzen nach Home Assistant nicht den zweiten Faktor.
+- Hinein kommt nur, wessen Home-Assistant-Benutzer ein Admin mit einem Benutzer **verknüpft** hat.
+  Neue Benutzer entstehen dabei nie. Die ID steht in Home Assistant unter Einstellungen → Personen
+  → Benutzer (erweiterter Modus); nach einem abgelehnten Versuch steht sie auch im Protokoll der App.
+- Jedes Token gilt höchstens 60 Sekunden (einstellbar, kürzer) und **nur einmal**, nur für die
+  eingetragene Adresse dieser App und nur mit der Signatur der Home-Assistant-App, deren
+  öffentlicher Schlüssel hinterlegt ist.
+- In der Liste der aktiven Sitzungen steht bei solchen Sitzungen „über Home Assistant“.
+
+[[details:Für Fachleute]]
+Das Token ist ein JWT mit `alg: EdDSA` (Ed25519) und den Angaben `sub` (Home-Assistant-Benutzer-ID),
+`aud` (Adresse dieser App), `iat` (Zeitpunkt) und `jti` (Einmal-Nonce). Format und
+Umgebungsvariablen (`MA_HA_LOGIN`, `MA_HA_PUBLIC_KEY`, `MA_HA_AUDIENCE` …) stehen in
+`docs/HOME_ASSISTANT.md` im Quellcode.
+[[/details]]
