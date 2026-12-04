@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from . import auth, tenancy
 from .models import (Account, AccountRecord, Action, AiOpinion, AiProvider, AiUsage, ApiToken, AppUser,
                      AuthCredential, AuthSession, BackupState, Contact, ContactAddress, Draft, DraftAttachment,
-                     Event, Folder, Location, McpCall, Message, MessageAccess, MessageTag, MessageUserState,
+                     Event, Folder, HaLink, Location, McpCall, Message, MessageAccess, MessageTag, MessageUserState,
                      Outgoing, SavedSearch, Setting, SyncRun, Tag, UserSetting, utcnow)
 
 INVITE_DAYS = 7
@@ -160,6 +160,7 @@ def reset_login(s: Session, user: AppUser, by: str = "") -> str:
     revoke_access_keys(s, user.id)
     with tenancy.system():
         s.execute(delete(AuthCredential).where(AuthCredential.owner_id == user.id))
+        s.execute(delete(HaLink).where(HaLink.user_id == user.id))     # Home Assistant links: set up again
         s.execute(delete(UserSetting).where(UserSetting.owner_id == user.id,
                                             UserSetting.key.in_((auth.USER_HANDLE_KEY, LOGIN_RESET_KEY))))
         s.add(UserSetting(owner_id=user.id, key=LOGIN_RESET_KEY, value={"at": utcnow().isoformat(), "by": by},
@@ -214,6 +215,7 @@ def delete_user(s: Session, user: AppUser) -> None:
                       MessageAccess, UserSetting, AuthCredential, AuthSession, AccountRecord):
             s.execute(delete(model).where(model.owner_id == uid))
         s.execute(delete(AiProvider).where(AiProvider.owner_id == uid))
+        s.execute(delete(HaLink).where(HaLink.user_id == uid))
         s.execute(delete(Account).where(Account.id.in_(account_ids)))
         for aid in account_ids:
             s.execute(delete(Setting).where(Setting.key.like(f"special:{aid}:%")))
