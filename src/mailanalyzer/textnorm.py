@@ -49,6 +49,18 @@ _CONFUSABLE_PAIRS = {
     "ł": "l", "Ł": "l", "ø": "o", "Ø": "o", "đ": "d", "Đ": "d", "ħ": "h", "ŧ": "t", "ƀ": "b",
     "ı": "i", "ȷ": "j", "ℓ": "l", "ɵ": "o", "ɔ": "c", "ʋ": "u", "ɯ": "w", "ʂ": "s", "ɾ": "r",
     "|": "l",
+    # Coptic
+    "ⲁ": "a", "Ⲁ": "a", "Ⲃ": "b", "ⲃ": "b", "ⲉ": "e", "Ⲉ": "e", "ⲏ": "h", "Ⲏ": "h", "ⲓ": "i", "Ⲓ": "l",
+    "ⲕ": "k", "Ⲕ": "k", "Ⲙ": "m", "Ⲛ": "n", "ⲟ": "o", "Ⲟ": "o", "ⲣ": "p", "Ⲣ": "p", "ⲥ": "c",
+    "Ⲥ": "c", "Ⲧ": "t", "Ⲩ": "y", "ⲭ": "x", "Ⲭ": "x", "Ⲍ": "z",
+    # Canadian syllabics
+    "ᗅ": "a", "ᗷ": "b", "ᑲ": "b", "ᑕ": "c", "ᗪ": "d", "ᑯ": "d", "ᕼ": "h", "ᒍ": "j", "ᒪ": "l",
+    "ᗰ": "m", "ᑎ": "n", "ᑭ": "p", "ᑫ": "q", "ᔕ": "s", "ᑌ": "u", "ᐯ": "v", "ᐺ": "v", "ᗯ": "w",
+    # Tifinagh, Hebrew, Arabic letters and digits
+    "ⵔ": "o", "ⵏ": "l", "ⵑ": "l", "ו": "l", "ן": "l", "׀": "l", "ס": "o", "ه": "o", "ە": "o",
+    "٥": "o", "۵": "o", "ا": "l", "١": "l", "۱": "l", "٧": "v", "۷": "v",
+    # other Latin look-alikes
+    "ꞵ": "b", "ꝺ": "d", "ꮯ": "c", "ꮃ": "w",
 }
 for _k, _v in list(_CONFUSABLE_PAIRS.items()):
     if "Ꭰ" <= _k <= "Ᏼ":        # Cherokee small letters look like the capitals
@@ -103,13 +115,31 @@ def apply_overrides(text: str) -> str:
     return "".join(out)
 
 
-def skeleton(text: str | None) -> str:
+def skeleton(text: str | None, lower: bool = True) -> str:
     """``visible`` in lower case without accents and combining marks, with
     look-alike letters of other scripts mapped to Latin – for comparing
-    against brand names (UTS #39 skeleton, Latin part)."""
+    against brand names (UTS #39 skeleton, Latin part). ``lower=False`` keeps
+    the case (to see where a word joined with a brand name starts)."""
     text = unicodedata.normalize("NFKD", visible(text))
     text = "".join(ch for ch in text if unicodedata.category(ch) not in ("Mn", "Me", "Cf"))
-    return text.translate(_CONFUSABLES).lower()
+    text = text.translate(_CONFUSABLES)
+    return text.lower() if lower else text
+
+
+def a_label(host: str) -> str:
+    """A host name as the browser sends it: Unicode labels in their ASCII form
+    (``pаypal.com`` with a Cyrillic а → ``xn--pypal-4ve.com``, UTS #46). Hosts
+    that cannot be converted stay as they are."""
+    if host.isascii():
+        return host
+    try:
+        import idna
+        return idna.encode(host, uts46=True).decode("ascii")
+    except Exception:       # idna raises several error types; any of them means "keep"
+        try:
+            return host.encode("idna").decode("ascii")
+        except (UnicodeError, ValueError):
+            return host
 
 
 _C0_EDGE = re.compile(r"^[\x00-\x20]+|[\x00-\x20]+$")
@@ -143,7 +173,9 @@ def browser_host(url: str) -> tuple[str | None, str]:
     except ValueError:
         host = None
     if host:
-        host = visible(unquote(host)).lower().rstrip(".") or None
+        # Unicode hosts in A-label form, as the browser contacts them – so a
+        # Cyrillic letter is caught like any punycode host (SR5 B5-03)
+        host = a_label(visible(unquote(host)).lower().rstrip(".")) or None
     if host and parts.scheme.lower() in _SPECIAL:
         host = whatwg_ipv4(host) or host
     return host, parts.scheme.lower()

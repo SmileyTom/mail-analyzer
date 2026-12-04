@@ -5,7 +5,7 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## 1.5.0 – 2026-12-04
 
-**Before updating:** the update changes the database (migration 0023) – save the database and
+**Before updating:** the update changes the database (migrations 0023 and 0024) – save the database and
 `data/secret.key` first (commands in [docs/SETUP.md](docs/SETUP.md#backup); the app's own backup holds
 the mailboxes, not the database).
 
@@ -224,6 +224,46 @@ the mailboxes, not the database).
 - Folder names with invisible or direction characters are refused. Account settings are checked
   before deciding whether the server changed. Security headers are sent with the CSRF error too,
   and `/healthz` answers `HEAD`.
+- Look-alike senders: a sender whose domain imitates an older known one is red everywhere – list,
+  tray, logo, dashboard and the AI tools – not only in the opened mail; an authenticated
+  look-alike no longer counts as a known sender. The explanations follow the shown state: an own
+  DMARC pass that the provider contradicted reads "contradictory", green without a confirmed
+  sender says so.
+- Link texts are read as the reader sees them: text hidden or turned around by a style sheet,
+  inline `opacity:0`, `font-size:0` or transparent text, a link over only part of an address,
+  `quotes`/`list-style` and comments in generated text. Domains in a link text or display name are
+  recognised in any script (`paypal.cоm` with a Cyrillic о, in brackets or quotes); link targets
+  written in Unicode count as punycode. Brand names are found with any separator (Braille blank,
+  middle dot, slash), with more look-alike letters (Coptic, Canadian syllabics, Tifinagh, Hebrew,
+  Arabic digits), and a brand joined into a word ("PayPalService") gives a caution. Mails already
+  analysed keep their result until they are checked again.
+- Sending: a draft is queued only once, also from two tabs or parallel requests; undo and the
+  worker cannot both win; an editor with an older state cannot send, and "send again" of an old
+  failure no longer replaces a draft that was opened again.
+- Database (Postgres): a shared mail row and its analysis results are changed by the system only;
+  a user can add an analysis result only for a mail they have (migration 0024). The analysis of an
+  uploaded or re-checked mail runs as the system, as in the worker.
+- Mail header table and the AI tools end the header section where the mail parser does; the "checked
+  afterwards" note for DKIM counts from the delivery, not from the sender's `Date:`.
+- Signed error texts are bound to the user, the page and 15 minutes, and the redirect after the
+  login drops them; an error no longer contains the name of another contact.
+- The setup wizard drops a second factor that was started but not finished at every start, and only
+  the first setup unlocks the security area.
+- Folders: wrong types or ids give 400, not a server error or "Mail server: …"; AI provider
+  addresses must be ASCII (international domains in punycode).
+- Address book import: at most 10 000 addresses per file and 100 per contact. Pseudonymisation
+  learns the names of every address line (`Resent-*`, `Disposition-Notification-To`, …) and of the
+  draft's recipients, matches them regardless of case and spacing, and decodes `&#64;`, `%40` and
+  other entities first.
+- Backup: the restore test accepts mailboxes with nothing to back up. A foreign-key problem in an
+  older SQLite database no longer stops every start (orphaned draft attachments are removed, others
+  reported); only new problems after a migration stop it. Stored passwords that cannot be decrypted
+  (database restored without `secret.key`) are reported on the status page and in the backup
+  settings instead of "none yet".
+- Interface: the backup password form stays on the Backup tab; settings errors, click-tracking
+  hints and the invitation page follow the language; a mail without its original offers no report,
+  download or answer and shows the stored text; after a long press on a touch screen the next tap
+  works; attachments are called dangerous only for a critical finding, otherwise "caution".
 
 ## 1.4.0 – 2026-12-04
 

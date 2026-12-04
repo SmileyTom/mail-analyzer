@@ -8,7 +8,7 @@
     <span class="save-state muted" aria-live="polite">{% if saved %}{{ _("Gespeichert") }} ✓{% endif %}</span>
   </div>
   {% if deleted is not none %}<div class="notice ok">{{ deleted }} {{ _("hochgeladene Mail(s) gelöscht.") }}</div>{% endif %}
-  {% if error %}<div class="warn">{{ _("Nicht gespeichert:") }} {{ error }}</div>{% endif %}
+  {% if error %}<div class="warn">{{ _("Nicht gespeichert:") }} {{ _(error) }}</div>{% endif %}
 
   <div class="settings-layout">
     {% set nav_active = tab %}{% set in_settings = true %}
@@ -277,7 +277,7 @@
         <form method="post" action="/settings" class="ask-confirm" data-confirm="{{ _("Backup-Passwort ändern? Alle Archive werden beim nächsten Lauf mit dem neuen Passwort neu geschrieben.") }}">
           <input type="hidden" name="group" value="backup_password">
           {% call kit.group(_("Backup-Passwort"), id="backup-password", note=_("Mindestens 16 Zeichen. Zuerst im Passwortmanager speichern, dann hier eintragen.")) %}
-            {% call kit.row(_("Status"), tag="div") %}{{ _("gesetzt") if backup_password_set else _("noch keines") }}{% endcall %}
+            {% call kit.row(_("Status"), tag="div") %}{% if backup_password_unreadable %}<span class="err-text">{{ _("gespeichert, aber nicht lesbar – secret.key aus dem Backup wiederherstellen") }}</span>{% else %}{{ _("gesetzt") if backup_password_set else _("noch keines") }}{% endif %}{% endcall %}
             {% call kit.row(_("Neues Backup-Passwort")) %}<input type="password" name="backup_password" minlength="16" autocomplete="new-password" required>{% endcall %}
             {% call kit.row(_("Passwort wiederholen")) %}<input type="password" name="backup_password2" minlength="16" autocomplete="new-password" required>{% endcall %}
             <div class="s-actions"><button type="submit">{{ _("Backup-Passwort ändern") }}</button></div>

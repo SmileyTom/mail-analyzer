@@ -85,10 +85,14 @@ def init(app) -> None:
         return
     with session_scope(app.state.factory) as s:
         st = _state(s)
-        if st.get("done"):
-            return
-        if existing_install(s, app.state.config):
-            _save(s, done=True, auto=True)
+        if st.get("done") or existing_install(s, app.state.config):
+            # a second factor started but not finished is dropped at every start: it must
+            # not unlock anything later (restart before "Done", installs from 1.4) (SR5 A5-03)
+            if st.get("second") or st.get("totp_pending"):
+                _drop_pending_totp(s)
+                _save(s, second=None, totp_pending=None)
+            if not st.get("done"):
+                _save(s, done=True, auto=True)
             return
         token = os.environ.get("MA_SETUP_TOKEN") or secrets.token_urlsafe(18)
         _save(s, token_hash=_hash(token))
@@ -261,9 +265,8 @@ def setup_page(request: Request, step: str = "", error: str = "", choose: int = 
                 and bool(settings and settings.level != "none")
             # the page reloads after registering a passkey: keep the unlock – but never from the
             # stored state alone; re-running the wizard needs a fresh sign-in for that (SR4 A4-01)
-            if st.get("second") == "passkey" and (
-                    getattr(request.app.state, "setup_pending", False)
-                    or authweb.require_fresh(request, "security") is None):
+            # – and only while the first setup runs (SR5 A5-03)
+            if st.get("second") == "passkey" and getattr(request.app.state, "setup_pending", False):
                 authweb.grant_unlock(getattr(request.state, "auth_session", None))
         elif step == "accounts":
             from .accountsweb import list_accounts
@@ -384,7 +387,7 @@ def _protection(request: Request, s, st: dict, form) -> Response | None:
         return None
     current = auth.load_settings(s)
     rerun = not getattr(request.app.state, "setup_pending", False)
-    second_in_progress = st.get("second") and action in (
+    second_in_progress = not rerun and st.get("second") and action in (
         "totp_confirm", "passkey_done", "switch_totp", "switch_passkey", "change")
     if rerun and current is not None and current.level != "none" and not second_in_progress:
         # an existing login is changed under Settings → Security (old password, all users in mind)

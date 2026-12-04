@@ -148,3 +148,26 @@ def test_search_function_only_returns_the_callers_mail(factory):
         assert s.execute(text("SELECT count(*) FROM ma_fts('geheimwort')")).scalar() == 0
     with tenancy.as_user(2), factory() as s:
         assert s.execute(text("SELECT count(*) FROM ma_fts('geheimwort')")).scalar() == 1
+
+
+def test_shared_content_is_changed_by_the_system_only(factory):
+    """Message rows and analysis results are stored once for everybody (SR5 A5-05)."""
+    with factory() as s:
+        mid = s.execute(text("SELECT id FROM message")).scalar()
+        s.execute(text("INSERT INTO analysis_result (message_id, module, module_version, status, created_at) "
+                       "VALUES (:m, 'dkim', 1, 'fail', now())"), {"m": mid})
+        s.commit()
+    with tenancy.as_user(2), factory() as s:                 # anna has the mail
+        assert s.execute(text("UPDATE message SET auth_dmarc = 'pass'")).rowcount == 0
+        assert s.execute(text("UPDATE analysis_result SET status = 'pass'")).rowcount == 0
+        assert s.execute(text("DELETE FROM analysis_result")).rowcount == 0
+        s.execute(text("INSERT INTO analysis_result (message_id, module, module_version, status, created_at) "
+                       "VALUES (:m, 'note', 1, 'info', now())"), {"m": mid})
+        s.rollback()
+    with tenancy.as_user(1), factory() as s:                 # admin has no access to it
+        with pytest.raises(Exception, match="row-level security"):
+            s.execute(text("INSERT INTO analysis_result (message_id, module, module_version, status, created_at) "
+                           "VALUES (:m, 'dkim', 1, 'pass', now())"), {"m": mid})
+        s.rollback()
+    with factory() as s:
+        assert s.execute(text("SELECT status FROM analysis_result")).scalars().all() == ["fail"]

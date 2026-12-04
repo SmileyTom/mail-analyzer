@@ -416,6 +416,9 @@ def _send(request: Request, draft_id: int, payload: dict):
         d = _draft_or_404(s, draft_id)
         if d.state != "editing":
             return err("Mail wird gerade gesendet", 409)
+        # an editor that shows an older state never sends it (SR5 C5-04)
+        if payload.get("version") and str(payload["version"]) != draft_version(d):
+            return err(STALE_DRAFT, 409, stale=True)
         try:
             _apply(d, payload, config)
         except ValueError as exc:
@@ -470,7 +473,11 @@ def _send(request: Request, draft_id: int, payload: dict):
             return err(str(exc))
         flag = ("answered" if d.mode in compose.REPLY_MODES else
                 "forwarded" if d.mode in compose.FORWARD_MODES else None)
-        row = box.enqueue(s, acc.id, built, draft_id=d.id, ref_message_id=d.ref_message_id, ref_flag=flag)
+        try:
+            row = box.enqueue(s, acc.id, built, draft_id=d.id, ref_message_id=d.ref_message_id, ref_flag=flag)
+        except SendRejected as exc:          # the same draft is already on its way (SR5 C5-02)
+            s.rollback()
+            return err(str(exc), 409)
         s.flush()
         wait = (row.send_after.replace(tzinfo=row.send_after.tzinfo or timezone.utc) - box.clock()).total_seconds()
         return {"outgoing_id": row.id, "undo_seconds": max(0, round(wait)),     # what was stored

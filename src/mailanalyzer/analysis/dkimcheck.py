@@ -141,8 +141,10 @@ class DkimModule(Module):
                 status, summary = "neutral", NOT_CHECKABLE
             elif status == "fail":
                 summary = "Signatur schon über die Kopfzeilen ungültig – " + summary
-        if ctx.message_date and (ctx.now - ctx.message_date).days > 30:
-            data["late_verification_days"] = (ctx.now - ctx.message_date).days
+        # age from the delivery, not from Date: – the sender could make a fresh failure look
+        # like an old key rotation (SR5 B5-09)
+        if ctx.arrived_at and (ctx.now - ctx.arrived_at).days > 30:
+            data["late_verification_days"] = (ctx.now - ctx.arrived_at).days
         return ModuleResult(status, summary, data)
 
 

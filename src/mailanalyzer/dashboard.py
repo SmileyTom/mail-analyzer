@@ -26,7 +26,7 @@ from . import tenancy
 from .db import session_scope
 from .models import AnalysisResult, Folder, Location, Message
 from .storage import RawStore
-from .verdict import _plain, brand_lookalike, claimed_brand, dmarc_conflict, dmarc_ok, hard_fail
+from .verdict import _plain, claimed_brand
 
 log = logging.getLogger("mailanalyzer.dashboard")
 
@@ -79,18 +79,17 @@ def _aware(d: datetime | None) -> datetime | None:
     return d
 
 
-def _light(auth_dmarc, risk, analysis_version, from_name, from_addr, auth_dmarc_delivery=None) -> str:
-    if not analysis_version and not (auth_dmarc or risk):
-        return "grey"
-    ok = dmarc_ok(auth_dmarc, auth_dmarc_delivery)
-    if risk == "high" or hard_fail(auth_dmarc, auth_dmarc_delivery) \
-            or claimed_brand(from_name, from_addr, ok):
-        return "red"
-    if risk == "warn" or not ok or dmarc_conflict(auth_dmarc, auth_dmarc_delivery) \
-            or brand_lookalike(from_name, from_addr, True):
-        return "yellow"
-    from .verdict import checked_now
-    return "green" if checked_now(analysis_version) else "grey"
+def _light(auth_dmarc, risk, analysis_version, from_name, from_addr, auth_dmarc_delivery=None,
+           contact_check=None, ai_verdict=None, lookalike: bool = False) -> str:
+    """The list's traffic light for one row – the same rule as the lists, MCP
+    and the report (SR5 B5-06: the statistics had a copy of their own)."""
+    from types import SimpleNamespace
+
+    from .verdict import level_for_list
+    return level_for_list(SimpleNamespace(
+        auth_dmarc=auth_dmarc, content_risk=risk, analysis_version=analysis_version, from_name=from_name,
+        from_addr=from_addr, auth_dmarc_delivery=auth_dmarc_delivery, contact_check=contact_check,
+        ai_verdict=ai_verdict), True, lookalike)
 
 
 def _tls_version(value: str) -> str:
@@ -162,22 +161,34 @@ def build(s: Session, days: int = 90, account: str = "", now: datetime | None = 
     lists = known_lists = 0
     rows = s.execute(select(Message.id, Message.date, Message.from_name, Message.from_addr, Message.auth_dkim,
                             Message.auth_spf, Message.auth_dmarc, Message.content_risk,
-                            Message.analysis_version, Message.is_list, Message.auth_dmarc_delivery)
+                            Message.analysis_version, Message.is_list, Message.auth_dmarc_delivery,
+                            Message.contact_check, Message.ai_verdict)
                      .where(Message.id.in_(ids_stmt)).execution_options(yield_per=5000))
     local_tz = datetime.now().astimezone().tzinfo
     ids: list[int] = []
     risky: list[int] = []   # current indicator status warn/high – only these have findings
-    for mid, date, name, addr, dk, sp, dm, risk, av, is_list, dm_delivery in rows:
+    from .compose import known_domains, lookalikes
+    known = known_domains(s)
+    maybe_alike: dict[str, bool] = {}
+    alike_rows: list[tuple[int, str, str, str | None]] = []
+    for mid, date, name, addr, dk, sp, dm, risk, av, is_list, dm_delivery, cc, ai in rows:
         ids.append(mid)
         if risk in ("warn", "high"):
             risky.append(mid)
         d.total += 1
-        light = _light(dm, risk, av, name, addr, dm_delivery)
+        light = _light(dm, risk, av, name, addr, dm_delivery, cc, ai)
         d.lights[light] += 1
         date = _aware(date)
         month = date.strftime("%Y-%m") if date else None
         if month:
             lights_month[month][light] += 1
+        dom = (addr or "").rpartition("@")[2].strip(">").lower()
+        if known and dom and light != "red":
+            aorg = org_domain(dom)
+            if aorg not in maybe_alike:
+                maybe_alike[aorg] = bool(lookalikes(dom, known - {aorg}))
+            if maybe_alike[aorg]:
+                alike_rows.append((mid, addr, light, month))
         if dm is not None:
             d.analyzed += 1
             if month:
@@ -203,6 +214,19 @@ def build(s: Session, days: int = 90, account: str = "", now: datetime | None = 
             loc = date.astimezone(local_tz)
             d.heatmap[loc.weekday()][loc.hour] += 1
 
+    # look-alike senders: asked of the database only for the few rows whose domain
+    # looks like a known one, after the scan (SR5 B5-06)
+    if alike_rows:
+        from types import SimpleNamespace
+
+        from .verdict import lookalike_sender
+        for mid, addr, light, month in alike_rows:
+            if lookalike_sender(s, SimpleNamespace(id=mid, from_addr=addr), known):
+                d.lights[light] -= 1
+                d.lights["red"] += 1
+                if month:
+                    lights_month[month][light] -= 1
+                    lights_month[month]["red"] += 1
     d.lights_by_month = sorted(lights_month.items())[-12:]
     d.auth_by_month = [(m, {k: (100.0 * c[k] / c["n"] if c["n"] else 0.0) for k in ("dmarc", "dkim", "spf")}
                         | {"n": c["n"]}) for m, c in sorted(auth_month.items())[-12:]]

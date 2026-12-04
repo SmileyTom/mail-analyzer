@@ -7,6 +7,7 @@ import base64
 import json
 import logging
 import os
+import html
 import re
 import secrets
 import threading
@@ -53,7 +54,7 @@ from ..settings import (compose_limits, effective_ui, reset_compose_limits, rese
 from ..parsing import (body_text, decode_header_value, extract_body, mime_parts, mime_tree,
                        parsed_header_text, raw_headers, summarize)
 from ..storage import RawStore
-from ..verdict import level_for_list, verdict as verdict_of, _plain as verdict_plain
+from ..verdict import level_for_list, lookalike_ids, verdict as verdict_of, _plain as verdict_plain
 from ..threads import key_from_raw
 from .sanitize import content_disposition, frame_csp, render_frame, render_plain, sanitize_html
 from ..i18n import t as translate
@@ -138,10 +139,15 @@ def _statement_error(request: Request, exc: Exception) -> Response:
 def _raw_missing(request: Request, exc: Exception) -> Response:
     """A message whose original file is gone: 404 with a notice, not 500 (SR4 E4-06)."""
     logging.getLogger("mailanalyzer.web").warning("original missing on %s: %s", request.url.path, exc)
-    text = "Die Originaldaten dieser Mail fehlen im Datenordner."
+    lang = request_language(request)
+    text = translate("Die Originaldaten dieser Mail fehlen im Datenordner.", lang)
     if "application/json" in request.headers.get("accept", ""):
         return JSONResponse({"error": text}, status_code=404)
-    return Response(text, status_code=404, media_type="text/plain; charset=utf-8")
+    # a page in the user's language, not bare German text (SR5 E5-05)
+    page = (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><title>{html.escape(text)}</title>'
+            f'<link rel="stylesheet" href="/static/app.css?v={__version__}"></head>'
+            f'<body><main class="page"><p class="notice bad">{html.escape(text)}</p></main></body></html>')
+    return HTMLResponse(page, status_code=404)
 
 
 def _register_input_errors(application: FastAPI) -> None:
@@ -425,10 +431,16 @@ def _error_key(app_) -> bytes:
         return _FALLBACK_KEY
 
 
-def _error_sig(app_, text: str) -> str:
+ERROR_TTL = 15 * 60     # a signed error text is shown for this long after the redirect
+
+
+def _error_sig(app_, text: str, path: str, stamp: int) -> str:
+    """Bound to the user, the page the redirect goes to and the time: a signed
+    text cannot be passed on to somebody else or kept as a link (SR5 A5-04, E5-03)."""
     import hashlib
     import hmac
-    return hmac.new(_error_key(app_), f"error:{text}".encode(), hashlib.sha256).hexdigest()[:16]
+    msg = f"error:{tenancy.user_id()}:{path}:{stamp}:{text}"
+    return hmac.new(_error_key(app_), msg.encode(), hashlib.sha256).hexdigest()[:20]
 
 
 class SignedErrors:
@@ -445,7 +457,7 @@ class SignedErrors:
             return await self.inner(scope, receive, send)
         app_ = scope["app"]
         if scope["method"] in ("GET", "HEAD") and b"error=" in scope.get("query_string", b""):
-            scope = {**scope, "query_string": self._checked(app_, scope["query_string"])}
+            scope = {**scope, "query_string": self._checked(app_, scope["query_string"], scope.get("path", ""))}
 
         async def sending(message):
             if message["type"] == "http.response.start" and 300 <= message["status"] < 400:
@@ -455,15 +467,20 @@ class SignedErrors:
         return await self.inner(scope, receive, sending)
 
     @staticmethod
-    def _checked(app_, query: bytes) -> bytes:
+    def _checked(app_, query: bytes, path: str) -> bytes:
         import hmac
         from urllib.parse import parse_qsl, urlencode
         pairs = parse_qsl(query.decode("latin-1"), keep_blank_values=True)
-        sig = next((v for k, v in pairs if k == "es"), "")
+        stamp, _, sig = next((v for k, v in pairs if k == "es"), "").partition(".")
+        try:
+            ts = int(stamp, 16)
+        except ValueError:
+            ts = 0
+        fresh = 0 <= time.time() - ts <= ERROR_TTL
         out = []
         for k, v in pairs:
             if k == "error" and v and not re.fullmatch(r"[a-z_]{1,20}", v) and \
-                    not hmac.compare_digest(sig, _error_sig(app_, v)):
+                    not (fresh and hmac.compare_digest(sig, _error_sig(app_, v, path, ts))):
                 v = UNKNOWN_ERROR
             out.append((k, v))
         return urlencode(out).encode("latin-1")
@@ -480,7 +497,8 @@ class SignedErrors:
         pairs = [(k, v) for k, v in parse_qsl(url.query, keep_blank_values=True) if k != "es"]
         error = next((v for k, v in pairs if k == "error"), "")
         if error:
-            pairs.append(("es", _error_sig(app_, error)))
+            ts = int(time.time())
+            pairs.append(("es", f"{ts:x}." + _error_sig(app_, error, url.path, ts)))
         return urlunsplit(url._replace(query=urlencode(pairs))).encode("latin-1")
 
 
@@ -621,6 +639,27 @@ EVENT_LABELS = {
     "folder_reset": "Ordner neu indiziert",
 }
 
+# attachment findings of results from before they carried a level
+_HIGH_ATTACHMENT = ("Ausführbarer Dateityp", "Doppelte Endung", "Windows-Programm", "Unsichtbare Richtungszeichen",
+                    "Archiv enthält ausführbare")
+
+
+def _risky_attachments(items: list) -> dict[str, str]:
+    """"path:<part>" (or "name:<file>" for older results) → "high" | "warn": the
+    wording follows the level, and a harmless attachment with the same name as
+    a risky one is not flagged (SR5 B5-10)."""
+    out: dict[str, str] = {}
+    for a in items:
+        if not isinstance(a, dict) or not a.get("findings"):
+            continue
+        level = a.get("level") or ("high" if any(str(t).startswith(_HIGH_ATTACHMENT) for t in a["findings"])
+                                   else "warn")
+        if level not in ("high", "warn"):
+            continue
+        out[f"path:{a['path']}" if a.get("path") else f"name:{a.get('name')}"] = level
+    return out
+
+
 def browser_language(request: Request | None) -> str:
     """For pages without a signed-in user (invitation, errors): the browser's
     first choice of German or English (SR4 E4-12)."""
@@ -726,7 +765,14 @@ def _duration(seconds) -> str:
 
 templates.env.filters["duration"] = _duration
 templates.env.filters["hl"] = _highlight
-templates.env.filters["light"] = lambda m, strict=True: level_for_list(m, strict)
+@pass_context
+def _light_filter(ctx, m, strict=True):
+    # look-alike senders of the page's list come from the view (lookalike_ids) – red
+    # in every list, as in the reading pane (SR5 B5-06)
+    return level_for_list(m, strict, m.id in (ctx.get("lookalike_ids") or ()))
+
+
+templates.env.filters["light"] = _light_filter
 templates.env.filters["excerpt"] = _excerpt
 templates.env.filters["size"] = fmt_size
 templates.env.globals["event_label"] = lambda t: EVENT_LABELS.get(t, t)
@@ -1003,7 +1049,14 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
         ctx["verdict"] = verdict_of(s, msg, data.get("findings") or [],
                                     pending=msg.analysis_version < PIPELINE_VERSION, strict=ui.simple_strict,
                                     known_senders=simple and ui.simple_known_senders)
-        ctx["risky_attachments"] = {a.get("name") for a in data.get("attachments") or [] if a.get("findings")}
+        ctx["risky_attachments"] = _risky_attachments(data.get("attachments") or [])
+    # what the explanations say follows the effective state, not the own check
+    # alone (SR5 B5-08): own DMARC pass that the provider contradicts, green without
+    # a confirmed sender
+    from ..verdict import dmarc_conflict, dmarc_ok
+    ctx["dmarc_help"] = "conflict" if dmarc_conflict(msg.auth_dmarc, msg.auth_dmarc_delivery) else msg.auth_dmarc
+    ctx["light_help"] = (lambda level: "green-unconfirmed" if level == "green" and not dmarc_ok(
+        msg.auth_dmarc, msg.auth_dmarc_delivery) else level)
     ctx["link_confirm"] = simple and ui.simple_link_confirm
     from ..contacts import find_address
     from ..models import AiOpinion
@@ -1162,6 +1215,7 @@ def mail(
             "any_writable": any(a.mode == "read_write" for a in config.accounts),
             "writable_ids": {a.id for a in config.accounts if a.mode == "read_write"},
             "messages": messages,
+            "lookalike_ids": lookalike_ids(s, [m for m, _, _ in messages]),
             "has_more": has_more,
             "page": page,
             "title": title,
@@ -1400,6 +1454,8 @@ def status(request: Request):
             "backup": _backup_overview(s, config),
             "compose_counts": composeweb.counts(s) if config.sending_accounts else None,
             "auth": authweb.status_info(request),
+            # stored passwords exist but the key does not fit: say so instead of "none" (SR5 E5-14)
+            "secrets_unreadable": sorted(appconfig.UNREADABLE) if authweb.is_admin(request) else [],
         })
 
 
@@ -1640,6 +1696,14 @@ def _store_upload_once(request: Request, raw: bytes, filename: str | None) -> in
 SYNC_ANALYZE = 10   # analyse at most this many uploads right away, the rest in the background
 
 
+def _analyze(request: Request, message_id: int, full: bool = False) -> None:
+    """Analyse a mail the user has (checked by the caller). The results are
+    stored once for everybody who has it, so this is system work – as in the
+    worker; the contact check then runs for each of its owners (SR5 A5-05)."""
+    with tenancy.system():
+        request.app.state.runner.analyze_message(message_id, full)
+
+
 def _wants_json(request: Request) -> bool:
     return "application/json" in request.headers.get("accept", "")
 
@@ -1654,7 +1718,7 @@ def _import_file(request: Request, name: str, source, limit: int) -> tuple[list[
             continue
         mid = _store_upload(request, x.raw, x.name)
         if len(ids) < SYNC_ANALYZE:
-            request.app.state.runner.analyze_message(mid)
+            _analyze(request, mid)
         ids.append(mid)
     return ids, errors
 
@@ -1664,7 +1728,7 @@ async def _import(request: Request, items) -> list[int]:
     for item in items:
         mid = await run_in_threadpool(_store_upload, request, item.raw, item.name)
         if len(ids) < SYNC_ANALYZE:
-            await run_in_threadpool(request.app.state.runner.analyze_message, mid)
+            await run_in_threadpool(_analyze, request, mid)
         ids.append(mid)
     return ids
 
@@ -1735,7 +1799,7 @@ async def delete_uploads(request: Request):
 async def analyze(request: Request, message_id: int):
     with _session(request) as s:
         _message_or_404(s, message_id)
-    await run_in_threadpool(request.app.state.runner.analyze_message, message_id, True)
+    await run_in_threadpool(_analyze, request, message_id, True)
     return RedirectResponse(f"/messages/{message_id}/pane?tab=auth", status_code=303)
 
 
@@ -1826,9 +1890,13 @@ async def create_special_folder(request: Request, account_id: str, payload: dict
 
 
 def _folder_reply(fn, *args):
+    from sqlalchemy.exc import SQLAlchemyError
+
     from ..actions import FolderNotEmpty
     try:
         return {"ok": True, "result": fn(*args)}
+    except (SQLAlchemyError, OverflowError):
+        raise                    # not the mail server: the input handlers answer (SR5 C5-08)
     except FolderNotEmpty as exc:
         return JSONResponse({"ok": False, "error": str(exc), "code": "not_empty", "count": exc.count,
                              "gmail": exc.gmail}, status_code=409)
@@ -1850,9 +1918,25 @@ async def folder_create(request: Request, account_id: str, payload: dict = Body(
         return gate
     if request.app.state.config.account(account_id) is None:
         raise HTTPException(404, "unknown account")
-    parent = int(payload["parent_id"]) if payload.get("parent_id") else None
+    raw_parent = payload.get("parent_id")
+    if raw_parent in (None, "", 0):
+        parent = None
+    elif isinstance(raw_parent, int) and not isinstance(raw_parent, bool) or \
+            isinstance(raw_parent, str) and raw_parent.isdigit() and raw_parent.isascii():
+        parent = int(raw_parent)
+        if not 0 < parent < 2 ** 31:
+            raise HTTPException(400, "Ungültiger Ordner")
+    else:
+        raise HTTPException(400, "Ungültiger Ordner")
     return await run_in_threadpool(_folder_reply, request.app.state.actions.create_folder, account_id,
-                                   str(payload.get("name", "")), parent)
+                                   _folder_name(payload), parent)
+
+
+def _folder_name(payload: dict) -> str:
+    name = payload.get("name", "")
+    if not isinstance(name, str):
+        raise HTTPException(400, "Ordnername fehlt")
+    return name
 
 
 @app.post("/folders/{folder_id}/rename")
@@ -1861,7 +1945,7 @@ async def folder_rename(request: Request, folder_id: int, payload: dict = Body(.
     if gate is not None:
         return gate
     return await run_in_threadpool(_folder_reply, request.app.state.actions.rename_folder, folder_id,
-                                   str(payload.get("name", "")))
+                                   _folder_name(payload))
 
 
 @app.post("/folders/{folder_id}/delete")
@@ -2003,7 +2087,7 @@ SETTINGS_TABS = [("accounts", "Postfächer", "mail"), ("display", "Darstellung",
                  ("transfer", "Export & Import", "transfer")]
 ADMIN_TABS = {"features"}   # settings of the whole installation (backup: users only see their own part)
 GROUP_TAB = {"display": "display", "view": "display", "writing": "display", "features": "features",
-             "backup": "backup", "backup_user": "backup"}
+             "backup": "backup", "backup_user": "backup", "backup_password": "backup"}
 
 
 @app.get("/settings", response_class=HTMLResponse)
@@ -2029,6 +2113,7 @@ def settings_page(request: Request, saved: int = 0, error: str = "", deleted: in
             "undo_seconds": config.compose.undo_seconds,
             "file_config": request.app.state.live.file_cfg,
             "backup": config.backup, "backup_password_set": _backup_password_set(config),
+            "backup_password_unreadable": "backup" in appconfig.UNREADABLE,
             "backup_own_password": backup_mod.has_user_password(s, tenancy.owner_default()),
             "backup_folder": _backup_folder(s), "imported": _imported(imported),
         })

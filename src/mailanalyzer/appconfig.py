@@ -31,6 +31,10 @@ from .models import Account, AccountRecord, AppUser, Setting, utcnow
 
 log = logging.getLogger("mailanalyzer.appconfig")
 
+# stored secrets that could not be decrypted at the last load (mailbox ids, "backup"):
+# the key was replaced, e.g. a database restored without its secret.key (SR5 E5-14)
+UNREADABLE: set[str] = set()
+
 OVERLAY_KEY = "app_config"
 VERSION_KEY = "config_version"
 
@@ -101,6 +105,7 @@ def account_from_record(rec: AccountRecord, key: bytes | None) -> AccountConfig:
             smtp = secretbox.decrypt(key, rec.smtp_secret, _purpose(rec.id, "smtp")) if rec.smtp_secret else None
         except secretbox.SecretError as exc:
             log.error("[%s] %s", rec.id, exc)
+            UNREADABLE.add(rec.id)
     return cfg.set_secrets(imap, smtp)
 
 
@@ -210,6 +215,7 @@ def effective(file_cfg: AppConfig, s: Session) -> AppConfig:
 
 
 def _effective(file_cfg: AppConfig, s: Session) -> AppConfig:
+    UNREADABLE.clear()
     key = None
     if needs_key(s):   # don't create/read the key before anything is stored
         try:
@@ -244,6 +250,7 @@ def _effective(file_cfg: AppConfig, s: Session) -> AppConfig:
             backup._stored_password = secretbox.decrypt(key, data[BACKUP_SECRET], "backup")
         except secretbox.SecretError as exc:
             log.error("backup password: %s", exc)
+            UNREADABLE.add("backup")
     else:
         backup._stored_password = file_cfg.backup._stored_password
     update["backup"] = backup

@@ -40,6 +40,7 @@ dmarc:
   more: dmarc
   results:
     pass: "Absender bestätigt – die Mail kommt wirklich von dieser Domain."
+    conflict: "Widersprüchlich – die eigene Prüfung ergibt pass, der Server des Empfangs hat bei der Zustellung aber fail festgestellt. Deshalb nicht bestätigt."
     fail: "Absender nicht bestätigt – die Adresse ist sehr wahrscheinlich gefälscht."
     none: "Die Domain hat keine DMARC-Regel, der Absender lässt sich nicht sicher bestätigen."
     neutral: "Nicht prüfbar – gespeichert sind nur die Kopfzeilen."
@@ -213,6 +214,7 @@ traffic-light:
     red: "Wahrscheinlich Betrug – nicht antworten, nichts anklicken, nichts öffnen."
     yellow: "Vorsicht – etwas ist ungewöhnlich oder der Absender nicht bestätigt."
     green: "Unauffällig – Absender bestätigt, nichts Verdächtiges gefunden."
+    green-unconfirmed: "Unauffällig – nichts Verdächtiges gefunden. Der Absender ist aber nicht bestätigt (kein DMARC); nach deiner Einstellung macht das die Ampel nicht gelb."
     grey: "Wird noch geprüft."
 
 known-sender:

@@ -12,7 +12,7 @@ import os
 import threading
 import time
 from datetime import timedelta
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
@@ -45,6 +45,11 @@ def safe_next(value: str | None) -> str:
         return "/mail?view=inbox"
     if value.startswith("/login"):
         return "/mail?view=inbox"
+    if "error=" in value or "es=" in value:
+        # the redirect after the login would sign a text somebody else wrote (SR5 A5-04)
+        path, _, query = value.partition("?")
+        kept = [(k, v) for k, v in parse_qsl(query, keep_blank_values=True) if k not in ("error", "es")]
+        value = path + ("?" + urlencode(kept) if kept else "")
     return value
 
 

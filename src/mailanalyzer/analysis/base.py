@@ -33,7 +33,8 @@ class AnalysisContext:
     headers: list[tuple[str, str]]          # original order, top = newest
     dns: RecordingDns
     now: datetime
-    message_date: datetime | None = None
+    message_date: datetime | None = None    # Date: – written by the sender
+    arrived_at: datetime | None = None      # delivery (IMAP INTERNALDATE) or first seen – never from Date:
     trust_boundary: list[str] = field(default_factory=list)
     results: dict[str, ModuleResult] = field(default_factory=dict)
     truncated: bool = False                 # only the headers are stored (Message.truncated)

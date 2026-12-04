@@ -72,6 +72,11 @@ setup is finished, only the machine the app runs on gets in without the setup to
 from the container log (`localhost`, with Docker through the published port); a request
 through a proxy or from another machine needs the token, even with `Host: localhost`.
 
+Keep the published port bound to `127.0.0.1`. With Docker Desktop every connection
+through the published port arrives from the Docker network's gateway and counts as
+local – bound to all interfaces, another machine in the network would be treated
+like the machine the app runs on.
+
 Slow clients that send a request byte by byte (Slowloris) are the proxy's job:
 keep its read timeouts on – with Apache `mod_reqtimeout` (`RequestReadTimeout`,
 enabled by default), with nginx `client_header_timeout` and `client_body_timeout`.

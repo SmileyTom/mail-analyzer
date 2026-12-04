@@ -14,6 +14,7 @@ background. What the model may see is limited by the provider's access level.
 
 from __future__ import annotations
 
+import html
 import json
 import logging
 import re
@@ -173,9 +174,11 @@ _NAME_KEYS = {"from_name"}
 _NAME_WITH = {"address", "expected"}       # "name" next to these keys: a contact
 # keys whose text is a list of addresses with names ("Anna Berg <anna@…>, …")
 _ADDRESS_KEYS = {"to", "cc", "bcc", "from", "reply_to", "sender"}
-# header lines with addresses, also inside header blocks and raw mail (SR4 D4-09)
-_ADDRESS_LINE = re.compile(r"^(?:from|to|cc|bcc|reply-to|sender|resent-from|resent-to|delivered-to)[ \t]*:(.*)$",
-                           re.I | re.M)
+# header lines with addresses, also inside header blocks and raw mail (SR4 D4-09) – every
+# "*-To", "*-From", "*-Cc" and Sender line (Resent-, Disposition-Notification-To, X-Original-To …)
+_ADDRESS_LINE = re.compile(r"^(?:[\w-]*-)?(?:from|to|cc|bcc|sender)[ \t]*:(.*)$", re.I | re.M)
+# "@" written as an entity or percent escape: decoded before masking (SR5 D5-04)
+_AT_ESCAPED = re.compile(r"&#0*64;|&#x0*40;|&commat;|%40", re.I)
 
 
 class Pseudonymizer:
@@ -236,23 +239,29 @@ class Pseudonymizer:
                     self.names.setdefault(raw.strip(), self.names[name.strip()])
 
     def _name(self, real: str) -> None:
-        real = real.strip()
-        if len(real) < 3 or "@" in real or real in self.names or real in self.names_back:
+        real = " ".join(real.split())
+        if len(real) < 3 or "@" in real or _key(real) in {_key(k) for k in self.names} or real in self.names_back:
             return
         fake = f"Person {len(self.names) + 1}"
         self.names[real], self.names_back[fake] = fake, real
 
     @staticmethod
     def _replace(text: str, table: dict[str, str]) -> str:
+        """Every key, whatever its case and spacing ("ANNA BERG", "Anna\u00a0Berg")."""
         if not table:
             return text
-        pattern = re.compile("|".join(rf"(?<!\w){re.escape(k)}(?!\w)"
-                                      for k in sorted(table, key=len, reverse=True)))
-        return pattern.sub(lambda m: table[m.group(0)], text)
+        by_key = {_key(k): v for k, v in table.items()}
+        pattern = re.compile("|".join(r"(?<!\w)" + r"\s+".join(re.escape(w) for w in k.split()) + r"(?!\w)"
+                                      for k in sorted(table, key=len, reverse=True)), re.I)
+        return pattern.sub(lambda m: by_key.get(_key(m.group(0)), m.group(0)), text)
 
     def mask(self, text: str) -> str:
         if not self.active or not text:
             return text
+        if "&" in text or "%" in text:
+            text = _AT_ESCAPED.sub("@", text)
+            if "&" in text:
+                text = html.unescape(text)     # "&#97;nna@…", "Anna&nbsp;Berg"
 
         def repl(m):
             real = m.group(0).lower()
@@ -278,6 +287,10 @@ class Pseudonymizer:
         if isinstance(obj, list):
             return [self.unmask_obj(v) for v in obj]
         return obj
+
+
+def _key(name: str) -> str:
+    return " ".join(name.split()).casefold()
 
 
 class Meter:
@@ -324,6 +337,8 @@ def bad_base_url(base: str) -> str | None:
     host and the port that parsers read differently (SR4 D4-13)."""
     if not base:
         return None
+    if not base.isascii():       # fullwidth letters, "。" – the HTTP client cannot send them (SR5 D5-05)
+        return "Adresse nur mit ASCII-Zeichen (Umlaut-Domains in Punycode: xn--…)"
     try:
         p = urlsplit(base)
         port = p.port

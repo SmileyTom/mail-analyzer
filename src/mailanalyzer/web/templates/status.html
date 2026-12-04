@@ -8,6 +8,7 @@
   {% elif auth.mode == "basic" %}
   <div class="notice">{{ _("Anmeldung per MA_AUTH_PASSWORD (Basic-Auth, Übergangslösung). Empfohlen: Anmeldung mit Einmalcode oder Passkey unter Einstellungen → Sicherheit.") }} <a href="/settings/security">{{ _("Sicherheit") }}</a></div>
   {% endif %}
+  {% if secrets_unreadable %}<div class="warn">{{ _("Gespeicherte Passwörter lassen sich nicht entschlüsseln ({names}) – der Schlüssel passt nicht mehr. Wurde die Datenbank ohne ihren secret.key wiederhergestellt? Die Datei secret.key aus dem Backup in den Datenordner legen (oder MA_SECRET_KEY setzen) und die App neu starten.", names=secrets_unreadable|join(", ")) }}</div>{% endif %}
   {% if compose_counts and compose_counts.outbox_problems %}<div class="warn">{{ _("Im Postausgang liegen Mails, die nicht gesendet werden konnten oder deren Versand unklar ist.") }} <a href="/outbox">{{ _("Postausgang") }}</a></div>{% endif %}
   <p class="muted">{{ _("Nachrichten im Archiv gesamt:") }} {{ total_messages }} {{ _("· Analyse ausstehend:") }} {{ analysis_pending }}{% if not analysis_enabled %} {{ _("(Analyse deaktiviert)") }}{% endif %} {{ _("· Version") }} {{ version }}</p>
 
@@ -67,7 +68,7 @@
     <div class="bcard">
       <div class="bcard-label">{{ _("Letzte Prüfung") }}</div>
       {% if vf.at %}<div class="{% if vf.ok %}ok-text{% else %}err-text{% endif %}">{{ "✓" if vf.ok else "✗" }} {{ vf.at|dt }}</div>
-        <div class="muted">{% if vf.ok %}{{ _("Stichprobe entschlüsselt und mit den Originalen verglichen") }}{% else %}{{ vf.error or _("Fehler – siehe unten") }}{% endif %}</div>
+        <div class="muted">{% if vf.ok %}{{ _("Stichprobe entschlüsselt und mit den Originalen verglichen") }}{% else %}{{ _(vf.error) if vf.error else _("Fehler – siehe unten") }}{% endif %}</div>
       {% else %}<div class="muted">{{ _("noch nie geprüft") }}</div>{% endif %}
     </div>
   </div>
@@ -82,7 +83,7 @@
   <table class="grid">
     <tr><th>{{ _("Postfach") }}</th><th>{{ _("Geprüftes Archiv") }}</th><th>{{ _("Mails verglichen") }}</th><th>{{ _("Ergebnis") }}</th></tr>
     {% for a in vf.accounts %}<tr><td>{{ a.account }}</td><td class="mono">{{ a.archive or "–" }}</td><td>{{ a.checked }}</td>
-      <td class="{% if a.ok %}ok-text{% else %}err-text{% endif %}">{{ "✓ ok" if a.ok else "✗ " ~ (a.error or "") }}</td></tr>{% endfor %}
+      <td class="{% if a.ok %}ok-text{% else %}err-text{% endif %}">{% if a.empty %}{{ _("leer – nichts zu sichern") }}{% else %}{{ "✓ ok" if a.ok else "✗ " ~ _(a.error or "") }}{% endif %}</td></tr>{% endfor %}
   </table>
   {% endif %}
   {% if backup.accounts %}

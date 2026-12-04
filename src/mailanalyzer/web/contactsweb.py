@@ -157,7 +157,7 @@ def _save_contact(request: Request, form, cid: int | None, name: str):
             other = s.scalar(select(ContactAddress).where(ContactAddress.address == a))
             if other is not None:
                 if other.contact_id != c.id:
-                    raise _Refused(f"Adresse gehört schon zu einem anderen Kontakt: {a} ({other.contact.name})")
+                    raise _Refused(f"Adresse gehört schon zu einem anderen Kontakt: {a}")
                 continue
             ca = ContactAddress(address=a, expect_mode="learn", deviation_count=0)
             c.addresses.append(ca)
@@ -247,12 +247,17 @@ async def contacts_import(request: Request, file: UploadFile = File(...)):
         return _back(None, error=str(exc))
     if len(cards) > MAX_CARDS:
         return _back(None, error="Zu viele Kontakte in der Datei (höchstens 10 000)")
+    # addresses, not cards, make the contact page long: one card with 200 000 addresses (SR5 D5-03)
+    if sum(len(a) for _, _, a in cards) > MAX_FILE_ADDRESSES or any(len(a) > MAX_CARD_ADDRESSES for _, _, a in cards):
+        return _back(None, error="Zu viele Adressen in der Datei (höchstens 10 000, 100 pro Kontakt)")
     # off the event loop: a big file must not stall the app for everybody (SR4 A4-07)
     added = await run_in_threadpool(_import_cards, request.app.state.factory, cards)
     return RedirectResponse("/contacts?" + urlencode({"imported": added}), status_code=303)
 
 
 MAX_CARDS = 10_000
+MAX_FILE_ADDRESSES = 10_000
+MAX_CARD_ADDRESSES = 100
 
 
 def _import_cards(factory, cards) -> int:

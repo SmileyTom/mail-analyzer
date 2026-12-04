@@ -70,7 +70,7 @@ def _json_safe(data):
 def analyze_raw(raw: bytes, dns_client: DnsClient, modules: list[str], trust_boundary: list[str],
                 message_date: datetime | None = None, now: datetime | None = None,
                 prior: dict[str, ModuleResult] | None = None, truncated: bool = False,
-                previous: dict[str, ModuleResult] | None = None
+                previous: dict[str, ModuleResult] | None = None, arrived_at: datetime | None = None
                 ) -> tuple[dict[str, ModuleResult], list[dict]]:
     """Run ``modules``. ``prior`` are stored results of modules that are not
     re-run, so later modules can still use them (e.g. BIMI needs DMARC);
@@ -79,7 +79,7 @@ def analyze_raw(raw: bytes, dns_client: DnsClient, modules: list[str], trust_bou
         # .eml files saved on macOS/Linux often have bare LF; DKIM needs CRLF.
         raw = raw.replace(b"\n", b"\r\n")
     ctx = AnalysisContext(raw=raw, headers=raw_headers(raw), dns=RecordingDns(dns_client),
-                          now=now or utcnow(), message_date=_aware(message_date),
+                          now=now or utcnow(), message_date=_aware(message_date), arrived_at=_aware(arrived_at),
                           trust_boundary=trust_boundary, truncated=truncated, previous=previous or {})
     ctx.results.update(prior or {})
     for module in REGISTRY:
@@ -191,7 +191,8 @@ class AnalysisRunner:
             headers_only = msg.source == "upload" and not has_body(raw)
             results, dns_log = analyze_raw(raw, self.dns, modules, self.trust_for(s, msg), msg.date,
                                            now, prior, truncated=bool(msg.truncated) or headers_only,
-                                           previous=previous)
+                                           previous=previous,
+                                           arrived_at=msg.delivered_at or msg.first_seen_at)
             store_results(s, msg, results, dns_log, now, earlier_dns)
             s.flush()
             from ..contacts import check_message

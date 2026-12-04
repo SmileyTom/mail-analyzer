@@ -240,6 +240,11 @@ def _welcome_page(request: Request, token: str, user: AppUser, error: str = "", 
             uri = auth.otpauth_uri(pending.data["secret"], f"mail-analyzer ({user.username})")
             pending_view = {"id": pending.id, "secret": pending.data["secret"], "qr": auth.qr_svg(uri)}
         ui = webapp.effective_ui(s, request.app.state.config)
+        # a new user has no language of their own yet: the browser's, as on the page for an
+        # invalid link (SR5 E5-16)
+        from ..settings import KEY as UI_KEY, user_value
+        if "language" not in user_value(s, UI_KEY):
+            ui = ui.model_copy(update={"language": webapp.browser_language(request)})
         reset = users.login_reset_info(s)
     if "password" not in have:
         step = "password"

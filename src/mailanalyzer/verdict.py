@@ -77,14 +77,44 @@ _ALIKE = {"l": "[l1i]", "i": "[il1]", "o": "[o0]"}
 
 def _brand_rx(name: str) -> re.Pattern:
     """Brand name as a reader takes it: in the skeleton form, with up to two
-    separators between letters ("Pay Pal", "P.a.y.P.a.l") (SR4 B4-02)."""
+    separators between letters ("Pay Pal", "P.a.y.P.a.l", "Pay·Pal", "Pay⠀Pal"
+    with a Braille blank) (SR4 B4-02, SR5 B5-04). Every character that is no
+    Latin letter or digit after the skeleton separates – punctuation, symbols,
+    spaces of any kind."""
     letters = [c for c in skeleton(name) if not c.isspace()]
     fuzzy = sum(c.isalpha() for c in letters) >= 4
     parts = [(_ALIKE.get(c) if fuzzy else None) or re.escape(c) for c in letters]
-    return re.compile(r"(?<![a-z0-9])" + r"[\s._-]{0,2}".join(parts) + r"(?![a-z0-9])")
+    return re.compile(r"(?<![a-z0-9])" + r"[^a-z0-9]{0,2}".join(parts) + r"(?![a-z0-9])")
 
 
 _BRAND_RE = {name: _brand_rx(name) for name in BRANDS}
+# words that phishers join to a brand name ("PayPalService", "AmazonKonto");
+# a plain word that merely contains a brand ("Amazonas") does not count
+_AFFIX = {"service", "services", "support", "security", "secure", "sicherheit", "kundenservice",
+          "kundendienst", "konto", "account", "accounts", "team", "help", "hilfe", "info", "online", "login",
+          "verify", "verification", "billing", "payment", "payments", "pay", "mail", "notice", "notification",
+          "alert", "alerts", "update", "my", "mein", "center", "centre", "id", "de", "com", "inc", "official"}
+_WORD_KEYS = {b: k for b in BRANDS if len(k := re.sub(r"[^a-z0-9]", "", skeleton(b))) >= 4}
+
+
+def _brand_in_word(name: str | None, addr: str | None) -> str | None:
+    """A brand name (four letters or more) joined to another word as a new
+    word starts – "PayPalService", "SicherheitAmazon", "paypal-konto" is caught
+    by the brand pattern already (SR5 B5-04)."""
+    text = skeleton(f"{name or ''} {(addr or '').split('@')[0]}", lower=False)
+    for word in re.findall(r"[A-Za-z0-9]+", text):
+        low = word.lower()
+        for brand, key in _WORD_KEYS.items():
+            i = low.find(key)
+            if i < 0 or low == key:
+                continue
+            before, after = word[:i], word[i + len(key):]
+            joined_after = after and (after[0].isupper() or after[0].isdigit() or after.lower() in _AFFIX)
+            joined_before = before and ((word[i].isupper() and before[-1].islower()) or before[-1].isdigit()
+                                        or before.lower() in _AFFIX)
+            if joined_after or joined_before:
+                return brand
+    return None
 
 # technical finding title → plain-language explanation
 PLAIN: dict[str, str] = {
@@ -214,6 +244,23 @@ def brand_lookalike(name: str | None, addr: str | None, dmarc_pass: bool = False
     return brand if _contains_brand(brand, org) else None
 
 
+@lru_cache(maxsize=20_000)
+def brand_in_name(name: str | None, addr: str | None) -> str | None:
+    """A brand joined into a longer word of the display name or local part,
+    while the mail does not come from the brand. Caution, not red: a shop may
+    call itself so legitimately."""
+    domain = _domain(addr)
+    if not domain or claimed_brand(name, addr) or _named_brand(name, addr):
+        return None
+    brand = _brand_in_word(name, addr)
+    if brand is None:
+        return None
+    org = org_domain(domain)
+    if org in {org_domain(d) for d in BRANDS[brand]} or _brand_pattern_ok(brand, org) or _contains_brand(brand, org):
+        return None
+    return brand
+
+
 # A message checked long after it arrived can fail DKIM/DMARC only because the
 # sender rotated its keys or changed SPF meanwhile. The traffic light therefore
 # also looks at the result of the user's own provider at delivery; the age is
@@ -263,16 +310,18 @@ def dmarc_ok_sql():
                                                 Message.auth_dmarc_delivery != "fail")
 
 
-def level_for_list(m: Message, strict: bool = True) -> str:
+def level_for_list(m: Message, strict: bool = True, lookalike: bool = False) -> str:
+    """``lookalike``: the sender looks like an older known domain (from
+    lookalike_ids – it needs the database)."""
     if m.analysis_version == 0 and not (m.auth_dmarc or m.content_risk):
         return "grey"
     ok = dmarc_ok(m.auth_dmarc, m.auth_dmarc_delivery)
     if (m.content_risk == "high" or hard_fail(m.auth_dmarc, m.auth_dmarc_delivery)
-            or m.contact_check == "mismatch"
+            or m.contact_check == "mismatch" or lookalike
             or claimed_brand(m.from_name, m.from_addr, ok)):
         return "red"
     if (m.content_risk == "warn" or m.contact_check == "changed" or m.ai_verdict in ("caution", "suspicious")
-            or brand_lookalike(m.from_name, m.from_addr, ok)
+            or brand_lookalike(m.from_name, m.from_addr, ok) or brand_in_name(m.from_name, m.from_addr)
             or dmarc_conflict(m.auth_dmarc, m.auth_dmarc_delivery)
             or (strict and not ok)):
         return "yellow"
@@ -334,6 +383,49 @@ def sent_to(s: Session, low: str) -> bool:
     return low in known_addresses(s, [low], received=False)
 
 
+def lookalike_sender(s: Session, m: Message, known: set[str] | None = None) -> str | None:
+    """The older known domain that the sender of ``m`` can be mistaken for – one
+    rule for the reading pane, the lists, the statistics, MCP and the report
+    (SR5 B5-06: it was red in the simple pane only). Contacts and addresses I
+    wrote to never count."""
+    from .compose import known_domains, lookalikes
+    from .contacts import find_address
+    sender = (m.from_addr or "").lower()
+    domain = _domain(sender)
+    if not domain:
+        return None
+    org = org_domain(domain)
+    known = known_domains(s) if known is None else known
+    candidates = lookalikes(domain, known - {org})
+    if not candidates or sent_to(s, sender) or find_address(s, sender) is not None:
+        return None
+    same_name_ok = org in known or is_known_sender(s, sender, m.id)
+    return next((k for k in lookalikes(domain, known - {org}, same_name_ok=same_name_ok)
+                 if _older(s, k, org)), None)
+
+
+def lookalike_ids(s: Session, msgs) -> set[int]:
+    """The messages among ``msgs`` whose sender is a look-alike (for lists and
+    counts). Domains are compared once each; the database is asked only for the
+    few senders that look like a known domain."""
+    from .compose import known_domains, lookalikes
+    known = known_domains(s)
+    if not known:
+        return set()
+    by_domain: dict[str, bool] = {}
+    out: set[int] = set()
+    for m in msgs:
+        domain = _domain((m.from_addr or "").lower())
+        if not domain:
+            continue
+        org = org_domain(domain)
+        if org not in by_domain:
+            by_domain[org] = bool(lookalikes(domain, known - {org}))
+        if by_domain[org] and lookalike_sender(s, m, known):
+            out.add(m.id)
+    return out
+
+
 def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict: bool = True,
             known_senders: bool = True) -> Verdict:
     sender = m.from_addr or ""
@@ -355,6 +447,12 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
         reasons.append(Reason("yellow", "Nennt sich {brand}, kommt aber von {domain} – gehört diese Domain wirklich zu {brand}?",
                               "Die Domain ist bestätigt, enthält aber nur den Namen {brand}. Echte Mails von {brand} kommen von {domains}.",
                               {"brand": lookalike, "domain": domain, "domains": ", ".join(BRANDS[lookalike][:3])}))
+    joined = None if brand or lookalike else brand_in_name(m.from_name, m.from_addr)
+    if joined:
+        reasons.append(Reason("yellow", "Der Name enthält „{brand}“ – die Mail kommt aber von {domain}.",
+                              "Echte Mails von {brand} kommen von {domains}. Ein Name wie „{brand}Service“ ist ein "
+                              "beliebter Trick.",
+                              {"brand": joined, "domain": domain or "?", "domains": ", ".join(BRANDS[joined][:3])}))
 
     dmarc = m.auth_dmarc
     if dmarc_conflict(dmarc, m.auth_dmarc_delivery):
@@ -412,24 +510,18 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
     if m.ai_verdict in ("caution", "suspicious"):
         reasons.append(Reason("yellow", "Die KI-Zweitmeinung rät zur Vorsicht.",
                               "Eine zusätzliche Einschätzung durch die KI – kann sich irren. Details oben im Kasten."))
-    if known_senders and sender and ca is None:
-        v.known_sender = is_known_sender(s, sender, m.id)
-        similar = None
-        if domain and not sent_to(s, sender.lower()):
-            from .compose import known_domains, lookalikes
-            known = known_domains(s)
-            # mail from it that came in before does not make a look-alike of an older
-            # known domain trustworthy – it may be the same campaign (SR6 B6-02). Only the
-            # same name with another ending counts as its own, once it has a history.
-            similar = next((k for k in lookalikes(domain, known - {org}, same_name_ok=org in known or v.known_sender)
-                            if _older(s, k, org)), None)
-            if similar:
-                v.known_sender = False
-        if v.known_sender:
-            reasons.append(Reason("info", "Von dieser Adresse hast du schon früher Mails bekommen oder an sie geschrieben."))
-        elif similar:
+    if sender and ca is None:
+        # mail from it that came in before does not make a look-alike of an older
+        # known domain trustworthy – it may be the same campaign (SR6 B6-02). Checked
+        # in every view, like the lists (SR5 B5-06); the switch only hides the note
+        # "known sender".
+        similar = lookalike_sender(s, m)
+        v.known_sender = not similar and is_known_sender(s, sender, m.id)
+        if similar:
             reasons.append(Reason("red", "Neuer Absender, dessen Adresse {similar} zum Verwechseln ähnlich sieht.",
                                   "{domain} ≠ {similar}", {"similar": similar, "domain": domain}))
+        elif v.known_sender and known_senders:
+            reasons.append(Reason("info", "Von dieser Adresse hast du schon früher Mails bekommen oder an sie geschrieben."))
 
     levels = {r.level for r in reasons}
     if pending and not levels & {"red", "yellow"}:

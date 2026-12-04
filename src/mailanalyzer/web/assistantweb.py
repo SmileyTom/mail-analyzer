@@ -411,6 +411,16 @@ async def compose_ai(request: Request, draft_id: int):
         cfg, level = provider_cfg(request, p), p.level
         lang = effective_ui(s, request.app.state.config).language
         ref = s.get(Message, d.ref_message_id) if d.ref_message_id else None
+        # names of everybody involved are masked wherever they appear – the draft's
+        # recipients and every address line of the original (SR5 D5-04)
+        learn: list = [{"to": d.to_addrs or ""}, {"cc": d.cc_addrs or ""}, {"bcc": d.bcc_addrs or ""}]
+        if ref is not None:
+            learn += [{"from_name": ref.from_name or ""}, {"to": ref.to_addrs or ""}]
+            try:
+                from ..parsing import parsed_header_text
+                learn.append(parsed_header_text(request.app.state.store.get(ref.sha256)))
+            except (FileNotFoundError, ValueError):
+                pass
         original = ""
         if ref is not None and action.startswith("reply"):
             original = (f"From: {ref.from_name or ''} <{ref.from_addr or ''}>\nSubject: {ref.subject or ''}\n"
@@ -431,7 +441,7 @@ async def compose_ai(request: Request, draft_id: int):
             return _fail(request, "Kein eigener Text zum Bearbeiten.")
         prompt = f"{REPLY_TASKS[action]}\n\n<user_text>\n{own}\n</user_text>"
     try:
-        text = await run_in_threadpool(complete, cfg, REPLY_SYSTEM, prompt, 4000)
+        text = await run_in_threadpool(complete, cfg, REPLY_SYSTEM, prompt, 4000, learn)
     except AssistantError as exc:
         return _fail(request, str(exc))
     return {"ok": True, "text": text}
@@ -541,8 +551,10 @@ async def assistant_ask(request: Request):
         answer = await run_in_threadpool(ask, cfg, question, tools, log_call)
     except AssistantError as exc:
         return _page(request, question=question, answer=None, error=str(exc), messages=[])
+    from ..verdict import lookalike_ids
     with factory() as s:
         msgs = [m for m in (s.get(Message, i) for i in answer.message_ids[:30]) if m is not None]
+        red = lookalike_ids(s, msgs)
         for m in msgs:
             s.expunge(m)
-    return _page(request, question=question, answer=answer, error="", messages=msgs)
+    return _page(request, question=question, answer=answer, error="", messages=msgs, lookalike_ids=red)

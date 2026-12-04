@@ -11,7 +11,7 @@
     {% set v = p.verdict %}
     {% if v and (p.ui.simple_traffic_light or not p.simple) %}
     <section class="verdict v-{{ v.level }}" aria-label="{{ _("Bewertung") }}">
-      <div class="verdict-head"><span class="light l-{{ v.level }}" aria-hidden="true"></span><strong>{{ _(v.headline) }}</strong>{{ help_link("traffic-light", v.level) }}</div>
+      <div class="verdict-head"><span class="light l-{{ v.level }}" aria-hidden="true"></span><strong>{{ _(v.headline) }}</strong>{{ help_link("traffic-light", p.light_help(v.level)) }}</div>
       {% if p.simple and p.ui.simple_explanations and v.reasons %}
       <ul class="reasons">
         {% for r in v.reasons %}<li class="r-{{ r.level }}">{{ _(r.text, **r.params) }}{{ help_link(r.help or term_for(r.text)) }}{% if r.detail and (r.detail != "{detail}" or r.params.detail) %}<details><summary>{{ _("Mehr erfahren") }}</summary><span class="muted">{{ _(r.detail, **r.params) }}</span></details>{% endif %}</li>{% endfor %}
@@ -53,7 +53,7 @@
       {% elif m.from_addr and m.source != "sent" %}<div class="contact-line"><button type="button" class="link add-contact" data-message="{{ m.id }}" title="{{ _("Absender ins Adressbuch übernehmen – die App merkt sich, wie seine Mails bestätigt sind") }}">+ {{ _("Ins Adressbuch") }}</button></div>{% endif %}
       {% if m.to_addrs %}<div class="muted">{{ _("An:") }} {{ m.to_addrs }}</div>{% endif %}
       <div class="muted">{{ m.date|dt }} · {{ m.size|size }} · {{ p.received_count }} {{ _("Received ·") }} {{ p.dkim_count }} {{ _("DKIM-Signatur(en)") }}</div>
-      {% if not p.simple and (m.auth_dkim or m.auth_spf or m.auth_dmarc or m.content_risk in ("warn", "high")) %}<div class="badges">{% for k, v in [("DKIM", m.auth_dkim), ("SPF", m.auth_spf), ("DMARC", m.auth_dmarc)] if v %}<span class="st s-{{ v }}"{{ hx_attrs(k|lower, v) }}>{{ k }} {{ v }}</span>{% endfor %}
+      {% if not p.simple and (m.auth_dkim or m.auth_spf or m.auth_dmarc or m.content_risk in ("warn", "high")) %}<div class="badges">{% for k, v in [("DKIM", m.auth_dkim), ("SPF", m.auth_spf), ("DMARC", m.auth_dmarc)] if v %}<span class="st s-{{ v }}"{{ hx_attrs(k|lower, p.dmarc_help if k == "DMARC" else v) }}>{{ k }} {{ v }}</span>{% endfor %}
         {% if m.content_risk in ("warn", "high") %}<a class="st s-{{ m.content_risk }}" href="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-pane="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-id="{{ m.id }}" data-tab="indicators">{{ _("⚠ auffällig") if m.content_risk == "high" else _("Hinweise") }}</a>{% endif %}</div>{% endif %}
       {% if m.truncated %}<div class="notice">{{ _("Diese Mail ist sehr groß – gespeichert sind nur die Kopfzeilen. Vollständig liegt sie auf dem Mailserver; DKIM und Inhalt konnten nicht geprüft werden.") }}</div>
       {% elif m.source == "upload" and m.auth_dkim == "neutral" %}<div class="notice">{{ _("Nur Kopfzeilen hochgeladen – DKIM prüft auch den Mailtext und ist daher nicht prüfbar; der Absender wird nur über SPF bestätigt.") }}</div>{% endif %}
@@ -64,12 +64,14 @@
       </form>{% endif %}
       {% if m.deleted_on_server_at %}<div class="warn">{{ _("Auf dem Server gelöscht am") }} {{ m.deleted_on_server_at|dt }} {{ _("– nur noch im Archiv.") }}</div>{% endif %}
     </div>
+    {% if not p.raw_missing %}{# report, .eml and answers need the original (SR5 E5-05) #}
     <div class="actions">
       <a href="/messages/{{ m.id }}/report" target="_blank" rel="noopener" title="{{ _("Analysebericht zum Weitergeben oder Melden – im Browser als PDF drucken") }}">{{ _("Bericht") }}</a>
       <a href="/messages/{{ m.id }}/report?download=1" title="{{ _("Bericht als HTML-Datei speichern") }}">↓</a>
       <a href="/messages/{{ m.id }}/raw?download=1">{{ _(".eml laden") }}</a>
     </div>
-    {% if p.compose %}
+    {% endif %}
+    {% if p.compose and not p.raw_missing %}
     <div class="compose-actions toolbar">
       <a class="btn reply" href="/compose?reply={{ m.id }}&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener" title="{{ _("Antworten (r)") }}">{{ _("↩ Antworten") }}</a>
       <a class="btn reply-all" href="/compose?reply_all={{ m.id }}&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener" title="{{ _("Allen antworten (a)") }}">{{ _("↩↩ Allen antworten") }}</a>
@@ -135,16 +137,22 @@
     {% if p.attachments %}
     <div class="attachments">
       {% for a in p.attachments %}
-      {% if p.simple and a.filename in (p.risky_attachments or []) %}
+      {% set risk = (p.risky_attachments or {}).get("path:" ~ a.path) or (p.risky_attachments or {}).get("name:" ~ a.filename) %}
+      {% if p.simple and risk == "high" %}
       <a class="att-risky" href="/messages/{{ m.id }}/parts/{{ a.path }}" title="{{ a.content_type }}"
          data-confirm="{{ _("Dieser Anhang ist gefährlich und kann deinen Rechner infizieren. Wirklich herunterladen?") }}">⚠ {{ a.filename or a.content_type }} <span class="muted">({{ a.size|size }}) · {{ _("gefährlich – nicht öffnen") }}</span></a>
+      {% elif p.simple and risk == "warn" %}
+      <a class="att-risky" href="/messages/{{ m.id }}/parts/{{ a.path }}" title="{{ a.content_type }}"
+         data-confirm="{{ _("Bei diesem Anhang ist Vorsicht geboten. Nur öffnen, wenn du ihn erwartet hast. Wirklich herunterladen?") }}">⚠ {{ a.filename or a.content_type }} <span class="muted">({{ a.size|size }}) · {{ _("Vorsicht – nur öffnen, wenn erwartet") }}</span></a>
       {% else %}
       <a href="/messages/{{ m.id }}/parts/{{ a.path }}" title="{{ a.content_type }}">📎 {{ a.filename or a.content_type }} <span class="muted">({{ a.size|size }})</span></a>
       {% endif %}
       {% endfor %}
     </div>
     {% endif %}
-    {% if p.link_confirm %}
+    {% if p.raw_missing %}
+    <pre class="plain">{{ m.body_text or m.snippet or "" }}</pre>
+    {% elif p.link_confirm %}
     {# links lead to /go first; only its "open" button may open a new tab #}
     <iframe class="body-frame" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"
             src="/messages/{{ m.id }}/body?links=1{% if not p.block_remote %}&amp;remote=1{% endif %}"></iframe>

@@ -13,7 +13,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from . import smtp as smtp_mod
@@ -106,11 +106,28 @@ class Outbox:
                                    f"{lim.max_new_recipients_per_mail}) – Adressen, an die noch nie "
                                    "gesendet und von denen nie Mail empfangen wurde")
 
+    # ------------------------------------------------- state changes
+    @staticmethod
+    def _move(s: Session, model, row_id: int, old: tuple[str, ...], **values) -> bool:
+        """Change the state only if it is still one of ``old`` – one statement,
+        so of two requests (two tabs, the undo and the worker) only one wins (SR5 C5-02, C5-03).
+        The caller has loaded the row through the per-user filter first."""
+        res = s.execute(update(model).where(model.id == row_id, model.state.in_(old)).values(**values)
+                        .execution_options(synchronize_session=False))
+        s.expire_all()
+        return res.rowcount == 1
+
     # ----------------------------------------------------------- enqueue
     def enqueue(self, s: Session, account_id: str, built: Built, *, draft_id: int | None = None,
                 kind: str = "mail", ref_message_id: int | None = None, ref_flag: str | None = None,
                 delay: int | None = None) -> Outgoing:
         now = self.clock()
+        if draft_id:
+            # a draft is queued once: a second send of the same draft (another tab, a
+            # repeated request) finds it no longer "editing" (SR5 C5-02)
+            d = s.get(Draft, draft_id)
+            if d is None or not self._move(s, Draft, draft_id, ("editing",), state="queued"):
+                raise SendRejected("Dieser Entwurf wird bereits gesendet")
         sha = self.store.put(built.data)
         msg = s.scalar(select(Message).where(Message.sha256 == sha).execution_options(all_users=True))
         if msg is None:
@@ -137,10 +154,6 @@ class Outbox:
         s.flush()
         s.add(Event(message_id=msg.id, account_id=account_id, type="send_queued", created_at=now,
                     details={"outgoing_id": row.id, "recipients": len(built.rcpts)}))
-        if draft_id:
-            d = s.get(Draft, draft_id)
-            if d is not None:
-                d.state = "queued"
         return row
 
     # ------------------------------------------------------- user actions
@@ -150,10 +163,13 @@ class Outbox:
             row = s.get(Outgoing, outgoing_id)
             if row is None or row.state != "queued":
                 return None
-            row.state, row.updated_at = "cancelled", self.clock()
-            s.add(Event(message_id=row.message_id, account_id=row.account_id, type="send_cancelled",
-                        created_at=self.clock(), details={"outgoing_id": row.id}))
-            d = s.get(Draft, row.draft_id) if row.draft_id else None
+            message_id, account_id, draft_id = row.message_id, row.account_id, row.draft_id
+            # only while still waiting: once the worker has taken it, undo says no (SR5 C5-03)
+            if not self._move(s, Outgoing, outgoing_id, ("queued",), state="cancelled", updated_at=self.clock()):
+                return None
+            s.add(Event(message_id=message_id, account_id=account_id, type="send_cancelled",
+                        created_at=self.clock(), details={"outgoing_id": outgoing_id}))
+            d = s.get(Draft, draft_id) if draft_id else None
             if d is not None:
                 d.state = "editing"
                 return d.id
@@ -165,11 +181,15 @@ class Outbox:
             row = s.get(Outgoing, outgoing_id)
             if row is None or row.state not in ("failed", "uncertain"):
                 return False
+            d = s.get(Draft, row.draft_id) if row.draft_id else None
+            if d is not None and d.state == "editing":
+                # the draft was opened again after the failure: what is sent is decided
+                # there, not by this older copy (SR5 C5-05)
+                raise SendRejected("Der Entwurf wurde wieder geöffnet – bitte von dort senden")
             self.check_limits(s, row.account_id, list(row.rcpt_to), [])
             now = self.clock()
-            row.state, row.send_after, row.updated_at, row.created_at = "queued", now, now, now
-            row.attempts = 0
-            return True
+            return self._move(s, Outgoing, outgoing_id, ("failed", "uncertain"), state="queued", send_after=now,
+                              updated_at=now, created_at=now, attempts=0)
 
     def mark_sent(self, outgoing_id: int) -> bool:
         """'uncertain' resolved by the user: it did arrive."""
@@ -177,6 +197,9 @@ class Outbox:
             row = s.get(Outgoing, outgoing_id)
             if row is None or row.state != "uncertain":
                 return False
+            if not self._move(s, Outgoing, outgoing_id, ("uncertain",), state="sending"):
+                return False
+            row = s.get(Outgoing, outgoing_id)
             self._sent(s, row, "von Hand als gesendet markiert")
         self._after_send(outgoing_id)
         return True
@@ -186,8 +209,8 @@ class Outbox:
             row = s.get(Outgoing, outgoing_id)
             if row is None or row.state not in ("failed", "uncertain", "cancelled"):
                 return False
-            row.state, row.updated_at = "discarded", self.clock()
-            return True
+            return self._move(s, Outgoing, outgoing_id, ("failed", "uncertain", "cancelled"), state="discarded",
+                              updated_at=self.clock())
 
     # -------------------------------------------------------------- worker
     def recover(self) -> int:
@@ -221,7 +244,11 @@ class Outbox:
             if acc is None or not acc.can_send or not self.config.compose.enabled:
                 row.state, row.last_error = "failed", "Senden für dieses Konto nicht (mehr) freigeschaltet"
                 return row.state
-            row.state, row.attempts, row.updated_at = "sending", row.attempts + 1, self.clock()
+            # taken only if nobody cancelled it in the meantime (SR5 C5-03)
+            if not self._move(s, Outgoing, outgoing_id, ("queued",), state="sending",
+                              attempts=row.attempts + 1, updated_at=self.clock()):
+                return "cancelled"
+            row = s.get(Outgoing, outgoing_id)
             sha = s.get(Message, row.message_id).sha256
             envelope, rcpts = row.envelope_from, list(row.rcpt_to)
         wire = remove_header(remove_header(self.store.get(sha), "Bcc"), "Resent-Bcc")
@@ -249,8 +276,12 @@ class Outbox:
         s.add(Event(message_id=row.message_id, account_id=row.account_id, type="sent", created_at=now,
                     details={"outgoing_id": row.id, "recipients": len(row.rcpt_to), "response": response[:300]}))
         if row.draft_id:
-            s.execute(delete(DraftAttachment).where(DraftAttachment.draft_id == row.draft_id))
-            s.execute(delete(Draft).where(Draft.id == row.draft_id))
+            # only a draft that is still waiting for this send – never one opened
+            # again for editing (SR5 C5-03, C5-05)
+            d = s.get(Draft, row.draft_id)
+            if d is not None and d.state == "queued":
+                s.execute(delete(DraftAttachment).where(DraftAttachment.draft_id == row.draft_id))
+                s.execute(delete(Draft).where(Draft.id == row.draft_id))
 
     def _failed(self, outgoing_id: int, exc: smtp_mod.SendError) -> str:
         retry = self.config.compose.retry

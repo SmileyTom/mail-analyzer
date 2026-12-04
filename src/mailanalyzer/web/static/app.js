@@ -347,6 +347,9 @@
         ev.preventDefault();   // no text selection while dragging over the rows
         return;
       }
+      // a new touch: the click a long press swallows has come (or never will, when the
+      // system's menu took the touch) – the next tap opens the row again (SR5 E5-12)
+      if (ev.pointerType === "touch") suppressRowClick = false;
       const row = ev.target.closest && ev.target.closest(".messages a[data-pane]");
       if (row && ev.pointerType === "touch") {
         const li = row.closest("li");

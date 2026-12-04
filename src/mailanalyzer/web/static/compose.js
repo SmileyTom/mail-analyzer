@@ -221,6 +221,7 @@
     showError("");
     warnBox.hidden = true;
     await save();
+    if (stale) return;                  // an older state is never sent (SR5 C5-04); save() said why
     const payload = Object.assign(fields(), { confirm: !!confirm });
     lock(true);
     let res, data;

@@ -40,6 +40,7 @@ dmarc:
   more: dmarc
   results:
     pass: "Sender confirmed – the message really comes from this domain."
+    conflict: "Contradictory – the own check says pass, but the receiving server found fail at delivery. So not confirmed."
     fail: "Sender not confirmed – the address is very likely forged."
     none: "The domain has no DMARC rule; the sender can't be confirmed reliably."
     neutral: "Can't be checked – only the header lines are stored."
@@ -212,6 +213,7 @@ traffic-light:
     red: "Probably fraud – don't reply, don't click, don't open anything."
     yellow: "Caution – something is unusual or the sender isn't confirmed."
     green: "Looks fine – sender confirmed, nothing suspicious found."
+    green-unconfirmed: "Looks fine – nothing suspicious found. The sender is not confirmed, though (no DMARC); with your setting that does not make the light yellow."
     grey: "Still being checked."
 
 known-sender:

@@ -21,7 +21,7 @@ from email.utils import getaddresses
 from html.parser import HTMLParser
 
 from ..parsing import MAX_DEPTH, MAX_PARTS, extract_body, mime_parts, parse_from
-from ..textnorm import BIDI_CONTROLS, browser_host, browser_split, visible
+from ..textnorm import BIDI_CONTROLS, a_label, browser_host, browser_split, skeleton, visible
 from .base import AnalysisContext, Module, ModuleResult
 from .dmarccheck import _PSL, org_domain
 
@@ -64,9 +64,12 @@ SHORTENERS = {
     "qrco.de", "urlz.fr", "shorturl.gg", "x.gd",
 }
 BIDI = re.compile("[‪-‮⁦-⁩‎‏]")
+# a host name in text, in any script ("pаypal.cоm" with Cyrillic letters is read
+# as a domain, as the reader does); followed by anything that is no part of a
+# name, so "(paypal.com)" and "„paypal.com“" count (SR5 B5-02, B5-05)
 _DOMAIN_IN_TEXT = re.compile(
-    r"(?:https?://)?((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,24}|xn--[a-z0-9-]{2,59}))"
-    r"\.?(?=[/:\s?#]|$)", re.I)
+    r"(?:https?://)?((?:[^\W_](?:[\w-]{0,61}[^\W_])?\.)+(?:[^\W\d_]{2,24}|xn--[a-z0-9-]{2,59}))"
+    r"\.?(?![\w-])", re.I)
 # click-tracking/redirect domains of newsletter services (organisational domains)
 ESP_TRACKING = {
     "sendibm1.com", "sendibm2.com", "sendibm3.com", "sendibm4.com", "sendinblue.com", "brevo.com",
@@ -83,11 +86,64 @@ ESP_TRACKING = {
 }
 _URL_IN_TEXT = re.compile(r"\bhttps?://[^\s<>\"')\]]+", re.I)
 # content: 'a' "b" attr(x) … – strings with escapes, concatenated (SR4 B4-03)
-_CSS_CONTENT = re.compile(r"""content\s*:\s*((?:(?:"(?:[^"\\\n]|\\.){0,300}"|'(?:[^'\\\n]|\\.){0,300}'"""
+_CSS_CONTENT = re.compile(r"""(?:content|quotes|list-style(?:-type)?)\s*:\s*((?:(?:"(?:[^"\\\n]|\\.){0,300}"|'(?:[^'\\\n]|\\.){0,300}'"""
                           r"""|attr\(\s*[\w-]{1,60}\s*\))\s*){1,20})""", re.I | re.S)
 _CSS_PIECE = re.compile(r""""((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|attr\(\s*([\w-]+)\s*\)""", re.I | re.S)
 _CSS_ESCAPE = re.compile(r"\\(?:([0-9a-f]{1,6})\s?|(\n)|(.))", re.I | re.S)
 _EMAIL = re.compile(r"[\w.+-]+@([\w-]+\.)+[\w-]{2,}", re.I)
+_CSS_COMMENT = re.compile(r"/\*.*?(?:\*/|$)", re.S)
+# CSS that hides text, shows it elsewhere or turns it around – a link text
+# under such a rule is not what the reader sees (SR5 B5-02)
+_HIDING = (r"display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse)|opacity\s*:\s*0*(?:\.0*)?\s*(?:[;!}]|$)"
+           r"|font-size\s*:\s*0*(?:\.0*)?(?:px|pt|em|rem|%)?\s*(?:[;!}]|$)|color\s*:\s*transparent"
+           r"|color\s*:\s*rgba\([^)]*,\s*0*(?:\.0*)?\s*\)")
+_INLINE_HIDDEN = re.compile(_HIDING, re.I)
+_INLINE_RTL = re.compile(r"unicode-bidi\s*:\s*(?:bidi-override|isolate-override)", re.I)
+_RISKY_RULE = re.compile(_HIDING + r"|text-indent\s*:\s*-|(?:left|top|right|bottom|margin[\w-]*)\s*:\s*-"
+                         r"|clip(?:-path)?\s*:|(?:max-)?(?:width|height)\s*:\s*0*(?:\.0*)?(?:px|em|%)?\s*(?:[;!}]|$)"
+                         r"|transform\s*:|unicode-bidi|direction\s*:\s*rtl|writing-mode|position\s*:\s*(?:absolute|fixed)",
+                         re.I)
+_STYLE_BLOCKS = re.compile(r"<style[^>]*>(.*?)(?:</style>|$)", re.I | re.S)
+_BLOCK_TAGS = {"p", "div", "br", "li", "ul", "ol", "td", "th", "tr", "table", "h1", "h2", "h3", "h4", "h5", "h6",
+               "blockquote", "hr", "pre", "center", "section", "article", "header", "footer", "dd", "dt"}
+
+
+def risky_targets(html: str) -> tuple[set[str], bool, bool]:
+    """Names that ``<style>`` rules hiding, moving or reordering text apply to:
+    ``.cls``, ``#id`` and bare tag names of the last part of each selector;
+    whether any selector could apply to every element (``*``, ``[attr]``); and
+    whether a rule turns text around (``unicode-bidi``, ``direction:rtl``)."""
+    from ..web.sanitize import css_unescape
+    names: set[str] = set()
+    everything = turns = False
+    budget = 5000                       # selectors looked at; more and every element counts
+    for block in _STYLE_BLOCKS.findall(html[:3_000_000]):
+        css = css_unescape(_CSS_COMMENT.sub("", block))
+        # linear: each "}" ends a rule, its selector is what stands before "{"
+        # (a regex over the whole block takes quadratic time on brace-less text)
+        for chunk in css.split("}"):
+            selectors, brace, decls = chunk.rpartition("{")
+            if not brace:
+                continue
+            if not _RISKY_RULE.search(decls):
+                continue
+            turns = turns or bool(re.search(r"unicode-bidi|direction\s*:\s*rtl|writing-mode", decls, re.I))
+            for sel in selectors.split(",", budget):
+                budget -= 1
+                if budget <= 0:
+                    return names, True, True
+                last = re.split(r"[\s>+~]+", sel.strip())[-1] if sel.strip() else ""
+                if "::" in last or re.search(r":(?:before|after|marker)\b", last, re.I):
+                    continue                    # generated content, see css_content
+                last = re.sub(r":[\w-]+(?:\([^)]*\))?", "", last)
+                if not last or last.startswith(("*", "[")) or "[" in last and not re.search(r"[.#]", last):
+                    everything = True
+                names.update("." + n.lower() for n in re.findall(r"\.([\w-]+)", last))
+                names.update("#" + n.lower() for n in re.findall(r"#([\w-]+)", last))
+                tag = re.match(r"[a-z][\w-]*", last, re.I)
+                if tag:
+                    names.add(tag.group(0).lower())
+    return names, everything, turns
 
 
 @dataclass
@@ -109,6 +165,11 @@ class Link:
     host: str | None = None
     findings: list[str] = field(default_factory=list)
     attrs: dict = field(default_factory=dict)       # attributes of <a> (CSS attr() can show them)
+    # other ways the reader may see the text: without the parts a <style> rule may
+    # hide, with those parts turned around, together with the text right next to
+    # the link (SR5 B5-02); each is compared with the target as well
+    variants: list[str] = field(default_factory=list)
+    before: str = field(default="", repr=False)        # text right before the link, no space between
 
 
 _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
@@ -118,6 +179,7 @@ def css_content(html: str) -> list[tuple[str, list[str]]]:
     """Text that CSS ``content:`` puts on the page: (decoded strings joined,
     names of attributes shown with attr()) per declaration."""
     out = []
+    html = _CSS_COMMENT.sub("", html)     # content: "pay"/**/"pal.com" (SR5 B5-02)
     for m in _CSS_CONTENT.finditer(html):
         text, attrs = [], []
         for p in _CSS_PIECE.finditer(m.group(1)):
@@ -141,29 +203,51 @@ def _css_unescape(s: str) -> str:
 
 
 class _LinkParser(HTMLParser):
-    def __init__(self) -> None:
+    def __init__(self, risky: tuple[set[str], bool, bool] = (set(), False, False)) -> None:
         super().__init__(convert_charrefs=True)
         self.links: list[Link] = []
         self.forms: list[str] = []
         self.password_fields = 0
+        self._risky, self._all_risky, self._css_turns = risky
         self._href: str | None = None
-        self._text: list[str] = []
+        self._text: list[tuple[str, bool, bool]] = []   # (text, a rule may hide it, … turn it around)
         self._attrs: dict = {}
-        self._rtl: list[str] = []       # open elements inside the link and whether they turn text around
+        self._open: list[tuple[str, bool, bool]] = []   # elements inside the link: state, suspect, suspect rtl
+        self._outside_suspect = False                    # the <a> itself
+        self._tail = ""                                  # text right before the link (no space between)
+        self._before = ""
+        self._last: Link | None = None                   # the link just closed, waiting for the text after it
+
+    def _suspect(self, tag: str, a: dict) -> bool:
+        if self._all_risky:
+            return True
+        names = {tag} | {"." + c.lower() for c in a.get("class", "").split()}
+        if a.get("id"):
+            names.add("#" + a["id"].strip().lower())
+        return bool(names & self._risky) or bool(_RISKY_RULE.search(a.get("style", "")))
 
     def handle_starttag(self, tag, attrs):
         a = {k.lower(): (v or "") for k, v in attrs}
+        if tag in _BLOCK_TAGS or tag == "img":
+            self._tail, self._last = "", None
         if tag == "a" and a.get("href"):
+            before = self._tail
             self._flush()
-            self._href, self._text, self._attrs, self._rtl = a["href"].strip(), [], a, []
+            self._href, self._text, self._attrs, self._open = a["href"].strip(), [], a, []
+            self._before = before
+            self._outside_suspect = self._suspect(tag, a)
         elif self._href is not None and tag not in _VOID:
-            # <bdo dir=rtl> shows its text reversed, display:none not at all (SR4 B4-03)
-            hidden = "hidden" in a or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden",
-                                                a.get("style", ""), re.I)
-            self._rtl.append("hidden" if hidden else
-                             "rtl" if tag == "bdo" and a.get("dir", "").lower() == "rtl" else "")
+            # <bdo dir=rtl> shows its text reversed, display:none not at all (SR4 B4-03), and so do
+            # inline opacity:0, font-size:0, transparent text and a CSS bidi override (SR5 B5-02)
+            style = a.get("style", "")
+            hidden = "hidden" in a or _INLINE_HIDDEN.search(style)
+            rtl_dir = a.get("dir", "").lower() == "rtl" or re.search(r"direction\s*:\s*rtl", style, re.I)
+            rtl = (tag == "bdo" and a.get("dir", "").lower() == "rtl") or bool(_INLINE_RTL.search(style) and rtl_dir)
+            suspect = self._suspect(tag, a)
+            turn = suspect and (self._css_turns or bool(re.search(r"rtl|bidi", style, re.I)))
+            self._open.append(("hidden" if hidden else "rtl" if rtl else "", suspect, turn))
         elif tag == "img" and self._href is not None and a.get("alt"):
-            self._text.append(" " + a["alt"] + " ")   # shown when images are blocked
+            self._text.append((" " + a["alt"] + " ", False, False))   # shown when images are blocked
         elif tag == "area" and a.get("href"):
             self.links.append(Link(a["href"].strip(), a.get("alt", ""), "html"))
         elif tag == "form":
@@ -174,18 +258,41 @@ class _LinkParser(HTMLParser):
     def handle_endtag(self, tag):
         if tag == "a":
             self._flush()
-        elif self._href is not None and self._rtl and tag not in _VOID:
-            self._rtl.pop()
+        elif self._href is not None and self._open and tag not in _VOID:
+            self._open.pop()
+        if tag in _BLOCK_TAGS:
+            self._tail, self._last = "", None
 
     def handle_data(self, data):
-        if self._href is not None and "hidden" not in self._rtl:
-            self._text.append(data[::-1] if "rtl" in self._rtl else data)
+        if self._href is None:
+            if self._last is not None and data and not data[0].isspace():
+                after = data.split(None, 1)[0][:200]
+                self._last.variants.append(" ".join((self._last.before + self._last.text + after).split()))
+            self._last = None
+            self._tail = "" if not data or data[-1].isspace() else (self._tail + data).split()[-1][-200:]
+            return
+        states = [o[0] for o in self._open]
+        if "hidden" in states:
+            return
+        suspect = self._outside_suspect or any(o[1] for o in self._open)
+        turn = any(o[2] for o in self._open)
+        self._text.append((data[::-1] if "rtl" in states else data, suspect, turn))
 
     def _flush(self):
         if self._href is not None and len(self.links) < MAX_LINKS:
-            self.links.append(Link(self._href, " ".join("".join(self._text).split()), "html",
-                                   attrs={k: v[:500] for k, v in list(self._attrs.items())[:30]}))
-        self._href, self._text, self._attrs, self._rtl = None, [], {}, []
+            text = " ".join("".join(t for t, _, _ in self._text).split())
+            link = Link(self._href, text, "html", attrs={k: v[:500] for k, v in list(self._attrs.items())[:30]})
+            if any(s for _, s, _ in self._text):
+                kept = " ".join("".join(t for t, s, _ in self._text if not s).split())
+                turned = " ".join("".join(t[::-1] if r else t for t, _, r in self._text).split())
+                link.variants += [v for v in (kept, turned) if v and v != text]
+            link.before = self._before
+            if self._before:
+                link.variants.append(" ".join((self._before + text).split()))
+            self.links.append(link)
+            self._last = link
+        self._href, self._text, self._attrs, self._open = None, [], {}, []
+        self._before, self._tail, self._outside_suspect = "", "", False
 
     def close(self):
         super().close()
@@ -239,7 +346,7 @@ def check_link(link: Link, sender_orgs: set[str]) -> list[Finding]:
     if userinfo:
         out.append(Finding("high", "link", "Link mit „user@“-Teil (verschleiert das echte Ziel)",
                            f"{href[:200]} → Ziel ist {host}"))
-    if any(lbl.startswith("xn--") for lbl in host.split(".")):
+    if any(lbl.startswith("xn--") for lbl in host.split(".")) or not host.isascii():
         out.append(Finding("warn", "link", "Internationalisierte Domain (Punycode)",
                            f"{host} = {_idna(host)} – auf Verwechslung mit bekannten Marken prüfen"))
     if host in SHORTENERS:
@@ -249,8 +356,13 @@ def check_link(link: Link, sender_orgs: set[str]) -> list[Finding]:
     if link.text and BIDI_CONTROLS.search(link.text):
         out.append(Finding("warn", "link", "Richtungszeichen im Linktext",
                            f"angezeigt: {visible(link.text)[:120]} · Ziel: {host}"))
-    # visible text shows another domain than the real target
-    shown_host = shown_domain(link.text or "")
+    # visible text shows another domain than the real target – in any of the
+    # ways the reader may see it (SR5 B5-02)
+    shown_host = None
+    for text in [link.text or ""] + link.variants[:4]:
+        shown_host = shown_domain(text)
+        if shown_host and org_domain(shown_host) != org_domain(host):
+            break
     if shown_host and org_domain(shown_host) != org_domain(host):
         target_org = org_domain(host)
         if target_org in sender_orgs:
@@ -278,22 +390,32 @@ def shown_domain(text: str) -> str | None:
         return None
     host = m.group(1).lower().rstrip(".")
     looks_like_url = (text[:m.start(1)].lower().endswith(("http://", "https://"))
-                      or host.startswith("www.")
+                      or skeleton(host).startswith("www.")
                       or text.lower().rstrip("/") == host
                       or re.fullmatch(r"(?:https?://)?" + re.escape(host) + r"(?:[/:?#]\S*)?", text, re.I))
     if not looks_like_url or "." not in host:
         return None
-    if _PSL.publicsuffix(host, accept_unknown=False) is None:
-        return None
-    return host
+    return _real_domain(host)
+
+
+def _real_domain(host: str) -> str | None:
+    """``host`` in A-label form if its ending exists – or if it looks like an
+    existing one to a reader ("paypal.cоm" with a Cyrillic о) (SR5 B5-05)."""
+    ascii_host = a_label(host)
+    if _PSL.publicsuffix(ascii_host, accept_unknown=False) is not None:
+        return ascii_host
+    looks = skeleton(host)
+    if looks != host and looks.isascii() and _PSL.publicsuffix(looks, accept_unknown=False) is not None:
+        return ascii_host
+    return None
 
 
 def _domain_in_name(name: str) -> str | None:
     """A domain anywhere in a display name ("bank.example Kundenservice"), if
     its public suffix exists."""
     for m in _DOMAIN_IN_TEXT.finditer(_EMAIL.sub(" ", name)):
-        host = m.group(1).lower().rstrip(".")
-        if _PSL.publicsuffix(host, accept_unknown=False) is not None and _PSL.privatesuffix(host):
+        host = _real_domain(m.group(1).lower().rstrip("."))
+        if host and (_PSL.privatesuffix(host) or _PSL.privatesuffix(skeleton(host))):
             return host
     return None
 
@@ -461,7 +583,7 @@ class IndicatorsModule(Module):
         forms: list[str] = []
         password_fields = 0
         if body.html:
-            p = _LinkParser()
+            p = _LinkParser(risky_targets(body.html))
             try:
                 p.feed(body.html[:3_000_000])
                 p.close()
@@ -500,7 +622,9 @@ class IndicatorsModule(Module):
             att_findings = check_attachment(part.filename, part.content_type, payload)
             findings += att_findings
             attachments.append({"name": part.filename, "type": part.content_type, "size": part.size,
-                                "findings": [f.title for f in att_findings]})
+                                "findings": [f.title for f in att_findings], "path": part.path,
+                                "level": "high" if any(f.level == "high" for f in att_findings) else
+                                         "warn" if any(f.level == "warn" for f in att_findings) else "info"})
         domains: dict[str, int] = {}
         for link in links:
             if link.host:

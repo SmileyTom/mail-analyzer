@@ -250,20 +250,21 @@ def raw_headers(raw: bytes) -> list[tuple[str, str]]:
     The raw form matters for analysis (encoded words, odd folding,
     duplicates), so it is shown as-is next to a decoded value.
     """
-    text = header_block(raw).decode("utf-8", errors="replace")
+    # the fields the mail parser reads – the same header section as
+    # parsed_header_text, so a line the parser takes as body text never shows
+    # up as a header (SR5 B5-07)
+    from email.parser import BytesParser
+    from email.policy import compat32
+    msg = BytesParser(policy=compat32).parsebytes(header_block(raw), headersonly=True)
     fields: list[tuple[str, str]] = []
-    for line in text.splitlines():
-        if not line.strip():
-            continue
-        if line[:1] in (" ", "\t") and fields:
-            name, value = fields[-1]
-            fields[-1] = (name, value + " " + line.strip())
-        elif ":" in line:
-            name, value = line.split(":", 1)
-            fields.append((name.strip(), value.strip()))
-        else:
-            fields.append(("(malformed)", line))
+    for name, value in msg.raw_items():
+        value = value.encode("ascii", "surrogateescape").decode("utf-8", "replace") \
+            if isinstance(value, str) else str(value)
+        fields.append((name.strip(), _FOLD.sub(" ", value).strip()))
     return fields
+
+
+_FOLD = re.compile(r"(?:[ \t]*(?:\r\n|\r|\n)[ \t]*)+")
 
 
 def decode_header_value(value: str) -> str:

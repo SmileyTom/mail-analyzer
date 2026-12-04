@@ -445,7 +445,16 @@ class BackupRunner:
                 by_acc.setdefault(st.account_id, []).append(st)
         if not by_acc:
             result.update(ok=False, error="Noch keine Archive vorhanden")
-        for account_id in sorted(current - by_acc.keys()):   # never written: say so (SR4 E4-08)
+        never = sorted(current - by_acc.keys())
+        empty = {a for a in never if not self._has_content(a)}
+        if not by_acc and len(empty) == len(never):
+            result.pop("error", None)
+            result["ok"] = True                 # nothing anywhere to back up yet – not an error (SR5 E5-04)
+        for account_id in never:                 # never written: say so (SR4 E4-08) – unless it is empty
+            if account_id in empty:
+                result["accounts"].append({"account": account_id, "archive": None, "checked": 0, "ok": True,
+                                           "empty": True, "error": None})
+                continue
             result["accounts"].append({"account": account_id, "archive": None, "checked": 0, "ok": False,
                                        "error": "Noch nie gesichert – Fehler siehe Status"})
             result["ok"] = False
@@ -482,6 +491,12 @@ class BackupRunner:
         update_setting(self.factory, VERIFY_KEY, **result)
         log.info("backup verification: %s", "ok" if result["ok"] else result)
         return result
+
+    def _has_content(self, account_id: str) -> bool:
+        """Is there anything to back up: a mail of the mailbox whose original is stored."""
+        with self.factory() as s:
+            periods = collect(s, account_id, self.clock())
+        return any(self.store.path(e.sha256).exists() for entries in periods.values() for e in entries)
 
     def _run(self) -> dict:
         default = self.bcfg.password()
