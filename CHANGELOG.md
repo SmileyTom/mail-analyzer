@@ -64,6 +64,8 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   cannot be checked" when no key is known, "signature invalid" when a known sender's signature does
   not match.
 - S/MIME certificates download as `.pem` (old links still work).
+- Encryption page: for an address that has a key, the choice of a further key is folded away – with
+  several addresses the page stays short.
 
 ### Fixed
 
@@ -84,6 +86,9 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Docs
 
+- README and FEATURES describe encrypted mail and transport security; the help has pictures of
+  reading, writing and checking keys, the encryption tab, the protection level and the sign-in
+  through Home Assistant (also in HOME_ASSISTANT.md).
 - SETUP and SECURITY: real client addresses behind Docker Desktop (proxy natively on the host, PROXY
   protocol), NAT loopback and split DNS, narrow `MA_TRUSTED_PROXIES`; the list of outside connections
   is complete now (MTA-STS and BIMI are on by default).
