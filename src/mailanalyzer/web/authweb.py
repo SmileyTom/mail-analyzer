@@ -20,7 +20,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
-from .. import auth, loginwatch
+from .. import auth, geoip, loginlog, loginwatch
 from ..db import session_scope
 from .. import tenancy
 from ..models import AppUser, AuthCredential, AuthSession, utcnow
@@ -301,7 +301,8 @@ def _require_uv(settings: auth.AuthSettings | None) -> bool:
 _last_cleanup = [0.0]
 
 
-LOGIN_ERRORS = {"password": "Passwort falsch.", "totp": "Code ungültig.", "recovery": "Code ungültig.",
+LOGIN_ERRORS = {"password": "Passwort falsch.", "credentials": "Benutzername oder Passwort falsch.",
+                "totp": "Code ungültig.", "recovery": "Code ungültig.",
                 "passkey": "Passkey wurde nicht akzeptiert.", "failed": "Fehlgeschlagen.",
                 "ha": "Anmeldung über Home Assistant nicht möglich."}
 
@@ -318,6 +319,25 @@ def login_page(request: Request, next: str = "", reauth: str = "", error: str = 
 
 
 FLOW_MAX_FAILURES = 5   # wrong factors in one login attempt before it starts over
+
+
+def signed_in(s, request: Request, uid: int, new_token: str, ip: str, factor: str, via: str = "") -> bool:
+    """After a complete sign-in (own factors or Home Assistant): remember address and
+    device, store the event, and decide whether the notice about fended-off attempts
+    is shown – only to experts who want it; for everybody else it is dropped.
+    Returns True when the notice is waiting."""
+    session_id = auth._hash_token(new_token)
+    agent = request.headers.get("user-agent", "")
+    waiting = loginwatch.on_login(s, uid, session_id, ip, agent)
+    try:
+        loginlog.record(s, request.app.state.config.data_dir, owner_id=uid, outcome="ok", factor=factor,
+                        ip=ip, user_agent=agent, via=via, session=session_id)
+    except Exception:                           # noqa: BLE001 – the sign-in itself must not fail
+        log.exception("recording a sign-in")
+    if waiting and not loginlog.wants_failure_notice(s, uid, request.app.state.config):
+        loginwatch.dismiss(s, uid)
+        waiting = False
+    return waiting
 
 
 def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_reply: bool = False,
@@ -345,6 +365,7 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
     token = None
     known_as = ""
     fail_uid = 0
+    several = False
     notice_waiting = False
     with session_scope(_factory(request)) as s:
         settings = auth.load_settings(s)
@@ -362,6 +383,8 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
             flow = auth.flow_of(row)
         paths = flow_paths(s, settings, row)
         allowed = [f for f in auth.next_factors(paths, flow["done"]) if f != auth.HA_FACTOR]
+        # several users and a fresh sign-in: the answer names user name and password together
+        several = row.auth_at is None and auth.multi_user(s)
         uid = _flow_user(s, row, flow)
         if uid is None and factor == "password":
             user = auth.find_user(s, username)
@@ -431,8 +454,8 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
                 who = s.get(AppUser, uid)
                 who.last_login_at = utcnow()
                 if new_token:              # a sign-in (not a re-authentication): what the user should know
-                    notice_waiting = loginwatch.on_login(s, uid, auth._hash_token(new_token), ip,
-                                                         request.headers.get("user-agent", ""))
+                    notice_waiting = signed_in(s, request, uid, new_token, ip, factor,
+                                               via="ha" if auth.HA_FACTOR in flow["done"] else "")
                 token = new_token or token
                 webapp.auth_log.info("login %s from %s", "re-auth" if new_token is None else "ok", ip)
                 webapp.forgive(ip, f"uid:{uid}", "user:" + (who.username or "").lower()[:64],
@@ -452,13 +475,15 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
             webapp._record_failure(factor_key, _t.monotonic())
         request.state.login_failed = True       # the middleware waits (same pace as Basic auth)
         webapp.auth_log.warning("failed %s from %s", factor, ip)
-        if fail_uid:                            # shown to that user after the next sign-in
+        if fail_uid and factor == "password":   # shown (to experts who want it) after the next sign-in
             try:
                 with session_scope(_factory(request)) as s:
                     loginwatch.record_failure(s, fail_uid, ip, factor)
             except Exception:                   # noqa: BLE001 – the login answer must not fail
                 log.exception("recording a failed sign-in")
-        key = factor if factor in LOGIN_ERRORS else "failed"
+        loginlog.safely(_factory(request), request.app.state.config.data_dir, owner_id=fail_uid or None,
+                        outcome="failed", factor=factor, ip=ip, user_agent=request.headers.get("user-agent", ""))
+        key = "credentials" if factor == "password" and several else (factor if factor in LOGIN_ERRORS else "failed")
         if json_reply:
             resp = JSONResponse({"error": LOGIN_ERRORS[key]}, status_code=400)
         else:   # only the key goes into the address: a link cannot put its own text on the login page
@@ -793,19 +818,26 @@ def security_page(request: Request, saved: str = "", error: str = "", totp: int 
             "recovery_left": auth.recovery_left(s), "pending_totp": pending_view,
             "sessions": sessions, "current_session": current,
             "session_marks": loginwatch.session_marks(s, tenancy.owner_default()), "ip_kind": loginwatch.ip_kind,
-            "login_notice": loginwatch.notice(s, tenancy.owner_default()),
+            "login_notice": (loginwatch.notice(s, tenancy.owner_default())
+                             if loginlog.wants_failure_notice(s, tenancy.owner_default(), request.app.state.config)
+                             else None),
             "saved": saved, "error": error, "legacy_basic": bool(os.environ.get("MA_AUTH_PASSWORD")),
             "codes": None, "password_min": auth.PASSWORD_MIN, "login_reset": _users().login_reset_info(s),
             "ha": _haweb().page_context(s) if is_admin(request) else None,
+            **_loginweb().page_context(s, request),
         })
 
 
 @router.post("/settings/security/notice")
-def dismiss_login_notice(request: Request):
-    """"OK" on the notice about failed sign-ins since the last visit."""
+async def dismiss_login_notice(request: Request):
+    """"OK" on the notice about fended-off sign-in attempts – or "don't report them any more"."""
     uid = getattr(request.state, "user_id", None) or tenancy.owner_default()
+    form = await request.form()
     with session_scope(_factory(request)) as s:
         loginwatch.dismiss(s, uid)
+        if form.get("off") == "1":
+            with tenancy.as_user(uid):
+                loginlog.save_prefs(s, False)
     back = safe_next(urlsplit(request.headers.get("referer") or "/").path or "/")
     resp = (JSONResponse({"ok": True}) if "application/json" in request.headers.get("accept", "")
             else RedirectResponse(back, status_code=303))
@@ -821,12 +853,23 @@ def login_notice(request: Request) -> dict | None:
     if not uid:
         return None
     with _factory(request)() as s:
-        return loginwatch.notice(s, uid)
+        if not loginlog.wants_failure_notice(s, uid, request.app.state.config):
+            return None
+        value = loginwatch.notice(s, uid)
+    if value and value.get("last_ip"):
+        place = geoip.lookup(request.app.state.config.data_dir, value["last_ip"])
+        value["country"] = place.country
+    return value
 
 
 def _keysweb():
     from . import keysweb
     return keysweb
+
+
+def _loginweb():
+    from . import loginweb
+    return loginweb
 
 
 def _haweb():

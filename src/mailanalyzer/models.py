@@ -18,11 +18,13 @@ from sqlalchemy import (
     event,
     BigInteger,
     Boolean,
+    Date,
     DateTime,
     ForeignKey,
     Index,
     Integer,
     LargeBinary,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
@@ -992,3 +994,76 @@ class PeerKey(Base):
 
 
 GLOBAL = GLOBAL + ("DomainTransport", "PeerKey")
+
+
+# ------------------------------------------------- sign-in history and alerts (loginlog.py)
+class LoginEvent(Base):
+    """One sign-in or failed attempt: where from (looked up locally, see geoip.py),
+    which kind of device, how unusual it was for this user. Rows of unknown user
+    names have no owner – only the system (admin statistics) sees them."""
+
+    __tablename__ = "login_event"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int | None] = mapped_column(Integer, index=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    # ok | failed | stepup | stepup_failed | denied | allowed_risky
+    outcome: Mapped[str] = mapped_column(String(16))
+    factor: Mapped[str] = mapped_column(String(16), default="")       # the factor that failed / the last one
+    via: Mapped[str] = mapped_column(String(8), default="")           # "" own factors | ha
+    ip: Mapped[str] = mapped_column(String(64), default="")
+    ip_kind: Mapped[str] = mapped_column(String(8), default="")       # home | private | external | ""
+    country: Mapped[str] = mapped_column(String(2), default="")       # ISO 3166 alpha-2, "" unknown
+    asn: Mapped[int | None] = mapped_column(Integer)
+    asn_org: Mapped[str] = mapped_column(String(128), default="")
+    net: Mapped[str] = mapped_column(String(8), default="")           # home | tailnet | isp | hosting | relay | tor | unknown
+    device: Mapped[str] = mapped_column(String(48), default="")       # coarse kind ("iPhone/Safari"), never the raw agent
+    risk: Mapped[int] = mapped_column(SmallInteger, default=0)        # 0 usual | 1 unusual | 2 probably a break-in
+    reasons: Mapped[list | None] = mapped_column(JSON)                # signal codes
+    ai: Mapped[dict | None] = mapped_column(JSON)                     # second opinion: verdict, why, provider
+    session: Mapped[str] = mapped_column(String(16), default="")      # first characters of the session id
+    ask: Mapped[bool] = mapped_column(Boolean, default=False)         # "was it you?" still to be asked
+    confirmed: Mapped[str | None] = mapped_column(String(4))          # yes | no
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class LoginDaily(Base):
+    """Sign-ins per day – kept longer than the single events, for the charts.
+    owner_id 0: attempts with a user name nobody has."""
+
+    __tablename__ = "login_daily"
+
+    day: Mapped[object] = mapped_column(Date, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(Integer, primary_key=True, default=0)
+    outcome: Mapped[str] = mapped_column(String(16), primary_key=True)
+    net: Mapped[str] = mapped_column(String(8), primary_key=True, default="")
+    country: Mapped[str] = mapped_column(String(2), primary_key=True, default="")
+    count: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class SecurityAlert(Base):
+    """Something the admins should know: an unusual or refused sign-in, "that
+    was not me", many attacks, a health problem. One row per ``key`` – a
+    repeated problem updates its row instead of adding new ones. Only admins
+    (and the system) can read them (Postgres: migration 0032)."""
+
+    __tablename__ = "security_alert"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    key: Mapped[str] = mapped_column(String(96), unique=True)
+    kind: Mapped[str] = mapped_column(String(32), index=True)
+    severity: Mapped[str] = mapped_column(String(8), default="warn")    # info | warn | urgent
+    user_id: Mapped[int | None] = mapped_column(Integer)                # the user it is about
+    event_id: Mapped[int | None] = mapped_column(Integer)
+    data: Mapped[dict | None] = mapped_column(JSON)
+    count: Mapped[int] = mapped_column(Integer, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))       # an admin put it away
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))   # the cause is gone
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))       # webhook delivered
+    send_error: Mapped[str | None] = mapped_column(String(255))
+
+
+OWNED = OWNED + (LoginEvent, LoginDaily)
+GLOBAL = GLOBAL + ("SecurityAlert",)

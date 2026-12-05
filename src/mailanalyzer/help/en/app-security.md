@@ -109,14 +109,15 @@ asking anyone else:
 
 **⚠ new address** and **⚠ new device** mark sign-ins from an address or a kind of device (for
 example “iPhone/Safari”) you have not signed in from before. If you do not know it, sign the
-session out and change your password.
+session out and change your password – somebody signed in successfully here.
 
 ### Failed attempts since your last visit {#fehlversuche}
 
-If there were wrong passwords or codes for your account since your last sign-in, the app shows it
-at the top after the next sign-in: how many, when the last one was and from which address. The
-notice stays until you choose **OK, noted**. Attempts with a user name that does not exist are not
-counted anywhere.
+The app fends off wrong passwords for your account quietly – whoever types a wrong password does
+not know the right one. The expert view shows a short note after your next sign-in, which you can
+switch off; the simple view never shows it. Unusual sign-ins **with the right password** are handled
+by [sign-in protection](login-protection): an extra factor, a warning to the admin and later the
+question "Was it you?".
 
 After many failed attempts from one address it has to wait; if that repeats within a day, each
 lock-out lasts twice as long. A browser you have signed in with before is not locked out by it.

@@ -1276,3 +1276,15 @@ svg.timeline rect + rect { stroke: var(--bg); stroke-width: 0.3; }
 .s-actions.new-key > button { align-self: flex-start; }
 .key-kinds { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 0; }
 .key-kinds legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
+
+/* 1.8.0: sign-in protection – statistics of sign-ins, notice, questions */
+.sub-tabs { display: flex; gap: 4px; margin: 0 0 12px; border-bottom: 1px solid var(--line); }
+.sub-tabs a { padding: 6px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.sub-tabs a.active, .sub-tabs a:hover { color: var(--fg); border-bottom-color: var(--accent); }
+table.grid th.num, table.grid td.num { text-align: right; white-space: nowrap; }
+table.grid.compact th, table.grid.compact td { padding: 3px 6px; }
+table.grid.logins td { font-size: var(--fs-s); }
+table.grid.logins tr.o-denied td, table.grid.logins tr.o-stepup_failed td { background: var(--bad-bg, var(--bg2)); }
+.badge.risk-1 { background: var(--caution); color: #000000; }
+.badge.risk-2 { background: var(--bad-fill); color: var(--on-fill); }
+.login-notice form.inline-form { display: inline; }

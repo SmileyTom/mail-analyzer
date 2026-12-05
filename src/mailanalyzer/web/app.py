@@ -2648,3 +2648,8 @@ app.add_middleware(proxy.ProxyHeaders)
 # login through Home Assistant (off by default)
 from . import haweb  # noqa: E402
 app.include_router(haweb.router)
+
+# sign-in protection: statistics of sign-ins, the admin's rules
+from . import loginweb  # noqa: E402
+app.include_router(loginweb.router)
+templates.env.globals["country_name"] = loginweb.country_name

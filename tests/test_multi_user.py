@@ -299,7 +299,7 @@ def test_login_needs_the_right_users_factors(two):
     two.cookies.clear()
     r = two.post("/login/password", headers=ORIGIN, follow_redirects=False,
                  data={"username": "niemand", "password": "x" * 14, "next": "/"})
-    assert "error=password" in r.headers["location"]     # a key, the text comes from the app
+    assert "error=credentials" in r.headers["location"]  # a key, the text comes from the app
     assert "Benutzername" in two.get("/login").text
 
 

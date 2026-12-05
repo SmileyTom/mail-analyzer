@@ -469,3 +469,10 @@ delivery-time:
     How long the message took from the sender to the mailbox, split into sections. Greylisting or
     queues often explain longer pauses.
   more: tab-route#zeitleiste
+
+login-protection:
+  title: Sign-in protection
+  text: >-
+    The app compares every sign-in with your earlier ones: country, network and device. It fends off
+    wrong passwords quietly; for unusual sign-ins with the right password it asks for more.
+  more: login-protection

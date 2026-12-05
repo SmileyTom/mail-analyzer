@@ -474,3 +474,10 @@ delivery-time:
     Wie lange die Mail vom Absender bis ins Postfach brauchte, aufgeteilt in Abschnitte.
     Greylisting oder Warteschlangen erklären oft längere Pausen.
   more: tab-route#zeitleiste
+
+login-protection:
+  title: Anmeldeschutz
+  text: >-
+    Die App vergleicht jede Anmeldung mit deinen bisherigen: Land, Netz und Gerät. Falsche Passwörter
+    wehrt sie still ab; bei ungewöhnlichen Anmeldungen mit richtigem Passwort fragt sie nach.
+  more: login-protection

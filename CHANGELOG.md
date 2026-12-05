@@ -3,6 +3,31 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
+## 1.8.0 – in progress
+
+**Before updating:** the update changes the database (migration 0032: sign-in history) – save the
+database and `data/secret.key` first (commands in [docs/SETUP.md](docs/SETUP.md#backup)). The background
+service downloads the free country and network data of DB-IP (about 20 MB in `data/geoip/`) once a
+month; switch it off under Settings → Security if you don't want it.
+
+### Added
+
+- **Sign-in history:** every sign-in and every fended-off attempt is recorded with country, network
+  (home network, Tailscale, provider, data centre, privacy relay, Tor) and kind of device – looked up
+  only on the server, in the free [DB-IP](https://db-ip.com) databases (CC BY 4.0). Failed attempts
+  are stored one by one up to 1000 a day, beyond that only counted. Single events are kept 90 days
+  (adjustable), the daily counts a little over a year.
+- **Statistics → Sign-ins:** sign-ins and fended-off attempts per day, where attacks come from,
+  countries, networks and the latest events; admins see every user and who has no second factor yet.
+
+### Changed
+
+- **Fended-off attempts no longer worry anybody:** the note after signing in appears only in the
+  expert view, can be switched off right there ("Don't report any more") and no longer advises
+  changing the password – whoever types a wrong password does not know the right one.
+- With several users a failed sign-in says "User name or password wrong" – it never reveals which
+  of the two was wrong or whether the name exists.
+
 ## 1.7.1 – 2026-12-05
 
 No database changes; update as usual (`docker compose pull && docker compose up -d`).

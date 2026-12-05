@@ -10,7 +10,8 @@
     {% include "_settings_nav.html" %}
     <div class="settings-body">
   <h2 class="settings-title">{{ _("Sicherheit") }}</h2>
-  {% if saved %}<div class="notice ok">{{ _("Gespeichert.") }}</div>{% endif %}
+  {% if saved == "geo" %}<div class="notice ok">{{ _("Aktualisierung angefordert – der Hintergrunddienst lädt die Daten in den nächsten Minuten.") }}</div>
+  {% elif saved %}<div class="notice ok">{{ _("Gespeichert.") }}</div>{% endif %}
   {% if login_reset %}<div class="notice">{{ _("Deine Anmeldung wurde am {at} von {by} zurückgesetzt.", at=login_reset.at|dt, by=login_reset.by or "?") }}</div>{% endif %}
   {% if error %}<div class="warn" role="alert">{{ _("Nicht gespeichert:") }} {{ _(error) }}</div>{% endif %}
   {% if mode == "none" %}<div class="warn">{{ _("Zurzeit ist kein Schutz aktiv – jeder, der die Adresse erreicht, kann die App benutzen (und Mails senden, falls freigeschaltet).") }}</div>
@@ -140,10 +141,43 @@
   {% endif %}
   {% endif %}
 
+  <h3 class="s-section" id="protection">{{ _("Anmeldeschutz") }}</h3>
+  <p class="s-intro">{{ _("Die App merkt sich, von wo und mit welchem Gerät du dich anmeldest – so wie das Adressbuch sich Absender merkt. Fehlgeschlagene Versuche wehrt sie still ab: Wer ein falsches Passwort eingibt, kennt das richtige nicht.") }}
+    <a href="/stats/logins?mine=1">{{ _("Deine Anmeldungen") }}</a> · <a href="/help/login-protection">{{ _("Mehr dazu in der Hilfe") }}</a></p>
   {% if login_notice %}
-  <div class="warn" id="failures">{{ _("Fehlgeschlagene Anmeldeversuche seit deinem vorletzten Besuch:") }} <strong>{{ login_notice.count }}</strong>{% if login_notice.last_at %} · {{ _("zuletzt am") }} {{ login_notice.last_at|dt }}{% endif %}{% if login_notice.last_ip %} {{ _("von") }} <code>{{ login_notice.last_ip }}</code>{% endif %}.
-    <form method="post" action="/settings/security/notice" class="inline-form"><button type="submit" class="link">{{ _("OK, gelesen") }}</button></form></div>
+  <div class="notice" id="failures">{{ _("Seit deinem vorletzten Besuch abgewehrt:") }} <strong>{{ login_notice.count }}</strong>{% if login_notice.last_at %} · {{ _("zuletzt am") }} {{ login_notice.last_at|dt }}{% endif %}.
+    <form method="post" action="/settings/security/notice" class="inline-form"><button type="submit" class="link">{{ _("OK") }}</button></form></div>
   {% endif %}
+  {% if ui.view == "expert" %}
+  <form method="post" action="/settings/security/loginwatch">
+    {% call kit.group(_("Für dich")) %}
+      {{ kit.switch("notify_failed", login_prefs.notify_failed, _("Abgewehrte Anmeldeversuche melden"), _("Nach der Anmeldung ein kurzer Hinweis, wenn seit dem letzten Besuch jemand ein falsches Passwort probiert hat. Ausgeschaltet zeigt die Statistik sie trotzdem; in der einfachen Ansicht gibt es den Hinweis nie.")) }}
+    {% endcall %}
+    <div class="form-actions s-group"><button type="submit">{{ _("Speichern") }}</button></div>
+  </form>
+  {% endif %}
+  {% if protection %}
+  <form method="post" action="/settings/security/protection">
+    {% call kit.group(_("Für alle Benutzer (Admin)")) %}
+      {{ kit.switch("geo", protection.geo, _("Länder- und Netzdaten laden"), _("Einmal im Monat die freien Datenbanken von DB-IP (CC BY 4.0) und täglich die öffentliche Liste der Tor-Ausgänge. Nachgeschlagen wird nur auf diesem Server – keine Anmelde-Adresse verlässt ihn. Ausschalten löscht die Dateien.")) }}
+      {% call kit.row(_("Einzelne Anmeldungen aufbewahren (Tage)"), _("Die Tageszahlen für die Statistik bleiben gut ein Jahr.")) %}<input type="number" name="retention_days" min="7" max="730" value="{{ protection.retention_days }}">{% endcall %}
+    {% endcall %}
+    <div class="form-actions s-group"><button type="submit">{{ _("Speichern") }}</button></div>
+  </form>
+  {% call kit.group(_("Länder- und Netzdaten"), note=_("IP Geolocation by DB-IP (db-ip.com), CC BY 4.0.")) %}
+    {% for kind, label in [("country", _("Länder")), ("asn", _("Netze (ASN)"))] %}
+    {% call kit.row(label, (_("Stand") ~ " " ~ (geo_files[kind].built|dt) ~ " · " ~ geo_files[kind].type) if kind in geo_files else _("nicht vorhanden"), tag="div") %}{% if kind in geo_files %}✓{% else %}–{% endif %}{% endcall %}
+    {% endfor %}
+    {% set tor = geo_status.get("tor") or {} %}
+    {% call kit.row(_("Tor-Ausgänge"), (_("{n} Adressen", n=tor.count) ~ " · " ~ _("Stand") ~ " " ~ tor.updated_at[:16]|replace("T", " ")) if tor.get("count") else _("nicht vorhanden"), tag="div") %}{% if tor.get("count") %}✓{% else %}–{% endif %}{% endcall %}
+    {% if geo_status.get("error") or tor.get("error") %}<p class="warn">{{ _("Letzter Download fehlgeschlagen:") }} {{ geo_status.get("error") or tor.get("error") }}</p>{% endif %}
+    <form method="post" action="/settings/security/geoip/refresh" class="s-actions">
+      {% if geo_status.get("checked_at") %}<span class="muted small">{{ _("Zuletzt geprüft") }}: {{ geo_status.checked_at[:16]|replace("T", " ") }} UTC</span>{% endif %}
+      <button type="submit" class="link"{% if not protection.geo %} disabled{% endif %}>{{ _("Jetzt aktualisieren") }}</button>
+    </form>
+  {% endcall %}
+  {% endif %}
+
   {% if sessions %}
   <h3 class="s-section" id="sessions">{{ _("Aktive Sitzungen") }}</h3>
   {% set KIND = {"home": _("Heimnetz"), "private": _("privates Netz (z. B. Tailscale)"), "external": _("extern")} %}

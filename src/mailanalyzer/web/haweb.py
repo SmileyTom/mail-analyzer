@@ -11,7 +11,7 @@ from fastapi import Request
 from fastapi.responses import RedirectResponse, Response
 from fastapi.routing import APIRouter
 
-from .. import auth, halogin, loginwatch
+from .. import auth, halogin, loginlog, loginwatch
 from ..db import session_scope
 from .. import users
 from ..models import utcnow
@@ -31,6 +31,9 @@ def _refuse(request: Request, reason: str) -> Response:
     webapp._record_failure(ip, time.monotonic())
     request.state.login_failed = True          # the middleware waits, as after a wrong password
     webapp.auth_log.warning("home assistant login refused (%s) from %s", reason, ip)
+    loginlog.safely(request.app.state.factory, request.app.state.config.data_dir, owner_id=None,
+                    outcome="failed", factor=auth.HA_FACTOR, ip=ip, user_agent=request.headers.get("user-agent", ""),
+                    via="ha")
     return RedirectResponse("/login?" + urlencode({"error": "ha"}), status_code=303)
 
 
@@ -77,8 +80,7 @@ def login_ha(request: Request, token: str = "", next: str = ""):
             user.last_login_at = utcnow()
             location = target
             webapp.auth_log.info("login ok (home assistant) from %s", ip)
-            notice_waiting = loginwatch.on_login(s, user.id, auth._hash_token(new_token), ip,
-                                                 request.headers.get("user-agent", ""))
+            notice_waiting = authweb.signed_in(s, request, user.id, new_token, ip, auth.HA_FACTOR, via="ha")
         else:
             new_token, row = auth.new_session(s, ip, request.headers.get("user-agent", ""))
             row.flow = {"done": [auth.HA_FACTOR], "user": user.id, "purpose": "login",

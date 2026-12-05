@@ -26,11 +26,12 @@
     </div>{% endblock %}
   </header>
   {% if request.cookies.get("ma_notice") %}{% set ln = login_notice(request) %}{% if ln %}
-  <div class="warn login-notice" role="alert">{{ _("Seit deinem letzten Besuch gab es fehlgeschlagene Anmeldeversuche für dein Konto:") }}
-    <strong>{{ ln.count }}</strong>{% if ln.last_at %} · {{ _("zuletzt am") }} {{ ln.last_at|dt }}{% endif %}{% if ln.last_ip %} {{ _("von") }} <code>{{ ln.last_ip }}</code>{% if ln.kind == "home" %} ({{ _("Heimnetz") }}){% elif ln.kind == "private" %} ({{ _("privates Netz") }}){% elif ln.kind == "external" %} ({{ _("extern") }}){% endif %}{% endif %}.
-    {{ _("Warst du das nicht, ändere dein Passwort und prüfe die Sitzungen.") }}
-    <a href="/settings/security#sessions">{{ _("Sicherheit") }}</a>
-    <form method="post" action="/settings/security/notice" class="inline-form"><button type="submit" class="link">{{ _("OK, gelesen") }}</button></form></div>
+  <div class="notice login-notice" role="status">{{ _("Seit deinem letzten Besuch wurden {n} Anmeldeversuche mit falschem Passwort abgewehrt.", n=ln.count) }}
+    {% if ln.last_at %}{{ _("Zuletzt am {at}", at=ln.last_at|dt) }}{% if ln.kind == "home" %} ({{ _("Heimnetz") }}){% elif ln.kind == "private" %} ({{ _("privates Netz") }}){% elif ln.country %} ({{ country_name(ln.country) }}){% elif ln.kind == "external" %} ({{ _("extern") }}){% endif %}.{% endif %}
+    {{ _("Dein Konto ist davon nicht betroffen – dafür sorgen das sichere Passwort und die Bremsen der App.") }}
+    <a href="/stats/logins?mine=1">{{ _("Details") }}</a>
+    <form method="post" action="/settings/security/notice" class="inline-form"><button type="submit" class="link">{{ _("OK") }}</button></form>
+    <form method="post" action="/settings/security/notice" class="inline-form"><input type="hidden" name="off" value="1"><button type="submit" class="link">{{ _("Nicht mehr melden") }}</button></form></div>
   {% endif %}{% endif %}
   {% block content %}{% endblock %}
   {% include "_icons.html" %}

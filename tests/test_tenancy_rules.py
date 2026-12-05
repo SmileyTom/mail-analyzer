@@ -58,6 +58,9 @@ ALLOWED_BYPASSES = {
                          "only by the app after the look-up"),
     "analysis/__init__.py": (2, "upload clean-up: remove content nobody has any more; trust boundaries of "
                                 "every mailbox a shared mail is in (results are stored once for everybody)"),
+    "loginlog.py": (2, "a sign-in event is stored before anybody is logged in (unknown names have no owner); "
+                       "the admin statistics of sign-ins read every user's events and counts (role checked "
+                       "by the route)"),
 }
 
 

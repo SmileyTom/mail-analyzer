@@ -6,6 +6,7 @@
 {% block content %}
 <main class="page stats-page dash">
   <h1>{{ _("Statistik") }}</h1>
+  <nav class="sub-tabs" aria-label="{{ _("Bereiche") }}"><a href="/stats" class="active" aria-current="page">{{ _("Mails") }}</a><a href="/stats/logins">{{ _("Anmeldungen") }}</a></nav>
   <form class="filters" method="get" action="/stats">
     <label>{{ _("Zeitraum") }} <select name="days">
       {% for v, t in [(7, _("7 Tage")), (30, _("30 Tage")), (90, _("90 Tage")), (365, _("1 Jahr")), (0, _("alles"))] %}

@@ -6,7 +6,7 @@ from pathlib import Path
 from mailanalyzer import i18n
 from mailanalyzer.actions import PURPOSE_LABELS
 from mailanalyzer.analysis import indicators
-from mailanalyzer.web import app as webapp
+from mailanalyzer.web import app as webapp, loginweb
 
 from test_web_actions import ORIGIN, web  # noqa: F401  (fixture)
 
@@ -32,7 +32,9 @@ def test_every_ui_text_has_an_english_translation():
     needed = (template_keys() | {label for _, label in webapp.TABS} | set(webapp.TAB_HINTS.values())
               | set(webapp.EVENT_LABELS.values())
               | set(PURPOSE_LABELS.values()) | finding_titles()
-              | {"Alle Posteingänge", "Auf Server gelöscht", "Alle Nachrichten", "Hochgeladen"})
+              | {"Alle Posteingänge", "Auf Server gelöscht", "Alle Nachrichten", "Hochgeladen"}
+              | set(loginweb.NET_LABELS.values()) | set(loginweb.OUTCOME_LABELS.values())
+              | set(loginweb.FACTOR_NAMES.values()))
     missing = sorted(k for k in needed if k not in i18n.EN and i18n.t(k, "en") == k)
     assert missing == []
 

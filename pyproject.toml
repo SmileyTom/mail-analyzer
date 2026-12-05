@@ -39,6 +39,8 @@ dependencies = [
     # OpenPGP with own keys (generate, encrypt, decrypt, sign); its Python API is marked unstable,
     # so pinned and used only through pgpcrypt.py
     "pysequoia==0.1.36",
+    # sign-in protection: reads the local DB-IP country and network files (geoip.py)
+    "maxminddb>=2.6",
 ]
 
 [project.optional-dependencies]

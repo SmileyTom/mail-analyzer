@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Anmeldungen – mail-analyzer") }}{% endblock %}
+{% block content %}
+<main class="page stats-page dash logins-page">
+  <h1>{{ _("Statistik") }}</h1>
+  <nav class="sub-tabs" aria-label="{{ _("Bereiche") }}"><a href="/stats">{{ _("Mails") }}</a><a href="/stats/logins" class="active" aria-current="page">{{ _("Anmeldungen") }}</a></nav>
+  <form class="filters" method="get" action="/stats/logins">
+    <label>{{ _("Zeitraum") }} <select name="days">
+      {% for v, t in [(7, _("7 Tage")), (30, _("30 Tage")), (90, _("90 Tage")), (365, _("1 Jahr"))] %}
+      <option value="{{ v }}" {% if days == v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    {% if admin %}<label>{{ _("Anzeigen") }} <select name="mine">
+      <option value="0" {% if everyone %}selected{% endif %}>{{ _("alle Benutzer") }}</option>
+      <option value="1" {% if not everyone %}selected{% endif %}>{{ _("nur meine") }}</option></select></label>{% endif %}
+    <button type="submit">{{ _("Anwenden") }}</button>
+  </form>
+
+  <p class="s-intro">{{ _("Jeder Server im Internet wird ständig mit geratenen Passwörtern angegriffen. Die App bremst solche Versuche, sperrt Adressen zeitweise und erlaubt nur sichere Passwörter – abgewehrte Versuche sind deshalb kein Grund zur Sorge und kein Grund, das Passwort zu ändern. Wichtig sind Anmeldungen, die geklappt haben, aber ungewöhnlich waren: Nach denen fragt die App nach.") }} {{ help_link("login-protection") }}</p>
+
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-v">{{ st.totals.ok }}</div><div class="kpi-l"><span class="light l-green" aria-hidden="true"></span>{{ _("Anmeldungen") }}</div></div>
+    <div class="kpi"><div class="kpi-v">{{ st.totals.failed }}</div><div class="kpi-l"><span class="light l-grey" aria-hidden="true"></span>{{ _("abgewehrte Versuche") }}</div></div>
+    <div class="kpi"><div class="kpi-v">{{ st.totals.blocked }}</div><div class="kpi-l"><span class="light l-red" aria-hidden="true"></span>{{ _("abgelehnt trotz richtigem Passwort") }}</div></div>
+    <div class="kpi"><div class="kpi-v">{{ st.totals.risky }}</div><div class="kpi-l"><span class="light l-yellow" aria-hidden="true"></span>{{ _("zugelassen, aber auffällig") }}</div></div>
+    {% if everyone %}<div class="kpi"><div class="kpi-v">{{ st.unknown_names }}</div><div class="kpi-l">{{ _("mit unbekanntem Benutzernamen") }}</div></div>{% endif %}
+  </div>
+
+  <div class="dash-grid">
+    <section class="dash-card wide2">
+      <h3>{{ _("Anmeldungen pro Woche") if week else _("Anmeldungen pro Tag") }}</h3>
+      {% if peak %}
+      {% set W = 12 if bars|length > 40 else (22 if bars|length > 10 else 44) %}{% set H = 120 %}
+      <svg class="chart" viewBox="0 0 {{ bars|length * W + 10 }} {{ H + 22 }}" role="img" aria-label="{{ _("Anmeldungen und abgewehrte Versuche") }}">
+        {% for day, c in bars %}
+        {% set x = loop.index0 * W + 6 %}{% set ns = namespace(y=H) %}
+        <g><title>{{ day|string }}: {{ _("angemeldet") }} {{ c.ok }}, {{ _("abgewehrt") }} {{ c.failed }}{% if c.blocked %}, {{ _("abgelehnt") }} {{ c.blocked }}{% endif %}</title>
+        {% for k, cls in [("ok", "l-green"), ("blocked", "l-red"), ("failed", "l-grey")] %}{% set h = (H * c[k] / peak) %}{% set ns.y = ns.y - h %}
+        {% if c[k] %}<rect class="seg {{ cls }}" x="{{ x }}" y="{{ ns.y }}" width="{{ [W - 3, 2]|max }}" height="{{ [h - 1, 1]|max }}"/>{% endif %}{% endfor %}
+        {% if loop.first or loop.last or (bars|length <= 31 and loop.index0 % 7 == 0) or (bars|length > 31 and loop.index0 % 13 == 0) %}<text class="tick" x="{{ x + W / 2 }}" y="{{ H + 16 }}" text-anchor="middle">{{ day.strftime("%d.%m.") }}</text>{% endif %}</g>
+        {% endfor %}
+      </svg>
+      <div class="legend"><span><span class="light l-green" aria-hidden="true"></span>{{ _("angemeldet") }}</span><span><span class="light l-grey" aria-hidden="true"></span>{{ _("abgewehrt") }}</span><span><span class="light l-red" aria-hidden="true"></span>{{ _("abgelehnt") }}</span></div>
+      {% else %}<p class="muted">{{ _("Keine Anmeldungen im gewählten Zeitraum.") }}</p>{% endif %}
+    </section>
+
+    <section class="dash-card">
+      <h3>{{ _("Abgewehrt – woher") }}</h3>
+      {% if st.failed_by_net %}
+      <table class="grid compact"><tbody>
+        {% for net, n in st.failed_by_net|dictsort(by="value", reverse=true) %}<tr><td>{{ _(net_labels.get(net, net)) }}</td><td class="num">{{ n }}</td></tr>{% endfor %}
+      </tbody></table>
+      <p class="muted small">{{ _("„Rechenzentrum“ und „Tor“ sind typisch für automatische Angriffe; „Heimnetz“ sind meist Tippfehler zu Hause.") }}</p>
+      {% else %}<p class="muted">{{ _("Keine abgewehrten Versuche – gut so.") }}</p>{% endif %}
+    </section>
+
+    <section class="dash-card">
+      <h3>{{ _("Länder") }}</h3>
+      {% if st.countries %}
+      <table class="grid compact"><thead><tr><th>{{ _("Land") }}</th><th class="num">{{ _("angemeldet") }}</th><th class="num">{{ _("abgewehrt") }}</th></tr></thead><tbody>
+        {% for code, ok, failed in st.countries[:15] %}<tr><td>{{ country_name(code) }} <span class="muted">{{ code }}</span></td><td class="num">{{ ok }}</td><td class="num">{{ failed }}</td></tr>{% endfor %}
+      </tbody></table>
+      {% elif not geo_on %}<p class="muted">{{ _("Länderdaten sind ausgeschaltet (Einstellungen → Sicherheit).") }}</p>
+      {% else %}<p class="muted">{{ _("Nur Anmeldungen aus dem Heimnetz oder über Tailscale – dafür gibt es kein Land.") }}</p>{% endif %}
+    </section>
+
+    <section class="dash-card">
+      <h3>{{ _("Netze") }}</h3>
+      {% if st.networks %}
+      <table class="grid compact"><thead><tr><th>{{ _("Netz (Betreiber)") }}</th><th class="num">{{ _("angemeldet") }}</th><th class="num">{{ _("abgewehrt") }}</th></tr></thead><tbody>
+        {% for org, ok, failed in st.networks %}<tr><td>{{ org }}</td><td class="num">{{ ok }}</td><td class="num">{{ failed }}</td></tr>{% endfor %}
+      </tbody></table>
+      {% else %}<p class="muted">{{ _("Keine Daten im gewählten Zeitraum.") }}</p>{% endif %}
+    </section>
+  </div>
+
+  {% if everyone and st.users %}
+  <h2 class="dash-h">{{ _("Benutzer") }}</h2>
+  <table class="grid"><thead><tr><th>{{ _("Benutzer") }}</th><th class="num">{{ _("Anmeldungen") }}</th><th class="num">{{ _("abgewehrt") }}</th><th>{{ _("Zuletzt angemeldet") }}</th><th>{{ _("Länder") }}</th><th>{{ _("Zweiter Faktor") }}</th></tr></thead><tbody>
+    {% for u in st.users %}<tr{% if u.disabled %} class="muted"{% endif %}><td>{{ u.name }}</td><td class="num">{{ u.ok }}</td><td class="num">{{ u.failed }}</td><td>{{ (u.last|dt) if u.last else "–" }}</td><td>{{ u.countries|join(", ") or "–" }}</td>
+      <td>{% if u.factors %}✓ {{ u.factors|map("replace", "totp", _("Code-App"))|map("replace", "passkey", _("Passkey"))|join(", ") }}{% else %}<span class="warn-text">{{ _("fehlt") }}</span>{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+  <p class="muted small">{{ _("Ohne zweiten Faktor kann die App bei einer sehr verdächtigen Anmeldung nicht nachfragen – dann gilt die Vorgabe unter Einstellungen → Sicherheit.") }}</p>
+  {% endif %}
+
+  <h2 class="dash-h">{{ _("Letzte Ereignisse") }}</h2>
+  {% if st.recent %}
+  <table class="grid logins"><thead><tr><th>{{ _("Zeit") }}</th>{% if everyone %}<th>{{ _("Benutzer") }}</th>{% endif %}<th>{{ _("Ergebnis") }}</th><th>{{ _("Faktor") }}</th><th>{{ _("Woher") }}</th><th>{{ _("Gerät") }}</th></tr></thead><tbody>
+    {% for e in st.recent %}<tr class="o-{{ e.outcome }}">
+      <td>{{ e.at|dt }}</td>
+      {% if everyone %}<td>{{ users.get(e.owner_id, _("unbekannter Name")) if e.owner_id else _("unbekannter Name") }}</td>{% endif %}
+      <td>{{ _(outcome_labels.get(e.outcome, e.outcome)) }}{% if e.risk %} <span class="badge risk-{{ e.risk }}">{{ _("auffällig") if e.risk == 1 else _("sehr verdächtig") }}</span>{% endif %}</td>
+      <td>{{ _(factor_names.get(e.factor, e.factor)) }}</td>
+      <td>{% if e.country %}{{ country_name(e.country) }} · {% endif %}{{ _(net_labels.get(e.net, e.net)) }}{% if e.asn_org %} <span class="muted">({{ e.asn_org }})</span>{% endif %} <code class="muted">{{ e.ip }}</code></td>
+      <td>{{ e.device or "–" }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% else %}<p class="muted">{{ _("Keine Ereignisse im gewählten Zeitraum.") }}</p>{% endif %}
+  <p class="muted small">{{ _("Länderdaten:") }} <a href="https://db-ip.com" rel="noopener noreferrer" target="_blank">IP Geolocation by DB-IP</a> (CC BY 4.0). {{ _("Nachgeschlagen wird nur auf diesem Server.") }}</p>
+</main>
+{% endblock %}

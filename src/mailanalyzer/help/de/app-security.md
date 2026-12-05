@@ -114,14 +114,15 @@ Dritten:
 
 **⚠ neue Adresse** und **⚠ neues Gerät** markieren Anmeldungen von einer Adresse oder einer Art
 Gerät (zum Beispiel „iPhone/Safari“), von der du dich bisher nicht angemeldet hast. Kennst du sie
-nicht, melde die Sitzung ab und ändere dein Passwort.
+nicht, melde die Sitzung ab und ändere dein Passwort – hier hat sich jemand erfolgreich angemeldet.
 
 ### Fehlversuche seit dem letzten Besuch {#fehlversuche}
 
-Gab es seit deiner letzten Anmeldung falsche Passwörter oder Codes für dein Konto, zeigt die App
-das nach der nächsten Anmeldung oben an: wie viele, wann zuletzt und von welcher Adresse. Der
-Hinweis bleibt, bis du **OK, gelesen** wählst. Fehlversuche mit einem Benutzernamen, den es nicht
-gibt, zählen nirgends.
+Falsche Passwörter für dein Konto wehrt die App still ab – wer ein falsches Passwort eingibt, kennt
+das richtige nicht. In der Expertenansicht gibt es nach der nächsten Anmeldung einen kurzen,
+abschaltbaren Hinweis; die einfache Ansicht zeigt ihn nie. Ungewöhnliche Anmeldungen **mit
+richtigem Passwort** behandelt der [Anmeldeschutz](login-protection): Zusatzfaktor, Warnung an den
+Admin und später die Frage „Warst du das?“.
 
 Nach vielen Fehlversuchen von einer Adresse muss sie warten; wiederholt sich das innerhalb eines
 Tages, dauert die Sperre jedes Mal doppelt so lange. Ein Browser, mit dem du dich schon einmal

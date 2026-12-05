@@ -93,16 +93,17 @@ def test_failed_attempts_are_shown_after_the_next_sign_in(two):
     _sign_in(two, 2)
     assert two.cookies.get(loginwatch.NOTICE_COOKIE) == "1"
     page = two.get("/").text
-    assert "fehlgeschlagene Anmeldeversuche" in page and "<strong>3</strong>" in page
+    assert "wurden 3 Anmeldeversuche mit falschem Passwort abgewehrt" in page
+    assert "ändere dein Passwort" not in page                               # no advice to change it
     # the other user sees nothing of it
     _sign_in(two, 1)
-    assert "fehlgeschlagene Anmeldeversuche" not in two.get("/").text
+    assert "mit falschem Passwort abgewehrt" not in two.get("/").text
     _sign_in(two, 2)
     page = two.get("/").text
-    assert "fehlgeschlagene Anmeldeversuche" in page                     # until it is put away
+    assert "mit falschem Passwort abgewehrt" in page                       # until it is put away
     r = two.post("/settings/security/notice", headers=ORIGIN, follow_redirects=False)
     assert r.status_code == 303
-    assert "fehlgeschlagene Anmeldeversuche" not in two.get("/").text
+    assert "mit falschem Passwort abgewehrt" not in two.get("/").text
 
 
 def test_sessions_show_network_and_new_device(two, monkeypatch):
