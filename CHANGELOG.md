@@ -35,6 +35,52 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   that user before is not kept out by address limits. Optional `MA_ADMIN_NETWORKS` keeps the security
   area and the administration to the given networks (off by default).
 - Tabs above a mail explain themselves on hover; the help explains the technical tab names.
+- **Three kinds of OpenPGP keys:** new keys are "compatible" (v4, announcing SEIPDv1 only), so
+  Thunderbird and GnuPG up to 2.4 can read mail to them. The expert view offers v4 with SEIPDv2 and
+  post-quantum v6. Keys made before switch at the next sign-in or unlock: the self-signatures are
+  issued again (same fingerprint), the key directory and the WKD copy follow.
+- **Another mail program with a key of its own:** when a mail from one of your own addresses (DKIM or
+  DMARC aligned) offers a different key, Settings → Encryption says so – export the app key to that
+  program, or mark the key "mine too" after comparing the fingerprint (security factor). Mail to the
+  address is then encrypted to both keys, never to that key alone. Off unless chosen, can be removed,
+  at most three per address.
+- **Attached public keys** (Proton, Mailvelope, Outlook add-ins) check the mail's signature and are
+  used like Autocrypt keys for authenticated senders; shown in the encryption tab.
+- **WKD while writing:** with "Fetch OpenPGP keys via WKD" on, recipients without a key are looked up
+  in their domain's Web Key Directory (cached, limited).
+- **Own sent mail** (stored when sending, or in a Sent folder from an own address) gets a grey "sent
+  by you" light instead of red DKIM/SPF/DMARC results and stays out of the statistics.
+- Home Assistant app on a phone: a clear hint instead of "Cancelled" for passkeys, help for phones.
+
+### Changed
+
+- Encrypted mail with a protected subject shows "🔒 Encrypted subject" in lists and in the outbox
+  instead of "..."; the outbox no longer keeps the real subject (earlier entries are replaced). The
+  admin switch and the help explain that GMX and WEB.DE often file encrypted mail with a hidden
+  subject as spam – from any mail program.
+- Encrypting with a blind copy: the compose window says that every recipient sees how many keys the
+  mail was encrypted to. The compose form fits a phone's width.
+- Signatures: signing times in local time, signature parts no longer listed as attachments, "signed,
+  cannot be checked" when no key is known, "signature invalid" when a known sender's signature does
+  not match.
+- S/MIME certificates download as `.pem` (old links still work).
+
+### Fixed
+
+- Postgres with row-level security: rolling back to a savepoint after a database error failed, so two
+  syncs storing the same new mail at once (a mailbox shared by two users) stored nothing.
+- S/MIME signatures with Microsoft's `encryptionKeyPreference` or other unknown attributes (Thunderbird,
+  Outlook) are checked instead of "not readable"; S/MIME mail written as BER (Thunderbird) decrypts.
+  Mail with an S/MIME or OpenPGP result is checked once more after the update (only that module).
+- WKD, MTA-STS and keyserver fetches have a total time limit, not only one per network step.
+
+### Security
+
+- Autocrypt keys are learned only when DMARC passed or a DKIM signature of the sender's own domain
+  passed – a valid signature of any other domain proves nothing about the From address and could
+  have planted a key for automatic encryption.
+- Importing a key, and a further key for an address that already has one, ask for the security
+  factor.
 
 ### Docs
 
