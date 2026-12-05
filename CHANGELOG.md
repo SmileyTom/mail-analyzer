@@ -3,7 +3,9 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
-## Unreleased
+## 1.7.1 – 2026-12-05
+
+No database changes; update as usual (`docker compose pull && docker compose up -d`).
 
 ### Security
 
