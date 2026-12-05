@@ -3,7 +3,12 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
-## Unreleased
+## 1.7.0 – 2026-12-05
+
+**Before updating:** the update changes the database (migrations 0028 to 0031) – save the database and
+`data/secret.key` first (commands in [docs/SETUP.md](docs/SETUP.md#backup)). Only mail with an S/MIME or
+OpenPGP result is checked again in the background; DKIM, SPF and DMARC results stay as they are. Keys made
+with 1.6.0 switch to the compatible kind at the next sign-in or unlock (same fingerprint).
 
 ### Added
 
