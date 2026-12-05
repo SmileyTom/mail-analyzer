@@ -3,7 +3,7 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
-## Unreleased
+## 1.6.0 – 2026-12-05
 
 **Before updating:** the update changes the database (migrations 0025 to 0027) – save the database and
 `data/secret.key` first (commands in [docs/SETUP.md](docs/SETUP.md#backup)). All mail is analysed again in
@@ -65,6 +65,17 @@ the background (pipeline 8). If your `config.yaml` lists `analysis.modules`, add
 - Statistics: shares of encrypted and signed mail and of sender domains with MTA-STS, DANE and
   TLS-RPT.
 - Help pages "S/MIME and OpenPGP" and "MTA-STS, DANE and TLS-RPT"; TLS and route pages updated.
+
+### Fixed
+
+- Backup: the backup state was read after its database session was closed, which left a
+  transaction open under Postgres and could block maintenance such as schema changes.
+
+### Security
+
+- Web Key Directory, MTA-STS and BIMI fetches require TLS 1.2 or newer explicitly.
+- Passkey registration errors show a fixed message; the library's text goes to the log only.
+- The redirect from `/help/<page>.md` applies to plain page names only.
 
 ## 1.5.0 – 2026-12-04
 
