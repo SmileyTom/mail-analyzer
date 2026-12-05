@@ -24,7 +24,9 @@ from the confirmed fingerprint is ``changed``. Automatic encryption skips
 
 Format: PGP/MIME (RFC 3156). The inner entity carries the protected header
 fields (RFC 9788, ``hp="cipher"`` and the older ``protected-headers="v1"``);
-outside, the subject becomes "[...]" (RFC 9788) when the admin keeps subjects protected.
+outside, the subject becomes "..." when the admin keeps subjects protected. RFC 9788
+suggests "[...]", but Proton shows the protected subject only behind "..." (as
+Thunderbird writes it); reading knows both.
 Every encrypted mail is also encrypted to the sender's own key so the copy in
 "Sent" stays readable. Bcc recipients are never written into the protected
 headers.
@@ -49,7 +51,7 @@ from .models import Message, PeerKey
 
 log = logging.getLogger("mailanalyzer.keys")
 
-HIDDEN_SUBJECT = "[...]"          # RFC 9788 §3.3 (until 1.6: "..."; reading knows both)
+HIDDEN_SUBJECT = "..."            # not RFC 9788's "[...]": Proton shows the real subject only behind "..."
 PROTECTED = ("from", "to", "cc", "reply-to", "subject", "date", "message-id", "in-reply-to", "references")
 CONTENT = ("content-type", "content-transfer-encoding", "mime-version")
 MAX_LEARN = 5                 # newest mails of an address checked for an Autocrypt header

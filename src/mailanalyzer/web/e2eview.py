@@ -169,7 +169,7 @@ def _inner_view(outer: bytes, decrypted: bytes, form: str) -> tuple[bytes, dict]
         from ..parsing import decode_header_value
         inner = {k: decode_header_value(str(node.headers.get(k))) for k in PROTECTED if node.headers.get(k)}
     if inner.get("Subject"):
-        # the protected subject replaces the "[...]" of the way (RFC 9788) – in the view, in
+        # the protected subject replaces the "..." or "[...]" of the way (RFC 9788) – in the view, in
         # answers and forwards; the addresses stay those the outer checks (DMARC) were about
         outer = _outer_headers(outer + b"\r\n", ("subject",))
     return outer + b"MIME-Version: 1.0\r\n" + entity, inner

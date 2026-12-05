@@ -104,7 +104,7 @@ def test_encrypted_mail_is_readable_by_recipient_and_sender(send):
     assert b"Geheim" not in raw                                   # neither subject nor text on the way
     outer = message_from_bytes(raw, policy=policy.default)
     assert outer.get_content_type() == "multipart/encrypted"
-    assert outer["Subject"] == "[...]" and outer["To"] == "box2@example.org"
+    assert outer["Subject"] == "..." and outer["To"] == "box2@example.org"
     assert outer["Autocrypt"].startswith("addr=box1@example.org; prefer-encrypt=mutual; keydata=")
     armored = re.search(rb"-----BEGIN PGP MESSAGE-----.*?-----END PGP MESSAGE-----", raw, re.S).group(0)
     for uid in (2, 1):                                            # the recipient and the own copy in "Sent"

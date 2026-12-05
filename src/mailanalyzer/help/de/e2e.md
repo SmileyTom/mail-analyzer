@@ -66,7 +66,7 @@ sie öffnest, und nur für dich ([Verschlüsselte Mails lesen](encryption#lesen)
 ## Kopfzeilen-Schutz {#kopfzeilen}
 
 Normalerweise sind Betreff und Absender nicht geschützt. Nach RFC 9788 stehen sie zusätzlich
-im signierten oder verschlüsselten Teil; außen steht dann oft nur „[...]“. Weicht der
+im signierten oder verschlüsselten Teil; außen steht dann oft nur „...“ oder „[...]“. Weicht der
 geschützte Absender vom sichtbaren ab, warnt die App.
 
 ## Und die Ampel? {#ampel}

@@ -37,7 +37,7 @@ the Web Key Directory count as confirmed).
   if the admin switched on **Store decrypted text for search** does the app keep subject and text
   for your search – never with strict protection.
 - A decrypted mail never loads **content from outside** (images, fonts).
-- A protected subject ([RFC 9788](e2e#hinweise)) replaces the “[...]” (or “...”) that was visible on the way.
+- A protected subject ([RFC 9788](e2e#hinweise)) replaces the “...” (or “[...]”) that was visible on the way.
 
 The app does **not** decrypt when that would be dangerous: mail without integrity protection, PGP
 text inside HTML, and an encrypted part placed between other parts – that is how
@@ -90,7 +90,7 @@ Good to know:
 - Every encrypted mail is also encrypted to your own key – the copy in “Sent” stays readable for
   you.
 - Encrypted mail is always **signed** too: the recipient sees that it comes from you, unchanged.
-- If the admin set it so, the **subject** shows only as “[...]” on the way to anyone who cannot
+- If the admin set it so, the **subject** shows only as “...” on the way to anyone who cannot
   decrypt the mail ([RFC 9788](e2e#hinweise)). Sender, recipients and date stay visible – otherwise
   the mail would not arrive.
 - With a **blind copy (Bcc)** the mail is not encrypted automatically: the encrypted mail would
@@ -335,7 +335,7 @@ Under **Settings → Encryption → For this installation**:
 | Look up missing keys at keys.openpgp.org | off by default; the recipient's address is sent to keys.openpgp.org |
 | Users may export their private keys | with their own passphrase, after the security factor ([export](#export)) |
 | Send own key along (Autocrypt) | the recipients' programs learn the key |
-| Encrypt the subject too | on the way the subject is only “[...]” ([spam at GMX/WEB.DE](#spam)) |
+| Encrypt the subject too | on the way the subject is only “...” ([spam at GMX/WEB.DE](#spam)) |
 | Store decrypted text for search | otherwise decrypted only when opened, not searchable |
 | AI assistant and MCP may see decrypted content | otherwise encrypted mail stays closed to the AI |
 

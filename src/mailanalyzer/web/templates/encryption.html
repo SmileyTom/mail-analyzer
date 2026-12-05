@@ -243,7 +243,7 @@
       {{ kit.switch("allow_plain_per_mailbox", fp.allow_plain_per_mailbox, _("Benutzer dürfen das automatische Verschlüsseln je Absenderadresse abschalten"), _("Im Expertenmodus unter „Automatisch verschlüsseln je Absenderadresse“. Aus: gespeicherte Ausnahmen gelten nicht."), cls="sub", dep="auto_encrypt") }}
       {{ kit.switch("keyserver", fp.keyserver, _("Fehlende Schlüssel bei keys.openpgp.org suchen"), _("Nur beim Schreiben, nur für Empfänger ohne bekannten Schlüssel. Die Adresse des Empfängers geht dabei an keys.openpgp.org; dort gefundene Schlüssel gelten als unbestätigt.")) }}
       {{ kit.switch("autocrypt", fp.autocrypt, _("Eigenen Schlüssel mitsenden (Autocrypt)"), _("So lernen die Programme der Empfänger den Schlüssel automatisch.")) }}
-      {{ kit.switch("protect_subject", fp.protect_subject, _("Betreff mit verschlüsseln"), _("Unterwegs steht dann nur „[...]“ als Betreff (RFC 9788). GMX und WEB.DE sortieren verschlüsselte Mails mit verborgenem Betreff oft als Spam ein – auch aus Thunderbird.")) }}
+      {{ kit.switch("protect_subject", fp.protect_subject, _("Betreff mit verschlüsseln"), _("Unterwegs steht dann nur „...“ als Betreff. GMX und WEB.DE sortieren verschlüsselte Mails mit verborgenem Betreff oft als Spam ein – auch aus Thunderbird.")) }}
       {{ kit.switch("keep_plaintext", fp.keep_plaintext, _("Entschlüsselten Text für die Suche speichern"), _("Aus: Verschlüsselte Mails werden nur beim Öffnen entschlüsselt und sind nicht durchsuchbar.")) }}
       {{ kit.switch("ai_may_read", fp.ai_may_read, _("KI-Assistent und MCP dürfen entschlüsselte Inhalte sehen"), _("Aus: Verschlüsselte Mails bleiben für die KI gesperrt.")) }}
     {% endcall %}

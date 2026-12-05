@@ -63,7 +63,7 @@ and only for you ([reading encrypted mail](encryption#lesen)).
 ## Header protection {#kopfzeilen}
 
 Normally subject and sender are not protected. With RFC 9788 they are repeated inside the
-signed or encrypted part; outside there is often just “[...]”. If the protected sender differs
+signed or encrypted part; outside there is often just “...” or “[...]”. If the protected sender differs
 from the visible one, the app warns.
 
 ## And the traffic light? {#ampel}

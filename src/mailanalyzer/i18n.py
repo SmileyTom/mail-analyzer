@@ -1912,8 +1912,8 @@ EN.update({  # encryption: key ring, protection levels, emergency code, admin es
     "Eigenen Schlüssel mitsenden (Autocrypt)": "Send own key along (Autocrypt)",
     "So lernen die Programme der Empfänger den Schlüssel automatisch.": "So the recipients' programs learn the key automatically.",
     "Betreff mit verschlüsseln": "Encrypt the subject too",
-    "Unterwegs steht dann nur „[...]“ als Betreff (RFC 9788). GMX und WEB.DE sortieren verschlüsselte Mails mit verborgenem Betreff oft als Spam ein – auch aus Thunderbird.":
-        "On the way the subject is only “[...]” (RFC 9788). GMX and WEB.DE often file encrypted mail with a hidden subject as spam – from Thunderbird too.",
+    "Unterwegs steht dann nur „...“ als Betreff. GMX und WEB.DE sortieren verschlüsselte Mails mit verborgenem Betreff oft als Spam ein – auch aus Thunderbird.":
+        "On the way the subject is only “...”. GMX and WEB.DE often file encrypted mail with a hidden subject as spam – from Thunderbird too.",
     "Entschlüsselten Text für die Suche speichern": "Store decrypted text for search",
     "Aus: Verschlüsselte Mails werden nur beim Öffnen entschlüsselt und sind nicht durchsuchbar.":
         "Off: encrypted mail is decrypted only when opened and cannot be searched.",
