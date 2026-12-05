@@ -1206,6 +1206,7 @@ h3.s-section { font-size: 1.1429rem; margin: 28px 0 6px; max-width: 760px; }
 .ab-addr-fields input[type=text], .ab-addr-fields input[type=email] { width: 180px; max-width: 100%; }
 .ab-addr-fields select { width: 230px; max-width: 100%; }
 .contacts .setting-row.stack textarea { width: 100%; box-sizing: border-box; }
+.settings .setting-row.stack textarea { width: 100%; max-width: 34rem; box-sizing: border-box; }
 .ab-io .vcard-io { margin-bottom: 6px; }
 @media (max-width: 760px) {
   .ab-search { flex-basis: 100%; }

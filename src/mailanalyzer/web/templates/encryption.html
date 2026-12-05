@@ -130,6 +130,9 @@
     </div>
     {% endfor %}{% endif %}
     {% if state == "open" %}
+    {# with a key already: the choice folded away, one address after the other stays short (SR7 E) #}
+    {% set fold = not simple and keys|rejectattr("revoked_at")|selectattr("kind", "equalto", "pgp")|list %}
+    {% if fold %}<details class="s-details new-key-more"><summary>{{ _("Weiteren Schlüssel erzeugen") }}</summary>{% endif %}
     <form method="post" action="/settings/encryption/keys" class="s-actions new-key">
       <input type="hidden" name="address" value="{{ address }}">
       {% if not simple %}
@@ -141,6 +144,7 @@
       {% endif %}
       <button type="submit">{{ _("Neuen Schlüssel erzeugen") }}</button>
     </form>
+    {% if fold %}</details>{% endif %}
     {% endif %}
   {% endcall %}
   {% endfor %}

@@ -1858,6 +1858,7 @@ EN.update({  # encryption: key ring, protection levels, emergency code, admin es
     "Ed25519/Cv25519 (v4, kompatibel)": "Ed25519/Cv25519 (v4, compatible)",
     "Ed25519/Cv25519 (v4 mit SEIPDv2)": "Ed25519/Cv25519 (v4 with SEIPDv2)",
     "Neuen Schlüssel erzeugen": "Create new key",
+    "Weiteren Schlüssel erzeugen": "Create a further key",
     "Schutz deiner Schlüssel auf dem Server": "Protection of your keys on the server",
     "Standard: Die App sichert deine Schlüssel mit ihrem eigenen Schlüssel (secret.key) – nichts zu merken, nichts zu verlieren. Streng: Nur dein Passwort, ein Passkey oder dein Notfall-Code öffnen sie; auch wer Server und Datenbank hat, kann deine verschlüsselten Mails dann nicht lesen.":
         "Standard: the app protects your keys with its own key (secret.key) – nothing to remember, nothing to lose. Strict: only your password, a passkey or your emergency code open them; even someone with the server and the database cannot read your encrypted mail then.",
