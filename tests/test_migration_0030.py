@@ -27,3 +27,22 @@ def test_protected_subjects_leave_the_outbox(engine):  # noqa: F811
     assert got == {1: "...", 2: "[...]", 3: "Geheim 3"}
     with engine.begin() as c:
         command.downgrade(alembic_config(c), "0029")
+
+
+def test_crypto_mail_is_checked_again(engine):  # noqa: F811
+    """Migration 0031: only mail with an S/MIME or OpenPGP result goes back to version 7."""
+    _upgrade(engine, "0030")
+    with engine.begin() as c:
+        for mid, summary in ((1, "S/MIME, signiert"), (2, "OpenPGP, Signatur gültig"),
+                             (3, "nicht verschlüsselt, nicht signiert"), (4, None)):
+            c.execute(text("INSERT INTO message (id, sha256, size, source, first_seen_at, has_attachments, "
+                           "analysis_version, own_sent) VALUES (:i, :sha, 1, 'imap', '2026-12-01 08:00:00+00', "
+                           "false, 8, false)"), {"i": mid, "sha": str(mid) * 64})
+            if summary:
+                c.execute(text("INSERT INTO analysis_result (message_id, module, module_version, status, summary, "
+                               "created_at) VALUES (:i, 'e2e', 1, 'info', :s, '2026-12-01 08:00:00+00')"),
+                          {"i": mid, "s": summary})
+    _upgrade(engine, "0031")
+    with engine.connect() as c:
+        got = dict(c.execute(text("SELECT id, analysis_version FROM message ORDER BY id")).all())
+    assert got == {1: 7, 2: 7, 3: 8, 4: 8}
