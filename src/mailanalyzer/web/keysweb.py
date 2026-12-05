@@ -275,8 +275,9 @@ def _other_keys(s, request: Request, by_address: dict, extras: dict, prefs: dict
     for address, keys in by_address.items():
         if not any(k.kind == "pgp" and k.revoked_at is None for k in keys):
             continue
-        known = {k.fingerprint for k in keys} | {r.fingerprint for r in extras.get(address, [])} \
-            | set(prefs["not_mine"])
+        # every key the app knows for the address – also another user's app key of a shared mailbox
+        directory = {r.fingerprint for r in keystore.directory_lookup(s, [address]).get(address, [])}
+        known = {k.fingerprint for k in keys} | directory | set(prefs["not_mine"])
         found = cryptosend.other_own_keys(s, request.app.state.store, address, known)
         if found:
             out[address] = [{"fingerprint": k.fingerprint, "source": k.source, "message": m} for k, m in found]

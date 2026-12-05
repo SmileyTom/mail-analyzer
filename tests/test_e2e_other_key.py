@@ -151,3 +151,17 @@ def test_imported_after_all_is_an_app_key(send):
                                 ["box1@example.org"])
         s.commit()
     assert _extras(c) == []
+
+
+def test_app_key_of_another_user_of_a_shared_mailbox_is_no_hint(send):
+    """Two users with one mailbox: the other user's app key in a mail from the shared
+    address is a key of the app, not "another program"."""
+    c = send
+    other = pgpcrypt.generate("box1@example.org")
+    _mail_from_other_program(c, other)
+    with c.app.state.factory() as s:
+        with tenancy.system():
+            s.add(KeyDirectory(address="box1@example.org", fingerprint=other.fingerprint, owner_id=2,
+                               public_data=other.public))
+        s.commit()
+    assert HINT not in c.get(PAGE).text
