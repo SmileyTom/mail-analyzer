@@ -51,6 +51,8 @@ wie ernst sie Verschlüsselung nimmt – über die Echtheit einer einzelnen Mail
   Mail an dich unterwegs geschützt ist.
 - Die [Statistik](statistics) zählt Absender-Domains mit MTA-STS, DANE und TLS-RPT.
 
+[[shot:tab-crypto-transport|Im Reiter Verschlüsselung: TLS je Station und die Prüfungen der Absender-Domain]]
+
 Verlangt eine Absender-Domain TLS und lief die Mail trotzdem über eine Station ohne, steht dort
 ein Hinweis. In die Ampel fließen diese Prüfungen nicht ein.
 

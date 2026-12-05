@@ -32,7 +32,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from mailanalyzer import auth, contacts, tenancy  # noqa: E402
+from mailanalyzer import auth, contacts, halogin, tenancy  # noqa: E402
 from mailanalyzer.config import load_config  # noqa: E402
 from mailanalyzer.db import make_engine, make_session_factory, session_scope  # noqa: E402
 from mailanalyzer.models import (Account, AiOpinion, AiProvider, AppUser, AuthCredential,  # noqa: E402
@@ -144,6 +144,14 @@ def prepare(url: str, ai_port: int) -> str:
                              model="demo-model", level="meta", active=True, shared=True))
             s.add(AiOpinion(message_id=DHL, provider="Local model · demo-model", verdict=OPINION["verdict"],
                             summary=OPINION["summary"], reasons=OPINION["reasons"], level="text"))
+        with session_scope(factory) as s, tenancy.system():   # sign-in through Home Assistant, a throw-away key
+            from cryptography.hazmat.primitives import serialization
+            from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+            pub = Ed25519PrivateKey.generate().public_key().public_bytes(serialization.Encoding.Raw,
+                                                                         serialization.PublicFormat.Raw)
+            halogin.save(s, halogin.HaSettings(enabled=True, public_key=halogin._b64encode(pub),
+                                               audience="https://mail.example"))
+            halogin.add_link(s, "8f3c1e0a5b7d49e2a6c4f1d0b9e8a7c6", tenancy.ADMIN_ID, "Alex")
         with session_scope(factory) as s:
             token = auth.login_directly(s, "127.0.0.1", "screenshots")
     with tenancy.as_user(jid), session_scope(factory) as s:   # a login and a mailbox of the second user

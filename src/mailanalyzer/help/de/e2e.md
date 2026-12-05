@@ -41,6 +41,8 @@ sie mit seinem privaten Schlüssel.
   Zertifikats-Seriennummern), Algorithmen, Signaturstatus und Hinweise.
 - Die [Statistik](statistics) zählt verschlüsselte und signierte Mails.
 
+[[shot:tab-crypto|Der Reiter Verschlüsselung: verschlüsselt an zwei Empfänger, verborgener Betreff und der Autocrypt-Schlüssel des Absenders]]
+
 Die Analyse sieht nur, für wen und wie verschlüsselt wurde – sie liest den Inhalt nicht. Ist die
 [Verschlüsselung](encryption) eingeschaltet, entschlüsselt die App eine Mail an dich erst, wenn du
 sie öffnest, und nur für dich ([Verschlüsselte Mails lesen](encryption#lesen)).

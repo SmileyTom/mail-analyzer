@@ -171,6 +171,32 @@ Tags and – if you like – a colour per mailbox keep the inbox of several mail
   </tr>
 </table>
 
+### 🔐 Encrypted mail – OpenPGP and S/MIME
+
+Optional; the admin switches it on. Every user gets a key for each sender address without doing
+anything. Mail to other users of the app and to everyone whose key is known – from Autocrypt, a
+key attached to a mail or the Web Key Directory of the domain – is encrypted and signed
+automatically, the subject included; keys found at keys.openpgp.org (if allowed) count once you
+confirmed them. Encrypted mail to you is decrypted when you open it, only for you, and nothing of
+it is stored unless the admin keeps it searchable. Fingerprints can be compared in groups of
+four or as a QR code; if a confirmed key changes, the app warns and stops encrypting
+automatically. New keys work with Thunderbird and GnuPG; private keys stay encrypted on the server
+(in strict mode only your password, passkey or emergency code opens them) and can be exported for
+another mail program. Tested with Thunderbird and Proton Mail. For every message the app also
+shows TLS per hop and the transport security (MTA-STS, DANE, TLS-RPT) of the sender's domain.
+
+<table>
+  <tr>
+    <td width="50%"><img src="src/mailanalyzer/help/shots/mail-encrypted.en.webp" alt="An encrypted message after opening: a lock next to the subject, a green line saying it was decrypted only for you and that the signature's key is not confirmed yet, then the text"></td>
+    <td width="50%"><img src="src/mailanalyzer/help/shots/compose-encrypted.en.webp" alt="Answering an encrypted message: below the subject “Will be sent encrypted”, the choice between automatic, encrypt, sign only and no encryption, and the link to check the recipient's fingerprint"><br><br>
+      <img src="src/mailanalyzer/help/shots/peer-fingerprint.en.webp" alt="Checking a key: the fingerprint in groups of four, a QR code and the button “Matches”"></td>
+  </tr>
+  <tr>
+    <td><sub>Opening an encrypted message …</sub></td>
+    <td><sub>… answering it encrypted, and checking the sender's key.</sub></td>
+  </tr>
+</table>
+
 ### 🎨 Help, explanations and themes
 
 The built-in help explains every part of the app and, in plain words, what SPF, DKIM, DMARC, ARC,

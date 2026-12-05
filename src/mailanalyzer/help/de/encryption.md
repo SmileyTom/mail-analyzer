@@ -26,6 +26,8 @@ Es gibt nichts zu tun. Bei der Anmeldung mit Passwort legt die App deinen Schlü
 erzeugt für jede Absenderadresse einen Schlüssel. Unter **Einstellungen → Verschlüsselung** steht
 dann nur ein Satz mit Häkchen.
 
+[[shot:encryption-ready|Einstellungen → Verschlüsselung im einfachen Modus: eingerichtet, dazu der Hinweis, wo sich verschlüsselte Mails lesen lassen]]
+
 Den öffentlichen Schlüssel kennen alle Benutzer dieser App automatisch. Andere Programme lernen ihn
 aus deinen Mails (Autocrypt), wenn der Admin das eingeschaltet hat.
 
@@ -41,6 +43,8 @@ und Schlüssel aus dem Web Key Directory gelten als bestätigt).
   merkt sich die App Betreff und Text für deine Suche – nie bei strengem Schutz.
 - **Inhalte von außen** (Bilder, Schriften) lädt eine entschlüsselte Mail nie nach.
 - Ein geschützter Betreff ([RFC 9788](e2e#hinweise)) ersetzt das „...“ (oder „[...]“), das unterwegs zu sehen war.
+
+[[shot:mail-encrypted|Eine entschlüsselte Mail: das Schloss neben dem Betreff, über dem Text „Entschlüsselt“ und der Stand der Signatur]]
 
 Die App entschlüsselt **nicht**, wenn das gefährlich wäre: bei Mails ohne Integritätsschutz, bei
 PGP-Text in HTML und wenn der verschlüsselte Teil zwischen fremden Teilen steckt – so arbeiten
@@ -66,6 +70,8 @@ Beim Schreiben steht unter dem Betreff, was beim Senden passiert:
 | ⚠ Verschlüsselt senden geht nicht | du hast „Verschlüsseln“ gewählt, aber ein Schlüssel fehlt – die Mail wird **nicht** gesendet, bis du **Ohne Verschlüsselung senden** wählst oder den Empfänger entfernst |
 | 🔓 … unbestätigt / anderer Schlüssel | ein Schlüssel ist da, aber automatisch wird erst nach dem [Bestätigen](#bestaetigen) verschlüsselt – **Doch verschlüsseln** verschlüsselt diese eine Mail trotzdem |
 | ohne Verschlüsselung ist hier nicht erlaubt | der Admin lässt unverschlüsselte Mails nicht zu, wenn für alle Empfänger ein Schlüssel bekannt ist ([Ausnahmen](#ausnahmen)) |
+
+[[shot:compose-encrypted|Antwort auf eine verschlüsselte Mail: „Wird verschlüsselt gesendet“, darunter der Weg zum Fingerabdruck]]
 
 Im einfachen Modus entscheidet die App allein: Haben alle Empfänger einen Schlüssel, wird
 verschlüsselt, sonst nicht. In der Expertenansicht wählst du daneben **Automatisch verschlüsseln**,
@@ -155,6 +161,8 @@ Vierergruppen und als QR-Code. Frag die Person über einen zweiten Weg – Telef
 Messenger, nicht per Mail – nach ihrem Fingerabdruck. Stimmen alle Gruppen überein, **Stimmt
 überein** wählen. Die Bestätigung gilt nur für dich.
 
+[[shot:peer-fingerprint|Fingerabdruck prüfen: Vierergruppen, QR-Code und „Stimmt überein“]]
+
 Wo die andere Person ihren Fingerabdruck findet:
 
 - **Thunderbird:** Konten-Einstellungen → Ende-zu-Ende-Verschlüsselung → Schlüssel-Eigenschaften
@@ -174,7 +182,10 @@ In der Expertenansicht siehst du für jede Absenderadresse:
 - **Öffentlichen Schlüssel laden** als `.asc`-Datei für andere Programme,
 - **Zurückziehen**: Der Schlüssel wird nicht mehr veröffentlicht. Alte Mails bleiben lesbar,
   neue Mails an dich gehen an einen neuen Schlüssel.
-- **Neuen Schlüssel erzeugen** – in einer von drei Arten (siehe unten).
+- **Weiteren Schlüssel erzeugen** – aufklappen, Art wählen (siehe unten); gibt es für die Adresse
+  noch keinen, steht die Auswahl gleich da.
+
+[[shot:encryption-keys|Ein Schlüssel in der Expertenansicht: Fingerabdruck, Laden, Zurückziehen und die aufklappbaren Aktionen]]
 
 ### Welche Art von Schlüssel? {#schluesselarten}
 

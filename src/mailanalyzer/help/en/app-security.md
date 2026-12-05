@@ -165,6 +165,8 @@ You choose how much it counts:
 | One factor (default) | your own second factor, i.e. passkey or one-time code – Home Assistant only takes the place of the password |
 | Whole sign-in | nothing – Home Assistant alone signs you in |
 
+[[shot:security-ha|Settings → Security → Sign-in through Home Assistant: switch, the app's public key and how much the sign-in counts]]
+
 - With **several users** the rule "password or Home Assistant, plus a second factor" stays. Home
   Assistant counts as the whole sign-in then only if you also choose that explicitly.
 - Before **sensitive actions** (sending and whatever is set under

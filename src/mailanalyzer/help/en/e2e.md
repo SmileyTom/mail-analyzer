@@ -40,6 +40,8 @@ sender computes a checksum of the content and signs it with their private key.
   algorithms, signature status and notes.
 - The [statistics](statistics) count encrypted and signed messages.
 
+[[shot:tab-crypto|The Encryption tab: encrypted to two recipients, hidden subject and the sender's Autocrypt key]]
+
 The analysis only sees for whom and how the message was encrypted – it does not read the content.
 With [encryption](encryption) switched on, the app decrypts a mail to you only when you open it,
 and only for you ([reading encrypted mail](encryption#lesen)).

@@ -48,6 +48,8 @@ The app only reads what the servers wrote into their stamps ("Received"):
 TLS doesn't affect the traffic light. The app doesn't check the servers' certificates.
 End-to-end encryption (S/MIME, OpenPGP) is explained on [S/MIME and OpenPGP](e2e).
 
+[[shot:tab-crypto-transport|TLS per station in the Encryption tab]]
+
 [[shot:stats-tls|The statistics card "Encryption in transit"]]
 
 ## What you should do {#tun}

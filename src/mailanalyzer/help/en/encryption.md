@@ -23,6 +23,8 @@ with it. Only your private key unlocks it – and that is kept safe in your **ke
 There is nothing to do. When you sign in with your password the app creates your key ring and a
 key for every sender address. **Settings → Encryption** then shows a single sentence with a tick.
 
+[[shot:encryption-ready|Settings → Encryption in the simple view: set up, with the note where encrypted mail can be read]]
+
 All users of this app know your public key automatically. Other programs learn it from your mail
 (Autocrypt) if the admin has switched that on.
 
@@ -38,6 +40,8 @@ the Web Key Directory count as confirmed).
   for your search – never with strict protection.
 - A decrypted mail never loads **content from outside** (images, fonts).
 - A protected subject ([RFC 9788](e2e#hinweise)) replaces the “...” (or “[...]”) that was visible on the way.
+
+[[shot:mail-encrypted|A decrypted mail: the lock next to the subject, above the text “Decrypted” and the state of the signature]]
 
 The app does **not** decrypt when that would be dangerous: mail without integrity protection, PGP
 text inside HTML, and an encrypted part placed between other parts – that is how
@@ -63,6 +67,8 @@ While you write, the line below the subject says what happens when you send:
 | ⚠ Cannot send encrypted | you chose “Encrypt”, but a key is missing – the mail is **not** sent until you choose **Send without encryption** or remove the recipient |
 | 🔓 … unconfirmed / different key | a key is there, but automatic encryption waits until you [confirm](#bestaetigen) it – **Encrypt after all** encrypts this one mail anyway |
 | sending without encryption is not allowed here | the admin does not allow unencrypted mail when a key is known for every recipient ([exceptions](#ausnahmen)) |
+
+[[shot:compose-encrypted|Answering an encrypted mail: “Will be sent encrypted”, below it the way to the fingerprint]]
 
 In the simple view the app decides by itself: if every recipient has a key the mail is encrypted,
 otherwise not. In the expert view you choose next to it **Encrypt automatically**, **Encrypt**,
@@ -147,6 +153,8 @@ the address book, choose **Check fingerprint**. The app shows the fingerprint in
 and as a QR code. Ask the person for their fingerprint over a second channel – phone, in person,
 messenger, not by mail. If all groups match, choose **Matches**. The confirmation is yours alone.
 
+[[shot:peer-fingerprint|Checking a fingerprint: groups of four, QR code and “Matches”]]
+
 Where the other person finds their fingerprint:
 
 - **Thunderbird:** Account settings → End-to-end encryption → Key properties
@@ -166,7 +174,10 @@ In the expert view you see for each sender address:
 - **Download public key** as an `.asc` file for other programs,
 - **Revoke**: the key is no longer published. Old mail stays readable, new mail to you goes to a
   new key.
-- **Create new key** – in one of three kinds (see below).
+- **Create a further key** – unfold it and choose the kind (see below); for an address without a
+  key the choice is shown right away.
+
+[[shot:encryption-keys|A key in the expert view: fingerprint, download, revoke and the actions to unfold]]
 
 ### Which kind of key? {#schluesselarten}
 

@@ -170,6 +170,8 @@ Wie viel sie zählt, stellst du ein:
 | Ein Faktor (Standard) | dein eigener zweiter Faktor, also Passkey oder Einmalcode – Home Assistant ersetzt nur das Passwort |
 | Ganze Anmeldung | nichts – Home Assistant allein meldet an |
 
+[[shot:security-ha|Einstellungen → Sicherheit → Anmeldung über Home Assistant: Schalter, öffentlicher Schlüssel der App und wie viel die Anmeldung zählt]]
+
 - Mit **mehreren Benutzern** gilt weiter „Passwort oder Home Assistant, dazu ein zweiter Faktor“.
   Als ganze Anmeldung zählt Home Assistant dann nur, wenn du das zusätzlich ausdrücklich wählst.
 - Vor **heiklen Aktionen** (Senden und was unter [Erneut anmelden](#erneut-anmelden) eingestellt

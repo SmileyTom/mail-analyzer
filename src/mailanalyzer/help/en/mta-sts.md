@@ -51,6 +51,8 @@ seriously it takes encryption – they say nothing about whether a single messag
   well mail to you is protected on its way.
 - The [statistics](statistics) count sender domains with MTA-STS, DANE and TLS-RPT.
 
+[[shot:tab-crypto-transport|In the Encryption tab: TLS per station and the checks of the sender domain]]
+
 If a sender domain demands TLS and the message still passed a station without it, a note says
 so. These checks do not affect the traffic light.
 

@@ -52,6 +52,22 @@
   time, top senders and newsletter share, storage per mailbox; below it the
   per-domain table (pass rates, third-party DKIM signers). Filter by period and
   account; every bar links to the matching messages.
+* **End-to-end encryption (OpenPGP, S/MIME)** – reading: every message is checked for
+  signatures and encryption (method, recipients' key IDs, integrity protection, protected headers
+  per RFC 9788, Autocrypt and attached keys, EFAIL-style mixed parts refused); with encryption
+  switched on, mail to you is decrypted only when you open it, only for you, and nothing of it is
+  stored unless the admin keeps it searchable. Sending: a key per sender address is created
+  automatically; mail is encrypted and signed when a key is known for every recipient (other app
+  users, Autocrypt, attached keys, Web Key Directory; keys from keys.openpgp.org – optional – once
+  confirmed), subject included. Fingerprints are compared in groups of four or as a QR code; a changed key stops
+  automatic encryption until it is confirmed again. Keys are "compatible" (v4, readable by
+  Thunderbird and GnuPG 2.2/2.4) unless the expert chooses v4 with SEIPDv2 or post-quantum v6.
+  Private keys are kept encrypted – with the app's key, or in strict mode only with the user's
+  password, passkey or emergency code – and can be exported with a passphrase. S/MIME
+  certificates (`.p12`) can be imported for signing and decrypting.
+* **Transport security** – TLS per hop in the Received chain, and for the sender domain and the
+  domains of your mailboxes: MTA-STS (mode, MX match), DANE (TLSA with DNSSEC), TLS-RPT; looked up
+  in the background and cached. Does not affect the traffic light.
 * **Report** – per message a self-contained HTML report (prints as PDF) for tickets and
   reporting, without the message body.
 * **Upload & analyse** – drag & drop `.eml`, `.mbox` or `.zip` files anywhere in

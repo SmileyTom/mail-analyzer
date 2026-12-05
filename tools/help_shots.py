@@ -30,6 +30,7 @@ from mailanalyzer.i18n import t as translate  # noqa: E402
 
 OUT = base.ROOT / "src/mailanalyzer/help/shots"
 PHISH, NORDLICHT, ANNA, BLITZ, DHL, STADTWERKE, KINO, BUCHWURM, TSV = range(901, 910)
+ENCRYPTED = 911       # Anna's OpenPGP mail (tools/demo_data.py)
 SCALE = 1.5          # pixels per CSS pixel in the saved picture
 QUALITY = 72
 
@@ -84,6 +85,27 @@ SHOTS: dict[str, dict] = {
                               crop=[".theme-row"], view_size=(1280, 1200)),
     "compose-editor": dict(url="compose", ui=dict(view="expert", compose_format="html", reply_format="html"),
                            crop="page", view_size=(1000, 760)),
+    # encryption (Review 7): Anna's encrypted mail, the keys of the demo addresses
+    "encryption-ready": dict(url="/settings/encryption", ui=dict(view="simple"),
+                             crop=["h2.settings-title", "#app-only"], view_size=(1100, 900)),
+    "encryption-keys": dict(url="/settings/encryption", ui=dict(view="expert"),
+                            crop=["#keys", "#keys + .s-group"], view_size=(1280, 2400)),
+    "mail-encrypted": dict(url=f"/mail?view=inbox&msg={ENCRYPTED}", ui=dict(view="simple"), crop=[".pane-inner"],
+                           max_h=720, view_size=(1280, 1000)),
+    "compose-encrypted": dict(url=f"compose:{ENCRYPTED}", ui=dict(view="expert", reply_format="plain"),
+                              crop=[".compose-bar", ".compose-form .fields"], view_size=(1000, 760),
+                              prepare=lambda page: page.wait_for_selector(".crypto-state:not(:empty)")),
+    "tab-crypto": dict(url=f"/mail?view=inbox&msg={ENCRYPTED}&tab=crypto", ui=dict(view="expert"),
+                       crop=("section", "h2", "Ende-zu-Ende"), view_size=(1280, 2400)),
+    "tab-crypto-transport": dict(url=f"/mail?view=inbox&msg={ENCRYPTED}&tab=crypto", ui=dict(view="expert"),
+                                 crop=("section", "h2", "Transport", "Absender-Domain"), view_size=(1280, 2400)),
+    "security-level": dict(url="/settings/security", ui=dict(view="expert"),
+                           crop=['h3.s-section:has(+ form[action="/settings/security/level"])',
+                                 'form[action="/settings/security/level"] > .s-group'], view_size=(1100, 2400)),
+    "security-ha": dict(url="/settings/security", ui=dict(view="expert"),
+                        crop=["#ha", 'form[action="/settings/security/ha"]'], view_size=(1100, 2600)),
+    "peer-fingerprint": dict(url="/settings/encryption/peer?address=anna.berg%40mailbox.example",
+                             ui=dict(view="expert"), crop=[".settings-body"], max_h=482, view_size=(1000, 900)),
 }
 SHOTS["route-tab"] = SHOTS["tab-route"]
 
@@ -162,18 +184,37 @@ def crop_box(page, spec: dict, lang: str) -> dict | None:
     return {"x": x, "y": y, "width": b["w"] + 2 * pad, "height": h}
 
 
+def totp_now(url_db: str) -> str:
+    """The current one-time code of the demo admin (tools/screenshots.py sets it up)."""
+    import time
+    from sqlalchemy import select
+    from mailanalyzer import tenancy
+    from mailanalyzer.auth import totp_code
+    from mailanalyzer.db import make_engine, make_session_factory
+    from mailanalyzer.models import AuthCredential
+    with tenancy.as_user(tenancy.ADMIN_ID), make_session_factory(make_engine(url_db))() as s:
+        secret = s.scalar(select(AuthCredential.data).where(AuthCredential.kind == "totp"))["secret"]
+    return totp_code(secret, int(time.time()) // 30)
+
+
 def take(page, ctx_base: str, url_db: str, config, name: str, spec: dict, lang: str, tmp: Path) -> None:
     base.set_ui(url_db, config, language=lang, theme="dark" if spec.get("dark") else "light",
                 palette="standard", **spec.get("ui", {}))
     w, h = spec.get("view_size", (1280, 800))
     page.set_viewport_size({"width": w, "height": h})
     url = spec["url"]
-    if url == "compose":
+    if url.startswith("compose"):            # "compose" or "compose:<id of the mail to answer>"
         page.goto(ctx_base + "/mail?view=inbox", wait_until="load")
         t = page.get_attribute("a.compose-link", "href").split("t=", 1)[1]
-        url = f"/compose?reply={ANNA}&t={t}"
+        url = f"/compose?reply={url.partition(':')[2] or ANNA}&t={t}"
     page.goto(ctx_base + url, wait_until="load")
     page.wait_for_timeout(700)
+    if "/security/unlock" in page.url:       # the security page asks for the factor: the demo's one-time code
+        page.fill("#totp", totp_now(url_db))
+        page.click("form[action='/settings/security/unlock/totp'] button[type=submit]")
+        page.wait_for_load_state("load")
+        page.goto(ctx_base + url, wait_until="load")
+        page.wait_for_timeout(700)
     if "/login" in page.url:
         raise SystemExit(f"signed out at {url}")
     if spec.get("prepare"):

@@ -107,6 +107,8 @@ Under **Settings → Security → 3. Sign-in through Home Assistant** (admins on
 
 Removing a user, or resetting their sign-in, removes their links.
 
+<img src="../src/mailanalyzer/help/shots/security-ha.en.webp" width="640" alt="Settings → Security → Sign-in through Home Assistant: the switch, the stored public key of the Home Assistant app, the address of this app, the token lifetime and the choice between one factor and the whole sign-in">
+
 Sessions started through Home Assistant are marked as such in the list of active sessions. They
 never count as a "fresh" sign-in: before sending and the other sensitive actions set under
 "Sign in again …" the app asks for the user's own factors, and the security settings always ask

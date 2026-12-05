@@ -49,6 +49,8 @@ Die App liest nur, was die Server selbst in ihre Stempel („Received“) geschr
 TLS beeinflusst die Ampel nicht. Zertifikate der beteiligten Server prüft die App nicht.
 Ende-zu-Ende-Verschlüsselung (S/MIME, OpenPGP) erklärt die Seite [S/MIME und OpenPGP](e2e).
 
+[[shot:tab-crypto-transport|TLS je Station im Reiter Verschlüsselung]]
+
 [[shot:stats-tls|Die Statistik-Karte „Verschlüsselung beim Transport“]]
 
 ## Was du tun solltest {#tun}

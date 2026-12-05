@@ -4,9 +4,10 @@
 
 Creates two mailboxes with a few dozen real messages (DKIM-signed with a
 throw-away key, analysed against a simulated DNS, so the checks show real
-results – including two phishing mails) and several hundred older,
-synthetic messages for the statistics. Nothing here belongs to a real person
-or company.
+results – including two phishing mails and one OpenPGP-encrypted mail) and
+several hundred older, synthetic messages for the statistics. Encryption is
+switched on, with throw-away keys for the demo addresses. Nothing here belongs
+to a real person or company.
 """
 
 from __future__ import annotations
@@ -15,17 +16,19 @@ import base64
 import random
 import sys
 from datetime import datetime, timedelta, timezone
+from email.header import Header
 from email.utils import format_datetime
 
 import dkim
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
+from mailanalyzer import cryptosend, keystore, pgpcrypt
 from mailanalyzer.analysis import AnalysisRunner
 from mailanalyzer.analysis.dns import DnsClient
 from mailanalyzer.config import AccountConfig, AppConfig
 from mailanalyzer.db import init_db, make_engine, make_session_factory, session_scope
-from mailanalyzer.models import Account, AnalysisResult, Folder, Location, Message, grant
+from mailanalyzer.models import Account, AnalysisResult, DomainTransport, Folder, Location, Message, grant
 from mailanalyzer.tenancy import ADMIN_ID
 from mailanalyzer.parsing import body_text, summarize
 from mailanalyzer.storage import RawStore
@@ -125,7 +128,53 @@ def build_raw(dom: str, subject: str, html: str, when: datetime, *, name=None, l
     return raw
 
 
-def real_messages() -> list[tuple[str, bytes, str]]:
+ANNA = "anna.berg@mailbox.example"
+
+
+def build_encrypted(recipient_public: bytes, when: datetime) -> bytes:
+    """Anna's mail, PGP/MIME signed and encrypted (subject protected), her key in
+    the Autocrypt header – as Thunderbird or this app would send it."""
+    name, local, _p, _s, ip, _nl = SENDERS["mailbox.example"]
+    anna = pgpcrypt.generate(ANNA)
+    text = ("Hallo Alex,\r\n\r\nanbei wie besprochen die Kontonummer für die Nebenkosten – "
+            "lieber verschlüsselt als im Klartext.\r\n\r\nLiebe Grüße\r\nAnna\r\n")
+    plain = "\r\n".join([
+        f"From: {name} <{ANNA}>", f"To: {ME}",
+        "Subject: " + Header("Kontodaten für die Nebenkosten", "utf-8").encode(),
+        f"Date: {format_datetime(when)}", f"Message-ID: <{random.randint(10**9, 10**10)}@mailbox.example>",
+        "MIME-Version: 1.0", "Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: 8bit",
+    ]).encode() + b"\r\n\r\n" + text.encode()
+    enc = cryptosend.encrypt_mail(plain, [recipient_public], anna.public, anna.secret, protect_subject=True)
+    enc = cryptosend.add_header(enc, cryptosend.autocrypt_header(ANNA, anna.public, True))
+    hdr = [f"Authentication-Results: mx1.mailbox.example; dkim=pass header.d=mailbox.example; "
+           f"spf=pass smtp.mailfrom=mailbox.example; dmarc=pass header.from=mailbox.example; "
+           f"iprev=pass policy.iprev={ip}",
+           "Return-Path: <bounce@mailbox.example>",
+           f"Received: from mail.mailbox.example (mail.mailbox.example [{ip}]) by mx1.mailbox.example with ESMTPS "
+           f"(TLS1_3:ECDHE_X25519__RSA_PSS_RSAE_SHA256__AES_256_GCM:256) id {random.randint(10**8, 10**9)}; "
+           f"{format_datetime(when + timedelta(seconds=2))}"]
+    raw = "\r\n".join(hdr).encode() + b"\r\n" + enc
+    sig = dkim.sign(raw, b"demo", b"mailbox.example", PRIV,
+                    include_headers=[b"from", b"to", b"subject", b"date", b"message-id", b"autocrypt"])
+    return sig + raw
+
+
+def encryption(factory, data_dir: str) -> bytes:
+    """Encryption on, a key for each demo address; returns Alex's public key."""
+    with session_scope(factory) as s:
+        keystore.save_policy(s, keystore.EncryptionPolicy(enabled=True))
+        _ring, ring_key = keystore.create_ring(s, ADMIN_ID, data_dir)
+        public = keystore.create_key(s, ADMIN_ID, ring_key, ME).public_data
+        keystore.create_key(s, ADMIN_ID, ring_key, "kasse@tsv-musterstadt.example")
+        # transport security of the demo provider (looked up in the background in real life)
+        s.add(DomainTransport(domain="mailbox.example", mta_sts="enforce", dane="valid", tls_rpt="yes",
+                              details={"mta_sts": {"mode": "enforce", "mx_match": True}}, checks="mta_sts,dane,tls_rpt"))
+        s.add(DomainTransport(domain="tsv-musterstadt.example", mta_sts="missing", dane="missing",
+                              tls_rpt="missing", details={}, checks="mta_sts,dane,tls_rpt"))
+    return public
+
+
+def real_messages(alex_public: bytes) -> list[tuple[str, bytes, str]]:
     """(folder, raw, account) – the messages shown in the list."""
     t = lambda h, m=0, d=0: (NOW - timedelta(days=d)).replace(hour=h, minute=m)  # noqa: E731
     out = [
@@ -177,6 +226,7 @@ def real_messages() -> list[tuple[str, bytes, str]]:
         ("INBOX", build_raw("mailbox.example", "Re: Termin Trainingslager",
                             html_mail("Hi,", "passt bei mir – ich bringe die Bälle mit."),
                             t(19, 40, 2), to="kasse@tsv-musterstadt.example"), "verein"),
+        ("INBOX", build_encrypted(alex_public, t(9, 2)), "privat"),       # last: the ids above stay
     ]
     return out
 
@@ -261,9 +311,10 @@ def main(url: str, data_dir: str) -> None:
                         [{"level": "warn", "title": random.choice(TRICKS)}] if risk == "warn" else [])
             s.add(AnalysisResult(message_id=mid, module="indicators", status=risk, result={"findings": findings}))
     # the messages shown in the list: real, signed and analysed
+    alex_public = encryption(factory, data_dir)
     ids = []
     with session_scope(factory) as s:
-        for folder, raw, acc in real_messages():
+        for folder, raw, acc in real_messages(alex_public):
             mid += 1
             uid += 1
             sha = store.put(raw)
