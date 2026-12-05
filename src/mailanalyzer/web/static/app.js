@@ -1551,6 +1551,16 @@
     if (a && !window.confirm(a.dataset.confirm)) ev.preventDefault();
   });
 
+  // Export of a private key: put the suggested passphrase into both fields.
+  document.addEventListener("click", function (ev) {
+    const b = ev.target.closest && ev.target.closest("[data-fill-pass]");
+    if (!b) return;
+    const box = b.closest("details") || document;
+    box.querySelectorAll('form input[type="password"]').forEach(function (i) { i.value = b.dataset.fillPass; });
+    const first = box.querySelector('form input[type="password"]');
+    if (first) first.focus();
+  });
+
   document.addEventListener("submit", function (ev) {
     const f = ev.target;
     if (f.matches("form.ask-confirm") && !window.confirm(f.dataset.confirm || "?")) ev.preventDefault();

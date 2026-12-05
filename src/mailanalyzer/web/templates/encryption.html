@@ -92,12 +92,16 @@
       <p class="muted">{% if k.kind == "smime" %}{{ _("Als .p12-Datei für ein anderes Mailprogramm (Thunderbird, Outlook, macOS) oder als Sicherung. Die Datei ist mit der Passphrase geschützt, die du hier wählst – ohne sie lässt sie sich nicht öffnen.") }}{% else %}{{ _("Als .asc-Datei für ein anderes Mailprogramm (Thunderbird, GnuPG) oder als Sicherung. Der Schlüssel ist mit der Passphrase geschützt, die du hier wählst – ohne sie lässt er sich nicht verwenden.") }}{% endif %}
         {{ _("Wer die Datei samt Passphrase hat, kann deine verschlüsselten Mails lesen und in deinem Namen signieren. Bewahre beides getrennt und sicher auf.") }}</p>
       {% if k.kind == "pgp" and k.source == "imported" %}<p class="muted">{{ _("Hatte dieser Schlüssel beim Import schon eine eigene Passphrase, behält er sie – die Felder bleiben dann leer.") }}</p>{% endif %}
+      {% set sug = suggest_passphrase() %}
+      <p class="pass-suggest">{{ _("Vorschlag") }}: <code>{{ sug }}</code>
+        <button type="button" class="link" data-fill-pass="{{ sug }}">{{ _("In beide Felder übernehmen") }}</button><br>
+        <span class="muted small">{{ _("Zufällig erzeugt, etwa 100 Bit. Genau so eingeben, mit Bindestrichen – am besten im Passwortmanager speichern.") }}</span></p>
       <form method="post" action="/settings/encryption/keys/{{ k.id }}/export" class="s-actions export-form">
         <label class="inline">{{ _("Passphrase") }} <input type="password" name="passphrase" minlength="12" autocomplete="new-password" {% if not (k.kind == "pgp" and k.source == "imported") %}required{% endif %}></label>
         <label class="inline">{{ _("Wiederholen") }} <input type="password" name="again" minlength="12" autocomplete="new-password" {% if not (k.kind == "pgp" and k.source == "imported") %}required{% endif %}></label>
         <button type="submit">{{ _("Exportieren") }}</button>
       </form>
-      <p class="muted small">{{ _("Mindestens 12 Zeichen. Vor dem Export fragt die App nach deinem Sicherheitsfaktor.") }}</p>
+      <p class="muted small">{{ _("Mindestens 12 Zeichen, nicht dein Anmelde-Passwort. Vor dem Export fragt die App nach deinem Sicherheitsfaktor.") }}</p>
     </details>
     {% endif %}
     {% else %}

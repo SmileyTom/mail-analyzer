@@ -3,14 +3,16 @@ user chooses, only after the security factor, only if the admin allows it."""
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from cryptography.hazmat.primitives.serialization import pkcs12
 
-from mailanalyzer import keystore, pgpcrypt, pgpprotect
+from mailanalyzer import keystore, pgpcrypt, pgpprotect, smimecrypt
 from test_e2e_import import _error, _import, _keys, _p12
 from test_e2e_send import send  # noqa: F401
 from test_encryption_web import PAGE, _enable, _security_unlocked, _sign_in  # noqa: F401
-from test_multi_user import ORIGIN, two  # noqa: F401
+from test_multi_user import ORIGIN, PASSWORD, two  # noqa: F401
 
 pytestmark = pytest.mark.real_access
 PW = "korrekt Pferd Batterie"
@@ -127,3 +129,49 @@ def test_export_asks_for_the_security_factor(send, monkeypatch):
     # a further key for an address that has one: others would write to it (SR7 C5)
     r = c.post(PAGE + "/keys", headers=nav, data={"address": "box1@example.org"}, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].startswith("/settings/security/unlock")
+
+
+# ------------------------------------------------------------------ the passphrase (GitHub CodeQL #46–48)
+def test_suggested_passphrase_is_random_and_long():
+    seen = {pgpprotect.suggest_passphrase() for _ in range(50)}
+    assert len(seen) == 50
+    for s in seen:
+        assert re.fullmatch(r"[a-hj-km-np-z2-9]{4}(-[a-hj-km-np-z2-9]{4}){4}", s), s
+        assert len(s) >= pgpprotect.MIN_PASSPHRASE
+
+
+def test_export_form_offers_a_suggestion(send):
+    c = send
+    page = c.get(PAGE).text
+    found = re.findall(r'data-fill-pass="([a-z0-9-]+)"', page)
+    assert found and all(len(x) == 24 for x in found)
+    assert "In beide Felder übernehmen" in page and "nicht dein Anmelde-Passwort" in page
+    r = _export(c, _own_pgp(c).id, found[0])                # the suggestion works as a passphrase
+    assert r.status_code == 200 and pgpcrypt.opens_with(r.content, found[0])
+
+
+def test_export_refuses_the_sign_in_password(send):
+    c = send
+    key = _own_pgp(c)
+    assert "Anmelde-Passwort" in _error(_export(c, key.id, PASSWORD[1]))
+    data, _cert = _p12("box1@example.org")
+    assert "saved=1" in _import(c, data, "smime", "pw").headers["location"]
+    assert "Anmelde-Passwort" in _error(_export(c, _keys(c, 1, "smime")[0].id, PASSWORD[1]))
+    with c.app.state.factory() as s:
+        assert keystore.user_prefs(s, 1)["exported"] == {}
+    _sign_in(c, 2)                                          # another user's password is no reason to refuse
+    assert _export(c, _own_pgp(c, 2).id, PASSWORD[1]).status_code == 200
+
+
+def test_p12_export_uses_many_rounds():
+    from cryptography.hazmat.primitives import serialization
+    data, cert = _p12("box1@example.org")
+    key, certs, _extra = pkcs12.load_key_and_certificates(data, b"pw")
+    public = cert.public_bytes(serialization.Encoding.PEM)
+    secret = key.private_bytes(serialization.Encoding.DER, serialization.PrivateFormat.PKCS8,
+                               serialization.NoEncryption())
+    out = smimecrypt.export_p12(public, secret, PW, "box1@example.org")
+    assert smimecrypt.P12_ROUNDS >= 600_000
+    assert b"\x02\x03" + smimecrypt.P12_ROUNDS.to_bytes(3, "big") in out   # DER INTEGER in the PBKDF2 parameters
+    loaded_key, loaded, _ = pkcs12.load_key_and_certificates(out, PW.encode())
+    assert loaded == cert and loaded_key is not None

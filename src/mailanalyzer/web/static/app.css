@@ -1023,6 +1023,7 @@ details.pr-new > summary { cursor: pointer; margin: 8px 0; }
 .setting-row .sr-control select { max-width: 320px; }
 /* key rows: the actions ("Load certificate", "Stop using") each on one line (SR7 D4) */
 .key-row .sr-control > a, .key-row .sr-control button.link { white-space: nowrap; }
+.pass-suggest code { font-size: 1.0714rem; letter-spacing: .03em; user-select: all; overflow-wrap: anywhere; }
 .other-key form { margin-top: 6px; }
 .other-key .mono { word-break: break-all; }
 .setting-row .sr-control input[type=number] { width: 90px; }

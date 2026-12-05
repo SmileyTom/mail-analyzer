@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import secrets
 import struct
 
 from cryptography.hazmat.primitives import hashes
@@ -44,6 +45,8 @@ S2K_ARGON2 = 4
 COUNT_OCTET = 0xFF                   # 65 011 712 octets hashed (GnuPG's default strength)
 ARGON2_T, ARGON2_P, ARGON2_LOG_M = 3, 4, 16      # RFC 9580 §3.7.1.4, second recommended set (64 MiB)
 MIN_PASSPHRASE = 12
+SUGGEST_GROUPS, SUGGEST_GROUP_LEN = 5, 4
+_SUGGEST_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"   # as the emergency code: no 0/o, 1/l/i
 
 # length of the public key material for algorithms with fixed-size fields
 _FIXED = {25: 32, 26: 56, 27: 32, 28: 57}
@@ -104,6 +107,14 @@ def _public_end(body: bytes) -> int:
     if pos > len(body):
         raise ProtectError("truncated key")
     return pos
+
+
+def suggest_passphrase() -> str:
+    """A random passphrase for an export: 20 characters out of 31 (about 99 bits) in groups
+    of four. The v4 format allows only the iterated SHA-256 S2K, which graphics cards test
+    quickly – a passphrase like this is what protects the file."""
+    raw = "".join(secrets.choice(_SUGGEST_ALPHABET) for _ in range(SUGGEST_GROUPS * SUGGEST_GROUP_LEN))
+    return "-".join(raw[i:i + SUGGEST_GROUP_LEN] for i in range(0, len(raw), SUGGEST_GROUP_LEN))
 
 
 # ------------------------------------------------------------------ v4: CFB, iterated+salted S2K

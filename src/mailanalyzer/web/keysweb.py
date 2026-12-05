@@ -310,6 +310,7 @@ def _admin_context(s, policy) -> dict:
 
 @router.get(PAGE, response_class=HTMLResponse)
 def encryption_page(request: Request, saved: str = "", error: str = "", code: str = ""):
+    from .. import pgpprotect
     gate = authweb.require_fresh(request, "settings", PAGE)
     if gate is not None:
         return gate
@@ -332,6 +333,7 @@ def encryption_page(request: Request, saved: str = "", error: str = "", code: st
             "session_mode": session_mode(request), "has_password": has_password, "passkeys": passkeys,
             "simple": ui.view == "simple", "algorithms": pgpcrypt.ALGORITHMS,
             "fpr": keystore.fingerprint_groups, "admin": _admin_context(s, policy) if admin else None,
+            "suggest_passphrase": pgpprotect.suggest_passphrase,
             "form_policy": _pending_form(request) if admin else None,
             **ctx,
         })
@@ -816,6 +818,21 @@ def download_public(request: Request, key_id: int):
                     headers={"Content-Disposition": f'attachment; filename="{name}-{key.fingerprint[-16:]}.asc"'})
 
 
+async def _passphrase_problem(s, uid: int, passphrase: str, again: str) -> str | None:
+    """Why a passphrase for an exported key is refused: too short, typed differently twice, or the
+    sign-in password (a file protected with it would also give away the account)."""
+    from .. import pgpprotect
+    if len(passphrase) < pgpprotect.MIN_PASSPHRASE:
+        return "Die Passphrase ist zu kurz (mindestens 12 Zeichen)."
+    if passphrase != again:
+        return "Die beiden Passphrasen stimmen nicht überein."
+    with tenancy.as_user(uid):
+        stored = auth.password_hash(s)
+    if stored and await run_in_threadpool(auth.verify_password, passphrase, stored):
+        return "Bitte nicht dein Anmelde-Passwort verwenden – nimm den Vorschlag oder eine eigene Passphrase."
+    return None
+
+
 @router.post(PAGE + "/keys/{key_id}/export")
 async def export_secret(request: Request, key_id: int):
     """The own private key for another program (Thunderbird) or as a backup: protected
@@ -846,10 +863,9 @@ async def export_secret(request: Request, key_id: int):
         if key.kind == "pgp":
             tsk, own_pw = pgpcrypt.unpack_secret(secret)
             if own_pw is None:                   # the usual case: protect it with the chosen passphrase
-                if len(passphrase) < pgpprotect.MIN_PASSPHRASE:
-                    return _back("keys", error="Die Passphrase ist zu kurz (mindestens 12 Zeichen).")
-                if passphrase != again:
-                    return _back("keys", error="Die beiden Passphrasen stimmen nicht überein.")
+                problem = await _passphrase_problem(s, uid, passphrase, again)
+                if problem:
+                    return _back("keys", error=problem)
                 try:
                     data = (await run_in_threadpool(pgpprotect.protect, tsk, passphrase)).encode()
                 except pgpprotect.ProtectError as exc:
@@ -859,11 +875,10 @@ async def export_secret(request: Request, key_id: int):
                 data = pgpcrypt.armor_secret(tsk).encode()
             filename, media = f"{name}-{key.fingerprint[-16:]}-private.asc", "application/pgp-keys"
         else:
-            if len(passphrase) < pgpprotect.MIN_PASSPHRASE:
-                return _back("keys", error="Die Passphrase ist zu kurz (mindestens 12 Zeichen).")
-            if passphrase != again:
-                return _back("keys", error="Die beiden Passphrasen stimmen nicht überein.")
-            data = smimecrypt.export_p12(key.public_data, secret, passphrase, key.address)
+            problem = await _passphrase_problem(s, uid, passphrase, again)
+            if problem:
+                return _back("keys", error=problem)
+            data = await run_in_threadpool(smimecrypt.export_p12, key.public_data, secret, passphrase, key.address)
             filename, media = f"{name}.p12", "application/x-pkcs12"
         exported = {**keystore.user_prefs(s, uid)["exported"],
                     key.fingerprint: datetime.now(timezone.utc).isoformat(timespec="seconds")}

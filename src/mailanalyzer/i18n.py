@@ -2139,8 +2139,14 @@ EN.update({  # who may send without encryption (review 7, part A)
     "Hatte dieser Schlüssel beim Import schon eine eigene Passphrase, behält er sie – die Felder bleiben dann leer.":
         "If this key had its own passphrase when it was imported, it keeps it – leave the fields empty then.",
     "Passphrase": "Passphrase",
-    "Mindestens 12 Zeichen. Vor dem Export fragt die App nach deinem Sicherheitsfaktor.":
-        "At least 12 characters. Before the export the app asks for your security factor.",
+    "Mindestens 12 Zeichen, nicht dein Anmelde-Passwort. Vor dem Export fragt die App nach deinem Sicherheitsfaktor.":
+        "At least 12 characters, not your sign-in password. Before the export the app asks for your security factor.",
+    "Vorschlag": "Suggestion",
+    "In beide Felder übernehmen": "Put into both fields",
+    "Zufällig erzeugt, etwa 100 Bit. Genau so eingeben, mit Bindestrichen – am besten im Passwortmanager speichern.":
+        "Random, about 100 bits. Type it exactly like this, with the hyphens – best kept in a password manager.",
+    "Bitte nicht dein Anmelde-Passwort verwenden – nimm den Vorschlag oder eine eigene Passphrase.":
+        "Please do not use your sign-in password – take the suggestion or a passphrase of your own.",
     "Exportieren privater Schlüssel erlaubt der Admin nicht.": "The admin does not allow exporting private keys.",
     "Deine Schlüssel sind gesperrt – bitte zuerst entsperren.": "Your keys are locked – please unlock them first.",
     "Die Passphrase ist zu kurz (mindestens 12 Zeichen).": "The passphrase is too short (at least 12 characters).",

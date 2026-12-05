@@ -23,6 +23,7 @@ from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 MAX_P12 = 64 * 1024
 MAX_CMS = 25 * 1024 * 1024
+P12_ROUNDS = 600_000                 # PBKDF2-HMAC-SHA256 for an exported .p12 (OWASP 2023)
 
 
 class SmimeError(ValueError):
@@ -162,12 +163,18 @@ def signed_mail(head: list[bytes], entity: bytes, public: bytes, secret: bytes) 
 
 
 def export_p12(public: bytes, secret: bytes, password: str, name: str = "") -> bytes:
-    """The certificate with its private key as a .p12 file, protected with the password
-    (PBES2 with AES-256 – read by current Thunderbird, macOS, Windows and Outlook)."""
+    """The certificate with its private key as a .p12 file, protected with the password:
+    PBES2 with AES-256-CBC and PBKDF2-HMAC-SHA256, P12_ROUNDS rounds (cryptography's default is
+    20 000). The MAC over the file keeps 2048 rounds – cryptography has no setting for it, so the
+    password itself must be strong (the export form suggests one)."""
     certs = certificates(public)
+    enc = (serialization.PrivateFormat.PKCS12.encryption_builder()
+           .kdf_rounds(P12_ROUNDS)
+           .key_cert_algorithm(pkcs12.PBES.PBESv2SHA256AndAES256CBC)
+           .hmac_hash(hashes.SHA256())
+           .build(password.encode()))
     return pkcs12.serialize_key_and_certificates(
-        name.encode()[:64] or None, _key(secret), certs[0], certs[1:] or None,
-        serialization.BestAvailableEncryption(password.encode()))
+        name.encode()[:64] or None, _key(secret), certs[0], certs[1:] or None, enc)
 
 
 def describe(public: bytes) -> dict:

@@ -234,6 +234,13 @@ def has_password(s: Session) -> bool:
     return s.scalar(select(AuthCredential.id).where(_mine(), AuthCredential.kind == "password").limit(1)) is not None
 
 
+def password_hash(s: Session) -> str | None:
+    """The stored hash of the user's sign-in password (None without one) – to refuse it as the
+    passphrase of an exported key; compare with ``verify_password`` outside the event loop."""
+    row = s.scalar(select(AuthCredential).where(_mine(), AuthCredential.kind == "password"))
+    return ((row.data or {}).get("hash") or None) if row is not None else None
+
+
 def check_password(s: Session, password: str) -> bool:
     row = s.scalar(select(AuthCredential).where(_mine(), AuthCredential.kind == "password"))
     if row is None:

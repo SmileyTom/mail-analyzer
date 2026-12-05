@@ -3,6 +3,18 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
+## Unreleased
+
+### Security
+
+- **Exporting a private key:** the form suggests a random passphrase (five groups of four characters,
+  about 99 bits; "Put into both fields") and refuses the sign-in password. OpenPGP keys for Thunderbird
+  and GnuPG must use the iterated SHA-256 method of the v4 format, which graphics cards try out quickly –
+  the passphrase is what protects the file.
+- S/MIME `.p12` exports use 600 000 PBKDF2 rounds instead of 20 000 (checked with the macOS keychain
+  and NSS, which Thunderbird uses). The checksum over the file keeps 2048 rounds; the library offers no
+  setting for it, so here too the passphrase carries the protection.
+
 ## 1.7.0 – 2026-12-05
 
 **Before updating:** the update changes the database (migrations 0028 to 0031) – save the database and

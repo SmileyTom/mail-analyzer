@@ -222,6 +222,12 @@ private key**, if the admin allows it.
 
 - You choose a **passphrase** (at least 12 characters, entered twice). It protects the file; without
   it the key cannot be used. The app never exports a key unprotected.
+- The app **suggests a random passphrase** (five groups of four, about 100 bits) – “Put into both
+  fields” fills it in. Best take it and keep it in a password manager. The app refuses your
+  **sign-in password**: whoever got the file could otherwise open your account as well.
+- Why so long? For OpenPGP keys that Thunderbird and GnuPG read, the format prescribes a method
+  that graphics cards try out quickly. A short or well-known passphrase does not hold for long
+  then – a random one does.
 - First the app asks for your **security factor**; with strict protection the keys must be
   unlocked. Every export is written to the access log, and the key shows “last exported on …”.
 - OpenPGP comes as an `.asc` file, S/MIME as a `.p12` file. An imported key that already had its

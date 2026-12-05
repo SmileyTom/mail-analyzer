@@ -233,6 +233,13 @@ Verschlüsselung → Deine Schlüssel → Privaten Schlüssel exportieren**, wen
 - Du wählst eine **Passphrase** (mindestens 12 Zeichen, zweimal eingeben). Die Datei ist damit
   geschützt; ohne die Passphrase lässt sie sich nicht verwenden. Ungeschützt exportiert die App
   nie.
+- Die App **schlägt eine zufällige Passphrase vor** (fünf Vierergruppen, etwa 100 Bit) –
+  „In beide Felder übernehmen“ setzt sie ein. Am besten nimmst du sie und speicherst sie im
+  Passwortmanager. Dein **Anmelde-Passwort** lehnt die App ab: Wer die Datei bekäme, könnte
+  sonst auch dein Konto öffnen.
+- Warum so lang? Für OpenPGP-Schlüssel, die Thunderbird und GnuPG lesen, schreibt das Format ein
+  Verfahren vor, das Grafikkarten schnell durchprobieren. Eine kurze oder bekannte Passphrase
+  hält dann nicht lange – eine zufällige schon.
 - Vorher fragt die App nach deinem **Sicherheitsfaktor**; bei strengem Schutz müssen die Schlüssel
   entsperrt sein. Jeder Export steht im Zugriffsprotokoll, an der Schlüsselzeile steht „zuletzt
   exportiert am …“.
