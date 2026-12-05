@@ -156,6 +156,7 @@ HEADLINES = {
     "yellow": "Vorsicht",
     "green": "Unauffällig",
     "grey": "Wird noch geprüft",
+    "own": "Von dir gesendet",
 }
 
 
@@ -315,6 +316,9 @@ def level_for_list(m: Message, strict: bool = True, lookalike: bool = False) -> 
     lookalike_ids – it needs the database)."""
     if m.analysis_version == 0 and not (m.auth_dmarc or m.content_risk):
         return "grey"
+    if getattr(m, "own_sent", False):
+        # the user's own copy: not delivered, the sender checks do not apply (SR7 C8)
+        return {"high": "red", "warn": "yellow"}.get(m.content_risk or "", "own")
     ok = dmarc_ok(m.auth_dmarc, m.auth_dmarc_delivery)
     if (m.content_risk == "high" or hard_fail(m.auth_dmarc, m.auth_dmarc_delivery)
             or m.contact_check == "mismatch" or lookalike
@@ -426,6 +430,33 @@ def lookalike_ids(s: Session, msgs) -> set[int]:
     return out
 
 
+def _own_verdict(v: Verdict, findings: list[dict]) -> Verdict:
+    """A copy of the user's own sent mail: the sender checks (DMARC, brands, contacts,
+    look-alikes) are about who delivered a mail – this one was not delivered to the
+    user. Warnings about its content still count (SR7 C8)."""
+    v.reasons.append(Reason("info", "Von dir gesendet – das ist deine eigene Kopie.",
+                            "Sie wurde dir nicht zugestellt: Die Prüfung des Absender-Servers (DKIM, SPF, DMARC) "
+                            "trifft auf sie nicht zu. Oft legt der Provider die Kopie ab, bevor er die Mail "
+                            "signiert.", help="traffic-light"))
+    seen: set[str] = set()
+    for f in findings:
+        if f.get("level") not in ("high", "warn"):      # the same findings as content_risk of the list
+            continue
+        text = _plain(f.get("title", ""))
+        if text in seen:
+            continue
+        seen.add(text)
+        v.reasons.append(Reason("red" if f["level"] == "high" else "yellow", text, "{detail}",
+                                {"detail": f.get("detail", "")} if f.get("detail") else {},
+                                help=term_for(f.get("title", ""))))
+    levels = {r.level for r in v.reasons}
+    v.level = "red" if "red" in levels else "yellow" if "yellow" in levels else "own"
+    v.headline = HEADLINES[v.level]
+    order = {"red": 0, "yellow": 1, "green": 2, "info": 3}
+    v.reasons.sort(key=lambda r: order[r.level])
+    return v
+
+
 def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict: bool = True,
             known_senders: bool = True) -> Verdict:
     sender = m.from_addr or ""
@@ -434,6 +465,8 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
     v = Verdict(level="green", headline="", sender=sender, sender_domain=domain)
     reasons = v.reasons
 
+    if getattr(m, "own_sent", False):
+        return _own_verdict(v, findings)
     ok = dmarc_ok(m.auth_dmarc, m.auth_dmarc_delivery)
     brand = claimed_brand(m.from_name, m.from_addr, ok)
     if brand:

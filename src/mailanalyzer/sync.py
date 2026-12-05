@@ -103,6 +103,10 @@ class AccountSyncer:
                     self._sync_folder(s, client, s.get(Folder, fid), condstore, stats)
             with session_scope(self.factory) as s:
                 self._reconcile(s, stats)
+                from .folderroles import mark_own_sent
+                own = mark_own_sent(s, self.cfg.id, self.cfg)
+                if own:
+                    stats["own_sent"] += own
                 acc = s.get(Account, self.cfg.id)
                 acc.last_sync_at = self.clock()
                 acc.last_error = None

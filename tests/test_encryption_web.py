@@ -136,9 +136,15 @@ def test_new_key_only_for_own_addresses_and_revoke(two):
     r = _post(two, "/keys", {"address": "box2@example.org"})
     assert "error" in r.headers["location"]
     assert _post(two, "/keys", {"address": "box1@example.org", "pq": "on"}).headers["location"].count("error") == 1
+    assert _post(two, "/keys", {"address": "box1@example.org", "kind": "pq"}).headers["location"].count("error") == 1
+    page = two.get(PAGE).text
+    assert 'name="kind" value="compat" checked' in page and 'value="v4"' in page and 'value="pq"' not in page
     assert _post(two, "/keys", {"address": "box1@example.org"}).status_code == 303
     keys = _keys(two, 1)
-    assert len(keys) == 2
+    assert len(keys) == 2 and {k.algorithm for k in keys} == {"cv25519"}
+    assert _post(two, "/keys", {"address": "box1@example.org", "kind": "v4"}).status_code == 303
+    assert _keys(two, 1)[-1].algorithm == "cv25519-v2"
+    assert _post(two, f"/keys/{_keys(two, 1)[-1].id}/revoke").status_code == 303
     assert _post(two, f"/keys/{keys[0].id}/revoke").status_code == 303
     with two.app.state.factory() as s:
         published = {d.fingerprint for d in keystore.directory_lookup(s, ["box1@example.org"])["box1@example.org"]}

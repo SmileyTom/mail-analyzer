@@ -82,6 +82,15 @@ PINs oder TANs per Mail heraus.
 Die Prüfung läuft noch im Hintergrund, meist nur Sekunden. Grau bleibt die Ampel nur, solange
 kein roter oder gelber Grund feststeht.
 
+## Grau mit Pfeil – Von dir gesendet {#gesendet}
+
+Deine eigenen gesendeten Mails – von der App verschickt oder im Ordner „Gesendet“ mit einer deiner
+Absenderadressen – bekommen keine rote oder gelbe Ampel wegen des Absenders. Sie wurden dir nicht
+zugestellt, also gibt es nichts, was DKIM, SPF und DMARC prüfen könnten. Viele Provider legen die
+Kopie sogar ab, bevor sie die Mail signieren – die eigene Prüfung ergäbe dann „DMARC nicht
+bestanden“, obwohl alles in Ordnung ist. Auffälligkeiten im Inhalt (Links, Anhänge) zeigt die
+Ampel weiterhin. In der Statistik zählen diese Mails nicht mit.
+
 ## Zusätzliche Hinweise {#hinweise}
 
 Neben den Gründen zeigt die Bewertung auch neutrale Informationen: ob der Absender in deinem

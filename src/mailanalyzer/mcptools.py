@@ -109,7 +109,7 @@ def _summary(m, locs: dict, flags: dict, contacts: dict, base_url: str, red: set
         "to": (m.to_addrs or "")[:300] or None,
         "subject": m.subject,
         "traffic_light": {"red": "likely fraud", "yellow": "caution", "green": "unremarkable",
-                          "grey": "not checked yet"}[light],
+                          "grey": "not checked yet", "own": "your own sent mail"}[light],
         "auth": {"dkim": m.auth_dkim, "spf": m.auth_spf, "dmarc": m.auth_dmarc},
         "risk": m.content_risk,
         "contact": bool(m.from_addr and m.from_addr.lower() in contacts),

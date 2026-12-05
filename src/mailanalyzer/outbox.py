@@ -137,7 +137,7 @@ class Outbox:
                           from_addr=sm.from_addr or None, to_addrs=sm.to_addrs or None, date=sm.date,
                           has_attachments=sm.has_attachments, snippet=sm.snippet or None,
                           body_text=body_text(built.data), thread_key=key_from_raw(built.data),
-                          first_seen_at=now)
+                          first_seen_at=now, own_sent=True)
         acc = self.config.account(account_id)
         owner = acc.owner_id if acc is not None else tenancy.owner_default()
         if msg.id is None:

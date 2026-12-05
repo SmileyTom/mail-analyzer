@@ -593,11 +593,19 @@ def compose_crypto(request: Request, draft_id: int, payload: dict = Body(...)):
         has_bcc = bool(compose.parse_addresses(str(payload.get("bcc", d.bcc_addrs) or ""))[0])
         p, policy, uid, *_ = _crypto_plan(request, s, d, ident.address, addrs[:100], has_bcc)
         later: list[str] = []
-        # only when the mail may be encrypted: "do not encrypt" sends no address to keys.openpgp.org
-        if policy.enabled and policy.keyserver and p.missing and uid and d.crypto in ("auto", "encrypt"):
+        # only when the mail may be encrypted: "do not encrypt" asks no one for keys.
+        # First the recipient's own domain (Web Key Directory, R7-B4), then keys.openpgp.org.
+        wants = policy.enabled and uid and d.crypto in ("auto", "encrypt")
+        if wants and p.missing and config.checks.wkd:
+            from .. import cryptosend
+            looked = cryptosend.wkd_lookup(s, uid, p.missing[:20])
+            if any(v == "ok" for v in looked.values()):
+                p, policy, uid, *_ = _crypto_plan(request, s, d, ident.address, addrs[:100], has_bcc)
+            later = [a for a, v in looked.items() if v == "later" and a in p.missing]
+        if wants and policy.keyserver and p.missing:
             from .. import cryptosend
             looked = cryptosend.keyserver_lookup(s, uid, p.missing[:20])
-            later = [a for a, v in looked.items() if v == "later"]
+            later = list(dict.fromkeys(later + [a for a, v in looked.items() if v == "later"]))
             if any(v == "ok" for v in looked.values()):
                 p, policy, uid, *_ = _crypto_plan(request, s, d, ident.address, addrs[:100], has_bcc)
         return {"enabled": policy.enabled, "mode": d.crypto, "action": p.action, "possible": p.possible,

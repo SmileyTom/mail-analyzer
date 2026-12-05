@@ -87,3 +87,33 @@ def sort_key(f: Folder, role: str | None):
     if _under_inbox(f):
         return (0, f.name.lower())
     return (2, f.name.lower())
+
+
+def own_addresses(acc_cfg) -> set[str]:
+    """The mailbox's own sender addresses: its user name, if it is one, and its identities."""
+    out = {i.address.strip().lower() for i in getattr(acc_cfg, "identities", None) or [] if i.address}
+    user = (getattr(acc_cfg, "username", "") or "").strip().lower()
+    if "@" in user:
+        out.add(user)
+    return out
+
+
+def mark_own_sent(s, account_id: str, acc_cfg) -> int:
+    """Mail in the mailbox's Sent folder from one of its own addresses is the user's
+    own copy (often stored by the provider before signing it): never delivered, so
+    DKIM, SPF and DMARC do not apply (SR7 C8). Marked once; returns how many."""
+    from sqlalchemy import func, update
+
+    from .models import Location, Message
+    own = own_addresses(acc_cfg)
+    if not own:
+        return 0
+    folders = list(s.scalars(select(Folder).where(Folder.account_id == account_id)))
+    sent = [fid for fid, role in folder_roles(s, account_id, folders, acc_cfg).items() if role == "sent"]
+    if not sent:
+        return 0
+    res = s.execute(update(Message)
+                    .where(Message.own_sent.is_(False), func.lower(Message.from_addr).in_(sorted(own)),
+                           Message.id.in_(select(Location.message_id).where(Location.folder_id.in_(sent))))
+                    .values(own_sent=True).execution_options(synchronize_session=False))
+    return res.rowcount or 0

@@ -244,7 +244,7 @@
             {{ kit.switch("check_tls_rpt", checks.tls_rpt, _("TLS-RPT abfragen"), _("Ob eine Domain Berichte über TLS-Probleme haben möchte (DNS).")) }}
             {{ kit.switch("check_dane", checks.dane, _("DANE/TLSA abfragen"), _("TLSA-Einträge der Mailserver. Zählt nur mit einem DNSSEC-validierenden Resolver, sonst „nicht prüfbar“.")) }}
             {% call kit.row(_("Validierender Resolver für DANE"), _("IP-Adresse, z. B. ein lokaler Unbound. Leer = DANE nicht prüfbar."), cls="sub", dep="check_dane") %}<input type="text" name="dane_resolver" maxlength="64" value="{{ checks.dane_resolver }}" placeholder="127.0.0.1" autocomplete="off">{% endcall %}
-            {{ kit.switch("check_wkd", checks.wkd, _("OpenPGP-Schlüssel per WKD laden"), _("Schlüssel der Absender signierter OpenPGP-Mails aus dem Web Key Directory ihrer Domain – damit wird eine Signatur bestätigt. Die Domain erfährt dabei, dass ihre Mail geprüft wurde.")) }}
+            {{ kit.switch("check_wkd", checks.wkd, _("OpenPGP-Schlüssel per WKD laden"), _("Schlüssel der Absender signierter OpenPGP-Mails und – beim Schreiben – der Empfänger ohne bekannten Schlüssel aus dem Web Key Directory ihrer Domain: Signaturen gelten damit als bestätigt, Mails an sie werden verschlüsselt. Die Domain erfährt dabei, dass ihre Mail geprüft wird bzw. dass jemand an diese Adresse schreibt.")) }}
             {% call kit.row(_("Eigene S/MIME-Wurzelzertifikate"), _("Pfad zu einer PEM-Datei auf dem Server, zusätzlich zu den Wurzeln des Systems. Leer = nur System.")) %}<input type="text" name="smime_roots" maxlength="500" value="{{ checks.smime_roots }}" autocomplete="off">{% endcall %}
           {% endcall %}
         </form>

@@ -1613,9 +1613,8 @@ EN.update({
     "SEIPD v1 (mit MDC)": "SEIPD v1 (with MDC)",
     "SEIPD v2 (AEAD)": "SEIPD v2 (AEAD)",
     "Schlüssel aus": "Key from",
-    "Schlüssel der Absender signierter OpenPGP-Mails aus dem Web Key Directory ihrer Domain – damit wird eine Signatur bestätigt. Die Domain erfährt dabei, dass ihre Mail geprüft wurde.":
-        "Keys of senders of signed OpenPGP mail from their domain's Web Key Directory – this confirms a "
-        "signature. The domain learns that its message was checked.",
+    "Schlüssel der Absender signierter OpenPGP-Mails und – beim Schreiben – der Empfänger ohne bekannten Schlüssel aus dem Web Key Directory ihrer Domain: Signaturen gelten damit als bestätigt, Mails an sie werden verschlüsselt. Die Domain erfährt dabei, dass ihre Mail geprüft wird bzw. dass jemand an diese Adresse schreibt.":
+        "Keys of senders of signed OpenPGP mail and – while writing – of recipients without a known key from the Web Key Directory of their domain: signatures count as confirmed, mail to them is encrypted. The domain learns that its mail is checked or that someone writes to this address.",
     "Schlüssel unbekannt": "Key unknown",
     "Seriennr.": "Serial no.",
     "Signatur gültig und bestätigt, Unterzeichner ist der Absender": "Signature valid and confirmed, signer is the sender",
@@ -1813,7 +1812,18 @@ EN.update({  # encryption: key ring, protection levels, emergency code, admin es
         "Revoke this key? Mail encrypted with it stays readable; new mail to you is encrypted with a new key.",
     "Zurückziehen": "Revoke",
     "Noch kein Schlüssel.": "No key yet.",
-    "Post-Quanten (v6, nicht jedes Programm kann ihn lesen)": "Post-quantum (v6, not every program can read it)",
+    "Art des neuen Schlüssels": "Kind of the new key",
+    "Kompatibel (empfohlen)": "Compatible (recommended)",
+    "v4 – jedes Programm kann dir verschlüsselt schreiben, auch Thunderbird und ältere GnuPG-Versionen.":
+        "v4 – every program can write to you encrypted, Thunderbird and older GnuPG versions too.",
+    "v4 mit SEIPDv2": "v4 with SEIPDv2",
+    "Neuere Verschlüsselung (AEAD) für Absender, die sie kennen – Thunderbird und GnuPG bis 2.4 können solche Mails nicht lesen.":
+        "Newer encryption (AEAD) for senders that know it – Thunderbird and GnuPG up to 2.4 cannot read such mail.",
+    "Modern: Post-Quanten (v6)": "Modern: post-quantum (v6)",
+    "Schutz auch gegen künftige Quantenrechner – bisher können nur wenige Programme ihn lesen.":
+        "Protection against future quantum computers too – so far only a few programs can read it.",
+    "Ed25519/Cv25519 (v4, kompatibel)": "Ed25519/Cv25519 (v4, compatible)",
+    "Ed25519/Cv25519 (v4 mit SEIPDv2)": "Ed25519/Cv25519 (v4 with SEIPDv2)",
     "Neuen Schlüssel erzeugen": "Create new key",
     "Schutz deiner Schlüssel auf dem Server": "Protection of your keys on the server",
     "Standard: Die App sichert deine Schlüssel mit ihrem eigenen Schlüssel (secret.key) – nichts zu merken, nichts zu verlieren. Streng: Nur dein Passwort, ein Passkey oder dein Notfall-Code öffnen sie; auch wer Server und Datenbank hat, kann deine verschlüsselten Mails dann nicht lesen.":
@@ -1959,6 +1969,14 @@ EN.update({  # reading encrypted mail (web/e2eview.py, _decrypted.html)
         "No integrity protection, embedded in HTML or placed between other HTML parts (EFAIL pattern).",
     "Der verschlüsselte Teil steht nicht allein, sondern mit anderem Text vermischt.":
         "The encrypted part does not stand alone but is mixed with other text.",
+    "Schlüssel angehängt: Die Mail enthält einen öffentlichen OpenPGP-Schlüssel":
+        "Key attached: the mail contains a public OpenPGP key",
+    "Von dir gesendet": "Sent by you",
+    "Von dir gesendet – das ist deine eigene Kopie.": "Sent by you – this is your own copy.",
+    "Sie wurde dir nicht zugestellt: Die Prüfung des Absender-Servers (DKIM, SPF, DMARC) trifft auf sie nicht zu. Oft legt der Provider die Kopie ab, bevor er die Mail signiert.":
+        "It was not delivered to you: the check of the sending server (DKIM, SPF, DMARC) does not apply to it. Providers often store the copy before signing the mail.",
+    "Deine eigene gesendete Mail – DKIM, SPF und DMARC prüfen, wer eine Mail zugestellt hat, und treffen auf diese Kopie nicht zu.":
+        "Your own sent mail – DKIM, SPF and DMARC check who delivered a mail and do not apply to this copy.",
     "Die Mail ist an dein Zertifikat verschlüsselt, das Verfahren wird hier aber nicht unterstützt (z. B. AES-GCM oder ein EC-Schlüssel).":
         "The mail is encrypted to your certificate, but its method is not supported here (e.g. AES-GCM or an EC key).",
 })
@@ -2104,6 +2122,7 @@ EN.update({  # who may send without encryption (review 7, part A)
         "Published by the address's domain (Web Key Directory) – counts as confirmed.",
     "Aus einer Mail dieser Adresse übernommen (Autocrypt) – unbestätigt.":
         "Taken from a mail of this address (Autocrypt) – unconfirmed.",
+    "An eine Mail dieser Adresse angehängt – unbestätigt.": "Attached to a mail of this address – unconfirmed.",
     "Bei keys.openpgp.org gefunden – unbestätigt.": "Found at keys.openpgp.org – unconfirmed.",
     "Der Schlüssel hat sich inzwischen geändert – bitte noch einmal vergleichen.":
         "The key has changed in the meantime – please compare again.",

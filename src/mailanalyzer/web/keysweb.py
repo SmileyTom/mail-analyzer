@@ -177,6 +177,7 @@ def on_login_done(s, uid: int, old_box: str | None, old_token: str | None, new_r
 def prepare_open_ring(s, uid: int, key: bytes, config, policy=None) -> None:
     policy = policy or keystore.load_policy(s)
     keystore.after_unlock(s, uid, key)
+    keystore.make_compatible(s, uid, key)
     with tenancy.system():
         user = s.get(AppUser, uid)
     if user is not None and user.is_admin and policy.allow_escrow:
@@ -437,6 +438,7 @@ SOURCE_TEXT = {
     "app": "Schlüssel eines Benutzers dieser App – automatisch bestätigt.",
     "wkd": "Von der Domain der Adresse veröffentlicht (Web Key Directory) – gilt als bestätigt.",
     "autocrypt": "Aus einer Mail dieser Adresse übernommen (Autocrypt) – unbestätigt.",
+    "attached": "An eine Mail dieser Adresse angehängt – unbestätigt.",
     "keyserver": "Bei keys.openpgp.org gefunden – unbestätigt.",
 }
 
@@ -628,7 +630,9 @@ async def new_key(request: Request):
         return gate
     form = await request.form()
     address = keystore.norm_address(str(form.get("address") or ""))
-    pq = form.get("pq") == "on"
+    kind = str(form.get("kind") or ("pq" if form.get("pq") == "on" else "compat"))
+    if kind not in pgpcrypt.KINDS:
+        kind = "compat"
     uid = _uid(request)
     with session_scope(request.app.state.factory) as s:
         policy = keystore.load_policy(s)
@@ -636,11 +640,11 @@ async def new_key(request: Request):
             return _back(error="Die Verschlüsselung ist nicht eingeschaltet.")
         if address not in _addresses(request, uid):
             return _back("keys", error="Nur für eigene Absenderadressen.")
-        if pq and not policy.allow_pq:
+        if kind == "pq" and not policy.allow_pq:
             return _back("keys", error="Post-Quanten-Schlüssel sind abgeschaltet.")
         try:
             key = ring_key(s, request, uid)
-            await run_in_threadpool(keystore.create_key, s, uid, key, address, pq)
+            await run_in_threadpool(keystore.create_key, s, uid, key, address, kind)
         except (keystore.KeystoreError, pgpcrypt.PgpError) as exc:
             return _back("keys", error=str(exc))
     return _back("keys", saved="1")

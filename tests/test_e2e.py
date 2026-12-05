@@ -131,6 +131,20 @@ def test_signer_not_sender_and_header_protection():
     assert r.data["header_protection"] == "signed"
 
 
+def test_attached_key_checks_the_signature():
+    """R7-B8: Proton attaches the sender's key inside the signed part and sends no
+    Autocrypt header – the signature is checked with it (unconfirmed)."""
+    key = S.PgpKey()
+    r = run(S.pgp_mime_signed_with_key(key))
+    sig = r.data["items"][0]["signature"]
+    assert sig["status"] == "valid" and sig["key_source"] == "mail" and r.data["keys_attached"] == 1
+    assert r.data["attached_key"]["matches_from"] and r.status == "info"
+    other = S.PgpKey(uid="Eve <eve@example.net>")
+    r = run(S.pgp_mime_signed_with_key(key, attach=other.public()))
+    assert r.data["attached_key"]["matches_from"] is False
+    assert r.data["items"][0]["signature"]["status"] == "unknown_key"
+
+
 def test_plain_mail():
     r = run(S.mail(S.BASE, b"Hallo\r\n"))
     assert r.status == "none" and r.summary == "nicht verschlüsselt, nicht signiert"
@@ -329,6 +343,60 @@ def test_https_get_refuses_private_and_plain(monkeypatch):
     monkeypatch.setattr("socket.getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("127.0.0.1", 443))])
     with pytest.raises(netchecks.FetchError):
         netchecks.https_get("https://example.org/x", 100)
+
+
+def test_https_get_has_a_total_deadline(monkeypatch, tmp_path):
+    """SR7 C4: a server that sends its answer a byte at a time cannot hold the caller
+    longer than the total time limit."""
+    import socket
+    import ssl
+    import threading
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "slow.example")])
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+            .serial_number(1).not_valid_before(dt.datetime(2020, 1, 1)).not_valid_after(dt.datetime(2040, 1, 1))
+            .sign(key, hashes.SHA256()))
+    (tmp_path / "c.pem").write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    (tmp_path / "k.pem").write_bytes(key.private_bytes(serialization.Encoding.PEM,
+                                                       serialization.PrivateFormat.PKCS8,
+                                                       serialization.NoEncryption()))
+    server_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    server_ctx.load_cert_chain(tmp_path / "c.pem", tmp_path / "k.pem")
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(1)
+    port = listener.getsockname()[1]
+    stop = threading.Event()
+
+    def serve():
+        conn, _ = listener.accept()
+        with server_ctx.wrap_socket(conn, server_side=True) as tls:
+            tls.recv(4096)
+            tls.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 100000\r\n\r\n")
+            while not stop.wait(0.2):
+                try:
+                    tls.sendall(b"x")
+                except OSError:
+                    break
+
+    threading.Thread(target=serve, daemon=True).start()
+    monkeypatch.setattr(netchecks.netguard, "public_ip", lambda host, port: "127.0.0.1")
+    client_ctx = ssl.create_default_context()
+    client_ctx.check_hostname, client_ctx.verify_mode = False, ssl.CERT_NONE
+    monkeypatch.setattr(ssl, "create_default_context", lambda *a, **k: client_ctx)
+    started = time.monotonic()
+    try:
+        with pytest.raises(netchecks.FetchError, match="Zeitlimit"):
+            netchecks.https_get(f"https://slow.example:{port}/x", 128 * 1024, timeout=1, total=1.2)
+    finally:
+        stop.set()
+        listener.close()
+    assert time.monotonic() - started < 3
 
 
 def add_mail(s, from_addr, date, e2e_summary=None, version=PIPELINE_VERSION):

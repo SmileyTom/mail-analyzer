@@ -559,11 +559,12 @@ def _unpublish(s: Session, key: UserKey) -> None:
                   .execution_options(all_users=True))
 
 
-def create_key(s: Session, uid: int, ring_key_: bytes, address: str, pq: bool = False) -> UserKey:
+def create_key(s: Session, uid: int, ring_key_: bytes, address: str, kind: str = "compat") -> UserKey:
+    """``kind``: compat (default) | v4 | pq – see pgpcrypt.py."""
     address = norm_address(address)
     if "@" not in address or len(address) > 320:
         raise KeystoreError("Ungültige Adresse.")
-    new = pgpcrypt.generate(address, pq=pq)
+    new = pgpcrypt.generate(address, kind=kind)
     with tenancy.as_user(uid):
         key = UserKey(owner_id=uid, address=address, fingerprint=new.fingerprint, algorithm=new.algorithm,
                       public_data=new.public, secret_box=_seal(ring_key_, new.secret, _key_aad(uid, new.fingerprint)),
@@ -631,6 +632,38 @@ def ensure_keys(s: Session, uid: int, ring_key_: bytes, addresses: Iterable[str]
         if not active_keys(s, uid, addr):
             made.append(create_key(s, uid, ring_key_, addr))
     return made
+
+
+def make_compatible(s: Session, uid: int, ring_key_: bytes) -> list[UserKey]:
+    """The user's generated v4 keys from before Review 7 announce SEIPDv2, which
+    Thunderbird cannot read: their self-signatures are issued again with SEIPDv1
+    only (B3), here and in the key directory. Needs the open ring; keys made as
+    "v4 mit SEIPDv2" on purpose (algorithm cv25519-v2) and imported keys stay."""
+    from . import pgpcompat
+    changed = []
+    with tenancy.as_user(uid):
+        rows = list(s.scalars(select(UserKey).where(UserKey.owner_id == uid, UserKey.kind == "pgp",
+                                                    UserKey.source == "generated",
+                                                    UserKey.algorithm == "cv25519",
+                                                    UserKey.revoked_at.is_(None))))
+    for key in rows:
+        if not pgpcompat.announces_seipd2(key.public_data):
+            continue
+        try:
+            secret = pgpcompat.compatible(secret_of(s, uid, ring_key_, key))
+            public = pgpcrypt.public_part(secret)
+        except (KeystoreError, pgpcrypt.PgpError, ValueError) as exc:
+            import logging
+            logging.getLogger(__name__).warning("key %s of user %s not made compatible: %s",
+                                                key.fingerprint, uid, exc)
+            continue
+        with tenancy.as_user(uid):
+            key.public_data = public
+            key.secret_box = _seal(ring_key_, secret, _key_aad(uid, key.fingerprint))
+            s.flush()
+        _publish(s, key)
+        changed.append(key)
+    return changed
 
 
 def secret_of(s: Session, uid: int, ring_key_: bytes, key: UserKey) -> bytes:

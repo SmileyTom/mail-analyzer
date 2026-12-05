@@ -71,9 +71,14 @@ otherwise not. In the expert view you choose next to it **Encrypt automatically*
 Where the app knows the recipients' keys from, in this order:
 
 1. **Users of this app** – always, across all their mailboxes.
-2. **Autocrypt** – from the newest mail of that address that passed its DKIM or DMARC check. A key
-   from an unchecked mail could have been planted by anyone.
-3. The **Web Key Directory** of the recipient's domain.
+2. **Autocrypt or an attached key** – from the newest mail of that address that passed its DMARC
+   check or carries a valid DKIM signature of *its own* domain: the key in the "Autocrypt" header or –
+   as Proton, Mailvelope and Outlook add-ins do it – an attached public key, when exactly one
+   attached key matches the address. A key from an unchecked mail could have been planted by anyone;
+   a DKIM signature of *another* domain proves nothing about the sender.
+3. The **Web Key Directory** of the recipient's domain – if the admin switched on "Fetch OpenPGP keys
+   via WKD": while writing for recipients without any of the keys above (the domain learns that
+   someone writes to that address) and in the background for senders of signed mail.
 4. **keys.openpgp.org** – only if the admin switched the look-up on, only while writing and only
    for recipients without any of the keys above. The recipient's address is sent to
    keys.openpgp.org. The service only hands out a key whose owner confirmed the address by mail;
@@ -118,7 +123,7 @@ apart:
 |---|---|---|
 | confirmed automatically | users of this app | yes |
 | confirmed by the domain | Web Key Directory | yes |
-| unconfirmed | Autocrypt | yes (that is how Autocrypt is meant) |
+| unconfirmed | Autocrypt or an attached key | yes (that is how Autocrypt is meant) |
 | unconfirmed | keys.openpgp.org | only after you confirm it |
 | confirmed by you | you compared the fingerprint | yes |
 | ⚠ different key from the confirmed one | the key changed | only after you confirm it again |
@@ -147,8 +152,27 @@ In the expert view you see for each sender address:
 - **Download public key** as an `.asc` file for other programs,
 - **Revoke**: the key is no longer published. Old mail stays readable, new mail to you goes to a
   new key.
-- **Create new key**, optionally as a **post-quantum key** (OpenPGP v6) if the admin allows it.
-  Older programs cannot read it yet.
+- **Create new key** – in one of three kinds (see below).
+
+### Which kind of key? {#schluesselarten}
+
+A key tells everyone who writes to you which encryption they may use. Hence the choice – when in
+doubt, the first one:
+
+| Kind | Who can write to you? | When to choose it? |
+|---|---|---|
+| **Compatible** (recommended, default) | Every program: Thunderbird, GnuPG, Proton, Outlook add-ins, phone apps | Whenever you don't know exactly what your correspondents use. |
+| **v4 with SEIPDv2** | Programs that know the newer encryption (AEAD), e.g. Proton, GnuPG 2.5 and later – **not Thunderbird and GnuPG up to 2.4**: there such mail arrives empty or not at all. | Only when all your correspondents use such programs. |
+| **Modern: post-quantum (v6)** | Only a few very new programs | To try it out, or for partners that explicitly support it – if the admin allows it. |
+
+Technically "Compatible" and "v4 with SEIPDv2" are the same key (Ed25519/Cv25519, OpenPGP v4).
+They only differ in what they announce: "Compatible" asks for the proven method SEIPDv1, which every
+program can read. Both are secure; SEIPDv2 additionally protects with AEAD.
+
+Keys the app made up to version 1.6 announce SEIPDv2. At your next sign-in or unlock the app
+switches them to "Compatible" – fingerprint and key stay the same, only the self-signature is
+issued again (in the directory for the other users too). If you already gave the public key to
+someone using Thunderbird, send it again afterwards.
 
 ## Importing existing keys {#import}
 

@@ -194,6 +194,14 @@ def test_off_and_disabled_send_plain(send):
     draft_id, fields = _draft(c)
     r = c.post(f"/compose/{draft_id}/send", headers=ORIGIN, json={**fields, "crypto": "off"})
     assert b"Geheimer Text" in _sent(c, r.json()["outgoing_id"])
+    # the stored copy is the user's own: no delivery checks, no red light (SR7 C8)
+    with c.app.state.factory() as s:
+        with tenancy.system():
+            mid = s.get(Outgoing, r.json()["outgoing_id"]).message_id
+            assert s.get(Message, mid).own_sent
+    c.app.state.runner.analyze_message(mid, full=True)
+    pane = c.get(f"/messages/{mid}/pane").text
+    assert "Deine eigene gesendete Mail" in pane and "s-fail" not in pane
     _post(c, "/policy", {})                                        # encryption off for the installation
     draft_id, fields = _draft(c)
     assert not _crypto(c, draft_id, fields)["enabled"]
@@ -286,6 +294,48 @@ def test_learned_key_with_dmarc_pass(send):
     with tenancy.as_user(1), c.app.state.factory() as s:
         found = cryptosend.find_keys(s, store, ["partner@example.com"])["partner@example.com"]
         assert found is not None and found.fingerprint == other.fingerprint
+
+
+def test_learned_key_from_an_attached_key(send):
+    """R7-B8: a key attached to an authenticated mail (Proton, Mailvelope) is used like
+    an Autocrypt key; two different attached keys for the address: none of them."""
+    c = send
+    other = pgpcrypt.generate("partner@example.com")
+    second = pgpcrypt.generate("partner@example.com")
+
+    def mail_with(*keys: bytes, mid: str) -> bytes:
+        parts = "".join("--m\r\nContent-Type: application/pgp-keys\r\n\r\n" + pgpcrypt.armor_public(k) + "\r\n"
+                        for k in keys)
+        return ("From: partner@example.com\r\nTo: box1@example.org\r\nSubject: Hi\r\n"
+                f"Message-ID: <{mid}@example.com>\r\nDate: Fri, 04 Dec 2026 10:00:00 +0000\r\n"
+                'Content-Type: multipart/mixed; boundary="m"\r\n\r\n--m\r\nContent-Type: text/plain\r\n\r\nHi\r\n'
+                f"{parts}--m--\r\n").encode()
+
+    store = c.app.state.store
+    raw = mail_with(other.public, mid="att1")
+    with c.app.state.factory() as s:
+        with tenancy.system():
+            msg = Message(sha256=store.put(raw), size=len(raw), source="imap", subject="Hi",
+                          from_addr="partner@example.com", to_addrs="box1@example.org", analysis_version=0,
+                          auth_dkim="none", auth_dmarc="pass")
+            s.add(msg)
+            s.flush()
+            from mailanalyzer.models import grant
+            grant(s, 1, msg.id)
+            mid = msg.id
+        s.commit()
+    with tenancy.as_user(1), c.app.state.factory() as s:
+        found = cryptosend.find_keys(s, store, ["partner@example.com"])["partner@example.com"]
+    assert found is not None and found.source == "attached" and found.auto_ok
+    assert found.fingerprint == other.fingerprint
+    raw2 = mail_with(other.public, second.public, mid="att2")
+    with c.app.state.factory() as s:
+        with tenancy.system():
+            m = s.get(Message, mid)
+            m.sha256 = store.put(raw2)
+        s.commit()
+    with tenancy.as_user(1), c.app.state.factory() as s:
+        assert cryptosend.find_keys(s, store, ["partner@example.com"])["partner@example.com"] is None
 
 
 def test_revoked_or_foreign_users_keys(send):

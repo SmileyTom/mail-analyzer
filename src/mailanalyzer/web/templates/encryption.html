@@ -104,9 +104,15 @@
     <p class="muted">{{ _("Noch kein Schlüssel.") }}</p>
     {% endfor %}
     {% if state == "open" %}
-    <form method="post" action="/settings/encryption/keys" class="s-actions">
+    <form method="post" action="/settings/encryption/keys" class="s-actions new-key">
       <input type="hidden" name="address" value="{{ address }}">
-      {% if policy.allow_pq and not simple %}<label class="inline"><input type="checkbox" name="pq"> {{ _("Post-Quanten (v6, nicht jedes Programm kann ihn lesen)") }}</label>{% endif %}
+      {% if not simple %}
+      <fieldset class="key-kinds"><legend>{{ _("Art des neuen Schlüssels") }} <a class="help-link" href="/help/encryption#schluesselarten" target="_blank" rel="noopener" title="{{ _("Erklärung in der Hilfe") }}">?</a></legend>
+        {{ kit.choice("kind", "compat", true, _("Kompatibel (empfohlen)"), _("v4 – jedes Programm kann dir verschlüsselt schreiben, auch Thunderbird und ältere GnuPG-Versionen.")) }}
+        {{ kit.choice("kind", "v4", false, _("v4 mit SEIPDv2"), _("Neuere Verschlüsselung (AEAD) für Absender, die sie kennen – Thunderbird und GnuPG bis 2.4 können solche Mails nicht lesen.")) }}
+        {% if policy.allow_pq %}{{ kit.choice("kind", "pq", false, _("Modern: Post-Quanten (v6)"), _("Schutz auch gegen künftige Quantenrechner – bisher können nur wenige Programme ihn lesen.")) }}{% endif %}
+      </fieldset>
+      {% endif %}
       <button type="submit">{{ _("Neuen Schlüssel erzeugen") }}</button>
     </form>
     {% endif %}

@@ -116,10 +116,64 @@ def test_revoke_takes_key_out_of_directory(factory, data_dir):
 def test_post_quantum_key(factory, data_dir):
     with factory() as s:
         _, k = _ring(s, 1, data_dir)
-        key = keystore.create_key(s, 1, k, "box1@example.org", pq=True)
+        key = keystore.create_key(s, 1, k, "box1@example.org", kind="pq")
         assert key.algorithm == "pq" and len(key.fingerprint) == 64
         msg = pgpcrypt.encrypt(b"pq", [key.public_data])
         assert pgpcrypt.decrypt(msg, keystore.secret_of(s, 1, k, key)).data == b"pq"
+
+
+def _protection(message: bytes) -> str | None:
+    from mailanalyzer import pgp
+    return pgp.describe_message(pgp.dearmor(message)[0][1]).protection
+
+
+def test_key_kinds_and_old_keys_made_compatible(factory, data_dir):
+    """Review 7, B3: new keys announce SEIPDv1 only (Thunderbird reads mail to them);
+    "v4 mit SEIPDv2" stays as chosen; keys from before are switched when the ring
+    opens – same fingerprint, in the directory too."""
+    from mailanalyzer import pgpcompat
+    with factory() as s:
+        _, k = _ring(s, 1, data_dir)
+        compat = keystore.create_key(s, 1, k, "box1@example.org")
+        v2 = keystore.create_key(s, 1, k, "box1@example.org", kind="v4")
+        assert (compat.algorithm, v2.algorithm) == ("cv25519", "cv25519-v2")
+        assert _protection(pgpcrypt.encrypt(b"x", [compat.public_data])) == "seipd1"
+        assert _protection(pgpcrypt.encrypt(b"x", [v2.public_data])) == "seipd2"
+        # a key as the app made it up to 1.6: algorithm cv25519, announcing SEIPDv2
+        old = pgpcrypt.generate("box1@example.org", kind="v4")
+        with tenancy.as_user(1):
+            row = UserKey(owner_id=1, address="box1@example.org", fingerprint=old.fingerprint,
+                          algorithm="cv25519", public_data=old.public,
+                          secret_box=keystore._seal(k, old.secret, keystore._key_aad(1, old.fingerprint)),
+                          source="generated")
+            s.add(row)
+            s.flush()
+        keystore._publish(s, row)
+        s.commit()
+        changed = keystore.make_compatible(s, 1, k)
+        s.commit()
+        assert [c.fingerprint for c in changed] == [old.fingerprint]
+        assert not pgpcompat.announces_seipd2(row.public_data) and pgpcompat.announces_seipd2(v2.public_data)
+        assert pgpcrypt.info(row.public_data).fingerprint == old.fingerprint
+        with tenancy.as_user(1):
+            peer = [d for d in keystore.directory_lookup(s, ["box1@example.org"])["box1@example.org"]
+                    if d.fingerprint == old.fingerprint][0]
+        assert _protection(pgpcrypt.encrypt(b"x", [peer.public_data])) == "seipd1"
+        secret = keystore.secret_of(s, 1, k, row)
+        msg = pgpcrypt.encrypt(b"Hallo", [row.public_data], signer=secret)
+        assert pgpcrypt.decrypt(msg, secret, [row.public_data]).data == b"Hallo"
+        assert keystore.make_compatible(s, 1, k) == []                     # once
+
+
+def test_compatible_refuses_what_it_cannot_sign():
+    from mailanalyzer import pgpcompat
+    with pytest.raises(pgpcompat.CompatError):
+        pgpcompat.compatible(pgpcrypt.generate("pq@example.org", kind="pq").secret)
+    with pytest.raises(pgpcompat.CompatError):
+        pgpcompat.compatible(pgpcrypt.generate("a@example.org", kind="v4").public)
+    from mailanalyzer.pgpprotect import protect_packets
+    with pytest.raises(pgpcompat.CompatError):
+        pgpcompat.compatible(protect_packets(pgpcrypt.generate("a@example.org", kind="v4").secret, "x" * 12))
 
 
 def test_wrong_app_key_is_reported(factory, data_dir, monkeypatch):

@@ -77,6 +77,14 @@ PINs or one-time codes by email.
 The check is still running in the background, usually for just a few seconds. The light stays grey
 only as long as no red or yellow reason has turned up.
 
+## Grey with arrow – Sent by you {#gesendet}
+
+Your own sent mail – sent from the app, or in the "Sent" folder with one of your sender addresses –
+never gets a red or yellow light because of its sender. It was not delivered to you, so there is
+nothing for DKIM, SPF and DMARC to check. Many providers even store the copy before signing the
+mail – our own check would then say "DMARC failed" although everything is fine. Findings in the
+content (links, attachments) still show. These mails do not count in the statistics.
+
 ## Additional notes {#hinweise}
 
 Alongside the reasons the verdict shows neutral information: whether the sender is in your address

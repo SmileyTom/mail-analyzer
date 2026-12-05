@@ -603,10 +603,13 @@ button.primary, .btn.primary { font: inherit; font-size: var(--fs-m); font-weigh
   border-radius: var(--r-s); border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); cursor: pointer; }
 button.primary:hover:not(:disabled), .btn.primary:hover { filter: brightness(1.08); }
 button.primary:disabled { opacity: .5; cursor: default; }
-.compose .fields { display: grid; gap: 4px; }
-.compose .fields label { display: grid; grid-template-columns: 80px 1fr; align-items: center; gap: 8px; color: var(--muted); }
+.compose .fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+/* minmax(0, …): a long sender address in the select must not widen the form on a phone (SR7 D3) */
+.compose .fields label { display: grid; grid-template-columns: 80px minmax(0, 1fr); align-items: center; gap: 8px; color: var(--muted); }
 .compose .fields input, .compose .fields select, .compose textarea {
-  font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-s); padding: 5px 8px; }
+  font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-s); padding: 5px 8px;
+  min-width: 0; max-width: 100%; box-sizing: border-box; }
+.compose .fields select { text-overflow: ellipsis; }
 .compose textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9286rem; line-height: 1.45; resize: vertical; }
 .compose .ref { margin: 0; }
 .compose .crypto-row { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 2px 0 0 88px;
@@ -615,7 +618,12 @@ button.primary:disabled { opacity: .5; cursor: default; }
 .compose .crypto-row select { padding: 2px 6px; }
 .compose .crypto-keys { flex-basis: 100%; display: flex; flex-direction: column; gap: 2px; }
 .compose .crypto-keys .key-warn { color: var(--warn); }
-@media (max-width: 640px) { .compose .crypto-row { margin-left: 0; } }
+@media (max-width: 640px) {
+  .compose .crypto-row { margin-left: 0; }
+  .compose .fields label { grid-template-columns: 64px minmax(0, 1fr); gap: 6px; }
+  .compose .crypto-row select { max-width: 100%; min-width: 0; }
+  .compose-bar { flex-wrap: wrap; }
+}
 .notice.decrypted { margin-bottom: 8px; }
 .emergency-code { font-size: 1.4rem; letter-spacing: 0.08em; padding: 14px 16px; border: 1px dashed var(--line);
   border-radius: var(--r-s); text-align: center; user-select: all; }
@@ -720,13 +728,15 @@ button.danger:not(.link):hover:not(:disabled), .btn.danger:hover { background: v
 .light.l-yellow::before { content: "!"; content: "!" / ""; }
 .light.l-green::before { content: "\2713"; content: "\2713" / ""; }
 .light.l-grey::before { content: "\2026"; content: "\2026" / ""; }
-.l-red { background: var(--bad); } .l-yellow { background: var(--caution); } .l-green { background: var(--good); } .l-grey { background: var(--neutral); }
+.light.l-own::before { content: "\2197"; content: "\2197" / ""; }
+.l-red { background: var(--bad); } .l-yellow { background: var(--caution); } .l-green { background: var(--good); } .l-grey, .l-own { background: var(--neutral); }
 .verdict { border-radius: var(--r-l); padding: 10px 14px; margin: 4px 0 10px; border: 1px solid var(--line); }
 .verdict-head { display: flex; align-items: center; gap: 4px; font-size: 1.2143rem; }
 .verdict .light { width: 16px; height: 16px; font-size: 11px; line-height: 16px; }
 .v-red { background: color-mix(in srgb, var(--bad) 10%, transparent); border-color: var(--bad); }
 .v-yellow { background: color-mix(in srgb, var(--caution) 12%, transparent); border-color: var(--caution); }
 .v-green { background: var(--good)14; border-color: var(--good)66; }
+.v-own { background: color-mix(in srgb, var(--neutral) 10%, transparent); }
 .reasons { margin: 6px 0 0; padding-left: 20px; }
 .reasons li { margin: 4px 0; }
 .reasons li.r-red::marker { color: var(--bad); } .reasons li.r-yellow::marker { color: var(--caution); } .reasons li.r-green::marker { color: var(--good); }
@@ -1254,3 +1264,8 @@ svg.timeline rect + rect { stroke: var(--bg); stroke-width: 0.3; }
 /* Review 7 F2: failed sign-ins since the last visit */
 .login-notice { margin: 8px 16px; }
 .login-notice form.inline-form { display: inline; margin: 0 0 0 6px; }
+/* Review 7, B3: the kind of a new OpenPGP key */
+.s-actions.new-key { flex-direction: column; align-items: stretch; }
+.s-actions.new-key > button { align-self: flex-start; }
+.key-kinds { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 0; }
+.key-kinds legend { padding: 0; margin-bottom: 4px; font-weight: 600; }

@@ -187,6 +187,39 @@ class _State:
             self.hints.append(h)
 
 
+MAX_ATTACHED = 5
+
+
+def attached_keys(root: Node) -> list[tuple[bytes, pgp.Cert]]:
+    """Public keys attached to a mail (application/pgp-keys – Proton, Mailvelope,
+    Outlook add-ins), at any depth: (data, certificate) of every readable one."""
+    out = []
+    stack = [root]
+    while stack:
+        node = stack.pop()
+        if node.ctype == "message/rfc822":
+            continue                         # a forwarded mail's keys are not the sender's
+        stack.extend(reversed(node.children))
+        if node.ctype != "application/pgp-keys":
+            continue
+        data = node.decoded(256 * 1024)
+        cert = pgp.cert_from_text(data)
+        if cert is not None:
+            out.append((data, cert))
+        if len(out) >= MAX_ATTACHED:
+            break
+    return out
+
+
+def attached_key_of(root: Node, address: str) -> tuple[bytes, pgp.Cert] | None:
+    """The attached key of ``address`` – only when exactly one attached key names it
+    (two different ones: no way to tell which is meant)."""
+    hits = [(d, c) for d, c in attached_keys(root) if address in c.emails]
+    if len({c.primary.fingerprint for _, c in hits}) != 1:
+        return None
+    return hits[0]
+
+
 def _pgp_check(st: _State, sig_data: bytes, data: bytes) -> dict:
     """Signature status with the confirmed keys first, then keys from this mail."""
     res = pgp.verify(sig_data, data, st.known_certs, st.from_addr)
@@ -390,10 +423,7 @@ def _scan(st: _State, node: Node, depth: int = 0) -> None:
         _protected_headers(st, node, signed=False)
         return
     if ct in ("application/pgp-keys",):
-        st.keys_attached += 1
-        cert = pgp.cert_from_text(node.decoded(256 * 1024))
-        if cert is not None and len(st.mail_certs) < 5:
-            st.mail_certs.append(cert)
+        st.keys_attached += 1               # read before the scan (attached_keys)
         return
     if ct.startswith("multipart/") or ct == "message/rfc822":
         for c in node.children:
@@ -492,6 +522,20 @@ class E2eModule(Module):
             data = {"items": [], "hints": [], "autocrypt": autocrypt, "truncated": True}
             return ModuleResult("none", "nur Kopfzeilen gespeichert", data)
         root = walk(ctx.raw)
+        # attached keys are known before the signatures are checked – the key is often
+        # inside the signed part itself (R7-B8); the sender's own key first
+        attached = None
+        found = attached_keys(root)
+        own = attached_key_of(root, from_addr) if from_addr else None
+        if own is not None:
+            attached = {"fingerprint": own[1].primary.fingerprint, "algo": own[1].primary.algo_name,
+                        "matches_from": True}
+        elif found:
+            attached = {"fingerprint": found[0][1].primary.fingerprint, "algo": found[0][1].primary.algo_name,
+                        "matches_from": False}
+        for _, cert in ([own] if own else []) + [f for f in found if own is None or f[1] is not own[1]]:
+            if len(st.mail_certs) < MAX_ATTACHED and cert not in st.mail_certs:
+                st.mail_certs.append(cert)
         _scan(st, root)
         _mixed(st, root)
         encrypted = bool(st.encrypted_paths)
@@ -519,7 +563,7 @@ class E2eModule(Module):
         methods = sorted({f"{i.kind}:{i.form}" for i in st.items})
         data = {"items": [i.as_dict() for i in st.items[:30]], "encrypted": encrypted, "signed": signed,
                 "methods": methods, "hints": st.hints, "autocrypt": autocrypt,
-                "keys_attached": st.keys_attached, "header_protection": header_protection,
+                "keys_attached": st.keys_attached, "attached_key": attached, "header_protection": header_protection,
                 "inner_headers": st.inner_headers, "findings": findings,
                 "signature": _best(st.items), "from": from_addr}
         if not st.items:

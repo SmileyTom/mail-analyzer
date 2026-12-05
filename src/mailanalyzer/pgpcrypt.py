@@ -10,10 +10,13 @@ this file. Errors become :class:`PgpError`.
 
 Keys:
 
-* default: v4 key (RFC 4880 profile) with Ed25519 for signatures and
-  Cv25519 for encryption – readable by GnuPG, Thunderbird and most others;
-* ``pq=True``: v6 key (RFC 9580) with ML-DSA-65 + Ed25519 and ML-KEM-768 +
-  X25519 (RFC 9980) – only for recipients whose programs know it.
+* ``compat`` (default): v4 key (RFC 4880 profile) with Ed25519 for signatures
+  and Cv25519 for encryption that announces SEIPDv1 only (``pgpcompat.py``) –
+  Thunderbird, GnuPG 2.2/2.4 and every other program can read mail to it;
+* ``v4``: the same key as Sequoia makes it, announcing SEIPDv2 too – senders
+  that know it encrypt with AEAD (OCB), which Thunderbird cannot read;
+* ``pq``: v6 key (RFC 9580) with ML-DSA-65 + Ed25519 and ML-KEM-768 + X25519
+  (RFC 9980) – only for recipients whose programs know it.
 
 The user id is the bare address (``<name@example.org>``): no real name in a
 key that is handed out with every mail.
@@ -23,8 +26,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-ALGORITHMS = {"cv25519": "Ed25519/Cv25519 (v4)", "pq": "ML-DSA-65+Ed25519 / ML-KEM-768+X25519 (v6)",
-              "imported": "importiert", "smime": "S/MIME"}
+ALGORITHMS = {"cv25519": "Ed25519/Cv25519 (v4, kompatibel)", "cv25519-v2": "Ed25519/Cv25519 (v4 mit SEIPDv2)",
+              "pq": "ML-DSA-65+Ed25519 / ML-KEM-768+X25519 (v6)", "imported": "importiert", "smime": "S/MIME"}
+KINDS = ("compat", "v4", "pq")              # what a user can choose for a new key (Review 7, B3)
+_ALGORITHM_OF = {"compat": "cv25519", "v4": "cv25519-v2", "pq": "pq"}
 _PW_MAGIC = b"MA-PW1\x00"           # an imported key that keeps its own passphrase (see pack_secret)
 MAX_KEY_BYTES = 256 * 1024          # a certificate or key handed in by a user
 
@@ -46,7 +51,7 @@ class NewKey:
     fingerprint: str        # lower-case hex
     public: bytes           # binary certificate (no secrets)
     secret: bytes           # binary transferable secret key
-    algorithm: str          # cv25519 | pq
+    algorithm: str          # cv25519 (compatible) | cv25519-v2 | pq
 
 
 @dataclass(frozen=True)
@@ -64,19 +69,27 @@ class Decrypted:
     signers: tuple[str, ...]      # fingerprints of certificates with a valid signature
 
 
-def generate(address: str, pq: bool = False) -> NewKey:
+def generate(address: str, kind: str = "compat") -> NewKey:
+    """``kind``: compat | v4 | pq (see above)."""
+    if kind not in KINDS:
+        raise PgpError(f"unknown key kind {kind}")
     sq = _sq()
     try:
-        if pq:
+        if kind == "pq":
             tsk = sq.Tsk.generate(f"<{address}>", profile=sq.Profile.RFC9580,
                                   cipher_suite=sq.CipherSuite.MLDSA65_Ed25519)
         else:
             tsk = sq.Tsk.generate(f"<{address}>", profile=sq.Profile.RFC4880,
                                   cipher_suite=sq.CipherSuite.Cv25519)
         cert = tsk.extract_certificate()
-        return NewKey(cert.fingerprint.lower(), bytes(cert), bytes(tsk), "pq" if pq else "cv25519")
+        fingerprint, secret = cert.fingerprint.lower(), bytes(tsk)
     except Exception as exc:       # noqa: BLE001 – pysequoia raises plain exceptions
         raise PgpError(f"key generation failed: {exc}") from exc
+    if kind == "compat":
+        from . import pgpcompat
+        secret = pgpcompat.compatible(secret)
+        return NewKey(fingerprint, public_part(secret), secret, _ALGORITHM_OF[kind])
+    return NewKey(fingerprint, bytes(cert), secret, _ALGORITHM_OF[kind])
 
 
 def pack_secret(tsk: bytes, password: str | None) -> bytes:

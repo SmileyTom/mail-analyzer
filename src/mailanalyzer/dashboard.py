@@ -148,7 +148,8 @@ def build(s: Session, days: int = 90, account: str = "", now: datetime | None = 
     now = now or datetime.now(timezone.utc)
     d = Dashboard(days=days, generated_at=now)
     # mails dated in the future (broken Date header, e.g. year 2106) would add bogus months
-    base = select(Message.id).where(Message.source != "upload",
+    # the user's own sent copies were not delivered to them – no received mail (SR7 C8)
+    base = select(Message.id).where(Message.source != "upload", Message.own_sent.is_(False),
                                     or_(Message.date.is_(None), Message.date <= now + timedelta(days=2)))
     if days > 0:
         base = base.where(Message.date >= now - timedelta(days=days))

@@ -117,6 +117,9 @@ class Message(Base):
     has_attachments: Mapped[bool] = mapped_column(Boolean, default=False)
     # too large: only the headers are stored (sync max_message_mb), the full mail stays on the server
     truncated: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # a copy of the user's own sent mail (stored when sending, or in a Sent folder from
+    # an own address): never delivered, DKIM/SPF/DMARC do not apply (SR7 C8)
+    own_sent: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     snippet: Mapped[str | None] = mapped_column(Text)
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     # (upload_name / deleted_on_server_at are per user since 0017: see MessageUserState)

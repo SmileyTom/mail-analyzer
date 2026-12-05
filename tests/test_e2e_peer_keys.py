@@ -19,8 +19,10 @@ STRANGER = "fremd@example.net"
 @pytest.fixture(autouse=True)
 def _fresh_limits():
     cryptosend._ks_use.clear()
+    cryptosend._wkd_use.clear()
     yield
     cryptosend._ks_use.clear()
+    cryptosend._wkd_use.clear()
 
 
 class FakeKeyserver:
@@ -95,6 +97,34 @@ def test_keyserver_only_with_the_switch_and_not_automatic(send, monkeypatch):
     j = _crypto(c, draft_id, {**fields, "crypto": "encrypt"})
     assert j["action"] == "encrypt" and j["possible"]                                    # … but "Encrypt" works
     assert len(_peer_rows(c)) == 1
+
+
+def test_wkd_while_writing(send, monkeypatch):
+    """R7-B4: with the admin switch "Web Key Directory" on, the recipient's domain is
+    asked while writing (before keys.openpgp.org); its key counts as confirmed."""
+    c = send
+    stranger = pgpcrypt.generate(STRANGER)
+    urls: list[str] = []
+
+    def fake(url: str, limit: int) -> bytes:
+        urls.append(url)
+        if url.startswith("https://openpgpkey.example.net/"):
+            return stranger.public
+        raise netchecks.FetchError("HTTP 404")
+
+    monkeypatch.setattr(netchecks, "wkd_quick", fake)
+    monkeypatch.setattr(netchecks, "https_get", FakeKeyserver())
+    draft_id, fields = _draft(c, to=STRANGER)
+    assert _crypto(c, draft_id, fields)["missing"] == [STRANGER] and urls == []        # switch off
+    monkeypatch.setattr(c.app.state.config.checks, "wkd", True)
+    j = _crypto(c, draft_id, fields)
+    assert j["sources"] == {STRANGER: "wkd"} and j["trust"] == {STRANGER: "domain"} and j["action"] == "encrypt"
+    assert len(urls) == 1
+    _crypto(c, draft_id, fields)
+    assert len(urls) == 1                                                              # cached
+    with c.app.state.factory() as s:
+        with tenancy.system():
+            assert s.scalar(select(PeerKey.status).where(PeerKey.address == STRANGER, PeerKey.source == "wkd")) == "ok"
 
 
 def test_confirming_a_fingerprint_and_a_changed_key(send, monkeypatch):

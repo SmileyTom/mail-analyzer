@@ -49,9 +49,14 @@ class FetchError(Exception):
     pass
 
 
-def https_get(url: str, limit: int, agent: str = "mail-analyzer", timeout: float = TIMEOUT) -> bytes:
+def https_get(url: str, limit: int, agent: str = "mail-analyzer", timeout: float = TIMEOUT,
+              total: float | None = None) -> bytes:
     """GET over HTTPS to a public address, at most ``limit`` bytes, no redirects
-    (RFC 8461 forbids them for MTA-STS; WKD has no need for them)."""
+    (RFC 8461 forbids them for MTA-STS; WKD has no need for them). ``timeout``
+    limits each network step, ``total`` the whole request (default: 1.5 × timeout) –
+    a server that trickles its answer byte by byte cannot hold the caller (SR7 C4)."""
+    import time as _time
+    deadline = _time.monotonic() + (total if total is not None else timeout * 1.5)
     u = urlsplit(url)
     if u.scheme != "https" or not u.hostname:
         raise FetchError("nur https")
@@ -76,7 +81,19 @@ def https_get(url: str, limit: int, agent: str = "mail-analyzer", timeout: float
         r = conn.getresponse()
         if r.status != 200:
             raise FetchError(f"HTTP {r.status}")
-        data = r.read(limit + 1)
+        data = b""
+        while len(data) <= limit:
+            left = deadline - _time.monotonic()
+            if left <= 0:
+                raise FetchError("Zeitlimit überschritten")
+            sock.settimeout(min(timeout, left))
+            try:
+                chunk = r.read1(min(16384, limit + 1 - len(data)))
+            except TimeoutError as exc:
+                raise FetchError("Zeitlimit überschritten") from exc
+            if not chunk:
+                break
+            data += chunk
         if len(data) > limit:
             raise FetchError(f"größer als {limit // 1024} KB")
         return data
@@ -116,6 +133,13 @@ class KeyResult:
     key: bytes | None = None
     fingerprint: str | None = None
     error: str | None = None
+
+
+WKD_WRITE_TIMEOUT = 3                       # while writing: both URLs together stay short
+
+
+def wkd_quick(url: str, limit: int) -> bytes:
+    return https_get(url, limit, timeout=WKD_WRITE_TIMEOUT, total=WKD_WRITE_TIMEOUT)
 
 
 def fetch_wkd(addr: str, fetcher=https_get) -> KeyResult:

@@ -75,9 +75,16 @@ verschlüsselte Mail ist von selbst auf „Verschlüsseln“ gestellt.
 Woher die App die Schlüssel der Empfänger kennt, in dieser Reihenfolge:
 
 1. **Benutzer dieser App** – immer, über alle ihre Postfächer.
-2. **Autocrypt** – aus der neuesten Mail dieser Adresse, deren DKIM- oder DMARC-Prüfung bestanden
-   hat. Einen Schlüssel aus einer ungeprüften Mail könnte jeder untergeschoben haben.
-3. **Web Key Directory** der Domain des Empfängers.
+2. **Autocrypt oder angehängter Schlüssel** – aus der neuesten Mail dieser Adresse, deren
+   DMARC-Prüfung bestanden hat oder die eine gültige DKIM-Signatur *ihrer eigenen* Domain trägt:
+   der Schlüssel aus der Kopfzeile „Autocrypt“ oder – wie Proton, Mailvelope und Outlook-Add-ins es
+   machen – ein angehängter öffentlicher Schlüssel, wenn genau ein angehängter Schlüssel zu der
+   Adresse passt. Einen Schlüssel aus einer ungeprüften Mail könnte jeder untergeschoben haben; eine
+   DKIM-Signatur einer *fremden* Domain beweist nichts über den Absender.
+3. **Web Key Directory** der Domain des Empfängers – wenn der Admin „OpenPGP-Schlüssel per WKD
+   laden“ eingeschaltet hat: beim Schreiben für Empfänger ohne einen der Schlüssel oben (die Domain
+   erfährt dabei, dass jemand an diese Adresse schreibt) und im Hintergrund für Absender signierter
+   Mails.
 4. **keys.openpgp.org** – nur, wenn der Admin die Suche eingeschaltet hat, nur beim Schreiben und
    nur für Empfänger ohne einen der Schlüssel oben. Die Adresse des Empfängers geht dabei an
    keys.openpgp.org. Der Dienst gibt einen Schlüssel nur heraus, wenn sein Inhaber die Adresse per
@@ -123,7 +130,7 @@ unterscheidet:
 |---|---|---|
 | automatisch bestätigt | Benutzer dieser App | ja |
 | von der Domain bestätigt | Web Key Directory | ja |
-| unbestätigt | Autocrypt | ja (so ist Autocrypt gedacht) |
+| unbestätigt | Autocrypt oder angehängter Schlüssel | ja (so ist Autocrypt gedacht) |
 | unbestätigt | keys.openpgp.org | erst nach dem Bestätigen |
 | von dir bestätigt | du hast den Fingerabdruck verglichen | ja |
 | ⚠ anderer Schlüssel als der bestätigte | der Schlüssel hat sich geändert | erst nach erneutem Bestätigen |
@@ -153,8 +160,28 @@ In der Expertenansicht siehst du für jede Absenderadresse:
 - **Öffentlichen Schlüssel laden** als `.asc`-Datei für andere Programme,
 - **Zurückziehen**: Der Schlüssel wird nicht mehr veröffentlicht. Alte Mails bleiben lesbar,
   neue Mails an dich gehen an einen neuen Schlüssel.
-- **Neuen Schlüssel erzeugen**, auf Wunsch als **Post-Quanten-Schlüssel** (OpenPGP v6), wenn der
-  Admin das erlaubt. Ältere Programme können ihn noch nicht lesen.
+- **Neuen Schlüssel erzeugen** – in einer von drei Arten (siehe unten).
+
+### Welche Art von Schlüssel? {#schluesselarten}
+
+Ein Schlüssel sagt jedem, der an dich schreibt, welche Verschlüsselung er verwenden darf. Daher
+die Wahl – im Zweifel die erste:
+
+| Art | Wer kann dir schreiben? | Wann wählen? |
+|---|---|---|
+| **Kompatibel** (empfohlen, Standard) | Jedes Programm: Thunderbird, GnuPG, Proton, Outlook-Add-ins, Apps auf dem Handy | Immer, wenn du nicht genau weißt, womit deine Gesprächspartner schreiben. |
+| **v4 mit SEIPDv2** | Programme, die die neuere Verschlüsselung (AEAD) kennen, z. B. Proton, GnuPG ab 2.5 – **Thunderbird und GnuPG bis 2.4 nicht**: Dort kommt eine solche Mail leer oder gar nicht an. | Nur wenn alle deine Gesprächspartner solche Programme nutzen. |
+| **Modern: Post-Quanten (v6)** | Nur wenige, sehr neue Programme | Zum Ausprobieren oder für Partner, die es ausdrücklich können – wenn der Admin es erlaubt. |
+
+Technisch sind „Kompatibel“ und „v4 mit SEIPDv2“ derselbe Schlüssel (Ed25519/Cv25519, OpenPGP v4).
+Der Unterschied ist nur, was er ankündigt: „Kompatibel“ bittet um das bewährte Verfahren SEIPDv1,
+das jedes Programm lesen kann. Sicher sind beide; SEIPDv2 schützt zusätzlich mit AEAD.
+
+Schlüssel, die die App bis Version 1.6 erzeugt hat, kündigen SEIPDv2 an. Beim nächsten Anmelden
+oder Entsperren stellt die App sie auf „Kompatibel“ um – Fingerabdruck und Schlüssel bleiben
+gleich, nur die Selbstsignatur wird neu ausgestellt (auch im Verzeichnis für die anderen Benutzer).
+Hast du den öffentlichen Schlüssel schon an jemanden mit Thunderbird gegeben, schick ihn danach
+noch einmal.
 
 ## Vorhandene Schlüssel importieren {#import}
 

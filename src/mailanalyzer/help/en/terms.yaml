@@ -215,6 +215,7 @@ traffic-light:
     green: "Looks fine – sender confirmed, nothing suspicious found."
     green-unconfirmed: "Looks fine – nothing suspicious found. The sender is not confirmed, though (no DMARC); with your setting that does not make the light yellow."
     grey: "Still being checked."
+    own: "Sent by you – your own copy. The check of the sending server does not apply to it."
 
 known-sender:
   title: Known sender

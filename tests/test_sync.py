@@ -332,3 +332,34 @@ def test_condstore_flag_refresh_with_explicit_uids(syncer, factory, clock):
     syncer.run(imap)
     with factory() as s:
         assert s.scalar(select(Location)).is_seen
+
+
+def test_own_mail_in_sent_folder_is_marked(syncer, factory):
+    """SR7 C8: a copy in "Sent" from the mailbox's own address was not delivered to the
+    user – no delivery checks, no red light. Mail from others in "Sent", and own mail in
+    other folders, stays as it is."""
+    from types import SimpleNamespace
+
+    from mailanalyzer.verdict import level_for_list
+    imap = FakeIMAP()
+    own = make_raw(1).replace(b"Sender 1 <sender1@example.org>", b"Ich <ME@gmx.de>")
+    imap.add("Gesendet", own)
+    imap.add("Gesendet", make_raw(2))                                         # someone else's address
+    imap.add("INBOX", make_raw(3).replace(b"sender3@example.org", b"me@gmx.de"))  # own address, inbox
+    stats = syncer.run(imap)
+    assert stats["own_sent"] == 1
+    with factory() as s:
+        marked = {m.subject: m.own_sent for m in s.scalars(select(Message))}
+    assert marked == {"Test message 1": True, "Test message 2": False, "Test message 3": False}
+    assert "own_sent" not in syncer.run(imap)                                  # marked once
+    row = dict(auth_dmarc="fail", auth_dmarc_delivery=None, content_risk="none", analysis_version=99,
+               from_name="Ich", from_addr="me@gmx.de", contact_check=None, ai_verdict=None)
+    assert level_for_list(SimpleNamespace(**row, own_sent=True)) == "own"
+    assert level_for_list(SimpleNamespace(**row, own_sent=False)) == "red"
+    assert level_for_list(SimpleNamespace(**{**row, "content_risk": "high"}, own_sent=True)) == "red"
+    from mailanalyzer.verdict import verdict
+    v = verdict(None, SimpleNamespace(**row, own_sent=True), [], pending=False)
+    assert v.level == "own" and v.headline == "Von dir gesendet"
+    v = verdict(None, SimpleNamespace(**row, own_sent=True),
+                [{"level": "high", "area": "link", "title": "Link auf eine IP-Adresse statt Domain"}], pending=False)
+    assert v.level == "red"

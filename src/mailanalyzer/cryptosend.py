@@ -8,6 +8,9 @@ Keys of recipients, best first:
   received *with a passing DMARC check or a DKIM signature of the sender's own
   domain* (Autocrypt header; a header
   in an unauthenticated mail could be planted by anyone),
+* ``attached``  – the same, from a public key attached to such a mail
+  (application/pgp-keys, as Proton, Mailvelope and Outlook add-ins send it) when
+  exactly one attached key names the address (Review 7, B8),
 * ``wkd``       – the Web Key Directory of the domain (peer_key, fetched by
   the domain checks),
 * ``keyserver`` – keys.openpgp.org, only if the admin switched it on and only
@@ -62,7 +65,7 @@ class RecipientKey:
     address: str
     data: bytes
     fingerprint: str
-    source: str               # app | autocrypt | wkd | keyserver
+    source: str               # app | autocrypt | attached | wkd | keyserver
     prefer_encrypt: bool = False
     trust: str = ""           # app | domain | confirmed | unconfirmed | changed (see the module text)
 
@@ -70,7 +73,7 @@ class RecipientKey:
     def auto_ok(self) -> bool:
         """May be used for automatic encryption without asking."""
         return self.trust in ("app", "domain", "confirmed") or (
-            self.trust == "unconfirmed" and self.source == "autocrypt")
+            self.trust == "unconfirmed" and self.source in ("autocrypt", "attached"))
 
 
 @dataclass
@@ -117,7 +120,7 @@ def authenticated_sender(s: Session, msg: Message, address: str) -> bool:
 
 
 def _learned(s: Session, store, address: str) -> RecipientKey | None:
-    from .analysis.e2e import parse_autocrypt
+    from .analysis.e2e import attached_key_of, parse_autocrypt, walk
     from .parsing import raw_headers
     rows = s.scalars(select(Message).where(Message.from_addr == address,
                                            or_(Message.auth_dmarc == "pass", Message.auth_dkim == "pass"))
@@ -137,13 +140,21 @@ def _learned(s: Session, store, address: str) -> RecipientKey | None:
             fpr = _usable(ac["keydata"])
             if fpr:
                 return RecipientKey(address, ac["keydata"], fpr, "autocrypt", ac["prefer_encrypt"])
-        # the newest authenticated mail without a header ends the search (Autocrypt: key no longer offered)
+        try:
+            att = attached_key_of(walk(raw if b"\r\n" in raw[:4096] else raw.replace(b"\n", b"\r\n")), address)
+        except Exception:                     # noqa: BLE001 – a broken mail offers no key
+            att = None
+        fpr = _usable(att[0]) if att else None
+        if fpr:
+            return RecipientKey(address, att[0], fpr, "attached", False)
+        # the newest authenticated mail without a key ends the search (Autocrypt: key no longer offered)
         return None
     return None
 
 
 PEER_SOURCES = ("wkd", "keyserver")             # peer_key rows, best first
-_TRUST = {"app": "app", "wkd": "domain", "autocrypt": "unconfirmed", "keyserver": "unconfirmed"}
+_TRUST = {"app": "app", "wkd": "domain", "autocrypt": "unconfirmed", "attached": "unconfirmed",
+          "keyserver": "unconfirmed"}
 
 
 def _candidates(s: Session, store, addr: str, directory: dict):
@@ -203,21 +214,44 @@ _ks_use: dict[int, list[float]] = {}
 _ks_lock = threading.Lock()
 
 
-def _ks_allowed(uid: int) -> bool:
-    now = time.monotonic()
-    with _ks_lock:
-        used = [t for t in _ks_use.get(uid, []) if now - t < 3600]
-        if len(used) >= KS_PER_HOUR:
-            _ks_use[uid] = used
-            return False
-        _ks_use[uid] = used + [now]
-        return True
-
-
 def keyserver_lookup(s: Session, uid: int, addresses: list[str], fetch=None,
                      now: datetime | None = None) -> dict[str, str]:
     """Ask keys.openpgp.org for addresses without any other key (the caller checks the
     admin switch). Cached in peer_key for everybody. Returns address → ok | none | later."""
+    from . import netchecks
+    return _peer_lookup(s, uid, addresses, "keyserver", lambda a: netchecks.fetch_keyserver(a, fetch),
+                        _ks_use, now)
+
+
+WKD_HIT = timedelta(days=7)         # as the background refresh (netchecks.REFRESH)
+_wkd_use: dict[int, list[float]] = {}
+
+
+def wkd_lookup(s: Session, uid: int, addresses: list[str], fetch=None,
+               now: datetime | None = None) -> dict[str, str]:
+    """The Web Key Directory of the recipients' domains, while writing, for addresses
+    without an app, Autocrypt or attached key (R7-B4; the caller checks the admin
+    switch "checks.wkd"). Short time limits; cached in peer_key like the background
+    refresh of senders' keys."""
+    from . import netchecks
+    fetcher = fetch or netchecks.wkd_quick
+    return _peer_lookup(s, uid, addresses, "wkd", lambda a: netchecks.fetch_wkd(a, fetcher), _wkd_use, now,
+                        hit=WKD_HIT)
+
+
+def _allowed(use: dict[int, list[float]], uid: int) -> bool:
+    now = time.monotonic()
+    with _ks_lock:
+        used = [t for t in use.get(uid, []) if now - t < 3600]
+        if len(used) >= KS_PER_HOUR:
+            use[uid] = used
+            return False
+        use[uid] = used + [now]
+        return True
+
+
+def _peer_lookup(s: Session, uid: int, addresses: list[str], source: str, fetch_one, use: dict,
+                 now: datetime | None, hit: timedelta = KS_HIT, miss: timedelta = KS_MISS) -> dict[str, str]:
     from . import netchecks, tenancy
     now = now or datetime.now(timezone.utc)
     out: dict[str, str] = {}
@@ -226,17 +260,17 @@ def keyserver_lookup(s: Session, uid: int, addresses: list[str], fetch=None,
     for addr in wanted:
         if len(addr) > 320:
             continue
-        row = s.scalar(select(PeerKey).where(PeerKey.address == addr, PeerKey.source == "keyserver"))
+        row = s.scalar(select(PeerKey).where(PeerKey.address == addr, PeerKey.source == source))
         if row is not None:
             age = now - netchecks._aware(row.fetched_at)
-            if age < (KS_HIT if row.status == "ok" else KS_MISS):
+            if age < (hit if row.status == "ok" else miss):
                 out[addr] = "ok" if row.status == "ok" else ("none" if row.status == "none" else "later")
                 continue
-        if fetched >= KS_PER_REQUEST or not _ks_allowed(uid):
+        if fetched >= KS_PER_REQUEST or not _allowed(use, uid):
             out[addr] = "later"
             continue
         fetched += 1
-        res = netchecks.fetch_keyserver(addr, fetch)
+        res = fetch_one(addr)
         if res.status == "ok" and not _usable(res.key or b""):
             res = netchecks.KeyResult("none", error="kein Schlüssel zum Verschlüsseln")
         s.flush()                            # the user's own pending changes: still as that user
@@ -244,7 +278,7 @@ def keyserver_lookup(s: Session, uid: int, addresses: list[str], fetch=None,
             try:
                 with s.begin_nested():
                     if row is None:
-                        row = PeerKey(address=addr, source="keyserver", first_seen_at=now)
+                        row = PeerKey(address=addr, source=source, first_seen_at=now)
                         s.add(row)
                     row.status, row.key_data, row.fingerprint = res.status, res.key, res.fingerprint
                     row.error, row.fetched_at = (res.error or None) and res.error[:255], now
@@ -252,7 +286,7 @@ def keyserver_lookup(s: Session, uid: int, addresses: list[str], fetch=None,
                 pass
         out[addr] = "ok" if res.status == "ok" else ("none" if res.status == "none" else "later")
         if res.status == "error":
-            log.info("keyserver %s: %s", addr.rpartition("@")[2], res.error)
+            log.info("%s %s: %s", source, addr.rpartition("@")[2], res.error)
     return out
 
 

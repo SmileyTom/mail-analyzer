@@ -70,7 +70,7 @@ def test_admin_can_switch_the_export_off(send):
 
 
 def test_post_quantum_key_is_protected_too():
-    key = pgpcrypt.generate("pq@example.org", pq=True)
+    key = pgpcrypt.generate("pq@example.org", kind="pq")
     armored = pgpprotect.protect(key.secret, PW)
     assert pgpcrypt.opens_with(armored.encode(), PW) and not pgpcrypt.opens_with(armored.encode(), None)
     with pytest.raises(pgpprotect.ProtectError):

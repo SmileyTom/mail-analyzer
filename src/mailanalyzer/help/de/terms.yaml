@@ -216,6 +216,7 @@ traffic-light:
     green: "Unauffällig – Absender bestätigt, nichts Verdächtiges gefunden."
     green-unconfirmed: "Unauffällig – nichts Verdächtiges gefunden. Der Absender ist aber nicht bestätigt (kein DMARC); nach deiner Einstellung macht das die Ampel nicht gelb."
     grey: "Wird noch geprüft."
+    own: "Von dir gesendet – deine eigene Kopie. Die Prüfung des Absender-Servers trifft auf sie nicht zu."
 
 known-sender:
   title: Bekannter Absender

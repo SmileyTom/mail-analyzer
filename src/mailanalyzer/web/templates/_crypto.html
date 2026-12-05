@@ -70,6 +70,9 @@
 {% if ED.get("autocrypt") %}{% set ac = ED["autocrypt"] %}
 <p>{{ _("Autocrypt: Der Absender bietet einen OpenPGP-Schlüssel an") }} <span class="mono">{{ ac.fingerprint }}</span> ({{ ac.algo }}){% if ac.prefer_encrypt %} · {{ _("möchte verschlüsselte Antworten") }}{% endif %}{% if not ac.matches_from %} · <strong>{{ _("Adresse passt nicht zum Absender") }}</strong>{% endif %}.</p>
 {% endif %}
+{% if ED.get("attached_key") %}{% set ak = ED["attached_key"] %}
+<p>{{ _("Schlüssel angehängt: Die Mail enthält einen öffentlichen OpenPGP-Schlüssel") }} <span class="mono">{{ ak.fingerprint }}</span> ({{ ak.algo }}){% if not ak.matches_from %} · <strong>{{ _("Adresse passt nicht zum Absender") }}</strong>{% endif %}.</p>
+{% endif %}
 {% if ED.get("hints") %}
 <ul class="reasons">
   {% for h in ED["hints"] %}{% if h.code in p.hint_texts %}

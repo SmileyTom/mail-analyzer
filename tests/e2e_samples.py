@@ -107,6 +107,22 @@ def pgp_mime_signed(key: PgpKey, text: bytes = b"Hallo Bob,\r\nbis morgen.\r\n",
     return mail(h, body)
 
 
+def pgp_mime_signed_with_key(key: PgpKey, attach: bytes | None = None) -> bytes:
+    """As Proton sends it: PGP/MIME signed, the public key attached inside the signed
+    part, no Autocrypt header."""
+    attach = key.public() if attach is None else attach
+    part = (b'Content-Type: multipart/mixed; boundary="m1"\r\n\r\n--m1\r\n'
+            b"Content-Type: text/plain; charset=utf-8\r\n\r\nHallo Bob\r\n--m1\r\n"
+            b'Content-Type: application/pgp-keys; name="publickey.asc"\r\n'
+            b'Content-Disposition: attachment; filename="publickey.asc"\r\n\r\n'
+            + armor("PUBLIC KEY BLOCK", attach) + b"\r\n--m1--")
+    sig = armor("SIGNATURE", key.sign(part))
+    body = (b"--b1\r\n" + part + b"\r\n--b1\r\nContent-Type: application/pgp-signature; name=\"signature.asc\"\r\n\r\n"
+            + sig + b"\r\n--b1--\r\n")
+    return mail({**BASE, "Content-Type": 'multipart/signed; micalg=pgp-sha256; protocol="application/pgp-signature"; '
+                                         'boundary="b1"'}, body)
+
+
 def inline_signed(key: PgpKey, text: str = "Treffen um 10 Uhr.\n- Alice") -> bytes:
     lines = text.split("\n")
     signed = "\r\n".join(lines).encode()
