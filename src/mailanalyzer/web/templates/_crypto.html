@@ -49,7 +49,7 @@
     {% if sg.key_id %}<tr><th>{{ _("Schlüssel") }}</th><td class="mono">{{ sg.fingerprint or sg.key_id }}{% if sg.algo %} · {{ sg.algo }}{% endif %}{% if sg.hash %} · {{ sg.hash }}{% endif %}</td></tr>{% endif %}
     {% if sg.key_source %}<tr><th>{{ _("Schlüssel aus") }}</th><td>{{ _("Web Key Directory der Domain") if sg.key_source == "wkd" else _("dieser Mail (nicht bestätigt)") }}</td></tr>{% endif %}
     {% if sg.uid_match is not none and sg.uid_match is defined %}<tr><th>{{ _("Passt zum Absender") }}</th><td>{{ _("ja") if sg.uid_match else _("nein") }}</td></tr>{% endif %}
-    {% if sg.created %}<tr><th>{{ _("Signiert am") }}</th><td>{{ sg.created|replace("T", " ") }}</td></tr>{% endif %}
+    {% if sg.created %}<tr><th>{{ _("Signiert am") }}</th><td>{{ sg.created|isodt }}</td></tr>{% endif %}
     {% endif %}
     {% for sg in it.signers or [] %}
     <tr><th>{{ _("Signatur") }}</th><td><span class="st s-{{ SIGCLS.get(sg.status, 'neutral') }}">{{ SIG.get(sg.status, sg.status) }}</span>
@@ -58,7 +58,7 @@
     {% if sg.emails %}<tr><th>{{ _("Adressen") }}</th><td class="mono">{{ sg.emails|join(", ") }}{% if sg.from_match is not none %} · {{ _("passt zum Absender") if sg.from_match else _("passt nicht zum Absender") }}{% endif %}</td></tr>{% endif %}
     {% if sg.chain %}<tr><th>{{ _("Zertifikatskette") }}</th><td>{{ CHAIN.get(sg.chain, sg.chain) }}{% if sg.chain_error %} <span class="muted">({{ sg.chain_error }})</span>{% endif %}</td></tr>{% endif %}
     {% if sg.algo %}<tr><th>{{ _("Verfahren") }}</th><td>{{ sg.algo }}{% if sg.bits %}-{{ sg.bits }}{% endif %} · {{ sg.hash }}</td></tr>{% endif %}
-    {% if sg.signing_time %}<tr><th>{{ _("Signiert am (laut Absender)") }}</th><td>{{ sg.signing_time|replace("T", " ") }}</td></tr>{% endif %}
+    {% if sg.signing_time %}<tr><th>{{ _("Signiert am (laut Absender)") }}</th><td>{{ sg.signing_time|isodt }}</td></tr>{% endif %}
     {% if sg.not_after %}<tr><th>{{ _("Zertifikat gültig bis") }}</th><td>{{ sg.not_after[:10] }}</td></tr>{% endif %}
     {% endfor %}
   </table>

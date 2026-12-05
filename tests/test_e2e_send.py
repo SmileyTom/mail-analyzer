@@ -104,7 +104,7 @@ def test_encrypted_mail_is_readable_by_recipient_and_sender(send):
     assert b"Geheim" not in raw                                   # neither subject nor text on the way
     outer = message_from_bytes(raw, policy=policy.default)
     assert outer.get_content_type() == "multipart/encrypted"
-    assert outer["Subject"] == "..." and outer["To"] == "box2@example.org"
+    assert outer["Subject"] == "[...]" and outer["To"] == "box2@example.org"
     assert outer["Autocrypt"].startswith("addr=box1@example.org; prefer-encrypt=mutual; keydata=")
     armored = re.search(rb"-----BEGIN PGP MESSAGE-----.*?-----END PGP MESSAGE-----", raw, re.S).group(0)
     for uid in (2, 1):                                            # the recipient and the own copy in "Sent"
@@ -112,12 +112,21 @@ def test_encrypted_mail_is_readable_by_recipient_and_sender(send):
         assert dec.signers == (_key(c, 1).fingerprint,)
         assert b"Subject: Geheimer Betreff" in dec.data and b"Geheimer Text" in dec.data
         assert b'protected-headers="v1"' in dec.data and b'hp="cipher"' in dec.data
+    # the outbox keeps the placeholder, not the protected subject (SR7 C3), and lists say so (D2)
+    out_id = r.json()["outgoing_id"]
+    with c.app.state.factory() as s:
+        with tenancy.system():
+            assert s.get(Outgoing, out_id).subject == cryptosend.HIDDEN_SUBJECT
+    for page in ("/mail?view=outbox", f"/mail?view=outbox&out={out_id}"):
+        text = c.get(page).text
+        assert "Verschlüsselter Betreff" in text and "Geheimer Betreff" not in text
     # the app itself reads it as anna: decrypted, protected subject, confirmed signature
     _sign_in(c, 2)
     mid = _store(c, b"Received: by mx.example.org\r\n" + raw, 2)      # as delivered to anna
     pane = c.get(f"/messages/{mid}/pane").text
     assert "Entschlüsselt – nur für dich" in pane and "Geheimer Betreff" in pane
     assert "Signiert vom Absender (Schlüssel bestätigt)" in pane
+    assert "Verschlüsselter Betreff" in c.get("/mail?view=all").text   # the list, without a stored subject
 
 
 def test_subject_stays_visible_when_the_admin_says_so(send):
@@ -128,6 +137,9 @@ def test_subject_stays_visible_when_the_admin_says_so(send):
     raw = _sent(c, r.json()["outgoing_id"])
     assert message_from_bytes(raw, policy=policy.default)["Subject"] == "Geheimer Betreff"
     assert b"Geheimer Text" not in raw
+    with c.app.state.factory() as s:
+        with tenancy.system():
+            assert s.get(Outgoing, r.json()["outgoing_id"]).subject == "Geheimer Betreff"
 
 
 def test_encrypt_chosen_but_key_missing_is_not_sent(send):

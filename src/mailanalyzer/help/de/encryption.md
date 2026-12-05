@@ -40,7 +40,7 @@ und Schlüssel aus dem Web Key Directory gelten als bestätigt).
   Backup. Nur wenn der Admin **Entschlüsselten Text für die Suche speichern** eingeschaltet hat,
   merkt sich die App Betreff und Text für deine Suche – nie bei strengem Schutz.
 - **Inhalte von außen** (Bilder, Schriften) lädt eine entschlüsselte Mail nie nach.
-- Ein geschützter Betreff ([RFC 9788](e2e#hinweise)) ersetzt das „...“, das unterwegs zu sehen war.
+- Ein geschützter Betreff ([RFC 9788](e2e#hinweise)) ersetzt das „[...]“ (oder „...“), das unterwegs zu sehen war.
 
 Die App entschlüsselt **nicht**, wenn das gefährlich wäre: bei Mails ohne Integritätsschutz, bei
 PGP-Text in HTML und wenn der verschlüsselte Teil zwischen fremden Teilen steckt – so arbeiten
@@ -97,15 +97,29 @@ Gut zu wissen:
   „Gesendet“ bleibt für dich lesbar.
 - Verschlüsselte Mails sind immer auch **signiert**: Der Empfänger sieht, dass sie von dir kommt
   und unverändert ist.
-- Hat der Admin es so eingestellt, steht unterwegs statt des **Betreffs** nur „...“ – lesbar ist er
+- Hat der Admin es so eingestellt, steht unterwegs statt des **Betreffs** nur „[...]“ – lesbar ist er
   erst nach dem Entschlüsseln ([RFC 9788](e2e#hinweise)). Absender, Empfänger und Datum bleiben
   sichtbar – sonst käme die Mail nicht an.
 - Mit **Blindkopie (Bcc)** wird nicht automatisch verschlüsselt: An der verschlüsselten Mail ließe
   sich erkennen, für wie viele und welche Schlüssel sie verschlüsselt ist. Wählst du ausdrücklich
-  „Verschlüsseln“, steht die Blindkopie trotzdem nie im geschützten Teil.
+  „Verschlüsseln“, steht die Blindkopie trotzdem nie im geschützten Teil – das Schreibfenster weist
+  darauf hin, dass alle Empfänger die Anzahl der Schlüssel sehen.
 - **Entwürfe** liegen unverschlüsselt in der Datenbank der App, wie bisher. Verschlüsselt wird beim
   Senden.
 - Bei strengem Schutz und gesperrten Schlüsseln bittet die App vor dem Senden ums Entsperren.
+
+### Verborgener Betreff und Spam-Filter {#spam}
+
+Manche Anbieter – im Test GMX und WEB.DE – stufen eine Mail als Spam ein, wenn **beides** zutrifft:
+nur verschlüsselter Inhalt **und** verborgener Betreff. Das gilt für jedes Mailprogramm, auch für
+Thunderbird. Mit lesbarem Betreff oder unverschlüsselt kommt dieselbe Mail im Posteingang an. Ob
+sie dann im Spam-Ordner landet, hängt zusätzlich vom Postfach des Empfängers ab.
+
+Was hilft:
+
+- Der Empfänger legt dich als Kontakt bzw. sicheren Absender an.
+- Der Admin schaltet „Betreff mit verschlüsseln“ aus – der Betreff ist dann unterwegs lesbar, der
+  Text bleibt verschlüsselt.
 
 ### Ohne Verschlüsselung senden – und Ausnahmen {#ausnahmen}
 
@@ -222,6 +236,23 @@ Datenschutz & Sicherheit → Zertifikate verwalten → Ihre Zertifikate → Impo
 Wer die Datei *und* die Passphrase hat, kann deine verschlüsselten Mails lesen und in deinem Namen
 signieren – beides getrennt aufbewahren, die Passphrase im Passwortmanager.
 
+## Ein anderes Programm mit eigenem Schlüssel {#anderes-programm}
+
+Schreibst du von derselben Adresse auch mit Thunderbird, Proton oder einem anderen Programm, das
+einen **eigenen** Schlüssel hat, kann dieses Programm Mails nicht lesen, die nur für den Schlüssel
+der App verschlüsselt sind – auch nicht deine eigenen gesendeten. Die App merkt das: Bietet eine
+Mail von deiner Adresse (DKIM bzw. DMARC bestanden) einen anderen Schlüssel an, steht unter
+**Einstellungen → Verschlüsselung → Deine Schlüssel** bei der Adresse ein Hinweis mit drei Wegen:
+
+| Weg | Was passiert |
+|---|---|
+| **App-Schlüssel exportieren** (empfohlen) | Du [exportierst den privaten Schlüssel](#export) der App und importierst ihn im anderen Programm. Beide nutzen dann denselben Schlüssel – einfach und ohne Nebenwirkungen. |
+| **Schlüssel gehört auch mir – zusätzlich verwenden** | Mails an diese Adresse werden für **beide** Schlüssel verschlüsselt – von dir und von den anderen Benutzern der App. Vorher vergleichst du den Fingerabdruck im anderen Programm und bestätigst mit deinem Sicherheitsfaktor. Der private Teil bleibt im anderen Programm; die App kennt nur den öffentlichen. |
+| **Nicht mein Schlüssel – ausblenden** | Der Hinweis verschwindet für diesen Schlüssel. |
+
+Der zusätzliche Schlüssel wird nie allein verwendet, nur zusammen mit dem der App. **Nicht mehr
+verwenden** an der Schlüsselzeile nimmt ihn wieder heraus. Standardmäßig ist nichts davon aktiv.
+
 ## Nur in der App lesbar? {#nur-in-der-app}
 
 Apple Mail und die Mail-App auf iPhone und iPad können OpenPGP nicht von Haus aus: Eine
@@ -320,7 +351,7 @@ Unter **Einstellungen → Verschlüsselung → Für diese Installation**:
 | Fehlende Schlüssel bei keys.openpgp.org suchen | aus ist voreingestellt; die Adresse des Empfängers geht an keys.openpgp.org |
 | Benutzer dürfen ihre privaten Schlüssel exportieren | mit eigener Passphrase, nach dem Sicherheitsfaktor ([Export](#export)) |
 | Eigenen Schlüssel mitsenden (Autocrypt) | Programme der Empfänger lernen den Schlüssel |
-| Betreff mit verschlüsseln | unterwegs steht nur „...“ als Betreff |
+| Betreff mit verschlüsseln | unterwegs steht nur „[...]“ als Betreff ([Spam bei GMX/WEB.DE](#spam)) |
 | Entschlüsselten Text für die Suche speichern | sonst nur beim Öffnen entschlüsselt, nicht durchsuchbar |
 | KI-Assistent und MCP dürfen entschlüsselte Inhalte sehen | sonst bleiben verschlüsselte Mails für die KI gesperrt |
 

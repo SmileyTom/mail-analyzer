@@ -24,7 +24,7 @@ from the confirmed fingerprint is ``changed``. Automatic encryption skips
 
 Format: PGP/MIME (RFC 3156). The inner entity carries the protected header
 fields (RFC 9788, ``hp="cipher"`` and the older ``protected-headers="v1"``);
-outside, the subject becomes "..." when the admin keeps subjects protected.
+outside, the subject becomes "[...]" (RFC 9788) when the admin keeps subjects protected.
 Every encrypted mail is also encrypted to the sender's own key so the copy in
 "Sent" stays readable. Bcc recipients are never written into the protected
 headers.
@@ -49,7 +49,7 @@ from .models import Message, PeerKey
 
 log = logging.getLogger("mailanalyzer.keys")
 
-HIDDEN_SUBJECT = "..."
+HIDDEN_SUBJECT = "[...]"          # RFC 9788 §3.3 (until 1.6: "..."; reading knows both)
 PROTECTED = ("from", "to", "cc", "reply-to", "subject", "date", "message-id", "in-reply-to", "references")
 CONTENT = ("content-type", "content-transfer-encoding", "mime-version")
 MAX_LEARN = 5                 # newest mails of an address checked for an Autocrypt header
@@ -68,6 +68,7 @@ class RecipientKey:
     source: str               # app | autocrypt | attached | wkd | keyserver
     prefer_encrypt: bool = False
     trust: str = ""           # app | domain | confirmed | unconfirmed | changed (see the module text)
+    extra: list[bytes] = field(default_factory=list)   # the owner's keys of other programs (app keys, B1)
 
     @property
     def auto_ok(self) -> bool:
@@ -119,37 +120,65 @@ def authenticated_sender(s: Session, msg: Message, address: str) -> bool:
     return bool(domain) and any(isinstance(d, str) and aligned(d, domain, "r") for d in passed or [])
 
 
-def _learned(s: Session, store, address: str) -> RecipientKey | None:
+def _authenticated_mails(s: Session, address: str, limit: int, own_sent: bool = True):
+    q = select(Message).where(Message.from_addr == address,
+                              or_(Message.auth_dmarc == "pass", Message.auth_dkim == "pass"))
+    if not own_sent:
+        q = q.where(Message.own_sent.is_(False))
+    rows = s.scalars(q.order_by(Message.date.desc().nulls_last(), Message.id.desc()).limit(limit * 4))
+    return [m for m in rows if authenticated_sender(s, m, address)][:limit]
+
+
+def _offered(raw: bytes, address: str) -> RecipientKey | None:
+    """The key a mail offers for its sender: Autocrypt header, else an attached key."""
     from .analysis.e2e import attached_key_of, parse_autocrypt, walk
     from .parsing import raw_headers
-    rows = s.scalars(select(Message).where(Message.from_addr == address,
-                                           or_(Message.auth_dmarc == "pass", Message.auth_dkim == "pass"))
-                     .order_by(Message.date.desc().nulls_last(), Message.id.desc()).limit(MAX_LEARN * 4))
-    rows = [m for m in rows if authenticated_sender(s, m, address)][:MAX_LEARN]
-    for msg in rows:
+    for name, value in raw_headers(raw):
+        if name.lower() != "autocrypt":
+            continue
+        ac = parse_autocrypt(value)
+        if ac is None or ac["addr"] != address:
+            continue
+        fpr = _usable(ac["keydata"])
+        if fpr:
+            return RecipientKey(address, ac["keydata"], fpr, "autocrypt", ac["prefer_encrypt"])
+    try:
+        att = attached_key_of(walk(raw if b"\r\n" in raw[:4096] else raw.replace(b"\n", b"\r\n")), address)
+    except Exception:                     # noqa: BLE001 – a broken mail offers no key
+        att = None
+    fpr = _usable(att[0]) if att else None
+    if fpr:
+        return RecipientKey(address, att[0], fpr, "attached", False)
+    return None
+
+
+def _learned(s: Session, store, address: str) -> RecipientKey | None:
+    for msg in _authenticated_mails(s, address, MAX_LEARN):
         try:
             raw = store.get(msg.sha256)
         except (FileNotFoundError, OSError):
             continue
-        for name, value in raw_headers(raw):
-            if name.lower() != "autocrypt":
-                continue
-            ac = parse_autocrypt(value)
-            if ac is None or ac["addr"] != address:
-                continue
-            fpr = _usable(ac["keydata"])
-            if fpr:
-                return RecipientKey(address, ac["keydata"], fpr, "autocrypt", ac["prefer_encrypt"])
-        try:
-            att = attached_key_of(walk(raw if b"\r\n" in raw[:4096] else raw.replace(b"\n", b"\r\n")), address)
-        except Exception:                     # noqa: BLE001 – a broken mail offers no key
-            att = None
-        fpr = _usable(att[0]) if att else None
-        if fpr:
-            return RecipientKey(address, att[0], fpr, "attached", False)
         # the newest authenticated mail without a key ends the search (Autocrypt: key no longer offered)
-        return None
+        return _offered(raw, address)
     return None
+
+
+def other_own_keys(s: Session, store, address: str, known: set[str]) -> list[tuple[RecipientKey, Message]]:
+    """Keys offered in authenticated mails *from the user's own address* that are not
+    the app's (``known``: fingerprints of the app keys and of the keys already marked
+    "also mine"): the user writes from another program with its own key – mail
+    encrypted only to the app key is unreadable there (R7-B1). Newest first."""
+    out: dict[str, tuple[RecipientKey, Message]] = {}
+    known = {f.lower() for f in known}
+    for msg in _authenticated_mails(s, address, MAX_LEARN * 2, own_sent=False):
+        try:
+            raw = store.get(msg.sha256)
+        except (FileNotFoundError, OSError):
+            continue
+        key = _offered(raw, address)
+        if key is not None and key.fingerprint.lower() not in known and key.fingerprint not in out:
+            out[key.fingerprint] = (key, msg)
+    return list(out.values())[:3]
 
 
 PEER_SOURCES = ("wkd", "keyserver")             # peer_key rows, best first
@@ -159,9 +188,12 @@ _TRUST = {"app": "app", "wkd": "domain", "autocrypt": "unconfirmed", "attached":
 
 def _candidates(s: Session, store, addr: str, directory: dict):
     """Usable keys of one address, best source first (computed one after the other)."""
-    for row in directory.get(addr, []):
-        if _usable(row.public_data):
-            yield RecipientKey(addr, row.public_data, row.fingerprint, "app", True)
+    rows = directory.get(addr, [])
+    for row in rows:
+        if not row.extra and _usable(row.public_data):
+            # the owner's keys of other programs go along, never alone (B1)
+            extra = [r.public_data for r in rows if r.extra and _usable(r.public_data)]
+            yield RecipientKey(addr, row.public_data, row.fingerprint, "app", True, extra=extra)
             break
     learned = _learned(s, store, addr)
     if learned is not None:

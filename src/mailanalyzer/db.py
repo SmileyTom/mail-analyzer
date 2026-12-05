@@ -87,6 +87,11 @@ def _row_level_security(engine: Engine) -> None:
 
     @event.listens_for(engine, "before_cursor_execute")
     def _set(conn, cursor, statement, parameters, context, executemany):
+        if statement.startswith(("ROLLBACK", "RELEASE SAVEPOINT")):
+            # transaction control: allowed in an aborted transaction, a set_config before it
+            # is not – it would turn every rollback to a savepoint after an error into a
+            # second error (SR7 C1). The next statement sets the role again.
+            return
         opts = context.execution_options if context is not None else conn.get_execution_options()
         info = conn.connection.info if conn.connection is not None else {}
         uid = None if opts.get("no_rls") or opts.get("all_users") else tenancy.user_id()

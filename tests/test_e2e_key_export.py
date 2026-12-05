@@ -94,6 +94,10 @@ def test_export_smime_as_p12(send):
     data, cert = _p12("box1@example.org")
     assert "saved=1" in _import(c, data, "smime", "pw").headers["location"]
     row = _keys(c, 1, "smime")[0]
+    assert f"/keys/{row.id}.pem" in c.get(PAGE).text                      # the certificate as .pem (SR7 D4) …
+    for ext in ("pem", "asc"):                                             # … old links still work
+        r = c.get(f"{PAGE}/keys/{row.id}.{ext}")
+        assert r.status_code == 200 and b"BEGIN CERTIFICATE" in r.content and ".pem" in r.headers["content-disposition"]
     assert "zu kurz" in _error(_export(c, row.id, "kurz"))
     r = _export(c, row.id)
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/x-pkcs12")
@@ -120,3 +124,6 @@ def test_export_asks_for_the_security_factor(send, monkeypatch):
     assert r.status_code == 303 and r.headers["location"].startswith("/settings/security/unlock")
     r = _export(c, key.id)                                  # not a navigation: JSON with the way back
     assert r.status_code == 401 and "reauth" in r.json()
+    # a further key for an address that has one: others would write to it (SR7 C5)
+    r = c.post(PAGE + "/keys", headers=nav, data={"address": "box1@example.org"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith("/settings/security/unlock")

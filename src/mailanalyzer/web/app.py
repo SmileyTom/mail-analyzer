@@ -794,6 +794,29 @@ templates.env.globals["describe_contact"] = _describe_contact
 templates.env.filters["dt"] = fmt_dt
 
 
+def _iso_dt(value) -> str:
+    """A time stored as ISO text (signature times): local, as every other time (SR7 D1)."""
+    if not value:
+        return ""
+    try:
+        return fmt_dt(datetime.fromisoformat(str(value).replace("Z", "+00:00")))
+    except ValueError:
+        return str(value)
+
+
+templates.env.filters["isodt"] = _iso_dt
+
+
+def ha_app(request) -> bool:
+    """Running inside the Home Assistant companion app ("Home Assistant/…" in the user
+    agent, iPhone, iPad, Android, Mac): passkeys do not work there – Apple allows them
+    in an app's web view only for the app's own domains (SR7 C7)."""
+    return "Home Assistant/" in (request.headers.get("user-agent") or "")
+
+
+templates.env.globals["ha_app"] = ha_app
+
+
 def _highlight(text: str | None, words: list[str]) -> Markup:
     """Escape text and wrap search words in <mark>."""
     text = text or ""
@@ -849,6 +872,16 @@ templates.env.filters["excerpt"] = _excerpt
 templates.env.filters["size"] = fmt_size
 templates.env.globals["event_label"] = lambda t: EVENT_LABELS.get(t, t)
 templates.env.globals["version"] = __version__
+
+
+def _hidden_subject(subject) -> bool:
+    """The placeholder of a mail with a protected subject ("...", "[...]") – lists
+    show "Encrypted subject" instead (SR7 D2)."""
+    from ..analysis.e2e import HIDDEN_SUBJECTS
+    return bool(subject) and subject.strip().lower() in HIDDEN_SUBJECTS
+
+
+templates.env.tests["hidden_subject"] = _hidden_subject
 
 
 FOLD_COOKIE = "ma_fold"

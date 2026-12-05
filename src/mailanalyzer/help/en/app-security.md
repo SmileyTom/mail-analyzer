@@ -179,6 +179,18 @@ You choose how much it counts:
   public key is stored.
 - In the list of active sessions such sessions say "through Home Assistant".
 
+### On the phone {#home-assistant-handy}
+
+- In the **Home Assistant app** (iPhone, iPad, Android) the app always opens in the same window –
+  a new tab of the Home Assistant app would have no Home Assistant session.
+- **Passkeys do not work in the Home Assistant app:** Apple allows them in another app's web view
+  only for that app's own domains. Use the **one-time code** there – or add the app to the home
+  screen from Safari (Android: Chrome) and use passkeys there.
+- If you switch to the authenticator app for the code, the Home Assistant app sometimes reloads
+  when you come back. Then open the app from the sidebar again and enter a **fresh** code (a code
+  is valid for about 30 seconds only).
+- The blue Home Assistant logo between the pages is the loading screen of the Home Assistant app.
+
 [[details:For experts]]
 The token is a JWT with `alg: EdDSA` (Ed25519) and the claims `sub` (Home Assistant user ID), `aud`
 (address of this app), `iat` (time) and `jti` (one-time nonce). Format and environment variables

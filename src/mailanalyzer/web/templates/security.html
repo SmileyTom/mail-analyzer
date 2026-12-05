@@ -69,6 +69,7 @@
       <button type="button" class="passkey-add">{{ _("Passkey hinzufügen") }}</button>
       <span class="muted passkey-msg" hidden></span>
     </div>
+    {% if ha_app(request) %}<p class="muted small passkey-ha">{{ _("In der Home-Assistant-App lassen sich Passkeys nicht einrichten – bitte in Safari bzw. Chrome.") }}</p>{% endif %}
   {% endcall %}
 
   {% call kit.group(_("Wiederherstellungscodes"), id="recovery") %}

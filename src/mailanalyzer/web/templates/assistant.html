@@ -27,7 +27,7 @@
     {% for m in messages %}
     <li class="msg"><a href="/mail?view=all&msg={{ m.id }}">
       <div class="row1"><span class="from">{% set lt = _({"red": "Wahrscheinlich Betrug", "yellow": "Vorsicht", "green": "Unauffällig", "grey": "Wird noch geprüft", "own": "Von dir gesendet"}[m|light(true)]) %}<span class="light l-{{ m|light(true) }}" role="img" aria-label="{{ lt }}" title="{{ lt }}"></span>{{ m.from_name or m.from_addr }}</span><span class="date">{{ m.date|dt(true) }}</span></div>
-      <div class="subject"><span class="muted">#{{ m.id }}</span> {{ m.subject or _("(kein Betreff)") }}</div>
+      <div class="subject"><span class="muted">#{{ m.id }}</span> {% if m.subject is hidden_subject %}<span class="hidden-subject">🔒 {{ _("Verschlüsselter Betreff") }}</span>{% else %}{{ m.subject or _("(kein Betreff)") }}{% endif %}</div>
     </a></li>
     {% endfor %}
   </ul>

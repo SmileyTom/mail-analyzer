@@ -28,6 +28,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable, Iterable
 
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from .config import AccountConfig
@@ -278,6 +279,13 @@ class AccountSyncer:
                     continue
                 try:
                     with s.begin_nested():  # savepoint: one bad message doesn't kill the batch
+                        self._store_new(s, folder, uidvalidity, uid, raw, data, now, stats, initial)
+                except IntegrityError:
+                    # the same content stored at this moment by another sync (two users with
+                    # one mailbox): the row exists now – take it (SR7 C1)
+                    log.info("[%s] %s UID %s: stored at the same time elsewhere – using that copy",
+                             self.cfg.id, folder.name, uid)
+                    with s.begin_nested():
                         self._store_new(s, folder, uidvalidity, uid, raw, data, now, stats, initial)
                 except Exception as exc:
                     log.warning("[%s] %s UID %s: %s – stored with minimal metadata",

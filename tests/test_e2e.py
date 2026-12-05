@@ -532,10 +532,17 @@ def test_crypto_tab_marks_and_dashboard(client):
         s.commit()
     pane = client.get(f"/messages/{mid}/pane").text
     assert "e2e-marks" in pane
+    # the signature part is no attachment (SR7 D1); without any key: "cannot be checked"
+    assert "signature.asc" not in pane and "signiert, nicht bestätigt" in pane
+    with client.app.state.factory() as s:
+        assert s.get(Message, mid).has_attachments is False
+    unknown = upload(client, S.pgp_mime_signed(S.PgpKey(), autocrypt=False, **{"Message-ID": "<nokey@example.org>"}))
+    assert "signiert, nicht prüfbar" in client.get(f"/messages/{unknown}/pane").text
     tab = client.get(f"/messages/{mid}/pane?tab=crypto")
     assert tab.status_code == 200
     assert "PGP/MIME" in tab.text and "erzwungen" in tab.text and "Ende-zu-Ende" in tab.text
     assert "Der Schlüssel stammt nur aus dieser Mail" in tab.text
+    assert "Signiert am" in tab.text and "+00:00" not in tab.text          # local time, as elsewhere (D1)
     assert client.get(f"/messages/{mid}/pane?tab=route").status_code == 200
     enc = upload(client, S.pgp_mime_encrypted(S.pgp_message([(bytes(8), 1, 2048)]), subject="..."))
     assert client.get(f"/messages/{enc}/pane?tab=crypto").status_code == 200

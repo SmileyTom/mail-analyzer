@@ -199,7 +199,7 @@ def summarize(raw: bytes) -> Summary:
     s.message_id = _header(msg, "Message-ID")[:990]
     s.date = _parse_date(_header(msg, "Date"))
     parts = mime_parts(msg, raw)
-    s.has_attachments = any(p.is_attachment for p in parts)
+    s.has_attachments = any(p.is_attachment and not is_signature_part(p) for p in parts)
     text = next((p for p in parts if p.content_type == "text/plain" and not p.is_attachment), None)
     if text is not None:
         s.snippet = _WS.sub(" ", text.text())[:300]
@@ -365,6 +365,16 @@ def mime_tree(msg_or_raw: Message | bytes, raw: bytes | None = None) -> Part:
     return tree
 
 
+# the signature of a signed mail (PGP/MIME, S/MIME): shown in the "Encryption" tab,
+# not listed as an attachment (SR7 D1)
+SIGNATURE_TYPES = {"application/pgp-signature", "application/pkcs7-signature",
+                   "application/x-pkcs7-signature"}
+
+
+def is_signature_part(p) -> bool:
+    return p.content_type in SIGNATURE_TYPES
+
+
 def mime_parts(msg_or_raw: Message | bytes, raw: bytes | None = None) -> list[Part]:
     """Flattened list of leaf parts (depth-first)."""
     out: list[Part] = []
@@ -404,7 +414,7 @@ def extract_body(raw: bytes) -> Body:
         html=html.text() if html else None,
         text=text.text() if text else None,
         inline_images=inline,
-        attachments=[p for p in parts if p.is_attachment],
+        attachments=[p for p in parts if p.is_attachment and not is_signature_part(p)],
     )
 
 

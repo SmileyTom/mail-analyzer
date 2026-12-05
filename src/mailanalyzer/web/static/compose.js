@@ -29,6 +29,8 @@
     "Wird mit S/MIME signiert gesendet": "Will be sent signed with S/MIME",
     "Wird unverschlüsselt gesendet": "Will be sent unencrypted",
     "ohne Verschlüsselung ist hier nicht erlaubt": "sending without encryption is not allowed here",
+    "Mit Blindkopie: Alle Empfänger sehen, für wie viele Schlüssel verschlüsselt wurde – auch für die der Blindkopie.":
+      "With a blind copy: every recipient sees how many keys the mail was encrypted for – including those of the blind copy.",
     "Neuer Schlüssel – Fingerabdruck prüfen": "New key – check the fingerprint",
     "Unbestätigter Schlüssel – Fingerabdruck prüfen": "Unconfirmed key – check the fingerprint",
     "keys.openpgp.org gerade nicht erreichbar – wird später erneut geprüft":
@@ -109,6 +111,12 @@
       }
       if (data.enforced) state.append(" – " + T("ohne Verschlüsselung ist hier nicht erlaubt"));
       else plainBtn.hidden = !data.may_plain;
+      if (data.bcc) {     // one encrypted mail for everyone: the key ids are visible to all (SR7 B7)
+        const warn = document.createElement("span");
+        warn.className = "key-warn crypto-bcc";
+        warn.textContent = "⚠ " + T("Mit Blindkopie: Alle Empfänger sehen, für wie viele Schlüssel verschlüsselt wurde – auch für die der Blindkopie.");
+        state.append(document.createElement("br"), warn);
+      }
     } else if (data.action === "encrypt") {
       state.textContent = "⚠ " + T("Verschlüsselt senden geht nicht – kein Schlüssel für") + ": " + (data.missing || []).join(", ");
       plainBtn.hidden = false;

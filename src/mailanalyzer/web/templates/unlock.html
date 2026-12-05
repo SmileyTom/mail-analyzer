@@ -13,6 +13,7 @@
     <div class="passkey-login" data-next="{{ next }}" data-options="/settings/security/unlock/passkey/options" data-verify="/settings/security/unlock/passkey">
       <button type="button" class="passkey-go">{{ _("Mit Passkey bestätigen") }}</button>
       <p class="muted passkey-msg" hidden></p>
+      {% if ha_app(request) %}<p class="muted small passkey-ha">{{ _("In der Home-Assistant-App gehen Passkeys nicht – nimm hier den Einmalcode oder öffne mail-analyzer in Safari bzw. Chrome.") }}</p>{% endif %}
     </div>
     {% elif f == "totp" %}
     <form method="post" action="/settings/security/unlock/totp">

@@ -67,6 +67,7 @@ class CertInfo:
 class Decrypted:
     data: bytes
     signers: tuple[str, ...]      # fingerprints of certificates with a valid signature
+    bad_signers: tuple[str, ...] = ()   # known certificates whose signature did not verify (SR7 C6)
 
 
 def generate(address: str, kind: str = "compat") -> NewKey:
@@ -253,7 +254,10 @@ def decrypt(data: bytes, secret: bytes, verify_with: list[bytes] | None = None) 
         except Exception:          # noqa: BLE001 – a broken stored key never blocks reading
             continue
 
-    def store(_ids):
+    asked: list[str] = []
+
+    def store(ids):
+        asked.extend(str(i).lower() for i in ids)
         return certs
 
     try:
@@ -261,18 +265,42 @@ def decrypt(data: bytes, secret: bytes, verify_with: list[bytes] | None = None) 
     except Exception as exc:       # noqa: BLE001
         raise PgpError(f"not a secret key: {exc}") from exc
     out = None
+    unverified = False
     if certs:
         try:
             out = sq.decrypt(data, decryptor=tsk.decryptor(pw), store=store)
         except Exception:          # noqa: BLE001 – also "no valid signature": read it unverified below
-            out = None
+            out, unverified = None, True
     if out is None:
         try:
             out = sq.decrypt(data, decryptor=tsk.decryptor(pw))
         except Exception as exc:   # noqa: BLE001
             raise PgpError(f"decryption failed: {exc}") from exc
     signers = tuple(sorted({str(getattr(v, "certificate", "")).lower() for v in (out.valid_sigs or [])} - {""}))
-    return Decrypted(bytes(out.bytes or b""), signers)
+    bad: tuple[str, ...] = ()
+    if unverified and asked:
+        # the signature names a key we have, and still did not verify: changed, not just unknown
+        known = _key_index(verify_with or [])
+        bad = tuple(sorted({known[i] for i in asked if i in known}))
+    return Decrypted(bytes(out.bytes or b""), signers, bad)
+
+
+def _key_index(certs: list[bytes]) -> dict[str, str]:
+    """Fingerprint and key id of every key (primary and subkeys) → primary fingerprint."""
+    from . import pgp
+    out: dict[str, str] = {}
+    for raw in certs:
+        try:
+            cert = pgp.cert_from_text(raw)
+        except pgp.PgpError:
+            cert = None
+        if cert is None:
+            continue
+        primary = cert.primary.fingerprint.lower()
+        for k in cert.keys():
+            out[k.fingerprint.lower()] = primary
+            out[k.key_id.lower()] = primary
+    return out
 
 
 def sign_detached(data: bytes, secret: bytes, armor: bool = True) -> bytes:

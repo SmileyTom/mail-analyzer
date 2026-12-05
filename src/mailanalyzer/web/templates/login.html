@@ -37,6 +37,7 @@
     <div class="passkey-login" data-next="{{ next }}" data-reauth="{{ reauth }}">
       <button type="button" class="passkey-go">{{ _("Mit Passkey anmelden") }}</button>
       <p class="muted passkey-msg" hidden></p>
+      {% if ha_app(request) %}<p class="muted small passkey-ha">{{ _("In der Home-Assistant-App gehen Passkeys nicht – nimm hier den Einmalcode oder öffne mail-analyzer in Safari bzw. Chrome.") }}</p>{% endif %}
     </div>
     {% endif %}
   </section>

@@ -481,3 +481,14 @@ def test_migration_down_and_up(tmp_path):
     init_db(engine)
     with engine.begin() as conn:
         assert {"ha_link", "ha_login_nonce"} <= {r[0] for r in conn.execute(text("SELECT name FROM sqlite_master"))}
+
+
+def test_passkey_hint_only_in_the_home_assistant_app(web):
+    """iPhone/iPad/Android/Mac app of Home Assistant: passkeys are refused there at once –
+    a clear hint instead of "Cancelled" (SR7 C7). Browsers see nothing of it."""
+    hint = "In der Home-Assistant-App lassen sich Passkeys nicht einrichten"
+    assert hint not in web.get("/settings/security").text
+    ios = "Home Assistant/2025.11 (io.robbie.HomeAssistant; build:1; iOS 18.1.0) Mozilla/5.0 (iPhone)"
+    assert hint in web.get("/settings/security", headers={"user-agent": ios}).text
+    js = web.get("/static/auth.js").text
+    assert "Home Assistant\\/" in js and "In der Home-Assistant-App gehen Passkeys nicht" in js

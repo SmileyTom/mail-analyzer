@@ -12,7 +12,7 @@
       {%- if ee.signed %}{% if sg.status == "invalid" %}<span class="st s-fail" title="{{ _("Die digitale Signatur passt nicht zum Inhalt") }}">✗ {{ _("Signatur ungültig") }}</span>
       {%- elif sg.status == "valid" and sg.confirmed and sg.from_match %}<span class="st s-pass" title="{{ _("Signatur gültig und bestätigt, Unterzeichner ist der Absender") }}">✓ {{ _("signiert") }}</span>
       {%- elif sg.status == "valid" %}<span class="st s-neutral" title="{{ _("Signatur gültig, Unterzeichner nicht bestätigt") }}">{{ _("signiert, nicht bestätigt") }}</span>
-      {%- else %}<span class="st s-neutral" title="{{ _("Signatur hier nicht prüfbar") }}">{{ _("signiert") }}</span>{% endif %}{% endif %}</a>{% endif %}</h1>
+      {%- else %}<span class="st s-neutral" title="{{ _("Signatur hier nicht prüfbar") }}">{{ _("signiert, nicht prüfbar") }}</span>{% endif %}{% endif %}</a>{% endif %}</h1>
     {% if p.raw_missing %}<p class="notice bad">{{ _("Die Originaldaten dieser Mail fehlen im Datenordner – zu sehen sind nur die gespeicherten Angaben.") }}</p>{% endif %}
     {% set v = p.verdict %}
     {% if v and (p.ui.simple_traffic_light or not p.simple) %}

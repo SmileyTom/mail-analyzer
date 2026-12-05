@@ -1303,6 +1303,39 @@ EN.update({  # settings pages, rows and groups (SR3 follow-up: settings rework)
     "Tags setzen und entfernen erlauben": "Allow setting and removing tags",
     "Verschlüsselte 7z-Archive deiner Postfächer, täglich – lesbar auch ohne diese App. Fortschritt, Fehler und Wiederherstellungstest stehen auf der Status-Seite.": "Encrypted 7z archives of your mailboxes, daily – readable without this app. Progress, errors and the restore test are on the status page.",
     "Verschlüsseltes Backup aller Postfächer": "Encrypted backup of all mailboxes",
+    "Verschlüsselter Betreff": "Encrypted subject",
+    "In der Home-Assistant-App gehen Passkeys nicht – nimm hier den Einmalcode oder öffne mail-analyzer in Safari bzw. Chrome.":
+        "Passkeys do not work in the Home Assistant app – use the one-time code here or open mail-analyzer in Safari or Chrome.",
+    "In der Home-Assistant-App lassen sich Passkeys nicht einrichten – bitte in Safari bzw. Chrome.":
+        "Passkeys cannot be set up in the Home Assistant app – please use Safari or Chrome.",
+    "Passwort der Datei": "Password of the file",
+    "signiert, nicht prüfbar": "signed, cannot be checked",
+    "Weiterer eigener Schlüssel (anderes Programm)": "Further own key (other program)",
+    "Eingetragen": "Added",
+    "Mails an diese Adresse werden auch dafür verschlüsselt.": "Mail to this address is encrypted to it too.",
+    "Diesen Schlüssel nicht mehr verwenden? Neue verschlüsselte Mails an diese Adresse kann das andere Programm dann nicht mehr lesen.":
+        "Stop using this key? The other program then cannot read new encrypted mail to this address.",
+    "Nutzt du ein anderes Mailprogramm mit eigenem Schlüssel?": "Do you use another mail program with a key of its own?",
+    "Eine Mail von dieser Adresse bot einen anderen Schlüssel an als den der App":
+        "A mail from this address offered a different key than the app's",
+    "Was nur für den App-Schlüssel verschlüsselt ist, kann das andere Programm nicht lesen.":
+        "What is encrypted to the app key only, the other program cannot read.",
+    "Am einfachsten: den Schlüssel der App exportieren und im anderen Programm importieren – dann nutzen beide denselben.":
+        "The simplest way: export the app's key and import it in the other program – then both use the same one.",
+    "Das geht oben bei „Privaten Schlüssel exportieren“.": "You can do this above under “Export private key”.",
+    "Ich habe den Fingerabdruck im anderen Programm verglichen – er stimmt überein.":
+        "I compared the fingerprint in the other program – it matches.",
+    "Schlüssel gehört auch mir – zusätzlich verwenden": "This key is mine too – use it as well",
+    "Nicht mein Schlüssel – ausblenden": "Not my key – hide",
+    "Bitte zuerst den Fingerabdruck im anderen Programm vergleichen.": "Please compare the fingerprint in the other program first.",
+    "Diesen Schlüssel gibt es in keiner Mail dieser Adresse (mehr).": "No mail of this address offers this key (any more).",
+    "Für diese Adresse gibt es noch keinen Schlüssel in der App.": "There is no key in the app for this address yet.",
+    "Mit diesem Schlüssel lässt sich nicht verschlüsseln.": "This key cannot be used for encryption.",
+    "Der Schlüssel gilt nicht für diese Adresse.": "The key is not for this address.",
+    "Dieser Schlüssel ist schon eingetragen.": "This key has already been added.",
+    "Die Adresse gehört in der App einem anderen Benutzer.": "In the app, this address belongs to another user.",
+    "Diesen Schlüssel gibt es nicht.": "This key does not exist.",
+    "Höchstens drei weitere Schlüssel je Adresse.": "At most three further keys per address.",
     "Viele Provider nehmen nicht mehr als rund 20–50 MB an; Anhänge werden beim Senden um etwa ein Drittel größer (Base64).": "Many providers accept no more than about 20–50 MB; attachments grow by about a third when sent (Base64).",
     "Was diese Installation kann – gilt für alle Benutzer. Änderungen gelten sofort.": "What this installation can do – applies to all users. Changes apply at once.",
     "Wie du dich anmeldest und wie lange eine Anmeldung gilt. Zuerst die Faktoren einrichten, die die gewünschte Schutzstufe braucht, dann unten die Schutzstufe wählen.": "How you sign in and how long a sign-in lasts. First set up the factors the protection level needs, then choose the level below.",
@@ -1879,7 +1912,8 @@ EN.update({  # encryption: key ring, protection levels, emergency code, admin es
     "Eigenen Schlüssel mitsenden (Autocrypt)": "Send own key along (Autocrypt)",
     "So lernen die Programme der Empfänger den Schlüssel automatisch.": "So the recipients' programs learn the key automatically.",
     "Betreff mit verschlüsseln": "Encrypt the subject too",
-    "Unterwegs steht dann nur „...“ als Betreff (RFC 9788).": "On the way the subject is only “...” (RFC 9788).",
+    "Unterwegs steht dann nur „[...]“ als Betreff (RFC 9788). GMX und WEB.DE sortieren verschlüsselte Mails mit verborgenem Betreff oft als Spam ein – auch aus Thunderbird.":
+        "On the way the subject is only “[...]” (RFC 9788). GMX and WEB.DE often file encrypted mail with a hidden subject as spam – from Thunderbird too.",
     "Entschlüsselten Text für die Suche speichern": "Store decrypted text for search",
     "Aus: Verschlüsselte Mails werden nur beim Öffnen entschlüsselt und sind nicht durchsuchbar.":
         "Off: encrypted mail is decrypted only when opened and cannot be searched.",

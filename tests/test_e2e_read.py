@@ -144,7 +144,29 @@ def test_tampered_or_unknown_signer(setup):
     mid = _store(c, pgp_mime(ciphertext, mid="enc2"), 2)
     pane = c.get(f"/messages/{mid}/pane").text
     assert "Entschlüsselt" in pane and "Signiert vom Absender" not in pane
+    assert "Die Signatur passt nicht zum Inhalt" not in pane              # unknown, not invalid (C6)
     assert "von wem?" in c.get(f"/messages/{mid}/body").text
+
+
+def test_signature_of_a_known_sender_that_does_not_verify(setup, monkeypatch):
+    """SR7 C6: a known sender's signature inside the encryption that fails is shown as
+    invalid, not as "not signed". (Sequoia cannot be made to write a wrong signature:
+    its verification is replaced by a failing one that asked for the signer's key.)"""
+    import pysequoia
+    c = setup
+    real = pysequoia.decrypt
+    asked: list[str] = []
+
+    def failing(data, decryptor, store=None):
+        if store is None:
+            return real(data, decryptor=decryptor)
+        real(data, decryptor=decryptor, store=lambda ids: asked.extend(str(i) for i in ids) or store(ids))
+        raise RuntimeError("Signature verification failed: no valid signatures found.")
+
+    monkeypatch.setattr(pysequoia, "decrypt", failing)
+    pane = c.get(f"/messages/{c.mid}/pane").text
+    assert asked and "Die Signatur passt nicht zum Inhalt" in pane and "Nicht signiert" not in pane
+    assert "Geheimer Text" in c.get(f"/messages/{c.mid}/body").text
 
 
 def test_unsigned_and_inline(setup):

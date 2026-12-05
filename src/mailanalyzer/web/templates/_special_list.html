@@ -20,7 +20,7 @@
   <li class="state-{{ r.state }}{% if out_selected and r.id == out_selected.id %} selected{% endif %}">
     <a href="/mail?view=outbox&amp;out={{ r.id }}">
       <div class="row1"><span class="from">{{ names.get(r.account_id, r.account_id) }}</span><span class="date">{{ r.created_at|dt }}</span></div>
-      <div class="subject">{{ r.subject or _("(kein Betreff)") }}</div>
+      <div class="subject">{% if r.subject is hidden_subject %}<span class="hidden-subject">🔒 {{ _("Verschlüsselter Betreff") }}</span>{% else %}{{ r.subject or _("(kein Betreff)") }}{% endif %}</div>
       <div class="snippet"><span class="pill out-{{ r.state }}">{{ _(out_states.get(r.state, r.state)) }}</span>{% if r.kind == "test" %} <span class="pill">{{ _("Testmail") }}</span>{% endif %}
         {% if r.id in arrived %} · {{ _("angekommen") }}{% endif %}</div>
     </a>

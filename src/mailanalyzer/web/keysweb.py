@@ -256,11 +256,31 @@ def _state(s, request: Request, uid: int, policy) -> dict:
             exported[fpr_] = datetime.fromisoformat(when)
         except (TypeError, ValueError):
             continue
+    extras: dict[str, list] = {}
+    for row in keystore.extra_keys(s, uid):
+        extras.setdefault(row.address, []).append(row)
     return {"ring": keystore.describe(ring), "state": state, "by_address": by_address,
             "own_addresses": addresses, "prefs": prefs, "exported": exported,
+            "extras": extras, "other_keys": _other_keys(s, request, by_address, extras, prefs),
             "missing": [a for a in addresses
                         if not any(k.revoked_at is None and k.kind == "pgp" for k in by_address.get(a, []))],
             "wkd": {a: _wkd(a) for a in by_address}}
+
+
+def _other_keys(s, request: Request, by_address: dict, extras: dict, prefs: dict) -> dict[str, list]:
+    """Per own address with an app key: keys of another program seen in authenticated
+    mails from that address (R7-B1) – not the app's, not marked yet, not put away."""
+    from .. import cryptosend
+    out: dict[str, list] = {}
+    for address, keys in by_address.items():
+        if not any(k.kind == "pgp" and k.revoked_at is None for k in keys):
+            continue
+        known = {k.fingerprint for k in keys} | {r.fingerprint for r in extras.get(address, [])} \
+            | set(prefs["not_mine"])
+        found = cryptosend.other_own_keys(s, request.app.state.store, address, known)
+        if found:
+            out[address] = [{"fingerprint": k.fingerprint, "source": k.source, "message": m} for k, m in found]
+    return out
 
 
 def _wkd(address: str) -> dict | None:
@@ -642,6 +662,11 @@ async def new_key(request: Request):
             return _back("keys", error="Nur für eigene Absenderadressen.")
         if kind == "pq" and not policy.allow_pq:
             return _back("keys", error="Post-Quanten-Schlüssel sind abgeschaltet.")
+        if keystore.active_keys(s, uid, address):
+            # a further key replaces the one others write to: the security factor first (SR7 C5)
+            gate = authweb.require_unlock(request, PAGE)
+            if gate is not None:
+                return gate
         try:
             key = ring_key(s, request, uid)
             await run_in_threadpool(keystore.create_key, s, uid, key, address, kind)
@@ -661,8 +686,9 @@ async def _upload(form, name: str, limit: int) -> bytes:
 @router.post(PAGE + "/import")
 async def import_key(request: Request):
     """Expert view: an existing OpenPGP key (Thunderbird, GnuPG …) or an S/MIME
-    certificate (.p12) of one of the user's own addresses."""
-    gate = _guard(request)
+    certificate (.p12) of one of the user's own addresses. It is handed out to the
+    other users and by WKD: the security factor first, as for revoking (SR7 C5)."""
+    gate = _sensitive(request)
     if gate is not None:
         return gate
     from .. import smimecrypt
@@ -693,6 +719,69 @@ async def import_key(request: Request):
     return _back("keys", saved="1")
 
 
+# ------------------------------------------------------------------ further own keys (B1)
+@router.post(PAGE + "/extra")
+async def add_extra(request: Request):
+    """"This key is mine too": mail to the address is also encrypted to the key the
+    user's other program offered. It changes who can read mail to the address – the
+    security factor first, as for importing (SR7 C5); the fingerprint compared."""
+    gate = _sensitive(request)
+    if gate is not None:
+        return gate
+    from .. import cryptosend
+    form = await request.form()
+    address = keystore.norm_address(str(form.get("address") or ""))
+    fingerprint = str(form.get("fingerprint") or "").strip().lower()[:64]
+    uid = _uid(request)
+    if form.get("compared") != "on":
+        return _back("keys", error="Bitte zuerst den Fingerabdruck im anderen Programm vergleichen.")
+    if address not in _addresses(request, uid):
+        return _back("keys", error="Nur für eigene Absenderadressen.")
+    with session_scope(request.app.state.factory) as s:
+        if not keystore.load_policy(s).enabled:
+            return _back(error="Die Verschlüsselung ist nicht eingeschaltet.")
+        # the key itself comes from the user's own authenticated mail, never from the form
+        found = [k for k, _m in cryptosend.other_own_keys(s, request.app.state.store, address, set())
+                 if k.fingerprint.lower() == fingerprint]
+        if not found:
+            return _back("keys", error="Diesen Schlüssel gibt es in keiner Mail dieser Adresse (mehr).")
+        try:
+            keystore.add_extra_key(s, uid, address, found[0].data)
+        except keystore.KeystoreError as exc:
+            return _back("keys", error=str(exc))
+    log.info("user %s added a further own key", uid)
+    return _back("keys", saved="1")
+
+
+@router.post(PAGE + "/extra/{row_id}/remove")
+def remove_extra(request: Request, row_id: int):
+    gate = _guard(request)
+    if gate is not None:
+        return gate
+    with session_scope(request.app.state.factory) as s:
+        try:
+            keystore.remove_extra_key(s, _uid(request), row_id)
+        except keystore.KeystoreError as exc:
+            return _back("keys", error=str(exc))
+    return _back("keys", saved="1")
+
+
+@router.post(PAGE + "/extra/not-mine")
+async def not_mine(request: Request):
+    gate = _guard(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+    fingerprint = str(form.get("fingerprint") or "").strip().lower()[:64]
+    if not fingerprint:
+        return _back("keys")
+    uid = _uid(request)
+    with session_scope(request.app.state.factory) as s:
+        prefs = keystore.user_prefs(s, uid)
+        keystore.save_user_prefs(s, uid, not_mine=list(dict.fromkeys(prefs["not_mine"] + [fingerprint])))
+    return _back("keys", saved="1")
+
+
 @router.post(PAGE + "/keys/{key_id}/revoke")
 def revoke(request: Request, key_id: int):
     gate = _sensitive(request)
@@ -706,7 +795,8 @@ def revoke(request: Request, key_id: int):
     return _back("keys", saved="1")
 
 
-@router.get(PAGE + "/keys/{key_id}.asc")
+@router.get(PAGE + "/keys/{key_id}.pem")    # S/MIME certificates (SR7 D4)
+@router.get(PAGE + "/keys/{key_id}.asc")    # OpenPGP – and S/MIME links of version 1.6
 def download_public(request: Request, key_id: int):
     gate = _guard(request)
     if gate is not None:

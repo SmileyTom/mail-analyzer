@@ -334,7 +334,7 @@ def test_sensitive_steps_ask_for_the_security_factor(two):
     assert _enable_r.headers["location"] == "/settings/security/unlock?next=%2Fsettings%2Fencryption"
     page = two.get(_enable_r.headers["location"]).text
     assert 'name="next" value="/settings/encryption"' in page
-    for path in ("/mode", "/emergency", "/keys/1/revoke", "/escrow/2"):
+    for path in ("/mode", "/emergency", "/keys/1/revoke", "/escrow/2", "/import"):
         r = two.post(PAGE + path, headers=nav, data={"mode": "strict"}, follow_redirects=False)
         assert r.headers["location"].startswith("/settings/security/unlock"), path
     # a wrong code keeps the target, a foreign target is ignored

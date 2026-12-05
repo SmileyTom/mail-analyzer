@@ -20,7 +20,7 @@
 {% elif special == "outbox" and out_selected %}{% set r = out_selected %}
 <article class="item-pane">
   <button type="button" class="pane-back">‹ {{ _("Zurück") }}</button>
-  <h1>{{ r.subject or _("(kein Betreff)") }}{% if r.kind == "test" %} <span class="pill">{{ _("Testmail") }}</span>{% endif %}</h1>
+  <h1>{% if r.subject is hidden_subject %}<span class="hidden-subject">🔒 {{ _("Verschlüsselter Betreff") }}</span>{% else %}{{ r.subject or _("(kein Betreff)") }}{% endif %}{% if r.kind == "test" %} <span class="pill">{{ _("Testmail") }}</span>{% endif %}</h1>
   <dl class="facts">
     <dt>{{ _("Status") }}</dt><dd><span class="pill out-{{ r.state }}">{{ _(out_states.get(r.state, r.state)) }}</span>
       {% if r.state == "queued" %}<span class="muted">{{ r.send_after|dt }}{% if r.attempts %} · {{ _("Versuch") }} {{ r.attempts + 1 }}{% endif %}</span>{% endif %}

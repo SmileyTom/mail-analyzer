@@ -112,6 +112,18 @@ never count as a "fresh" sign-in: before sending and the other sensitive actions
 "Sign in again …" the app asks for the user's own factors, and the security settings always ask
 for a passkey or one-time code.
 
+### Phones and the Home Assistant app
+
+* The Home Assistant companion app (user agent `Home Assistant/…`, iOS, iPadOS, Android, macOS)
+  always opens mail-analyzer in the same window (sign-in app 0.1.1 and later): a new tab of the
+  app has no Home Assistant session, and `Sec-Fetch-Site: none` is refused by the sign-in app.
+* Passkeys are refused inside the companion app (`NotAllowedError`): Apple allows WebAuthn in a
+  third-party `WKWebView` only for the app's associated domains. mail-analyzer shows a hint there
+  instead of "Cancelled"; use the one-time code, or Safari/Chrome (home-screen web app) for
+  passkeys. Desktop browsers are not affected.
+* Switching to an authenticator app may reload the companion app – the panel then starts a new
+  hand-over; enter a fresh code.
+
 ### Environment variables
 
 Values in `.env` are defaults until the settings are saved in the app; from then on the app's

@@ -222,6 +222,7 @@ body.resizing iframe { pointer-events: none; }
 .items .from { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .items .date { color: var(--muted); font-size: var(--fs-s); white-space: nowrap; }
 .items .subject { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hidden-subject { font-style: italic; color: var(--muted); }
 .items .snippet { color: var(--muted); font-size: var(--fs-s); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .items .empty { padding: 20px; color: var(--muted); }
 .list > .notice, .list > .warn { margin: 8px 12px; }
@@ -1020,6 +1021,10 @@ details.pr-new > summary { cursor: pointer; margin: 8px 0; }
 .sr-help { display: block; color: var(--muted); font-size: var(--fs-m); line-height: 1.4; font-weight: normal; }
 .setting-row .sr-control { flex: 0 1 auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .setting-row .sr-control select { max-width: 320px; }
+/* key rows: the actions ("Load certificate", "Stop using") each on one line (SR7 D4) */
+.key-row .sr-control > a, .key-row .sr-control button.link { white-space: nowrap; }
+.other-key form { margin-top: 6px; }
+.other-key .mono { word-break: break-all; }
 .setting-row .sr-control input[type=number] { width: 90px; }
 .setting-row .sr-control input[type=password], .setting-row .sr-control input[type=text],
 .setting-row .sr-control input:not([type]) { width: 240px; max-width: 100%; }

@@ -37,7 +37,7 @@ the Web Key Directory count as confirmed).
   if the admin switched on **Store decrypted text for search** does the app keep subject and text
   for your search – never with strict protection.
 - A decrypted mail never loads **content from outside** (images, fonts).
-- A protected subject ([RFC 9788](e2e#hinweise)) replaces the “...” that was visible on the way.
+- A protected subject ([RFC 9788](e2e#hinweise)) replaces the “[...]” (or “...”) that was visible on the way.
 
 The app does **not** decrypt when that would be dangerous: mail without integrity protection, PGP
 text inside HTML, and an encrypted part placed between other parts – that is how
@@ -90,15 +90,29 @@ Good to know:
 - Every encrypted mail is also encrypted to your own key – the copy in “Sent” stays readable for
   you.
 - Encrypted mail is always **signed** too: the recipient sees that it comes from you, unchanged.
-- If the admin set it so, the **subject** shows only as “...” on the way to anyone who cannot
+- If the admin set it so, the **subject** shows only as “[...]” on the way to anyone who cannot
   decrypt the mail ([RFC 9788](e2e#hinweise)). Sender, recipients and date stay visible – otherwise
   the mail would not arrive.
 - With a **blind copy (Bcc)** the mail is not encrypted automatically: the encrypted mail would
   show for how many and which keys it is encrypted. If you choose “Encrypt” explicitly, the blind
-  copy is still never written into the protected part.
+  copy is still never written into the protected part – the compose window points out that every
+  recipient sees the number of keys.
 - **Drafts** are kept unencrypted in the app's database, as before. Encryption happens when you
   send.
 - With strict protection and locked keys the app asks you to unlock them before sending.
+
+### Hidden subject and spam filters {#spam}
+
+Some providers – GMX and WEB.DE in our tests – file a mail as spam when **both** apply: only
+encrypted content **and** a hidden subject. This happens with every mail program, Thunderbird too.
+With a readable subject, or unencrypted, the same mail arrives in the inbox. Whether it then lands
+in the spam folder also depends on the recipient's mailbox.
+
+What helps:
+
+- The recipient adds you as a contact or safe sender.
+- The admin switches “Encrypt the subject too” off – the subject is then readable on the way, the
+  text stays encrypted.
 
 ### Sending without encryption – and exceptions {#ausnahmen}
 
@@ -210,6 +224,22 @@ certificates → Import.
 Whoever has the file *and* the passphrase can read your encrypted mail and sign in your name –
 keep them apart, the passphrase in a password manager.
 
+## Another program with a key of its own {#anderes-programm}
+
+If you also write from the same address with Thunderbird, Proton or another program that has a key
+**of its own**, that program cannot read mail encrypted only to the app's key – not even your own
+sent mail. The app notices this: when a mail from your address (DKIM or DMARC passed) offers a
+different key, **Settings → Encryption → Your keys** shows a notice at the address with three ways:
+
+| Way | What happens |
+|---|---|
+| **Export the app key** (recommended) | You [export the private key](#export) of the app and import it in the other program. Both then use the same key – simple and without side effects. |
+| **This key is mine too – use it as well** | Mail to this address is encrypted to **both** keys – by you and by the other users of the app. First you compare the fingerprint in the other program and confirm with your security factor. The private part stays in the other program; the app only knows the public one. |
+| **Not my key – hide** | The notice disappears for this key. |
+
+The further key is never used alone, only together with the app's. **Stop using** at the key line
+takes it out again. By default none of this is active.
+
 ## Only readable in the app? {#nur-in-der-app}
 
 Apple Mail and the Mail app on iPhone and iPad do not support OpenPGP out of the box: an encrypted
@@ -305,7 +335,7 @@ Under **Settings → Encryption → For this installation**:
 | Look up missing keys at keys.openpgp.org | off by default; the recipient's address is sent to keys.openpgp.org |
 | Users may export their private keys | with their own passphrase, after the security factor ([export](#export)) |
 | Send own key along (Autocrypt) | the recipients' programs learn the key |
-| Encrypt the subject too | on the way the subject is only “...” |
+| Encrypt the subject too | on the way the subject is only “[...]” ([spam at GMX/WEB.DE](#spam)) |
 | Store decrypted text for search | otherwise decrypted only when opened, not searchable |
 | AI assistant and MCP may see decrypted content | otherwise encrypted mail stays closed to the AI |
 

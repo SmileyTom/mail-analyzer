@@ -184,6 +184,18 @@ Wie viel sie zählt, stellst du ein:
   öffentlicher Schlüssel hinterlegt ist.
 - In der Liste der aktiven Sitzungen steht bei solchen Sitzungen „über Home Assistant“.
 
+### Auf dem Handy {#home-assistant-handy}
+
+- In der **Home-Assistant-App** (iPhone, iPad, Android) öffnet sich die App immer im selben
+  Fenster – ein neuer Tab der Home-Assistant-App hätte keine Home-Assistant-Sitzung.
+- **Passkeys gehen in der Home-Assistant-App nicht:** Apple erlaubt sie in der Webansicht einer
+  fremden App nur für deren eigene Domains. Nimm dort den **Einmalcode** – oder lege die App in
+  Safari (Android: Chrome) auf den Home-Bildschirm und nutze dort Passkeys.
+- Wechselst du für den Einmalcode in die Authenticator-App, lädt die Home-Assistant-App beim
+  Zurückkommen manchmal neu. Dann die App in der Seitenleiste erneut öffnen und einen **frischen**
+  Code eingeben (ein Code gilt nur rund 30 Sekunden).
+- Das blaue Home-Assistant-Logo zwischen den Seiten ist der Ladebildschirm der Home-Assistant-App.
+
 [[details:Für Fachleute]]
 Das Token ist ein JWT mit `alg: EdDSA` (Ed25519) und den Angaben `sub` (Home-Assistant-Benutzer-ID),
 `aud` (Adresse dieser App), `iat` (Zeitpunkt) und `jti` (Einmal-Nonce). Format und

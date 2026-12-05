@@ -560,8 +560,13 @@ def _protect(request: Request, s, d: Draft, ident, built, has_bcc: bool):
         try:
             secret = keystore.secret_of(s, uid, key, own)
             if p.action == "encrypt":
-                data = cryptosend.encrypt_mail(data, [k.data for k in p.keys.values()], own.public_data, secret,
-                                               policy.protect_subject)
+                # with the keys of other programs the recipients – and the sender – marked "also mine" (B1)
+                to = [k.data for k in p.keys.values()] + [e for k in p.keys.values() for e in k.extra]
+                to += keystore.own_extras(s, uid, ident.address)
+                data = cryptosend.encrypt_mail(data, to, own.public_data, secret, policy.protect_subject)
+                if policy.protect_subject:
+                    # the outbox keeps what the mail shows outside, not the protected subject (SR7 C3)
+                    return dataclasses.replace(built, data=data, subject=cryptosend.HIDDEN_SUBJECT)
             elif p.action == "smime":
                 data = cryptosend.smime_sign_mail(data, own.public_data, secret)
             else:

@@ -64,7 +64,7 @@
     {% if k.kind == "smime" %}
     {% call kit.row((_("Aktiv") if not k.revoked_at else _("Nicht mehr verwendet")) ~ " · S/MIME · " ~ k.algorithm ~ (" · " ~ _("gültig bis") ~ " " ~ (k.expires_at|dt) if k.expires_at else ""),
                     _("Fingerabdruck") ~ " (SHA-256): " ~ fpr(k.fingerprint) ~ " · " ~ _("Importiert") ~ ": " ~ (k.created_at|dt), tag="div", cls="key-row" ~ (" off" if k.revoked_at else "")) %}
-      <a href="/settings/encryption/keys/{{ k.id }}.asc" download>{{ _("Zertifikat laden") }}</a>
+      <a href="/settings/encryption/keys/{{ k.id }}.pem" download>{{ _("Zertifikat laden") }}</a>
       {% if not k.revoked_at %}<form method="post" action="/settings/encryption/keys/{{ k.id }}/revoke" class="ask-confirm" data-confirm="{{ _("Dieses Zertifikat nicht mehr verwenden? Mails, die damit verschlüsselt wurden, bleiben lesbar.") }}"><button type="submit" class="link danger">{{ _("Nicht mehr verwenden") }}</button></form>{% endif %}
     {% endcall %}
     {% else %}
@@ -103,6 +103,32 @@
     {% else %}
     <p class="muted">{{ _("Noch kein Schlüssel.") }}</p>
     {% endfor %}
+    {% for x in extras.get(address, []) %}
+    {% call kit.row(_("Aktiv") ~ " · " ~ _("Weiterer eigener Schlüssel (anderes Programm)"),
+                    _("Fingerabdruck") ~ ": " ~ fpr(x.fingerprint) ~ " · " ~ _("Eingetragen") ~ ": " ~ (x.updated_at|dt) ~ " · " ~ _("Mails an diese Adresse werden auch dafür verschlüsselt."), tag="div", cls="key-row extra-key") %}
+      <form method="post" action="/settings/encryption/extra/{{ x.id }}/remove" class="ask-confirm" data-confirm="{{ _("Diesen Schlüssel nicht mehr verwenden? Neue verschlüsselte Mails an diese Adresse kann das andere Programm dann nicht mehr lesen.") }}"><button type="submit" class="link danger">{{ _("Nicht mehr verwenden") }}</button></form>
+    {% endcall %}
+    {% endfor %}
+    {% if policy.enabled %}{% for o in other_keys.get(address, []) %}
+    <div class="warn other-key">
+      <p><strong>{{ _("Nutzt du ein anderes Mailprogramm mit eigenem Schlüssel?") }}</strong>
+        {{ _("Eine Mail von dieser Adresse bot einen anderen Schlüssel an als den der App") }}
+        ({{ (o.message.date or o.message.first_seen_at)|dt }}; {{ _("Fingerabdruck") }} <span class="mono">{{ fpr(o.fingerprint) }}</span>).
+        {{ _("Was nur für den App-Schlüssel verschlüsselt ist, kann das andere Programm nicht lesen.") }}
+        <a href="/help/encryption#anderes-programm" target="_blank" rel="noopener">{{ _("Mehr dazu") }}</a></p>
+      <p>{{ _("Am einfachsten: den Schlüssel der App exportieren und im anderen Programm importieren – dann nutzen beide denselben.") }}{% if not simple and policy.allow_secret_export and state == "open" %} {{ _("Das geht oben bei „Privaten Schlüssel exportieren“.") }}{% endif %}</p>
+      <form method="post" action="/settings/encryption/extra" class="s-actions extra-form">
+        <input type="hidden" name="address" value="{{ address }}">
+        <input type="hidden" name="fingerprint" value="{{ o.fingerprint }}">
+        <label class="inline"><input type="checkbox" name="compared" required> {{ _("Ich habe den Fingerabdruck im anderen Programm verglichen – er stimmt überein.") }}</label>
+        <button type="submit">{{ _("Schlüssel gehört auch mir – zusätzlich verwenden") }}</button>
+      </form>
+      <form method="post" action="/settings/encryption/extra/not-mine" class="s-actions">
+        <input type="hidden" name="fingerprint" value="{{ o.fingerprint }}">
+        <button type="submit" class="link">{{ _("Nicht mein Schlüssel – ausblenden") }}</button>
+      </form>
+    </div>
+    {% endfor %}{% endif %}
     {% if state == "open" %}
     <form method="post" action="/settings/encryption/keys" class="s-actions new-key">
       <input type="hidden" name="address" value="{{ address }}">
@@ -127,7 +153,7 @@
         <option value="smime">{{ _("S/MIME-Zertifikat (.p12, .pfx)") }}</option>
       </select>
       <input type="file" name="file" required accept=".asc,.gpg,.key,.pgp,.p12,.pfx" aria-label="{{ _("Datei") }}">
-      <input type="password" name="password" autocomplete="off" placeholder="{{ _("Passwort der Datei (falls vorhanden)") }}" aria-label="{{ _("Passwort der Datei (falls vorhanden)") }}">
+      <input type="password" name="password" autocomplete="off" placeholder="{{ _("Passwort der Datei") }}" aria-label="{{ _("Passwort der Datei (falls vorhanden)") }}" title="{{ _("Passwort der Datei (falls vorhanden)") }}">
       <button type="submit">{{ _("Importieren") }}</button>
     </form>
   {% endcall %}
@@ -217,7 +243,7 @@
       {{ kit.switch("allow_plain_per_mailbox", fp.allow_plain_per_mailbox, _("Benutzer dürfen das automatische Verschlüsseln je Absenderadresse abschalten"), _("Im Expertenmodus unter „Automatisch verschlüsseln je Absenderadresse“. Aus: gespeicherte Ausnahmen gelten nicht."), cls="sub", dep="auto_encrypt") }}
       {{ kit.switch("keyserver", fp.keyserver, _("Fehlende Schlüssel bei keys.openpgp.org suchen"), _("Nur beim Schreiben, nur für Empfänger ohne bekannten Schlüssel. Die Adresse des Empfängers geht dabei an keys.openpgp.org; dort gefundene Schlüssel gelten als unbestätigt.")) }}
       {{ kit.switch("autocrypt", fp.autocrypt, _("Eigenen Schlüssel mitsenden (Autocrypt)"), _("So lernen die Programme der Empfänger den Schlüssel automatisch.")) }}
-      {{ kit.switch("protect_subject", fp.protect_subject, _("Betreff mit verschlüsseln"), _("Unterwegs steht dann nur „...“ als Betreff (RFC 9788).")) }}
+      {{ kit.switch("protect_subject", fp.protect_subject, _("Betreff mit verschlüsseln"), _("Unterwegs steht dann nur „[...]“ als Betreff (RFC 9788). GMX und WEB.DE sortieren verschlüsselte Mails mit verborgenem Betreff oft als Spam ein – auch aus Thunderbird.")) }}
       {{ kit.switch("keep_plaintext", fp.keep_plaintext, _("Entschlüsselten Text für die Suche speichern"), _("Aus: Verschlüsselte Mails werden nur beim Öffnen entschlüsselt und sind nicht durchsuchbar.")) }}
       {{ kit.switch("ai_may_read", fp.ai_may_read, _("KI-Assistent und MCP dürfen entschlüsselte Inhalte sehen"), _("Aus: Verschlüsselte Mails bleiben für die KI gesperrt.")) }}
     {% endcall %}

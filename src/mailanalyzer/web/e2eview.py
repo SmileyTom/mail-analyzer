@@ -129,7 +129,13 @@ def _sender_certs(s: Session, msg: Message, raw: bytes) -> list[tuple[bytes, str
     return out
 
 
-def _signature(signers: tuple[str, ...], certs: list[tuple[bytes, str]]) -> dict | None:
+def _signature(signers: tuple[str, ...], certs: list[tuple[bytes, str]],
+               bad: tuple[str, ...] = ()) -> dict | None:
+    if not signers and bad:
+        # a known sender's signature that does not match the content (SR7 C6)
+        source = next((src for data, src in certs if _fpr(data) == bad[0]), None)
+        return {"status": "invalid", "fingerprint": bad[0], "source": source, "confirmed": False,
+                "from_match": True}
     if not signers:
         return None
     for data, source in certs:
@@ -141,6 +147,13 @@ def _signature(signers: tuple[str, ...], certs: list[tuple[bytes, str]]) -> dict
             return {"status": "valid", "fingerprint": fpr, "source": source,
                     "confirmed": source in ("app", "wkd"), "from_match": True}
     return {"status": "valid", "fingerprint": signers[0], "source": None, "confirmed": False, "from_match": False}
+
+
+def _fpr(data: bytes) -> str | None:
+    try:
+        return pgpcrypt.info(data).fingerprint.lower()
+    except pgpcrypt.PgpError:
+        return None
 
 
 def _inner_view(outer: bytes, decrypted: bytes, form: str) -> tuple[bytes, dict]:
@@ -156,7 +169,7 @@ def _inner_view(outer: bytes, decrypted: bytes, form: str) -> tuple[bytes, dict]
         from ..parsing import decode_header_value
         inner = {k: decode_header_value(str(node.headers.get(k))) for k in PROTECTED if node.headers.get(k)}
     if inner.get("Subject"):
-        # the protected subject replaces the "..." of the way (RFC 9788) – in the view, in
+        # the protected subject replaces the "[...]" of the way (RFC 9788) – in the view, in
         # answers and forwards; the addresses stay those the outer checks (DMARC) were about
         outer = _outer_headers(outer + b"\r\n", ("subject",))
     return outer + b"MIME-Version: 1.0\r\n" + entity, inner
@@ -196,7 +209,7 @@ def open_for_view(s: Session, request: Request, msg: Message, raw: bytes, rememb
         except (keystore.KeystoreError, pgpcrypt.PgpError):
             continue
         view, inner = _inner_view(_outer_headers(raw), out.data, form)
-        sig = _signature(out.signers, certs)
+        sig = _signature(out.signers, certs, out.bad_signers)
         if sig is None:
             sig = _inner_signature(view, msg, certs)
         stored = bool(remember and policy.keep_plaintext

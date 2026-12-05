@@ -865,6 +865,9 @@ class KeyDirectory(Base):
     owner_id: Mapped[int] = mapped_column(Integer, index=True)
     public_data: Mapped[bytes] = mapped_column(LargeBinary)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # the owner's key from another mail program ("also mine"): used together with the
+    # app key, never alone (Review 7, B1)
+    extra: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class DecryptedText(Base):

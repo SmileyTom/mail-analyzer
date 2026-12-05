@@ -127,13 +127,15 @@ MAX_PREF_ITEMS = 500
 def user_prefs(s: Session, uid: int) -> dict:
     """``no_auto``: own addresses without automatic encryption; ``hide_app_only``: the
     notice "only readable in the app" was put away; ``confirmed``: address → fingerprint
-    the user compared with the owner of the key (second channel)."""
+    the user compared with the owner of the key (second channel); ``not_mine``: keys
+    from mails of the own addresses the user put away (no further hint)."""
     from .settings import user_value
     with tenancy.as_user(uid):
         value = user_value(s, PREFS_KEY)
     no_auto = value.get("no_auto")
     exported = value.get("exported")
     confirmed = value.get("confirmed")
+    not_mine = value.get("not_mine")
     return {"no_auto": sorted({norm_address(a) for a in no_auto if isinstance(a, str)})[:MAX_PREF_ITEMS]
             if isinstance(no_auto, list) else [],
             "hide_app_only": value.get("hide_app_only") is True,
@@ -142,7 +144,10 @@ def user_prefs(s: Session, uid: int) -> dict:
             if isinstance(exported, dict) else {},
             "confirmed": {norm_address(str(k))[:320]: str(v).lower()[:64]
                           for k, v in list(confirmed.items())[:MAX_PREF_ITEMS] if v}
-            if isinstance(confirmed, dict) else {}}
+            if isinstance(confirmed, dict) else {},
+            # fingerprints of keys from mails of the own addresses the user put away (B1)
+            "not_mine": [str(f).lower()[:64] for f in not_mine[-MAX_PREF_ITEMS:] if isinstance(f, str)]
+            if isinstance(not_mine, list) else []}
 
 
 def save_user_prefs(s: Session, uid: int, **changes) -> dict:
@@ -549,6 +554,7 @@ def _publish(s: Session, key: UserKey) -> None:
             row = KeyDirectory(address=key.address, fingerprint=key.fingerprint, owner_id=key.owner_id)
             s.add(row)
         row.public_data, row.updated_at = key.public_data, utcnow()
+        row.extra = False  # imported after all: now a key of the app itself
         s.flush()          # the directory is written by the system only (row-level security)
 
 
@@ -695,6 +701,72 @@ def directory_lookup(s: Session, addresses: Iterable[str]) -> dict[str, list[Key
                              .order_by(KeyDirectory.updated_at.desc()).execution_options(all_users=True)):
             out[row.address].append(row)
     return out
+
+
+# ------------------------------------------------------------------ further own keys (B1)
+MAX_EXTRA = 3                 # per address
+
+
+def extra_keys(s: Session, uid: int) -> list[KeyDirectory]:
+    """The user's keys from other mail programs ("also mine", public part only)."""
+    with tenancy.system():
+        return list(s.scalars(select(KeyDirectory).where(KeyDirectory.owner_id == uid,
+                                                         KeyDirectory.extra.is_(True))
+                              .order_by(KeyDirectory.address, KeyDirectory.updated_at)
+                              .execution_options(all_users=True)))
+
+
+def own_extras(s: Session, uid: int, address: str) -> list[bytes]:
+    """Public keys of the user's other programs for ``address`` – the sent copy of an
+    encrypted mail stays readable there too."""
+    address = norm_address(address)
+    return [r.public_data for r in extra_keys(s, uid) if r.address == address]
+
+
+def add_extra_key(s: Session, uid: int, address: str, data: bytes) -> KeyDirectory:
+    """The owner says: this key (seen in a mail from my address) is mine too – mail to
+    the address is then also encrypted to it. Only next to an app key of the address."""
+    address = norm_address(address)
+    if not active_keys(s, uid, address):
+        raise KeystoreError("Für diese Adresse gibt es noch keinen Schlüssel in der App.")
+    try:
+        cert = pgpcrypt.info(data)
+        public = pgpcrypt.public_part(data) if cert.has_secret else data
+        pgpcrypt.encrypt(b"x", [public], armor=False)
+    except pgpcrypt.PgpError as exc:
+        raise KeystoreError("Mit diesem Schlüssel lässt sich nicht verschlüsseln.") from exc
+    if cert.revoked:
+        raise KeystoreError("Dieser Schlüssel ist zurückgezogen.")
+    addrs = set()
+    for uid_text in cert.user_ids:
+        m = re.search(r"<([^<>\s]+@[^<>\s]+)>", uid_text) or re.fullmatch(r"\s*([^<>\s]+@[^<>\s]+)\s*", uid_text)
+        if m:
+            addrs.add(norm_address(m.group(1)))
+    if address not in addrs:
+        raise KeystoreError("Der Schlüssel gilt nicht für diese Adresse.")
+    with tenancy.system():
+        rows = list(s.scalars(select(KeyDirectory).where(KeyDirectory.address == address)
+                              .execution_options(all_users=True)))
+        if any(r.fingerprint == cert.fingerprint for r in rows):
+            raise KeystoreError("Dieser Schlüssel ist schon eingetragen.")
+        if any(r.owner_id != uid for r in rows):
+            raise KeystoreError("Die Adresse gehört in der App einem anderen Benutzer.")
+        if sum(1 for r in rows if r.extra) >= MAX_EXTRA:
+            raise KeystoreError("Höchstens drei weitere Schlüssel je Adresse.")
+        row = KeyDirectory(address=address, fingerprint=cert.fingerprint, owner_id=uid,
+                           public_data=public, extra=True, updated_at=utcnow())
+        s.add(row)
+        s.flush()
+    return row
+
+
+def remove_extra_key(s: Session, uid: int, row_id: int) -> None:
+    with tenancy.system():
+        n = s.execute(delete(KeyDirectory).where(KeyDirectory.id == row_id, KeyDirectory.owner_id == uid,
+                                                 KeyDirectory.extra.is_(True))
+                      .execution_options(all_users=True)).rowcount
+    if not n:
+        raise KeystoreError("Diesen Schlüssel gibt es nicht.")
 
 
 def fingerprint_groups(fingerprint: str) -> str:
