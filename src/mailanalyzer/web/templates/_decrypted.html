@@ -25,7 +25,8 @@
 {% elif o.state == "off" %}
 <div class="notice">🔒 {{ _("Diese Mail ist Ende-zu-Ende verschlüsselt. Lesen verschlüsselter Mails ist in dieser App nicht eingeschaltet.") }}</div>
 {% elif o.state == "error" %}
-<div class="warn">{{ _("Die Mail ließ sich nicht entschlüsseln.") }}</div>
+<div class="warn">{{ _("Die Mail ließ sich nicht entschlüsseln.") }}{% if o.reason %} {{ _(o.reason) }}{% endif %}
+  <a href="/help/encryption#lesen">{{ _("Mehr dazu") }}</a></div>
 {% endif %}
 {% if p.app_only_hint and o.state not in ("off", "smime") %}
 <p class="app-only-hint muted small" data-hint="app_only">{{ _("Diese Mail ist verschlüsselt – Apple Mail und die iPhone-Mail-App zeigen sie nicht an, hier in der App lässt sie sich lesen.") }}

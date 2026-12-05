@@ -39,17 +39,61 @@ class SmimeError(ValueError):
     pass
 
 
+_KNOWN_ATTRS = ("content_type", "signing_time", "message_digest")
+_registered = False
+
+
+def _register_oids() -> None:
+    """Attributes asn1crypto does not know. Thunderbird (NSS) and Outlook add
+    Microsoft's encryptionKeyPreference (an IssuerAndSerialNumber) to every
+    signature; parsed as "any" it fails on the Name inside (SR7 B5)."""
+    global _registered
+    if _registered:
+        return
+    from asn1crypto import cms, core
+
+    class SetOfIssuerAndSerialNumber(core.SetOf):
+        _child_spec = cms.IssuerAndSerialNumber
+
+    cms.CMSAttributeType._map.setdefault("1.3.6.1.4.1.311.16.4", "microsoft_encryption_key_preference")
+    cms.CMSAttribute._oid_specs.setdefault("microsoft_encryption_key_preference", SetOfIssuerAndSerialNumber)
+    _registered = True
+
+
+def _parse_signed(sd) -> None:
+    """Parse what checking a signature needs. Signed attributes the app does not
+    use may stay unread: they are covered by the signature as raw bytes."""
+    for part in ("version", "digest_algorithms", "encap_content_info", "certificates"):
+        sd[part].native  # noqa: B018
+    for si in sd["signer_infos"]:
+        for part in ("version", "sid", "digest_algorithm", "signature_algorithm", "signature"):
+            si[part].native  # noqa: B018
+        for a in si["signed_attrs"] or []:
+            if a["type"].native in _KNOWN_ATTRS:
+                a["values"].native  # noqa: B018
+
+
 def _load(der: bytes):
     from asn1crypto import cms
     if len(der) > MAX_DER:
         raise SmimeError("zu groß")
+    _register_oids()
     try:
         ci = cms.ContentInfo.load(der)
         kind = ci["content_type"].native
         content = ci["content"]
-        content.native  # noqa: B018 – parse everything now, errors here and not later
     except Exception as exc:
         raise SmimeError("CMS-Struktur nicht lesbar") from exc
+    try:
+        content.native  # noqa: B018 – parse everything now, errors here and not later
+    except Exception as exc:
+        if kind != "signed_data":
+            raise SmimeError("CMS-Struktur nicht lesbar") from exc
+        try:
+            _parse_signed(content)
+        except Exception as exc2:
+            raise SmimeError("CMS-Struktur nicht lesbar") from exc2
+        log.info("S/MIME: unbekanntes Attribut übersprungen (%s)", type(exc).__name__)
     return kind, content
 
 

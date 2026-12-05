@@ -1153,7 +1153,9 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
     if tab == "message":
         shown, opened = (raw, e2eview.Opened("plain")) if raw_missing else e2eview.display_raw(s, request, msg, raw, True)
         ctx["opened"] = opened
-        ctx["app_only_hint"] = opened.state != "plain" and _crypto_hint_state(s) == {"app_only": True}
+        # Apple Mail reads S/MIME itself – the hint is about OpenPGP only
+        ctx["app_only_hint"] = (opened.state != "plain" and opened.kind == "pgp"
+                                and _crypto_hint_state(s) == {"app_only": True})
         body = extract_body(shown)
         if remote is None or opened.is_open:
             remote = sanitize_html(body.html, body.inline_images)[1] if body.html else 0

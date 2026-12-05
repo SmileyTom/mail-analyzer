@@ -217,6 +217,18 @@ def test_answer_to_encrypted_mail_stays_encrypted(send):
             assert d.subject == "Re: Geheimer Betreff"
 
 
+def _dkim_result(c, message_id: int, pass_domains: list[str]) -> None:
+    """The message passed DKIM for these domains (DMARC failed)."""
+    from mailanalyzer.models import AnalysisResult
+    with c.app.state.factory() as s:
+        with tenancy.system():
+            msg = s.get(Message, message_id)
+            msg.auth_dkim, msg.auth_dmarc = "pass", "fail"
+            s.add(AnalysisResult(message_id=message_id, module="dkim", module_version=1, status="pass",
+                                 summary="", result={"pass_domains": pass_domains}))
+        s.commit()
+
+
 def test_learned_key_only_from_authenticated_mail(send):
     c = send
     stranger = pgpcrypt.generate("fremd@example.net")
@@ -237,10 +249,11 @@ def test_learned_key_only_from_authenticated_mail(send):
         s.commit()
     with tenancy.as_user(1), c.app.state.factory() as s:
         assert cryptosend.find_keys(s, store, ["fremd@example.net"])["fremd@example.net"] is None
-    with c.app.state.factory() as s:
-        with tenancy.system():
-            s.get(Message, mid).auth_dkim = "pass"
-        s.commit()
+    # a valid DKIM signature of another domain proves nothing about the From address (SR7 C2)
+    _dkim_result(c, mid, ["attacker.example"])
+    with tenancy.as_user(1), c.app.state.factory() as s:
+        assert cryptosend.find_keys(s, store, ["fremd@example.net"])["fremd@example.net"] is None
+    _dkim_result(c, mid, ["mail.example.net"])          # aligned (relaxed): the sender's own domain
     with tenancy.as_user(1), c.app.state.factory() as s:
         found = cryptosend.find_keys(s, store, ["Fremd@Example.NET"])["fremd@example.net"]
         assert found.source == "autocrypt" and found.fingerprint == stranger.fingerprint and found.prefer_encrypt
@@ -251,6 +264,28 @@ def test_learned_key_only_from_authenticated_mail(send):
     raw = _sent(c, r.json()["outgoing_id"])
     armored = re.search(rb"-----BEGIN PGP MESSAGE-----.*?-----END PGP MESSAGE-----", raw, re.S).group(0)
     assert b"Geheimer Text" in pgpcrypt.decrypt(armored, stranger.secret).data
+
+
+def test_learned_key_with_dmarc_pass(send):
+    c = send
+    other = pgpcrypt.generate("partner@example.com")
+    header = cryptosend.autocrypt_header("partner@example.com", other.public, False).decode()
+    raw = (f"From: partner@example.com\r\nTo: box1@example.org\r\nSubject: Hi\r\n{header}\r\n"
+           "Message-ID: <ac2@example.com>\r\n\r\nHi\r\n").encode()
+    store = c.app.state.store
+    with c.app.state.factory() as s:
+        with tenancy.system():
+            msg = Message(sha256=store.put(raw), size=len(raw), source="imap", subject="Hi",
+                          from_addr="partner@example.com", to_addrs="box1@example.org", analysis_version=0,
+                          auth_dkim="none", auth_dmarc="pass")
+            s.add(msg)
+            s.flush()
+            from mailanalyzer.models import grant
+            grant(s, 1, msg.id)
+        s.commit()
+    with tenancy.as_user(1), c.app.state.factory() as s:
+        found = cryptosend.find_keys(s, store, ["partner@example.com"])["partner@example.com"]
+        assert found is not None and found.fingerprint == other.fingerprint
 
 
 def test_revoked_or_foreign_users_keys(send):

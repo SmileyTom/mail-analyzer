@@ -5,7 +5,8 @@ Keys of recipients, best first:
 
 * ``app``       – another user of this app (internal key directory),
 * ``autocrypt`` – learned from the newest mail of that address the user
-  received *with a passing DKIM or DMARC check* (Autocrypt header; a header
+  received *with a passing DMARC check or a DKIM signature of the sender's own
+  domain* (Autocrypt header; a header
   in an unauthenticated mail could be planted by anyone),
 * ``wkd``       – the Web Key Directory of the domain (peer_key, fetched by
   the domain checks),
@@ -97,12 +98,31 @@ def _usable(data: bytes) -> str | None:
         return None
 
 
+def authenticated_sender(s: Session, msg: Message, address: str) -> bool:
+    """The mail really comes from the domain of ``address``: DMARC passed, or a DKIM
+    signature passed whose domain is aligned with it (relaxed, as DMARC). A DKIM
+    signature of any other domain proves nothing about the From address (SR7 C2)."""
+    if msg.auth_dmarc == "pass":
+        return True
+    if msg.auth_dkim != "pass":
+        return False
+    from .analysis.dmarccheck import aligned
+    from .models import AnalysisResult
+    data = s.scalar(select(AnalysisResult.result).where(AnalysisResult.message_id == msg.id,
+                                                        AnalysisResult.module == "dkim")
+                    .order_by(AnalysisResult.id.desc()).limit(1))
+    passed = data.get("pass_domains") if isinstance(data, dict) else None
+    domain = address.rpartition("@")[2]
+    return bool(domain) and any(isinstance(d, str) and aligned(d, domain, "r") for d in passed or [])
+
+
 def _learned(s: Session, store, address: str) -> RecipientKey | None:
     from .analysis.e2e import parse_autocrypt
     from .parsing import raw_headers
     rows = s.scalars(select(Message).where(Message.from_addr == address,
                                            or_(Message.auth_dmarc == "pass", Message.auth_dkim == "pass"))
-                     .order_by(Message.date.desc().nulls_last(), Message.id.desc()).limit(MAX_LEARN))
+                     .order_by(Message.date.desc().nulls_last(), Message.id.desc()).limit(MAX_LEARN * 4))
+    rows = [m for m in rows if authenticated_sender(s, m, address)][:MAX_LEARN]
     for msg in rows:
         try:
             raw = store.get(msg.sha256)

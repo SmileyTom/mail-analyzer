@@ -100,10 +100,34 @@ def _key(secret: bytes):
     return serialization.load_der_private_key(secret, None)
 
 
+def _as_der(data: bytes) -> bytes:
+    """Thunderbird (NSS) writes BER with indefinite lengths, the decryption of
+    ``cryptography`` reads DER only (SR7 B6)."""
+    from asn1crypto import cms
+    try:
+        return cms.ContentInfo.load(data).dump(force=True)
+    except Exception as exc:          # noqa: BLE001 – asn1crypto raises ValueError, TypeError, …
+        raise SmimeError("CMS structure not readable") from exc
+
+
+def recipient_serials(der: bytes) -> set[str]:
+    """Serial numbers (hex, upper case) the mail is encrypted to."""
+    from . import smime
+    try:
+        return {r.serial for r in smime.describe_envelope(der).recipients if r.serial}
+    except smime.SmimeError:
+        return set()
+
+
+def serial_of(public: bytes) -> str:
+    return format(certificates(public)[0].serial_number, "X")
+
+
 def decrypt(der: bytes, public: bytes, secret: bytes) -> bytes:
     """The MIME entity inside an enveloped mail (RSA key transport)."""
     if len(der) > MAX_CMS:
         raise SmimeError("too large")
+    der = _as_der(der)
     try:
         return pkcs7.pkcs7_decrypt_der(der, certificates(public)[0], _key(secret), [])
     except (ValueError, TypeError, NotImplementedError) as exc:

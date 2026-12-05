@@ -1959,6 +1959,8 @@ EN.update({  # reading encrypted mail (web/e2eview.py, _decrypted.html)
         "No integrity protection, embedded in HTML or placed between other HTML parts (EFAIL pattern).",
     "Der verschlüsselte Teil steht nicht allein, sondern mit anderem Text vermischt.":
         "The encrypted part does not stand alone but is mixed with other text.",
+    "Die Mail ist an dein Zertifikat verschlüsselt, das Verfahren wird hier aber nicht unterstützt (z. B. AES-GCM oder ein EC-Schlüssel).":
+        "The mail is encrypted to your certificate, but its method is not supported here (e.g. AES-GCM or an EC key).",
 })
 
 # sending encrypted (compose, cryptosend.py)

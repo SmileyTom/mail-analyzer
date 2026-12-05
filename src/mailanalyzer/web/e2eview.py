@@ -44,6 +44,7 @@ class Opened:
     reason: str = ""
     inner_headers: dict = field(default_factory=dict)
     stored: bool = False                    # kept for the user's search (admin setting)
+    kind: str = "pgp"                       # pgp | smime
 
     @property
     def is_open(self) -> bool:
@@ -170,10 +171,10 @@ def open_for_view(s: Session, request: Request, msg: Message, raw: bytes, rememb
     pgp_items = [i for i in items if i.get("kind") == "pgp"]
     policy = keystore.load_policy(s)
     if not policy.enabled:
-        return Opened("off" if pgp_items else "smime")
+        return Opened("off", kind="pgp") if pgp_items else Opened("smime", kind="smime")
     if {h.get("code") for h in data.get("hints") or [] if isinstance(h, dict)} & UNSAFE_HINTS:
         return Opened("unsafe", reason="Ohne Integritätsschutz, in HTML eingebettet oder zwischen fremde "
-                                       "HTML-Teile gesetzt (EFAIL-Muster).")
+                                       "HTML-Teile gesetzt (EFAIL-Muster).", kind="pgp" if pgp_items else "smime")
     if not pgp_items:
         return _open_smime(s, request, msg, raw, [i for i in items if i.get("kind") == "smime"], policy, remember)
     item = pgp_items[0]
@@ -212,26 +213,45 @@ def _open_smime(s: Session, request: Request, msg: Message, raw: bytes, items: l
     uid = tenancy.user_id()
     keys = keystore.all_keys(s, uid, kind="smime") if uid is not None else []
     if not items or not keys:
-        return Opened("smime")
+        return Opened("smime", kind="smime")
     root = e2emod.walk(raw if b"\r\n" in raw[:4096] else raw.replace(b"\n", b"\r\n"))
     if root.ctype not in ("application/pkcs7-mime", "application/x-pkcs7-mime") or items[0].get("path") != root.path:
-        return Opened("unsafe", reason="Der verschlüsselte Teil steht nicht allein, sondern mit anderem Text vermischt.")
+        return Opened("unsafe", reason="Der verschlüsselte Teil steht nicht allein, sondern mit anderem Text vermischt.",
+                      kind="smime")
     from . import keysweb
     key = keysweb.try_ring_key(s, request, uid)
     if key is None:
-        return Opened("locked")
+        return Opened("locked", kind="smime")
     der = root.decoded(smimecrypt.MAX_CMS)
+    serials = smimecrypt.recipient_serials(der)
+    failed = False
     for k in keys[:20]:
         try:
             entity = smimecrypt.decrypt(der, k.public_data, keystore.secret_of(s, uid, key, k))
-        except (keystore.KeystoreError, smimecrypt.SmimeError):
+        except (keystore.KeystoreError, smimecrypt.SmimeError) as exc:
+            try:
+                mine = smimecrypt.serial_of(k.public_data) in serials
+            except ValueError:
+                mine = False
+            if mine:
+                failed = True
+                log.info("S/MIME message %s: own certificate listed, decryption failed: %s", msg.id, exc)
             continue
         view, inner = _inner_view(_outer_headers(raw), entity, "mime")
-        sig = _inner_signature(view, msg, _sender_certs(s, msg, raw))
+        sig = _inner_signature(view, msg, _sender_certs(s, msg, raw), _smime_roots(request))
         stored = bool(remember and policy.keep_plaintext
                       and _remember(s, request, uid, msg, view, inner.get("Subject")))
-        return Opened("open", view, inner.get("Subject"), sig, inner_headers=inner, stored=stored)
-    return Opened("notmine")
+        return Opened("open", view, inner.get("Subject"), sig, inner_headers=inner, stored=stored, kind="smime")
+    if failed:
+        # the mail names the user's certificate – not "someone else's key" (SR7 B6)
+        return Opened("error", reason="Die Mail ist an dein Zertifikat verschlüsselt, das Verfahren wird hier "
+                                      "aber nicht unterstützt (z. B. AES-GCM oder ein EC-Schlüssel).", kind="smime")
+    return Opened("notmine", kind="smime")
+
+
+def _smime_roots(request: Request) -> str | None:
+    config = getattr(request.app.state, "config", None)
+    return getattr(getattr(config, "checks", None), "smime_roots", None) or None
 
 
 def _remember(s: Session, request: Request, uid: int, msg: Message, view: bytes, subject: str | None) -> bool:
@@ -247,7 +267,8 @@ def _remember(s: Session, request: Request, uid: int, msg: Message, view: bytes,
     return True
 
 
-def _inner_signature(view: bytes, msg: Message, certs: list[tuple[bytes, str]]) -> dict | None:
+def _inner_signature(view: bytes, msg: Message, certs: list[tuple[bytes, str]],
+                     smime_roots: str | None = None) -> dict | None:
     """A PGP/MIME signature inside the encrypted part (multipart/signed): checked
     as in the analysis, with the app users' and WKD keys as confirmed keys."""
     from datetime import datetime, timezone
@@ -255,7 +276,7 @@ def _inner_signature(view: bytes, msg: Message, certs: list[tuple[bytes, str]]) 
     from ..analysis.base import AnalysisContext
     from ..parsing import raw_headers
     ctx = AnalysisContext(raw=view, headers=raw_headers(view), dns=None, now=datetime.now(timezone.utc),
-                          peer_keys=[c for c, src in certs if src in ("app", "wkd")])
+                          peer_keys=[c for c, src in certs if src in ("app", "wkd")], smime_roots=smime_roots)
     try:
         res = e2emod.E2eModule().run(ctx)
     except Exception:                               # noqa: BLE001 – the display never fails on this

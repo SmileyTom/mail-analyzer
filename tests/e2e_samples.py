@@ -179,6 +179,77 @@ def smime_clear_signed(ee, ek, text: bytes = b"Hallo Bob\r\n", tamper: bool = Fa
                                          'micalg=sha-256; boundary="s1"', **extra}, body)
 
 
+def _ber_outer(der: bytes) -> bytes:
+    """ContentInfo with indefinite lengths for the outer SEQUENCE and [0], as NSS
+    (Thunderbird) writes it."""
+    def body(b: bytes) -> tuple[bytes, bytes]:      # (tag, contents) of a definite-length TLV
+        n = b[1]
+        if n < 0x80:
+            return b[:1], b[2:2 + n]
+        k = n & 0x7F
+        size = int.from_bytes(b[2:2 + k], "big")
+        return b[:1], b[2 + k:2 + k + size]
+    _, ci = body(der)
+    oid_len = 2 + ci[1]
+    _, inner = body(ci[oid_len:])
+    return b"\x30\x80" + ci[:oid_len] + b"\xa0\x80" + inner + b"\x00" * 4
+
+
+def smime_nss_signed(ee, ek, text: bytes = b"Hallo Bob\r\n", tamper: bool = False,
+                     pref_oid: str = "1.3.6.1.4.1.311.16.4") -> bytes:
+    """Detached signature like Thunderbird/Outlook make it: Microsoft's
+    encryptionKeyPreference (1.3.6.1.4.1.311.16.4) among the signed attributes,
+    BER with indefinite lengths outside."""
+    from asn1crypto import algos, cms, core
+    from asn1crypto import x509 as ax509
+    from cryptography.hazmat.primitives.asymmetric import padding
+    part = b"Content-Type: text/plain; charset=utf-8\r\n\r\n" + text
+    cert = ax509.Certificate.load(ee.public_bytes(serialization.Encoding.DER))
+    isn = cms.IssuerAndSerialNumber({"issuer": cert.issuer, "serial_number": cert.serial_number})
+    # raw bytes: the attribute must not depend on what asn1crypto knows
+    ms_pref = cms.CMSAttribute.load(_tlv(0x30, core.ObjectIdentifier(pref_oid).dump()
+                                         + _tlv(0x31, isn.dump())))
+    attrs = cms.CMSAttributes([
+        cms.CMSAttribute({"type": "content_type", "values": ["data"]}),
+        cms.CMSAttribute({"type": "signing_time", "values": [cms.Time(name="utc_time", value=NOW)]}),
+        cms.CMSAttribute({"type": "message_digest", "values": [hashlib.sha256(part).digest()]}),
+        ms_pref,
+    ])
+    si = cms.SignerInfo({
+        "version": "v1",
+        "sid": cms.SignerIdentifier(name="issuer_and_serial_number", value=isn),
+        "digest_algorithm": algos.DigestAlgorithm({"algorithm": "sha256"}),
+        "signed_attrs": attrs,
+        "signature_algorithm": algos.SignedDigestAlgorithm({"algorithm": "rsassa_pkcs1v15"}),
+        "signature": b"",
+    })
+    to_sign = b"\x31" + si["signed_attrs"].dump()[1:]
+    si["signature"] = ek.sign(to_sign, padding.PKCS1v15(), hashes.SHA256())
+    sd = cms.SignedData({
+        "version": "v1",
+        "digest_algorithms": [algos.DigestAlgorithm({"algorithm": "sha256"})],
+        "encap_content_info": {"content_type": "data"},
+        "certificates": [cert],
+        "signer_infos": [si],
+    })
+    der = _ber_outer(cms.ContentInfo({"content_type": "signed_data", "content": sd}).dump())
+    if tamper:
+        part = part.replace(b"Bob", b"Eve")
+    b64 = base64.encodebytes(der).replace(b"\n", b"\r\n")
+    body = (b"--s1\r\n" + part + b"\r\n--s1\r\nContent-Type: application/pkcs7-signature; name=smime.p7s\r\n"
+            b"Content-Transfer-Encoding: base64\r\n\r\n" + b64 + b"\r\n--s1--\r\n")
+    return mail({**BASE, "Content-Type": 'multipart/signed; protocol="application/pkcs7-signature"; '
+                                         'micalg=sha-256; boundary="s1"'}, body)
+
+
+def _tlv(tag: int, contents: bytes) -> bytes:
+    n = len(contents)
+    if n < 0x80:
+        return bytes([tag, n]) + contents
+    size = n.to_bytes((n.bit_length() + 7) // 8, "big")
+    return bytes([tag, 0x80 | len(size)]) + size + contents
+
+
 def smime_opaque_signed(ee, ek, inner: bytes = b"Content-Type: text/plain\r\n\r\nGeheim? Nein.\r\n") -> bytes:
     der = pkcs7.PKCS7SignatureBuilder().set_data(inner).add_signer(ee, ek, hashes.SHA256()).sign(
         serialization.Encoding.DER, [])

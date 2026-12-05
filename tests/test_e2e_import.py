@@ -130,8 +130,17 @@ def test_import_smime_certificate(send):
     assert smimecrypt.load_p12(data, "pw").secret not in row.secret_box
 
 
-def _enveloped(cert, inner: bytes, mixed: bool = False) -> bytes:
+def _enveloped(cert, inner: bytes, mixed: bool = False, ber: bool = False, broken_key: bool = False) -> bytes:
     der = pkcs7.PKCS7EnvelopeBuilder().set_data(inner).add_recipient(cert).encrypt(serialization.Encoding.DER, [])
+    if broken_key:          # still addressed to the certificate, but the key does not open
+        from asn1crypto import cms
+        ci = cms.ContentInfo.load(der)
+        ri = ci["content"]["recipient_infos"][0].chosen
+        ri["encrypted_key"] = bytes(len(ri["encrypted_key"].native))
+        der = ci.dump(force=True)
+    if ber:                 # as Thunderbird (NSS) writes it
+        from e2e_samples import _ber_outer
+        der = _ber_outer(der)
     b64 = base64.encodebytes(der).replace(b"\n", b"\r\n")
     head = (b"From: Bob <bob@example.net>\r\nTo: box1@example.org\r\nSubject: S/MIME\r\n"
             b"Message-ID: <sm1@example.net>\r\nMIME-Version: 1.0\r\n")
@@ -166,6 +175,25 @@ def test_read_smime_enveloped_mail(send):
         s.commit()
     _sign_in(c, 2)
     assert "Geheimer" not in c.get(f"/messages/{mid}/body").text
+
+
+def test_read_smime_from_thunderbird(send):
+    """BER with indefinite lengths (Thunderbird), no "only readable in the app" line
+    (Apple Mail reads S/MIME itself), and an honest message when the mail names
+    the user's certificate but does not open (SR7 B6)."""
+    c = send
+    data, cert = _p12("box1@example.org")
+    _import(c, data, "smime", "pw")
+    inner = b"Content-Type: text/plain; charset=utf-8\r\n\r\nAus Thunderbird\r\n"
+    mid = _store(c, _enveloped(cert, inner, ber=True), 1)
+    pane = c.get(f"/messages/{mid}/pane").text
+    assert "Entschlüsselt – nur für dich" in pane and 'data-hint="app_only"' not in pane
+    assert "Aus Thunderbird" in c.get(f"/messages/{mid}/body").text
+    broken = _store(c, _enveloped(cert, inner, ber=True, broken_key=True), 1)
+    pane = c.get(f"/messages/{broken}/pane").text
+    assert "an dein Zertifikat verschlüsselt" in pane and "den du hier nicht hast" not in pane
+    foreign = _store(c, _enveloped(_p12("box1@example.org")[1], inner), 1)
+    assert "den du hier nicht hast" in c.get(f"/messages/{foreign}/pane").text
 
 
 def test_sign_with_smime(send):

@@ -152,6 +152,20 @@ def test_smime_clear_signed_chain(tmp_path):
     assert r.status == "fail" and r.data["items"][0]["signers"][0]["detail"] == "Inhalt verändert"
 
 
+def test_smime_thunderbird_style_signature(tmp_path):
+    """NSS/Outlook add Microsoft's encryptionKeyPreference and write BER; any other
+    unknown attribute must not break the check either (SR7 B5)."""
+    ca, ee, ek = S.ca_and_cert()
+    roots = tmp_path / "roots.pem"
+    roots.write_bytes(ca.public_bytes(serialization.Encoding.PEM))
+    for oid in ("1.3.6.1.4.1.311.16.4", "1.3.6.1.4.1.99999.7"):
+        r = run(S.smime_nss_signed(ee, ek, pref_oid=oid), smime_roots=str(roots))
+        signer = r.data["items"][0]["signers"][0]
+        assert r.status == "pass" and signer["status"] == "valid" and signer["chain"] == "trusted", oid
+        r = run(S.smime_nss_signed(ee, ek, pref_oid=oid, tamper=True), smime_roots=str(roots))
+        assert r.status == "fail" and r.data["items"][0]["signers"][0]["detail"] == "Inhalt verändert"
+
+
 def test_smime_wrong_address_and_eku(tmp_path):
     from cryptography.x509.oid import ExtendedKeyUsageOID
     ca, ee, ek = S.ca_and_cert(email="other@example.com", key_type="ec",
