@@ -2,7 +2,7 @@
 title: Verschlüsselt mailen – deine Schlüssel
 section: running
 order: 35
-keywords: [Verschlüsselung, verschlüsseln, OpenPGP, PGP, Schlüssel, Schlüsselbund, Notfall-Code, Passkey, PRF, streng, Notfallzugang, Autocrypt, Fingerabdruck, Post-Quanten, S/MIME, Import, Web Key Directory, WKD]
+keywords: [Verschlüsselung, verschlüsseln, OpenPGP, PGP, Schlüssel, Schlüsselbund, Notfall-Code, Passkey, PRF, streng, Notfallzugang, Autocrypt, Fingerabdruck, Post-Quanten, S/MIME, Import, Export, Thunderbird, Web Key Directory, WKD, Keyserver, keys.openpgp.org, bestätigen, Apple Mail, iPhone]
 summary: >-
   Die App erzeugt für jede deiner Absenderadressen einen OpenPGP-Schlüssel. Damit lesen und
   schreiben Benutzer dieser App untereinander verschlüsselt – im einfachen Modus ganz ohne
@@ -64,6 +64,8 @@ Beim Schreiben steht unter dem Betreff, was beim Senden passiert:
 | 🔒 Wird verschlüsselt gesendet | für alle Empfänger ist ein Schlüssel bekannt |
 | 🔓 Nicht alle Empfänger haben einen Schlüssel | die Mail geht lesbar hinaus, wie bisher |
 | ⚠ Verschlüsselt senden geht nicht | du hast „Verschlüsseln“ gewählt, aber ein Schlüssel fehlt – die Mail wird **nicht** gesendet, bis du **Ohne Verschlüsselung senden** wählst oder den Empfänger entfernst |
+| 🔓 … unbestätigt / anderer Schlüssel | ein Schlüssel ist da, aber automatisch wird erst nach dem [Bestätigen](#bestaetigen) verschlüsselt – **Doch verschlüsseln** verschlüsselt diese eine Mail trotzdem |
+| ohne Verschlüsselung ist hier nicht erlaubt | der Admin lässt unverschlüsselte Mails nicht zu, wenn für alle Empfänger ein Schlüssel bekannt ist ([Ausnahmen](#ausnahmen)) |
 
 Im einfachen Modus entscheidet die App allein: Haben alle Empfänger einen Schlüssel, wird
 verschlüsselt, sonst nicht. In der Expertenansicht wählst du daneben **Automatisch verschlüsseln**,
@@ -76,6 +78,11 @@ Woher die App die Schlüssel der Empfänger kennt, in dieser Reihenfolge:
 2. **Autocrypt** – aus der neuesten Mail dieser Adresse, deren DKIM- oder DMARC-Prüfung bestanden
    hat. Einen Schlüssel aus einer ungeprüften Mail könnte jeder untergeschoben haben.
 3. **Web Key Directory** der Domain des Empfängers.
+4. **keys.openpgp.org** – nur, wenn der Admin die Suche eingeschaltet hat, nur beim Schreiben und
+   nur für Empfänger ohne einen der Schlüssel oben. Die Adresse des Empfängers geht dabei an
+   keys.openpgp.org. Der Dienst gibt einen Schlüssel nur heraus, wenn sein Inhaber die Adresse per
+   Mail bestätigt hat; ein Treffer gilt hier trotzdem als **unbestätigt**. Ist der Dienst gerade
+   nicht erreichbar, prüft die App später noch einmal.
 
 Gut zu wissen:
 
@@ -92,6 +99,50 @@ Gut zu wissen:
 - **Entwürfe** liegen unverschlüsselt in der Datenbank der App, wie bisher. Verschlüsselt wird beim
   Senden.
 - Bei strengem Schutz und gesperrten Schlüsseln bittet die App vor dem Senden ums Entsperren.
+
+### Ohne Verschlüsselung senden – und Ausnahmen {#ausnahmen}
+
+Manche Empfänger haben einen Schlüssel, lesen ihre Mail aber auf einem Gerät ohne OpenPGP (zum
+Beispiel Apple Mail auf dem iPhone). Dafür gibt es zwei Wege, die der Admin einzeln erlauben kann:
+
+- **Pro Mail:** „Ohne Verschlüsselung senden“ unter dem Betreff (Expertenansicht: „Nicht
+  verschlüsseln“ oder „Nur signieren“).
+- **Pro Absenderadresse:** In der Expertenansicht unter **Einstellungen → Verschlüsselung →
+  Automatisch verschlüsseln je Absenderadresse** lässt sich das automatische Verschlüsseln für
+  einzelne eigene Adressen abschalten. Lesen, Signieren und „Verschlüsseln“ pro Mail bleiben.
+
+Erlaubt der Admin das nicht, wird immer verschlüsselt, sobald für alle Empfänger ein Schlüssel
+bekannt ist – auch für Admins. Gespeicherte Ausnahmen bleiben dann stehen, gelten aber nicht.
+
+### Schlüssel bestätigen {#bestaetigen}
+
+Ein Schlüssel ist nur so gut wie die Gewissheit, dass er wirklich dem Empfänger gehört. Die App
+unterscheidet:
+
+| Stufe | Woher | Automatisch verschlüsseln |
+|---|---|---|
+| automatisch bestätigt | Benutzer dieser App | ja |
+| von der Domain bestätigt | Web Key Directory | ja |
+| unbestätigt | Autocrypt | ja (so ist Autocrypt gedacht) |
+| unbestätigt | keys.openpgp.org | erst nach dem Bestätigen |
+| von dir bestätigt | du hast den Fingerabdruck verglichen | ja |
+| ⚠ anderer Schlüssel als der bestätigte | der Schlüssel hat sich geändert | erst nach erneutem Bestätigen |
+
+**So bestätigst du einen Schlüssel:** Beim Schreiben, im Reiter **Verschlüsselung** einer Mail oder
+am Kontakt im Adressbuch auf **Fingerabdruck prüfen** gehen. Die App zeigt den Fingerabdruck in
+Vierergruppen und als QR-Code. Frag die Person über einen zweiten Weg – Telefon, persönlich,
+Messenger, nicht per Mail – nach ihrem Fingerabdruck. Stimmen alle Gruppen überein, **Stimmt
+überein** wählen. Die Bestätigung gilt nur für dich.
+
+Wo die andere Person ihren Fingerabdruck findet:
+
+- **Thunderbird:** Konten-Einstellungen → Ende-zu-Ende-Verschlüsselung → Schlüssel-Eigenschaften
+- **Proton Mail:** Einstellungen → Verschlüsselung und Schlüssel
+- **Diese App:** Einstellungen → Verschlüsselung → Deine Schlüssel
+
+Ändert sich später der Schlüssel einer bestätigten Adresse, warnt die App und verschlüsselt nicht
+mehr automatisch, bis du den neuen Fingerabdruck verglichen hast. Das kann ein neuer Schlüssel des
+Empfängers sein – oder ein untergeschobener.
 
 ## Deine Schlüssel {#schluessel}
 
@@ -120,6 +171,38 @@ importieren** einen Schlüssel mitbringen, den du schon benutzt:
 Der private Schlüssel landet wie deine anderen Schlüssel verschlüsselt im Schlüsselbund. Die
 Passphrase eines importierten OpenPGP-Schlüssels bleibt mit ihm zusammen darin gespeichert –
 geschützt ist er dann so gut wie deine Schutzstufe.
+
+## Privaten Schlüssel exportieren {#export}
+
+Wer verschlüsselte Mails auch in Thunderbird lesen oder seine Schlüssel selbst sichern möchte,
+kann den **privaten** Schlüssel exportieren – in der Expertenansicht unter **Einstellungen →
+Verschlüsselung → Deine Schlüssel → Privaten Schlüssel exportieren**, wenn der Admin es erlaubt.
+
+- Du wählst eine **Passphrase** (mindestens 12 Zeichen, zweimal eingeben). Die Datei ist damit
+  geschützt; ohne die Passphrase lässt sie sich nicht verwenden. Ungeschützt exportiert die App
+  nie.
+- Vorher fragt die App nach deinem **Sicherheitsfaktor**; bei strengem Schutz müssen die Schlüssel
+  entsperrt sein. Jeder Export steht im Zugriffsprotokoll, an der Schlüsselzeile steht „zuletzt
+  exportiert am …“.
+- OpenPGP kommt als `.asc`-Datei, S/MIME als `.p12`-Datei. Ein importierter Schlüssel, der schon
+  eine eigene Passphrase hatte, behält sie.
+
+**In Thunderbird importieren (OpenPGP):** Konten-Einstellungen → Ende-zu-Ende-Verschlüsselung →
+**Schlüssel hinzufügen** → **Bestehenden OpenPGP-Schlüssel importieren** → Datei wählen →
+Passphrase eingeben → den Schlüssel für das Konto auswählen. **S/MIME:** Einstellungen →
+Datenschutz & Sicherheit → Zertifikate verwalten → Ihre Zertifikate → Importieren.
+
+Wer die Datei *und* die Passphrase hat, kann deine verschlüsselten Mails lesen und in deinem Namen
+signieren – beides getrennt aufbewahren, die Passphrase im Passwortmanager.
+
+## Nur in der App lesbar? {#nur-in-der-app}
+
+Apple Mail und die Mail-App auf iPhone und iPad können OpenPGP nicht von Haus aus: Eine
+verschlüsselte Mail erscheint dort nur als Anhang. In dieser App lässt sie sich lesen, auf jedem
+Gerät mit Browser. Über verschlüsselten Mails steht dazu eine ruhige Zeile; **Nicht mehr anzeigen**
+blendet sie aus, unter **Einstellungen → Darstellung → Hinweise** kommt sie wieder.
+
+Möchtest du dieselben Mails auch in Thunderbird lesen, [exportiere den privaten Schlüssel](#export).
 
 ## S/MIME {#smime}
 
@@ -205,6 +288,10 @@ Unter **Einstellungen → Verschlüsselung → Für diese Installation**:
 | Benutzer dürfen den strengen Schutz wählen | ohne diesen Schalter bleibt es bei Standard |
 | Notfallzugang durch Admins erlauben | siehe unten; aus ist voreingestellt |
 | Automatisch verschlüsseln | wenn für alle Empfänger ein Schlüssel bekannt ist |
+| Benutzer dürfen eine Mail ohne Verschlüsselung senden | aus: immer verschlüsselt, wenn für alle Empfänger ein Schlüssel bekannt ist – auch für Admins ([Ausnahmen](#ausnahmen)) |
+| … das automatische Verschlüsseln je Absenderadresse abschalten | Ausnahmen pro eigener Adresse |
+| Fehlende Schlüssel bei keys.openpgp.org suchen | aus ist voreingestellt; die Adresse des Empfängers geht an keys.openpgp.org |
+| Benutzer dürfen ihre privaten Schlüssel exportieren | mit eigener Passphrase, nach dem Sicherheitsfaktor ([Export](#export)) |
 | Eigenen Schlüssel mitsenden (Autocrypt) | Programme der Empfänger lernen den Schlüssel |
 | Betreff mit verschlüsseln | unterwegs steht nur „...“ als Betreff |
 | Entschlüsselten Text für die Suche speichern | sonst nur beim Öffnen entschlüsselt, nicht durchsuchbar |

@@ -8,7 +8,15 @@ Keys of recipients, best first:
   received *with a passing DKIM or DMARC check* (Autocrypt header; a header
   in an unauthenticated mail could be planted by anyone),
 * ``wkd``       – the Web Key Directory of the domain (peer_key, fetched by
-  the domain checks).
+  the domain checks),
+* ``keyserver`` – keys.openpgp.org, only if the admin switched it on and only
+  while writing, for recipients without any other key (peer_key).
+
+Trust (``RecipientKey.trust``): ``app`` and ``domain`` (WKD) count as confirmed;
+a fingerprint the user compared over a second channel is ``confirmed``;
+Autocrypt and keyserver keys are ``unconfirmed`` until then. A key that differs
+from the confirmed fingerprint is ``changed``. Automatic encryption skips
+``changed`` keys and unconfirmed keyserver keys – "Encrypt" still uses them.
 
 Format: PGP/MIME (RFC 3156). The inner entity carries the protected header
 fields (RFC 9788, ``hp="cipher"`` and the older ``protected-headers="v1"``);
@@ -23,9 +31,13 @@ from __future__ import annotations
 import base64
 import logging
 import secrets
+import threading
+import time
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import keystore, pgpcrypt
@@ -49,8 +61,15 @@ class RecipientKey:
     address: str
     data: bytes
     fingerprint: str
-    source: str               # app | autocrypt | wkd
+    source: str               # app | autocrypt | wkd | keyserver
     prefer_encrypt: bool = False
+    trust: str = ""           # app | domain | confirmed | unconfirmed | changed (see the module text)
+
+    @property
+    def auto_ok(self) -> bool:
+        """May be used for automatic encryption without asking."""
+        return self.trust in ("app", "domain", "confirmed") or (
+            self.trust == "unconfirmed" and self.source == "autocrypt")
 
 
 @dataclass
@@ -62,6 +81,7 @@ class Plan:
     keys: dict[str, RecipientKey] = field(default_factory=dict)
     reason: str = ""                                # why not (German, translated in the UI)
     locked: bool = False
+    enforced: bool = False                          # "without encryption" asked for, not allowed
 
 
 # ------------------------------------------------------------------ keys of recipients
@@ -102,37 +122,154 @@ def _learned(s: Session, store, address: str) -> RecipientKey | None:
     return None
 
 
-def find_keys(s: Session, store, addresses: list[str]) -> dict[str, RecipientKey | None]:
+PEER_SOURCES = ("wkd", "keyserver")             # peer_key rows, best first
+_TRUST = {"app": "app", "wkd": "domain", "autocrypt": "unconfirmed", "keyserver": "unconfirmed"}
+
+
+def _candidates(s: Session, store, addr: str, directory: dict):
+    """Usable keys of one address, best source first (computed one after the other)."""
+    for row in directory.get(addr, []):
+        if _usable(row.public_data):
+            yield RecipientKey(addr, row.public_data, row.fingerprint, "app", True)
+            break
+    learned = _learned(s, store, addr)
+    if learned is not None:
+        yield learned
+    rows = s.execute(select(PeerKey.source, PeerKey.key_data).where(PeerKey.address == addr,
+                                                                   PeerKey.status == "ok",
+                                                                   PeerKey.source.in_(PEER_SOURCES))).all()
+    for source in PEER_SOURCES:
+        for src, data in rows:
+            fpr = _usable(data) if src == source and data else None
+            if fpr:
+                yield RecipientKey(addr, data, fpr, source, False)
+
+
+def find_keys(s: Session, store, addresses: list[str],
+              confirmed: dict[str, str] | None = None) -> dict[str, RecipientKey | None]:
+    """The key to use per address. ``confirmed``: address → fingerprint the user compared;
+    a key with that fingerprint wins, another one is marked "changed" (app keys excepted:
+    the app's own directory is the reference)."""
     out: dict[str, RecipientKey | None] = {}
+    confirmed = confirmed or {}
     wanted = [keystore.norm_address(a) for a in addresses if a]
     directory = keystore.directory_lookup(s, wanted)
     for addr in wanted:
         if addr in out:
             continue
-        found = None
-        for row in directory.get(addr, []):
-            if _usable(row.public_data):
-                found = RecipientKey(addr, row.public_data, row.fingerprint, "app", True)
+        sure = (confirmed.get(addr) or "").lower()
+        first = None
+        for cand in _candidates(s, store, addr, directory):
+            cand.trust = _TRUST.get(cand.source, "unconfirmed")
+            if cand.source == "app" or not sure:
+                first = cand
                 break
-        if found is None:
-            found = _learned(s, store, addr)
-        if found is None:
-            for data in s.scalars(select(PeerKey.key_data).where(PeerKey.address == addr,
-                                                                  PeerKey.status == "ok").limit(3)):
-                fpr = _usable(data) if data else None
-                if fpr:
-                    found = RecipientKey(addr, data, fpr, "wkd", False)
-                    break
-        out[addr] = found
+            if cand.fingerprint.lower() == sure:
+                cand.trust, first = "confirmed", cand
+                break
+            if first is None:
+                first = cand
+                first.trust = "changed"
+        out[addr] = first
     return out
 
 
+# ------------------------------------------------------------------ keys.openpgp.org
+KS_HIT = timedelta(days=1)          # a found key is asked again after a day …
+KS_MISS = timedelta(hours=1)        # … nothing found or not reachable after an hour
+KS_PER_REQUEST = 3                  # addresses per check while writing
+KS_PER_HOUR = 30                    # look-ups per user and hour
+_ks_use: dict[int, list[float]] = {}
+_ks_lock = threading.Lock()
+
+
+def _ks_allowed(uid: int) -> bool:
+    now = time.monotonic()
+    with _ks_lock:
+        used = [t for t in _ks_use.get(uid, []) if now - t < 3600]
+        if len(used) >= KS_PER_HOUR:
+            _ks_use[uid] = used
+            return False
+        _ks_use[uid] = used + [now]
+        return True
+
+
+def keyserver_lookup(s: Session, uid: int, addresses: list[str], fetch=None,
+                     now: datetime | None = None) -> dict[str, str]:
+    """Ask keys.openpgp.org for addresses without any other key (the caller checks the
+    admin switch). Cached in peer_key for everybody. Returns address → ok | none | later."""
+    from . import netchecks, tenancy
+    now = now or datetime.now(timezone.utc)
+    out: dict[str, str] = {}
+    fetched = 0
+    wanted = list(dict.fromkeys(keystore.norm_address(a) for a in addresses if a and "@" in a))
+    for addr in wanted:
+        if len(addr) > 320:
+            continue
+        row = s.scalar(select(PeerKey).where(PeerKey.address == addr, PeerKey.source == "keyserver"))
+        if row is not None:
+            age = now - netchecks._aware(row.fetched_at)
+            if age < (KS_HIT if row.status == "ok" else KS_MISS):
+                out[addr] = "ok" if row.status == "ok" else ("none" if row.status == "none" else "later")
+                continue
+        if fetched >= KS_PER_REQUEST or not _ks_allowed(uid):
+            out[addr] = "later"
+            continue
+        fetched += 1
+        res = netchecks.fetch_keyserver(addr, fetch)
+        if res.status == "ok" and not _usable(res.key or b""):
+            res = netchecks.KeyResult("none", error="kein Schlüssel zum Verschlüsseln")
+        s.flush()                            # the user's own pending changes: still as that user
+        with tenancy.system():
+            try:
+                with s.begin_nested():
+                    if row is None:
+                        row = PeerKey(address=addr, source="keyserver", first_seen_at=now)
+                        s.add(row)
+                    row.status, row.key_data, row.fingerprint = res.status, res.key, res.fingerprint
+                    row.error, row.fetched_at = (res.error or None) and res.error[:255], now
+            except IntegrityError:           # looked up at the same moment by another request
+                pass
+        out[addr] = "ok" if res.status == "ok" else ("none" if res.status == "none" else "later")
+        if res.status == "error":
+            log.info("keyserver %s: %s", addr.rpartition("@")[2], res.error)
+    return out
+
+
+NOT_ALLOWED = "Ohne Verschlüsselung senden ist hier nicht erlaubt – die Mail wird verschlüsselt."
+AUTO_OFF = "Für diese Absenderadresse ist automatisches Verschlüsseln abgeschaltet."
+KEY_CHANGED = ("Ein Empfänger hat einen anderen Schlüssel als den, den du bestätigt hast – "
+               "automatisch wird erst nach erneutem Bestätigen verschlüsselt.")
+UNCONFIRMED = ("Ein Schlüssel stammt von keys.openpgp.org und ist unbestätigt – "
+               "automatisch wird erst nach dem Bestätigen verschlüsselt.")
+
+
 def plan(s: Session, store, policy: keystore.EncryptionPolicy, mode: str, sender: str,
-         rcpts: list[str], has_bcc: bool, own_key: bool, unlocked: bool, own_smime: bool = False) -> Plan:
-    """What the send button will do (also shown while writing)."""
+         rcpts: list[str], has_bcc: bool, own_key: bool, unlocked: bool, own_smime: bool = False,
+         auto_off: bool = False, confirmed: dict[str, str] | None = None) -> Plan:
+    """What the send button will do (also shown while writing).
+
+    ``auto_off``: the writer switched automatic encryption off for the sender address
+    (only passed while the admin allows it). When the admin does not allow sending
+    without encryption, "off", "sign only" and "S/MIME signature" still apply – but not
+    when the mail would have been encrypted automatically: then it is encrypted.
+    ``confirmed``: the writer's confirmed fingerprints (address → fingerprint)."""
     mode = mode if mode in MODES else "auto"
-    if not policy.enabled or mode == "off":
-        return Plan("plain", False, reason="" if policy.enabled else "Verschlüsselung ist nicht eingeschaltet.")
+    if not policy.enabled:
+        return Plan("plain", False, reason="Verschlüsselung ist nicht eingeschaltet.")
+    if mode in ("off", "sign", "smime") and not policy.allow_plain_per_mail:
+        auto = plan(s, store, policy, "auto", sender, rcpts, has_bcc, own_key, unlocked, own_smime, auto_off,
+                    confirmed)
+        if auto.action == "encrypt":
+            auto.enforced, auto.reason = True, NOT_ALLOWED
+            return auto
+    if mode == "off":
+        if not own_key:
+            return Plan("plain", False)
+        keys = find_keys(s, store, rcpts, confirmed)   # can it be encrypted after all? (one click while writing)
+        missing = [a for a, k in keys.items() if k is None]
+        good = {a: k for a, k in keys.items() if k is not None}
+        return Plan("plain", not missing and bool(good), missing, good)
     if mode == "smime":
         return Plan("smime", own_smime, locked=not unlocked,
                     reason="" if own_smime else "Für deine Absenderadresse gibt es kein gültiges S/MIME-Zertifikat.")
@@ -140,18 +277,23 @@ def plan(s: Session, store, policy: keystore.EncryptionPolicy, mode: str, sender
         return Plan("plain", False, reason="Für deine Absenderadresse gibt es noch keinen Schlüssel.")
     if mode == "sign":
         return Plan("sign", True, locked=not unlocked)
-    keys = find_keys(s, store, rcpts)
+    keys = find_keys(s, store, rcpts, confirmed)
     missing = [a for a, k in keys.items() if k is None]
     good = {a: k for a, k in keys.items() if k is not None}
     possible = not missing and bool(good)
+    doubtful = [a for a, k in good.items() if not k.auto_ok]
     if mode == "encrypt":
         return Plan("encrypt", possible, missing, good,
                     "" if possible else "Für diese Empfänger fehlt ein Schlüssel.", locked=not unlocked)
     # auto: encrypt when every recipient has a key – but not when Bcc recipients would be
     # revealed (their key ids are visible in the encrypted mail)
-    if possible and policy.auto_encrypt and not has_bcc:
+    if possible and policy.auto_encrypt and not has_bcc and not auto_off and not doubtful:
         return Plan("encrypt", True, [], good, locked=not unlocked)
+    changed = any(good[a].trust == "changed" for a in doubtful)
     reason = ("Mit Blindkopie wird nicht automatisch verschlüsselt." if possible and has_bcc else
+              AUTO_OFF if possible and auto_off and policy.auto_encrypt else
+              KEY_CHANGED if possible and changed and policy.auto_encrypt else
+              UNCONFIRMED if possible and doubtful and policy.auto_encrypt else
               "Nicht alle Empfänger haben einen Schlüssel." if missing else "")
     return Plan("plain", possible, missing, good, reason)
 

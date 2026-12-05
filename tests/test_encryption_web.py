@@ -46,7 +46,8 @@ def _post(c, path: str, data: dict | None = None):
 
 
 def _enable(c, **extra) -> None:
-    data = {"enabled": "on", "auto_keys": "on", "allow_strict": "on", "auto_encrypt": "on", "autocrypt": "on"}
+    data = {"enabled": "on", "auto_keys": "on", "allow_strict": "on", "auto_encrypt": "on", "autocrypt": "on",
+            "allow_plain_per_mail": "on", "allow_plain_per_mailbox": "on", "allow_secret_export": "on"}
     data.update(extra)
     r = _post(c, "/policy", data)
     assert r.status_code == 303 and "error" not in r.headers["location"], r.headers["location"]

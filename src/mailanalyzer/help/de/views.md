@@ -40,8 +40,20 @@ Für alle Einzelheiten. Über der Mail stehen die Prüfergebnisse als kleine Pla
 | Auffälligkeiten | Links, Anhänge, Absender – siehe [Auffälligkeiten](tab-indicators) |
 | Authentifizierung | DKIM, SPF, DMARC, ARC, BIMI – siehe [Authentifizierung](tab-auth) |
 | Route | der Weg über die Server – siehe [Route](tab-route) |
+| Verschlüsselung | Ende-zu-Ende (OpenPGP, S/MIME), Signaturen, Transport-Sicherheit der Domain – siehe [S/MIME und OpenPGP](e2e) |
 | Header | alle Kopfzeilen – siehe [Header](tab-headers) |
 | Struktur, Rohdaten, Verlauf | Aufbau, Quelltext, Ereignisse – siehe [Struktur, Rohdaten, Verlauf](tab-structure) |
+
+Die Reiter tragen bewusst die Fachbegriffe, die auch Mailprogramme, Anbieter und Fachleute
+verwenden – so findet man sie in Anleitungen und Fehlermeldungen wieder. Wer mit der Maus über
+einen Reiter fährt, sieht eine kurze Erklärung:
+
+- **Route** – über welche Server die Mail kam, Station für Station, mit Zeit und Verschlüsselung
+  jedes Abschnitts (aus den `Received`-Zeilen).
+- **Header** – alle Kopfzeilen der Mail, wie sie angekommen sind, mit Erklärungen.
+- **Struktur** – wie die Mail aus Teilen zusammengesetzt ist (MIME): Text, HTML, Bilder, Anhänge.
+- **Rohdaten** – der vollständige Quelltext, so wie der Server ihn geliefert hat.
+- **Verlauf** – was mit der Mail in der App geschah: abgerufen, verschoben, getaggt, geprüft.
 
 In der Liste zeigt die Expertenansicht auf Wunsch DKIM/SPF/DMARC-Plaketten neben jeder Mail
 („DKIM/SPF/DMARC-Badges in der Liste“).

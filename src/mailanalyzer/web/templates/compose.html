@@ -40,12 +40,14 @@
       <div class="crypto-row" role="group" aria-label="{{ _("Verschlüsselung") }}">
         <span class="crypto-state" aria-live="polite"></span>
         <button type="button" class="link crypto-plain" hidden>{{ _("Ohne Verschlüsselung senden") }}</button>
+        <button type="button" class="link crypto-encrypt" hidden>{{ _("Doch verschlüsseln") }}</button>
         {% if ui.view == "simple" %}<input type="hidden" name="crypto" value="{{ d.crypto }}">
         {% else %}<select name="crypto" aria-label="{{ _("Verschlüsselung") }}">
-          {% for v, label in (("auto", "Automatisch verschlüsseln"), ("encrypt", "Verschlüsseln"), ("sign", "Nur signieren"), ("smime", "Mit S/MIME signieren"), ("off", "Nicht verschlüsseln")) if v != "smime" or smime_on or d.crypto == "smime" %}
+          {% for v, label in (("auto", "Automatisch verschlüsseln"), ("encrypt", "Verschlüsseln"), ("sign", "Nur signieren"), ("smime", "Mit S/MIME signieren"), ("off", "Nicht verschlüsseln")) if (v != "smime" or smime_on or d.crypto == "smime") and (v not in ("sign", "off") or may_plain or d.crypto == v) %}
           <option value="{{ v }}" {% if d.crypto == v %}selected{% endif %}>{{ _(label) }}</option>{% endfor %}
         </select>{% endif %}
         <a class="help-link" href="/help/encryption#senden" target="_blank" rel="noopener" title="{{ _("Erklärung in der Hilfe") }}">?</a>
+        <span class="crypto-keys" hidden></span>
       </div>
       {% endif %}
     </div>

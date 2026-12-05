@@ -1126,6 +1126,21 @@
     else if (btn) { btn.disabled = false; btn.textContent = T("Fehler – erneut versuchen"); }
   });
 
+  // "Nicht mehr anzeigen" on the line above encrypted mail (back under Settings → Display → Notices)
+  document.addEventListener("click", async function (ev) {
+    const btn = ev.target.closest(".hint-hide");
+    if (!btn) return;
+    const line = btn.closest("[data-hint]");
+    btn.disabled = true;
+    try {
+      const res = await fetch("/settings/encryption/hint", { method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({ hide: true }) });
+      if (res.ok && line) line.remove();
+      else btn.disabled = false;
+    } catch (e) { btn.disabled = false; }
+  });
+
   // ------------------------------------------------- narrow screens (phone)
   const mobileMq = window.matchMedia("(max-width: 760px)");
   function mailEl() { return $("main.mail"); }

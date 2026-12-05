@@ -2,7 +2,7 @@
 title: Encrypted mail – your keys
 section: running
 order: 35
-keywords: [encryption, encrypt, OpenPGP, PGP, key, key ring, emergency code, passkey, PRF, strict, emergency access, Autocrypt, fingerprint, post-quantum, S/MIME, import, Web Key Directory, WKD]
+keywords: [encryption, encrypt, OpenPGP, PGP, key, key ring, emergency code, passkey, PRF, strict, emergency access, Autocrypt, fingerprint, post-quantum, S/MIME, import, export, Thunderbird, Web Key Directory, WKD, keyserver, keys.openpgp.org, confirm, Apple Mail, iPhone]
 summary: >-
   The app creates an OpenPGP key for each of your sender addresses. Users of this app then read
   and write encrypted mail to each other – in the simple view without doing anything.
@@ -61,6 +61,8 @@ While you write, the line below the subject says what happens when you send:
 | 🔒 Will be sent encrypted | a key is known for every recipient |
 | 🔓 Not every recipient has a key | the mail goes out readable, as before |
 | ⚠ Cannot send encrypted | you chose “Encrypt”, but a key is missing – the mail is **not** sent until you choose **Send without encryption** or remove the recipient |
+| 🔓 … unconfirmed / different key | a key is there, but automatic encryption waits until you [confirm](#bestaetigen) it – **Encrypt after all** encrypts this one mail anyway |
+| sending without encryption is not allowed here | the admin does not allow unencrypted mail when a key is known for every recipient ([exceptions](#ausnahmen)) |
 
 In the simple view the app decides by itself: if every recipient has a key the mail is encrypted,
 otherwise not. In the expert view you choose next to it **Encrypt automatically**, **Encrypt**,
@@ -72,6 +74,11 @@ Where the app knows the recipients' keys from, in this order:
 2. **Autocrypt** – from the newest mail of that address that passed its DKIM or DMARC check. A key
    from an unchecked mail could have been planted by anyone.
 3. The **Web Key Directory** of the recipient's domain.
+4. **keys.openpgp.org** – only if the admin switched the look-up on, only while writing and only
+   for recipients without any of the keys above. The recipient's address is sent to
+   keys.openpgp.org. The service only hands out a key whose owner confirmed the address by mail;
+   here a hit still counts as **unconfirmed**. If the service cannot be reached, the app checks
+   again later.
 
 Good to know:
 
@@ -87,6 +94,49 @@ Good to know:
 - **Drafts** are kept unencrypted in the app's database, as before. Encryption happens when you
   send.
 - With strict protection and locked keys the app asks you to unlock them before sending.
+
+### Sending without encryption – and exceptions {#ausnahmen}
+
+Some recipients have a key but read their mail on a device without OpenPGP (Apple Mail on the
+iPhone, for example). There are two ways for that, which the admin can allow one by one:
+
+- **Per mail:** “Send without encryption” below the subject (expert view: “Do not encrypt” or
+  “Sign only”).
+- **Per sender address:** in the expert view, **Settings → Encryption → Automatic encryption per
+  sender address** switches automatic encryption off for single own addresses. Reading, signing
+  and “Encrypt” per mail stay.
+
+If the admin does not allow it, mail is always encrypted as soon as a key is known for every
+recipient – for admins too. Saved exceptions stay but do not apply then.
+
+### Confirming keys {#bestaetigen}
+
+A key is only as good as the certainty that it really belongs to the recipient. The app tells
+apart:
+
+| Level | Source | Automatic encryption |
+|---|---|---|
+| confirmed automatically | users of this app | yes |
+| confirmed by the domain | Web Key Directory | yes |
+| unconfirmed | Autocrypt | yes (that is how Autocrypt is meant) |
+| unconfirmed | keys.openpgp.org | only after you confirm it |
+| confirmed by you | you compared the fingerprint | yes |
+| ⚠ different key from the confirmed one | the key changed | only after you confirm it again |
+
+**How to confirm a key:** while writing, in the **Encryption** tab of a mail or at the contact in
+the address book, choose **Check fingerprint**. The app shows the fingerprint in groups of four
+and as a QR code. Ask the person for their fingerprint over a second channel – phone, in person,
+messenger, not by mail. If all groups match, choose **Matches**. The confirmation is yours alone.
+
+Where the other person finds their fingerprint:
+
+- **Thunderbird:** Account settings → End-to-end encryption → Key properties
+- **Proton Mail:** Settings → Encryption and keys
+- **This app:** Settings → Encryption → Your keys
+
+If the key of a confirmed address changes later, the app warns and stops encrypting
+automatically until you have compared the new fingerprint. It may be a new key of the
+recipient – or a planted one.
 
 ## Your keys {#schluessel}
 
@@ -114,6 +164,36 @@ already use:
 The private key is encrypted in your key ring like your other keys. The passphrase of an imported
 OpenPGP key is stored with it inside the ring – it is then protected as well as your protection
 level.
+
+## Exporting your private key {#export}
+
+To read encrypted mail in Thunderbird as well, or to keep your own copy of your keys, you can
+export the **private** key – in the expert view under **Settings → Encryption → Your keys → Export
+private key**, if the admin allows it.
+
+- You choose a **passphrase** (at least 12 characters, entered twice). It protects the file; without
+  it the key cannot be used. The app never exports a key unprotected.
+- First the app asks for your **security factor**; with strict protection the keys must be
+  unlocked. Every export is written to the access log, and the key shows “last exported on …”.
+- OpenPGP comes as an `.asc` file, S/MIME as a `.p12` file. An imported key that already had its
+  own passphrase keeps it.
+
+**Importing it into Thunderbird (OpenPGP):** Account settings → End-to-end encryption → **Add
+key** → **Import an existing OpenPGP key** → choose the file → enter the passphrase → select the
+key for the account. **S/MIME:** Settings → Privacy & Security → Manage certificates → Your
+certificates → Import.
+
+Whoever has the file *and* the passphrase can read your encrypted mail and sign in your name –
+keep them apart, the passphrase in a password manager.
+
+## Only readable in the app? {#nur-in-der-app}
+
+Apple Mail and the Mail app on iPhone and iPad do not support OpenPGP out of the box: an encrypted
+mail only shows up as an attachment there. In this app it can be read, on any device with a
+browser. A quiet line above encrypted mail says so; **Do not show again** hides it, and **Settings
+→ Display → Notices** brings it back.
+
+To read the same mail in Thunderbird as well, [export your private key](#export).
 
 ## S/MIME {#smime}
 
@@ -196,6 +276,10 @@ Under **Settings → Encryption → For this installation**:
 | Users may choose strict protection | without it everyone stays on Standard |
 | Allow emergency access by admins | see below; off by default |
 | Encrypt automatically | when a key is known for every recipient |
+| Users may send a mail without encryption | off: always encrypted when a key is known for every recipient – for admins too ([exceptions](#ausnahmen)) |
+| … switch automatic encryption off per sender address | exceptions per own address |
+| Look up missing keys at keys.openpgp.org | off by default; the recipient's address is sent to keys.openpgp.org |
+| Users may export their private keys | with their own passphrase, after the security factor ([export](#export)) |
 | Send own key along (Autocrypt) | the recipients' programs learn the key |
 | Encrypt the subject too | on the way the subject is only “...” |
 | Store decrypted text for search | otherwise decrypted only when opened, not searchable |

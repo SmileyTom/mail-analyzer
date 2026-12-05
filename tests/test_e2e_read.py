@@ -269,3 +269,22 @@ def test_ai_reads_decrypted_text_only_when_allowed(setup):
     msg, found = body()
     assert "Geheimer Text" in msg["body_text"] and msg.get("decrypted")
     assert [m["id"] for m in found["messages"]] == [c.mid]
+
+
+def test_app_only_notice_and_putting_it_away(setup):
+    """Review 7, A5: a quiet line on encrypted mail only; "do not show again" and back on."""
+    c = setup
+    pane = c.get(f"/messages/{c.mid}/pane").text
+    assert "Apple Mail und die iPhone-Mail-App zeigen sie nicht an" in pane and "hint-hide" in pane
+    r = c.post("/settings/encryption/hint", headers=ORIGIN, json={"hide": True})
+    assert r.status_code == 200 and r.json() == {"ok": True}
+    assert "hint-hide" not in c.get(f"/messages/{c.mid}/pane").text
+    page = c.get("/settings", params={"tab": "display"}).text
+    assert 'action="/settings/encryption/hint"' in page and "Hinweis bei verschlüsselten Mails" in page
+    r = c.post("/settings/encryption/hint", headers={**ORIGIN, "Accept": "application/json"}, data={"app_only": "on"})
+    assert r.json() == {"ok": True}
+    assert "hint-hide" in c.get(f"/messages/{c.mid}/pane").text
+    # an unencrypted mail never shows it
+    plain = _store(c, b"From: box1@example.org\r\nTo: box2@example.org\r\nSubject: Hallo\r\n"
+                      b"Message-ID: <plain1@example.org>\r\n\r\nHallo\r\n", 2)
+    assert "hint-hide" not in c.get(f"/messages/{plain}/pane").text

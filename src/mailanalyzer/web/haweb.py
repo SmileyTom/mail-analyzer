@@ -11,7 +11,7 @@ from fastapi import Request
 from fastapi.responses import RedirectResponse, Response
 from fastapi.routing import APIRouter
 
-from .. import auth, halogin
+from .. import auth, halogin, loginwatch
 from ..db import session_scope
 from .. import users
 from ..models import utcnow
@@ -60,6 +60,7 @@ def login_ha(request: Request, token: str = "", next: str = ""):
     if not fresh:
         return _refuse(request, "nonce used before")
     target = authweb.safe_next(next)
+    notice_waiting = False
     with session_scope(factory) as s:
         user = halogin.linked_user(s, claims.sub)
         if user is None:
@@ -76,6 +77,8 @@ def login_ha(request: Request, token: str = "", next: str = ""):
             user.last_login_at = utcnow()
             location = target
             webapp.auth_log.info("login ok (home assistant) from %s", ip)
+            notice_waiting = loginwatch.on_login(s, user.id, auth._hash_token(new_token), ip,
+                                                 request.headers.get("user-agent", ""))
         else:
             new_token, row = auth.new_session(s, ip, request.headers.get("user-agent", ""))
             row.flow = {"done": [auth.HA_FACTOR], "user": user.id, "purpose": "login",
@@ -84,6 +87,9 @@ def login_ha(request: Request, token: str = "", next: str = ""):
             webapp.auth_log.info("home assistant confirmed from %s, own factor next", ip)
     resp = RedirectResponse(location, status_code=303)
     authweb.set_cookie(request, resp, new_token, auth_settings)
+    if notice_waiting:
+        resp.set_cookie(loginwatch.NOTICE_COOKIE, "1", path="/", httponly=True, samesite="lax",
+                        secure=request.url.scheme == "https")
     return resp
 
 

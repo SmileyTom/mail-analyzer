@@ -40,6 +40,14 @@
   {% else %}
   <div class="notice ok"><span>✓ {{ _("Verschlüsselung ist eingerichtet. Mails an andere Benutzer dieser App und an alle, deren Schlüssel bekannt ist, werden automatisch verschlüsselt; verschlüsselte Mails an dich werden beim Öffnen entschlüsselt.") }}
     <a href="/help/encryption">{{ _("So funktioniert es") }}</a></span></div>
+  {% if simple %}
+  {% call kit.group(_("Wo sich verschlüsselte Mails lesen lassen"), id="app-only") %}
+    <div class="setting-row"><span class="sr-text">
+      <span class="sr-help">{{ _("Verschlüsselte Mails kannst du hier in der App lesen. Apple Mail und die iPhone-Mail-App können OpenPGP nicht von Haus aus – dort erscheint nur ein Anhang statt des Textes.") }}</span>
+      {% if policy.allow_secret_export %}<span class="sr-help">{{ _("Möchtest du sie auch in Thunderbird lesen, kannst du deinen privaten Schlüssel exportieren: Darstellung → Ansicht „Experte“, dann hier unter „Deine Schlüssel“.") }}</span>{% endif %}
+    </span></div>
+  {% endcall %}
+  {% endif %}
   {% if ring.mode == "strict" and not ring.emergency %}
   <div class="warn" id="emergency-missing">{{ _("Es gibt noch keinen Notfall-Code. Ohne ihn sind deine verschlüsselten Mails verloren, wenn du Passwort und Passkey verlierst.") }}
     <form method="post" action="/settings/encryption/emergency" class="inline-form"><button type="submit">{{ _("Notfall-Code erzeugen") }}</button></form></div>
@@ -78,6 +86,20 @@
     </details>
     {% endif %}
     {% endif %}
+    {% if state == "open" and not simple and policy.allow_secret_export %}
+    <details class="s-details export">
+      <summary>{{ _("Privaten Schlüssel exportieren") }}{% if exported.get(k.fingerprint) %} <span class="muted">· {{ _("zuletzt exportiert am") }} {{ exported[k.fingerprint]|dt }}</span>{% endif %}</summary>
+      <p class="muted">{% if k.kind == "smime" %}{{ _("Als .p12-Datei für ein anderes Mailprogramm (Thunderbird, Outlook, macOS) oder als Sicherung. Die Datei ist mit der Passphrase geschützt, die du hier wählst – ohne sie lässt sie sich nicht öffnen.") }}{% else %}{{ _("Als .asc-Datei für ein anderes Mailprogramm (Thunderbird, GnuPG) oder als Sicherung. Der Schlüssel ist mit der Passphrase geschützt, die du hier wählst – ohne sie lässt er sich nicht verwenden.") }}{% endif %}
+        {{ _("Wer die Datei samt Passphrase hat, kann deine verschlüsselten Mails lesen und in deinem Namen signieren. Bewahre beides getrennt und sicher auf.") }}</p>
+      {% if k.kind == "pgp" and k.source == "imported" %}<p class="muted">{{ _("Hatte dieser Schlüssel beim Import schon eine eigene Passphrase, behält er sie – die Felder bleiben dann leer.") }}</p>{% endif %}
+      <form method="post" action="/settings/encryption/keys/{{ k.id }}/export" class="s-actions export-form">
+        <label class="inline">{{ _("Passphrase") }} <input type="password" name="passphrase" minlength="12" autocomplete="new-password" {% if not (k.kind == "pgp" and k.source == "imported") %}required{% endif %}></label>
+        <label class="inline">{{ _("Wiederholen") }} <input type="password" name="again" minlength="12" autocomplete="new-password" {% if not (k.kind == "pgp" and k.source == "imported") %}required{% endif %}></label>
+        <button type="submit">{{ _("Exportieren") }}</button>
+      </form>
+      <p class="muted small">{{ _("Mindestens 12 Zeichen. Vor dem Export fragt die App nach deinem Sicherheitsfaktor.") }}</p>
+    </details>
+    {% endif %}
     {% else %}
     <p class="muted">{{ _("Noch kein Schlüssel.") }}</p>
     {% endfor %}
@@ -104,6 +126,21 @@
     </form>
   {% endcall %}
   {% endif %}
+  {% endif %}
+
+  {# ------------------------------------------------------------ automatic encryption per sender address #}
+  {% if not simple and policy.auto_encrypt and own_addresses and (policy.allow_plain_per_mailbox or prefs.no_auto) %}
+  <h3 class="s-section" id="auto">{{ _("Automatisch verschlüsseln je Absenderadresse") }}</h3>
+  <form method="post" action="/settings/encryption/auto" class="autosave">
+    {% call kit.group(note=_("Aus: Mails von dieser Adresse gehen unverschlüsselt, auch wenn für alle Empfänger ein Schlüssel bekannt ist – zum Beispiel, wenn die Empfänger dort ein Mailprogramm ohne OpenPGP nutzen. Beim Schreiben lässt sich jede Mail trotzdem verschlüsseln.")) %}
+      {% for address in own_addresses %}
+      <input type="hidden" name="address" value="{{ address }}">
+      {{ kit.switch("auto", address not in prefs.no_auto, address, value=address, attrs=("" if policy.allow_plain_per_mailbox else "disabled")) }}
+      {% endfor %}
+      {% if not policy.allow_plain_per_mailbox %}<p class="muted">{{ _("Ausnahmen erlaubt der Admin zurzeit nicht – es wird überall automatisch verschlüsselt.") }}</p>{% endif %}
+    {% endcall %}
+    <p class="save-state muted" aria-live="polite"></p>
+  </form>
   {% endif %}
 
   {# ------------------------------------------------------------ protection #}
@@ -158,6 +195,7 @@
       {{ kit.switch("enabled", fp.enabled, _("Verschlüsselung einschalten"), _("Schlüssel für alle Benutzer, verschlüsselt lesen und senden.")) }}
       {{ kit.switch("auto_keys", fp.auto_keys, _("Schlüssel automatisch erzeugen"), _("Für jede eigene Absenderadresse bei der Anmeldung – im einfachen Modus ist dann nichts zu tun."), cls="sub", dep="enabled") }}
       {{ kit.switch("allow_pq", fp.allow_pq, _("Post-Quanten-Schlüssel erlauben"), _("Nur auf Wunsch im Expertenmodus; ältere Programme können sie nicht lesen."), cls="sub", dep="enabled") }}
+      {{ kit.switch("allow_secret_export", fp.allow_secret_export, _("Benutzer dürfen ihre privaten Schlüssel exportieren"), _("Mit einer selbst gewählten Passphrase geschützt, nach erneuter Bestätigung – für Thunderbird oder als Sicherung des Archivs."), cls="sub", dep="enabled") }}
     {% endcall %}
     {% call kit.group(_("Schutz der Schlüssel")) %}
       <div class="choice-cards">
@@ -168,7 +206,10 @@
       {{ kit.switch("allow_escrow", fp.allow_escrow, _("Notfallzugang durch Admins erlauben"), _("Pro Benutzer einschaltbar; der Benutzer sieht es. Hilft, wenn jemand Passwort und Notfall-Code verliert.")) }}
     {% endcall %}
     {% call kit.group(_("Senden und Lesen")) %}
-      {{ kit.switch("auto_encrypt", fp.auto_encrypt, _("Automatisch verschlüsseln"), _("Wenn für alle Empfänger ein Schlüssel bekannt ist.")) }}
+      {{ kit.switch("auto_encrypt", fp.auto_encrypt, _("Automatisch verschlüsseln"), _("Wenn für alle Empfänger ein Schlüssel bekannt ist. Solche Mails lassen sich nur in Programmen mit OpenPGP lesen – in der App, Thunderbird oder Proton, nicht in Apple Mail und der Mail-App des iPhone.")) }}
+      {{ kit.switch("allow_plain_per_mail", fp.allow_plain_per_mail, _("Benutzer dürfen eine Mail ohne Verschlüsselung senden"), _("Aus: Ist für alle Empfänger ein Schlüssel bekannt, wird immer verschlüsselt – „Ohne Verschlüsselung senden“, „Nur signieren“ und „Nicht verschlüsseln“ gelten dann nicht. Gilt auch für Admins."), cls="sub", dep="auto_encrypt") }}
+      {{ kit.switch("allow_plain_per_mailbox", fp.allow_plain_per_mailbox, _("Benutzer dürfen das automatische Verschlüsseln je Absenderadresse abschalten"), _("Im Expertenmodus unter „Automatisch verschlüsseln je Absenderadresse“. Aus: gespeicherte Ausnahmen gelten nicht."), cls="sub", dep="auto_encrypt") }}
+      {{ kit.switch("keyserver", fp.keyserver, _("Fehlende Schlüssel bei keys.openpgp.org suchen"), _("Nur beim Schreiben, nur für Empfänger ohne bekannten Schlüssel. Die Adresse des Empfängers geht dabei an keys.openpgp.org; dort gefundene Schlüssel gelten als unbestätigt.")) }}
       {{ kit.switch("autocrypt", fp.autocrypt, _("Eigenen Schlüssel mitsenden (Autocrypt)"), _("So lernen die Programme der Empfänger den Schlüssel automatisch.")) }}
       {{ kit.switch("protect_subject", fp.protect_subject, _("Betreff mit verschlüsseln"), _("Unterwegs steht dann nur „...“ als Betreff (RFC 9788).")) }}
       {{ kit.switch("keep_plaintext", fp.keep_plaintext, _("Entschlüsselten Text für die Suche speichern"), _("Aus: Verschlüsselte Mails werden nur beim Öffnen entschlüsselt und sind nicht durchsuchbar.")) }}

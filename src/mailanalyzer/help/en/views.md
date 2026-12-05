@@ -39,8 +39,20 @@ For every detail. Above the message the check results appear as small badges
 | Indicators | links, attachments, sender – see [Indicators](tab-indicators) |
 | Authentication | DKIM, SPF, DMARC, ARC, BIMI – see [Authentication](tab-auth) |
 | Route | the path through the servers – see [Route](tab-route) |
+| Encryption | end-to-end (OpenPGP, S/MIME), signatures, transport security of the domain – see [S/MIME and OpenPGP](e2e) |
 | Headers | every header line – see [Headers](tab-headers) |
 | Structure, Raw, History | structure, source, events – see [Structure, raw and history](tab-structure) |
+
+The tabs deliberately carry the technical terms that mail programs, providers and experts use –
+so they can be found again in guides and error messages. Hovering over a tab shows a short
+explanation:
+
+- **Route** – which servers the mail passed, hop by hop, with time and encryption of each leg
+  (from the `Received` lines).
+- **Headers** – every header line of the mail as it arrived, with explanations.
+- **Structure** – how the mail is put together from parts (MIME): text, HTML, images, attachments.
+- **Raw** – the complete source, exactly as the server delivered it.
+- **History** – what happened to the mail in the app: fetched, moved, tagged, checked.
 
 In the list the expert view can show DKIM/SPF/DMARC badges next to every message (“DKIM/SPF/DMARC
 badges in the list”).

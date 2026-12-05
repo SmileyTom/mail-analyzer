@@ -53,6 +53,8 @@ ALLOWED_BYPASSES = {
                         "removing the keys of a deleted user"),
     "web/keysweb.py": (3, "the sealed ring key in the session row during sign-in (no owner yet) and when the "
                           "token rotates; is the user an admin (escrow)"),
+    "cryptosend.py": (1, "keys.openpgp.org cache in peer_key: public keys every user may read, written "
+                         "only by the app after the look-up"),
     "analysis/__init__.py": (2, "upload clean-up: remove content nobody has any more; trust boundaries of "
                                 "every mailbox a shared mail is in (results are stored once for everybody)"),
 }

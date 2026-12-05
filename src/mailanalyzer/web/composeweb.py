@@ -271,6 +271,7 @@ def compose_page(request: Request, draft_id: int):
             "attachments": _attachment_list(s, d.id), "limits": compose_limits(s, config),
             "undo_seconds": config.compose.undo_seconds, "autosave": config.compose.draft_autosave_seconds,
             "pending": pending, "crypto_on": _crypto_on(s), "smime_on": _smime_on(s),
+            "may_plain": _may_plain(s),
         })
 
 
@@ -508,6 +509,12 @@ def _crypto_on(s) -> bool:
     return keystore.load_policy(s).enabled
 
 
+def _may_plain(s) -> bool:
+    """The admin lets users send a mail without encryption ("off" and "sign only" offered)."""
+    from .. import keystore
+    return keystore.load_policy(s).allow_plain_per_mail
+
+
 def _smime_on(s) -> bool:
     """The writer has an S/MIME certificate (then "sign with S/MIME" is offered)."""
     from .. import keystore, tenancy
@@ -524,8 +531,10 @@ def _crypto_plan(request: Request, s, d: Draft, ident_address: str, rcpts: list[
     smime = (cryptosend.own_smime(s, uid, ident_address)
              if policy.enabled and uid and d.crypto == "smime" else None)
     key = keysweb.try_ring_key(s, request, uid) if own is not None or smime is not None else None
+    confirmed = keystore.user_prefs(s, uid)["confirmed"] if policy.enabled and uid else {}
     p = cryptosend.plan(s, request.app.state.store, policy, d.crypto or "auto", ident_address, rcpts, has_bcc,
-                        own is not None, key is not None, smime is not None)
+                        own is not None, key is not None, smime is not None,
+                        auto_off=keystore.auto_off(s, uid, ident_address, policy), confirmed=confirmed)
     return p, policy, uid, (smime if p.action == "smime" else own), key
 
 
@@ -582,10 +591,21 @@ def compose_crypto(request: Request, draft_id: int, payload: dict = Body(...)):
             items, _bad = compose.parse_addresses(str(payload.get(key, getattr(d, key + "_addrs")) or "")[:20_000])
             addrs += [a for _, a in items]
         has_bcc = bool(compose.parse_addresses(str(payload.get("bcc", d.bcc_addrs) or ""))[0])
-        p, policy, *_ = _crypto_plan(request, s, d, ident.address, addrs[:100], has_bcc)
+        p, policy, uid, *_ = _crypto_plan(request, s, d, ident.address, addrs[:100], has_bcc)
+        later: list[str] = []
+        # only when the mail may be encrypted: "do not encrypt" sends no address to keys.openpgp.org
+        if policy.enabled and policy.keyserver and p.missing and uid and d.crypto in ("auto", "encrypt"):
+            from .. import cryptosend
+            looked = cryptosend.keyserver_lookup(s, uid, p.missing[:20])
+            later = [a for a, v in looked.items() if v == "later"]
+            if any(v == "ok" for v in looked.values()):
+                p, policy, uid, *_ = _crypto_plan(request, s, d, ident.address, addrs[:100], has_bcc)
         return {"enabled": policy.enabled, "mode": d.crypto, "action": p.action, "possible": p.possible,
-                "missing": p.missing[:20], "locked": p.locked,
+                "missing": p.missing[:20], "locked": p.locked, "enforced": p.enforced,
+                "may_plain": policy.allow_plain_per_mail, "bcc": has_bcc,
                 "sources": {a: k.source for a, k in p.keys.items()},
+                "trust": {a: k.trust for a, k in p.keys.items()},
+                "later": later[:20],
                 "reason": translate(p.reason, lang) if p.reason else ""}
 
 

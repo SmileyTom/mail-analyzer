@@ -1,0 +1,122 @@
+"""Export of the own private keys (Review 7, A2): protected with a passphrase the
+user chooses, only after the security factor, only if the admin allows it."""
+
+from __future__ import annotations
+
+import pytest
+from cryptography.hazmat.primitives.serialization import pkcs12
+
+from mailanalyzer import keystore, pgpcrypt, pgpprotect
+from test_e2e_import import _error, _import, _keys, _p12
+from test_e2e_send import send  # noqa: F401
+from test_encryption_web import PAGE, _enable, _security_unlocked, _sign_in  # noqa: F401
+from test_multi_user import ORIGIN, two  # noqa: F401
+
+pytestmark = pytest.mark.real_access
+PW = "korrekt Pferd Batterie"
+
+
+def _export(c, key_id: int, passphrase: str = PW, again: str | None = None, headers: dict | None = None):
+    return c.post(f"{PAGE}/keys/{key_id}/export", headers=headers or ORIGIN, follow_redirects=False,
+                  data={"passphrase": passphrase, "again": passphrase if again is None else again})
+
+
+def _own_pgp(c, uid: int = 1):
+    return next(k for k in _keys(c, uid, "pgp") if k.revoked_at is None)
+
+
+def test_export_openpgp_key_with_passphrase(send):
+    c = send
+    key = _own_pgp(c)
+    assert "Privaten Schlüssel exportieren" in c.get(PAGE).text
+    r = _export(c, key.id)
+    assert r.status_code == 200, r.headers.get("location")
+    assert r.headers["content-type"].startswith("application/pgp-keys")
+    assert r.headers["cache-control"] == "no-store"
+    assert r.headers["content-disposition"].startswith("attachment;") and "private.asc" in r.headers["content-disposition"]
+    assert "BEGIN PGP PRIVATE KEY BLOCK" in r.text
+    data = r.content
+    assert pgpcrypt.opens_with(data, PW)                    # Sequoia opens it with the passphrase …
+    assert not pgpcrypt.opens_with(data, None)              # … and not without
+    assert not pgpcrypt.opens_with(data, "falsche Passphrase")
+    assert pgpcrypt.read_secret_key(data, PW).fingerprint == key.fingerprint
+    with c.app.state.factory() as s:
+        assert key.fingerprint in keystore.user_prefs(s, 1)["exported"]
+    assert "zuletzt exportiert am" in c.get(PAGE).text
+
+
+def test_export_refuses_short_or_different_passphrases(send):
+    c = send
+    key = _own_pgp(c)
+    assert "zu kurz" in _error(_export(c, key.id, "kurz"))
+    assert "nicht überein" in _error(_export(c, key.id, PW, PW + "!"))
+    with c.app.state.factory() as s:
+        assert keystore.user_prefs(s, 1)["exported"] == {}
+
+
+def test_only_own_keys(send):
+    c = send
+    admin_key = _own_pgp(c, 1)
+    _sign_in(c, 2)
+    assert _export(c, admin_key.id).status_code == 404
+
+
+def test_admin_can_switch_the_export_off(send):
+    c = send
+    key = _own_pgp(c)
+    _enable(c, protect_subject="on", allow_secret_export="")
+    assert "Privaten Schlüssel exportieren" not in c.get(PAGE).text
+    assert "erlaubt der Admin nicht" in _error(_export(c, key.id))
+
+
+def test_post_quantum_key_is_protected_too():
+    key = pgpcrypt.generate("pq@example.org", pq=True)
+    armored = pgpprotect.protect(key.secret, PW)
+    assert pgpcrypt.opens_with(armored.encode(), PW) and not pgpcrypt.opens_with(armored.encode(), None)
+    with pytest.raises(pgpprotect.ProtectError):
+        pgpprotect.protect(key.secret, "kurz")
+
+
+def test_imported_key_keeps_its_own_passphrase(send):
+    c = send
+    mine = pgpcrypt.generate("box1@example.org")
+    protected = pgpprotect.protect(mine.secret, "eigene Passphrase 42").encode()
+    r = _import(c, protected, "pgp", "eigene Passphrase 42")
+    assert "saved=1" in r.headers["location"], r.headers["location"]
+    row = next(k for k in _keys(c, 1, "pgp") if k.fingerprint == mine.fingerprint)
+    r = _export(c, row.id, "", "")                         # no new passphrase needed
+    assert r.status_code == 200, r.headers.get("location")
+    assert pgpcrypt.opens_with(r.content, "eigene Passphrase 42") and not pgpcrypt.opens_with(r.content, None)
+
+
+def test_export_smime_as_p12(send):
+    c = send
+    data, cert = _p12("box1@example.org")
+    assert "saved=1" in _import(c, data, "smime", "pw").headers["location"]
+    row = _keys(c, 1, "smime")[0]
+    assert "zu kurz" in _error(_export(c, row.id, "kurz"))
+    r = _export(c, row.id)
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/x-pkcs12")
+    key, loaded, _extra = pkcs12.load_key_and_certificates(r.content, PW.encode())
+    assert loaded == cert and key is not None
+    with pytest.raises(ValueError):
+        pkcs12.load_key_and_certificates(r.content, b"falsch")
+
+
+def test_simple_view_has_no_export(send):
+    c = send
+    c.post("/settings", headers=ORIGIN, data={"layout": "three_column", "theme": "system", "density": "compact",
+                                              "page_size": "50", "view": "simple"})
+    assert "Privaten Schlüssel exportieren" not in c.get(PAGE).text
+
+
+def test_export_asks_for_the_security_factor(send, monkeypatch):
+    from mailanalyzer.web import authweb
+    c = send
+    monkeypatch.setattr(authweb, "has_unlock", lambda request: False)   # set-up done, now without a factor
+    key = _own_pgp(c)
+    nav = {**ORIGIN, "sec-fetch-mode": "navigate", "sec-fetch-site": "same-origin"}
+    r = _export(c, key.id, headers=nav)
+    assert r.status_code == 303 and r.headers["location"].startswith("/settings/security/unlock")
+    r = _export(c, key.id)                                  # not a navigation: JSON with the way back
+    assert r.status_code == 401 and "reauth" in r.json()

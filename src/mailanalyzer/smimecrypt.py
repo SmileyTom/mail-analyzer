@@ -137,6 +137,15 @@ def signed_mail(head: list[bytes], entity: bytes, public: bytes, secret: bytes) 
             + sig + f"--{boundary}--\r\n".encode())
 
 
+def export_p12(public: bytes, secret: bytes, password: str, name: str = "") -> bytes:
+    """The certificate with its private key as a .p12 file, protected with the password
+    (PBES2 with AES-256 – read by current Thunderbird, macOS, Windows and Outlook)."""
+    certs = certificates(public)
+    return pkcs12.serialize_key_and_certificates(
+        name.encode()[:64] or None, _key(secret), certs[0], certs[1:] or None,
+        serialization.BestAvailableEncryption(password.encode()))
+
+
 def describe(public: bytes) -> dict:
     cert = certificates(public)[0]
     return {"subject": cert.subject.rfc4514_string(), "issuer": cert.issuer.rfc4514_string(),

@@ -613,6 +613,8 @@ button.primary:disabled { opacity: .5; cursor: default; }
   color: var(--muted); font-size: 0.9286rem; }
 .compose .crypto-row[data-action="encrypt"] .crypto-state { color: var(--good-text); }
 .compose .crypto-row select { padding: 2px 6px; }
+.compose .crypto-keys { flex-basis: 100%; display: flex; flex-direction: column; gap: 2px; }
+.compose .crypto-keys .key-warn { color: var(--warn); }
 @media (max-width: 640px) { .compose .crypto-row { margin-left: 0; } }
 .notice.decrypted { margin-bottom: 8px; }
 .emergency-code { font-size: 1.4rem; letter-spacing: 0.08em; padding: 14px 16px; border: 1px dashed var(--line);
@@ -1240,3 +1242,15 @@ svg.timeline rect.tl-mailbox, .tl-dot.tl-mailbox { fill: var(--fg); background: 
 svg.timeline rect + rect { stroke: var(--bg); stroke-width: 0.3; }
 .timeline-legend { list-style: none; padding: 0; margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.9em; }
 .tl-dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+/* Review 7 A4: comparing a correspondent's fingerprint */
+.peerkey .s-text { max-width: 760px; }
+.peerkey .s-text ul { padding-left: 20px; }
+.peerkey .peer-key { align-items: flex-start; }
+.peerkey .fpr-label { display: block; margin-top: 10px; color: var(--muted); font-size: var(--fs-s); }
+.peerkey .fpr-groups { display: block; font-family: var(--mono); font-size: var(--fs-l); line-height: 1.6;
+  word-spacing: 0.35em; max-width: 26em; }
+.peerkey .totp-qr svg { width: 160px; height: 160px; }
+.app-only-hint { margin: 0 0 8px; }
+/* Review 7 F2: failed sign-ins since the last visit */
+.login-notice { margin: 8px 16px; }
+.login-notice form.inline-form { display: inline; margin: 0 0 0 6px; }

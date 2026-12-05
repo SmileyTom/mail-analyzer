@@ -104,6 +104,30 @@ Die Liste zeigt jedes angemeldete Gerät mit Browser, Adresse, Anmeldezeit und l
 **Abmelden** beendet eine einzelne Sitzung, **Alle anderen Sitzungen abmelden** alle außer der
 aktuellen.
 
+Neben der Adresse steht, woher die Anmeldung kam – ermittelt nur in der App, ohne Abfrage bei
+Dritten:
+
+- **Heimnetz** – eine Adresse aus dem eigenen Netz. Auch wer zu Hause über den öffentlichen Namen
+  zugreift, erscheint oft mit der Adresse des Routers.
+- **privates Netz (z. B. Tailscale)** – ein VPN wie Tailscale.
+- **extern** – aus dem Internet, zum Beispiel unterwegs über Mobilfunk.
+
+**⚠ neue Adresse** und **⚠ neues Gerät** markieren Anmeldungen von einer Adresse oder einer Art
+Gerät (zum Beispiel „iPhone/Safari“), von der du dich bisher nicht angemeldet hast. Kennst du sie
+nicht, melde die Sitzung ab und ändere dein Passwort.
+
+### Fehlversuche seit dem letzten Besuch {#fehlversuche}
+
+Gab es seit deiner letzten Anmeldung falsche Passwörter oder Codes für dein Konto, zeigt die App
+das nach der nächsten Anmeldung oben an: wie viele, wann zuletzt und von welcher Adresse. Der
+Hinweis bleibt, bis du **OK, gelesen** wählst. Fehlversuche mit einem Benutzernamen, den es nicht
+gibt, zählen nirgends.
+
+Nach vielen Fehlversuchen von einer Adresse muss sie warten; wiederholt sich das innerhalb eines
+Tages, dauert die Sperre jedes Mal doppelt so lange. Ein Browser, mit dem du dich schon einmal
+angemeldet hast, wird davon nicht ausgesperrt. Für Admins: siehe *Echte Client-Adressen* in
+`docs/SETUP.md` (`MA_LOGIN_MAX_PER_IP`, `MA_ADMIN_NETWORKS`).
+
 ## Ausgesperrt? {#ausgesperrt}
 
 Über das Web lässt sich die Anmeldung absichtlich nicht zurücksetzen – nur auf dem Rechner, auf dem

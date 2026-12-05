@@ -139,11 +139,16 @@
   {% endif %}
   {% endif %}
 
+  {% if login_notice %}
+  <div class="warn" id="failures">{{ _("Fehlgeschlagene Anmeldeversuche seit deinem vorletzten Besuch:") }} <strong>{{ login_notice.count }}</strong>{% if login_notice.last_at %} · {{ _("zuletzt am") }} {{ login_notice.last_at|dt }}{% endif %}{% if login_notice.last_ip %} {{ _("von") }} <code>{{ login_notice.last_ip }}</code>{% endif %}.
+    <form method="post" action="/settings/security/notice" class="inline-form"><button type="submit" class="link">{{ _("OK, gelesen") }}</button></form></div>
+  {% endif %}
   {% if sessions %}
-  <h3 class="s-section">{{ _("Aktive Sitzungen") }}</h3>
-  {% call kit.group() %}
-    {% for r in sessions %}
-    {% call kit.row((r.user_agent or "?")|truncate(70), (r.ip or "") ~ " · " ~ _("Angemeldet") ~ ": " ~ (r.auth_at|dt) ~ ((" (" ~ _("über Home Assistant") ~ ")") if r.via == "ha" else "") ~ " · " ~ _("Zuletzt aktiv") ~ ": " ~ (r.last_seen_at|dt), tag="div") %}
+  <h3 class="s-section" id="sessions">{{ _("Aktive Sitzungen") }}</h3>
+  {% set KIND = {"home": _("Heimnetz"), "private": _("privates Netz (z. B. Tailscale)"), "external": _("extern")} %}
+  {% call kit.group(note=_("„Heimnetz“: Adresse aus dem eigenen Netz – auch Zugriffe von zu Hause über den öffentlichen Namen erscheinen oft als Adresse des Routers. „extern“: aus dem Internet, zum Beispiel unterwegs über Mobilfunk.")) %}
+    {% for r in sessions %}{% set mk = session_marks.get(r.id[:16], {}) %}
+    {% call kit.row((r.user_agent or "?")|truncate(70), (r.ip or "") ~ ((" (" ~ KIND[ip_kind(r.ip)] ~ ")") if ip_kind(r.ip) in KIND else "") ~ (" · ⚠ " ~ _("neue Adresse") if mk.new_ip else "") ~ (" · ⚠ " ~ _("neues Gerät") if mk.new_device else "") ~ " · " ~ _("Angemeldet") ~ ": " ~ (r.auth_at|dt) ~ ((" (" ~ _("über Home Assistant") ~ ")") if r.via == "ha" else "") ~ " · " ~ _("Zuletzt aktiv") ~ ": " ~ (r.last_seen_at|dt), tag="div") %}
       {% if r.id == current_session %}<strong>{{ _("diese Sitzung") }}</strong>{% else %}<form method="post" action="/settings/security/sessions/{{ r.id }}/revoke"><button type="submit" class="link">{{ _("Abmelden") }}</button></form>{% endif %}
     {% endcall %}
     {% endfor %}

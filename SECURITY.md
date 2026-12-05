@@ -60,13 +60,24 @@ released as a new version and mentioned in the CHANGELOG.
 * Behind a reverse proxy on another machine, set `MA_TRUSTED_PROXIES` to that proxy's
   address; the default trusts every private network, so another device in the LAN that
   reaches the port directly could pass a forged client address to the login limits.
+* Make sure the app sees real client addresses (sign in over mobile data and look at
+  Settings → Security → Sessions). Docker Desktop hides them behind its gateway; run the
+  outside-facing proxy natively and pass the address on with the PROXY protocol – see
+  [Real client addresses](docs/SETUP.md#real-client-addresses).
+* Optionally keep the security area and the administration to your own networks with
+  `MA_ADMIN_NETWORKS` (for example home network and Tailscale). After each sign-in the app
+  tells you about failed attempts since your last visit and marks sessions from a new address
+  or device.
 * Use app passwords where providers offer them (Gmail, iCloud) and read-only mode unless you
   need actions or sending.
 * Back up `data/secret.key` together with the database; keep the backup password in a
   password manager.
 * Update regularly: `docker compose pull && docker compose up -d`.
-* The app makes no outside connections on its own except to your mail servers and DNS (for
-  the analysis). The optional update check (off by default) asks the GitHub API.
+* Outside connections: your mail servers and DNS (for the analysis); by default also HTTPS
+  requests to sender domains for their MTA-STS policy and BIMI logo (Settings → Features and
+  → Display). Off by default: the update check (GitHub API), the WKD keys of senders, and –
+  while writing, for recipients without a key – keys.openpgp.org (the recipient's address is
+  sent there).
 
 ## How it is tested
 

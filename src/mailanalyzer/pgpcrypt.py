@@ -89,6 +89,15 @@ def pack_secret(tsk: bytes, password: str | None) -> bytes:
     return _PW_MAGIC + len(pw).to_bytes(2, "big") + pw + tsk
 
 
+def unpack_secret(secret: bytes) -> tuple[bytes, str | None]:
+    """(binary key, its own passphrase) – the passphrase only for an imported key that kept it."""
+    if secret.startswith(_PW_MAGIC):
+        n = int.from_bytes(secret[len(_PW_MAGIC):len(_PW_MAGIC) + 2], "big")
+        start = len(_PW_MAGIC) + 2
+        return secret[start + n:], secret[start:start + n].decode()
+    return secret, None
+
+
 def _tsk(secret: bytes):
     sq = _sq()
     password = None
@@ -180,6 +189,29 @@ def armor_public(public: bytes) -> str:
         return str(sq.Cert.from_bytes(public))
     except Exception as exc:       # noqa: BLE001
         raise PgpError(str(exc)) from exc
+
+
+def armor_secret(tsk: bytes) -> str:
+    sq = _sq()
+    try:
+        return sq.armor(tsk, sq.ArmorKind.SecretKey)
+    except Exception as exc:       # noqa: BLE001
+        raise PgpError(str(exc)) from exc
+
+
+def opens_with(tsk: bytes, password: str | None) -> bool:
+    """The secret key signs and decrypts with this passphrase (None: without one)."""
+    sq = _sq()
+    try:
+        key = sq.Tsk.from_bytes(tsk)
+        cert = key.extract_certificate()
+        signed = sq.sign(key.signer(password), b"check", armor=False)
+        probe = sq.encrypt(b"check", recipients=[cert], armor=False)
+        plain = sq.decrypt(bytes(probe) if not isinstance(probe, str) else probe.encode(),
+                           decryptor=key.decryptor(password))
+        return bool(signed) and bytes(plain.bytes) == b"check"
+    except Exception:              # noqa: BLE001 – wrong or missing passphrase
+        return False
 
 
 def encrypt(data: bytes, recipients: list[bytes], signer: bytes | None = None, armor: bool = True) -> bytes:

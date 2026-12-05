@@ -122,6 +122,13 @@
             <input type="hidden" name="visible_tabs" value="message">
           {% endcall %}
         </form>
+        {% if crypto_hint %}
+        <form method="post" action="/settings/encryption/hint" class="autosave" id="hinweise">
+          {% call kit.group(_("Hinweise")) %}
+            {{ kit.switch("app_only", crypto_hint.app_only, _("Hinweis bei verschlüsselten Mails"), _("Eine ruhige Zeile über verschlüsselten Mails: Apple Mail und die iPhone-Mail-App zeigen sie nicht an, lesen lassen sie sich hier in der App.")) }}
+          {% endcall %}
+        </form>
+        {% endif %}
           {% if assistant_on() %}
           <div class="s-group ai-theme" data-lang="{{ ui.language }}">
             <div class="setting-row"><span class="sr-text"><span class="sr-title">{{ icon("ai") }} {{ _("Eigenes Thema") }}</span>

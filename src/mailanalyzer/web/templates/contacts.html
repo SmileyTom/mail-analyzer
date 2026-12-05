@@ -39,6 +39,9 @@
           {% if a.expect_mode == "learn" %}<span class="sr-help">{{ _("Wird bei der nächsten bestätigten Mail gelernt") }}</span>{% endif %}
           {% if a.learned_at %}<span class="sr-help">{{ _("gelernt am") }} {{ a.learned_at|dt }}{% if a.learned_from_message_id %} · <a href="/mail?msg={{ a.learned_from_message_id }}&view=all">{{ _("aus dieser Mail") }}</a>{% endif %}</span>{% endif %}
           {% if a.deviation_count %}<span class="sr-help {% if a.last_result == 'mismatch' %}bad{% endif %}">⚠ {{ a.deviation_count }} × {{ _("abweichend") }}</span>{% endif %}
+          {% if key_trust and key_trust.get(a.address) %}{% set kt = key_trust[a.address] %}
+          <span class="sr-help{% if kt == 'changed' %} warn-text{% endif %}">{{ _("OpenPGP-Schlüssel") }}: {{ {"app": _("automatisch bestätigt"), "domain": _("von der Domain bestätigt"), "confirmed": _("von dir bestätigt"), "unconfirmed": _("unbestätigt"), "changed": "⚠ " ~ _("anderer Schlüssel als der bestätigte")}.get(kt, kt) }}
+            · <a href="/settings/encryption/peer?address={{ a.address|urlencode }}">{{ _("Fingerabdruck prüfen") }}</a></span>{% endif %}
         </span>
         <span class="sr-control ab-addr-fields">
           <input type="text" name="label_{{ a.id }}" value="{{ a.label or '' }}" maxlength="64" placeholder="{{ _("privat, Arbeit …") }}" aria-label="{{ _("Bezeichnung") }}">

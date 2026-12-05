@@ -75,6 +75,10 @@ class EncryptionPolicy(BaseModel):
     auto_keys: bool = True                # a key for every own address, made automatically
     allow_pq: bool = True                 # users may make post-quantum keys
     auto_encrypt: bool = True             # encrypt when every recipient has a key
+    allow_plain_per_mail: bool = True     # users may send one mail unencrypted although keys are known
+    allow_plain_per_mailbox: bool = True  # users may switch automatic encryption off for an own address
+    allow_secret_export: bool = True      # users may download their own private keys (protected)
+    keyserver: bool = False               # look up missing keys at keys.openpgp.org
     autocrypt: bool = True                # send the own key along (Autocrypt header)
     protect_subject: bool = True          # RFC 9788: subject only inside the encrypted part
     keep_plaintext: bool = False          # store the decrypted text for search
@@ -113,6 +117,51 @@ def save_policy(s: Session, policy: EncryptionPolicy) -> None:
 
 def enabled(s: Session) -> bool:
     return load_policy(s).enabled
+
+
+# ------------------------------------------------------------------ the user's own choices
+PREFS_KEY = "crypto"
+MAX_PREF_ITEMS = 500
+
+
+def user_prefs(s: Session, uid: int) -> dict:
+    """``no_auto``: own addresses without automatic encryption; ``hide_app_only``: the
+    notice "only readable in the app" was put away; ``confirmed``: address → fingerprint
+    the user compared with the owner of the key (second channel)."""
+    from .settings import user_value
+    with tenancy.as_user(uid):
+        value = user_value(s, PREFS_KEY)
+    no_auto = value.get("no_auto")
+    exported = value.get("exported")
+    confirmed = value.get("confirmed")
+    return {"no_auto": sorted({norm_address(a) for a in no_auto if isinstance(a, str)})[:MAX_PREF_ITEMS]
+            if isinstance(no_auto, list) else [],
+            "hide_app_only": value.get("hide_app_only") is True,
+            # fingerprint → when the private key was last exported (shown at the key)
+            "exported": {str(k)[:64]: str(v)[:40] for k, v in list(exported.items())[:MAX_PREF_ITEMS]}
+            if isinstance(exported, dict) else {},
+            "confirmed": {norm_address(str(k))[:320]: str(v).lower()[:64]
+                          for k, v in list(confirmed.items())[:MAX_PREF_ITEMS] if v}
+            if isinstance(confirmed, dict) else {}}
+
+
+def save_user_prefs(s: Session, uid: int, **changes) -> dict:
+    from .settings import set_user_value
+    prefs = {**user_prefs(s, uid), **changes}
+    prefs["no_auto"] = sorted({norm_address(a) for a in prefs["no_auto"]})[:MAX_PREF_ITEMS]
+    if len(prefs["confirmed"]) > MAX_PREF_ITEMS:
+        prefs["confirmed"] = dict(list(prefs["confirmed"].items())[-MAX_PREF_ITEMS:])
+    with tenancy.as_user(uid):
+        set_user_value(s, PREFS_KEY, prefs)
+        s.flush()
+    return prefs
+
+
+def auto_off(s: Session, uid: int | None, address: str, policy: EncryptionPolicy) -> bool:
+    """Automatic encryption is switched off for this own address – only while the admin allows it."""
+    if not uid or not policy.allow_plain_per_mailbox:
+        return False
+    return norm_address(address) in user_prefs(s, uid)["no_auto"]
 
 
 # ------------------------------------------------------------------ small crypto helpers

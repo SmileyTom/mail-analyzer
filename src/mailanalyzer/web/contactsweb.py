@@ -85,9 +85,20 @@ def contact_edit(request: Request, contact_id: int, saved: int = 0, error: str =
             .group_by(func.lower(Message.from_addr))).all()) if c.addresses else {}
         return _templates().TemplateResponse(request, "contacts.html", {
             "edit": c, "addresses": list(c.addresses), "counts": counts, "saved": saved, "error": error,
+            "key_trust": _key_trust(request, s, [a.address for a in c.addresses]),
             "choices": EXPECT_CHOICES, "rows": [], "q": "", "imported": None,
             "ui": effective_ui(s, request.app.state.config),
         })
+
+
+def _key_trust(request: Request, s, addresses: list[str]) -> dict[str, str]:
+    """address → trust of the OpenPGP key the app would use for it (only with encryption on)."""
+    from .. import cryptosend, keystore, tenancy
+    uid = tenancy.user_id()
+    if not uid or not addresses or not keystore.load_policy(s).enabled:
+        return {}
+    keys = cryptosend.find_keys(s, request.app.state.store, addresses[:20], keystore.user_prefs(s, uid)["confirmed"])
+    return {a: k.trust for a, k in keys.items() if k is not None}
 
 
 def _back(contact_id: int | None, **q) -> RedirectResponse:

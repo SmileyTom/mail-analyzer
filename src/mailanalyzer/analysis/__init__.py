@@ -146,13 +146,14 @@ def latest_results(s: Session, message_id: int) -> dict[str, AnalysisResult]:
 
 
 def sender_keys(s: Session, addr: str | None) -> list[bytes]:
-    """OpenPGP keys of the sender from the Web Key Directory (netchecks.py)."""
+    """OpenPGP keys of the sender from the Web Key Directory (netchecks.py) – they count as
+    confirmed. Keys from keys.openpgp.org (also in peer_key) do not: never returned here."""
     from ..models import PeerKey
     addr = (addr or "").strip().lower()
     if not addr or "@" not in addr:
         return []
     return [k for k in s.scalars(select(PeerKey.key_data).where(
-        PeerKey.address == addr, PeerKey.status == "ok").limit(5)) if k]
+        PeerKey.address == addr, PeerKey.status == "ok", PeerKey.source == "wkd").limit(5)) if k]
 
 
 class AnalysisRunner:

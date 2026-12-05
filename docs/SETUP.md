@@ -77,6 +77,38 @@ through the published port arrives from the Docker network's gateway and counts 
 local – bound to all interfaces, another machine in the network would be treated
 like the machine the app runs on.
 
+### Real client addresses
+
+The login limits, the session list (Settings → Security → Sessions) and the notice about
+failed sign-ins work with the client's address. Check it there after signing in from your
+phone over mobile data: the session should show your public mobile address marked
+"external". If every session shows the same private address, the address is lost on the way:
+
+* **Docker Desktop (macOS, Windows)** replaces the sender address of every connection to a
+  published port with its own gateway. A reverse proxy *inside* Docker therefore never sees
+  the real client. Run the proxy that accepts the outside connections natively on the host
+  (or on Linux, where Docker keeps the address). If that proxy forwards to another proxy in
+  a container, pass the address on with the **PROXY protocol** (HAProxy `send-proxy-v2`,
+  Apache `RemoteIPProxyProtocol On`, nginx `proxy_protocol`) and let the inner proxy set
+  `X-Forwarded-For` from it – never from a header the client sent (Apache `mod_remoteip`
+  drops a client's own `X-Forwarded-For` when `RemoteIPProxyProtocol` is on).
+* **`MA_TRUSTED_PROXIES`**: list only the address the app sees its proxy connect from (with
+  Docker Desktop and Compose, for example, `192.168.65.1,172.20.0.1` – the Docker Desktop
+  gateway and the Compose network's gateway). Every other sender's `X-Forwarded-For` is ignored.
+* **NAT loopback**: at home, opening the app under its public name often goes out to the
+  router and back in; the router then replaces your address with its own (for example
+  `192.168.1.1`). The app shows such sessions as "home network". If you want to see the
+  device's own address, give the public name a local answer in your home DNS (split DNS).
+* **`MA_LOGIN_MAX_PER_IP`** (default 50, 5–1000): failed sign-ins from one address before it
+  has to wait. Many people share one address behind a router or a mobile carrier, so it is
+  higher than the limit per user name (10). A lock-out that repeats within a day lasts twice as
+  long as the one before (15 min, 30 min, 1 h … up to a day). A browser that signed in as that
+  user before is not kept out by these address limits.
+* **`MA_ADMIN_NETWORKS`** (off by default): the security area, the user administration and
+  admin settings only from these networks, for example `192.168.1.0/24,100.64.0.0/10` (home
+  network and Tailscale). Everybody can still sign in and read mail from anywhere. A value
+  that cannot be read locks these areas instead of opening them.
+
 Slow clients that send a request byte by byte (Slowloris) are the proxy's job:
 keep its read timeouts on – with Apache `mod_reqtimeout` (`RequestReadTimeout`,
 enabled by default), with nginx `client_header_timeout` and `client_body_timeout`.

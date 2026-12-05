@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+from datetime import datetime, timezone
 
 from fastapi import Body, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
@@ -247,7 +248,15 @@ def _state(s, request: Request, uid: int, policy) -> dict:
     by_address: dict[str, list] = {a: [] for a in addresses}
     for k in keys:                              # keys of addresses no longer set up stay listed
         by_address.setdefault(k.address, []).append(k)
+    prefs = keystore.user_prefs(s, uid)
+    exported = {}
+    for fpr_, when in prefs["exported"].items():
+        try:
+            exported[fpr_] = datetime.fromisoformat(when)
+        except (TypeError, ValueError):
+            continue
     return {"ring": keystore.describe(ring), "state": state, "by_address": by_address,
+            "own_addresses": addresses, "prefs": prefs, "exported": exported,
             "missing": [a for a in addresses
                         if not any(k.revoked_at is None and k.kind == "pgp" for k in by_address.get(a, []))],
             "wkd": {a: _wkd(a) for a in by_address}}
@@ -317,7 +326,8 @@ def _sensitive(request: Request) -> Response | None:
 
 # ------------------------------------------------------------------ admin settings
 POLICY_FLAGS = ("enabled", "allow_strict", "allow_escrow", "auto_keys", "allow_pq", "auto_encrypt", "autocrypt",
-                "protect_subject", "keep_plaintext", "ai_may_read")
+                "protect_subject", "keep_plaintext", "ai_may_read", "allow_plain_per_mail",
+                "allow_plain_per_mailbox", "allow_secret_export", "keyserver")
 PENDING_SECONDS = 600
 _pending: dict[str, tuple[float, keystore.EncryptionPolicy]] = {}
 
@@ -363,6 +373,138 @@ async def save_policy(request: Request):
         keystore.save_policy(s, policy)
     log.info("encryption settings saved (on: %s, default: %s)", policy.enabled, policy.default_mode)
     return _back("admin", saved="1")
+
+
+# ------------------------------------------------------------------ own choices
+def _saved(request: Request, anchor: str) -> Response:
+    if "application/json" in request.headers.get("accept", ""):
+        return JSONResponse({"ok": True})
+    return _back(anchor, saved="1")
+
+
+def _not_saved(request: Request, anchor: str, error: str) -> Response:
+    if "application/json" in request.headers.get("accept", ""):
+        from ..i18n import t as translate
+        with session_scope(request.app.state.factory) as s:
+            lang = _webapp().effective_ui(s, request.app.state.config).language
+        return JSONResponse({"ok": False, "error": translate(error, lang)}, status_code=400)
+    return _back(anchor, error=error)
+
+
+@router.post(PAGE + "/auto")
+async def save_auto(request: Request):
+    """Automatic encryption per own sender address (switches on the page)."""
+    gate = _guard(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+    uid = _uid(request)
+    own = set(_addresses(request, uid))
+    listed = {keystore.norm_address(str(a)) for a in form.getlist("address")} & own
+    on = {keystore.norm_address(str(a)) for a in form.getlist("auto")} & own
+    with session_scope(request.app.state.factory) as s:
+        policy = keystore.load_policy(s)
+        prefs = keystore.user_prefs(s, uid)
+        wanted = (set(prefs["no_auto"]) - listed) | (listed - on)
+        if wanted - set(prefs["no_auto"]) and not policy.allow_plain_per_mailbox:
+            return _not_saved(request, "auto", "Ausnahmen je Absenderadresse erlaubt der Admin nicht.")
+        keystore.save_user_prefs(s, uid, no_auto=sorted(wanted))
+    return _saved(request, "auto")
+
+
+@router.post(PAGE + "/hint")
+async def save_hint(request: Request):
+    """The line "only readable in the app" on encrypted mail: put away from the mail
+    ("hide": JSON) or switched on and off under Settings → Display → Notices (form)."""
+    uid = _uid(request)
+    if "application/json" in request.headers.get("content-type", ""):
+        try:
+            data = await request.json()
+        except ValueError:
+            data = {}
+        hide = bool(isinstance(data, dict) and data.get("hide"))
+    else:
+        form = await request.form()
+        hide = form.get("app_only") != "on"
+    with session_scope(request.app.state.factory) as s:
+        keystore.save_user_prefs(s, uid, hide_app_only=hide)
+    return JSONResponse({"ok": True})
+
+
+# ------------------------------------------------------------------ keys of others (A4)
+PEER = PAGE + "/peer"
+SOURCE_TEXT = {
+    "app": "Schlüssel eines Benutzers dieser App – automatisch bestätigt.",
+    "wkd": "Von der Domain der Adresse veröffentlicht (Web Key Directory) – gilt als bestätigt.",
+    "autocrypt": "Aus einer Mail dieser Adresse übernommen (Autocrypt) – unbestätigt.",
+    "keyserver": "Bei keys.openpgp.org gefunden – unbestätigt.",
+}
+
+
+def _peer_url(address: str, **extra) -> str:
+    return PEER + "?" + urlencode({"address": address, **{k: v for k, v in extra.items() if v}})
+
+
+@router.get(PEER, response_class=HTMLResponse)
+def peer_page(request: Request, address: str = "", saved: str = "", error: str = ""):
+    """Compare the fingerprint of a correspondent's key over a second channel and confirm it."""
+    from .. import auth as authmod
+    from .. import cryptosend
+    gate = authweb.require_fresh(request, "settings", _peer_url(address))
+    if gate is not None:
+        return gate
+    webapp = _webapp()
+    uid = _uid(request)
+    addr = keystore.norm_address(address)[:320]
+    if "@" not in addr:
+        return RedirectResponse(PAGE, status_code=303)
+    with session_scope(request.app.state.factory) as s:
+        policy = keystore.load_policy(s)
+        ui = webapp.effective_ui(s, request.app.state.config)
+        confirmed = keystore.user_prefs(s, uid)["confirmed"]
+        key = None
+        if policy.enabled:
+            key = cryptosend.find_keys(s, request.app.state.store, [addr], confirmed)[addr]
+            if key is None and policy.keyserver:
+                if cryptosend.keyserver_lookup(s, uid, [addr]).get(addr) == "ok":
+                    key = cryptosend.find_keys(s, request.app.state.store, [addr], confirmed)[addr]
+        fpr = key.fingerprint.upper() if key else ""
+        return webapp.templates.TemplateResponse(request, "peerkey.html", {
+            "ui": ui, "policy": policy, "address": addr, "key": key, "saved": saved, "error": error,
+            "source_text": SOURCE_TEXT.get(key.source, "") if key else "",
+            "groups": keystore.fingerprint_groups(fpr), "qr": authmod.qr_svg("OPENPGP4FPR:" + fpr) if fpr else "",
+            "confirmed": confirmed.get(addr, ""), "old_groups": keystore.fingerprint_groups(confirmed.get(addr, "")),
+            "simple": ui.view == "simple",
+        })
+
+
+@router.post(PEER)
+async def peer_confirm(request: Request):
+    """"Matches": remember this fingerprint for the address; "forget": drop the confirmation."""
+    from .. import cryptosend
+    form = await request.form()
+    addr = keystore.norm_address(str(form.get("address") or ""))[:320]
+    gate = authweb.require_fresh(request, "settings", _peer_url(addr))
+    if gate is not None:
+        return gate
+    if "@" not in addr:
+        return RedirectResponse(PAGE, status_code=303)
+    uid = _uid(request)
+    fingerprint = str(form.get("fingerprint") or "").strip().lower()
+    with session_scope(request.app.state.factory) as s:
+        prefs = keystore.user_prefs(s, uid)
+        confirmed = dict(prefs["confirmed"])
+        if form.get("forget"):
+            confirmed.pop(addr, None)
+        else:
+            # only the key the app would use right now can be confirmed – never a typed-in fingerprint
+            key = cryptosend.find_keys(s, request.app.state.store, [addr], prefs["confirmed"])[addr]
+            if key is None or key.fingerprint.lower() != fingerprint:
+                return RedirectResponse(_peer_url(addr, error="Der Schlüssel hat sich inzwischen geändert – bitte noch einmal vergleichen."), status_code=303)
+            confirmed.pop(addr, None)                 # newest last (the list keeps the latest 500)
+            confirmed[addr] = fingerprint
+        keystore.save_user_prefs(s, uid, confirmed=confirmed)
+    return RedirectResponse(_peer_url(addr, saved="1"), status_code=303)
 
 
 # ------------------------------------------------------------------ the own ring
@@ -577,6 +719,64 @@ def download_public(request: Request, key_id: int):
         armored = pgpcrypt.armor_public(key.public_data)
     return Response(armored, media_type="application/pgp-keys",
                     headers={"Content-Disposition": f'attachment; filename="{name}-{key.fingerprint[-16:]}.asc"'})
+
+
+@router.post(PAGE + "/keys/{key_id}/export")
+async def export_secret(request: Request, key_id: int):
+    """The own private key for another program (Thunderbird) or as a backup: protected
+    with a passphrase the user chooses here; only after confirming the security factor."""
+    from .. import pgpprotect, smimecrypt
+    from .sanitize import content_disposition
+    gate = _guard(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+    gate = authweb.require_unlock(request, PAGE + "#keys")
+    if gate is not None:
+        return gate
+    passphrase, again = str(form.get("passphrase") or ""), str(form.get("again") or "")
+    uid = _uid(request)
+    with session_scope(request.app.state.factory) as s:
+        policy = keystore.load_policy(s)
+        if not policy.enabled or not policy.allow_secret_export:
+            return _back("keys", error="Exportieren privater Schlüssel erlaubt der Admin nicht.")
+        key = next((k for k in keystore.all_keys(s, uid, kind=None) if k.id == key_id), None)
+        if key is None:
+            return Response("not found", status_code=404)
+        ring = try_ring_key(s, request, uid)
+        if ring is None:
+            return _back("unlock", error="Deine Schlüssel sind gesperrt – bitte zuerst entsperren.")
+        secret = keystore.secret_of(s, uid, ring, key)
+        name = key.address.replace("@", "_at_")
+        if key.kind == "pgp":
+            tsk, own_pw = pgpcrypt.unpack_secret(secret)
+            if own_pw is None:                   # the usual case: protect it with the chosen passphrase
+                if len(passphrase) < pgpprotect.MIN_PASSPHRASE:
+                    return _back("keys", error="Die Passphrase ist zu kurz (mindestens 12 Zeichen).")
+                if passphrase != again:
+                    return _back("keys", error="Die beiden Passphrasen stimmen nicht überein.")
+                try:
+                    data = (await run_in_threadpool(pgpprotect.protect, tsk, passphrase)).encode()
+                except pgpprotect.ProtectError as exc:
+                    log.warning("secret key %s not exported: %s", key.fingerprint[-16:], exc)
+                    return _back("keys", error="Dieser Schlüssel lässt sich nicht exportieren.")
+            else:                                # imported with its own passphrase: it keeps that one
+                data = pgpcrypt.armor_secret(tsk).encode()
+            filename, media = f"{name}-{key.fingerprint[-16:]}-private.asc", "application/pgp-keys"
+        else:
+            if len(passphrase) < pgpprotect.MIN_PASSPHRASE:
+                return _back("keys", error="Die Passphrase ist zu kurz (mindestens 12 Zeichen).")
+            if passphrase != again:
+                return _back("keys", error="Die beiden Passphrasen stimmen nicht überein.")
+            data = smimecrypt.export_p12(key.public_data, secret, passphrase, key.address)
+            filename, media = f"{name}.p12", "application/x-pkcs12"
+        exported = {**keystore.user_prefs(s, uid)["exported"],
+                    key.fingerprint: datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        keystore.save_user_prefs(s, uid, exported=exported)
+    _webapp().auth_log.info("private key %s exported by user %s from %s", key.fingerprint[-16:], uid,
+                            _webapp().client_ip(request))
+    return Response(data, media_type=media, headers={"Content-Disposition": content_disposition(filename),
+                                                     "Cache-Control": "no-store"})
 
 
 @router.get(PAGE + "/keys/{key_id}/wkd")

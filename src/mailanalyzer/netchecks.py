@@ -49,7 +49,7 @@ class FetchError(Exception):
     pass
 
 
-def https_get(url: str, limit: int, agent: str = "mail-analyzer") -> bytes:
+def https_get(url: str, limit: int, agent: str = "mail-analyzer", timeout: float = TIMEOUT) -> bytes:
     """GET over HTTPS to a public address, at most ``limit`` bytes, no redirects
     (RFC 8461 forbids them for MTA-STS; WKD has no need for them)."""
     u = urlsplit(url)
@@ -60,7 +60,7 @@ def https_get(url: str, limit: int, agent: str = "mail-analyzer") -> bytes:
         ip = netguard.public_ip(u.hostname, port)
     except netguard.PrivateTarget as exc:
         raise FetchError(str(exc)) from exc
-    raw = socket.create_connection((ip, port), timeout=TIMEOUT)
+    raw = socket.create_connection((ip, port), timeout=timeout)
     try:
         ctx = ssl.create_default_context()
         ctx.minimum_version = ssl.TLSVersion.TLSv1_2      # explicit (the default of current OpenSSL)
@@ -68,7 +68,7 @@ def https_get(url: str, limit: int, agent: str = "mail-analyzer") -> bytes:
     except Exception:
         raw.close()
         raise
-    conn = http.client.HTTPSConnection(u.hostname, port, timeout=TIMEOUT)
+    conn = http.client.HTTPSConnection(u.hostname, port, timeout=timeout)
     conn.sock = sock
     try:
         path = (u.path or "/") + (f"?{u.query}" if u.query else "")
@@ -144,6 +144,48 @@ def fetch_wkd(addr: str, fetcher=https_get) -> KeyResult:
     if errors and all(e.startswith("HTTP 404") for e in errors):
         return KeyResult("none", error="kein Schlüssel veröffentlicht")
     return KeyResult("error", error="; ".join(dict.fromkeys(errors))[:250] or "nicht erreichbar")
+
+
+# ------------------------------------------------------------- keyserver
+KEYSERVER = "https://keys.openpgp.org"      # fixed: verifies the addresses, serves only those user IDs
+KEYSERVER_TIMEOUT = 4                       # it runs while writing – better "later" than a long wait
+
+
+def keyserver_url(addr: str) -> str:
+    """VKS interface of keys.openpgp.org (https://keys.openpgp.org/about/api)."""
+    return f"{KEYSERVER}/vks/v1/by-email/{quote(addr, safe='@')}"
+
+
+def fetch_keyserver(addr: str, fetcher=None) -> KeyResult:
+    """The key keys.openpgp.org has for ``addr`` – only one whose certified user ID is
+    exactly that address, not revoked. The binary key is returned."""
+    from .pgp import cert_from_text, dearmor, packets
+    addr = addr.strip().lower()
+    try:
+        if fetcher is None:
+            data = https_get(keyserver_url(addr), MAX_KEY, timeout=KEYSERVER_TIMEOUT)
+        else:
+            data = fetcher(keyserver_url(addr), MAX_KEY)
+    except FetchError as exc:
+        if str(exc).startswith("HTTP 404"):
+            return KeyResult("none", error="kein Schlüssel veröffentlicht")
+        return KeyResult("error", error=_fetch_error(exc))
+    except (OSError, ssl.SSLError, http.client.HTTPException) as exc:
+        return KeyResult("error", error=_fetch_error(exc))
+    cert = cert_from_text(data)
+    if cert is None:
+        return KeyResult("error", error="kein lesbarer OpenPGP-Schlüssel")
+    if addr not in cert.emails:
+        return KeyResult("none", error="Schlüssel ohne passende Adresse")
+    if cert.revoked:
+        return KeyResult("none", error="Schlüssel widerrufen")
+    try:
+        blocks = dearmor(data) if b"-----BEGIN PGP" in data[:1000] else [("PUBLIC KEY BLOCK", data)]
+        binary = next(b for kind, b in blocks if "PUBLIC KEY" in kind)
+        packets(binary)
+    except (ValueError, StopIteration):
+        return KeyResult("error", error="Schlüssel nicht lesbar")
+    return KeyResult("ok", key=binary[:MAX_KEY], fingerprint=cert.primary.fingerprint)
 
 
 # ---------------------------------------------------------------- MTA-STS

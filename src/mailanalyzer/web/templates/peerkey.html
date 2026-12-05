@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% import "_ui.html" as kit with context %}
+{% block title %}{{ _("Schlüssel prüfen – mail-analyzer") }}{% endblock %}
+{% block content %}
+<main class="page settings settings-wide encryption peerkey">
+  <div class="settings-head"><h1>{{ _("Einstellungen") }}</h1></div>
+  <div class="settings-layout">
+    {% set nav_active = "encryption" %}
+    {% include "_settings_nav.html" %}
+    <div class="settings-body">
+  <h2 class="settings-title">{{ _("Schlüssel prüfen") }}</h2>
+  {% if saved %}<div class="notice ok">{{ _("Gespeichert.") }}</div>{% endif %}
+  {% if error %}<div class="warn" role="alert">{{ _(error) }}</div>{% endif %}
+
+  {% call kit.group(address) %}
+  {% if not policy.enabled %}
+    <p class="muted">{{ _("Die Verschlüsselung ist nicht eingeschaltet.") }}</p>
+  {% elif not key %}
+    <p class="muted">{{ _("Für diese Adresse ist kein Schlüssel bekannt.") }}{% if not policy.keyserver %} {{ _("Sobald eine Mail mit Autocrypt-Kopfzeile von dieser Adresse kommt oder ihre Domain einen Schlüssel veröffentlicht, steht er hier.") }}{% endif %}</p>
+  {% else %}
+    {% if key.trust == "changed" %}
+    <div class="warn" role="alert">{{ _("Achtung: Für diese Adresse gibt es jetzt einen anderen Schlüssel als den, den du bestätigt hast. Das kann ein neuer Schlüssel des Empfängers sein – oder ein untergeschobener. Automatisch wird erst wieder verschlüsselt, wenn du den neuen Fingerabdruck verglichen und bestätigt hast.") }}</div>
+    {% endif %}
+    <div class="setting-row peer-key">
+      <span class="sr-text">
+        <span class="sr-title">{% if key.trust in ("confirmed",) %}✓ {{ _("Von dir bestätigt") }}{% elif key.trust == "app" %}✓ {{ _("Automatisch bestätigt") }}{% elif key.trust == "domain" %}✓ {{ _("Von der Domain bestätigt") }}{% elif key.trust == "changed" %}⚠ {{ _("Geänderter Schlüssel") }}{% else %}{{ _("Unbestätigt") }}{% endif %}</span>
+        <span class="sr-help">{{ _(source_text) }}</span>
+        <span class="fpr-label">{{ _("Fingerabdruck") }}</span>
+        <code class="fpr-groups">{{ groups }}</code>
+        {% if key.trust == "changed" and old_groups %}<span class="sr-help">{{ _("Bisher bestätigt") }}: <code>{{ old_groups }}</code></span>{% endif %}
+      </span>
+      <span class="sr-control totp-qr" aria-hidden="true">{{ qr|safe }}</span>
+    </div>
+    {% if key.trust in ("unconfirmed", "changed", "domain") %}
+    <form method="post" action="/settings/encryption/peer" class="s-actions">
+      <input type="hidden" name="address" value="{{ address }}">
+      <input type="hidden" name="fingerprint" value="{{ key.fingerprint|lower }}">
+      <button type="submit">{{ _("Stimmt überein") }}</button>
+    </form>
+    {% endif %}
+    {% if confirmed %}
+    <form method="post" action="/settings/encryption/peer" class="s-actions">
+      <input type="hidden" name="address" value="{{ address }}">
+      <input type="hidden" name="forget" value="1">
+      <button type="submit" class="link">{{ _("Bestätigung entfernen") }}</button>
+    </form>
+    {% endif %}
+  {% endif %}
+  {% endcall %}
+
+  <h3 class="s-section">{{ _("So vergleichst du den Fingerabdruck") }}</h3>
+  <div class="s-text">
+    <p>{{ _("Frag die Person über einen zweiten Weg nach ihrem Fingerabdruck – am Telefon, persönlich oder über einen Messenger, nicht per Mail. Stimmen alle Vierergruppen überein, gehört der Schlüssel wirklich ihr.") }}</p>
+    <ul>
+      <li>{{ _("Thunderbird: Konten-Einstellungen → Ende-zu-Ende-Verschlüsselung → Schlüssel-Eigenschaften.") }}</li>
+      <li>{{ _("Proton Mail: Einstellungen → Verschlüsselung und Schlüssel → E-Mail-Verschlüsselungsschlüssel.") }}</li>
+      <li>{{ _("Diese App: Einstellungen → Verschlüsselung → Deine Schlüssel.") }}</li>
+    </ul>
+    <p>{{ _("Den QR-Code kann die andere Person mit einer App wie OpenKeychain scannen. Zu Hause in Ruhe vergleichen genügt – wichtig ist nur der zweite Weg.") }} <a href="/help/encryption#bestaetigen">{{ _("Mehr dazu") }}</a></p>
+  </div>
+  <p class="s-actions"><a href="/settings/encryption">{{ _("Zurück zur Verschlüsselung") }}</a></p>
+    </div>
+  </div>
+</main>
+{% endblock %}

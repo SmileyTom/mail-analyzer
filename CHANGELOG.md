@@ -3,6 +3,45 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
+## Unreleased
+
+### Added
+
+- **Sending without encryption is up to the admin:** two new switches under Encryption → For this
+  installation decide whether users may send a single mail without encryption and whether they may
+  switch automatic encryption off per own sender address. Without permission a mail is always
+  encrypted when a key is known for every recipient – checked on the server, for admins too.
+  "Encrypt after all" encrypts a single mail with one click.
+- **Export of the own private keys** (expert view, admin switch, on by default): OpenPGP as `.asc`
+  protected with a passphrase the user chooses (at least 12 characters; v4 keys with AES-256 and
+  iterated S2K, v6 keys with AEAD and Argon2id), S/MIME as `.p12`. Only after the security factor,
+  written to the access log, "last exported on …" at the key. Never unprotected.
+- **Look-up at keys.openpgp.org** (admin switch, off by default): while writing, for recipients
+  without any other key. HTTPS with TLS 1.2 or newer, public addresses only, no redirects, size and
+  time limits, results cached (found: a day, nothing: an hour), a limit per user. Keys found there
+  count as unconfirmed and are not used for automatic encryption until confirmed.
+- **Confirming keys:** "Check fingerprint" (while writing, in the Encryption tab of a mail, at the
+  contact) shows a correspondent's fingerprint in groups of four and as a QR code; "Matches" stores
+  the confirmation for the user. Levels: confirmed automatically (app users), by the domain (WKD),
+  by you, unconfirmed (Autocrypt, keyserver). When the key of a confirmed address changes, the app
+  warns and stops encrypting automatically until the new fingerprint is confirmed.
+- **"Only readable in the app"**: a quiet line above encrypted mail (Apple Mail and the iPhone Mail
+  app do not support OpenPGP), "Do not show again", back under Display → Notices; a card in the
+  simple view of the encryption page.
+- **Sign-in security:** sessions show whether an address is from the home network, a private network
+  (Tailscale) or external, and mark a new address or device; after signing in the app reports failed
+  attempts since the last visit. `MA_LOGIN_MAX_PER_IP` sets the limit per address; repeated
+  lock-outs within a day last twice as long each time (up to a day), and a browser that signed in as
+  that user before is not kept out by address limits. Optional `MA_ADMIN_NETWORKS` keeps the security
+  area and the administration to the given networks (off by default).
+- Tabs above a mail explain themselves on hover; the help explains the technical tab names.
+
+### Docs
+
+- SETUP and SECURITY: real client addresses behind Docker Desktop (proxy natively on the host, PROXY
+  protocol), NAT loopback and split DNS, narrow `MA_TRUSTED_PROXIES`; the list of outside connections
+  is complete now (MTA-STS and BIMI are on by default).
+
 ## 1.6.0 – 2026-12-05
 
 **Before updating:** the update changes the database (migrations 0025 to 0027) – save the database and

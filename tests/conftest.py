@@ -41,8 +41,10 @@ def _fresh_login_counters(monkeypatch):
     from mailanalyzer.web import app as webapp
     monkeypatch.setattr(webapp, "LOGIN_FAIL_DELAY", 0)
     webapp._failures.clear()
+    webapp._lockouts.clear()
     yield
     webapp._failures.clear()
+    webapp._lockouts.clear()
 
 
 @pytest.fixture(autouse=True)

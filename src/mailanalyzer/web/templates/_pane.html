@@ -129,7 +129,7 @@
   <nav class="tabs">
     {% for key, label in p.tabs %}
     <a href="/messages/{{ m.id }}/pane?tab={{ key }}{{ locq }}" data-pane="/messages/{{ m.id }}/pane?tab={{ key }}{{ locq }}"
-       data-id="{{ m.id }}" data-tab="{{ key }}" class="{% if p.tab == key %}active{% endif %}">{{ _(label) }}</a>
+       data-id="{{ m.id }}" data-tab="{{ key }}" class="{% if p.tab == key %}active{% endif %}"{% if p.tab_hints.get(key) %} title="{{ _(p.tab_hints[key]) }}"{% endif %}>{{ _(label) }}</a>
     {% endfor %}
   </nav>
   {% endif %}

@@ -179,10 +179,24 @@ APP_CSP = (
 PUBLIC_PATHS = {"/healthz", "/favicon.ico", "/static/favicon.svg", "/static/favicon-32.png",
                 "/static/apple-touch-icon.png", "/static/icon-192.png"}
 LOGIN_MAX_FAILURES = 10    # per user name at one address, per user, per access key
-LOGIN_MAX_PER_IP = 50      # all names together: several users can share one address (NAT, Docker Desktop)
+
+
+def _max_per_ip() -> int:
+    """All names together: several users can share one address (router loopback, mobile
+    carrier NAT, Docker Desktop). MA_LOGIN_MAX_PER_IP changes it (5–1000)."""
+    try:
+        return min(1000, max(5, int(os.environ.get("MA_LOGIN_MAX_PER_IP", "50"))))
+    except ValueError:
+        return 50
+
+
+LOGIN_MAX_PER_IP = _max_per_ip()
 LOGIN_WINDOW = 15 * 60  # seconds
+LOCKOUT_MEMORY = 24 * 3600   # a lock-out within a day of the last one lasts twice as long …
+LOCKOUT_MAX = 24 * 3600      # … up to a day
 LOGIN_FAIL_DELAY = 1.0  # slows down guessing
 _failures: dict[str, list[float]] = {}
+_lockouts: dict[str, tuple[int, float]] = {}   # key → (lock-outs in a row, start of the last one)
 _failures_lock = threading.Lock()
 
 
@@ -192,14 +206,31 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+def _lock_seconds(count: int) -> float:
+    return min(LOGIN_WINDOW * 2 ** max(0, count - 1), LOCKOUT_MAX)
+
+
 def _blocked(ip: str, now: float, limit: int = LOGIN_MAX_FAILURES) -> bool:
+    """Too many failures for this key (address, name at an address, user, access key).
+    The first lock-out ends when the failures leave the 15-minute window; each further
+    one within a day lasts twice as long as the one before (30 min, 1 h, … up to a day)."""
     with _failures_lock:
         recent = [t for t in _failures.get(ip, []) if now - t < LOGIN_WINDOW]
         if recent:
             _failures[ip] = recent
         else:
             _failures.pop(ip, None)
-        return len(recent) >= limit
+        count, since = _lockouts.get(ip, (0, 0.0))
+        if count and now - since > _lock_seconds(count) + LOCKOUT_MEMORY:
+            _lockouts.pop(ip, None)
+            count, since = 0, 0.0
+        if count >= 2 and now - since < _lock_seconds(count):
+            return True
+        if len(recent) >= limit:
+            if not count or now - since >= _lock_seconds(count):     # a new lock-out, not the same one
+                _lockouts[ip] = (count + 1, now)
+            return True
+        return False
 
 
 def ip_user_key(ip: str, username: str) -> str | None:
@@ -317,6 +348,9 @@ def _evict(now: float) -> None:
             _failures[k] = recent
         else:
             del _failures[k]
+    for k, (count, since) in list(_lockouts.items()):
+        if now - since > _lock_seconds(count) + LOCKOUT_MEMORY:
+            del _lockouts[k]
     if len(_failures) <= FAILURE_KEYS * 9 // 10:
         return
     by_weight = sorted((k for k in _failures if not k.startswith("uid:")),
@@ -335,9 +369,11 @@ def forgive(ip: str, *own_keys: str, also: tuple[str, ...] = ()) -> None:
     with _failures_lock:
         for k in also:
             _failures.pop(k, None)
+            _lockouts.pop(k, None)
         own = 0
         for k in own_keys:
             own += sum(1 for t in _failures.pop(k, []) if now - t < LOGIN_WINDOW)
+            _lockouts.pop(k, None)
         mine = _failures.get(ip)
         if mine and own:
             del mine[-own:]
@@ -572,8 +608,13 @@ async def security(request: Request, call_next):
                             headers={"WWW-Authenticate": 'Basic realm="mail-analyzer"'})
         with _failures_lock:
             _failures.pop(ip, None)
+            _lockouts.pop(ip, None)
     if request.method not in ("GET", "HEAD", "OPTIONS") and not _same_origin(request):
         return _with_security_headers(Response("Cross-origin request blocked", status_code=403))
+    if path.startswith(authweb.NETWORK_PREFIXES) and path not in authweb.NETWORK_EXEMPT:
+        refused = authweb.network_refused(request)          # MA_ADMIN_NETWORKS (off by default)
+        if refused is not None:
+            return _with_security_headers(refused)
     # From here on every database query only sees this user's data (tenancy.py).
     # Without login protection there is only one user: the admin.
     if mode == "session":
@@ -1072,7 +1113,7 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
                  "thread": _thread_of(s, msg),
                  "all_tags": list(s.scalars(select(Tag).order_by(Tag.name))),
                  "compose": bool(config.sending_accounts),
-                 "tabs": [(k, label) for k, label in TABS if k in ui.visible_tabs]}
+                 "tabs": [(k, label) for k, label in TABS if k in ui.visible_tabs], "tab_hints": TAB_HINTS}
     simple = ui.view == "simple"
     ctx["simple"] = simple
     if simple and ui.simple_hide_tabs and tab == "message":
@@ -1112,6 +1153,7 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
     if tab == "message":
         shown, opened = (raw, e2eview.Opened("plain")) if raw_missing else e2eview.display_raw(s, request, msg, raw, True)
         ctx["opened"] = opened
+        ctx["app_only_hint"] = opened.state != "plain" and _crypto_hint_state(s) == {"app_only": True}
         body = extract_body(shown)
         if remote is None or opened.is_open:
             remote = sanitize_html(body.html, body.inline_images)[1] if body.html else 0
@@ -1148,7 +1190,7 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
             dom = (msg.from_addr or "").rpartition("@")[2].strip(">").lower()
             ctx["bimi_row"] = s.get(BimiLogo, dom) if dom else None
         if tab == "crypto":
-            cryptoweb.crypto_tab(s, msg, ctx, config)
+            cryptoweb.crypto_tab(s, msg, ctx, config, request.app.state.store)
     elif tab == "history":
         ctx["events"] = list(s.scalars(select(Event).where(Event.message_id == msg.id)
                                        .order_by(Event.created_at, Event.id)))
@@ -1160,6 +1202,17 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
 TABS = [("message", "Nachricht"), ("indicators", "Auffälligkeiten"), ("auth", "Authentifizierung"),
         ("route", "Route"), ("crypto", "Verschlüsselung"),
         ("headers", "Header"), ("mime", "Struktur"), ("raw", "Rohdaten"), ("history", "Verlauf")]
+TAB_HINTS = {   # shown when hovering a tab (the names stay the technical terms, see help "views")
+    "message": "Die Mail selbst mit Anhängen und Tags",
+    "indicators": "Links, Anhänge und Absender auf Auffälligkeiten geprüft",
+    "auth": "DKIM, SPF, DMARC, ARC und BIMI – ist der Absender bestätigt?",
+    "route": "Über welche Server die Mail kam, Station für Station, mit Verschlüsselung je Abschnitt",
+    "crypto": "Ende-zu-Ende-Verschlüsselung und Signaturen (OpenPGP, S/MIME), Transport-Sicherheit der Domain",
+    "headers": "Alle Kopfzeilen der Mail, wie sie angekommen sind",
+    "mime": "Wie die Mail aus Teilen besteht (MIME): Text, HTML, Bilder, Anhänge",
+    "raw": "Der vollständige Quelltext der Mail",
+    "history": "Was mit der Mail in der App geschah: abgerufen, verschoben, getaggt, geprüft",
+}
 
 
 # ------------------------------------------------------------------- routes
@@ -2169,8 +2222,17 @@ def settings_page(request: Request, saved: int = 0, error: str = "", deleted: in
             "backup_password_unreadable": "backup" in appconfig.UNREADABLE,
             "backup_own_password": backup_mod.has_user_password(s, tenancy.owner_default()),
             "backup_folder": _backup_folder(s), "imported": _imported(imported),
-            "checks": config.checks,
+            "checks": config.checks, "crypto_hint": _crypto_hint_state(s),
         })
+
+
+def _crypto_hint_state(s) -> dict | None:
+    """Settings → Display → Notices: the line "only readable in the app" on encrypted mail."""
+    from .. import keystore
+    uid = tenancy.user_id()
+    if not uid or not keystore.load_policy(s).enabled:
+        return None
+    return {"app_only": not keystore.user_prefs(s, uid)["hide_app_only"]}
 
 
 VIEW_FLAGS = ("simple_traffic_light", "simple_explanations", "simple_link_confirm", "simple_known_senders",
@@ -2226,10 +2288,12 @@ async def settings_save(request: Request):
     json_reply = _wants_json(request)
     tab = GROUP_TAB.get(group, "display")
     admin = authweb.is_admin(request)
-    if not admin and group not in ("display", "view", "writing", "backup_user"):
+    if group not in ("display", "view", "writing", "backup_user"):
         if group or form.get("sections") or form.get("max_attachment_mb") is not None \
                 or form.get("upload_retention_days") is not None:
-            return authweb.require_admin(request)
+            gate = authweb.require_admin(request)          # also MA_ADMIN_NETWORKS for admins
+            if gate is not None:
+                return gate
     if form.get("reset"):
         with session_scope(request.app.state.factory) as s:
             reset_ui(s)
@@ -2414,6 +2478,7 @@ def _user_context(request: Request) -> dict:
 
 
 templates.context_processors.append(_user_context)
+templates.env.globals["login_notice"] = authweb.login_notice
 templates.env.globals["settings_tabs"] = SETTINGS_TABS
 templates.env.globals["palettes"] = THEME_PALETTES
 

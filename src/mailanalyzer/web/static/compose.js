@@ -28,6 +28,11 @@
     "Wird signiert gesendet": "Will be sent signed",
     "Wird mit S/MIME signiert gesendet": "Will be sent signed with S/MIME",
     "Wird unverschlüsselt gesendet": "Will be sent unencrypted",
+    "ohne Verschlüsselung ist hier nicht erlaubt": "sending without encryption is not allowed here",
+    "Neuer Schlüssel – Fingerabdruck prüfen": "New key – check the fingerprint",
+    "Unbestätigter Schlüssel – Fingerabdruck prüfen": "Unconfirmed key – check the fingerprint",
+    "keys.openpgp.org gerade nicht erreichbar – wird später erneut geprüft":
+      "keys.openpgp.org cannot be reached right now – checked again later",
   };
   const T = (t) => (LANG === "en" && EN[t]) || t;
   const status = $(".compose-status");
@@ -90,7 +95,8 @@
     try { ({ data } = await post("/compose/" + draft + "/crypto", fields())); } catch (e) { return; }
     const state = cryptoRow.querySelector(".crypto-state");
     const plainBtn = cryptoRow.querySelector(".crypto-plain");
-    state.textContent = ""; plainBtn.hidden = true;
+    const encBtn = cryptoRow.querySelector(".crypto-encrypt");
+    state.textContent = ""; plainBtn.hidden = true; encBtn.hidden = true;
     cryptoRow.dataset.action = data.action || "plain";
     if (data.action === "encrypt" && data.possible) {
       state.textContent = "🔒 " + T(data.locked ? "Wird verschlüsselt gesendet – deine Schlüssel sind noch gesperrt"
@@ -101,6 +107,8 @@
         a.textContent = " " + T("entsperren");
         state.append(a);
       }
+      if (data.enforced) state.append(" – " + T("ohne Verschlüsselung ist hier nicht erlaubt"));
+      else plainBtn.hidden = !data.may_plain;
     } else if (data.action === "encrypt") {
       state.textContent = "⚠ " + T("Verschlüsselt senden geht nicht – kein Schlüssel für") + ": " + (data.missing || []).join(", ");
       plainBtn.hidden = false;
@@ -111,6 +119,40 @@
       state.textContent = "✍ " + T("Wird signiert gesendet");
     } else {
       state.textContent = "🔓 " + (data.reason ? data.reason : T("Wird unverschlüsselt gesendet"));
+      encBtn.hidden = !data.possible || !!data.bcc;   // every recipient has a key: one click encrypts this mail
+    }
+    keyNotes(data);
+  }
+  // recipients whose key is unconfirmed or changed: a link to compare the fingerprint
+  function keyNotes(data) {
+    const box = cryptoRow.querySelector(".crypto-keys");
+    if (!box) return;
+    box.textContent = ""; box.hidden = true;
+    const trust = data.trust || {};
+    const add = function (label, list, cls) {
+      if (!list.length) return;
+      const line = document.createElement("span");
+      line.className = cls;
+      line.append(label + ": ");
+      list.forEach(function (addr, i) {
+        if (i) line.append(", ");
+        const a = document.createElement("a");
+        a.href = "/settings/encryption/peer?address=" + encodeURIComponent(addr);
+        a.target = "_blank"; a.rel = "noopener";
+        a.textContent = addr;
+        line.append(a);
+      });
+      box.append(line);
+      box.hidden = false;
+    };
+    const keys = Object.keys(trust);
+    add("⚠ " + T("Neuer Schlüssel – Fingerabdruck prüfen"), keys.filter(function (a) { return trust[a] === "changed"; }), "key-warn");
+    add(T("Unbestätigter Schlüssel – Fingerabdruck prüfen"), keys.filter(function (a) { return trust[a] === "unconfirmed"; }), "muted");
+    if ((data.later || []).length) {
+      const line = document.createElement("span");
+      line.className = "muted";
+      line.textContent = T("keys.openpgp.org gerade nicht erreichbar – wird später erneut geprüft") + ": " + data.later.join(", ");
+      box.append(line); box.hidden = false;
     }
   }
   function cryptoSoon() { clearTimeout(cryptoTimer); cryptoTimer = setTimeout(checkCrypto, 500); }
@@ -122,6 +164,10 @@
     cryptoRow.querySelector(".crypto-plain").addEventListener("click", function () {
       const el = form.elements.crypto;
       el.value = "off"; dirty = true; checkCrypto();
+    });
+    cryptoRow.querySelector(".crypto-encrypt").addEventListener("click", function () {
+      const el = form.elements.crypto;
+      el.value = "encrypt"; dirty = true; checkCrypto();
     });
     checkCrypto();
   }

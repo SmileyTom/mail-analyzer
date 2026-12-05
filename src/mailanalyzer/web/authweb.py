@@ -20,7 +20,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
-from .. import auth
+from .. import auth, loginwatch
 from ..db import session_scope
 from .. import tenancy
 from ..models import AppUser, AuthCredential, AuthSession, utcnow
@@ -142,10 +142,66 @@ def is_admin(request: Request) -> bool:
     return bool(user is not None and user.is_admin)
 
 
+# ----------------------------------------------------------------- admin networks (Review 7, F3)
+ADMIN_NETWORKS_ENV = "MA_ADMIN_NETWORKS"
+# the security area and the user administration; admin actions elsewhere go through require_admin
+NETWORK_PREFIXES = ("/settings/security", "/settings/users", "/setup/restart")
+NETWORK_EXEMPT = ("/settings/security/notice",)
+
+
+def _admin_networks():
+    """None = no restriction (default). Otherwise the networks the admin and security
+    area may be used from (same syntax as MA_TRUSTED_PROXIES: addresses or networks)."""
+    from .proxy import Trusted
+    spec = os.environ.get(ADMIN_NETWORKS_ENV, "").strip()
+    if not spec:
+        return None
+    try:
+        return _parsed_networks(spec, Trusted)
+    except ValueError as exc:
+        log.error("%s ignored: %s", ADMIN_NETWORKS_ENV, exc)
+        return Trusted("")              # a broken value locks the area rather than opening it
+
+
+_net_cache: dict[str, object] = {}
+
+
+def _parsed_networks(spec: str, cls):
+    if spec not in _net_cache:
+        _net_cache.clear()
+        _net_cache[spec] = cls(spec.replace("*", ""))      # "*" would mean everybody: not here
+    return _net_cache[spec]
+
+
+def network_refused(request: Request) -> Response | None:
+    """The admin and security area only from the networks in MA_ADMIN_NETWORKS."""
+    nets = _admin_networks()
+    if nets is None or getattr(request.state, "auth_mode", "none") == "none":
+        return None
+    ip = _webapp().client_ip(request)
+    if ip in nets:
+        return None
+    _webapp().auth_log.warning("admin/security area refused for %s (%s)", ip, request.url.path)
+    from ..i18n import t as translate
+    from .app import request_language
+    lang = request_language(request)
+    text = translate("Dieser Bereich ist nur aus den festgelegten Netzen erreichbar (zum Beispiel aus dem "
+                     "Heimnetz). Deine Adresse:", lang) + " " + ip
+    if not is_navigation(request):
+        return JSONResponse({"error": text}, status_code=403)
+    import html as _html
+    back = translate("Zurück zur App", lang)
+    return HTMLResponse(f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8">'
+                        f'<meta name="viewport" content="width=device-width, initial-scale=1">'
+                        f'<title>{_html.escape(text[:60])}</title><link rel="stylesheet" href="/static/app.css">'
+                        f'</head><body><main class="page"><p class="warn">{_html.escape(text)}</p>'
+                        f'<p><a href="/">{_html.escape(back)}</a></p></main></body></html>', status_code=403)
+
+
 def require_admin(request: Request) -> Response | None:
     """System settings, users, backup, protection level: admins only."""
     if is_admin(request):
-        return None
+        return network_refused(request)
     if is_navigation(request):
         return RedirectResponse("/settings?tab=accounts", status_code=303)
     from ..i18n import t as translate
@@ -274,11 +330,13 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
     ip = webapp.client_ip(request)
     name_key = "user:" + username.strip().lower()[:64] if username.strip() else None
     import time as _t
-    wait = webapp.user_wait(name_key, _t.monotonic()) \
-        if name_key and factor == "password" and not webapp.known_device(request, username) else 0
+    # a browser that signed in as this user before is not kept out by limits that anyone
+    # sharing the address could start (router loopback, mobile carrier NAT) – SR5 A5-02, R7 F4
+    known = bool(name_key) and factor == "password" and webapp.known_device(request, username)
+    wait = webapp.user_wait(name_key, _t.monotonic()) if name_key and factor == "password" and not known else 0
     ipuser_key = webapp.ip_user_key(ip, username) if factor == "password" else None
-    if webapp._blocked(ip, _t.monotonic(), webapp.LOGIN_MAX_PER_IP) or wait \
-            or (ipuser_key and webapp._blocked(ipuser_key, _t.monotonic())):
+    if wait or (not known and (webapp._blocked(ip, _t.monotonic(), webapp.LOGIN_MAX_PER_IP)
+                               or (ipuser_key and webapp._blocked(ipuser_key, _t.monotonic())))):
         msg = (f"Zu viele falsche Passwörter – bitte {int(wait) + 1} Sekunden warten." if wait else
                "Zu viele fehlgeschlagene Anmeldungen – bitte später erneut versuchen.")
         if json_reply:
@@ -286,6 +344,8 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
         return _login_page(request, nxt, reauth, msg, status=429)
     token = None
     known_as = ""
+    fail_uid = 0
+    notice_waiting = False
     with session_scope(_factory(request)) as s:
         settings = auth.load_settings(s)
         if settings is None or settings.level == "none":
@@ -318,8 +378,9 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
             if real and "user:" + real != name_key:
                 name_key = "user:" + real
                 ipuser_key = webapp.ip_user_key(ip, real)
-                wait = 0 if webapp.known_device(request, real) else webapp.user_wait(name_key, _t.monotonic())
-                if wait or webapp._blocked(ipuser_key, _t.monotonic()):
+                known_real = webapp.known_device(request, real)
+                wait = 0 if known_real else webapp.user_wait(name_key, _t.monotonic())
+                if wait or (not known_real and webapp._blocked(ipuser_key, _t.monotonic())):
                     msg = (f"Zu viele falsche Passwörter – bitte {int(wait) + 1} Sekunden warten." if wait else
                            "Zu viele fehlgeschlagene Anmeldungen – bitte später erneut versuchen.")
                     return JSONResponse({"error": msg}, status_code=429) if json_reply else \
@@ -356,6 +417,7 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
                 flow = {"done": [], "purpose": flow.get("purpose", "login"), "started": flow.get("started")}
             row.flow = flow
             failure = True
+            fail_uid = uid or 0
         else:
             failure = False
             if auth.is_complete(paths, flow["done"]):
@@ -368,6 +430,9 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
                     new_token or old_token, request.app.state.config)
                 who = s.get(AppUser, uid)
                 who.last_login_at = utcnow()
+                if new_token:              # a sign-in (not a re-authentication): what the user should know
+                    notice_waiting = loginwatch.on_login(s, uid, auth._hash_token(new_token), ip,
+                                                         request.headers.get("user-agent", ""))
                 token = new_token or token
                 webapp.auth_log.info("login %s from %s", "re-auth" if new_token is None else "ok", ip)
                 webapp.forgive(ip, f"uid:{uid}", "user:" + (who.username or "").lower()[:64],
@@ -387,6 +452,12 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
             webapp._record_failure(factor_key, _t.monotonic())
         request.state.login_failed = True       # the middleware waits (same pace as Basic auth)
         webapp.auth_log.warning("failed %s from %s", factor, ip)
+        if fail_uid:                            # shown to that user after the next sign-in
+            try:
+                with session_scope(_factory(request)) as s:
+                    loginwatch.record_failure(s, fail_uid, ip, factor)
+            except Exception:                   # noqa: BLE001 – the login answer must not fail
+                log.exception("recording a failed sign-in")
         key = factor if factor in LOGIN_ERRORS else "failed"
         if json_reply:
             resp = JSONResponse({"error": LOGIN_ERRORS[key]}, status_code=400)
@@ -402,6 +473,9 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
             set_cookie(request, resp, token, auth.load_settings(s))
     if not failure and done and known_as:
         webapp.remember_device(request, resp, known_as)
+    if notice_waiting:
+        resp.set_cookie(loginwatch.NOTICE_COOKIE, "1", path="/", httponly=True, samesite="lax",
+                        secure=request.url.scheme == "https")
     return resp
 
 
@@ -718,10 +792,36 @@ def security_page(request: Request, saved: str = "", error: str = "", totp: int 
             "passkeys": [c for c in creds if c.kind == "passkey"],
             "recovery_left": auth.recovery_left(s), "pending_totp": pending_view,
             "sessions": sessions, "current_session": current,
+            "session_marks": loginwatch.session_marks(s, tenancy.owner_default()), "ip_kind": loginwatch.ip_kind,
+            "login_notice": loginwatch.notice(s, tenancy.owner_default()),
             "saved": saved, "error": error, "legacy_basic": bool(os.environ.get("MA_AUTH_PASSWORD")),
             "codes": None, "password_min": auth.PASSWORD_MIN, "login_reset": _users().login_reset_info(s),
             "ha": _haweb().page_context(s) if is_admin(request) else None,
         })
+
+
+@router.post("/settings/security/notice")
+def dismiss_login_notice(request: Request):
+    """"OK" on the notice about failed sign-ins since the last visit."""
+    uid = getattr(request.state, "user_id", None) or tenancy.owner_default()
+    with session_scope(_factory(request)) as s:
+        loginwatch.dismiss(s, uid)
+    back = safe_next(urlsplit(request.headers.get("referer") or "/").path or "/")
+    resp = (JSONResponse({"ok": True}) if "application/json" in request.headers.get("accept", "")
+            else RedirectResponse(back, status_code=303))
+    resp.delete_cookie(loginwatch.NOTICE_COOKIE, path="/")
+    return resp
+
+
+def login_notice(request: Request) -> dict | None:
+    """For every page while the notice cookie is set (template global)."""
+    if not request.cookies.get(loginwatch.NOTICE_COOKIE) or getattr(request.state, "auth_mode", "") != "session":
+        return None
+    uid = getattr(request.state, "user_id", None)
+    if not uid:
+        return None
+    with _factory(request)() as s:
+        return loginwatch.notice(s, uid)
 
 
 def _keysweb():

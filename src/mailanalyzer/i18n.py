@@ -1863,7 +1863,9 @@ EN.update({  # encryption: key ring, protection levels, emergency code, admin es
         "Switched on per user; the user sees it. Helps when someone loses password and emergency code.",
     "Senden und Lesen": "Sending and reading",
     "Automatisch verschlüsseln": "Encrypt automatically",
-    "Wenn für alle Empfänger ein Schlüssel bekannt ist.": "When a key is known for every recipient.",
+    "Wenn für alle Empfänger ein Schlüssel bekannt ist. Solche Mails lassen sich nur in Programmen mit OpenPGP lesen – in der App, Thunderbird oder Proton, nicht in Apple Mail und der Mail-App des iPhone.":
+        "When a key is known for every recipient. Such mail can only be read in programs with OpenPGP – in the "
+        "app, Thunderbird or Proton, not in Apple Mail and the iPhone's Mail app.",
     "Eigenen Schlüssel mitsenden (Autocrypt)": "Send own key along (Autocrypt)",
     "So lernen die Programme der Empfänger den Schlüssel automatisch.": "So the recipients' programs learn the key automatically.",
     "Betreff mit verschlüsseln": "Encrypt the subject too",
@@ -2036,4 +2038,161 @@ EN.update({
 
 EN.update({
     "Passkey nicht registriert – bitte erneut versuchen.": "Passkey not registered – please try again.",
+})
+
+EN.update({  # who may send without encryption (review 7, part A)
+    "Benutzer dürfen eine Mail ohne Verschlüsselung senden": "Users may send a mail without encryption",
+    "Aus: Ist für alle Empfänger ein Schlüssel bekannt, wird immer verschlüsselt – „Ohne Verschlüsselung senden“, „Nur signieren“ und „Nicht verschlüsseln“ gelten dann nicht. Gilt auch für Admins.":
+        "Off: when a key is known for every recipient, the mail is always encrypted – “Send without encryption”, "
+        "“Sign only” and “Do not encrypt” do not apply then. Applies to admins too.",
+    "Benutzer dürfen das automatische Verschlüsseln je Absenderadresse abschalten":
+        "Users may switch automatic encryption off per sender address",
+    "Im Expertenmodus unter „Automatisch verschlüsseln je Absenderadresse“. Aus: gespeicherte Ausnahmen gelten nicht.":
+        "In the expert view under “Automatic encryption per sender address”. Off: saved exceptions do not apply.",
+    "Automatisch verschlüsseln je Absenderadresse": "Automatic encryption per sender address",
+    "Aus: Mails von dieser Adresse gehen unverschlüsselt, auch wenn für alle Empfänger ein Schlüssel bekannt ist – zum Beispiel, wenn die Empfänger dort ein Mailprogramm ohne OpenPGP nutzen. Beim Schreiben lässt sich jede Mail trotzdem verschlüsseln.":
+        "Off: mail from this address goes out unencrypted even when a key is known for every recipient – for "
+        "example when the recipients use a mail program without OpenPGP there. Each mail can still be encrypted "
+        "while writing.",
+    "Ausnahmen erlaubt der Admin zurzeit nicht – es wird überall automatisch verschlüsselt.":
+        "The admin does not allow exceptions at the moment – mail is encrypted automatically everywhere.",
+    "Ausnahmen je Absenderadresse erlaubt der Admin nicht.": "The admin does not allow exceptions per sender address.",
+    "Ohne Verschlüsselung senden ist hier nicht erlaubt – die Mail wird verschlüsselt.":
+        "Sending without encryption is not allowed here – the mail will be encrypted.",
+    "Für diese Absenderadresse ist automatisches Verschlüsseln abgeschaltet.":
+        "Automatic encryption is switched off for this sender address.",
+    "Doch verschlüsseln": "Encrypt after all",
+    "Fehlende Schlüssel bei keys.openpgp.org suchen": "Look up missing keys at keys.openpgp.org",
+    "Nur beim Schreiben, nur für Empfänger ohne bekannten Schlüssel. Die Adresse des Empfängers geht dabei an keys.openpgp.org; dort gefundene Schlüssel gelten als unbestätigt.":
+        "Only while writing, only for recipients without a known key. The recipient's address is sent to "
+        "keys.openpgp.org; keys found there count as unconfirmed.",
+    "Benutzer dürfen ihre privaten Schlüssel exportieren": "Users may export their private keys",
+    "Mit einer selbst gewählten Passphrase geschützt, nach erneuter Bestätigung – für Thunderbird oder als Sicherung des Archivs.":
+        "Protected with a passphrase of their choice, after confirming again – for Thunderbird or as a backup "
+        "for the archive.",
+    "Privaten Schlüssel exportieren": "Export private key",
+    "zuletzt exportiert am": "last exported on",
+    "Als .p12-Datei für ein anderes Mailprogramm (Thunderbird, Outlook, macOS) oder als Sicherung. Die Datei ist mit der Passphrase geschützt, die du hier wählst – ohne sie lässt sie sich nicht öffnen.":
+        "As a .p12 file for another mail program (Thunderbird, Outlook, macOS) or as a backup. The file is "
+        "protected with the passphrase you choose here – it cannot be opened without it.",
+    "Als .asc-Datei für ein anderes Mailprogramm (Thunderbird, GnuPG) oder als Sicherung. Der Schlüssel ist mit der Passphrase geschützt, die du hier wählst – ohne sie lässt er sich nicht verwenden.":
+        "As an .asc file for another mail program (Thunderbird, GnuPG) or as a backup. The key is protected "
+        "with the passphrase you choose here – it cannot be used without it.",
+    "Wer die Datei samt Passphrase hat, kann deine verschlüsselten Mails lesen und in deinem Namen signieren. Bewahre beides getrennt und sicher auf.":
+        "Whoever has the file and the passphrase can read your encrypted mail and sign in your name. Keep both "
+        "safe and apart.",
+    "Hatte dieser Schlüssel beim Import schon eine eigene Passphrase, behält er sie – die Felder bleiben dann leer.":
+        "If this key had its own passphrase when it was imported, it keeps it – leave the fields empty then.",
+    "Passphrase": "Passphrase",
+    "Mindestens 12 Zeichen. Vor dem Export fragt die App nach deinem Sicherheitsfaktor.":
+        "At least 12 characters. Before the export the app asks for your security factor.",
+    "Exportieren privater Schlüssel erlaubt der Admin nicht.": "The admin does not allow exporting private keys.",
+    "Deine Schlüssel sind gesperrt – bitte zuerst entsperren.": "Your keys are locked – please unlock them first.",
+    "Die Passphrase ist zu kurz (mindestens 12 Zeichen).": "The passphrase is too short (at least 12 characters).",
+    "Die beiden Passphrasen stimmen nicht überein.": "The two passphrases do not match.",
+    "Dieser Schlüssel lässt sich nicht exportieren.": "This key cannot be exported.",
+    # A3/A4: keyserver and confirming keys of others
+    "Ein Empfänger hat einen anderen Schlüssel als den, den du bestätigt hast – automatisch wird erst nach erneutem Bestätigen verschlüsselt.":
+        "A recipient has a different key from the one you confirmed – automatic encryption resumes once you "
+        "confirm it again.",
+    "Ein Schlüssel stammt von keys.openpgp.org und ist unbestätigt – automatisch wird erst nach dem Bestätigen verschlüsselt.":
+        "A key comes from keys.openpgp.org and is unconfirmed – automatic encryption starts once you confirm it.",
+    "Schlüssel eines Benutzers dieser App – automatisch bestätigt.": "Key of a user of this app – confirmed automatically.",
+    "Von der Domain der Adresse veröffentlicht (Web Key Directory) – gilt als bestätigt.":
+        "Published by the address's domain (Web Key Directory) – counts as confirmed.",
+    "Aus einer Mail dieser Adresse übernommen (Autocrypt) – unbestätigt.":
+        "Taken from a mail of this address (Autocrypt) – unconfirmed.",
+    "Bei keys.openpgp.org gefunden – unbestätigt.": "Found at keys.openpgp.org – unconfirmed.",
+    "Der Schlüssel hat sich inzwischen geändert – bitte noch einmal vergleichen.":
+        "The key has changed in the meantime – please compare again.",
+    "Achtung: Für diese Adresse gibt es jetzt einen anderen Schlüssel als den, den du bestätigt hast. Das kann ein neuer Schlüssel des Empfängers sein – oder ein untergeschobener. Automatisch wird erst wieder verschlüsselt, wenn du den neuen Fingerabdruck verglichen und bestätigt hast.":
+        "Attention: this address now has a different key from the one you confirmed. It may be a new key of the "
+        "recipient – or a planted one. Automatic encryption resumes once you have compared and confirmed the new "
+        "fingerprint.",
+    "Automatisch bestätigt": "Confirmed automatically",
+    "Bestätigung entfernen": "Remove confirmation",
+    "Bisher bestätigt": "Confirmed so far",
+    "Den QR-Code kann die andere Person mit einer App wie OpenKeychain scannen. Zu Hause in Ruhe vergleichen genügt – wichtig ist nur der zweite Weg.":
+        "The other person can scan the QR code with an app such as OpenKeychain. Comparing at home in peace is "
+        "fine – what matters is the second channel.",
+    "Diese App: Einstellungen → Verschlüsselung → Deine Schlüssel.": "This app: Settings → Encryption → Your keys.",
+    "Fingerabdruck prüfen": "Check fingerprint",
+    "Frag die Person über einen zweiten Weg nach ihrem Fingerabdruck – am Telefon, persönlich oder über einen Messenger, nicht per Mail. Stimmen alle Vierergruppen überein, gehört der Schlüssel wirklich ihr.":
+        "Ask the person for their fingerprint over a second channel – by phone, in person or via a messenger, not "
+        "by mail. If all groups of four match, the key really is theirs.",
+    "Für diese Adresse ist kein Schlüssel bekannt.": "No key is known for this address.",
+    "Geänderter Schlüssel": "Changed key",
+    "OpenPGP-Schlüssel": "OpenPGP key",
+    "Proton Mail: Einstellungen → Verschlüsselung und Schlüssel → E-Mail-Verschlüsselungsschlüssel.":
+        "Proton Mail: Settings → Encryption and keys → Email encryption keys.",
+    "Schlüssel des Absenders für Antworten": "Sender's key for replies",
+    "Schlüssel prüfen": "Check key",
+    "Schlüssel prüfen – mail-analyzer": "Check key – mail-analyzer",
+    "So vergleichst du den Fingerabdruck": "How to compare the fingerprint",
+    "Sobald eine Mail mit Autocrypt-Kopfzeile von dieser Adresse kommt oder ihre Domain einen Schlüssel veröffentlicht, steht er hier.":
+        "As soon as a mail with an Autocrypt header arrives from this address or its domain publishes a key, it "
+        "shows here.",
+    "Stimmt überein": "Matches",
+    "Thunderbird: Konten-Einstellungen → Ende-zu-Ende-Verschlüsselung → Schlüssel-Eigenschaften.":
+        "Thunderbird: Account settings → End-to-end encryption → Key properties.",
+    "Unbestätigt": "Unconfirmed",
+    "Von der Domain bestätigt": "Confirmed by the domain",
+    "Von dir bestätigt": "Confirmed by you",
+    "Zurück zur Verschlüsselung": "Back to encryption",
+    "anderer Schlüssel als der bestätigte": "different key from the confirmed one",
+    "automatisch bestätigt": "confirmed automatically",
+    "automatisch bestätigt (Benutzer dieser App)": "confirmed automatically (user of this app)",
+    "unbestätigt": "unconfirmed",
+    "von der Domain bestätigt": "confirmed by the domain",
+    "von der Domain bestätigt (Web Key Directory)": "confirmed by the domain (Web Key Directory)",
+    "von dir bestätigt": "confirmed by you",
+    # A5: only readable in the app
+    "Diese Mail ist verschlüsselt – Apple Mail und die iPhone-Mail-App zeigen sie nicht an, hier in der App lässt sie sich lesen.":
+        "This mail is encrypted – Apple Mail and the iPhone Mail app do not show it; it can be read here in the app.",
+    "Eine ruhige Zeile über verschlüsselten Mails: Apple Mail und die iPhone-Mail-App zeigen sie nicht an, lesen lassen sie sich hier in der App.":
+        "A quiet line above encrypted mail: Apple Mail and the iPhone Mail app do not show it, it can be read here "
+        "in the app.",
+    "Hinweis bei verschlüsselten Mails": "Notice on encrypted mail",
+    "Möchtest du sie auch in Thunderbird lesen, kannst du deinen privaten Schlüssel exportieren: Darstellung → Ansicht „Experte“, dann hier unter „Deine Schlüssel“.":
+        "To read them in Thunderbird as well, you can export your private key: Display → view “Expert”, then here "
+        "under “Your keys”.",
+    "Nicht mehr anzeigen": "Do not show again",
+    "Verschlüsselte Mails kannst du hier in der App lesen. Apple Mail und die iPhone-Mail-App können OpenPGP nicht von Haus aus – dort erscheint nur ein Anhang statt des Textes.":
+        "You can read encrypted mail here in the app. Apple Mail and the iPhone Mail app do not support OpenPGP out "
+        "of the box – they show only an attachment instead of the text.",
+    "Wo sich verschlüsselte Mails lesen lassen": "Where encrypted mail can be read",
+    # A6: hover texts of the tabs
+    "Die Mail selbst mit Anhängen und Tags": "The mail itself with attachments and tags",
+    "Links, Anhänge und Absender auf Auffälligkeiten geprüft": "Links, attachments and sender checked for anything odd",
+    "DKIM, SPF, DMARC, ARC und BIMI – ist der Absender bestätigt?": "DKIM, SPF, DMARC, ARC and BIMI – is the sender confirmed?",
+    "Über welche Server die Mail kam, Station für Station, mit Verschlüsselung je Abschnitt":
+        "Which servers the mail passed, hop by hop, with the encryption of each leg",
+    "Ende-zu-Ende-Verschlüsselung und Signaturen (OpenPGP, S/MIME), Transport-Sicherheit der Domain":
+        "End-to-end encryption and signatures (OpenPGP, S/MIME), transport security of the domain",
+    "Alle Kopfzeilen der Mail, wie sie angekommen sind": "Every header line of the mail as it arrived",
+    "Wie die Mail aus Teilen besteht (MIME): Text, HTML, Bilder, Anhänge":
+        "How the mail is made of parts (MIME): text, HTML, images, attachments",
+    "Der vollständige Quelltext der Mail": "The complete source of the mail",
+    "Was mit der Mail in der App geschah: abgerufen, verschoben, getaggt, geprüft":
+        "What happened to the mail in the app: fetched, moved, tagged, checked",
+    # part F: sign-in security
+    "Fehlgeschlagene Anmeldeversuche seit deinem vorletzten Besuch:": "Failed sign-in attempts before your last visit:",
+    "Heimnetz": "home network",
+    "OK, gelesen": "OK, noted",
+    "Seit deinem letzten Besuch gab es fehlgeschlagene Anmeldeversuche für dein Konto:":
+        "Since your last visit there were failed sign-in attempts for your account:",
+    "Warst du das nicht, ändere dein Passwort und prüfe die Sitzungen.":
+        "If that was not you, change your password and check the sessions.",
+    "extern": "external",
+    "neue Adresse": "new address",
+    "neues Gerät": "new device",
+    "privates Netz": "private network",
+    "privates Netz (z. B. Tailscale)": "private network (e.g. Tailscale)",
+    "zuletzt am": "last on",
+    "„Heimnetz“: Adresse aus dem eigenen Netz – auch Zugriffe von zu Hause über den öffentlichen Namen erscheinen oft als Adresse des Routers. „extern“: aus dem Internet, zum Beispiel unterwegs über Mobilfunk.":
+        "“home network”: an address from your own network – access from home via the public name often shows "
+        "up as the router's address. “external”: from the internet, for example on the go over mobile data.",
+    "Dieser Bereich ist nur aus den festgelegten Netzen erreichbar (zum Beispiel aus dem Heimnetz). Deine Adresse:":
+        "This area can only be used from the configured networks (for example the home network). Your address:",
+    "Zurück zur App": "Back to the app",
 })

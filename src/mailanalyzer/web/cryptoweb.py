@@ -7,10 +7,14 @@ and translated in the template like the other analysis texts.
 
 from __future__ import annotations
 
+import logging
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import AnalysisResult, Message
+
+log = logging.getLogger("mailanalyzer.keys")
 
 # hint codes of analysis/e2e.py → (level class, text, help anchor)
 HINTS: dict[str, str] = {
@@ -56,9 +60,10 @@ def e2e_of(s: Session, message_id: int) -> dict | None:
             "signed": bool(data.get("signed")), "sig": sig}
 
 
-def crypto_tab(s: Session, msg: Message, ctx: dict, config) -> None:
+def crypto_tab(s: Session, msg: Message, ctx: dict, config, store=None) -> None:
     from ..netchecks import domain_view, own_domains
     from ..models import DomainTransport
+    ctx["peer"] = _peer(s, msg, store)
     results = ctx.get("results") or {}
     tr = results.get("transport")
     transport = tr.result if tr is not None and isinstance(tr.result, dict) else None
@@ -70,6 +75,24 @@ def crypto_tab(s: Session, msg: Message, ctx: dict, config) -> None:
     ctx["hint_texts"] = HINTS
     ctx["warn_hints"] = WARN_HINTS
     ctx["note_texts"] = NOTES
+
+
+def _peer(s: Session, msg: Message, store) -> dict | None:
+    """The sender's key as the writer would use it (trust level, link to compare it)."""
+    from .. import cryptosend, keystore, tenancy
+    uid = tenancy.user_id()
+    addr = keystore.norm_address(msg.from_addr or "").strip("<>")
+    if store is None or not uid or "@" not in addr or not keystore.load_policy(s).enabled:
+        return None
+    try:
+        key = cryptosend.find_keys(s, store, [addr], keystore.user_prefs(s, uid)["confirmed"])[addr]
+    except Exception:              # noqa: BLE001 – the tab must open anyway
+        log.exception("sender key of message %s", msg.id)
+        return None
+    if key is None:
+        return None
+    return {"address": addr, "trust": key.trust, "source": key.source,
+            "groups": keystore.fingerprint_groups(key.fingerprint)}
 
 
 def checks_values(form) -> dict:

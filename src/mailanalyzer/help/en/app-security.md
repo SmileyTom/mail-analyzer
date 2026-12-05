@@ -99,6 +99,30 @@ If the last sign-in is older than set, the app asks for a factor again before ce
 The list shows every signed-in device with browser, address, sign-in time and last activity.
 **Sign out** ends a single session, **Sign out all other sessions** ends all but the current one.
 
+Next to the address it says where the sign-in came from – worked out in the app only, without
+asking anyone else:
+
+- **home network** – an address from your own network. Access from home via the public name often
+  shows up with the router's address.
+- **private network (e.g. Tailscale)** – a VPN such as Tailscale.
+- **external** – from the internet, for example on the go over mobile data.
+
+**⚠ new address** and **⚠ new device** mark sign-ins from an address or a kind of device (for
+example “iPhone/Safari”) you have not signed in from before. If you do not know it, sign the
+session out and change your password.
+
+### Failed attempts since your last visit {#fehlversuche}
+
+If there were wrong passwords or codes for your account since your last sign-in, the app shows it
+at the top after the next sign-in: how many, when the last one was and from which address. The
+notice stays until you choose **OK, noted**. Attempts with a user name that does not exist are not
+counted anywhere.
+
+After many failed attempts from one address it has to wait; if that repeats within a day, each
+lock-out lasts twice as long. A browser you have signed in with before is not locked out by it.
+For admins: see *Real client addresses* in `docs/SETUP.md` (`MA_LOGIN_MAX_PER_IP`,
+`MA_ADMIN_NETWORKS`).
+
 ## Locked out? {#ausgesperrt}
 
 On purpose, the sign-in can't be reset over the web – only on the computer the app runs on. Open a

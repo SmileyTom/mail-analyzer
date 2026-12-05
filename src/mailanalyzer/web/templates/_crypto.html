@@ -77,6 +77,12 @@
   {% endif %}{% endfor %}
 </ul>
 {% endif %}
+{% if p.peer %}{% set TRUST = {"app": _("automatisch bestätigt (Benutzer dieser App)"), "domain": _("von der Domain bestätigt (Web Key Directory)"),
+                               "confirmed": _("von dir bestätigt"), "unconfirmed": _("unbestätigt"),
+                               "changed": "⚠ " ~ _("anderer Schlüssel als der bestätigte")} %}
+<p class="peer-line">{{ _("Schlüssel des Absenders für Antworten") }}: <span class="{{ 'warn-text' if p.peer.trust == 'changed' else '' }}">{{ TRUST.get(p.peer.trust, p.peer.trust) }}</span>
+  · <a href="/settings/encryption/peer?address={{ p.peer.address|urlencode }}">{{ _("Fingerabdruck prüfen") }}</a></p>
+{% endif %}
 {% if E and ED.get("items") %}<p class="muted small">{{ _("Eine gültige Signatur bestätigt den Inhalt und den Inhaber des Schlüssels – sie ersetzt DKIM und DMARC nicht und macht keine Warnung der Ampel ungültig.") }}</p>{% endif %}
 
 <h2>{{ _("Transport") }}{{ help_link("tls") }}</h2>

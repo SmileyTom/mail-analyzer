@@ -29,7 +29,8 @@ def finding_titles() -> set[str]:
 
 
 def test_every_ui_text_has_an_english_translation():
-    needed = (template_keys() | {label for _, label in webapp.TABS} | set(webapp.EVENT_LABELS.values())
+    needed = (template_keys() | {label for _, label in webapp.TABS} | set(webapp.TAB_HINTS.values())
+              | set(webapp.EVENT_LABELS.values())
               | set(PURPOSE_LABELS.values()) | finding_titles()
               | {"Alle Posteingänge", "Auf Server gelöscht", "Alle Nachrichten", "Hochgeladen"})
     missing = sorted(k for k in needed if k not in i18n.EN and i18n.t(k, "en") == k)

@@ -25,6 +25,13 @@
       <nav class="topnav" id="topnav">{% set here = request.url.path %}<a href="/"{{ nav_on(here in ("/", "/mail") or here.startswith("/messages")) }}>{{ _("Mail") }}</a>{% if not upload_only_mode() %}<a href="/contacts"{{ nav_on(here.startswith("/contacts")) }}>{{ _("Adressbuch") }}</a>{% endif %}{% if assistant_on() %}<a href="/assistant"{{ nav_on(here.startswith("/assistant")) }} title="{{ _("Frage an deine Mails") }}">✦ {{ _("Fragen") }}</a>{% endif %}{% if not upload_only_mode() %}<a href="/stats"{{ nav_on(here.startswith("/stats")) }}>{{ _("Statistik") }}</a>{% endif %}<a href="/status"{{ nav_on(here.startswith("/status")) }}>{{ _("Status") }}</a><a href="/help"{{ nav_on(here.startswith("/help")) }} title="{{ _("Hilfe und Tastaturkürzel (?)") }}">{{ _("Hilfe") }}</a><a href="/settings"{{ nav_on(here.startswith("/settings") or here.startswith("/about")) }}>{{ _("Einstellungen") }}</a>{% if request.state.auth_mode == "session" %}<form method="post" action="/logout" class="logout">{% if multi_user and me %}<span class="me muted" title="{{ _("Angemeldet als") }} {{ me.username }}">{{ me.label }}</span> {% endif %}<button type="submit" class="link">{{ _("Abmelden") }}</button></form>{% endif %}</nav>
     </div>{% endblock %}
   </header>
+  {% if request.cookies.get("ma_notice") %}{% set ln = login_notice(request) %}{% if ln %}
+  <div class="warn login-notice" role="alert">{{ _("Seit deinem letzten Besuch gab es fehlgeschlagene Anmeldeversuche für dein Konto:") }}
+    <strong>{{ ln.count }}</strong>{% if ln.last_at %} · {{ _("zuletzt am") }} {{ ln.last_at|dt }}{% endif %}{% if ln.last_ip %} {{ _("von") }} <code>{{ ln.last_ip }}</code>{% if ln.kind == "home" %} ({{ _("Heimnetz") }}){% elif ln.kind == "private" %} ({{ _("privates Netz") }}){% elif ln.kind == "external" %} ({{ _("extern") }}){% endif %}{% endif %}.
+    {{ _("Warst du das nicht, ändere dein Passwort und prüfe die Sitzungen.") }}
+    <a href="/settings/security#sessions">{{ _("Sicherheit") }}</a>
+    <form method="post" action="/settings/security/notice" class="inline-form"><button type="submit" class="link">{{ _("OK, gelesen") }}</button></form></div>
+  {% endif %}{% endif %}
   {% block content %}{% endblock %}
   {% include "_icons.html" %}
 </body>
