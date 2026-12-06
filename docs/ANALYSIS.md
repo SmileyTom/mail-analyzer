@@ -30,7 +30,7 @@ configurable number of days (default 30 without mailboxes).
 | `arc` | ARC chain validation; a chain in which a hop already reported `cv=fail` is `fail` (RFC 8617 §5.2) |
 | `spf` | re-evaluation with the connecting IP taken from the first hop outside the **trust boundary** (provider MTA host patterns, per preset, extendable per account), FCrDNS |
 | `dmarc` | alignment (relaxed/strict) of SPF and DKIM with the From domain, effective policy incl. `sp=` and `np=` (RFC 9989, subdomain that does not exist), test mode `t=y`/`pct=0`, organisational domain via the Public Suffix List (not yet the RFC 9989 tree walk) |
-| `indicators` | no network access: links (text ≠ target, IP links, `user@host`, punycode, shorteners, dangerous schemes), forms with password fields, display names containing another address or domain, Reply-To to another (free-mail) domain, multiple From; attachments (executables, double extensions, RTL override, `MZ` header behind a harmless name, content-type mismatch, macros, HTML/SVG, password-protected or executable-containing archives) |
+| `indicators` | no network access: links (text ≠ target – also behind a mail gateway's link protection when the target is in the link, IP links, `user@host`, confusable IDN per UTS #39 – an ordinary umlaut domain is info only, shorteners, dangerous schemes), forms with password fields, display names containing another address or domain, Reply-To to another (free-mail) domain, multiple or ambiguous From, a From without a complete address (hint); attachments (executables, double extensions, RTL override, `MZ` header behind a harmless name, content-type mismatch, macros, HTML/SVG, password-protected or executable-containing archives) |
 | `bimi` | record lookup (selector aware), VMC presence, DMARC prerequisites; the check itself fetches nothing – the logo is loaded separately, once per domain and only with the `default` selector, verified (VMC chain), rebuilt from an SVG allowlist and shown only on green, DMARC-authenticated mail |
 
 Every DNS answer used is stored with a timestamp, so a result can be explained later even if
@@ -70,7 +70,8 @@ with many own domains (`sparkasse-<place>.de`, `vr-bank-….de`) match a pattern
 the brand. This is a heuristic for non-experts; the expert view shows the underlying data.
 
 Links in the simple view point to a check page first (`/go`), which shows the real target,
-punycode decoding and the link findings. Only URLs that occur in the message are offered.
+punycode decoding, the target behind a gateway's link protection and the link findings. Only URLs that
+occur in the message are offered.
 
 ## Report
 

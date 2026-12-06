@@ -126,6 +126,53 @@ def skeleton(text: str | None, lower: bool = True) -> str:
     return text.lower() if lower else text
 
 
+def _script(ch: str) -> str:
+    word = unicodedata.name(ch, "").split(" ", 1)[0]
+    return "HAN" if word == "CJK" else word
+
+
+# scripts that are written together (Japanese, Chinese, Korean with Latin) – UTS #39 "highly restrictive"
+_EAST_ASIAN = {"LATIN", "HAN", "HIRAGANA", "KATAKANA", "HANGUL", "BOPOMOFO"}
+
+
+def u_label(host: str) -> str:
+    """A host name in Unicode (``xn--`` labels decoded); hosts that cannot be decoded stay."""
+    try:
+        return host.encode("ascii").decode("idna") if host.isascii() else host
+    except (UnicodeError, ValueError):
+        return host
+
+
+def idn_confusion(host: str, known_orgs=()) -> tuple[str, str] | None:
+    """Why a host with letters beyond ASCII can be mistaken for another one
+    (UTS #39), or None for an ordinary one like bücher.de (K37):
+
+    - ``("mixed", label)``: letters of several scripts in one label (Latin with a
+      Cyrillic а),
+    - ``("whole", skeleton)``: a label entirely in another script that reads as
+      Latin letters (Cyrillic „раураі“),
+    - ``("like", org)``: without accents and look-alikes it is a known domain
+      (``known_orgs``: organisational domains, e.g. the sender's or a brand's)."""
+    from .analysis.dmarccheck import org_domain
+    uni = u_label(host).lower()
+    if uni.isascii():
+        return None
+    for label in uni.split("."):
+        letters = [c for c in label if c.isalpha()]
+        scripts = {_script(c) for c in letters}
+        if len(scripts) > 1 and not scripts <= _EAST_ASIAN:
+            return "mixed", label
+        flat = skeleton(label)
+        if letters and "LATIN" not in scripts and flat.isascii() and re.search("[a-z]", flat):
+            return "whole", flat
+    flat = skeleton(uni)
+    if flat.isascii() and flat != uni:
+        org = org_domain(flat)
+        if org in set(known_orgs):
+            return "like", org
+    return None
+
+
 def a_label(host: str) -> str:
     """A host name as the browser sends it: Unicode labels in their ASCII form
     (``pаypal.com`` with a Cyrillic а → ``xn--pypal-4ve.com``, UTS #46). Hosts

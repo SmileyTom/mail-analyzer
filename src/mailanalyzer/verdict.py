@@ -136,6 +136,7 @@ PLAIN: dict[str, str] = {
     "Richtungszeichen im Linktext": "Ein Linktext enthält unsichtbare Zeichen, die die Schreibrichtung umdrehen – so lässt sich eine andere Adresse vortäuschen.",
     "Linktext per CSS eingeblendet": "Ein Link bekommt seinen sichtbaren Text erst über die Gestaltung – so lässt sich ein harmloses Ziel vortäuschen.",
     "Absenderzeile mehrdeutig": "Die Absenderzeile ist so gebaut, dass Programme verschiedene Absender lesen – ein Fälschungsversuch.",
+    "Keine vollständige Absenderadresse": "Die Absenderzeile enthält keine vollständige Adresse (mit @Domain) – woher die Mail kommt, lässt sich nicht prüfen.",
     "Nicht signierter Inhalt angehängt (DKIM l=)": "Die Signatur deckt nur den Anfang der Mail ab – der Rest kann von jemand anderem angehängt worden sein.",
     "Kopfzeile doppelt – angezeigter Wert nicht sicher signiert": "Eine Kopfzeile (etwa der Betreff) steht doppelt in der Mail – die angezeigte ist nicht sicher vom Absender.",
     "Doppelte Endung": "Ein Anhang tarnt sich mit einer doppelten Endung als harmlose Datei. Nicht öffnen!",
@@ -145,6 +146,10 @@ PLAIN: dict[str, str] = {
     "Passwortgeschütztes Archiv (Virenscanner sehen nichts)": "Ein Anhang ist ein Archiv mit Passwort – so umgehen Betrüger Virenscanner.",
     "Office-Datei mit Makros": "Ein Office-Anhang enthält Makros (kleine Programme). Makros nie aktivieren!",
     "HTML-Anhang (HTML-Smuggling, gefälschte Login-Seiten)": "Ein Anhang ist eine Webseite – oft eine gefälschte Anmeldeseite.",
+}
+# the same finding as a hint only (yellow): the usual harmless cause comes first (K39)
+PLAIN_WARN: dict[str, str] = {
+    "Angezeigter Link ≠ echtes Ziel": "Ein Link zeigt eine andere Adresse an, als er öffnet – meist harmlos (Klick-Zählung oder Link-Schutz), aber prüfe das Ziel, bevor du etwas eingibst.",
 }
 PREFIX_PLAIN = [
     ("Ausführbarer Dateityp", "Ein Anhang ist ein Programm. Nicht öffnen!"),
@@ -384,7 +389,9 @@ def checked_now(version) -> bool:
     return (version or 0) >= PIPELINE_VERSION
 
 
-def _plain(title: str) -> str:
+def _plain(title: str, level: str = "high") -> str:
+    if level == "warn" and title in PLAIN_WARN:
+        return PLAIN_WARN[title]
     if title in PLAIN:
         return PLAIN[title]
     for prefix, text in PREFIX_PLAIN:
@@ -487,7 +494,7 @@ def _own_verdict(v: Verdict, findings: list[dict]) -> Verdict:
     for f in findings:
         if f.get("level") not in ("high", "warn"):      # the same findings as content_risk of the list
             continue
-        text = _plain(f.get("title", ""))
+        text = _plain(f.get("title", ""), f["level"])
         if text in seen:
             continue
         seen.add(text)
@@ -619,7 +626,7 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
             continue
         if f.get("level") not in ("high", "warn"):
             continue
-        text = _plain(f.get("title", ""))
+        text = _plain(f.get("title", ""), f["level"])
         if text in seen:
             continue
         seen.add(text)
@@ -666,7 +673,7 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
             reasons.append(Reason("red", "Neuer Absender, dessen Adresse {similar} zum Verwechseln ähnlich sieht.",
                                   "{domain} ≠ {similar}", {"similar": similar, "domain": domain}))
         elif v.known_sender and known_senders:
-            reasons.append(Reason("info", "Von dieser Adresse hast du schon früher Mails bekommen oder an sie geschrieben."))
+            reasons.append(Reason("info", "Du hast dieser Adresse schon geschrieben oder an mindestens zwei Tagen bestätigte Mails von ihr bekommen."))
 
     levels = {r.level for r in reasons}
     if pending and not levels & {"red", "yellow"}:

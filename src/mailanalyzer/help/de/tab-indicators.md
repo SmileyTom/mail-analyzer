@@ -30,7 +30,8 @@ Die Tabelle nennt für jeden Fund Bereich, Befund und Details.
 
 - der Anzeigename enthält eine andere E-Mail-Adresse oder nennt eine fremde Domain
   ([Anzeigename](phishing-tricks#display-name)),
-- die Absender-Domain ist in Punycode geschrieben (Zeichen, die bekannten Buchstaben ähneln),
+- die Absender-Domain enthält Sonderzeichen, die bekannten Buchstaben zum Verwechseln ähneln
+  ([Doppelgänger](phishing-tricks#lookalike)),
 - Antworten würden an eine andere Domain gehen, besonders an eine Freemail-Adresse
   ([Reply-To](phishing-tricks#reply-to)),
 - mehrere oder mehrdeutige Absenderzeilen.
@@ -38,7 +39,8 @@ Die Tabelle nennt für jeden Fund Bereich, Befund und Details.
 ### Links {#links}
 
 - der angezeigte Link nennt eine andere Adresse, als er öffnet,
-- Links auf bloße IP-Adressen, mit `user@`-Teil, über URL-Kürzer, in Punycode,
+- Links auf bloße IP-Adressen, mit `user@`-Teil, über URL-Kürzer, auf Domains mit verwechselbaren
+  Sonderzeichen,
 - unsichtbare Richtungszeichen im Linktext oder Linktext, der erst per Gestaltung entsteht,
 - gefährliche Link-Arten, die keine Webseite öffnen.
 

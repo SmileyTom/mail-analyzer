@@ -114,6 +114,15 @@ class FromInfo:
     addr: str = ""          # the address a mail server would use (lower case)
     problem: str = ""       # why the header is not clear-cut ("" = fine)
 
+    @property
+    def incomplete(self) -> bool:
+        """No complete address at all – nothing to check, but no second sender either."""
+        return self.problem in (NO_SENDER, NO_DOMAIN)
+
+
+NO_SENDER = "kein Absender"
+NO_DOMAIN = "keine vollständige Absenderadresse (ohne Domain)"
+
 
 def parse_from(value: str | None) -> FromInfo:
     """Read a From header value the way receiving servers do – once, for
@@ -126,7 +135,7 @@ def parse_from(value: str | None) -> FromInfo:
     """
     raw = (value or "").strip()
     if not raw:
-        return FromInfo(problem="kein Absender")
+        return FromInfo(problem=NO_SENDER)
     pairs = getaddresses([raw])
     addrs = [(n, a) for n, a in pairs if a]
     if len(addrs) == 1 and _ADDR_SPEC.match(addrs[0][1]) and "=?" not in addrs[0][1]:
@@ -136,6 +145,8 @@ def parse_from(value: str | None) -> FromInfo:
         # not a clean single address: take the one real address token outside encoded words
         plain = _ENCODED_WORD.sub(" ", raw)
         tokens = [t.strip("<>") for t in _ADDR_TOKEN.findall(plain)]
+        if not tokens:      # "root", "Max Mustermann": nothing to check, but no second sender either (K40)
+            return FromInfo(name=decode_header_value(raw)[:500], addr="", problem=NO_DOMAIN)
         if len({t.lower() for t in tokens}) != 1:
             return FromInfo(name=decode_header_value(raw)[:500], addr="",
                             problem=f"{len(tokens)} Adressen in der Absenderzeile")

@@ -28,7 +28,7 @@
 <p class="muted">{{ _("Erstellt") }} {{ now|dt }} {{ _("mit") }} mail-analyzer {{ version }} · {{ _("Der Inhalt der Mail ist nicht enthalten.") }}</p>
 
 <div class="verdict v-{{ v.level }}"><strong>{{ _(v.headline) }}</strong>
-  <ul>{% for r in v.reasons if r.level != "info" %}<li>{{ _(r.text, **r.params) }}</li>{% endfor %}</ul></div>
+  <ul>{% for r in v.reasons if r.level != "info" %}<li>{{ _(r.text, **(r.params|tp)) }}</li>{% endfor %}</ul></div>
 
 <h2>{{ _("Absender und Kopfzeilen") }}</h2>
 <table>
@@ -76,7 +76,7 @@
 {% if data.links %}
 <h2>{{ _("Links") }} ({{ data.link_count }})</h2>
 <table>{% for l in data.links[:100] %}
-  <tr><th class="mono">{{ l.host or "–" }}</th><td class="mono">{{ l.href }}{% if l.text and l.text != l.href %}<br><span class="muted">{{ _("angezeigt:") }} {{ l.text }}</span>{% endif %}{% if l.findings %}<br><span class="lv-high">{% for x in l.findings %}{{ _(x) }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}</td></tr>
+  <tr><th class="mono">{{ l.host or "–" }}</th><td class="mono">{{ l.href }}{% if l.original %}<br><span class="muted">{{ _("Ziel hinter dem Link-Schutz:") }} {{ l.original }}</span>{% endif %}{% if l.text and l.text != l.href %}<br><span class="muted">{{ _("angezeigt:") }} {{ l.text }}</span>{% endif %}{% if l.findings %}<br><span class="lv-high">{% for x in l.findings %}{{ _(x) }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}</td></tr>
 {% endfor %}</table>
 {% endif %}
 

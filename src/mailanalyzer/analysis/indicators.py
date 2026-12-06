@@ -16,12 +16,14 @@ import io
 import ipaddress
 import re
 import zipfile
+from functools import lru_cache
 from dataclasses import dataclass, field
 from email.utils import getaddresses
 from html.parser import HTMLParser
+from urllib.parse import parse_qs, unquote
 
 from ..parsing import MAX_DEPTH, MAX_PARTS, extract_body, mime_parts, parse_from
-from ..textnorm import BIDI_CONTROLS, a_label, browser_host, browser_split, skeleton, visible
+from ..textnorm import BIDI_CONTROLS, a_label, browser_host, browser_split, idn_confusion, skeleton, u_label, visible
 from .base import AnalysisContext, Module, ModuleResult
 from .dmarccheck import _PSL, org_domain
 
@@ -163,7 +165,9 @@ class Link:
     text: str = ""
     source: str = "html"   # html | text | form
     host: str | None = None
+    original: str | None = None     # the target behind a mail gateway's link protection (K38)
     findings: list[str] = field(default_factory=list)
+    levels: list[str] = field(default_factory=list)  # level of each finding (high | warn)
     attrs: dict = field(default_factory=dict)       # attributes of <a> (CSS attr() can show them)
     # other ways the reader may see the text: without the parts a <style> rule may
     # hide, with those parts turned around, together with the text right next to
@@ -311,19 +315,88 @@ def _is_ip(host: str) -> bool:
         return False
 
 
-def _idna(host: str) -> str:
-    try:
-        return host.encode("ascii").decode("idna")
-    except (UnicodeError, ValueError):
-        return host
-
-
 def _ext(name: str) -> list[str]:
     base = name.lower().strip().rstrip(". ")
     return base.split(".")[1:] if "." in base else []
 
 
-def check_link(link: Link, sender_orgs: set[str]) -> list[Finding]:
+@lru_cache(maxsize=1)
+def brand_orgs() -> frozenset[str]:
+    """Organisational domains of the brands the traffic light knows."""
+    from ..verdict import BRANDS        # late: verdict imports the analysis package
+    return frozenset(org_domain(d) for domains in BRANDS.values() for d in domains)
+
+
+def idn_finding(host: str, known_orgs, area: str, risky_title: str, plain_title: str) -> Finding:
+    """A host with letters beyond ASCII: a hint only if it can be mistaken for
+    another one (mixed scripts, a whole other script read as Latin, a known
+    domain without accents) – bücher.de on its own is just information (K37, UTS #39)."""
+    shown = f"{a_label(host)} = {u_label(host)}"
+    why = idn_confusion(host, known_orgs)
+    if why is None:
+        return Finding("info", area, plain_title, shown)
+    kind, what = why
+    reason = {"mixed": f"Schriften gemischt in „{what}“", "whole": f"liest sich wie „{what}“",
+              "like": f"sieht aus wie {what}"}[kind]
+    return Finding("warn", area, risky_title, f"{shown} – {reason}")
+
+
+def _idn(host: str) -> bool:
+    return not host.isascii() or any(lbl.startswith("xn--") for lbl in host.split("."))
+
+
+# Link protection of mail gateways rewrites every link to pass through its scan
+# service; the original target travels in the query or the path. The services
+# are named only here, never in the interface. Gateways that carry just an ID
+# (and at most the domain as a hint) are known too: their target is not readable.
+def _q(parts, key: str) -> str | None:
+    values = parse_qs(parts.query).get(key)
+    return values[0] if values else None
+
+
+def _pp_v2(value: str | None) -> str | None:
+    return unquote(value.replace("-", "%").replace("_", "/")) if value else None
+
+
+_GATEWAYS: list[tuple[re.Pattern, object]] = [
+    (re.compile(r"(?:[a-z0-9-]+\.)*safelinks\.protection\.outlook\.com"), lambda p, h: _q(p, "url")),
+    (re.compile(r"urldefense\.com"), lambda p, h: (m.group(1) if (m := re.search(r"/v3/__(.+?)__;", h)) else None)),
+    (re.compile(r"urldefense(?:\.proofpoint)?\.(?:com|us)"),
+     lambda p, h: _pp_v2(_q(p, "u")) if "/v2/" in p.path else _q(p, "u")),
+    (re.compile(r"linkprotect\.cudasvc\.com"), lambda p, h: _q(p, "a")),
+    (re.compile(r"(?:[a-z0-9-]+\.)*trendmicro\.(?:com|eu)"),
+     lambda p, h: _q(p, "url") if "/clicktime/" in p.path else None),
+    (re.compile(r"clicktime\.symantec\.com"), lambda p, h: _q(p, "u")),
+    (re.compile(r"secure-web\.cisco\.com"),
+     lambda p, h: unquote(m.group(1)) if (m := re.match(r"/[^/]+/(https?(?::|%3A).+)", p.path, re.I)) else None),
+    (re.compile(r"protect(?:-[a-z0-9]+)?\.mimecast\.com"), lambda p, h: None),
+    (re.compile(r"(?:[a-z0-9-]+\.)*protection\.sophos\.com"), lambda p, h: None),
+]
+
+
+def unwrap_protection(href: str) -> tuple[bool, str | None]:
+    """(the link goes through a mail gateway's link protection, the original URL
+    or None when the gateway does not carry it) – nested protections unwrapped."""
+    gateway, current = False, href
+    for _ in range(3):
+        parts = browser_split(current)
+        host = (parts.hostname or "").lower() if parts else ""
+        rule = next((get for rx, get in _GATEWAYS if rx.fullmatch(host)), None) if host else None
+        if rule is None:
+            break
+        gateway = True
+        try:
+            original = rule(parts, current)
+        except (ValueError, UnicodeError):
+            original = None
+        if not original or not re.match(r"https?://", original, re.I):
+            return True, None
+        current = original
+    return gateway, (current if gateway else None)
+
+
+def check_link(link: Link, sender_orgs: set[str], confirmed: frozenset[str] = frozenset()) -> list[Finding]:
+    """``confirmed``: the organisational domain of the sender when DMARC passed."""
     out: list[Finding] = []
     href = link.href
     low = href.lower().replace("\t", "").replace("\n", "")
@@ -332,6 +405,9 @@ def check_link(link: Link, sender_orgs: set[str]) -> list[Finding]:
     if low.startswith(("javascript:", "vbscript:", "data:", "file:")):
         out.append(Finding("high", "link", "Gefährliches Link-Schema", href[:200]))
         return out
+    gateway, original = unwrap_protection(href)
+    if original:            # every check runs on the target the gateway forwards to (K38)
+        href = link.original = original
     host, scheme = _host(href)
     link.host = host
     if not host:
@@ -346,9 +422,9 @@ def check_link(link: Link, sender_orgs: set[str]) -> list[Finding]:
     if userinfo:
         out.append(Finding("high", "link", "Link mit „user@“-Teil (verschleiert das echte Ziel)",
                            f"{href[:200]} → Ziel ist {host}"))
-    if any(lbl.startswith("xn--") for lbl in host.split(".")) or not host.isascii():
-        out.append(Finding("warn", "link", "Internationalisierte Domain (Punycode)",
-                           f"{host} = {_idna(host)} – auf Verwechslung mit bekannten Marken prüfen"))
+    if _idn(host):
+        out.append(idn_finding(host, set(sender_orgs) | brand_orgs(), "link",
+                               "Internationalisierte Domain (Punycode)", "Domain mit Sonderzeichen"))
     if host in SHORTENERS:
         out.append(Finding("warn", "link", "URL-Kürzer verschleiert das Ziel", href[:200]))
     if scheme == "http" and link.source == "form":
@@ -365,10 +441,16 @@ def check_link(link: Link, sender_orgs: set[str]) -> list[Finding]:
             break
     if shown_host and org_domain(shown_host) != org_domain(host):
         target_org = org_domain(host)
-        if target_org in sender_orgs:
+        if gateway and not original:
+            level, hint = "warn", " (Link-Schutz eines Mail-Gateways – das eigentliche Ziel steht nicht im Link)"
+        elif target_org in sender_orgs:
             level, hint = "warn", " (Ziel gehört zur Absender-Domain, vermutlich Klick-Tracking)"
         elif target_org in ESP_TRACKING:
             level, hint = "warn", " (Klick-Tracking eines Versanddienstleisters)"
+        elif org_domain(shown_host) in confirmed:
+            # the text names the sender's own, confirmed domain: no disguise of who
+            # writes, the target is most likely a counting service (K39)
+            level, hint = "warn", " (Linktext nennt die bestätigte Absender-Domain, vermutlich Klick-Tracking)"
         else:
             level, hint = "high", ""
         out.append(Finding(level, "link", "Angezeigter Link ≠ echtes Ziel",
@@ -478,13 +560,15 @@ def check_sender(ctx: AnalysisContext) -> tuple[list[Finding], set[str]]:
     name, addr = visible(sender.name), sender.addr
     domain = addr.rpartition("@")[2].rstrip(".") if addr else ""
     if sender.problem and len(ctx.values("From")) <= 1:
-        out.append(Finding("high", "sender", "Absenderzeile mehrdeutig",
-                           f"{sender.problem}: {(ctx.first('From') or '')[:300]}"))
+        # no address at all ("root") is incomplete, several are ambiguous (K40)
+        title, level = (("Keine vollständige Absenderadresse", "warn") if sender.incomplete
+                        else ("Absenderzeile mehrdeutig", "high"))
+        out.append(Finding(level, "sender", title, f"{sender.problem}: {(ctx.first('From') or '')[:300]}"))
     orgs = {org_domain(domain)} if domain else set()
     dkim = ctx.results.get("dkim")
     for d in (dkim.data.get("domains", []) if dkim else []):
         orgs.add(org_domain(d))
-    if name:
+    if name and addr:      # without an address the name is the whole line – reported above (K40)
         m = _EMAIL.search(name)
         if m and m.group(0).lower() != addr.lower():
             out.append(Finding("high", "sender", "Anzeigename enthält eine andere E-Mail-Adresse",
@@ -494,8 +578,9 @@ def check_sender(ctx: AnalysisContext) -> tuple[list[Finding], set[str]]:
             if shown and domain and org_domain(shown) != org_domain(domain):
                 out.append(Finding("warn", "sender", "Anzeigename nennt eine fremde Domain",
                                    f"„{name}“ – Absender-Domain {domain}"))
-    if domain and any(lbl.startswith("xn--") for lbl in domain.split(".")):
-        out.append(Finding("warn", "sender", "Absender-Domain in Punycode", f"{domain} = {_idna(domain)}"))
+    if domain and _idn(domain):
+        out.append(idn_finding(domain, brand_orgs(), "sender", "Absender-Domain in Punycode",
+                               "Absender-Domain mit Sonderzeichen"))
     reply = [a for _, a in getaddresses(ctx.values("Reply-To")) if "@" in a]
     dmarc = ctx.results.get("dmarc")
     dmarc_pass = bool(dmarc and dmarc.status == "pass")
@@ -578,6 +663,9 @@ class IndicatorsModule(Module):
 
     def run(self, ctx: AnalysisContext) -> ModuleResult:
         findings, sender_orgs = check_sender(ctx)
+        dmarc = ctx.results.get("dmarc")
+        confirmed = frozenset({org_domain(dmarc.data["from_domain"])}
+                              if dmarc and dmarc.status == "pass" and dmarc.data.get("from_domain") else ())
         e2e = ctx.results.get("e2e")     # invalid signature, EFAIL pattern … (e2e.py)
         for f in ((e2e.data or {}).get("findings") or [])[:10] if e2e else []:
             if isinstance(f, dict) and f.get("level") in ("warn", "info") and f.get("title"):
@@ -602,15 +690,17 @@ class IndicatorsModule(Module):
             findings.append(Finding("high" if password_fields else "warn", "form",
                                     "Formular in der Mail" + (" mit Passwortfeld" if password_fields else ""),
                                     f"sendet an {action or '(leer)'}"))
-            findings += check_link(Link(action, "", "form"), sender_orgs) if action else []
+            findings += check_link(Link(action, "", "form"), sender_orgs, confirmed) if action else []
         seen: set[tuple[str, str]] = set()
         for link in links[:MAX_LINKS]:
-            for f in check_link(link, sender_orgs):
+            for f in check_link(link, sender_orgs, confirmed):
                 key = (f.title, f.detail)
                 if key not in seen:
                     seen.add(key)
                     findings.append(f)
+                if f.level != "info" and f.title not in link.findings:
                     link.findings.append(f.title)
+                    link.levels.append(f.level)
         attachments = []
         parts = mime_parts(ctx.raw)
         if any(p.too_deep for p in parts):
@@ -646,7 +736,9 @@ class IndicatorsModule(Module):
         return ModuleResult(level, summary, {
             "findings": [f.as_dict() for f in findings],
             "links": [{"href": l.href[:500], "text": l.text[:200], "host": l.host, "source": l.source,
-                       "findings": l.findings} for l in links[:200]],
+                       "findings": l.findings, "levels": l.levels,
+                       **({"original": l.original[:500]} if l.original else {})}
+                      for l in links[:200]],
             "link_count": len(links),
             "link_domains": top,
             "attachments": attachments,

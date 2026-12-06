@@ -31,8 +31,11 @@ Such domains pass [DMARC](dmarc) easily – they really do belong to the fraudst
 
 **The app:** if a message comes from a **new** address whose domain resembles one you have
 already exchanged mail with, the traffic light turns red: "New sender whose address looks
-confusingly similar to …". Domains with special characters (punycode) get a [[pill:warn]]. The
-app also warns you when you write to such a recipient.
+confusingly similar to …". Domains with special characters get a [[pill:warn]] when they mix
+scripts (a Cyrillic “а” among Latin letters), consist entirely of another script's letters that
+look Latin, or equal a known domain once accents are removed (“päypal”). An ordinary domain with
+umlauts such as `bücher.example` is information only. When you write, the app also points out
+recipient domains with special characters.
 
 ### Links with a fake destination {#links}
 
@@ -42,8 +45,10 @@ The visible text of a link can be anything. It says `www.example.com`, but the l
 somewhere else entirely.
 
 **The app:** "Displayed link ≠ real target" is [[pill:high]]. If the target belongs to the sender
-or to a known newsletter service, it's only a [[pill:warn]] – that's usually click counting. Also
-reported: links to bare number addresses, targets hidden with "@", shortened links and forms
+or to a known newsletter service, or the link text names the sender's domain confirmed by DMARC,
+it's only a [[pill:warn]] – that's usually click counting. If a mail gateway rewrote the links
+(link protection), the app compares the link text with the actual target carried in the rewritten
+link; if the target isn't in it, that's a [[pill:warn]]. Also reported: links to bare number addresses, targets hidden with "@", shortened links and forms
 asking for a password. In the simple view a click first opens the "Check link" page, which shows
 where the link really goes.
 
@@ -110,12 +115,16 @@ app never opens a link or an attachment while doing this.
 [[details:For experts]]
 - All indicators work offline: no URL fetching, no reputation lookups, no sandbox.
 - Look-alikes: the organisational domain is compared with domains you received at least two
-  messages from or wrote to (digit/letter swaps, `rn`/`m`, edit distance 1–2). Only in the
-  simple view with known-sender marking enabled.
+  messages from or wrote to (digit/letter swaps, `rn`/`m`, edit distance 1–2). In every view (list
+  and open message); the switch for known senders only hides the “known” note.
 - Links: text ≠ target (organisational domain), IP target, userinfo (`user@host`), punycode, URL
   shorteners, `javascript:`/`data:`/`file:`, bidi control characters in the link text, link text
-  injected via CSS `content:`, forms with a password field or posting over `http`. Click tracking
-  by mailing services is downgraded to `warn`.
+  injected via CSS `content:`, forms with a password field or posting over `http`. Downgraded to
+  `warn`: target in the sender's organisational domain, click tracking by mailing services, link
+  text naming the sender domain confirmed by DMARC. Mail gateway link protection is unwrapped when
+  the target is in the link (query or path); otherwise `warn`. Punycode/IDN: `warn` only for mixed
+  scripts (UTS #39), a wholly foreign script that reads as Latin, or a skeleton equal to the
+  sender's or a brand's domain – otherwise `info`.
 - Attachments: executable extensions, double extensions, RTL override, `MZ` header behind a
   harmless extension, content type not matching the extension, macro formats, HTML/SVG, ZIP with
   password or executable content, many spaces before the extension.

@@ -96,8 +96,8 @@ content (links, attachments) still show. These mails do not count in the statist
 ## Additional notes {#hinweise}
 
 Alongside the reasons the verdict shows neutral information: whether the sender is in your address
-book, and whether you've received confirmed mail from this address before or written to it
-(“✓ known”). Below the name you always see the **sender address** – the address behind the
+book, and whether you've written to this address before or received confirmed mail from it on
+at least two different days (“✓ known”). Below the name you always see the **sender address** – the address behind the
 display name. Whether it is genuine is what the sender confirmation tells you.
 
 ## Cautious mode {#vorsichtig}

@@ -31,8 +31,11 @@ Solche Domains bestehen [DMARC](dmarc) problemlos – sie gehören ja wirklich d
 
 **Die App:** Kommt eine Mail von einer **neuen** Adresse, deren Domain einer Domain ähnelt, mit
 der du schon Mails ausgetauscht hast, ist die Ampel rot: „Neuer Absender, dessen Adresse … zum
-Verwechseln ähnlich sieht.“ Domains mit Sonderzeichen (Punycode) sind ein [[pill:warn]]. Auch
-beim Schreiben warnt die App vor solchen Empfängern.
+Verwechseln ähnlich sieht.“ Domains mit Sonderzeichen sind ein [[pill:warn]], wenn sie Schriften
+mischen (ein kyrillisches „а“ zwischen lateinischen Buchstaben), ganz aus Zeichen einer anderen
+Schrift bestehen, die wie lateinische aussehen, oder ohne Akzente einer bekannten Domain gleichen
+(„päypal“). Eine gewöhnliche Domain mit Umlauten wie `bücher.example` ist nur eine Info. Auch beim
+Schreiben weist die App auf Empfänger-Domains mit Sonderzeichen hin.
 
 ### Links mit falschem Ziel {#links}
 
@@ -42,8 +45,10 @@ Der sichtbare Text eines Links ist frei wählbar. Da steht `www.example.com`, de
 ganz woandershin.
 
 **Die App:** „Angezeigter Link ≠ echtes Ziel“ ist [[pill:high]]. Gehört das Ziel zum Absender
-oder zu einem bekannten Newsletter-Dienst, ist es nur ein [[pill:warn]] – das ist meist
-Klick-Zählung. Ebenso gemeldet: Links auf bloße Zahlenadressen, versteckte Ziele mit „@“,
+oder zu einem bekannten Newsletter-Dienst oder nennt der Linktext die per DMARC bestätigte Domain
+des Absenders, ist es nur ein [[pill:warn]] – das ist meist Klick-Zählung. Hat ein Mail-Gateway
+die Links umgeschrieben (Link-Schutz), vergleicht die App den Linktext mit dem eigentlichen Ziel,
+das im umgeschriebenen Link steht; steht es nicht darin, ist es ein [[pill:warn]]. Ebenso gemeldet: Links auf bloße Zahlenadressen, versteckte Ziele mit „@“,
 gekürzte Links und Formulare, die nach einem Passwort fragen. In der einfachen Ansicht öffnet
 ein Klick zuerst die Seite „Link prüfen“: Sie zeigt, wohin der Link wirklich führt.
 
@@ -111,11 +116,16 @@ dabei keinen Link auf und öffnet keinen Anhang.
 - Alle Indikatoren arbeiten ohne Netzwerk: kein URL-Abruf, keine Reputation, keine Sandbox.
 - Doppelgänger: Vergleich der Org-Domain mit Domains, von denen mindestens zwei Mails kamen oder
   an die du geschrieben hast (Ziffern/Buchstaben-Verwechslungen, `rn`/`m`, Edit-Distanz 1–2).
-  Nur in der einfachen Ansicht mit eingeschalteter Kennzeichnung bekannter Absender.
+  In jeder Ansicht (Liste und geöffnete Mail); der Schalter für bekannte Absender blendet nur den
+  Hinweis „bekannt“ aus.
 - Links: Text ≠ Ziel (Org-Domain), IP-Ziel, Userinfo (`user@host`), Punycode, URL-Kürzer,
   `javascript:`/`data:`/`file:`, Richtungszeichen im Linktext, per CSS `content:` eingeblendeter
-  Linktext, Formular mit Passwortfeld oder per `http`. Klick-Tracking von Versanddiensten wird
-  auf `warn` herabgestuft.
+  Linktext, Formular mit Passwortfeld oder per `http`. Auf `warn` herabgestuft: Ziel in der
+  Org-Domain des Absenders, Klick-Tracking von Versanddiensten, Linktext mit der per DMARC
+  bestätigten Absender-Domain. Link-Schutz von Mail-Gateways wird entpackt, wenn das Ziel im Link
+  steht (Query oder Pfad); sonst `warn`. Punycode/IDN: `warn` nur bei gemischten Schriften
+  (UTS #39), einer ganz fremden Schrift, die als Latein lesbar ist, oder einem Skeleton gleich der
+  Absender- oder einer Marken-Domain – sonst `info`.
 - Anhänge: ausführbare Endungen, doppelte Endung, RTL-Override, `MZ`-Header hinter harmloser
   Endung, Content-Type passt nicht zur Endung, Makro-Formate, HTML/SVG, ZIP mit Passwort oder
   ausführbarem Inhalt, viele Leerzeichen vor der Endung.

@@ -30,7 +30,8 @@ The table lists area, finding and details for every finding.
 
 - the display name contains another email address or names a foreign domain
   ([display name](phishing-tricks#display-name)),
-- the sender domain is written in punycode (characters that look like familiar letters),
+- the sender domain contains special characters confusingly similar to familiar letters
+  ([look-alikes](phishing-tricks#lookalike)),
 - replies would go to another domain, especially a free-mail address
   ([reply-to](phishing-tricks#reply-to)),
 - several or ambiguous From lines.
@@ -38,7 +39,8 @@ The table lists area, finding and details for every finding.
 ### Links {#links}
 
 - the link shows one address and opens another,
-- links to bare IP addresses, with a `user@` part, via URL shorteners, in punycode,
+- links to bare IP addresses, with a `user@` part, via URL shorteners, to domains with confusable
+  special characters,
 - invisible direction characters in the link text, or link text created only by styling,
 - dangerous link types that don't open a web page.
 

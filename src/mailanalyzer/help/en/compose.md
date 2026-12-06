@@ -93,7 +93,7 @@ list. You decide: **Keep editing** or **Send anyway**.
 
 | Warning | What's behind it |
 |---|---|
-| Recipient domain with special characters (punycode) | The address contains characters that look like familiar letters ([more](phishing-tricks#lookalike)). |
+| Recipient domain with special characters (punycode) | The address contains special characters – some look confusingly like familiar letters ([more](phishing-tricks#lookalike)). |
 | Recipient domain looks like a known domain | A typo – or a trap, such as `examp1e.com` instead of `example.com`. |
 | The reply goes to a different domain than the sender | The message you're replying to has a different reply-to address – a common scam trick ([more](phishing-tricks#reply-to)). |
 | The mail being answered failed DMARC | The sender of the original wasn't confirmed ([DMARC](dmarc)). |

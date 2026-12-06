@@ -785,6 +785,19 @@ templates.env.filters["at"] = _analysis_text
 
 
 @pass_context
+def _reason_params(ctx, params) -> dict:
+    """``|tp``: the values of a traffic-light reason in the UI language (K24)."""
+    from ..i18n import reason_params
+    ui = ctx.get("ui")
+    if ui is None and isinstance(ctx.get("p"), dict):
+        ui = ctx["p"].get("ui")
+    return reason_params(params, getattr(ui, "language", "de"))
+
+
+templates.env.filters["tp"] = _reason_params
+
+
+@pass_context
 def _describe_contact(ctx, ca) -> str:
     """Expected authentication of a contact address, in the UI language."""
     from ..contacts import describe
@@ -1454,7 +1467,7 @@ def message_body(request: Request, message_id: int, remote: int = 0, links: int 
 @app.get("/go", response_class=HTMLResponse)
 def go_link(request: Request, m: int, u: str, r: int = 0):
     """Shown inside the message frame before a link is opened (simple view)."""
-    from ..textnorm import browser_host
+    from ..textnorm import browser_host, u_label
     with _session(request) as s:
         msg = _message_or_404(s, m)
         raw = request.app.state.store.get(msg.sha256)
@@ -1471,14 +1484,21 @@ def go_link(request: Request, m: int, u: str, r: int = 0):
         shown_host = host.encode("ascii").decode("idna") if "xn--" in host else host
     except UnicodeError:
         shown_host = host
-    link = next((l for l in data.get("links") or [] if l.get("href") == u[:500]), None)
-    problems = [(verdict_plain(f), {}) for f in (link or {}).get("findings") or []]
-    if link and link.get("text") and link.get("text").strip() and host:
+    link = next((l for l in data.get("links") or [] if l.get("href") == u[:500]), None) or {}
+    findings = link.get("findings") or []
+    levels = link.get("levels") or ["high"] * len(findings)     # stored before 1.9: no levels
+    problems = [(verdict_plain(f, lv), {}) for f, lv in zip(findings, levels)]
+    # behind a gateway's link protection the browser ends up at the original target (K38)
+    target = (browser_host(link["original"])[0] or host) if link.get("original") else host
+    if link.get("text") and link["text"].strip() and target:
         from ..analysis.indicators import shown_domain
         shown = shown_domain(link["text"])
-        if shown and shown.lower() != host and not host.endswith("." + shown.lower()):
+        if shown and shown.lower() != target and not target.endswith("." + shown.lower()):
             problems.insert(0, ("Der Link zeigt „{shown}“ an, führt aber zu {host}.",
-                                {"shown": shown, "host": shown_host}))
+                                {"shown": shown, "host": u_label(target)}))
+    if link.get("original"):
+        problems.append(("Der Link läuft über den Link-Schutz eines Mail-Gateways und führt dann zu {target}.",
+                         {"target": u_label(target)}))
     openable = in_mail and scheme in ("http", "https", "mailto")
     return templates.TemplateResponse(request, "go.html", {
         "ui": ui, "url": u, "host": shown_host, "punycode": host if shown_host != host else None,

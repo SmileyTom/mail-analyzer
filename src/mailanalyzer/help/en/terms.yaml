@@ -227,8 +227,8 @@ traffic-light:
 known-sender:
   title: Known sender
   text: >-
-    Several confirmed messages from this address have reached your mailbox before – or one, and
-    you have written to it. Uploads and unconfirmed messages don't count.
+    You have written to this address before, or confirmed mail (DMARC passed) from it reached your
+    mailbox on at least two different days. Uploads and unconfirmed messages don't count.
   more: traffic-light
 
 provider-check:
@@ -358,6 +358,14 @@ multiple-from:
   text: >-
     The message has several or ambiguous sender lines. Different programs then show different
     senders – an attempt at forgery.
+  more: spoofing#fachleute
+
+incomplete-from:
+  title: Incomplete sender address
+  text: >-
+    The sender line holds no address with an @domain, only “root” or a name, for example. Devices
+    and scripts in your own network often write like that. Where the mail comes from cannot be
+    checked then – neither DMARC nor the comparison with your contacts applies.
   more: spoofing#fachleute
 
 dkim-l:

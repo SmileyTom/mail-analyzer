@@ -94,7 +94,7 @@ Liste. Du entscheidest: **Weiter bearbeiten** oder **Trotzdem senden**.
 
 | Warnung | Was dahintersteckt |
 |---|---|
-| Empfänger-Domain mit Sonderzeichen (Punycode) | Die Adresse enthält Zeichen, die bekannten Buchstaben ähneln ([mehr](phishing-tricks#lookalike)). |
+| Empfänger-Domain mit Sonderzeichen (Punycode) | Die Adresse enthält Sonderzeichen – manche sehen bekannten Buchstaben zum Verwechseln ähnlich ([mehr](phishing-tricks#lookalike)). |
 | Empfänger-Domain ähnelt einer bekannten Domain | Ein Tippfehler – oder eine Falle, etwa `examp1e.com` statt `example.com`. |
 | Antwort geht an eine andere Domain als der Absender | Die Mail, auf die du antwortest, hat eine abweichende Antwortadresse – ein häufiger Betrugstrick ([mehr](phishing-tricks#reply-to)). |
 | Die beantwortete Mail hat DMARC nicht bestanden | Der Absender des Originals war nicht bestätigt ([DMARC](dmarc)). |

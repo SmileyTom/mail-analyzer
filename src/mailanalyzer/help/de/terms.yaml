@@ -227,8 +227,9 @@ traffic-light:
 known-sender:
   title: Bekannter Absender
   text: >-
-    Von dieser Adresse kamen schon mehrere bestätigte Mails in dein Postfach – oder eine, und du
-    hast ihr geschrieben. Hochgeladene und nicht bestätigte Mails zählen nicht mit.
+    Du hast dieser Adresse schon geschrieben, oder von ihr kamen an mindestens zwei verschiedenen
+    Tagen bestätigte Mails (DMARC bestanden) in dein Postfach. Hochgeladene und nicht bestätigte
+    Mails zählen nicht mit.
   more: traffic-light
 
 provider-check:
@@ -361,6 +362,14 @@ multiple-from:
   text: >-
     Die Mail enthält mehrere oder mehrdeutige Absenderzeilen. Verschiedene Programme zeigen dann
     verschiedene Absender – ein Fälschungsversuch.
+  more: spoofing#fachleute
+
+incomplete-from:
+  title: Unvollständige Absenderadresse
+  text: >-
+    Die Absenderzeile enthält keine Adresse mit @Domain, etwa nur „root“ oder einen Namen. So
+    schreiben oft Geräte und Skripte im eigenen Netz. Woher die Mail kommt, lässt sich dann nicht
+    prüfen – weder DMARC noch der Abgleich mit deinen Kontakten greift.
   more: spoofing#fachleute
 
 dkim-l:

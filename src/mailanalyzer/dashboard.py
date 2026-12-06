@@ -259,7 +259,7 @@ def build(s: Session, days: int = 90, account: str = "", now: datetime | None = 
             if f.get("level") in ("high", "warn") and f.get("title") not in seen:
                 seen.add(f.get("title"))
                 tricks[(f.get("title"), f.get("level"))] += 1
-    d.tricks = [(_plain(title), n, level) for (title, level), n in tricks.most_common(10)]
+    d.tricks = [(_plain(title, level), n, level) for (title, level), n in tricks.most_common(10)]
 
     # DMARC policy of the sender domains
     per_domain: dict[str, str] = {}

@@ -65,7 +65,7 @@ very large messages stored with headers only, a missing DKIM result doesn't coun
 - Images from the internet can be loaded straight away for **confirmed** contacts (“Always load
   external content from confirmed contacts” under [Appearance](/settings?tab=display)).
 - A known sender who isn't in your address book yet is marked “✓ known” in the simple view if you've
-  received confirmed mail from them or written to them before.
+  written to them before or received confirmed mail from them on at least two different days.
 
 ## Import and export (vCard) {#vcard}
 

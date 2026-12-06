@@ -5,7 +5,7 @@
   Changes happen only through actions you trigger.
 * **Immutable archive** – every message is stored byte-for-byte as `.eml`
   (content-addressed by SHA-256). Raw bytes are never modified, so DKIM can be
-  verified later.
+  checked again later – as long as the sender still publishes the key.
 * **History** – every message keeps a timeline: discovered, moved between
   folders, removed from a folder, deleted on the server, restored. Messages
   deleted on the server stay readable in the archive.

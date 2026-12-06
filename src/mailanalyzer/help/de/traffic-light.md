@@ -105,8 +105,8 @@ Ampel weiterhin. In der Statistik zählen diese Mails nicht mit.
 ## Zusätzliche Hinweise {#hinweise}
 
 Neben den Gründen zeigt die Bewertung auch neutrale Informationen: ob der Absender in deinem
-Adressbuch steht und ob du von dieser Adresse schon früher Mails bekommen oder ihr geschrieben
-hast („✓ bekannt“). Unter dem Namen steht immer die **Absenderadresse** – die Adresse hinter
+Adressbuch steht und ob du dieser Adresse schon geschrieben oder an mindestens zwei Tagen
+bestätigte Mails von ihr bekommen hast („✓ bekannt“). Unter dem Namen steht immer die **Absenderadresse** – die Adresse hinter
 dem angezeigten Namen. Ob sie echt ist, sagt die Bestätigung des Absenders.
 
 ## Vorsichtig-Modus {#vorsichtig}

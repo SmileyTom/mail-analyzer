@@ -69,8 +69,8 @@ Kopfzeilen gespeichert sind, wird ein fehlendes DKIM nicht als Abweichung gewert
   („Externe Inhalte von bestätigten Adressbuchkontakten immer laden“ unter
   [Darstellung](/settings?tab=display)).
 - Ein bekannter Absender, den du noch nicht im Adressbuch hast, wird in der einfachen Ansicht
-  als „✓ bekannt“ markiert, wenn du schon bestätigte Mails von ihm bekommen oder ihm geschrieben
-  hast.
+  als „✓ bekannt“ markiert, wenn du ihm schon geschrieben oder an mindestens zwei Tagen bestätigte
+  Mails von ihm bekommen hast.
 
 ## Import und Export (vCard) {#vcard}
 

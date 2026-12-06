@@ -433,6 +433,16 @@ EN: dict[str, str] = {
     "Reply-To führt zu anderer Domain": "Reply-To leads to another domain",
     "Reply-To führt zu anderer Domain (Freemail)": "Reply-To leads to another domain (freemail)",
     "Mehrere From-Header": "Several From headers",
+    "kein Absender": "no sender",
+    "keine vollständige Absenderadresse (ohne Domain)": "no complete sender address (no domain)",
+    "Absenderzeile nicht nach Standard aufgebaut": "sender line not built to the standard",
+    "Absenderzeile enthält eine kodierte zweite Adresse": "sender line contains an encoded second address",
+    "Keine vollständige Absenderadresse": "No complete sender address",
+    "Domain mit Sonderzeichen": "Domain with special characters",
+    "Ziel hinter dem Link-Schutz:": "Target behind the link protection:",
+    "Der Link läuft über den Link-Schutz eines Mail-Gateways und führt dann zu {target}.":
+        "The link goes through a mail gateway's link protection and then leads to {target}.",
+    "Absender-Domain mit Sonderzeichen": "Sender domain with special characters",
     "Absenderzeile mehrdeutig": "Ambiguous sender line",
     "Nicht signierter Inhalt angehängt (DKIM l=)": "Unsigned content appended (DKIM l=)",
     "Kopfzeile doppelt – angezeigter Wert nicht sicher signiert": "Header twice – the shown value is not reliably signed",
@@ -892,6 +902,8 @@ EN: dict[str, str] = {
     'Die Mail enthält ein Formular, das nach einem Passwort fragt. Seriöse Firmen fragen nie per E-Mail nach Passwörtern.': 'The message contains a form asking for a password. Reputable companies never ask for passwords by e-mail.',
     'Die Mail gibt mehrere Absender an – ein Fälschungsversuch.': 'The message states several senders – a forgery attempt.',
     'Die Absenderzeile ist so gebaut, dass Programme verschiedene Absender lesen – ein Fälschungsversuch.': 'The sender line is built so that programs read different senders – a forgery attempt.',
+    "Die Absenderzeile enthält keine vollständige Adresse (mit @Domain) – woher die Mail kommt, lässt sich nicht prüfen.":
+        "The sender line holds no complete address (with an @domain) – where the mail comes from cannot be checked.",
     'Die Signatur deckt nur den Anfang der Mail ab – der Rest kann von jemand anderem angehängt worden sein.': 'The signature covers only the beginning of the message – the rest may have been appended by someone else.',
     'Eine Kopfzeile (etwa der Betreff) steht doppelt in der Mail – die angezeigte ist nicht sicher vom Absender.': 'A header (such as the subject) appears twice – the one shown is not reliably from the sender.',
     'Dieser Anhang ist gefährlich und kann deinen Rechner infizieren. Wirklich herunterladen?': 'This attachment is dangerous and can infect your computer. Download anyway?',
@@ -912,6 +924,8 @@ EN: dict[str, str] = {
     'Ein Link würde etwas anderes als eine Webseite öffnen.': 'A link would open something other than a web page.',
     'Ein Link zeigt eine andere Adresse an, als er tatsächlich öffnet – ein typischer Trick, um auf gefälschte Seiten zu locken.': 'A link shows a different address than it actually opens – a typical trick to lure you to fake pages.',
     'Ein Link zeigt eine andere Adresse an, als er tatsächlich öffnet.': 'A link shows a different address than it actually opens.',
+    "Ein Link zeigt eine andere Adresse an, als er öffnet – meist harmlos (Klick-Zählung oder Link-Schutz), aber prüfe das Ziel, bevor du etwas eingibst.":
+        "A link shows a different address than it opens – usually harmless (click counting or link protection), but check the target before you enter anything.",
     'Ein Office-Anhang enthält Makros (kleine Programme). Makros nie aktivieren!': 'An Office attachment contains macros (small programs). Never enable macros!',
     'Einfach': 'Simple',
     'Einfach – Ampel, echte Absenderadresse, Erklärungen in Alltagssprache': 'Simple – traffic light, real sender address, plain-language explanations',
@@ -955,7 +969,8 @@ EN: dict[str, str] = {
     'DMARC nicht bestanden – die Absenderadresse kann gefälscht sein. Echte Mails scheitern selten, etwa nach einer Weiterleitung oder wenn die Domain ihre Versanddienste noch nicht eingetragen hat.': 'DMARC failed – the sender address may be forged. Genuine mail fails only occasionally, for example after forwarding or when the domain has not yet listed its mailing services.',
     'Der Absender lässt sich nicht sicher bestätigen.': 'The sender cannot be confirmed reliably.',
     'Die Domain veröffentlicht keine DMARC-Regel, oder die Prüfung war nicht möglich.': 'The domain publishes no DMARC policy, or the check was not possible.',
-    'Von dieser Adresse hast du schon früher Mails bekommen oder an sie geschrieben.': 'You have received mail from or written to this sender before.',
+    "Du hast dieser Adresse schon geschrieben oder an mindestens zwei Tagen bestätigte Mails von ihr bekommen.":
+        "You have written to this address before or received confirmed mail from it on at least two days.",
     'Neuer Absender, dessen Adresse {similar} zum Verwechseln ähnlich sieht.': 'New sender whose address looks confusingly similar to {similar}.',
     '{domain} ≠ {similar}': '{domain} ≠ {similar}',
     '{detail}': '{detail}',
@@ -1673,6 +1688,13 @@ _ANALYSIS_PATTERNS: list[tuple[str, str]] = [
     (r"cv=(?P<cv>\S+) \((?P<n>\d+) Instanz\(en\)\)", "cv={cv} ({n} instance(s))"),
     # DMARC
     (r"Absender nicht eindeutig: (?P<why>.*)", "sender not unambiguous: {why}"),
+    (r"(?P<n>\d+) Adressen in der Absenderzeile", "{n} addresses in the sender line"),
+    (r"(?P<p>kein Absender|keine vollständige Absenderadresse \(ohne Domain\)|\d+ Adressen in der Absenderzeile|"
+     r"Absenderzeile nicht nach Standard aufgebaut|Absenderzeile enthält eine kodierte zweite Adresse): (?P<v>.*)",
+     "{p}: {v}"),
+    # indicators summary
+    (r"(?P<c>keine Auffälligkeiten|\d+ kritisch(?:, \d+ Hinweis\(e\))?|\d+ Hinweis\(e\)) · (?P<l>\d+) Links, "
+     r"(?P<a>\d+) Anhänge", "{c} · {l} links, {a} attachments"),
     (r"kein DMARC-Record für (?P<d>.+)", "no DMARC record for {d}"),
     (r"nicht prüfbar – DKIM ohne Mailinhalt nicht prüfbar, SPF passt nicht",
      "not checkable – DKIM cannot be checked without the message text, SPF does not match"),
@@ -1696,6 +1718,10 @@ _ANALYSIS_PATTERNS: list[tuple[str, str]] = [
     (r"oberster Received-Header mit öffentlicher IP \(keine Trust-Boundary passend\)",
      "topmost Received header with a public IP (no trust boundary matched)"),
     (r"keine verbindende IP ermittelbar", "connecting IP could not be determined"),
+    (r"Übergabe an den Provider ohne lesbare IP – nicht bestimmbar",
+     "handover to the provider without a readable IP – cannot be determined"),
+    (r"Hop direkt unter der Trust-Boundary \(Provider-Host nicht in der Liste\?\)",
+     "hop directly below the trust boundary (provider host not in the list?)"),
     (r"(?P<r>\S+) für (?P<d>\S+) von (?P<ip>\S+) \((?P<m>.*)\)", "{r} for {d} from {ip} ({m})"),
     (r"Heuristik", "heuristic"),
     # provider result
@@ -1717,24 +1743,31 @@ _ANALYSIS_PATTERNS: list[tuple[str, str]] = [
      "Date header is {d} after the first Received – forged date or wrong sender clock"),
     (rf"Date-Header liegt (?P<d>{_DUR}) vor dem ersten Received \(Rückdatierung, Entwurf oder lange Warteschlange\)",
      "Date header is {d} before the first Received (backdating, draft or long queue)"),
-    (r"Einlieferung: HELO ist eine IP-Adresse \((?P<h>.*)\)", "submission: HELO is an IP address ({h})"),
+    (r"Einlieferung: HELO ist eine IP-Adresse \((?P<h>.*)\)", "entry at the provider: HELO is an IP address ({h})"),
     (r"Einlieferung: HELO „(?P<h>.*)“ ist kein vollständiger Hostname",
-     "submission: HELO “{h}” is not a fully qualified host name"),
+     "entry at the provider: HELO “{h}” is not a fully qualified host name"),
     (r"Einlieferung: HELO „(?P<h>.*)“ gibt sich als Provider-Server aus, IP (?P<ip>\S+) gehört nicht dazu",
-     "submission: HELO “{h}” claims to be a provider server, IP {ip} does not belong to it"),
-    (r"Einlieferung: kein Reverse-DNS für (?P<ip>\S+) protokolliert", "submission: no reverse DNS logged for {ip}"),
+     "entry at the provider: HELO “{h}” claims to be a provider server, IP {ip} does not belong to it"),
+    (r"Einlieferung: kein Reverse-DNS für (?P<ip>\S+) protokolliert", "entry at the provider: no reverse DNS logged for {ip}"),
     (r"Einlieferung: HELO (?P<h>\S+) und rDNS (?P<r>\S+) gehören zu verschiedenen Domains",
-     "submission: HELO {h} and rDNS {r} belong to different domains"),
-    (r"Einlieferung ohne erkennbares TLS", "submission without recognisable TLS"),
+     "entry at the provider: HELO {h} and rDNS {r} belong to different domains"),
+    (r"Einlieferung ohne erkennbares TLS", "entry at the provider without recognisable TLS"),
     (r"TLS \(laut Protokoll\)", "TLS (per protocol)"),
     # finding details
     (r"(?P<h>.*) → Ziel ist (?P<t>.*)", "{h} → target is {t}"),
+    (r"(?P<h>\S+) = (?P<u>\S+) – Schriften gemischt in „(?P<l>.*)“", "{h} = {u} – scripts mixed in “{l}”"),
+    (r"(?P<h>\S+) = (?P<u>\S+) – liest sich wie „(?P<s>.*)“", "{h} = {u} – reads like “{s}”"),
+    (r"(?P<h>\S+) = (?P<u>\S+) – sieht aus wie (?P<o>\S+)", "{h} = {u} – looks like {o}"),
     (r"(?P<h>\S+) = (?P<u>\S+) – auf Verwechslung mit bekannten Marken prüfen",
      "{h} = {u} – check for confusion with known brands"),
     (r"angezeigt: (?P<s>.*?) · Ziel: (?P<t>.*?) \(Ziel gehört zur Absender-Domain, vermutlich Klick-Tracking\)",
      "shown: {s} · target: {t} (the target belongs to the sender's domain, probably click tracking)"),
     (r"angezeigt: (?P<s>.*?) · Ziel: (?P<t>.*?) \(Klick-Tracking eines Versanddienstleisters\)",
      "shown: {s} · target: {t} (click tracking of a mailing service)"),
+    (r"angezeigt: (?P<s>.*?) · Ziel: (?P<t>.*?) \(Linktext nennt die bestätigte Absender-Domain, vermutlich Klick-Tracking\)",
+     "shown: {s} · target: {t} (the link text names the sender's confirmed domain, probably click tracking)"),
+    (r"angezeigt: (?P<s>.*?) · Ziel: (?P<t>.*?) \(Link-Schutz eines Mail-Gateways – das eigentliche Ziel steht nicht im Link\)",
+     "shown: {s} · target: {t} (link protection of a mail gateway – the actual target is not in the link)"),
     (r"angezeigt: (?P<s>.*?) · Ziel: (?P<t>.*)", "shown: {s} · target: {t}"),
     (r"„(?P<v>.*)“ – die angezeigte Endung ist gefälscht", "“{v}” – the displayed extension is fake"),
     (r"(?P<l>.*) – tarnt sich als \.(?P<e>\S+)", "{l} – disguised as .{e}"),
@@ -1756,6 +1789,14 @@ _ROUTE_SUMMARY = re.compile(r"(?P<n>\d+) Hops(?:, Gesamtdauer (?P<d>[^,]+))?"
                             r"(?:, (?P<t>\d+) öffentliche\(r\) Hop\(s\) ohne erkennbares TLS)?"
                             r"(?:, (?P<a>\d+) Auffälligkeit\(en\))?")
 _EN_WORDS = {" Tage": " days", "fehlt": "missing", " mit VMC/CMC": " with VMC/CMC",
+             # problems of the sender line (in "Absender nicht eindeutig: …" and finding details)
+             "keine vollständige Absenderadresse (ohne Domain)": "no complete sender address (no domain)",
+             "Absenderzeile nicht nach Standard aufgebaut": "sender line not built to the standard",
+             "Absenderzeile enthält eine kodierte zweite Adresse": "sender line contains an encoded second address",
+             " Adressen in der Absenderzeile": " addresses in the sender line",
+             "kein Absender": "no sender", " From-Header": " From headers",
+             # indicators summary
+             "keine Auffälligkeiten": "no findings", " kritisch": " critical", " Hinweis(e)": " hint(s)",
              " ohne Zertifikat (VMC/CMC) – ob ein Logo erscheint, entscheidet das Mailprogramm des Empfängers":
                  " without certificate (VMC/CMC) – whether a logo appears is up to the recipient's mail program",
              "DMARC dieser Mail nicht bestanden": "DMARC of this mail not passed",
@@ -2091,6 +2132,25 @@ def analysis(text: str | None, lang: str = "de") -> str:  # noqa: F811 – exten
         return out
     parts = [_summary_part(p) for p in text.split(", ")]
     return out if None in parts else ", ".join(parts)
+
+
+def reason_params(params: dict | None, lang: str = "de") -> dict:
+    """The values filled into a traffic-light reason, in the interface language (K24):
+    a finding's detail is a stored analysis text, the expectation of a contact a
+    description joined with " · " (contacts.describe). Domains, names and brands stay."""
+    params = params or {}
+    if lang != "en":
+        return params
+    out = dict(params)
+    if out.get("detail"):
+        out["detail"] = analysis(out["detail"], lang)
+    if out.get("expected"):
+        def part(text: str) -> str:
+            if text.startswith("signiert von "):
+                return t("signiert von", lang) + " " + text[len("signiert von "):]
+            return t(text, lang)        # "SPF pass" and unknown parts stay as they are
+        out["expected"] = " · ".join(part(p) for p in out["expected"].split(" · "))
+    return out
 
 
 EN.update({  # encryption: key ring, protection levels, emergency code, admin escrow

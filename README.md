@@ -219,8 +219,8 @@ with enough contrast are taken). The traffic-light colours stay the same in ever
 
 ### 🗄️ Archive and backup
 
-Every message is stored byte for byte as `.eml` (content-addressed by SHA-256), so DKIM can still
-be verified years later. Each message keeps a history – discovered, moved, deleted on the server,
+Every message is stored byte for byte as `.eml` (content-addressed by SHA-256), so DKIM can be
+checked again later – as long as the sender still publishes the key. Each message keeps a history – discovered, moved, deleted on the server,
 restored – and stays readable after it was deleted on the server. The encrypted backup writes 7z
 archives (AES-256, encrypted file names) that open without this app, for example into a cloud
 folder, and can be verified with a restore test.

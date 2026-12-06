@@ -20,7 +20,7 @@
       <div class="verdict-head"><span class="light l-{{ v.level }}" aria-hidden="true"></span><strong>{{ _(v.headline) }}</strong>{{ help_link("traffic-light", p.light_help(v.level)) }}</div>
       {% if p.simple and p.ui.simple_explanations and v.reasons %}
       <ul class="reasons">
-        {% for r in v.reasons %}<li class="r-{{ r.level }}">{{ _(r.text, **r.params) }}{{ help_link(r.help or term_for(r.text)) }}{% if r.detail and (r.detail != "{detail}" or r.params.detail) %}<details><summary>{{ _("Mehr erfahren") }}</summary><span class="muted">{{ _(r.detail, **r.params) }}</span></details>{% endif %}</li>{% endfor %}
+        {% for r in v.reasons %}<li class="r-{{ r.level }}">{{ _(r.text, **(r.params|tp)) }}{{ help_link(r.help or term_for(r.text)) }}{% if r.detail and (r.detail != "{detail}" or r.params.detail) %}<details><summary>{{ _("Mehr erfahren") }}</summary><span class="muted">{{ _(r.detail, **(r.params|tp)) }}</span></details>{% endif %}</li>{% endfor %}
       </ul>
       {% endif %}
     </section>

@@ -28,7 +28,7 @@
 <table class="grid links">
   <tr><th>{{ _("Angezeigter Text") }}</th><th>{{ _("Ziel") }}</th><th></th></tr>
   {% for l in X.links %}<tr class="{% if l.findings %}lv-warn{% endif %}"><td>{{ l.text or (_("(Text-Teil)") if l.source == "text" else "–") }}</td>
-    <td class="mono">{{ l.href }}</td><td>{% for x in l.findings %}{{ _(x) }}{{ ", " if not loop.last }}{% endfor %}</td></tr>{% endfor %}
+    <td class="mono">{{ l.href }}{% if l.original %}<br><span class="muted">{{ _("Ziel hinter dem Link-Schutz:") }} {{ l.original }}</span>{% endif %}</td><td>{% for x in l.findings %}{{ _(x) }}{{ ", " if not loop.last }}{% endfor %}</td></tr>{% endfor %}
 </table>
 <p class="muted">{{ _("Links werden nur angezeigt, nicht aufgerufen.") }}</p>
 </details>
