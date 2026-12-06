@@ -1,3 +1,3 @@
 """mail-analyzer – self-hosted IMAP analysis client."""
 
-__version__ = "1.8.2"
+__version__ = "1.9.0"

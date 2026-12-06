@@ -3,7 +3,14 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
-## Unreleased
+## 1.9.0 – 2026-12-06
+
+**Before updating:** the update changes the database (migrations 0033: what the DMARC check rests on, and
+0034: notifications) – save the database and `data/secret.key` first (commands in
+[docs/SETUP.md](docs/SETUP.md#backup)). After the update every mail is checked again in the background;
+until then a green light shows grey. For web push the worker needs outgoing HTTPS to the notification
+services of the browser makers, and a reverse proxy must pass `/sw.js` and `/manifest.webmanifest`
+through unchanged.
 
 ### Added
 
