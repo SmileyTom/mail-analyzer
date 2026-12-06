@@ -68,6 +68,7 @@ class Decrypted:
     data: bytes
     signers: tuple[str, ...]      # fingerprints of certificates with a valid signature
     bad_signers: tuple[str, ...] = ()   # known certificates whose signature did not verify (SR7 C6)
+    unknown_signers: tuple[str, ...] = ()   # issuers of signatures no given certificate belongs to (K44)
 
 
 def generate(address: str, kind: str = "compat") -> NewKey:
@@ -245,7 +246,8 @@ def encrypt(data: bytes, recipients: list[bytes], signer: bytes | None = None, a
 
 def decrypt(data: bytes, secret: bytes, verify_with: list[bytes] | None = None) -> Decrypted:
     """Decrypt with one secret key. Signatures are checked against
-    ``verify_with`` (certificates); unknown signers are simply not listed."""
+    ``verify_with`` (certificates); the issuers of signatures by other keys are
+    listed apart – the mail is signed, only not by a key we know (K44)."""
     sq = _sq()
     certs = []
     for raw in verify_with or []:
@@ -266,11 +268,10 @@ def decrypt(data: bytes, secret: bytes, verify_with: list[bytes] | None = None) 
         raise PgpError(f"not a secret key: {exc}") from exc
     out = None
     unverified = False
-    if certs:
-        try:
-            out = sq.decrypt(data, decryptor=tsk.decryptor(pw), store=store)
-        except Exception:          # noqa: BLE001 – also "no valid signature": read it unverified below
-            out, unverified = None, True
+    try:                           # with the store even without certificates: it names the issuers
+        out = sq.decrypt(data, decryptor=tsk.decryptor(pw), store=store)
+    except Exception:              # noqa: BLE001 – also "no valid signature": read it unverified below
+        out, unverified = None, True
     if out is None:
         try:
             out = sq.decrypt(data, decryptor=tsk.decryptor(pw))
@@ -278,11 +279,13 @@ def decrypt(data: bytes, secret: bytes, verify_with: list[bytes] | None = None) 
             raise PgpError(f"decryption failed: {exc}") from exc
     signers = tuple(sorted({str(getattr(v, "certificate", "")).lower() for v in (out.valid_sigs or [])} - {""}))
     bad: tuple[str, ...] = ()
+    unknown: tuple[str, ...] = ()
     if unverified and asked:
         # the signature names a key we have, and still did not verify: changed, not just unknown
         known = _key_index(verify_with or [])
         bad = tuple(sorted({known[i] for i in asked if i in known}))
-    return Decrypted(bytes(out.bytes or b""), signers, bad)
+        unknown = tuple(sorted({i for i in asked if i not in known}))[:5]
+    return Decrypted(bytes(out.bytes or b""), signers, bad, unknown)
 
 
 def _key_index(certs: list[bytes]) -> dict[str, str]:

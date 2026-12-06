@@ -127,7 +127,7 @@ def test_signer_not_sender_and_header_protection():
     assert "signer_not_sender" in hint_codes(r)
     inner = '; hp="clear"\r\nSubject: Echter Betreff\r\nFrom: Eve <eve@example.com>'
     r = run(S.pgp_mime_signed(S.PgpKey(), inner_headers=inner))
-    assert {"subject_differs", "from_differs"} <= hint_codes(r)
+    assert {"protected_subject", "from_differs"} <= hint_codes(r)
     assert r.data["header_protection"] == "signed"
 
 

@@ -70,8 +70,10 @@ MODULES = {m.name: m for m in REGISTRY}
 # reported as ended is "fail"; BIMI sees t=y as test mode and the policy of a
 # subdomain. Route: provider hops below the entry are marked as the sender's,
 # webmail over HTTPS counts as TLS; transport says "without recognisable TLS".
+# e2e: a compressed signed OpenPGP message is unpacked and no longer taken for
+# encrypted; the protected subject goes with its hint.
 MODULE_SINCE = {"received": 9, "auth_results": 9, "dkim": 9, "arc": 9, "spf": 9, "dmarc": 9,
-                "indicators": 9, "bimi": 9, "e2e": 8, "transport": 9}
+                "indicators": 9, "bimi": 9, "e2e": 9, "transport": 9}
 
 
 def modules_for_upgrade(from_version: int, configured: list[str]) -> list[str]:

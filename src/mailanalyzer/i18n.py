@@ -1991,8 +1991,10 @@ EN.update({
     "IP-Adresse, z. B. ein lokaler Unbound. Leer = DANE nicht prüfbar.":
         "IP address, e.g. a local Unbound. Empty = DANE not checkable.",
     "Inline-PGP": "Inline PGP",
-    "Kopfzeilen geschützt: Betreff und Absender stehen zusätzlich im signierten Teil.":
-        "Headers protected: subject and sender are repeated in the signed part.",
+    "Kopfzeilen geschützt – im signierten Teil stehen zusätzlich: {names}.":
+        "Headers protected – the signed part repeats: {names}.",
+    "Im signierten Teil stehen zusätzlich Kopfzeilen ({names}) – geschützt sind sie nur, wenn die Signatur gültig ist, und das ließ sich hier nicht bestätigen.":
+        "The signed part repeats headers ({names}) – they are only protected if the signature is valid, and that could not be confirmed here.",
     "LibrePGP-AEAD (OCB)": "LibrePGP AEAD (OCB)",
     "MTA-STS": "MTA-STS",
     "MTA-STS abfragen": "Look up MTA-STS",
@@ -2083,6 +2085,7 @@ EN.update({
     "ungültig": "invalid",
     "veraltetes TLS": "outdated TLS",
     "verschlüsselt": "encrypted",
+    "ohne Verschlüsselung": "without encryption",
     "{d} innerhalb deines Providers (Spamprüfung, Warteschlange).": "{d} inside your provider (spam check, queue).",
     "{d} vom letzten Server bis ins Postfach.": "{d} from the last server into the mailbox.",
     "Übergabe an deinen Provider": "Handover to your provider",
@@ -2108,8 +2111,10 @@ EN.update({
         "The certificate is not issued for e-mail protection (Extended Key Usage).",
     "Zertifikatskette nicht bestätigt: {error}": "Certificate chain not confirmed: {error}",
     "Zertifikatskette nicht prüfbar (keine Wurzelzertifikate).": "Certificate chain cannot be checked (no root certificates).",
-    "Der geschützte Betreff weicht vom sichtbaren ab – der geschützte gilt.":
-        "The protected subject differs from the visible one – the protected one counts.",
+    "Der geschützte Betreff weicht vom sichtbaren ab – maßgeblich ist der geschützte, wenn die Signatur gültig ist.":
+        "The protected subject differs from the visible one – the protected one counts if the signature is valid.",
+    "Der geschützte Betreff „{inner}“ weicht vom sichtbaren ab – maßgeblich ist der geschützte, wenn die Signatur gültig ist.":
+        "The protected subject “{inner}” differs from the visible one – the protected one counts if the signature is valid.",
     "Der geschützte Absender ({inner}) weicht vom sichtbaren ab.": "The protected sender ({inner}) differs from the visible one.",
     "Der Betreff ist nicht verschlüsselt und für jeden Server unterwegs lesbar.":
         "The subject is not encrypted and readable by every server on the way.",
@@ -2155,9 +2160,10 @@ EN.update({
     "Inhalt verändert": "content changed",
     "Signatur nicht prüfbar": "signature cannot be checked",
     "Signatur nicht prüfbar (Schlüssel unbekannt)": "signature cannot be checked (key unknown)",
+    "Inhalt und Signatur nicht prüfbar": "content and signature cannot be checked",
 })
 _ANALYSIS_RE.append((re.compile(r"Hash (?P<h>\S+)"), "hash {h}"))
-_SUMMARY_PARTS = {"verschlüsselt": "encrypted", "Signatur gültig": "signature valid",
+_SUMMARY_PARTS = {"verschlüsselt": "encrypted", "ohne Verschlüsselung": "without encryption", "Signatur gültig": "signature valid",
                   "Signatur ungültig": "signature invalid", "signiert": "signed",
                   "Signatur nicht prüfbar (Schlüssel unbekannt)": "signature cannot be checked (key unknown)",
                   "Signatur nicht prüfbar": "signature cannot be checked", "TLS-Required: No": "TLS-Required: No",
@@ -2254,11 +2260,11 @@ EN.update({  # encryption: key ring, protection levels, emergency code, admin es
     "Noch kein Schlüssel.": "No key yet.",
     "Art des neuen Schlüssels": "Kind of the new key",
     "Kompatibel (empfohlen)": "Compatible (recommended)",
-    "v4 – jedes OpenPGP-Programm kann dir verschlüsselt schreiben, auch Thunderbird und ältere GnuPG-Versionen.":
-        "v4 – every OpenPGP program can write to you encrypted, Thunderbird and older GnuPG versions too.",
+    "v4 – jedes OpenPGP-Programm kann dir verschlüsselt schreiben, und du kannst diese Mails auch in anderen Programmen lesen (etwa nach einem Export des Schlüssels).":
+        "v4 – every OpenPGP program can write to you encrypted, and you can read that mail in other programs too (e.g. after exporting the key).",
     "v4 mit SEIPDv2": "v4 with SEIPDv2",
-    "Neuere Verschlüsselung (AEAD, RFC 9580) für Absender, die sie kennen – von älteren OpenPGP-Programmen kommt eine verschlüsselte Mail an dich leer oder gar nicht an.":
-        "Newer encryption (AEAD, RFC 9580) for senders that know it – from older OpenPGP programs an encrypted mail to you arrives empty or not at all.",
+    "Neuere Verschlüsselung (AEAD, RFC 9580): Programme, die sie kennen, nutzen sie, alle anderen schreiben dir wie gewohnt. Liest du deine Mails auch in einem anderen Programm, muss es SEIPDv2 lesen können – sonst bleiben solche Mails dort leer.":
+        "Newer encryption (AEAD, RFC 9580): programs that know it use it, all others write to you as usual. If you also read your mail in another program, it must be able to read SEIPDv2 – otherwise such mail stays empty there.",
     "Modern: Post-Quanten (v6)": "Modern: post-quantum (v6)",
     "Schutz auch gegen künftige Quantenrechner – bisher können nur wenige Programme ihn lesen.":
         "Protection against future quantum computers too – so far only a few programs can read it.",
@@ -2388,7 +2394,10 @@ EN.update({  # reading encrypted mail (web/e2eview.py, _decrypted.html)
     "Die Signatur passt nicht zum Inhalt – der Text wurde verändert oder stammt nicht vom Unterzeichner.":
         "The signature does not match the content – the text was changed or does not come from the signer.",
     "Signiert vom Absender (Schlüssel bestätigt).": "Signed by the sender (key confirmed).",
+    "Signiert vom Absender (Schlüssel von dir bestätigt).": "Signed by the sender (key confirmed by you).",
+    "Signatur gültig, den Schlüssel hast du mit dem Absender abgeglichen": "Signature valid, you compared the key with the sender",
     "Signiert, aber der Schlüssel des Absenders ist nicht bestätigt.": "Signed, but the sender's key is not confirmed.",
+    "Signiert mit einem unbekannten Schlüssel – nicht bestätigt, wer die Mail geschrieben hat.": "Signed with an unknown key – it is not confirmed who wrote the message.",
     "Nicht signiert – wer die Mail geschrieben hat, ist damit nicht belegt.":
         "Not signed – this does not show who wrote the mail.",
     "Mehr dazu": "More about this",

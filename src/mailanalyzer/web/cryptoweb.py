@@ -32,7 +32,11 @@ HINTS: dict[str, str] = {
     "no_email_eku": "Das Zertifikat ist nicht für E-Mail-Schutz ausgestellt (Extended Key Usage).",
     "chain_untrusted": "Zertifikatskette nicht bestätigt: {error}",
     "chain_unknown": "Zertifikatskette nicht prüfbar (keine Wurzelzertifikate).",
-    "subject_differs": "Der geschützte Betreff weicht vom sichtbaren ab – der geschützte gilt.",
+    # results before 1.9 (without the subject); since then protected_subject (K46)
+    "subject_differs": "Der geschützte Betreff weicht vom sichtbaren ab – maßgeblich ist der geschützte, wenn die "
+                       "Signatur gültig ist.",
+    "protected_subject": "Der geschützte Betreff „{inner}“ weicht vom sichtbaren ab – maßgeblich ist der geschützte, "
+                         "wenn die Signatur gültig ist.",
     "from_differs": "Der geschützte Absender ({inner}) weicht vom sichtbaren ab.",
     "subject_visible": "Der Betreff ist nicht verschlüsselt und für jeden Server unterwegs lesbar.",
     "inline_html": "Inline-PGP in einem HTML-Teil – unsicher (EFAIL) und oft fehlerhaft dargestellt.",
@@ -40,14 +44,17 @@ HINTS: dict[str, str] = {
     "partly_protected": "Nur ein Teil der Mail ist geschützt – {parts} weitere(r) Textteil(e) ohne Schutz (z. B. Fußzeile einer Mailingliste).",
 }
 WARN_HINTS = {"weak_hash", "weak_rsa", "weak_cipher", "no_mdc", "signer_not_sender", "no_email_eku",
-              "subject_differs", "from_differs", "inline_html", "efail_mixed"}
+              "subject_differs", "protected_subject", "from_differs", "inline_html", "efail_mixed"}
 NOTES = {"strict_but_plain": "Die Absender-Domain verlangt TLS für Mail, die sie empfängt (MTA-STS oder DANE). "
                              "Diese Mail lief über eine Station ohne erkennbares TLS – für ihren eigenen Versand "
                              "ist das keine Pflicht, aber ungewöhnlich."}
 
 
-def e2e_of(s: Session, message_id: int) -> dict | None:
-    """The newest e2e result of a mail (for the symbol next to the subject)."""
+def e2e_of(s: Session, message_id: int, confirmed_fpr: str | None = None) -> dict | None:
+    """The newest e2e result of a mail (for the symbol next to the subject).
+    ``confirmed_fpr``: the fingerprint the user compared with the sender – a valid
+    signature with that key counts as confirmed in the display (K45; the shared
+    analysis and the traffic light stay the same for everybody)."""
     row = s.scalar(select(AnalysisResult).where(AnalysisResult.message_id == message_id,
                                                 AnalysisResult.module == "e2e")
                    .order_by(AnalysisResult.id.desc()).limit(1))
@@ -57,8 +64,17 @@ def e2e_of(s: Session, message_id: int) -> dict | None:
     if not data.get("encrypted") and not data.get("signed"):
         return None
     sig = data.get("signature") if isinstance(data.get("signature"), dict) else None
+    if (sig and confirmed_fpr and sig.get("status") == "valid" and not sig.get("confirmed")
+            and (sig.get("fingerprint") or "").lower() == confirmed_fpr.lower()):
+        sig = {**sig, "confirmed": True, "from_match": True, "by_user": True}
+    # a signed subject (RFC 9788) is the subject only with a valid signature (K46)
+    inner = data.get("inner_headers") if isinstance(data.get("inner_headers"), dict) else {}
+    subject = None
+    if inner.get("signed") and sig and sig.get("status") == "valid" and isinstance(inner.get("headers"), dict):
+        from ..parsing import decode_header_value
+        subject = decode_header_value(str(inner["headers"].get("Subject") or "")).strip()[:998] or None
     return {"status": row.status, "summary": row.summary, "encrypted": bool(data.get("encrypted")),
-            "signed": bool(data.get("signed")), "sig": sig}
+            "signed": bool(data.get("signed")), "sig": sig, "subject": subject}
 
 
 def crypto_tab(s: Session, msg: Message, ctx: dict, config, store=None) -> None:

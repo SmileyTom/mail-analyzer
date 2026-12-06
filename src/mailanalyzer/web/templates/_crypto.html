@@ -32,7 +32,7 @@
 {% for it in ED["items"] %}
 <div class="card">
   <div class="card-head"><strong>{{ FORMS.get(it.form, it.form) }}</strong>
-    <span class="muted">· {{ _("verschlüsselt") if it.what == "encrypted" else _("signiert") }} · {{ _("Teil") }} {{ it.path }}</span></div>
+    <span class="muted">· {{ _("verschlüsselt") if it.what == "encrypted" else _("signiert") if it.what == "signed" else _("ohne Verschlüsselung") }} · {{ _("Teil") }} {{ it.path }}</span></div>
   <table class="kv">
     {% if it.error %}<tr><th>{{ _("Fehler") }}</th><td>{{ it.error|at }}</td></tr>{% endif %}
     {% if it.what == "encrypted" and not it.error %}
@@ -66,7 +66,10 @@
 {% endfor %}
 {% endif %}
 {% if ED.get("header_protection") == "hidden" %}<p>{{ _("Betreff verborgen: Der echte Betreff steht nur im verschlüsselten Teil (Header-Schutz).") }}{{ help_link("header-protection") }}</p>
-{% elif ED.get("header_protection") == "signed" %}<p>{{ _("Kopfzeilen geschützt: Betreff und Absender stehen zusätzlich im signierten Teil.") }}{{ help_link("header-protection") }}</p>{% endif %}
+{% elif ED.get("header_protection") == "signed" %}{% set HN = {"Subject": _("Betreff"), "From": _("Absender"), "To": _("Empfänger"), "Date": _("Datum")} %}
+{% set ih = ((ED.get("inner_headers") or {}).get("headers") or {}) %}{% set nl = [] %}{% for k in ih %}{% if nl.append(HN.get(k, k)) %}{% endif %}{% endfor %}{% set names = nl|join(", ") %}
+{% if (ED.get("signature") or {}).get("status") == "valid" %}<p>{{ _("Kopfzeilen geschützt – im signierten Teil stehen zusätzlich: {names}.", names=names or "–") }}{{ help_link("header-protection") }}</p>
+{% else %}<p>{{ _("Im signierten Teil stehen zusätzlich Kopfzeilen ({names}) – geschützt sind sie nur, wenn die Signatur gültig ist, und das ließ sich hier nicht bestätigen.", names=names or "–") }}{{ help_link("header-protection") }}</p>{% endif %}{% endif %}
 {% if ED.get("autocrypt") %}{% set ac = ED["autocrypt"] %}
 <p>{{ _("Autocrypt: Der Absender bietet einen OpenPGP-Schlüssel an") }} <span class="mono">{{ ac.fingerprint }}</span> ({{ ac.algo }}){% if ac.prefer_encrypt %} · {{ _("möchte verschlüsselte Antworten") }}{% endif %}{% if not ac.matches_from %} · <strong>{{ _("Adresse passt nicht zum Absender") }}</strong>{% endif %}.</p>
 {% endif %}
@@ -86,7 +89,7 @@
 <p class="peer-line">{{ _("Schlüssel des Absenders für Antworten") }}: <span class="{{ 'warn-text' if p.peer.trust == 'changed' else '' }}">{{ TRUST.get(p.peer.trust, p.peer.trust) }}</span>
   · <a href="/settings/encryption/peer?address={{ p.peer.address|urlencode }}">{{ _("Fingerabdruck prüfen") }}</a></p>
 {% endif %}
-{% if E and ED.get("items") %}<p class="muted small">{{ _("Eine gültige Signatur bestätigt den Inhalt und den Inhaber des Schlüssels – sie ersetzt DKIM und DMARC nicht und macht keine Warnung der Ampel ungültig.") }}</p>{% endif %}
+{% if E and ED.get("signed") %}<p class="muted small">{{ _("Eine gültige Signatur bestätigt den Inhalt und den Inhaber des Schlüssels – sie ersetzt DKIM und DMARC nicht und macht keine Warnung der Ampel ungültig.") }}</p>{% endif %}
 
 <h2>{{ _("Transport") }}{{ help_link("tls") }}</h2>
 {% if T %}

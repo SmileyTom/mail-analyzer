@@ -2,9 +2,11 @@
 
 The app's v4 keys come from Sequoia (profile RFC 4880). Their self-signatures
 announce "Features: SEIPDv1 + SEIPDv2", so every sender that knows SEIPDv2
-(Sequoia, Proton, GnuPG 2.5+) encrypts to them with AEAD (OCB) – and
-Thunderbird and GnuPG 2.2/2.4 cannot read such mail (Thunderbird shows it
-empty). A *compatible* key announces SEIPDv1 only: the app issues the two
+(RFC 9580, e.g. Sequoia-based programs) encrypts to them with AEAD (OCB); all
+others use SEIPDv1, which the app reads. The risk is reading: after a key
+export, programs without SEIPDv2 (Thunderbird, GnuPG 2.2/2.4) cannot read
+such mail (Thunderbird shows it empty). GnuPG 2.5 writes LibrePGP's own OCB
+packet (tag 20) to keys that announce it, not SEIPDv2. A *compatible* key announces SEIPDv1 only: the app issues the two
 self-signatures again – the direct-key signature and the user id binding –
 with ``Features 0x01``. Key material and fingerprint stay the same; the newer
 self-signature takes the place of the older one in every program.

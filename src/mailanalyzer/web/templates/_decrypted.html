@@ -4,8 +4,10 @@
 {% if o.state == "open" %}{% set sg = o.signature or {} %}
 <div class="notice ok decrypted" role="status">🔒 {% if o.stored %}{{ _("Entschlüsselt – nur für dich. Der Text ist für deine Suche gespeichert (Einstellung des Admins). Inhalte von außen bleiben gesperrt.") }}{% else %}{{ _("Entschlüsselt – nur für dich, gespeichert wird davon nichts. Inhalte von außen bleiben gesperrt.") }}{% endif %}
   {% if sg.status == "invalid" %}<br><strong class="bad">✗ {{ _("Die Signatur passt nicht zum Inhalt – der Text wurde verändert oder stammt nicht vom Unterzeichner.") }}</strong>
+  {% elif sg.status == "valid" and sg.source == "confirmed" %}<br>✓ {{ _("Signiert vom Absender (Schlüssel von dir bestätigt).") }}
   {% elif sg.status == "valid" and sg.confirmed and sg.from_match %}<br>✓ {{ _("Signiert vom Absender (Schlüssel bestätigt).") }}
   {% elif sg.status == "valid" %}<br>{{ _("Signiert, aber der Schlüssel des Absenders ist nicht bestätigt.") }}
+  {% elif sg.status == "unknown_key" %}<br>{{ _("Signiert mit einem unbekannten Schlüssel – nicht bestätigt, wer die Mail geschrieben hat.") }}
   {% elif not p.simple %}<br><span class="muted">{{ _("Nicht signiert – wer die Mail geschrieben hat, ist damit nicht belegt.") }}</span>{% endif %}
   <a href="/help/encryption#lesen">{{ _("Mehr dazu") }}</a></div>
 {% elif o.state == "locked" %}

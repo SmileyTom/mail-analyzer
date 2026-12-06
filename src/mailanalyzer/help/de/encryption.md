@@ -83,8 +83,8 @@ Woher die App die Schlüssel der Empfänger kennt, in dieser Reihenfolge:
 1. **Benutzer dieser App** – immer, über alle ihre Postfächer.
 2. **Autocrypt oder angehängter Schlüssel** – aus der neuesten Mail dieser Adresse, deren
    DMARC-Prüfung bestanden hat oder die eine gültige DKIM-Signatur *ihrer eigenen* Domain trägt:
-   der Schlüssel aus der Kopfzeile „Autocrypt“ oder – wie Proton, Mailvelope und Outlook-Add-ins es
-   machen – ein angehängter öffentlicher Schlüssel, wenn genau ein angehängter Schlüssel zu der
+   der Schlüssel aus der Kopfzeile „Autocrypt“ oder – wie es viele OpenPGP-Programme und
+   -Erweiterungen machen – ein angehängter öffentlicher Schlüssel, wenn genau ein angehängter Schlüssel zu der
    Adresse passt. Einen Schlüssel aus einer ungeprüften Mail könnte jeder untergeschoben haben; eine
    DKIM-Signatur einer *fremden* Domain beweist nichts über den Absender.
 3. **Web Key Directory** der Domain des Empfängers – wenn der Admin „OpenPGP-Schlüssel per WKD
@@ -158,7 +158,8 @@ unterscheidet:
 am Kontakt im Adressbuch auf **Fingerabdruck prüfen** gehen. Die App zeigt den Fingerabdruck in
 Vierergruppen und als QR-Code. Frag die Person über einen zweiten Weg – Telefon, persönlich,
 Messenger, nicht per Mail – nach ihrem Fingerabdruck. Stimmen alle Gruppen überein, **Stimmt
-überein** wählen. Die Bestätigung gilt nur für dich.
+überein** wählen. Die Bestätigung gilt nur für dich: Signiert die Person mit diesem Schlüssel,
+zeigt die App bei dir „signiert“ mit Häkchen. Die Ampel bleibt für alle Benutzer gleich.
 
 [[shot:peer-fingerprint|Fingerabdruck prüfen: Vierergruppen, QR-Code und „Stimmt überein“]]
 
@@ -191,11 +192,11 @@ In der Expertenansicht siehst du für jede Absenderadresse:
 Ein Schlüssel sagt jedem, der an dich schreibt, welche Verschlüsselung er verwenden darf. Daher
 die Wahl – im Zweifel die erste:
 
-| Art | Wer kann dir schreiben? | Wann wählen? |
+| Art | Was sie bewirkt | Wann wählen? |
 |---|---|---|
-| **Kompatibel** (empfohlen, Standard) | Jedes OpenPGP-Programm, z. B. Thunderbird, GnuPG, Proton, Outlook-Add-ins, OpenPGP-Apps auf dem Handy | Immer, wenn du nicht genau weißt, womit deine Gesprächspartner schreiben. |
-| **v4 mit SEIPDv2** | Programme, die die neuere Verschlüsselung (AEAD) kennen, z. B. Proton, GnuPG ab 2.5 – **ältere Programme nicht**: Von dort kommt eine verschlüsselte Mail an dich leer oder gar nicht an. | Nur wenn alle deine Gesprächspartner solche Programme nutzen. |
-| **Modern: Post-Quanten (v6)** | Nur wenige, sehr neue Programme | Zum Ausprobieren oder für Partner, die es ausdrücklich können – wenn der Admin es erlaubt. |
+| **Kompatibel** (empfohlen, Standard) | Jedes OpenPGP-Programm kann dir verschlüsselt schreiben, und du kannst diese Mails auch in anderen Programmen lesen – etwa nach einem Export des Schlüssels. | Immer, wenn du nicht sicher bist. |
+| **v4 mit SEIPDv2** | Programme mit RFC-9580-Unterstützung verschlüsseln an dich mit AEAD, alle anderen wie bisher. **Liest du deine Mails auch in einem anderen Programm**, muss es SEIPDv2 lesen können – ältere Programme zeigen solche Mails leer. | Nur wenn du deine Mails nur hier oder in Programmen liest, die SEIPDv2 können. |
+| **Modern: Post-Quanten (v6)** | Nur wenige, sehr neue Programme können an diesen Schlüssel schreiben. | Zum Ausprobieren oder für Partner, die es ausdrücklich können – wenn der Admin es erlaubt. |
 
 Technisch sind „Kompatibel“ und „v4 mit SEIPDv2“ derselbe Schlüssel (Ed25519/Cv25519, OpenPGP v4).
 Der Unterschied ist nur, was er ankündigt: „Kompatibel“ bittet um das bewährte Verfahren SEIPDv1,
@@ -272,11 +273,12 @@ verwenden** an der Schlüsselzeile nimmt ihn wieder heraus. Standardmäßig ist 
 ## Nur in der App lesbar? {#nur-in-der-app}
 
 Nicht jedes Mailprogramm kann OpenPGP: Ohne OpenPGP erscheint eine verschlüsselte Mail nur als
-Anhang. In dieser App lässt sie sich lesen, auf jedem
-Gerät mit Browser. Über verschlüsselten Mails steht dazu eine ruhige Zeile; **Nicht mehr anzeigen**
-blendet sie aus, unter **Einstellungen → Darstellung → Hinweise** kommt sie wieder.
+Anhang. In dieser App lässt sie sich lesen, auf jedem Gerät mit Browser – wenn sie an deinen
+Schlüssel hier verschlüsselt ist. Über solchen Mails steht dazu eine ruhige Zeile; **Nicht mehr
+anzeigen** blendet sie aus, unter **Einstellungen → Darstellung → Hinweise** kommt sie wieder.
 
-Möchtest du dieselben Mails auch in Thunderbird lesen, [exportiere den privaten Schlüssel](#export).
+Möchtest du dieselben Mails auch in einem anderen Mailprogramm lesen,
+[exportiere den privaten Schlüssel](#export).
 
 ## S/MIME {#smime}
 
@@ -392,7 +394,7 @@ mehr öffnen. Bei **Streng** genügen Passwort, Passkey oder Notfall-Code.
 
 [[details:Für Fachleute]]
 - Schlüssel: OpenPGP v4 mit Ed25519/Cv25519, auf Wunsch v6 mit ML-DSA-65+Ed25519 und
-  ML-KEM-768+X25519 (RFC 9580 und Post-Quanten-Entwurf), erzeugt mit Sequoia.
+  ML-KEM-768+X25519 (RFC 9580 und RFC 9980), erzeugt mit Sequoia.
 - Jeder private Schlüssel ist mit AES-256-GCM unter einem zufälligen Bund-Schlüssel verschlüsselt.
   Den Bund-Schlüssel verpacken: der App-Schlüssel (Standard), scrypt aus Passwort bzw.
   Notfall-Code, HKDF aus der PRF-Ausgabe eines Passkeys, X25519 zum Notfallzugang des Admins.

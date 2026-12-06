@@ -29,7 +29,7 @@ from email.parser import BytesHeaderParser
 from email.policy import compat32
 
 from .. import pgp, smime
-from ..parsing import parse_from
+from ..parsing import decode_header_value, parse_from
 from .base import AnalysisContext, Module, ModuleResult
 
 MAX_DEPTH = 12
@@ -257,6 +257,10 @@ def _pgp_message(st: _State, binary: bytes, form: str, path: str) -> None:
         if info is not None and info.signatures:          # a signed (not encrypted) PGP message
             _pgp_signed_message(st, info, form, path)
             return
+        if info is not None and (info.compressed or info.one_pass or info.literal is not None):
+            # OpenPGP data without encryption whose signature cannot be read: never "encrypted" (K43)
+            st.items.append(Item("pgp", "plain", form, path, {"error": "Inhalt und Signatur nicht prüfbar"}))
+            return
         st.items.append(Item("pgp", "encrypted", form, path, {"error": "nicht lesbar"}))
         st.encrypted_paths.append(path)
         return
@@ -378,7 +382,7 @@ def _protected_headers(st: _State, node: Node, signed: bool) -> None:
     outer_subject = (st.ctx.first("Subject") or "").strip()
     if inner.get("Subject") and outer_subject and inner["Subject"].strip() != outer_subject \
             and outer_subject.lower() not in HIDDEN_SUBJECTS:
-        st.hint("warn", "subject_differs")
+        st.hint("warn", "protected_subject", inner=decode_header_value(inner["Subject"]).strip()[:200])
     if inner.get("From"):
         inner_from = parse_from(inner["From"]).addr
         if inner_from and st.from_addr and inner_from.lower() != st.from_addr.lower():
@@ -596,7 +600,8 @@ def _best(items: list[Item]) -> dict | None:
         if "signature" in i.data:
             s = i.data["signature"]
             sigs.append({"kind": i.kind, "status": s.get("status"), "from_match": s.get("uid_match"),
-                         "confirmed": s.get("key_source") == "wkd", "key_id": s.get("key_id")})
+                         "confirmed": s.get("key_source") == "wkd", "key_id": s.get("key_id"),
+                         "fingerprint": s.get("fingerprint")})
         for s in i.data.get("signers", []):
             sigs.append({"kind": i.kind, "status": s.get("status"), "from_match": s.get("from_match"),
                          "confirmed": s.get("chain") == "trusted", "subject": s.get("subject"),
@@ -617,6 +622,8 @@ def _summary(items: list[Item], encrypted: bool, signed: bool, sig: dict | None)
     if encrypted:
         n = max((i.data.get("recipient_count", 0) for i in items if i.what == "encrypted"), default=0)
         parts.append(f"verschlüsselt an {n} Empfänger" if n else "verschlüsselt")
+    if not encrypted and not signed and any(i.what == "plain" for i in items):
+        parts.append("ohne Verschlüsselung")
     if signed:
         state = (sig or {}).get("status")
         parts.append({"valid": "Signatur gültig", "invalid": "Signatur ungültig",

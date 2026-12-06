@@ -141,8 +141,8 @@
       <input type="hidden" name="address" value="{{ address }}">
       {% if not simple %}
       <fieldset class="key-kinds"><legend>{{ _("Art des neuen Schlüssels") }} <a class="help-link" href="/help/encryption#schluesselarten" target="_blank" rel="noopener" title="{{ _("Erklärung in der Hilfe") }}">?</a></legend>
-        {{ kit.choice("kind", "compat", true, _("Kompatibel (empfohlen)"), _("v4 – jedes OpenPGP-Programm kann dir verschlüsselt schreiben, auch Thunderbird und ältere GnuPG-Versionen.")) }}
-        {{ kit.choice("kind", "v4", false, _("v4 mit SEIPDv2"), _("Neuere Verschlüsselung (AEAD, RFC 9580) für Absender, die sie kennen – von älteren OpenPGP-Programmen kommt eine verschlüsselte Mail an dich leer oder gar nicht an.")) }}
+        {{ kit.choice("kind", "compat", true, _("Kompatibel (empfohlen)"), _("v4 – jedes OpenPGP-Programm kann dir verschlüsselt schreiben, und du kannst diese Mails auch in anderen Programmen lesen (etwa nach einem Export des Schlüssels).")) }}
+        {{ kit.choice("kind", "v4", false, _("v4 mit SEIPDv2"), _("Neuere Verschlüsselung (AEAD, RFC 9580): Programme, die sie kennen, nutzen sie, alle anderen schreiben dir wie gewohnt. Liest du deine Mails auch in einem anderen Programm, muss es SEIPDv2 lesen können – sonst bleiben solche Mails dort leer.")) }}
         {% if policy.allow_pq %}{{ kit.choice("kind", "pq", false, _("Modern: Post-Quanten (v6)"), _("Schutz auch gegen künftige Quantenrechner – bisher können nur wenige Programme ihn lesen.")) }}{% endif %}
       </fieldset>
       {% endif %}

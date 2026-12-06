@@ -79,7 +79,7 @@ Where the app knows the recipients' keys from, in this order:
 1. **Users of this app** – always, across all their mailboxes.
 2. **Autocrypt or an attached key** – from the newest mail of that address that passed its DMARC
    check or carries a valid DKIM signature of *its own* domain: the key in the "Autocrypt" header or –
-   as Proton, Mailvelope and Outlook add-ins do it – an attached public key, when exactly one
+   as many OpenPGP programs and extensions do – an attached public key, when exactly one
    attached key matches the address. A key from an unchecked mail could have been planted by anyone;
    a DKIM signature of *another* domain proves nothing about the sender.
 3. The **Web Key Directory** of the recipient's domain – if the admin switched on "Fetch OpenPGP keys
@@ -151,7 +151,9 @@ apart:
 **How to confirm a key:** while writing, in the **Encryption** tab of a mail or at the contact in
 the address book, choose **Check fingerprint**. The app shows the fingerprint in groups of four
 and as a QR code. Ask the person for their fingerprint over a second channel – phone, in person,
-messenger, not by mail. If all groups match, choose **Matches**. The confirmation is yours alone.
+messenger, not by mail. If all groups match, choose **Matches**. The confirmation is yours alone:
+when the person signs with this key, the app shows "signed" with a tick for you. The traffic
+light stays the same for all users.
 
 [[shot:peer-fingerprint|Checking a fingerprint: groups of four, QR code and “Matches”]]
 
@@ -184,11 +186,11 @@ In the expert view you see for each sender address:
 A key tells everyone who writes to you which encryption they may use. Hence the choice – when in
 doubt, the first one:
 
-| Kind | Who can write to you? | When to choose it? |
+| Kind | What it does | When to choose it? |
 |---|---|---|
-| **Compatible** (recommended, default) | Every OpenPGP program, e.g. Thunderbird, GnuPG, Proton, Outlook add-ins, OpenPGP phone apps | Whenever you don't know exactly what your correspondents use. |
-| **v4 with SEIPDv2** | Programs that know the newer encryption (AEAD), e.g. Proton, GnuPG 2.5 and later – **not older programs**: from there an encrypted mail to you arrives empty or not at all. | Only when all your correspondents use such programs. |
-| **Modern: post-quantum (v6)** | Only a few very new programs | To try it out, or for partners that explicitly support it – if the admin allows it. |
+| **Compatible** (recommended, default) | Every OpenPGP program can write to you encrypted, and you can read that mail in other programs too – after exporting the key, say. | Whenever you're not sure. |
+| **v4 with SEIPDv2** | Programs with RFC 9580 support encrypt to you with AEAD, all others as before. **If you also read your mail in another program**, it must be able to read SEIPDv2 – older programs show such mail empty. | Only if you read your mail only here or in programs that support SEIPDv2. |
+| **Modern: post-quantum (v6)** | Only a few very new programs can write to this key. | To try it out, or for partners that explicitly support it – if the admin allows it. |
 
 Technically "Compatible" and "v4 with SEIPDv2" are the same key (Ed25519/Cv25519, OpenPGP v4).
 They only differ in what they announce: "Compatible" asks for the proven method SEIPDv1, which every
@@ -260,11 +262,11 @@ takes it out again. By default none of this is active.
 ## Only readable in the app? {#nur-in-der-app}
 
 Not every mail program supports OpenPGP: without it an encrypted mail only shows up as an
-attachment. In this app it can be read, on any device with a
-browser. A quiet line above encrypted mail says so; **Do not show again** hides it, and **Settings
-→ Display → Notices** brings it back.
+attachment. In this app you can read it on any device with a browser – if it is encrypted to your
+key here. A quiet line above such mail says so; **Do not show again** hides it, and **Settings →
+Display → Notices** brings it back.
 
-To read the same mail in Thunderbird as well, [export your private key](#export).
+To read the same mail in another mail program as well, [export your private key](#export).
 
 ## S/MIME {#smime}
 
@@ -375,7 +377,7 @@ password, passkey or emergency code are enough.
 
 [[details:For experts]]
 - Keys: OpenPGP v4 with Ed25519/Cv25519, optionally v6 with ML-DSA-65+Ed25519 and
-  ML-KEM-768+X25519 (RFC 9580 and the post-quantum draft), generated with Sequoia.
+  ML-KEM-768+X25519 (RFC 9580 and RFC 9980), generated with Sequoia.
 - Every private key is encrypted with AES-256-GCM under a random ring key. The ring key is wrapped
   by the app key (Standard), scrypt from password or emergency code, HKDF from a passkey's PRF
   output, and X25519 for the admin's emergency access.

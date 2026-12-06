@@ -1204,7 +1204,11 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
     ctx["ai_opinion"] = s.scalar(select(AiOpinion).where(AiOpinion.message_id == msg.id)
                                  .order_by(AiOpinion.id.desc()).limit(1))
     ctx["bimi"] = logos_for(s, [msg], ui.bimi_logos, ui.simple_strict).get(msg.id)
-    ctx["e2e"] = cryptoweb.e2e_of(s, msg.id)     # lock / seal next to the subject
+    from .. import keystore
+    uid = tenancy.user_id()
+    sure = (keystore.user_prefs(s, uid)["confirmed"].get(keystore.norm_address(msg.from_addr or ""))
+            if uid and msg.from_addr else None)
+    ctx["e2e"] = cryptoweb.e2e_of(s, msg.id, sure)     # lock / seal next to the subject
     headers = raw_headers(raw)
     by_name: dict[str, list[str]] = {}
     for name, value in headers:
@@ -1218,8 +1222,9 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
     if tab == "message":
         shown, opened = (raw, e2eview.Opened("plain")) if raw_missing else e2eview.display_raw(s, request, msg, raw, True)
         ctx["opened"] = opened
-        # Apple Mail reads S/MIME itself – the hint is about OpenPGP only
-        ctx["app_only_hint"] = (opened.state != "plain" and opened.kind == "pgp"
+        # Apple Mail reads S/MIME itself – the hint is about OpenPGP only, and only where the app can
+        # read the mail: not for someone else's key, a refused or failed decryption (K42)
+        ctx["app_only_hint"] = (opened.state in ("open", "locked") and opened.kind == "pgp"
                                 and _crypto_hint_state(s) == {"app_only": True})
         body = extract_body(shown)
         if remote is None or opened.is_open:

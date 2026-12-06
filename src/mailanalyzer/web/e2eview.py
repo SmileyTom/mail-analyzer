@@ -108,12 +108,25 @@ def _outer_headers(raw: bytes, drop: tuple[str, ...] = ()) -> bytes:
     return b"\r\n".join(lines) + b"\r\n"
 
 
-def _sender_certs(s: Session, msg: Message, raw: bytes) -> list[tuple[bytes, str]]:
-    """Certificates that may have signed the mail: app users (internal directory,
-    confirmed), Web Key Directory (confirmed) and the mail's Autocrypt key (not)."""
+def _sender_certs(s: Session, msg: Message, raw: bytes, store=None) -> list[tuple[bytes, str]]:
+    """Certificates that may have signed the mail: the key whose fingerprint the user
+    compared with the sender (confirmed by the user, K45), app users (internal
+    directory, confirmed), Web Key Directory (confirmed) and the mail's Autocrypt key (not)."""
     from ..analysis import sender_keys
     addr = (msg.from_addr or "").strip().lower()
     out: list[tuple[bytes, str]] = []
+    uid = tenancy.user_id()
+    sure = keystore.user_prefs(s, uid)["confirmed"].get(keystore.norm_address(addr)) if addr and uid else None
+    if sure and store is not None:
+        from .. import cryptosend
+        try:
+            key = cryptosend.find_keys(s, store, [addr], {keystore.norm_address(addr): sure}).get(
+                keystore.norm_address(addr))
+        except Exception:                           # noqa: BLE001 – a key look-up never breaks reading
+            log.exception("confirmed key of the sender")
+            key = None
+        if key is not None and key.trust == "confirmed":
+            out.append((key.data, "confirmed"))
     if addr:
         for row in keystore.directory_lookup(s, [addr]).get(addr, [])[:5]:
             out.append((row.public_data, "app"))
@@ -130,12 +143,16 @@ def _sender_certs(s: Session, msg: Message, raw: bytes) -> list[tuple[bytes, str
 
 
 def _signature(signers: tuple[str, ...], certs: list[tuple[bytes, str]],
-               bad: tuple[str, ...] = ()) -> dict | None:
+               bad: tuple[str, ...] = (), unknown: tuple[str, ...] = ()) -> dict | None:
     if not signers and bad:
         # a known sender's signature that does not match the content (SR7 C6)
         source = next((src for data, src in certs if _fpr(data) == bad[0]), None)
         return {"status": "invalid", "fingerprint": bad[0], "source": source, "confirmed": False,
                 "from_match": True}
+    if not signers and unknown:
+        # signed, but by a key that is not known here (K44)
+        return {"status": "unknown_key", "fingerprint": unknown[0], "source": None, "confirmed": False,
+                "from_match": False}
     if not signers:
         return None
     for data, source in certs:
@@ -145,7 +162,7 @@ def _signature(signers: tuple[str, ...], certs: list[tuple[bytes, str]],
             continue
         if fpr in signers:
             return {"status": "valid", "fingerprint": fpr, "source": source,
-                    "confirmed": source in ("app", "wkd"), "from_match": True}
+                    "confirmed": source in ("confirmed", "app", "wkd"), "from_match": True}
     return {"status": "valid", "fingerprint": signers[0], "source": None, "confirmed": False, "from_match": False}
 
 
@@ -201,7 +218,7 @@ def open_for_view(s: Session, request: Request, msg: Message, raw: bytes, rememb
     key = keysweb.try_ring_key(s, request, uid)
     if key is None:
         return Opened("locked")
-    certs = _sender_certs(s, msg, raw)
+    certs = _sender_certs(s, msg, raw, request.app.state.store)
     for k in keystore.all_keys(s, uid)[:20]:
         try:
             secret = keystore.secret_of(s, uid, key, k)
@@ -209,7 +226,7 @@ def open_for_view(s: Session, request: Request, msg: Message, raw: bytes, rememb
         except (keystore.KeystoreError, pgpcrypt.PgpError):
             continue
         view, inner = _inner_view(_outer_headers(raw), out.data, form)
-        sig = _signature(out.signers, certs, out.bad_signers)
+        sig = _signature(out.signers, certs, out.bad_signers, out.unknown_signers)
         if sig is None:
             sig = _inner_signature(view, msg, certs)
         stored = bool(remember and policy.keep_plaintext
@@ -251,7 +268,8 @@ def _open_smime(s: Session, request: Request, msg: Message, raw: bytes, items: l
                 log.info("S/MIME message %s: own certificate listed, decryption failed: %s", msg.id, exc)
             continue
         view, inner = _inner_view(_outer_headers(raw), entity, "mime")
-        sig = _inner_signature(view, msg, _sender_certs(s, msg, raw), _smime_roots(request))
+        sig = _inner_signature(view, msg, _sender_certs(s, msg, raw, request.app.state.store),
+                               _smime_roots(request))
         stored = bool(remember and policy.keep_plaintext
                       and _remember(s, request, uid, msg, view, inner.get("Subject")))
         return Opened("open", view, inner.get("Subject"), sig, inner_headers=inner, stored=stored, kind="smime")
@@ -289,7 +307,8 @@ def _inner_signature(view: bytes, msg: Message, certs: list[tuple[bytes, str]],
     from ..analysis.base import AnalysisContext
     from ..parsing import raw_headers
     ctx = AnalysisContext(raw=view, headers=raw_headers(view), dns=None, now=datetime.now(timezone.utc),
-                          peer_keys=[c for c, src in certs if src in ("app", "wkd")], smime_roots=smime_roots)
+                          peer_keys=[c for c, src in certs if src in ("confirmed", "app", "wkd")],
+                          smime_roots=smime_roots)
     try:
         res = e2emod.E2eModule().run(ctx)
     except Exception:                               # noqa: BLE001 – the display never fails on this

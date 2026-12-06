@@ -6,10 +6,11 @@
      data-flagged="{{ 1 if p.flagged else 0 }}" {% if p.mark_read %}data-mark-read="1"{% endif %}>
   <div class="msg-head">
     <button type="button" class="pane-back">‹ {{ _("Zurück") }}</button>
-    <h1>{{ (p.opened.subject if p.opened and p.opened.subject else m.subject) or _("(kein Betreff)") }}{% if p.e2e %}{% set ee = p.e2e %}{% set sg = ee.sig or {} %}
+    <h1>{{ (p.opened.subject if p.opened and p.opened.subject else (p.e2e.subject if p.e2e and p.e2e.subject else m.subject)) or _("(kein Betreff)") }}{% if p.e2e %}{% set ee = p.e2e %}{% set sg = ee.sig or {} %}
       <a class="e2e-marks" href="/messages/{{ m.id }}/pane?tab=crypto{{ locq }}" data-pane="/messages/{{ m.id }}/pane?tab=crypto{{ locq }}" data-id="{{ m.id }}" data-tab="crypto">
       {%- if ee.encrypted %}<span class="st s-info" title="{{ _("Ende-zu-Ende verschlüsselt") }}">🔒 {{ _("verschlüsselt") }}</span>{% endif %}
       {%- if ee.signed %}{% if sg.status == "invalid" %}<span class="st s-fail" title="{{ _("Die digitale Signatur passt nicht zum Inhalt") }}">✗ {{ _("Signatur ungültig") }}</span>
+      {%- elif sg.status == "valid" and sg.by_user %}<span class="st s-pass" title="{{ _("Signatur gültig, den Schlüssel hast du mit dem Absender abgeglichen") }}">✓ {{ _("signiert") }}</span>
       {%- elif sg.status == "valid" and sg.confirmed and sg.from_match %}<span class="st s-pass" title="{{ _("Signatur gültig und bestätigt, Unterzeichner ist der Absender") }}">✓ {{ _("signiert") }}</span>
       {%- elif sg.status == "valid" %}<span class="st s-neutral" title="{{ _("Signatur gültig, Unterzeichner nicht bestätigt") }}">{{ _("signiert, nicht bestätigt") }}</span>
       {%- else %}<span class="st s-neutral" title="{{ _("Signatur hier nicht prüfbar") }}">{{ _("signiert, nicht prüfbar") }}</span>{% endif %}{% endif %}</a>{% endif %}</h1>

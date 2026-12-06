@@ -21,9 +21,11 @@ from __future__ import annotations
 
 import base64
 import binascii
+import bz2
 import hashlib
 import re
 import struct
+import zlib
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
@@ -566,9 +568,29 @@ class MessageInfo:
     cipher: str | None = None
     aead: str | None = None
     signatures: list[Signature] = field(default_factory=list)
-    compressed: bool = False
+    compressed: bool = False               # a compressed packet that could not be unpacked
     literal: bytes | None = None
     one_pass: int = 0
+
+
+def decompress(body: bytes) -> bytes | None:
+    """Content of a Compressed Data packet (RFC 9580 section 5.6) – at most
+    MAX_INPUT bytes, so that a compression bomb stays a broken packet."""
+    if not body:
+        return None
+    algo, data = body[0], body[1:]
+    try:
+        if algo == 0:
+            out = data
+        elif algo in (1, 2):                  # ZIP is raw deflate, ZLIB has a header
+            out = zlib.decompressobj(-15 if algo == 1 else 15).decompress(data, MAX_INPUT + 1)
+        elif algo == 3:
+            out = bz2.BZ2Decompressor().decompress(data, max_length=MAX_INPUT + 1)
+        else:
+            return None
+    except (zlib.error, OSError, ValueError, EOFError):
+        return None
+    return out if len(out) <= MAX_INPUT else None
 
 
 def _round_bits(bits: int) -> int:
@@ -578,8 +600,10 @@ def _round_bits(bits: int) -> int:
     return bits
 
 
-def describe_message(data: bytes) -> MessageInfo:
-    """Recipients and protection of an OpenPGP message (binary)."""
+def describe_message(data: bytes, _depth: int = 0) -> MessageInfo:
+    """Recipients and protection of an OpenPGP message (binary). A compressed
+    packet is unpacked and read as part of the message: ``gpg --sign`` writes a
+    signed message that way (K43)."""
     info = MessageInfo()
     for p in packets(data):
         b = p.body
@@ -623,7 +647,23 @@ def describe_message(data: bytes) -> MessageInfo:
         elif p.tag == 4:
             info.one_pass += 1
         elif p.tag == 8:
-            info.compressed = True
+            inner = decompress(b) if _depth < 2 else None
+            try:
+                sub = describe_message(inner, _depth + 1) if inner is not None else None
+            except PgpError:
+                sub = None
+            if sub is None:
+                info.compressed = True
+                continue
+            info.recipients += sub.recipients
+            info.passwords += sub.passwords
+            info.protection = info.protection or sub.protection
+            info.cipher, info.aead = info.cipher or sub.cipher, info.aead or sub.aead
+            info.signatures += sub.signatures
+            info.one_pass += sub.one_pass
+            info.compressed = info.compressed or sub.compressed
+            if info.literal is None:
+                info.literal = sub.literal
         elif p.tag == 11 and len(b) >= 6:
             fl = b[1]
             info.literal = b[2 + fl + 4:]
