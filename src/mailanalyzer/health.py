@@ -67,6 +67,9 @@ TEXTS = {
 }
 
 
+BACKUP_FAILED_BECAUSE = "Der letzte Backup-Lauf ist fehlgeschlagen: "
+
+
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -184,7 +187,11 @@ def backup_check(r: _Round, config) -> None:
     status = dict(row.value) if row is not None and row.value else {}
     last_ok = _aware(status.get("last_success_at"))
     if status.get("ok") is False:
-        r.hold("health", "health:backup", _data("backup_failed", "/status#backup"))
+        data = _data("backup_failed", "/status#backup")
+        reason = str(status.get("error") or "").strip()
+        if reason:      # the reason is a text of its own – the page and the webhook translate both parts
+            data["text"] = BACKUP_FAILED_BECAUSE + reason[:200]
+        r.hold("health", "health:backup", data)
     elif last_ok is not None and now - last_ok > BACKUP_OLD:
         r.hold("health", "health:backup", _data("backup_old", "/status#backup"))
     else:

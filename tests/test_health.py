@@ -120,7 +120,7 @@ def test_sync_backup_disk_and_geo(tmp_path, factory, sent, monkeypatch):
         s.get(Setting, "backup:status").value = {"ok": False, "error": "disk full"}
         s.commit()
     assert len(health.worker_checks(_config(tmp_path, backup=True), factory, NOW)) == 1
-    assert _open(factory)["health:backup"].data["text"] == health.TEXTS["backup_failed"]
+    assert _open(factory)["health:backup"].data["text"] == "Der letzte Backup-Lauf ist fehlgeschlagen: disk full"
 
 
 def test_one_broken_check_stops_no_other(tmp_path, factory, sent, monkeypatch):

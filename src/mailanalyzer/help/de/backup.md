@@ -85,7 +85,7 @@ Pfad, Datum, Absender, Empfänger, Betreff, Ordner, Message-ID, Prüfsumme (SHA-
 - Sehr lange Ordnernamen werden gekürzt und mit einer kurzen Prüfsumme eindeutig gemacht.
 
 Zusätzlich gibt es pro Postfach `_index.7z` mit einer Liste, welche Mail in welchem Archiv liegt,
-und im Backup-Ordner eine `LIESMICH.txt` mit dieser Anleitung.
+und im Backup-Ordner eine `README.txt` mit dieser Anleitung auf Deutsch und Englisch.
 
 ## Archive öffnen {#oeffnen}
 

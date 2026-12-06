@@ -73,13 +73,16 @@
       <div class="bcard-label">{{ _("Letzter Lauf") }}</div>
       {% if st.running %}<div>{{ _("läuft gerade …") }}</div>
       {% elif st.finished_at %}<div class="{% if st.ok %}ok-text{% else %}err-text{% endif %}">{{ "✓" if st.ok else "✗" }} {{ st.finished_at|dt }}</div>
-        {% if st.stats %}<div class="muted">{{ st.stats.written }} {{ _("geschrieben") }} · {{ st.stats.unchanged }} {{ _("unverändert") }} · {{ st.stats.messages }} {{ _("Mails") }}</div>{% endif %}
+        {% if st.stats %}<div class="muted">{{ st.stats.written }} {{ _("geschrieben") }} · {{ st.stats.unchanged }} {{ _("unverändert") }} · {{ st.stats.messages }} {{ _("Mails") }}</div>
+          {% for w in st.stats.warnings or [] %}<div class="warn-text small">{{ _("Hinweis: " ~ w) }}</div>{% endfor %}{% endif %}
       {% else %}<div class="muted">{{ _("noch keiner seit dem Update") }}</div>{% endif %}
       {% if st.next_run_at %}<div class="muted">{{ _("Nächster Lauf:") }} {{ st.next_run_at|dt }}</div>{% endif %}
     </div>
     <div class="bcard">
       <div class="bcard-label">{{ _("Letzte Prüfung") }}</div>
-      {% if vf.at %}<div class="{% if vf.ok %}ok-text{% else %}err-text{% endif %}">{{ "✓" if vf.ok else "✗" }} {{ vf.at|dt }}</div>
+      {% if vf.at and vf.ok and vf.skipped %}<div class="warn-text">{{ "–" if not vf.checked else "◐" }} {{ vf.at|dt }}</div>
+        <div class="muted">{% if vf.checked %}{{ _("Teilweise geprüft – bei {n} Postfächern liegen die Archive nur im Cloud-Speicher", n=vf.skipped) }}{% else %}{{ _("Nicht geprüft – die Archive liegen gerade nicht auf diesem Rechner, sondern nur im Cloud-Speicher") }}{% endif %}</div>
+      {% elif vf.at %}<div class="{% if vf.ok %}ok-text{% else %}err-text{% endif %}">{{ "✓" if vf.ok else "✗" }} {{ vf.at|dt }}</div>
         <div class="muted">{% if vf.ok %}{{ _("Stichprobe entschlüsselt und mit den Originalen verglichen") }}{% else %}{{ _(vf.error) if vf.error else _("Fehler – siehe unten") }}{% endif %}</div>
       {% else %}<div class="muted">{{ _("noch nie geprüft") }}</div>{% endif %}
     </div>
@@ -95,7 +98,7 @@
   <table class="grid">
     <tr><th>{{ _("Postfach") }}</th><th>{{ _("Geprüftes Archiv") }}</th><th>{{ _("Mails verglichen") }}</th><th>{{ _("Ergebnis") }}</th></tr>
     {% for a in vf.accounts %}<tr><td>{{ a.account }}</td><td class="mono">{{ a.archive or "–" }}</td><td>{{ a.checked }}</td>
-      <td class="{% if a.ok %}ok-text{% else %}err-text{% endif %}">{% if a.empty %}{{ _("leer – nichts zu sichern") }}{% else %}{{ "✓ ok" if a.ok else "✗ " ~ _(a.error or "") }}{% endif %}</td></tr>{% endfor %}
+      <td class="{% if a.ok %}ok-text{% elif a.skipped %}warn-text{% else %}err-text{% endif %}">{% if a.empty %}{{ _("leer – nichts zu sichern") }}{% elif a.skipped %}– {{ _(a.error or "") }}{% else %}{{ "✓ ok" if a.ok else "✗ " ~ _(a.error or "") }}{% endif %}</td></tr>{% endfor %}
   </table>
   {% endif %}
   {% if backup.accounts %}

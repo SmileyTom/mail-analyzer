@@ -83,7 +83,7 @@ with path, date, sender, recipients, subject, folder, Message-ID, checksum (SHA-
 - Very long folder names are shortened and made unique with a short checksum.
 
 In addition, each mailbox has an `_index.7z` listing which message is in which archive, and the
-backup folder holds a `LIESMICH.txt` with these instructions.
+backup folder holds a `README.txt` with these instructions in German and English.
 
 ## Opening archives {#oeffnen}
 

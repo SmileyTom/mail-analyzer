@@ -306,6 +306,10 @@ EN: dict[str, str] = {
     "gespeichert, aber nicht lesbar – secret.key aus dem Backup wiederherstellen": "stored but unreadable – restore secret.key from the backup",
     "Noch keine Archive vorhanden": "No archives yet",
     "Kein Archiv im Zielordner gefunden": "No archive found in the target folder",
+    "Nicht geprüft – die Archive liegen gerade nicht auf diesem Rechner, sondern nur im Cloud-Speicher":
+        "Not verified – the archives are currently not on this computer but only in the cloud storage",
+    "Teilweise geprüft – bei {n} Postfächern liegen die Archive nur im Cloud-Speicher":
+        "Partly verified – for {n} mailboxes the archives are only in the cloud storage",
     "Zu viele Kontakte in der Datei (höchstens 10 000)": "Too many contacts in the file (at most 10,000)",
     "Kontakt unbekannt": "Unknown contact",
     "Ungültige Adresse": "Invalid address",
@@ -1721,6 +1725,10 @@ EN.update({  # 1.8.0: AI as a second opinion on sign-ins
 
 EN_PREFIX: dict[str, str] = {
     "Letzter Backup-Lauf fehlgeschlagen: ": "Last backup run failed: ",
+    "Der letzte Backup-Lauf ist fehlgeschlagen: ": "The last backup run failed: ",
+    "Die Datei liegt gerade nicht auf diesem Rechner, sondern nur im Cloud-Speicher, und lässt sich deshalb nicht lesen: ":
+        "The file is currently not on this computer but only in the cloud storage, so it cannot be read: ",
+    "Hinweis: ": "Note: ",
     "Backup-Dienst nicht gestartet: ": "Backup service not started: ",
     "Mailserver meldet: ": "Mail server says: ",
     "Ausführbarer Dateityp ": "Executable file type ",
@@ -1742,7 +1750,9 @@ def t(text: str, lang: str = "de", **kwargs) -> str:
     if lang == "en":
         out = EN.get(text)
         if out is None:
-            out = next((en + plain[len(de):] for de, en in EN_PREFIX.items() if plain.startswith(de)), plain)
+            # the rest may be a text of its own ("Letzter Backup-Lauf fehlgeschlagen: " + reason)
+            out = next((en + (t(plain[len(de):], lang) if len(plain) > len(de) else "")
+                        for de, en in EN_PREFIX.items() if plain.startswith(de)), plain)
     return out.format(**kwargs) if kwargs else out
 
 

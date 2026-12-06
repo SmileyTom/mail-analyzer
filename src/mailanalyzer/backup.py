@@ -5,7 +5,7 @@ Output layout (one folder per account)::
     <target>/<account>/2023.7z        closed year
     <target>/<account>/2025-01.7z     current year: one archive per month
     <target>/<account>/_index.7z      index.csv: every message -> archive
-    <target>/LIESMICH.txt             how to open the archives
+    <target>/README.txt               how to open the archives (German and English)
     <target>/users/<name>/<account>/  mailboxes of further users (multi-user);
                                       the first admin's stay at the top level
 
@@ -25,13 +25,14 @@ An archive is only rewritten when its content changes (new, moved or
 deleted messages). On January 1st the previous year's month archives are
 replaced by one year archive automatically.
 
-Opening: Keka / The Unarchiver (macOS), 7-Zip (Windows), ``7zz x`` (CLI).
+Opening: any program that opens encrypted 7z archives (AES-256), or ``7zz x`` (CLI).
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import errno
 import hashlib
 import io
 import logging
@@ -74,8 +75,13 @@ ARCHIVE_RE = re.compile(r"^(\d{4})(?:-(\d{2}))?\.7z$")
 INDEX_NAME = "_index.7z"
 MANIFEST_FIELDS = ["path", "date", "from", "to", "subject", "folder", "message_id", "sha256",
                    "status", "deleted_at", "headers_only"]
-README = """mail-analyzer – E-Mail-Backup
-==============================
+README_NAME = "README.txt"
+OLD_README = "LIESMICH.txt"     # until 1.8.2: German only – removed when the new one is written
+README = """mail-analyzer – E-Mail-Backup / e-mail backup
+=============================================
+
+DEUTSCH
+-------
 
 Jeder Unterordner ist ein Postfach. Darin:
 
@@ -83,18 +89,80 @@ Jeder Unterordner ist ein Postfach. Darin:
   JJJJ-MM.7z   Mails eines Monats im laufenden Jahr
   _index.7z    index.csv – welche Mail in welchem Archiv liegt
 
-Die Archive sind mit AES-256 verschlüsselt (auch die Dateinamen).
-Öffnen mit dem Backup-Passwort:
-  macOS:   Keka oder The Unarchiver (Doppelklick), oder Terminal: 7zz x 2024.7z
-  iOS:     z. B. die Dateien-App mit einer 7z-fähigen App (iZip, Documents)
-  Windows: 7-Zip
+Die Archive haben das Format 7z und sind mit AES-256 verschlüsselt (auch die
+Dateinamen). Zum Öffnen braucht es das Backup-Passwort und ein Programm, das
+verschlüsselte 7z-Archive öffnet.
 
 Struktur im Archiv: <Ordner>/<Datum>_<Hash>.eml, gelöschte Mails unter _deleted/.
 Jede .eml ist byte-genau wie vom Server geliefert (DKIM-prüfbar).
 manifest.csv listet Datum, Absender, Empfänger, Betreff und Status.
 Ausnahme: headers_only=yes im Manifest – die Mail war zu groß, im Archiv
 stehen nur ihre Kopfzeilen. Vollständig liegt sie nur auf dem Mailserver.
+
+
+ENGLISH
+-------
+
+Each subfolder is a mailbox. Inside:
+
+  YYYY.7z      all messages of a closed year
+  YYYY-MM.7z   messages of a month in the current year
+  _index.7z    index.csv – which message is in which archive
+
+The archives are in 7z format and encrypted with AES-256 (file names too).
+To open them you need the backup password and a program that opens
+encrypted 7z archives.
+
+Layout inside an archive: <folder>/<date>_<hash>.eml, deleted messages under
+_deleted/. Every .eml is byte for byte what the server delivered (DKIM can be
+checked). manifest.csv lists date, sender, recipients, subject and status.
+Exception: headers_only=yes in the manifest – the message was too large, the
+archive only holds its headers. The full message is only on the mail server.
 """
+
+# A file a sync client keeps only in the cloud (a placeholder on this machine): it has a
+# size but takes no space, and reading or overwriting it fails here – the service cannot
+# make the client fetch it. Renaming over it and deleting it work.
+NOT_LOCAL = ("Die Datei liegt gerade nicht auf diesem Rechner, sondern nur im Cloud-Speicher, "
+             "und lässt sich deshalb nicht lesen: ")
+NOT_CHECKED = "Nicht geprüft – die Archive liegen gerade nicht auf diesem Rechner, sondern nur im Cloud-Speicher"
+_NOT_LOCAL_ERRNOS = {errno.EDEADLK, errno.EIO}
+
+
+def not_local(path: Path) -> bool:
+    """Whether the file is only a placeholder here (its content lies in the cloud)."""
+    try:
+        st = path.stat()
+    except OSError:
+        return False
+    return st.st_size > 0 and getattr(st, "st_blocks", 1) == 0
+
+
+def describe(exc: BaseException) -> str:
+    """An error for the status page: plain words where the cause is known, else as raised."""
+    name = getattr(exc, "filename", None)
+    if isinstance(exc, OSError) and name and exc.errno in _NOT_LOCAL_ERRNOS and not_local(Path(name)):
+        return NOT_LOCAL + Path(name).name
+    return f"{type(exc).__name__}: {exc}"
+
+
+def write_readme(folder: Path) -> str | None:
+    """Put the instructions into a backup folder. Written only when missing or different (no
+    daily upload by a sync client), by renaming over the old file – overwriting in place fails
+    for a file that lies only in the cloud. Never stops a run: returns the problem instead."""
+    data = README.encode("utf-8")
+    target = folder / README_NAME
+    try:
+        if not (target.is_file() and target.stat().st_size == len(data)):
+            tmp = folder / f".{README_NAME}.partial"
+            tmp.write_bytes(data)
+            os.replace(tmp, target)
+        (folder / OLD_README).unlink(missing_ok=True)
+    except OSError as exc:
+        log.warning("could not write %s: %s", target, exc)
+        return describe(exc)
+    return None
+
 
 
 @dataclass
@@ -453,9 +521,8 @@ class BackupRunner:
         try:
             stats = self._run()
         except Exception as exc:
-            update_setting(self.factory, STATUS_KEY, running=False, ok=False,
-                           error=f"{type(exc).__name__}: {exc}"[:500],
-                           finished_at=self.clock().isoformat())
+            update_setting(self.factory, STATUS_KEY, running=False, ok=False, stats=None,   # not the last run's
+                           error=describe(exc)[:500], finished_at=self.clock().isoformat())
             raise
         failed = stats.get("failed") or {}
         if failed:   # the other mailboxes were saved
@@ -476,7 +543,7 @@ class BackupRunner:
         self.refresh()
         default = self.bcfg.password()
         exe = seven_zip()
-        result = {"at": self.clock().isoformat(), "ok": True, "accounts": []}
+        result = {"at": self.clock().isoformat(), "ok": True, "accounts": [], "checked": 0, "skipped": 0}
         with self.factory() as s:
             states = list(s.scalars(select(BackupState).order_by(BackupState.account_id,
                                                                  BackupState.period)))
@@ -510,7 +577,12 @@ class BackupRunner:
                 entry["error"] = "Kein Archiv im Zielordner gefunden"
                 result["ok"] = False
                 continue
-            row = rng.choice(rows)
+            here = [r for r in rows if not not_local(acc_dir / r.archive_name)]
+            if not here:      # all of them lie only in the cloud: not an error, but not verified either
+                entry.update(skipped=True, error=NOT_CHECKED)
+                result["skipped"] += 1
+                continue
+            row = rng.choice(here)
             archive = acc_dir / row.archive_name
             entry["archive"] = row.archive_name
             try:
@@ -527,7 +599,12 @@ class BackupRunner:
                         raise RuntimeError(f"{m['path']}: Inhalt weicht vom Original ab")
                     entry["checked"] += 1
                 entry["ok"] = True
+                result["checked"] += 1
             except Exception as exc:
+                if not_local(archive):      # moved to the cloud meanwhile
+                    entry.update(skipped=True, checked=0, error=NOT_CHECKED)
+                    result["skipped"] += 1
+                    continue
                 entry["error"] = str(exc)[:400]
                 result["ok"] = False
         update_setting(self.factory, VERIFY_KEY, **result)
@@ -544,21 +621,22 @@ class BackupRunner:
         default = self.bcfg.password()
         now = self.clock()
         self.target.mkdir(parents=True, exist_ok=True)
-        (self.target / "LIESMICH.txt").write_text(README, encoding="utf-8")
-        stats = {"written": 0, "unchanged": 0, "removed": 0, "messages": 0, "failed": {}}
+        stats = {"written": 0, "unchanged": 0, "removed": 0, "messages": 0, "failed": {}, "warnings": []}
+        readmes = {self.target: write_readme(self.target)}
         for acc in self.config.all_accounts:
             if not acc.include_in_backup:
                 continue
             try:   # one broken mailbox (folder not writable, …) does not stop the others
                 root = self.owner_root(acc.owner_id)
-                if root != self.target:
+                if root not in readmes:
                     root.mkdir(parents=True, exist_ok=True)
-                    (root / "LIESMICH.txt").write_text(README, encoding="utf-8")
+                    readmes[root] = write_readme(root)
                 password, tag = self.password_for(acc.owner_id, default)
                 self._run_account(acc.id, password, now, stats, root / dir_name(acc.owner_id, acc.id), tag)
             except Exception as exc:
                 log.exception("[%s] backup failed", acc.id)
-                stats["failed"][acc.id] = f"{type(exc).__name__}: {exc}"[:200]
+                stats["failed"][acc.id] = describe(exc)[:300]
+        stats["warnings"] = sorted({w for w in readmes.values() if w})
         log.info("backup done: %s", stats)
         return stats
 
