@@ -46,8 +46,8 @@ Two gaps remain:
 
 - In the simple view, the **real sender address** is always shown below the name.
 - If the name mentions a well-known company but the address doesn't belong to it, the traffic
-  light is red: "Pretends to be … – but comes from …". The app knows about 40 companies that are
-  impersonated particularly often.
+  light is red: "The sender name names … – but the address belongs to …". See
+  [Well-known companies in the name](#marken).
 - A different email address inside the name is [[pill:high]]. A name mentioning another domain
   gets a [[pill:warn]].
 - Several or ambiguous sender lines are [[pill:high]].
@@ -55,6 +55,28 @@ Two gaps remain:
   at all, it is yellow with the default setting.
 
 [[shot:traffic-light-red|Red light: the name claims a company, the address isn't theirs]]
+
+## Well-known companies in the name {#marken}
+
+The app knows about 40 companies that fraudsters pretend to be particularly often – banks, parcel
+services, shops, mail providers – and for each one the domains it writes from. Subdomains count
+too.
+
+- **Red:** the display name names the company, the address belongs to none of its domains.
+- **Yellow:** only the address names the company (`company-team@…`), the name joins it to another
+  word ("CompanyService"), or a confirmed domain merely contains the name
+  (`company-help.example`). It is also yellow when a mailbox of this app presents itself with a
+  company name – usually a test message.
+- **Mail providers:** anybody can create an address on their mailbox domains. If someone presents
+  themselves as the provider and writes from such an ordinary address, the light is red. The
+  provider itself writes from its own subdomains or from a few fixed system addresses.
+- **Regional banks** have a great many domains of their own. A confirmed domain that follows
+  their naming scheme gives yellow as long as the domain is still new to you.
+
+The lists come with every update. An **admin** extends them for all users under *Settings →
+Brand detection*: more domains for a company, own companies, system addresses of mail providers
+and domains for which the check is switched off entirely – internal ones, say. Such an exception
+only applies when DMARC confirms the sender; otherwise anybody could pose as that domain.
 
 ## What you should do {#tun}
 
@@ -72,10 +94,22 @@ Two gaps remain:
   The indicators module reports "Several From headers" and "Ambiguous sender line" (parser
   differentials) as `high`.
 - Brand detection compares display name and local part the way a person reads them (fullwidth
-  letters, invisible characters and look-alike letters from other scripts are normalised;
-  a capital I for a small l or a zero for an O is caught). If the organisational domain isn't on the brand's list, the
-  light is red. A DMARC-authenticated domain that merely contains the brand name
-  (`brand-help.example`) turns it yellow.
+  letters, invisible characters and look-alike letters from other scripts are normalised; a
+  capital I for a small l or a zero for an O is caught). If the `From` domain is neither on the
+  brand's list nor below one of its entries, the light is red. The local part is only checked
+  when the name names no brand – a hit there is yellow. The sender's own address or domain in the
+  display name doesn't count.
+- Names with fewer than four letters and digits count only exactly as written (case included), as
+  a whole word and only in the display name.
+- Mailbox domains of mail providers never count as a brand's domain – only their subdomains and
+  the listed system addresses.
+- Yellow instead of red only with DMARC `pass`: the organisational domain contains the brand name,
+  it follows the naming scheme of regional banks, or the address is a mailbox of this app. For the
+  naming scheme the note goes away once you know the domain; with lure words such as `sicherheit`
+  or `login` in the domain name the scheme doesn't apply.
+- Admin exceptions cover the domain and its subdomains, only with DMARC `pass`. The Indicators
+  tab then shows a note. The check runs when a message is shown, so changes apply at once, also
+  to messages analysed earlier.
 - This is a heuristic for non-experts; the expert view shows the underlying data. The traffic
   light rules are in [The traffic light](traffic-light).
 [[/details]]

@@ -24,7 +24,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from . import secretbox, tenancy
+from . import brands, secretbox, tenancy
 from .config import AccountConfig, AppConfig, BackupConfig, ComposeConfig, ConfigError, UploadConfig
 from .db import session_scope
 from .models import Account, AccountRecord, AppUser, Setting, utcnow
@@ -283,6 +283,7 @@ class Live:
             self._version = version(s)
             self._config = effective(file_cfg, s)
             sync_accounts(s, self._config)
+            brands.load(s, self._config)
             self._key_missing = needs_key(s) and not self._key_ok()
 
     def get(self) -> AppConfig:
@@ -309,6 +310,7 @@ class Live:
                 changed = v != self._version
                 self._config = effective(self.file_cfg, s)
                 sync_accounts(s, self._config)
+                brands.load(s, self._config)
                 self._version = v
                 was_missing = self._key_missing
                 self._key_missing = needs_key(s) and not self._key_ok()

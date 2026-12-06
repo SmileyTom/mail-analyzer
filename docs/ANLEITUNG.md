@@ -100,7 +100,8 @@ steht die Bewertung mit den Gründen:
 
 - **„Absenderadresse“** – Betrüger schreiben den Namen einer bekannten Firma oder Bank als
   Namen, die Adresse dahinter lautet aber z. B. `konto@musterpay-service.example`. Die App zeigt
-  die Adresse hinter dem Namen immer an und warnt: *„Gibt sich als … aus – kommt aber von …“*.
+  die Adresse hinter dem Namen immer an und warnt: *„Der Absendername nennt … – die Adresse
+  gehört aber zu …“*.
 - **Links** öffnen sich in der einfachen Ansicht nicht sofort. Erst erscheint, **wohin der
   Link wirklich führt**. Steht dort nicht die erwartete Adresse: nicht öffnen.
 - **Anhänge**, die Programme enthalten (z. B. `rechnung.pdf.exe`), sind rot markiert. Nie öffnen.

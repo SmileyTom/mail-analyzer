@@ -46,8 +46,8 @@ Zwei Lücken bleiben:
 
 - In der einfachen Ansicht steht unter dem Namen immer die **echte Absenderadresse**.
 - Nennt der Name eine bekannte Firma, die Adresse gehört aber nicht zu ihr, ist die Ampel rot:
-  „Gibt sich als … aus – kommt aber von …“. Die App kennt dafür rund 40 Firmen, die besonders
-  oft vorgetäuscht werden.
+  „Der Absendername nennt … – die Adresse gehört aber zu …“. Mehr dazu unter
+  [Bekannte Firmen im Namen](#marken).
 - Steht im Namen eine andere E-Mail-Adresse, ist das [[pill:high]]. Nennt er eine fremde
   Domain, gibt es einen [[pill:warn]].
 - Mehrere oder mehrdeutige Absenderzeilen sind [[pill:high]].
@@ -55,6 +55,28 @@ Zwei Lücken bleiben:
   nicht bestätigen, ist sie in der Grundeinstellung gelb.
 
 [[shot:traffic-light-red|Rote Ampel: Der Name nennt eine Firma, die Adresse gehört nicht dazu]]
+
+## Bekannte Firmen im Namen {#marken}
+
+Die App kennt rund 40 Firmen, die Betrüger besonders oft vortäuschen – Banken, Paketdienste,
+Shops, Mail-Anbieter –, und zu jeder die Domains, von denen sie schreibt. Subdomains zählen mit.
+
+- **Rot:** Der Anzeigename nennt die Firma, die Adresse gehört zu keiner ihrer Domains.
+- **Gelb:** Nur die Adresse nennt die Firma (`firma-team@…`), der Name hängt sie an ein anderes
+  Wort („FirmaService“), oder eine bestätigte Domain enthält bloß den Namen
+  (`firma-hilfe.example`). Gelb ist es auch, wenn sich ein Postfach dieser App mit einem
+  Firmennamen meldet – meist eine Testnachricht.
+- **Mail-Anbieter:** Auf deren Postfach-Domains kann jeder eine Adresse anlegen. Nennt sich
+  jemand wie der Anbieter und schreibt von so einer gewöhnlichen Adresse, ist die Ampel rot. Der
+  Anbieter selbst schreibt von eigenen Subdomains oder von wenigen festen Systemadressen.
+- **Regionale Banken** haben sehr viele eigene Domains. Eine bestätigte Domain nach ihrem
+  Namensschema ergibt gelb, solange dir die Domain noch unbekannt ist.
+
+Die Listen kommen mit jedem Update. Ein **Admin** ergänzt sie unter *Einstellungen →
+Marken-Erkennung* für alle Benutzer: weitere Domains einer Firma, eigene Firmen,
+Systemadressen von Mail-Anbietern und Domains, für die die Prüfung ganz entfällt – etwa
+interne. Eine solche Ausnahme gilt nur, wenn DMARC den Absender bestätigt; sonst könnte sich
+jeder als diese Domain ausgeben.
 
 ## Was du tun solltest {#tun}
 
@@ -73,9 +95,21 @@ Zwei Lücken bleiben:
   mehrdeutig“ (Parser-Differenzen) als `high`.
 - Marken-Erkennung: Anzeigename und Local-Part werden so verglichen, wie ein Mensch sie liest
   (Vollbreiten-Zeichen, unsichtbare Zeichen und ähnliche Buchstaben anderer Schriften werden
-  normalisiert; großes I statt kleinem l oder Null statt O werden erkannt). Liegt die Org-Domain nicht auf der Liste der Marke,
-  ist die Ampel rot. Eine DMARC-bestätigte Domain, die den Markennamen nur enthält
-  (`marke-hilfe.example`), ergibt gelb.
+  normalisiert; großes I statt kleinem l oder Null statt O werden erkannt). Liegt die
+  `From`-Domain weder auf der Liste der Marke noch darunter, ist die Ampel rot. Den Local-Part
+  prüft die App nur, wenn der Name keine Marke nennt – ein Treffer dort ist gelb. Die eigene
+  Adresse oder Domain im Anzeigenamen zählt nicht.
+- Namen mit weniger als vier Buchstaben und Ziffern zählen nur in genau dieser Schreibweise
+  (Groß-/Kleinschreibung) als ganzes Wort und nur im Anzeigenamen.
+- Postfach-Domains von Mail-Anbietern zählen nie als Domain einer Marke, nur ihre Subdomains
+  und die eingetragenen Systemadressen.
+- Gelb statt rot nur mit DMARC `pass`: Die Org-Domain enthält den Markennamen, sie passt zum
+  Namensschema regionaler Banken, oder die Adresse ist ein Postfach dieser App. Beim
+  Namensschema entfällt der Hinweis, sobald dir die Domain bekannt ist; mit Lockwörtern wie
+  `sicherheit` oder `login` im Domain-Namen gilt das Schema nicht.
+- Ausnahmen des Admins gelten für die Domain und ihre Subdomains, nur bei DMARC `pass`. Die
+  Registerkarte Auffälligkeiten zeigt dann einen Hinweis. Die Prüfung läuft beim Anzeigen,
+  Änderungen gelten sofort, auch für schon analysierte Mails.
 - Heuristik für Laien; die Expertenansicht zeigt die Rohdaten. Die Ampel-Logik steht in
   [Die Ampel](traffic-light).
 [[/details]]

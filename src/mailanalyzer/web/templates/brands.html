@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% import "_ui.html" as kit with context %}
+{% block title %}{{ _("Marken-Erkennung") }} {{ _("– mail-analyzer") }}{% endblock %}
+{% block content %}
+<main class="page settings settings-wide brands-admin">
+  <div class="settings-head"><h1>{{ _("Einstellungen") }}</h1></div>
+  <div class="settings-layout">
+    {% set nav_active = "brands" %}
+    {% include "_settings_nav.html" %}
+    <div class="settings-body">
+  <h2 class="settings-title">{{ _("Marken-Erkennung") }}</h2>
+  {% if saved %}<p class="notice ok">{{ _("Gespeichert") }} ✓ {{ _("Die Änderung gilt sofort für alle Benutzer.") }}</p>{% endif %}
+  {% if errors %}<div class="warn" role="alert"><strong>{{ _("Nicht gespeichert:") }}</strong>
+    <ul>{% for msg, params in errors %}<li>{{ _(msg, **params) }}</li>{% endfor %}</ul></div>{% endif %}
+  <p class="s-intro">{{ _("Nennt der Absendername eine bekannte Firma, prüft die App, ob die Adresse zu einer Domain dieser Firma gehört – sonst ist die Ampel rot. Die eingebauten Listen kommen mit jedem Update. Hier ergänzt du sie für alle Benutzer dieser Installation; Änderungen gelten sofort, auch für schon analysierte Mails.") }}
+    <a href="/help/spoofing#marken">{{ _("Mehr dazu in der Hilfe") }}</a></p>
+
+  <form method="post" action="/settings/brands" class="ask-confirm" data-confirm="{{ _("Änderungen speichern? Sie gelten sofort für alle Benutzer.") }}">
+    {% call kit.group(title=_("Deine Ergänzungen"), note=_("Eine Angabe je Zeile; Zeilen mit # am Anfang sind Notizen. Eine Domain gilt mit allen Subdomains.")) %}
+      {% call kit.row(_("Domains ergänzen"), _("Weitere Domains einer eingebauten Marke, Format „Marke: domain1, domain2“. Mails von dort sind dann kein Markenmissbrauch mehr."), cls="stack") %}<textarea name="add" rows="4" spellcheck="false" autocomplete="off" placeholder="{{ _("Marke: newsletter.example, versand.example") }}">{{ form.add }}</textarea>{% endcall %}
+      {% call kit.row(_("Eingebaute Domains abschalten"), _("Gleiches Format, nur Domains aus der eingebauten Liste der Marke."), cls="stack") %}<textarea name="off" rows="2" spellcheck="false" autocomplete="off" placeholder="{{ _("Marke: alte-domain.example") }}">{{ form.off }}</textarea>{% endcall %}
+      {% call kit.row(_("Eingebaute Marken abschalten"), _("Ein Name je Zeile, genau wie in der Liste unten. Für diese Marke warnt die App dann gar nicht mehr."), cls="stack") %}<textarea name="disabled" rows="2" spellcheck="false" autocomplete="off">{{ form.disabled }}</textarea>{% endcall %}
+      {% call kit.row(_("Eigene Marken"), _("Weitere Firmen, deren Namen Betrüger bei euch vortäuschen könnten – etwa der eigene Arbeitgeber oder die Hausbank. Format „Name: domain1, domain2“. Namen unter vier Buchstaben und Ziffern zählen nur in genau dieser Schreibweise als ganzes Wort."), cls="stack") %}<textarea name="custom" rows="3" spellcheck="false" autocomplete="off" placeholder="{{ _("Beispiel GmbH: beispiel.example") }}">{{ form.custom }}</textarea>{% endcall %}
+      {% call kit.row(_("Systemadressen von Mail-Anbietern"), _("Eine Adresse je Zeile. Auf den Postfach-Domains der Anbieter (Liste unten) kann jeder eine Adresse anlegen; als Absender der Marke zählen dort nur diese Adressen."), cls="stack") %}<textarea name="system" rows="3" spellcheck="false" autocomplete="off" placeholder="{{ _("service@postfach-anbieter.example") }}">{{ form.system }}</textarea>{% endcall %}
+      {% call kit.row(_("Domains ohne Marken-Erkennung"), _("Eine Domain je Zeile, zum Beispiel interne Domains, deren Mails Firmennamen nennen dürfen. Die Prüfung entfällt für alle Benutzer – aber nur, wenn DMARC den Absender bestätigt; sonst könnte sich jeder als diese Domain ausgeben. In der Expertenansicht steht dann ein Hinweis."), cls="stack") %}<textarea name="exempt" rows="3" spellcheck="false" autocomplete="off" placeholder="{{ _("intern.example") }}">{{ form.exempt }}</textarea>{% endcall %}
+      <div class="s-actions"><button type="submit">{{ _("Speichern") }}</button>{% if last %} <span class="muted small">{{ _("Zuletzt geändert am {when} von {who}", when=last.at|dt, who=last.by) }}</span>{% endif %}</div>
+    {% endcall %}
+  </form>
+
+  <h3 class="s-section">{{ _("Wirksame Liste") }}</h3>
+  <p class="s-intro">{{ _("Eingebaute und eigene Marken mit den Domains, die als Absender gelten. Ergänzte Domains sind markiert, abgeschaltete durchgestrichen.") }}</p>
+  <div class="table-wrap s-group">
+  <table class="grid brand-table">
+    <thead><tr><th>{{ _("Marke") }}</th><th>{{ _("Domains") }}</th><th>{{ _("Herkunft") }}</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr{% if r.off %} class="muted"{% endif %}>
+        <td><strong>{{ r.name }}</strong></td>
+        <td class="mono">{% for d in r.domains %}{{ d }}{% if d in r.added %} <span class="tag-pill">{{ _("ergänzt") }}</span>{% endif %}{{ ", " if not loop.last }}{% endfor %}{% for d in r.gone %}{{ ", " if r.domains or not loop.first }}<s>{{ d }}</s>{% endfor %}</td>
+        <td>{% if r.off %}{{ _("abgeschaltet") }}{% elif r.custom %}{{ _("eigene") }}{% else %}{{ _("eingebaut") }}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+
+  <h3 class="s-section">{{ _("Eingebaute Regeln") }}</h3>
+  <details class="s-group"><summary>{{ _("Postfach-Domains für Nutzer") }} ({{ user_domains|length }})</summary>
+    <p class="muted">{{ _("Hier kann jeder eine Adresse anlegen. Die Domain selbst gilt deshalb nie als Domain einer Marke – nur ihre Subdomains und die Systemadressen.") }}</p>
+    <p class="mono">{{ user_domains|join(", ") }}</p></details>
+  <details class="s-group"><summary>{{ _("Eingebaute Systemadressen") }} ({{ builtin_system|length }})</summary>
+    <p class="mono">{{ builtin_system|join(", ") }}</p></details>
+  <details class="s-group"><summary>{{ _("Namensschemata") }} ({{ patterns|length }})</summary>
+    <p class="muted">{{ _("Marken mit sehr vielen eigenen Domains (regionale Banken): Eine vom Absender bestätigte Domain nach diesem Schema ergibt einen Hinweis (gelb), solange dir die Domain noch unbekannt ist. Mit einem Lockwort wie „sicherheit“ oder „login“ im Namen gilt das Schema nicht. Einzelne Domains trägst du oben unter „Domains ergänzen“ ein.") }}</p>
+    <ul>{% for name in patterns %}<li>{{ name }}</li>{% endfor %}</ul></details>
+    </div>
+  </div>
+</main>
+{% endblock %}

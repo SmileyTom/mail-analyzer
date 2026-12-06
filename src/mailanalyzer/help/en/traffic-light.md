@@ -27,8 +27,8 @@ Red means: at least one strong sign of forgery or fraud. That is the case when
   confirm it on arrival either. The sender address may then be [forged](spoofing) – very likely
   so if the domain asks for such mail to be rejected.
 - **the message poses as a well-known company:** the display name names a bank, a parcel service
-  or an online shop, but the message comes from an entirely different domain (“Pretends to be … –
-  but comes from …”). See [display name](phishing-tricks#display-name).
+  or an online shop, but the message comes from an entirely different domain (“The sender name
+  names … – but the address belongs to …”). See [Well-known companies in the name](spoofing#marken).
 - **the content check finds something critical:** a link that shows one address and opens
   another, a form asking for a password, an attachment that is really a program, and similar
   tricks ([Indicators](tab-indicators)).

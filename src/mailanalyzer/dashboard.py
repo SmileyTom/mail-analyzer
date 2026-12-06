@@ -84,7 +84,7 @@ def _aware(d: datetime | None) -> datetime | None:
 
 
 def _light(auth_dmarc, risk, analysis_version, from_name, from_addr, auth_dmarc_delivery=None,
-           contact_check=None, ai_verdict=None, lookalike: bool = False, **more) -> str:
+           contact_check=None, ai_verdict=None, lookalike: bool = False, known_orgs=None, **more) -> str:
     """The list's traffic light for one row – the same rule as the lists, MCP
     and the report (SR5 B5-06: the statistics had a copy of their own).
     ``more``: dmarc_via, source and the times for "checked long after delivery"."""
@@ -96,7 +96,7 @@ def _light(auth_dmarc, risk, analysis_version, from_name, from_addr, auth_dmarc_
     return level_for_list(SimpleNamespace(
         auth_dmarc=auth_dmarc, content_risk=risk, analysis_version=analysis_version, from_name=from_name,
         from_addr=from_addr, auth_dmarc_delivery=auth_dmarc_delivery, contact_check=contact_check,
-        ai_verdict=ai_verdict, **row), True, lookalike)
+        ai_verdict=ai_verdict, **row), True, lookalike, known_orgs)
 
 
 def _tls_version(value: str) -> str:
@@ -190,7 +190,7 @@ def build(s: Session, days: int = 90, account: str = "", now: datetime | None = 
         d.total += 1
         light = _light(dm, risk, av, name, addr, dm_delivery, cc, ai, dmarc_via=via, source=source,
                        delivered_at=delivered, first_seen_at=first_seen, auth_checked_at=checked,
-                       analyzed_at=analyzed)
+                       analyzed_at=analyzed, known_orgs=known)
         d.lights[light] += 1
         date = _aware(date)
         month = date.strftime("%Y-%m") if date else None

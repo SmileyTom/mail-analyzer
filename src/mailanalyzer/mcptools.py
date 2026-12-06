@@ -95,12 +95,13 @@ def _flags(s: Session, ids: list[int]) -> dict[int, set[str]]:
     return out
 
 
-from .verdict import lookalike_ids  # noqa: E402
+from .verdict import known_orgs, lookalike_ids  # noqa: E402
 
 
-def _summary(m, locs: dict, flags: dict, contacts: dict, base_url: str, red: set | frozenset = frozenset()) -> dict:
+def _summary(m, locs: dict, flags: dict, contacts: dict, base_url: str, red: set | frozenset = frozenset(),
+             known: set | None = None) -> dict:
     from .verdict import level_for_list
-    light = level_for_list(m, lookalike=m.id in red)
+    light = level_for_list(m, lookalike=m.id in red, known_orgs=known)
     return {
         "id": m.id,
         "date": _iso(m.date),
@@ -200,9 +201,9 @@ class Tools:
             rows = list(s.scalars(stmt.offset(offset).limit(limit)))
             ids = [m.id for m in rows]
             locs, flags, contacts = _locations(s, ids), _flags(s, ids), contact_addresses(s)
-            red = lookalike_ids(s, rows)
+            red, known = lookalike_ids(s, rows), known_orgs(s)
             return {"query": query, "total": total, "offset": offset,
-                    "messages": [_summary(m, locs, flags, contacts, self.base_url, red) for m in rows]}
+                    "messages": [_summary(m, locs, flags, contacts, self.base_url, red, known) for m in rows]}
 
     # --------------------------------------------------------------- message
     def get_message(self, id, include_headers: bool = False, include_body: bool = False) -> dict:
@@ -212,7 +213,7 @@ class Tools:
         with self.factory() as s:
             m = _message(s, id)
             locs, flags = _locations(s, [m.id]), _flags(s, [m.id])
-            out = _summary(m, locs, flags, contact_addresses(s), self.base_url, lookalike_ids(s, [m]))
+            out = _summary(m, locs, flags, contact_addresses(s), self.base_url, lookalike_ids(s, [m]), known_orgs(s))
             results = latest_results(s, m.id)
             ind = results.get("indicators")
             data = ind.result if ind is not None and isinstance(ind.result, dict) else {}
@@ -273,8 +274,9 @@ class Tools:
                 rows = [m]
             ids = [r.id for r in rows]
             locs, flags, contacts = _locations(s, ids), _flags(s, ids), contact_addresses(s)
-            red = lookalike_ids(s, rows)
-            return {"id": m.id, "messages": [_summary(r, locs, flags, contacts, self.base_url, red) for r in rows]}
+            red, known = lookalike_ids(s, rows), known_orgs(s)
+            return {"id": m.id, "messages": [_summary(r, locs, flags, contacts, self.base_url, red, known)
+                                             for r in rows]}
 
     # ------------------------------------------------------------ statistics
     def stats(self, days: int = 90, account: str = "") -> dict:
@@ -315,14 +317,14 @@ class Tools:
             return {"domain": dom, "days": days, "messages": 0}
         from collections import Counter
 
-        from .verdict import level_for_list, lookalike_ids
+        from .verdict import known_orgs, level_for_list, lookalike_ids
         out = {"domain": dom, "days": days, "messages": len(msgs),
                "first": _iso(min((m.date for m in msgs if m.date), default=None)),
                "last": _iso(max((m.date for m in msgs if m.date), default=None))}
         for k in ("auth_dmarc", "auth_dkim", "auth_spf", "content_risk"):
             out[k.replace("auth_", "") + "_results"] = dict(Counter(getattr(m, k) or "unknown" for m in msgs))
-        red = lookalike_ids(s, msgs)
-        out["traffic_light"] = dict(Counter(level_for_list(m, lookalike=m.id in red) for m in msgs))
+        red, known = lookalike_ids(s, msgs), known_orgs(s)
+        out["traffic_light"] = dict(Counter(level_for_list(m, lookalike=m.id in red, known_orgs=known) for m in msgs))
         signers = Counter(d for m in msgs for d in (m.dkim_domains or "").split())
         out["dkim_signing_domains"] = dict(signers.most_common(20))
         out["sender_addresses"] = dict(Counter((m.from_addr or "").lower() for m in msgs).most_common(20))

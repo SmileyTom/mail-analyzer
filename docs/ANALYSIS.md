@@ -38,9 +38,9 @@ the DNS changed.
 
 ## Simple view (traffic light)
 
-* **red** – an indicator of level `high`, DMARC `fail`, a display name (or local part)
-  claiming a well-known company (about 40 brands frequently abused in DE/EU phishing) while
-  the organisational domain is not one of the brand's, or a new sender whose domain is a
+* **red** – an indicator of level `high`, DMARC `fail`, a display name naming a well-known
+  company (about 40 brands frequently abused in DE/EU phishing) while the sender domain is not
+  one of the brand's, or a new sender whose domain is a
   look-alike of a domain the user corresponded with.
 * **yellow** – `warn` indicators; with the default "cautious" threshold also any message
   whose sender is not DMARC-authenticated.
@@ -62,12 +62,29 @@ A DMARC `pass` that rests on SPF alone, with the connecting IP guessed from the 
 the sender: that header may be the sender's own. Only a valid aligned DKIM signature or the
 provider's result does.
 
-Brand check: names are compared as a reader sees them (fullwidth letters, invisible characters
-and look-alike letters of other scripts are normalised). A sender naming a brand from a domain
-that is not the brand's is red. An authenticated (DMARC pass) domain that merely contains the
-brand name (`<brand>-hilfe.example`) is yellow – exactly what phishers register; regional banks
-with many own domains (`sparkasse-<place>.de`, `vr-bank-….de`) match a pattern and count as
-the brand. This is a heuristic for non-experts; the expert view shows the underlying data.
+Brand check (`brands.py`, `verdict.brand_check`): names are compared as a reader sees them
+(fullwidth letters, invisible characters and look-alike letters of other scripts are
+normalised). A display name naming a brand from a domain that is neither one of the brand's nor
+below one is red. The local part is only looked at when the name names no brand; a hit there is
+yellow. Names shorter than four letters and digits match only as written (case included), as a
+whole word, and only in the display name. The sender's own address or domain inside the display
+name doesn't count.
+
+Mailbox domains of mail providers, where anybody can have an address, are never a brand domain:
+only their subdomains and a short list of system addresses are. With DMARC `pass` some cases are
+yellow instead of red: a domain that merely contains the brand name (`<brand>-hilfe.example`) –
+exactly what phishers register; a domain in the naming scheme of regional banks with many own
+domains (`sparkasse-<place>.de`, `vr-bank-….de`), as long as the organisational domain is not
+known to the user (and never with a lure word such as `sicherheit` in it); a mailbox of this app
+presenting itself with a brand name (usually a test message).
+
+The built-in tables ship with the releases. Admins lay an overlay over them under *Settings →
+Brand detection* (setting `brand_lists`): more domains per brand, built-in domains or brands
+switched off, own brands, more system addresses, and sender domains exempt from the check –
+only when DMARC passes, for the domain and its subdomains. The check runs when a message is
+shown, so changes apply at once. Each change is recorded (time, admin, what changed); the page
+shows the last one. This is a heuristic for
+non-experts; the expert view shows the underlying data.
 
 Links in the simple view point to a check page first (`/go`), which shows the real target,
 punycode decoding, the target behind a gateway's link protection and the link findings. Only URLs that

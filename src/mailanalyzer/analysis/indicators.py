@@ -22,6 +22,7 @@ from email.utils import getaddresses
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, unquote
 
+from .. import brands
 from ..parsing import MAX_DEPTH, MAX_PARTS, extract_body, mime_parts, parse_from
 from ..textnorm import BIDI_CONTROLS, a_label, browser_host, browser_split, idn_confusion, skeleton, u_label, visible
 from .base import AnalysisContext, Module, ModuleResult
@@ -322,9 +323,11 @@ def _ext(name: str) -> list[str]:
 
 @lru_cache(maxsize=1)
 def brand_orgs() -> frozenset[str]:
-    """Organisational domains of the brands the traffic light knows."""
-    from ..verdict import BRANDS        # late: verdict imports the analysis package
-    return frozenset(org_domain(d) for domains in BRANDS.values() for d in domains)
+    """Organisational domains of the brands the traffic light knows (built-in and the admin's)."""
+    return frozenset(org_domain(d) for domains in brands.current().brands.values() for d in domains)
+
+
+brands.on_change(brand_orgs.cache_clear)
 
 
 def idn_finding(host: str, known_orgs, area: str, risky_title: str, plain_title: str) -> Finding:

@@ -8,6 +8,7 @@
   <a href="/settings/security" class="{% if nav_active == "security" %}active{% endif %}">{{ icon("lock") }} {{ _("Sicherheit") }}</a>
   <a href="/settings/encryption" class="{% if nav_active == "encryption" %}active{% endif %}">{{ icon("key") }} {{ _("Verschlüsselung") }}</a>
   {% if is_admin %}<a href="/settings/users" class="{% if nav_active == "users" %}active{% endif %}">{{ icon("users") }} {{ _("Benutzer") }}</a>{% endif %}
+  {% if is_admin %}<a href="/settings/brands" class="{% if nav_active == "brands" %}active{% endif %}">{{ icon("shield") }} {{ _("Marken-Erkennung") }}</a>{% endif %}
   <a href="/about" class="{% if nav_active == "about" %}active{% endif %}">{{ icon("info") }} {{ _("Über") }}</a>
   {% if is_admin %}<form method="post" action="/setup/restart" class="setup-restart"><button type="submit" class="link">{{ icon("restart") }} {{ _("Einrichtung erneut ausführen") }}</button></form>{% endif %}
   <a class="nav-credit muted" href="/about#credits">{{ _("von") }} SmileyTom ♥</a>

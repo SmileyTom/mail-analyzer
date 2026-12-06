@@ -41,6 +41,8 @@ ALLOWED_BYPASSES = {
     "web/assistantweb.py": (3, "admin: requests per user on shared providers (counts only); role of a provider's owner; "
                             "the installation-wide AI call limits (one settings row, read only)"),
     "web/usersweb.py": (3, "admin area: user list, changes, removing mail nobody has any more"),
+    "web/brandsweb.py": (2, "admin area: the brand lists of the whole installation (one settings row) and the "
+                            "record of their last change, written by the system"),
     "appconfig.py": (4, "account ids unique across users; configuration of the whole installation"),
     "auth.py": (2, "login: count users, find the user by name"),
     "users.py": (9, "admin area; revoking access keys on a login reset"),

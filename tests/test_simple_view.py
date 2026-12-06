@@ -36,7 +36,7 @@ def msg(**kw) -> Message:
 def test_claimed_brand():
     assert claimed_brand("PayPal Service", "konto@paypa1-service.top") == "PayPal"
     assert claimed_brand("PayPal", "service@paypal.de") is None
-    assert claimed_brand("Max", "paypal-team@mail.ru") == "PayPal"
+    assert claimed_brand("Max", "paypal-team@mail.ru") is None      # only the address names it: yellow (K30)
     assert claimed_brand("Dipl.-Ing. Meier", "m@meier.de") is None
     # regional banks: authenticated own domain that carries the name
     assert claimed_brand("Sparkasse KölnBonn", "info@sparkasse-koelnbonn.de", dmarc_pass=True) is None
@@ -61,7 +61,7 @@ def test_verdict_reasons(factory):
                      {"level": "info", "title": "egal"}], pending=False)
         assert v.level == "red" and v.impersonates == "PayPal" and v.sender_domain == "paypa1-service.top"
         texts = [r.text for r in v.reasons]
-        assert texts[0].startswith("Gibt sich als {brand}")
+        assert texts[0].startswith("Der Absendername nennt {brand}")
         assert any("Link zeigt eine andere Adresse" in t for t in texts)
         assert not any(t == "egal" for t in texts)
         ok = verdict(s, msg(from_name="Shop", from_addr="news@shop.de", auth_dmarc="pass"), [], pending=False)
@@ -97,7 +97,8 @@ def test_simple_view_in_pane_and_list(client):
     client.post("/settings/view", headers=ORIGIN, data={"back": "/mail"})
     pane = client.get(f"/messages/{mid}/pane").text
     assert "Wahrscheinlich Betrug" in pane and "Absenderadresse:" in pane
-    assert "Gibt sich als PayPal aus – kommt aber von paypa1-service.top." in pane
+    assert ("Der Absendername nennt PayPal – die Adresse gehört aber zu paypa1-service.top, keiner bekannten "
+            "Domain von PayPal.") in pane
     assert "Technische Details anzeigen" in pane and 'data-tab="headers"' not in pane
     assert "body?links=1" in pane and "allow-popups-to-escape-sandbox" in pane
     assert "Mail hierher ziehen" in client.get("/mail?view=uploads").text
@@ -111,7 +112,8 @@ def test_simple_view_in_pane_and_list(client):
     client.post("/settings", headers=ORIGIN, data={"layout": "three_column", "theme": "system", "density": "compact",
                                                    "page_size": "50", "language": "en"})
     assert "Probably fraud" in client.get(f"/messages/{mid}/pane").text
-    assert "Pretends to be PayPal – but comes from paypa1-service.top." in client.get(f"/messages/{mid}/pane").text
+    assert ("The sender name says PayPal – but the address belongs to paypa1-service.top, none of the known "
+            "domains of PayPal.") in client.get(f"/messages/{mid}/pane").text
 
 
 def test_link_check_page(client):

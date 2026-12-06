@@ -427,13 +427,13 @@ def refresh_loop(live, factory, stop) -> None:
 
 
 # ------------------------------------------------------------- display
-def eligible(m, strict: bool = True, lookalike: bool = False) -> bool:
+def eligible(m, strict: bool = True, lookalike: bool = False, known_orgs=None) -> bool:
     """A logo only for mail that is confirmed and looks fine: DMARC pass,
     checked in time, not uploaded, green traffic light, contact as usual."""
     from .verdict import checked_late, dmarc_ok, level_for_list
     return (m is not None and dmarc_ok(m.auth_dmarc, m.auth_dmarc_delivery, m.dmarc_via) and m.source != "upload"
             and not checked_late(m) and m.contact_check in (None, "ok")
-            and level_for_list(m, strict, lookalike) == "green")
+            and level_for_list(m, strict, lookalike, known_orgs) == "green")
 
 
 def logos_for(s, messages, mode: str, strict: bool = True, now: datetime | None = None) -> dict:
@@ -444,12 +444,12 @@ def logos_for(s, messages, mode: str, strict: bool = True, now: datetime | None 
     if mode == "off":
         return {}
     now = now or datetime.now(timezone.utc)
-    from .verdict import lookalike_ids
+    from .verdict import known_orgs, lookalike_ids
     messages = list(messages)
-    red = lookalike_ids(s, messages)
+    red, known = lookalike_ids(s, messages), known_orgs(s)
     want = {}
     for m in messages:
-        if eligible(m, strict, m.id in red):
+        if eligible(m, strict, m.id in red, known):
             want[m.id] = (m.from_addr or "").rpartition("@")[2].strip(">").lower()
     if not want:
         return {}

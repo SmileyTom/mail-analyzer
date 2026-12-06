@@ -315,7 +315,8 @@ def terms_json(lang: str) -> str:
 
 # Which explanation belongs to a traffic-light reason or a finding (German source texts, as stored)
 TEXT_TERMS = {
-    "Gibt sich als {brand} aus – kommt aber von {domain}.": "brand-impersonation",
+    "Der Absendername nennt {brand} – die Adresse gehört aber zu {domain}, keiner bekannten Domain von {brand}.":
+        "brand-impersonation",
     "Nennt sich {brand}, kommt aber von {domain} – gehört diese Domain wirklich zu {brand}?": "brand-impersonation",
     "Widersprüchlich: Dein Provider hat den Absender bei der Zustellung nicht bestätigt.": "dmarc-conflict",
     "Absender bestätigt: Die Mail kommt wirklich von {org}.": "dmarc",

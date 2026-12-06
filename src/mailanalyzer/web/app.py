@@ -55,7 +55,8 @@ from ..settings import (compose_limits, effective_ui, reset_compose_limits, rese
 from ..parsing import (body_text, decode_header_value, extract_body, mime_parts, mime_tree,
                        parsed_header_text, raw_headers, summarize)
 from ..storage import RawStore
-from ..verdict import level_for_list, lookalike_ids, verdict as verdict_of, _plain as verdict_plain
+from ..verdict import known_orgs as verdict_known_orgs, level_for_list, lookalike_ids, verdict as verdict_of, \
+    _plain as verdict_plain
 from ..threads import key_from_raw
 from .sanitize import content_disposition, frame_csp, render_frame, render_plain, sanitize_html
 from ..i18n import t as translate
@@ -797,6 +798,17 @@ def _reason_params(ctx, params) -> dict:
 templates.env.filters["tp"] = _reason_params
 
 
+def _brand_exempt(m) -> bool:
+    """The admin switched brand detection off for this confirmed sender's domain (K57)."""
+    from .. import brands
+    from ..verdict import _domain, dmarc_ok
+    return (m is not None and brands.exempt(_domain(m.from_addr))
+            and dmarc_ok(m.auth_dmarc, m.auth_dmarc_delivery, getattr(m, "dmarc_via", None)))
+
+
+templates.env.globals["brand_exempt"] = _brand_exempt
+
+
 @pass_context
 def _describe_contact(ctx, ca) -> str:
     """Expected authentication of a contact address, in the UI language."""
@@ -878,7 +890,7 @@ templates.env.filters["hl"] = _highlight
 def _light_filter(ctx, m, strict=True):
     # look-alike senders of the page's list come from the view (lookalike_ids) – red
     # in every list, as in the reading pane (SR5 B5-06)
-    return level_for_list(m, strict, m.id in (ctx.get("lookalike_ids") or ()))
+    return level_for_list(m, strict, m.id in (ctx.get("lookalike_ids") or ()), ctx.get("known_orgs"))
 
 
 templates.env.filters["light"] = _light_filter
@@ -1369,6 +1381,7 @@ def mail(
             "writable_ids": {a.id for a in config.accounts if a.mode == "read_write"},
             "messages": messages,
             "lookalike_ids": lookalike_ids(s, [m for m, _, _ in messages]),
+            "known_orgs": verdict_known_orgs(s),
             "has_more": has_more,
             "page": page,
             "title": title,
@@ -2519,7 +2532,7 @@ def _backup_password_set(config: AppConfig) -> bool:
 
 # --------------------------------------------------------------- login routes
 from . import aboutweb, accountsweb, assistantweb, authweb, composeweb, contactsweb, mcpweb, setupweb  # noqa: E402  (need templates & helpers defined above)
-from . import usersweb  # noqa: E402
+from . import brandsweb, usersweb  # noqa: E402
 from . import helpweb, keysweb, themeweb  # noqa: E402
 
 app.include_router(setupweb.router)
@@ -2531,6 +2544,7 @@ app.include_router(contactsweb.router)
 app.include_router(mcpweb.router)
 app.include_router(assistantweb.router)
 app.include_router(usersweb.router)
+app.include_router(brandsweb.router)
 app.include_router(themeweb.router)
 app.include_router(helpweb.router)
 app.include_router(keysweb.router)

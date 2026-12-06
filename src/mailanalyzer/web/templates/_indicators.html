@@ -4,6 +4,7 @@
 {% set AREA = {"sender": _("Absender"), "link": "Link", "form": _("Formular"), "attachment": _("Anhang"), "structure": _("Aufbau")} %}
 {% if I and I.result %}{% set X = I.result %}
 <p><span class="st s-{{ I.status }}">{{ LV.get(I.status, I.status) }}</span> {% set nh = X.findings|selectattr("level", "eq", "high")|list|length %}{% set nw = X.findings|selectattr("level", "eq", "warn")|list|length %}{% if nh %}{{ nh }} {{ _("kritisch") }}{% endif %}{% if nh and nw %}, {% endif %}{% if nw %}{{ nw }} {{ _("Hinweis(e)") }}{% endif %}{% if not nh and not nw %}{{ _("keine Auffälligkeiten") }}{% endif %} · {{ X.link_count }} {{ _("Links") }}, {{ X.attachments|length }} {{ _("Anhänge") }}</p>
+{% if brand_exempt(p.msg) %}<p class="muted">{{ _("Marken-Erkennung für diese Domain abgeschaltet (Einstellung des Admins)") }}</p>{% endif %}
 {% if X.findings %}
 <table class="grid findings">
   <tr><th></th><th>{{ _("Bereich") }}</th><th>{{ _("Befund") }}</th><th>{{ _("Details") }}</th></tr>

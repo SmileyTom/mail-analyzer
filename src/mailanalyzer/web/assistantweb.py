@@ -551,10 +551,11 @@ async def assistant_ask(request: Request):
         answer = await run_in_threadpool(ask, cfg, question, tools, log_call)
     except AssistantError as exc:
         return _page(request, question=question, answer=None, error=str(exc), messages=[])
-    from ..verdict import lookalike_ids
+    from ..verdict import known_orgs, lookalike_ids
     with factory() as s:
         msgs = [m for m in (s.get(Message, i) for i in answer.message_ids[:30]) if m is not None]
-        red = lookalike_ids(s, msgs)
+        red, known = lookalike_ids(s, msgs), known_orgs(s)
         for m in msgs:
             s.expunge(m)
-    return _page(request, question=question, answer=answer, error="", messages=msgs, lookalike_ids=red)
+    return _page(request, question=question, answer=answer, error="", messages=msgs, lookalike_ids=red,
+                 known_orgs=known)

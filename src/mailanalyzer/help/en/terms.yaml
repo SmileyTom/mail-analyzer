@@ -269,12 +269,12 @@ dmarc-rate:
 # --- extra terms for findings shown in the app ---
 
 brand-impersonation:
-  title: Impersonated company
+  title: Company name in the sender
   text: >-
-    The name claims a well-known company, but the address doesn't belong to it. The traffic light
-    is red then.
+    The sender names a well-known company, but the address belongs to none of its domains. If the
+    display name names the company, the traffic light is red; in weaker cases yellow.
   diagram: spoofing
-  more: spoofing#ergebnis
+  more: spoofing#marken
 
 contact-check:
   title: Address book check

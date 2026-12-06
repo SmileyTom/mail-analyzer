@@ -30,7 +30,8 @@ Rot bedeutet: Mindestens ein starkes Zeichen für Fälschung oder Betrug. Das is
   wahrscheinlich.
 - **sich die Mail als bekannte Firma ausgibt:** Der angezeigte Name nennt etwa eine Bank, einen
   Paketdienst oder einen Onlineshop, die Mail kommt aber von einer ganz anderen Domain
-  („Gibt sich als … aus – kommt aber von …“). Siehe [Anzeigename](phishing-tricks#display-name).
+  („Der Absendername nennt … – die Adresse gehört aber zu …“). Siehe
+  [Bekannte Firmen im Namen](spoofing#marken).
 - **die Prüfung des Inhalts etwas Kritisches findet:** ein Link, der etwas anderes anzeigt, als
   er öffnet, ein Formular mit Passwortfeld, ein Anhang, der in Wahrheit ein Programm ist, und
   ähnliche Tricks ([Auffälligkeiten](tab-indicators)).

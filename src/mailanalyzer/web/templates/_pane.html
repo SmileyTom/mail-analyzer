@@ -44,7 +44,7 @@
       {% if p.simple %}
       <div class="sender-simple">{% if p.bimi %}<img class="bimi-logo" src="/bimi/{{ p.bimi.sha256 }}.svg" alt="{{ _("Markenlogo") }}" title="{{ _("Markenlogo (BIMI)") }} · {% if p.bimi.source == 'vmc' %}{{ _("geprüftes Markenzertifikat von") }} {{ p.bimi.issuer }}{% else %}{{ _("ohne Zertifikat") }}{% endif %}">{% endif %}<strong>{{ m.from_name or m.from_addr or _("(kein Absender)") }}</strong>
         {% if m.from_addr %}<div class="real-sender {% if v and v.impersonates %}fake{% endif %}">{{ _("Absenderadresse:") }} <code>{{ m.from_addr }}</code>{% if v and v.known_sender %} <span class="known">✓ {{ _("bekannt") }}</span>{% endif %}</div>{% endif %}
-        {% if v and v.impersonates %}<div class="impersonation">{{ _("Gibt sich als") }} <strong>{{ v.impersonates }}</strong> {{ _("aus – kommt aber von") }} <strong>{{ v.sender_domain }}</strong></div>{% endif %}
+        {% if v and v.impersonates %}<div class="impersonation">{{ _("Der Absendername nennt") }} <strong>{{ v.impersonates }}</strong> {{ _("– die Adresse gehört aber zu") }} <strong>{{ v.sender_domain }}</strong></div>{% endif %}
       </div>
       {% else %}
       <div>{% if p.bimi %}<img class="bimi-logo" src="/bimi/{{ p.bimi.sha256 }}.svg" alt="{{ _("Markenlogo") }}" title="{{ _("Markenlogo (BIMI)") }} · {% if p.bimi.source == 'vmc' %}{{ _("geprüftes Markenzertifikat von") }} {{ p.bimi.issuer }}{% else %}{{ _("ohne Zertifikat") }}{% endif %}">{% endif %}<strong>{{ m.from_name or "" }}</strong> {% if m.from_addr %}&lt;{{ m.from_addr }}&gt;{% endif %}</div>

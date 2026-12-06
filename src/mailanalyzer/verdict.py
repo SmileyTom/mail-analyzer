@@ -24,55 +24,20 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from .analysis.dmarccheck import org_domain
+from . import brands
 from .help import term_for
 from .models import Message
 from .textnorm import skeleton
 
-# Companies that phishing mails like to pretend to be: name in the display
-# name → organisational domains that may legitimately send as them.
-BRANDS: dict[str, tuple[str, ...]] = {
-    "PayPal": ("paypal.com", "paypal.de", "paypal-communication.com"),
-    "Amazon": ("amazon.de", "amazon.com", "amazon.co.uk", "amazon.fr", "amazon.it", "amazon.es",
-               "amazon.nl", "amazon.at", "amazonses.com", "amazonaws.com"),
-    "Apple": ("apple.com", "icloud.com", "me.com"),
-    "Microsoft": ("microsoft.com", "outlook.com", "office.com", "live.com", "microsoftonline.com"),
-    "Google": ("google.com", "gmail.com", "youtube.com"),
-    "Netflix": ("netflix.com",),
-    "Sparkasse": ("sparkasse.de", "s-payment.com", "sparkasse-online.de", "f-i.de"),
-    "Volksbank": ("vr.de", "volksbank.de", "fiduciagad.de", "atruvia.de"),
-    "Postbank": ("postbank.de",),
-    "Commerzbank": ("commerzbank.de", "commerzbank.com"),
-    "Deutsche Bank": ("db.com", "deutsche-bank.de"),
-    "DKB": ("dkb.de",),
-    "N26": ("n26.com",),
-    "comdirect": ("comdirect.de",),
-    "Consorsbank": ("consorsbank.de",),
-    "Klarna": ("klarna.com", "klarna.de"),
-    "DHL": ("dhl.de", "dhl.com", "deutschepost.de"),
-    "Deutsche Post": ("deutschepost.de", "dhl.de"),
-    "DPD": ("dpd.de", "dpd.com"),
-    "Hermes": ("myhermes.de", "hermesworld.com", "hermes-europe.eu"),
-    "UPS": ("ups.com",),
-    "FedEx": ("fedex.com",),
-    "eBay": ("ebay.de", "ebay.com"),
-    "Telekom": ("telekom.de", "t-online.de", "telekom.com"),
-    "Vodafone": ("vodafone.de", "vodafone.com"),
-    "O2": ("o2online.de", "telefonica.de"),
-    "1&1": ("1und1.de", "1and1.com", "ionos.de"),
-    "GMX": ("gmx.net", "gmx.de", "gmx.at", "gmx.ch"),
-    "WEB.DE": ("web.de",),
-    "Booking.com": ("booking.com",),
-    "Zalando": ("zalando.de", "zalando.com"),
-    "Check24": ("check24.de",),
-    "Finanzamt": ("elster.de", "bzst.de"),
-    "Bundesagentur für Arbeit": ("arbeitsagentur.de",),
-    "Instagram": ("instagram.com", "facebookmail.com"),
-    "Facebook": ("facebook.com", "facebookmail.com", "meta.com"),
-    "WhatsApp": ("whatsapp.com",),
-}
-# in longer names I/l/1 and o/0 are taken for each other ("PayPaI", "Amaz0n");
-# short ones (O2, UPS) would match ordinary text that way
+# The brand tables – built-in plus the admin's additions – live in brands.py (K57).
+# In longer names I/l/1 and o/0 are taken for each other ("PayPaI", "Amaz0n");
+# short ones (O2, UPS) would match ordinary text that way.
 _ALIKE = {"l": "[l1i]", "i": "[il1]", "o": "[o0]"}
+SHORT = 4       # names with fewer letters and digits count only as written, in the display name (K30)
+
+
+def _key(name: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", skeleton(name))
 
 
 def _brand_rx(name: str) -> re.Pattern:
@@ -80,31 +45,52 @@ def _brand_rx(name: str) -> re.Pattern:
     separators between letters ("Pay Pal", "P.a.y.P.a.l", "Pay·Pal", "Pay⠀Pal"
     with a Braille blank) (SR4 B4-02, SR5 B5-04). Every character that is no
     Latin letter or digit after the skeleton separates – punctuation, symbols,
-    spaces of any kind."""
+    spaces of any kind. A short name (UPS, O2) only as written: same case, a
+    whole word – "Ups, …" is no parcel service (K30); it is matched against
+    the skeleton that keeps the case."""
+    if len(_key(name)) < SHORT:
+        return re.compile(r"(?<![A-Za-z0-9])" + re.escape(skeleton(name, lower=False)) + r"(?![A-Za-z0-9])")
     letters = [c for c in skeleton(name) if not c.isspace()]
     fuzzy = sum(c.isalpha() for c in letters) >= 4
     parts = [(_ALIKE.get(c) if fuzzy else None) or re.escape(c) for c in letters]
     return re.compile(r"(?<![a-z0-9])" + r"[^a-z0-9]{0,2}".join(parts) + r"(?![a-z0-9])")
 
 
-_BRAND_RE = {name: _brand_rx(name) for name in BRANDS}
 # words that phishers join to a brand name ("PayPalService", "AmazonKonto");
 # a plain word that merely contains a brand ("Amazonas") does not count
 _AFFIX = {"service", "services", "support", "security", "secure", "sicherheit", "kundenservice",
           "kundendienst", "konto", "account", "accounts", "team", "help", "hilfe", "info", "online", "login",
           "verify", "verification", "billing", "payment", "payments", "pay", "mail", "notice", "notification",
           "alert", "alerts", "update", "my", "mein", "center", "centre", "id", "de", "com", "inc", "official"}
-_WORD_KEYS = {b: k for b in BRANDS if len(k := re.sub(r"[^a-z0-9]", "", skeleton(b))) >= 4}
+
+
+class _Index:
+    """The patterns of the current brand names (rebuilt when the tables change)."""
+
+    def __init__(self, names):
+        self.rx = {n: _brand_rx(n) for n in names}
+        self.short = {n for n in names if len(_key(n)) < SHORT}
+        self.words = {n: k for n in names if len(k := _key(n)) >= SHORT}
+
+
+_index: _Index | None = None
+
+
+def _idx() -> _Index:
+    global _index
+    if _index is None:
+        _index = _Index(brands.current().brands)
+    return _index
 
 
 def _brand_in_word(name: str | None, addr: str | None) -> str | None:
     """A brand name (four letters or more) joined to another word as a new
     word starts – "PayPalService", "SicherheitAmazon", "paypal-konto" is caught
     by the brand pattern already (SR5 B5-04)."""
-    text = skeleton(f"{name or ''} {(addr or '').split('@')[0]}", lower=False)
+    text = skeleton(f"{_strip_own(name, addr)} {(addr or '').split('@')[0]}", lower=False)
     for word in re.findall(r"[A-Za-z0-9]+", text):
         low = word.lower()
-        for brand, key in _WORD_KEYS.items():
+        for brand, key in _idx().words.items():
             i = low.find(key)
             if i < 0 or low == key:
                 continue
@@ -190,45 +176,48 @@ def _domain(addr: str | None) -> str:
     return (addr or "").rpartition("@")[2].lower().strip(">. ") if addr and "@" in addr else ""
 
 
-# Brands with many own domains (regional banks): an authenticated (DMARC pass)
-# domain of this form counts as the brand.
-BRAND_DOMAIN_PATTERNS: dict[str, re.Pattern] = {
-    "Sparkasse": re.compile(r"(?:[a-z0-9-]+-)?(?:sparkasse|ksk|kreissparkasse|stadtsparkasse)[a-z0-9-]*\.de"),
-    "Volksbank": re.compile(r"(?:[a-z0-9-]+-)?(?:vr|vrbank|volksbank|raiffeisenbank|raiba)(?:-[a-z0-9-]+)?\.de"),
-}
+def _strip_own(name: str | None, addr: str | None) -> str:
+    """The display name without the sender's own address and domain – a name
+    like "max@gmx.example" names no brand (K55)."""
+    text = name or ""
+    if addr and "@" in addr:
+        for part in (addr, addr.rpartition("@")[2]):
+            text = re.sub(re.escape(part), " ", text, flags=re.I)
+    return text
 
 
-def _named_brand(name: str | None, addr: str | None) -> str | None:
-    text = skeleton(f"{name or ''} {(addr or '').split('@')[0]}")
-    return next((b for b, rx in _BRAND_RE.items() if rx.search(text)), None)
+def _named(name: str | None, addr: str | None) -> list[tuple[str, str]]:
+    """The brands the display name names ("name") – or, if it names none, the
+    local part of the address ("local")."""
+    idx = _idx()
+    shown = _strip_own(name, addr)
+    low, cased = skeleton(shown), skeleton(shown, lower=False)
+    out = [(b, "name") for b, rx in idx.rx.items() if rx.search(cased if b in idx.short else low)]
+    if not out:
+        local = skeleton((addr or "").split("@")[0])
+        out = [(b, "local") for b, rx in idx.rx.items() if b not in idx.short and rx.search(local)]
+    return out
 
 
-@lru_cache(maxsize=20_000)   # senders repeat a lot (statistics over many messages)
-def claimed_brand(name: str | None, addr: str | None, dmarc_pass: bool = False) -> str | None:
-    """A well-known company named in the display name (or the address' local
-    part) although the mail does not come from one of its domains. Names are
-    compared as a reader sees them: fullwidth, invisible and look-alike
-    letters of other scripts do not hide the brand.
-
-    An authenticated (DMARC pass) domain that merely contains the brand name
-    (paypal-hilfe.example) is not red but a look-alike, see ``brand_lookalike``."""
-    domain = _domain(addr)
-    if not domain:
-        return None
-    brand = _named_brand(name, addr)
-    if brand is None:
-        return None
-    org = org_domain(domain)
-    if org in {org_domain(d) for d in BRANDS[brand]}:
-        return None
-    if dmarc_pass and (_brand_pattern_ok(brand, org) or _contains_brand(brand, org)):
-        return None
-    return brand
+def belongs(brand: str, addr: str) -> bool:
+    """The address may write as ``brand``: one of its domains or a subdomain – the
+    user domain of a mailbox provider itself only with a system address (K29)."""
+    low = (addr or "").lower()
+    domain = _domain(low)
+    domains = brands.current().brands.get(brand, ())
+    if domain in brands.USER_DOMAINS:
+        return low in brands.current().system and brands.in_domains(domain, domains)
+    return brands.in_domains(domain, domains)
 
 
-def _brand_pattern_ok(brand: str, org: str) -> bool:
-    rx = BRAND_DOMAIN_PATTERNS.get(brand)
-    return bool(rx and rx.fullmatch(org))
+def _pattern_ok(brand: str, org: str) -> bool:
+    """A domain in the naming scheme of a brand with many own domains – never
+    with a lure word next to the name ("sparkasse-sicherheit.de", K33)."""
+    rx = brands.PATTERNS.get(brand)
+    if not rx or not rx.fullmatch(org):
+        return False
+    label = org.split(".")[0]
+    return not any(w in label for w in brands.LURE_WORDS)
 
 
 def _contains_brand(brand: str, org: str) -> bool:
@@ -236,35 +225,85 @@ def _contains_brand(brand: str, org: str) -> bool:
     return bool(key) and key in re.sub(r"[^a-z0-9]", "", org.split(".")[0])
 
 
-@lru_cache(maxsize=20_000)
-def brand_lookalike(name: str | None, addr: str | None, dmarc_pass: bool = False) -> str | None:
-    """The brand named by an authenticated sender whose own domain only contains
-    the brand name – exactly what phishers register. Caution, not red."""
+@dataclass(frozen=True)
+class BrandHit:
+    brand: str
+    kind: str       # claimed | local | own | lookalike | pattern | joined
+
+
+@lru_cache(maxsize=20_000)   # senders repeat a lot (statistics over many messages)
+def brand_check(name: str | None, addr: str | None, ok: bool = False) -> BrandHit | None:
+    """The one brand rule for the reading pane, the list, the statistics, MCP and
+    the report. Names are compared as a reader sees them: fullwidth, invisible and
+    look-alike letters of other scripts do not hide the brand. ``ok``: DMARC passed.
+
+    - ``claimed`` (red): the display name names a brand, the address belongs to
+      none of its domains;
+    - ``local`` (yellow): only the address names it ("paypal-team@…", K30);
+    - ``own`` (yellow): the address is a confirmed mailbox of this app – a test
+      message or a report of a mail program (K31);
+    - ``lookalike`` (yellow): a confirmed domain that merely contains the name;
+    - ``pattern`` (yellow while the domain is new to you): a confirmed domain in
+      the naming scheme of regional banks (K33);
+    - ``joined`` (yellow): the name joined into a longer word ("PayPalService").
+
+    A sender domain the admin exempted is not checked – only when it is confirmed."""
     domain = _domain(addr)
-    brand = _named_brand(name, addr) if domain and dmarc_pass else None
-    if brand is None:
+    if not domain or (ok and brands.exempt(domain)):
         return None
     org = org_domain(domain)
-    if org in {org_domain(d) for d in BRANDS[brand]} or _brand_pattern_ok(brand, org):
-        return None
-    return brand if _contains_brand(brand, org) else None
-
-
-@lru_cache(maxsize=20_000)
-def brand_in_name(name: str | None, addr: str | None) -> str | None:
-    """A brand joined into a longer word of the display name or local part,
-    while the mail does not come from the brand. Caution, not red: a shop may
-    call itself so legitimately."""
-    domain = _domain(addr)
-    if not domain or claimed_brand(name, addr) or _named_brand(name, addr):
-        return None
+    named = _named(name, addr)
+    if named:
+        if any(belongs(b, addr) for b, _ in named):
+            return None
+        brand, where = named[0]
+        if ok and addr.lower() in brands.current().own:
+            return BrandHit(brand, "own")
+        # on a provider's user domain anybody can have an address: its name is no excuse (K29)
+        if ok and domain not in brands.USER_DOMAINS:
+            if _pattern_ok(brand, org):
+                return BrandHit(brand, "pattern")
+            if _contains_brand(brand, org):
+                return BrandHit(brand, "lookalike")
+        return BrandHit(brand, "claimed" if where == "name" else "local")
     brand = _brand_in_word(name, addr)
-    if brand is None:
-        return None
-    org = org_domain(domain)
-    if org in {org_domain(d) for d in BRANDS[brand]} or _brand_pattern_ok(brand, org) or _contains_brand(brand, org):
-        return None
-    return brand
+    if brand and not belongs(brand, addr) and (domain in brands.USER_DOMAINS
+                                               or not (_pattern_ok(brand, org) or _contains_brand(brand, org))):
+        return BrandHit(brand, "joined")
+    return None
+
+
+def claimed_brand(name: str | None, addr: str | None, dmarc_pass: bool = False) -> str | None:
+    """The brand a display name pretends to be (red), see ``brand_check``."""
+    hit = brand_check(name, addr, dmarc_pass)
+    return hit.brand if hit and hit.kind == "claimed" else None
+
+
+def brand_lookalike(name: str | None, addr: str | None, dmarc_pass: bool = False) -> str | None:
+    """The brand named by a confirmed sender whose domain only contains the name."""
+    hit = brand_check(name, addr, dmarc_pass)
+    return hit.brand if hit and hit.kind == "lookalike" else None
+
+
+def brand_in_name(name: str | None, addr: str | None) -> str | None:
+    """A brand joined into a longer word of the name or local part (caution)."""
+    hit = brand_check(name, addr, False)
+    return hit.brand if hit and hit.kind == "joined" else None
+
+
+def brand_domains(brand: str) -> str:
+    """Some domains the app knows for ``brand``, for an explanation."""
+    domains = brands.current().brands.get(brand, ())
+    return ", ".join(domains[:4]) + (" …" if len(domains) > 4 else "")
+
+
+def _brands_changed() -> None:
+    global _index
+    _index = None
+    brand_check.cache_clear()
+
+
+brands.on_change(_brands_changed)
 
 
 # A message checked long after it arrived can fail DKIM/DMARC only because the
@@ -359,9 +398,12 @@ def dmarc_ok_sql():
                   Message.auth_dmarc_delivery == "pass"))
 
 
-def level_for_list(m: Message, strict: bool = True, lookalike: bool = False) -> str:
+def level_for_list(m: Message, strict: bool = True, lookalike: bool = False,
+                   known_orgs: set[str] | None = None) -> str:
     """``lookalike``: the sender looks like an older known domain (from
-    lookalike_ids – it needs the database)."""
+    lookalike_ids – it needs the database). ``known_orgs``: the organisational
+    domains you know (compose.known_domains); a regional bank's domain in the
+    naming scheme is a hint until it is one of them (K33)."""
     if m.analysis_version == 0 and not (m.auth_dmarc or m.content_risk):
         return "grey"
     if getattr(m, "own_sent", False):
@@ -369,12 +411,12 @@ def level_for_list(m: Message, strict: bool = True, lookalike: bool = False) -> 
         return {"high": "red", "warn": "yellow"}.get(m.content_risk or "", "own")
     ok = dmarc_ok(m.auth_dmarc, m.auth_dmarc_delivery, getattr(m, "dmarc_via", None))
     late = late_fail(m)
+    hit = brand_check(m.from_name, m.from_addr, ok)
     if (m.content_risk == "high" or (hard_fail(m.auth_dmarc, m.auth_dmarc_delivery) and not late)
-            or m.contact_check == "mismatch" or lookalike
-            or claimed_brand(m.from_name, m.from_addr, ok)):
+            or m.contact_check == "mismatch" or lookalike or (hit and hit.kind == "claimed")):
         return "red"
     if (m.content_risk == "warn" or m.contact_check == "changed" or m.ai_verdict in ("caution", "suspicious")
-            or brand_lookalike(m.from_name, m.from_addr, ok) or brand_in_name(m.from_name, m.from_addr)
+            or (hit and (hit.kind != "pattern" or org_domain(_domain(m.from_addr)) not in (known_orgs or ())))
             or dmarc_conflict(m.auth_dmarc, m.auth_dmarc_delivery)
             or delivered_only(m.auth_dmarc, m.auth_dmarc_delivery) or late
             or (strict and not ok)):
@@ -457,7 +499,12 @@ def lookalike_sender(s: Session, m: Message, known: set[str] | None = None) -> s
         return None
     same_name_ok = org in known or is_known_sender(s, sender, m.id)
     return next((k for k in lookalikes(domain, known - {org}, same_name_ok=same_name_ok)
-                 if _older(s, k, org)), None)
+                 if not same_brand(org, k) and _older(s, k, org)), None)
+
+
+def same_brand(a: str, b: str) -> bool:
+    """Two domains of one brand (amazon.de and amazon.com) are no look-alikes of each other (K36)."""
+    return any(brands.in_domains(a, ds) and brands.in_domains(b, ds) for ds in brands.current().brands.values())
 
 
 def lookalike_ids(s: Session, msgs) -> set[int]:
@@ -480,6 +527,42 @@ def lookalike_ids(s: Session, msgs) -> set[int]:
         if by_domain[org] and lookalike_sender(s, m, known):
             out.add(m.id)
     return out
+
+
+_BRAND_TEXTS = {
+    # K35: what the name says and where the address belongs – no claim about intent
+    "claimed": ("red", "Der Absendername nennt {brand} – die Adresse gehört aber zu {domain}, keiner bekannten "
+                       "Domain von {brand}.",
+                "Domains, die die App für {brand} kennt: {domains}."),
+    "local": ("yellow", "Die Absenderadresse nennt {brand} – sie gehört aber zu {domain}, keiner bekannten Domain "
+                        "von {brand}.",
+              "Domains, die die App für {brand} kennt: {domains}."),
+    "own": ("yellow", "Der Absendername nennt {brand}, die Mail kommt aber von einem Postfach dieser App ({sender}).",
+            "Meist ist das eine Testnachricht oder eine Meldung eines Mailprogramms. Bestätigt ist die Adresse, "
+            "nicht der Name."),
+    "lookalike": ("yellow", "Nennt sich {brand}, kommt aber von {domain} – gehört diese Domain wirklich zu {brand}?",
+                  "Die Domain ist bestätigt, gehört aber nicht zu den Domains, die die App für {brand} kennt "
+                  "({domains}). Eine Domain mit dem Namen einer Marke kann jeder registrieren."),
+    "pattern": ("yellow", "Nennt sich {brand}, kommt von {domain} – die Domain passt zum Namensschema, ist dir aber "
+                          "noch nicht bekannt.",
+                "Regionale Banken haben viele eigene Domains; die App erkennt sie am Namen. Ob {domain} zu deiner "
+                "Bank gehört, zeigt deren Webseite. Nach bestätigten Mails an zwei Tagen gilt die Domain als bekannt."),
+    "joined": ("yellow", "Der Name enthält „{brand}“ – die Mail kommt aber von {domain}.",
+               "Domains, die die App für {brand} kennt: {domains}. Ein Name wie „{brand}Service“ ist ein "
+               "beliebter Trick."),
+}
+
+
+def _brand_reason(hit: BrandHit, domain: str, sender: str) -> Reason:
+    level, text, detail = _BRAND_TEXTS[hit.kind]
+    return Reason(level, text, detail, {"brand": hit.brand, "domain": domain or "?", "sender": sender,
+                                        "domains": brand_domains(hit.brand)}, help="brand-impersonation")
+
+
+def known_orgs(s: Session) -> set[str]:
+    """The organisational domains you know (two days of confirmed mail or written to)."""
+    from .compose import known_domains
+    return known_domains(s)
 
 
 def _own_verdict(v: Verdict, findings: list[dict]) -> Verdict:
@@ -595,24 +678,11 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
     if getattr(m, "own_sent", False):
         return _own_verdict(v, findings)
     ok = dmarc_ok(m.auth_dmarc, m.auth_dmarc_delivery, getattr(m, "dmarc_via", None))
-    brand = claimed_brand(m.from_name, m.from_addr, ok)
-    if brand:
-        v.impersonates = brand
-        reasons.append(Reason("red", "Gibt sich als {brand} aus – kommt aber von {domain}.",
-                              "Echte Mails von {brand} kommen von {domains}.",
-                              {"brand": brand, "domain": domain or "?", "domains": ", ".join(BRANDS[brand][:3])}))
-
-    lookalike = brand_lookalike(m.from_name, m.from_addr, ok)
-    if lookalike:
-        reasons.append(Reason("yellow", "Nennt sich {brand}, kommt aber von {domain} – gehört diese Domain wirklich zu {brand}?",
-                              "Die Domain ist bestätigt, enthält aber nur den Namen {brand}. Echte Mails von {brand} kommen von {domains}.",
-                              {"brand": lookalike, "domain": domain, "domains": ", ".join(BRANDS[lookalike][:3])}))
-    joined = None if brand or lookalike else brand_in_name(m.from_name, m.from_addr)
-    if joined:
-        reasons.append(Reason("yellow", "Der Name enthält „{brand}“ – die Mail kommt aber von {domain}.",
-                              "Echte Mails von {brand} kommen von {domains}. Ein Name wie „{brand}Service“ ist ein "
-                              "beliebter Trick.",
-                              {"brand": joined, "domain": domain or "?", "domains": ", ".join(BRANDS[joined][:3])}))
+    hit = brand_check(m.from_name, m.from_addr, ok)
+    if hit and not (hit.kind == "pattern" and org in known_orgs(s)):
+        reasons.append(_brand_reason(hit, domain, sender))
+        if hit.kind == "claimed":
+            v.impersonates = hit.brand
 
     _dmarc_reasons(reasons, m, org, pending, strict)
 

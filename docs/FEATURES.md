@@ -131,11 +131,13 @@
 
 * **Simple view for non-experts** – a traffic light per message (red "probably
   fraud", yellow "caution", green "looks fine"), the sender address behind the name next to
-  the display name ("pretends to be MusterPay – but comes from musterpay-service.example"),
-  reasons in plain language, links that first show where they really lead,
-  dangerous attachments behind a warning, known senders marked and look-alikes of
+  the display name ("the sender name names MusterPay – but the address belongs to
+  musterpay-service.example"), reasons in plain language, links that first show where they
+  really lead, dangerous attachments behind a warning, known senders marked and look-alikes of
   them flagged. Each part can be switched off; "Simple" above the message list
-  switches views, the traffic light can also be shown in the expert view.
+  switches views, the traffic light can also be shown in the expert view. Admins extend the
+  built-in brand lists in the app (more domains, own brands, system addresses of mail
+  providers, domains exempt from the check) – for all users, at once.
 * **Writing and sending (opt-in)** – new mail, reply, reply all, forward
   (inline, with attachments, or *as attachment*: the original bytes unchanged as
   `message/rfc822`, ideal for reporting spam and phishing). Plain text or formatted (bold,

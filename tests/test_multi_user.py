@@ -17,7 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
-from mailanalyzer import auth, tenancy, users
+from mailanalyzer import auth, brands, tenancy, users
 from mailanalyzer.config import AccountConfig, AppConfig
 from mailanalyzer.models import (Account, Action, AiOpinion, AiProvider, ApiToken, AppUser, AuthCredential,
                                  AuthSession, Contact, ContactAddress, Draft, Event, Folder, Location, Message,
@@ -371,6 +371,7 @@ ADMIN_ONLY = [("get", "/settings/users", None), ("post", "/settings/users", {"us
               ("post", "/settings/users/1/delete", {"confirm": "admin"}),
               ("post", "/settings/security/level", {"level": "none"}),
               ("post", "/backup/request", None), ("get", "/about/diagnostics", None),
+              ("get", "/settings/brands", None), ("post", "/settings/brands", {"exempt": "example.org"}),
               ("post", "/about/update-check", None), ("post", "/setup/restart", None)]
 
 
@@ -385,6 +386,7 @@ def test_admin_pages_are_closed_to_users(two, method, url, body):
         admin = s.get(AppUser, 1)
         assert admin.role == "admin" and admin.disabled_at is None
         assert auth.load_settings(s).level == "password_totp"
+        assert brands.stored(s)["exempt"] == []
 
 
 def test_user_settings_hide_the_system_tabs(two):

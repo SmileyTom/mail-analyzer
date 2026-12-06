@@ -272,12 +272,12 @@ dmarc-rate:
 # --- zusätzliche Begriffe für Befunde in der App ---
 
 brand-impersonation:
-  title: Vorgetäuschte Firma
+  title: Firmenname im Absender
   text: >-
-    Der Name nennt eine bekannte Firma, die Adresse gehört aber nicht zu ihr. Die Ampel ist dann
-    rot.
+    Der Absender nennt eine bekannte Firma, die Adresse gehört aber zu keiner ihrer Domains. Nennt
+    der Anzeigename die Firma, ist die Ampel rot; in schwächeren Fällen gelb.
   diagram: spoofing
-  more: spoofing#ergebnis
+  more: spoofing#marken
 
 contact-check:
   title: Abgleich mit dem Adressbuch
