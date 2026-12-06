@@ -515,6 +515,8 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
                     new_token or old_token, request.app.state.config)
                 who = s.get(AppUser, uid)
                 who.last_login_at = utcnow()
+                if who.invite_hash:        # the account is in use: the invitation link is done (F8-03)
+                    who.invite_hash = who.invite_expires_at = None
                 if new_token:              # a sign-in (not a re-authentication): what the user should know
                     notice_waiting = signed_in(s, request, uid, new_token, ip, factor,
                                                via="ha" if auth.HA_FACTOR in flow["done"] else "",

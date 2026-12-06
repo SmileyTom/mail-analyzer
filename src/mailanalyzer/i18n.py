@@ -1521,6 +1521,12 @@ EN.update({  # 1.8.0: unusual sign-ins, "was it you?", warnings for admins, Home
     "Sehr verdächtig, aber kein weiterer Faktor": "Very suspicious, but no further factor",
     "Sehr verdächtig, ohne weiteren Faktor zugelassen.": "Very suspicious, allowed without a further factor.",
     "Sitzung beenden": "End session",
+    "Die Einrichtung geht nur in dem Browser weiter, in dem das Passwort festgelegt wurde. Ist sie dort fertig, melde dich einfach an – sonst kann der Admin die Anmeldung zurücksetzen.":
+        "The set-up only continues in the browser in which the password was chosen. If it is finished there, simply sign in – otherwise the admin can reset the sign-in.",
+    "{country} gilt dann {days} Tage lang für {user} nicht mehr als fremdes Land; die Warnung ist erledigt. Unter Einstellungen → Sicherheit → Reisen lässt sich das wieder entfernen.":
+        "For {days} days {country} then no longer counts as a foreign country for {user}; the warning is settled. You can remove this again under Settings → Security → Travel.",
+    "Wer mit dieser Anmeldung angemeldet ist, muss sich neu anmelden.":
+        "Whoever is signed in through this sign-in has to sign in again.",
     "Statistik → Anmeldungen": "Statistics → Sign-ins",
     "Test senden": "Send test",
     "Testmeldung gesendet – sie sollte jetzt in Home Assistant ankommen.":

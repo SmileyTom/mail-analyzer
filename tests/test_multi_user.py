@@ -450,6 +450,66 @@ def test_invitation_sets_up_login_and_is_used_up(two):
         assert papa.invite_hash is None and papa.last_login_at is not None and papa.role == "user"
 
 
+
+def _set_up_totp(c, token: str) -> str:
+    r = c.post(f"/welcome/{token}/totp/start", headers=ORIGIN, follow_redirects=False)
+    cred = int(re.search(r"totp=(\d+)", r.headers["location"]).group(1))
+    secret = re.search(r'<p class="mono">([A-Z2-7]+)</p>', c.get(r.headers["location"]).text).group(1)
+    r = c.post(f"/welcome/{token}/totp/confirm", headers=ORIGIN, follow_redirects=False,
+               data={"id": str(cred), "code": auth.totp_code(secret, int(time.time() // 30))})
+    assert "error" not in r.headers["location"]
+    return secret
+
+
+def test_invitation_link_only_goes_on_in_the_browser_that_chose_the_password(two):
+    """F8-03: whoever gets hold of the link later can neither add a factor nor use the last
+    step to sign in as the new user."""
+    token = _invite(two, "papa")
+    two.cookies.clear()
+    two.post(f"/welcome/{token}/password", headers=ORIGIN,
+             data={"password": "papa-passwort-123", "password2": "papa-passwort-123"})
+    other = TestClient(two.app)
+    page = other.get(f"/welcome/{token}").text
+    assert "nur in dem Browser weiter" in page and "/totp/start" not in page and "/done" not in page
+    r = other.post(f"/welcome/{token}/totp/start", headers=ORIGIN, follow_redirects=False)
+    assert "error=" in r.headers["location"] and "totp=" not in r.headers["location"]
+    assert other.post(f"/welcome/{token}/passkey/options", headers=ORIGIN).status_code == 403
+    assert other.post(f"/welcome/{token}/passkey", headers=ORIGIN, json={"credential": {}}).status_code == 403
+    other.cookies.set("ma_welcome", "geraten", path="/welcome/")
+    r = other.post(f"/welcome/{token}/totp/start", headers=ORIGIN, follow_redirects=False)
+    assert "error=" in r.headers["location"]
+    _set_up_totp(two, token)                                      # the right browser goes on
+    r = other.post(f"/welcome/{token}/done", headers=ORIGIN, follow_redirects=False)
+    assert r.status_code == 303 and "error=" in r.headers["location"]
+    assert auth.COOKIE not in other.cookies
+    with two.app.state.factory() as s, tenancy.system():
+        papa = auth.find_user(s, "papa")
+        assert papa.invite_hash is not None and papa.last_login_at is None
+        assert len([c for c in s.scalars(select(AuthCredential).where(AuthCredential.owner_id == papa.id,
+                                                                     AuthCredential.kind == "totp"))]) == 1
+
+
+def test_signing_in_uses_the_invitation_up(two):
+    """Set up, but the last step never clicked: the first sign-in ends the link (F8-03)."""
+    token = _invite(two, "papa")
+    two.cookies.clear()
+    two.post(f"/welcome/{token}/password", headers=ORIGIN,
+             data={"password": "papa-passwort-123", "password2": "papa-passwort-123"})
+    secret = _set_up_totp(two, token)
+    with two.app.state.factory() as s, tenancy.system():
+        for row in s.scalars(select(AuthCredential).where(AuthCredential.kind == "totp")):
+            row.data = {**row.data, "last_counter": -1}
+        s.commit()
+    signed = TestClient(two.app)
+    signed.post("/login/password", headers=ORIGIN, data={"username": "papa", "password": "papa-passwort-123",
+                                                         "next": "/"})
+    r = signed.post("/login/totp", headers=ORIGIN, follow_redirects=False,
+                    data={"code": auth.totp_code(secret, int(time.time() // 30)), "next": "/"})
+    assert r.headers["location"] == "/"
+    assert two.get(f"/welcome/{token}").status_code == 404
+    assert two.post(f"/welcome/{token}/done", headers=ORIGIN).status_code == 404
+
+
 def test_invitation_for_another_user_cannot_touch_the_admin(two):
     token = _invite(two, "papa")
     two.cookies.clear()
@@ -463,6 +523,19 @@ def test_invitation_for_another_user_cannot_touch_the_admin(two):
 
 
 def test_deleting_a_user_removes_their_data(two):
+    from datetime import date
+    from mailanalyzer import loginlog, secalerts
+    from mailanalyzer.models import LoginDaily, LoginEvent, SecurityAlert
+    with two.app.state.factory() as s, tenancy.system():
+        ev = LoginEvent(owner_id=2, outcome="allowed_risky", ip="198.51.100.7", country="ES", risk=1, ask=True)
+        s.add(ev)
+        s.add(LoginDaily(day=date.today(), owner_id=2, outcome="ok", count=1))
+        s.flush()
+        secalerts.raise_alert(s, "risky", "risky:2:ES:test", "warn", user_id=2, event_id=ev.id, data={"uid": 2})
+        p = loginlog.load_protection(s)
+        p.travel = [{"user": 2, "country": "ES", "until": "2099-01-01"}, {"user": 0, "country": "IT", "until": "2099-01-01"}]
+        loginlog.save_protection(s, p)
+        s.commit()
     r = two.post("/settings/users/2/delete", headers=ORIGIN, follow_redirects=False, data={"confirm": "falsch"})
     assert "error" in r.headers["location"]
     r = two.post("/settings/users/2/delete", headers=ORIGIN, follow_redirects=False, data={"confirm": "anna"})
@@ -472,6 +545,11 @@ def test_deleting_a_user_removes_their_data(two):
         assert s.get(Message, two.ids[2]["message"]) is None
         assert s.get(Message, two.ids[1]["message"]) is not None
         assert s.scalar(select(Tag.id).where(Tag.owner_id == 2)) is None
+        with tenancy.system():
+            assert s.scalar(select(LoginEvent.id).where(LoginEvent.owner_id == 2)) is None
+            assert s.scalar(select(LoginDaily.day).where(LoginDaily.owner_id == 2)) is None
+            assert s.scalar(select(SecurityAlert.id).where(SecurityAlert.user_id == 2)) is None
+            assert [t["country"] for t in loginlog.load_protection(s).travel] == ["IT"]
     r = two.post("/settings/users/1/delete", headers=ORIGIN, follow_redirects=False, data={"confirm": "admin"})
     assert "error" in r.headers["location"]
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 from datetime import date, datetime, timedelta, timezone
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -327,16 +328,62 @@ async def answer_question(request: Request, event_id: int) -> Response:
 
 
 # ------------------------------------------------------------------ the admins' warnings
-def _alert_gate(request: Request, strong: bool = False) -> Response | None:
-    gate = authweb.require_admin(request)
-    if gate is None and strong:
-        gate = authweb._guard(request)
-    return gate
+def _alert_gate(request: Request) -> Response | None:
+    return authweb.require_admin(request)
+
+
+def _back_of(form) -> str:
+    back = str(form.get("back") or "")
+    return authweb.safe_next(back) if back else ""
 
 
 def _from_alert(request: Request, form) -> RedirectResponse:
-    back = str(form.get("back") or "")
-    return RedirectResponse(authweb.safe_next(back) if back else "/status#alerts", status_code=303)
+    return RedirectResponse(_back_of(form) or "/status#alerts", status_code=303)
+
+
+ALERT_ACTIONS = ("travel", "end")
+
+
+def _offers(alert: SecurityAlert, action: str) -> bool:
+    """Whether a warning offers this action (the same rules as the buttons in the banner)."""
+    d = alert.data or {}
+    if action == "travel":
+        return (alert.kind in ("risky", "denied") and bool(d.get("country")) and bool(d.get("uid"))
+                and "country_foreign" in (d.get("reasons") or []))
+    return (alert.kind in ("risky", "stepup") and bool(alert.event_id)
+            and d.get("outcome") in ("allowed_risky", "stepup"))
+
+
+def _action_gate(request: Request, alert_id: int, action: str, back: str) -> Response | None:
+    """Admin plus a fresh security factor. Leaving the settings ends the step-up, so a click in
+    the banner usually meets the unlock page first – afterwards the admin lands on a page that
+    still knows the action (not on the security settings, where it would be lost)."""
+    gate = authweb.require_admin(request)
+    if gate is None:
+        target = f"/settings/security/alerts/{alert_id}/{action}"
+        if back:
+            target += "?" + urlencode({"back": back})
+        gate = authweb.require_unlock(request, back=target)
+    return gate
+
+
+@router.get("/settings/security/alerts/{alert_id}/{action}", response_class=HTMLResponse)
+def alert_action_page(request: Request, alert_id: int, action: str, back: str = "") -> Response:
+    """Confirm an action picked in a warning, after the security factor."""
+    back = authweb.safe_next(back) if back else ""
+    if action not in ALERT_ACTIONS:
+        return RedirectResponse(back or "/status#alerts", status_code=303)
+    gate = _action_gate(request, alert_id, action, back)
+    if gate is not None:
+        return gate
+    webapp = _webapp()
+    with session_scope(request.app.state.factory) as s:
+        alert = s.get(SecurityAlert, alert_id)
+        if alert is None or alert.resolved_at is not None or not _offers(alert, action):
+            return RedirectResponse(back or "/status#alerts", status_code=303)
+        return webapp.templates.TemplateResponse(request, "alert_action.html", {
+            "ui": webapp.effective_ui(s, request.app.state.config), "alert": alert, "d": alert.data or {},
+            "action": action, "back": back, "days": TRAVEL_DAYS})
 
 
 @router.post("/settings/security/alerts/{alert_id}/seen")
@@ -365,15 +412,15 @@ async def alert_resolve(request: Request, alert_id: int) -> Response:
 @router.post("/settings/security/alerts/{alert_id}/travel")
 async def alert_travel(request: Request, alert_id: int) -> Response:
     """"Allow the country for this user for 14 days" – straight from a warning."""
-    gate = _alert_gate(request, strong=True)
+    form = await request.form()
+    gate = _action_gate(request, alert_id, "travel", _back_of(form))
     if gate is not None:
         return gate
-    form = await request.form()
     with session_scope(request.app.state.factory) as s:
         alert = s.get(SecurityAlert, alert_id)
         data = (alert.data or {}) if alert is not None else {}
         code, who = str(data.get("country") or ""), int(data.get("uid") or 0)
-        if alert is None or not countries.valid(code) or not who:
+        if alert is None or not countries.valid(code) or not who or not _offers(alert, "travel"):
             return _from_alert(request, form)
         p = loginlog.load_protection(s)
         until = (datetime.now(timezone.utc).date() + timedelta(days=TRAVEL_DAYS)).isoformat()
@@ -388,10 +435,10 @@ async def alert_travel(request: Request, alert_id: int) -> Response:
 @router.post("/settings/security/alerts/{alert_id}/end")
 async def alert_end_session(request: Request, alert_id: int) -> Response:
     """End the sessions the sign-in of this warning started."""
-    gate = _alert_gate(request, strong=True)
+    form = await request.form()
+    gate = _action_gate(request, alert_id, "end", _back_of(form))
     if gate is not None:
         return gate
-    form = await request.form()
     with session_scope(request.app.state.factory) as s:
         alert = s.get(SecurityAlert, alert_id)
         if alert is not None and alert.event_id:

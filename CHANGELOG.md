@@ -3,6 +3,31 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
+## 1.8.2 – 2026-12-06
+
+No database changes; update as usual (`docker compose pull && docker compose up -d`).
+
+### Security
+
+- **Invitation links are used up in time:** a link stayed valid until its last step ("Show codes and
+  sign in") was clicked – even when password and second factor were long set up and the person was
+  already signing in normally. Whoever got hold of the link later (chat, mail, a proxy log) could use
+  that last step to sign in as the new user, or add a factor of their own, until the link expired.
+  Now the set-up only goes on in the browser that chose the password, and the first sign-in uses the
+  link up.
+- **Deleting a user also deletes their sign-in history:** single sign-ins (with addresses), daily
+  counts, warnings and trips of a deleted user were left behind. With SQLite a new user could get the
+  same number and inherit the "Was that you?" questions and the places counted as known.
+
+### Fixed
+
+- **Buttons in a warning work again:** "Allow the country for 14 days" and "End session" in the banner
+  asked for the security factor first and then forgot what you wanted. After the factor a short
+  confirmation page now carries the action out and leads back to where you were.
+- "Allow the country" is only offered when the country was the reason for the warning.
+- Answering "Was that you?" or acting on a warning returns to the very page you were on (with the
+  selected mail), not just to the start of the list.
+
 ## 1.8.1 – 2026-12-06
 
 No database changes; update as usual (`docker compose pull && docker compose up -d`).

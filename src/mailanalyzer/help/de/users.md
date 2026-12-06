@@ -38,7 +38,9 @@ verwalten die Installation, nicht die Post der anderen.
 3. Den **Einladungslink** persönlich oder über einen vertraulichen Weg weitergeben. Er wird nur
    jetzt angezeigt, gilt 7 Tage und nur einmal.
 4. Die eingeladene Person öffnet den Link, legt Passwort und zweiten Faktor fest, bekommt
-   Wiederherstellungscodes und fügt danach ihre Postfächer hinzu.
+   Wiederherstellungscodes und fügt danach ihre Postfächer hinzu. Nach dem Passwort geht die
+   Einrichtung nur in demselben Browser weiter; spätestens mit der ersten Anmeldung ist der Link
+   verbraucht.
 
 Bei der Anmeldung fragt die App dann auch nach dem Benutzernamen.
 

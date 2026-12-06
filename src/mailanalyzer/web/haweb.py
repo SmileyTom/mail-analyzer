@@ -96,6 +96,7 @@ def login_ha(request: Request, token: str = "", next: str = ""):
             new_token = auth.login_directly(s, ip, request.headers.get("user-agent", ""), owner_id=user.id,
                                             via=auth.HA_FACTOR)
             user.last_login_at = utcnow()
+            users.finish_invite(s, user)
             location = target
             webapp.auth_log.info("login ok (home assistant) from %s", ip)
             notice_waiting = authweb.signed_in(s, request, user.id, new_token, ip, auth.HA_FACTOR, via="ha",

@@ -7,7 +7,10 @@ asks for, gets recovery codes and is logged in.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import logging
+import secrets
 import time
 from datetime import datetime, timedelta
 from urllib.parse import urlencode
@@ -226,6 +229,39 @@ def _invited(request: Request, token: str) -> AppUser | None:
         return user
 
 
+# The link sets up a login – in the browser that chose the password. Without this, whoever
+# got hold of the link later (chat, mail, a proxy log) could add their own factor or use the
+# last step to sign in as the new user until the link expires (F8-03).
+WELCOME_COOKIE = "ma_welcome"
+WELCOME_FLOW = "welcome_flow"          # user setting: hash of token + this browser's secret
+WELCOME_ELSEWHERE = ("Die Einrichtung geht nur in dem Browser weiter, in dem das Passwort festgelegt wurde. "
+                     "Ist sie dort fertig, melde dich einfach an – sonst kann der Admin die Anmeldung "
+                     "zurücksetzen.")
+
+
+def _flow_hash(token: str, secret: str) -> str:
+    return hashlib.sha256(f"{token}\0{secret}".encode()).hexdigest()
+
+
+def _in_flow(request: Request, token: str, user: AppUser) -> bool:
+    secret = request.cookies.get(WELCOME_COOKIE) or ""
+    if not secret or len(secret) > 100:
+        return False
+    with tenancy.as_user(user.id), _factory(request)() as s:
+        want = str((user_value(s, WELCOME_FLOW) or {}).get("hash") or "")
+    return bool(want) and hmac.compare_digest(want, _flow_hash(token, secret))
+
+
+def _flow_gate(request: Request, token: str) -> tuple[AppUser | None, Response | None]:
+    """The invited user, if the link is valid and this browser started the set-up."""
+    user = _invited(request, token)
+    if user is None:
+        return None, _expired(request)
+    if not _in_flow(request, token, user):
+        return None, _to_welcome(token, error=WELCOME_ELSEWHERE)
+    return user, None
+
+
 def _missing(s, settings: auth.AuthSettings | None) -> list[str]:
     if settings is None:
         return ["password"]
@@ -252,6 +288,8 @@ def _welcome_page(request: Request, token: str, user: AppUser, error: str = "", 
         reset = users.login_reset_info(s)
     if "password" not in have:
         step = "password"
+    elif not _in_flow(request, token, user):
+        step, error = "elsewhere", error or WELCOME_ELSEWHERE
     elif missing:
         step = "factor"
     else:
@@ -294,23 +332,29 @@ async def welcome_password(request: Request, token: str):
     if pw != pw2:
         return _to_welcome(token, error="Die Passwörter stimmen nicht überein.")
 
+    secret = secrets.token_urlsafe(24)
+
     def save():
         with tenancy.as_user(user.id), session_scope(_factory(request)) as s:
             if auth.has_password(s):    # the link sets up a login, it never replaces one
                 raise ValueError("Für diesen Benutzer ist schon ein Passwort festgelegt.")
             auth.set_password(s, pw)
+            set_user_value(s, WELCOME_FLOW, {"hash": _flow_hash(token, secret)})
     try:
         await run_in_threadpool(save)
     except ValueError as exc:
         return _to_welcome(token, error=str(exc))
-    return _to_welcome(token)
+    resp = _to_welcome(token)
+    resp.set_cookie(WELCOME_COOKIE, secret, max_age=users.INVITE_DAYS * 86400, path="/welcome/", httponly=True,
+                    samesite="strict", secure=request.url.scheme == "https")
+    return resp
 
 
 @router.post("/welcome/{token}/totp/start")
 def welcome_totp_start(request: Request, token: str):
-    user = _invited(request, token)
-    if user is None:
-        return _expired(request)
+    user, gate = _flow_gate(request, token)
+    if gate is not None:
+        return gate
     with tenancy.as_user(user.id), session_scope(_factory(request)) as s:
         cred_id = auth.start_totp(s, "Authenticator").id
     return _to_welcome(token, totp=cred_id)
@@ -318,9 +362,9 @@ def welcome_totp_start(request: Request, token: str):
 
 @router.post("/welcome/{token}/totp/confirm")
 async def welcome_totp_confirm(request: Request, token: str):
-    user = await run_in_threadpool(_invited, request, token)
-    if user is None:
-        return _expired(request)
+    user, gate = await run_in_threadpool(_flow_gate, request, token)
+    if gate is not None:
+        return gate
     form = await request.form()
     cred_id = int(form.get("id") or 0)
     with tenancy.as_user(user.id), session_scope(_factory(request)) as s:
@@ -335,6 +379,8 @@ def welcome_passkey_options(request: Request, token: str):
     user = _invited(request, token)
     if user is None:
         return JSONResponse({"error": "Einladung ungültig oder abgelaufen"}, status_code=404)
+    if not _in_flow(request, token, user):
+        return JSONResponse({"error": WELCOME_ELSEWHERE}, status_code=403)
     origin, rp_id = origin_and_rp(request)
     with tenancy.as_user(user.id), session_scope(_factory(request)) as s:
         options, challenge = auth.registration_options(s, rp_id, user.username)
@@ -347,6 +393,8 @@ def welcome_passkey(request: Request, token: str, payload: dict = Body(...)):
     user = _invited(request, token)
     if user is None:
         return JSONResponse({"error": "Einladung ungültig oder abgelaufen"}, status_code=404)
+    if not _in_flow(request, token, user):
+        return JSONResponse({"error": WELCOME_ELSEWHERE}, status_code=403)
     origin, rp_id = origin_and_rp(request)
     with tenancy.as_user(user.id), session_scope(_factory(request)) as s:
         value = user_value(s, REG_CHALLENGE)
@@ -366,9 +414,9 @@ def welcome_passkey(request: Request, token: str, payload: dict = Body(...)):
 def welcome_done(request: Request, token: str):
     """All factors there: recovery codes, log in, the link is used up."""
     webapp = _webapp()
-    user = _invited(request, token)
-    if user is None:
-        return _expired(request)
+    user, gate = _flow_gate(request, token)
+    if gate is not None:
+        return gate
     with tenancy.as_user(user.id), session_scope(_factory(request)) as s:
         settings = auth.load_settings(s)
         if _missing(s, settings) or "password" not in auth.configured_factors(s):
@@ -376,6 +424,7 @@ def welcome_done(request: Request, token: str):
         codes = auth.new_recovery_codes(s)
         row = s.get(AppUser, user.id)
         users.finish_invite(s, row)
+        set_user_value(s, WELCOME_FLOW, None)
         row.last_login_at = utcnow()
         session_token = auth.login_directly(s, webapp.client_ip(request), request.headers.get("user-agent", ""),
                                             owner_id=user.id)
@@ -385,4 +434,5 @@ def welcome_done(request: Request, token: str):
         "ui": ui, "codes": codes, "next_url": "/settings?tab=accounts",
         "next_label": "Weiter: eigenes Postfach einrichten"})
     set_cookie(request, resp, session_token, settings)
+    resp.delete_cookie(WELCOME_COOKIE, path="/welcome/")
     return resp

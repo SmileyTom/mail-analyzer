@@ -37,7 +37,8 @@ installation, not the others' mail.
 3. Pass the **invitation link** on in person or through a confidential channel. It is shown only
    now, is valid for 7 days and works only once.
 4. The invited person opens the link, sets a password and second factor, receives recovery codes
-   and then adds their mailboxes.
+   and then adds their mailboxes. After the password, the set-up only continues in the same
+   browser; the first sign-in uses the link up at the latest.
 
 From then on, the app also asks for the user name at sign-in.
 

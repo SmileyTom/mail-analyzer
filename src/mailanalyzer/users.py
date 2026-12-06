@@ -18,8 +18,9 @@ from sqlalchemy.orm import Session
 from . import auth, tenancy
 from .models import (Account, AccountRecord, Action, AiOpinion, AiProvider, AiUsage, ApiToken, AppUser,
                      AuthCredential, AuthSession, BackupState, DecryptedText, Contact, ContactAddress, Draft, DraftAttachment,
-                     Event, Folder, HaLink, Location, McpCall, Message, MessageAccess, MessageTag, MessageUserState,
-                     Outgoing, SavedSearch, Setting, SyncRun, Tag, UserSetting, utcnow)
+                     Event, Folder, HaLink, Location, LoginDaily, LoginEvent, McpCall, Message, MessageAccess,
+                     MessageTag, MessageUserState, Outgoing, SavedSearch, SecurityAlert, Setting, SyncRun, Tag,
+                     UserSetting, utcnow)
 
 INVITE_DAYS = 7
 ROLES = ("admin", "user")
@@ -216,6 +217,16 @@ def delete_user(s: Session, user: AppUser) -> None:
             s.execute(delete(model).where(model.owner_id == uid))
         s.execute(delete(AiProvider).where(AiProvider.owner_id == uid))
         s.execute(delete(HaLink).where(HaLink.user_id == uid))
+        # sign-in history (with addresses), its warnings and trips: SQLite may hand the id to the
+        # next new user, who must not inherit the questions or the "known" places
+        s.execute(delete(SecurityAlert).where(SecurityAlert.user_id == uid))
+        s.execute(delete(LoginEvent).where(LoginEvent.owner_id == uid))
+        s.execute(delete(LoginDaily).where(LoginDaily.owner_id == uid))
+        from . import loginlog
+        protection = loginlog.load_protection(s)
+        if any(trip.get("user") == uid for trip in protection.travel):
+            protection.travel = [trip for trip in protection.travel if trip.get("user") != uid]
+            loginlog.save_protection(s, protection)
         from .keystore import forget_user
         forget_user(s, uid)
         s.execute(delete(Account).where(Account.id.in_(account_ids)))

@@ -398,6 +398,83 @@ def test_admin_acts_on_warnings(two, monkeypatch):
     two.post(f"/settings/security/alerts/{b.id}/resolve", headers=ORIGIN)
     assert "Ungewöhnlich viele Fehlversuche" not in two.get("/status").text
     del a
+    # unusual for another reason than the country: nothing to allow
+    with two.app.state.factory() as s:
+        c = secalerts.raise_alert(s, "risky", "risky:2:DE:test", "warn",
+                                  data={"user": "Anna", "uid": 2, "country": "DE", "country_name": "Deutschland",
+                                        "reasons": ["network_new", "device_new"], "text": "Zugelassen."})
+        s.commit()
+    page = two.get("/").text
+    assert "Auffällige Anmeldung" in page and "Deutschland für Anna 14 Tage erlauben" not in page
+    two.post(f"/settings/security/alerts/{c.id}/travel", headers=ORIGIN)
+    with two.app.state.factory() as s:
+        assert [t["country"] for t in loginlog.load_protection(s).travel] == ["ES"]
+    assert _alerts(two)[-1].resolved_at is None
+
+
+def _fresh_code(c, uid: int) -> str:
+    with c.app.state.factory() as s, tenancy.system():
+        for row in s.scalars(select(AuthCredential).where(AuthCredential.kind == "totp")):
+            row.data = {**row.data, "last_counter": -1}
+        s.commit()
+    return auth.totp_code(c.secrets[uid], int(time.time() // 30))
+
+
+def test_warning_actions_survive_the_security_factor(two, monkeypatch):
+    """Leaving the settings ends the step-up, so a button in the banner first asks for the
+    factor – afterwards a confirmation page still knows the action (it used to be lost)."""
+    _geo(two.app.state.config.data_dir)
+    _from(monkeypatch, DE_ISP)
+    two.headers["user-agent"] = IPHONE
+    _sign_in(two, 2)
+    holiday = _second(two, 2)
+    _from(monkeypatch, ES_ISP)
+    _sign_in(holiday, 2)
+    [alert] = _alerts(two)
+    _from(monkeypatch, DE_ISP)
+    _sign_in(two, 1)
+    nav = {**ORIGIN, "sec-fetch-mode": "navigate", "sec-fetch-site": "same-origin"}
+    action = f"/settings/security/alerts/{alert.id}/travel"
+    assert 'name="back" value="/mail?view=uploads&amp;msg=1"' in two.get("/mail?view=uploads&msg=1").text
+    r = two.post(action, headers=nav, data={"back": "/status"}, follow_redirects=False)
+    assert r.headers["location"] == "/settings/security/unlock?next=" + action.replace("/", "%2F") + "%3Fback%3D%252Fstatus"
+    page = two.get(r.headers["location"]).text
+    assert f'name="next" value="{action}?back=%2Fstatus"' in page
+    r = two.post("/settings/security/unlock/totp", headers=ORIGIN, follow_redirects=False,
+                 data={"code": _fresh_code(two, 1), "next": f"{action}?back=%2Fstatus"})
+    assert r.headers["location"] == f"{action}?back=%2Fstatus"
+    page = two.get(r.headers["location"]).text
+    assert "Spanien für Anna 14 Tage erlauben" in page and 'name="back" value="/status"' in page
+    with two.app.state.factory() as s:
+        assert loginlog.load_protection(s).travel == []              # nothing happened on the way
+    r = two.post(action, headers=nav, data={"back": "/status"}, follow_redirects=False)
+    assert r.headers["location"] == "/status"
+    with two.app.state.factory() as s:
+        assert [t["country"] for t in loginlog.load_protection(s).travel] == ["ES"]
+    assert _alerts(two)[0].resolved_at is not None
+    # settled or unknown warnings and other actions lead back; a foreign "back" is ignored
+    assert two.get(f"{action}?back=%2Fstatus", follow_redirects=False).headers["location"] == "/status"
+    for path in (f"/settings/security/alerts/{alert.id}/delete?back=//evil.example",
+                 f"/settings/security/alerts/999/end?back=//evil.example"):
+        assert two.get(path, follow_redirects=False).headers["location"] in ("/status#alerts", "/mail?view=inbox")
+    # not for a normal user, not even the page
+    assert holiday.get(action, follow_redirects=False).status_code in (303, 403)
+    # "end session" the same way: a new suspicious sign-in, the factor, the page, the action
+    _from(monkeypatch, HETZNER)
+    _sign_in(holiday, 2)
+    risky = [a for a in _alerts(two) if a.resolved_at is None and a.kind in ("risky", "stepup")
+             and (a.data or {}).get("outcome") in ("allowed_risky", "stepup")][-1]
+    _from(monkeypatch, DE_ISP)
+    two.get("/status", headers=nav)                                # leaving the settings ends the step-up
+    end = f"/settings/security/alerts/{risky.id}/end"
+    r = two.post(end, headers=nav, data={"back": "/stats"}, follow_redirects=False)
+    assert r.headers["location"].startswith("/settings/security/unlock?next=" + end.replace("/", "%2F"))
+    two.post("/settings/security/unlock/totp", headers=ORIGIN,
+             data={"code": _fresh_code(two, 1), "next": f"{end}?back=%2Fstats"})
+    assert "Sitzung beenden" in two.get(f"{end}?back=%2Fstats").text
+    r = two.post(end, headers=nav, data={"back": "/stats"}, follow_redirects=False)
+    assert r.headers["location"] == "/stats"
+    assert holiday.get("/stats", follow_redirects=False).status_code in (303, 401)
 
 
 def test_protection_settings_and_webhook(two, monkeypatch, receiver):
