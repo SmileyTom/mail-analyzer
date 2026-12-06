@@ -83,8 +83,24 @@ TEXTS = (
 )
 
 
+SUBSCRIBE_ERRORS = {          # why a browser could not be registered (German, translated by the page)
+    "service": "Dieser Browser nutzt einen Benachrichtigungsdienst, den die App nicht kennt. "
+               "Ein Admin kann ihn unter Sicherheit ergänzen.",
+    "keys": "Der Browser hat unvollständige Schlüssel geschickt. Schalte die Benachrichtigungen "
+            "auf diesem Gerät aus und wieder ein.",
+    "devices": "Zu viele Geräte – entferne zuerst eines, das du nicht mehr nutzt.",
+}
+
+
 class NotifyError(Exception):
-    """Shown to the user (German, translated by the page)."""
+    """Names one of the fixed texts in SUBSCRIBE_ERRORS by its key. The page shows that
+    text – never the text of an exception, which could carry what a browser sent."""
+
+    def __init__(self, key: str):
+        if key not in SUBSCRIBE_ERRORS:
+            raise ValueError(f"unknown notification error {key!r}")
+        super().__init__(key)
+        self.key = key
 
 
 def _now() -> datetime:
@@ -246,13 +262,11 @@ def subscribe(s: Session, data_dir, uid: int, endpoint: str, p256dh: str, auth: 
     try:
         webpush.check_endpoint(endpoint, hosts)
     except webpush.WebPushError as exc:
-        raise NotifyError("Dieser Browser nutzt einen Benachrichtigungsdienst, den die App nicht kennt. "
-                          "Ein Admin kann ihn unter Sicherheit ergänzen.") from exc
+        raise NotifyError("service") from exc
     try:
         webpush.check_keys(p256dh, auth)
     except webpush.WebPushError as exc:
-        raise NotifyError("Der Browser hat unvollständige Schlüssel geschickt. Schalte die Benachrichtigungen "
-                          "auf diesem Gerät aus und wieder ein.") from exc
+        raise NotifyError("keys") from exc
     box = secretbox.load_key(data_dir)
     h = _hash(endpoint)
     with tenancy.system():
@@ -265,7 +279,7 @@ def subscribe(s: Session, data_dir, uid: int, endpoint: str, p256dh: str, auth: 
         if new:
             count = len(s.scalars(select(PushSubscription.id).where(PushSubscription.owner_id == uid)).all())
             if count >= MAX_DEVICES:
-                raise NotifyError("Zu viele Geräte – entferne zuerst eines, das du nicht mehr nutzt.")
+                raise NotifyError("devices")
             row = PushSubscription(owner_id=uid, endpoint_hash=h, created_at=_now(), created_session=(session or "")[:16])
             s.add(row)
         row.endpoint = secretbox.encrypt(box, endpoint, _purpose(uid, "endpoint"))

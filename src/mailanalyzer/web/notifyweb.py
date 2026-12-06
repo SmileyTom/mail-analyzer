@@ -177,7 +177,7 @@ def push_subscribe(request: Request, payload: dict = Body(...)) -> Response:
             sub_id = sub.id
     except notify.NotifyError as exc:
         from ..i18n import t
-        return JSONResponse({"error": t(str(exc), lang)}, status_code=400)
+        return JSONResponse({"error": t(notify.SUBSCRIBE_ERRORS[exc.key], lang)}, status_code=400)
     _webapp().auth_log.info("web push: device %s registered for user %s", sub_id, _uid(request))
     return JSONResponse({"ok": True, "id": sub_id})
 

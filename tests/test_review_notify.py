@@ -190,6 +190,18 @@ def test_incomplete_keys_are_named_as_such(two):
     assert "nicht kennt" in two.post("/push/subscribe", headers=ORIGIN, json=bad).json()["error"]
 
 
+def test_subscribe_answers_only_with_fixed_texts(two):
+    """The answer is one of the app's own sentences, never the text of an exception (CodeQL #56):
+    nothing the browser sent comes back."""
+    bad = _sub("z")
+    bad["endpoint"] = "https://push.unknown.example/geheim-123"
+    r = two.post("/push/subscribe", headers=ORIGIN, json=bad)
+    assert r.status_code == 400 and r.json() == {"error": notify.SUBSCRIBE_ERRORS["service"]}
+    assert "unknown.example" not in r.text and "geheim" not in r.text
+    with pytest.raises(ValueError):
+        notify.NotifyError("Text von irgendwoher")
+
+
 def test_one_mailbox_not_backed_up_is_said_in_the_singular():
     from mailanalyzer import health
     from mailanalyzer.i18n import t

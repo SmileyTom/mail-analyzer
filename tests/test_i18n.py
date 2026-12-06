@@ -16,10 +16,7 @@ ALERT_TEXTS = ("Abgelehnt, obwohl das Passwort stimmte.", "Passwort richtig, zwe
                "Der Benutzer sagt: Das war ich nicht. Jemand kennt das Passwort.")
 
 # errors of the notification pages, translated when shown
-NOTIFY_ERRORS = ("Dieser Browser nutzt einen Benachrichtigungsdienst, den die App nicht kennt. "
-                 "Ein Admin kann ihn unter Sicherheit ergänzen.",
-                 "Zu viele Geräte – entferne zuerst eines, das du nicht mehr nutzt.",
-                 "Es ist noch kein Weg für Benachrichtigungen eingerichtet.",
+NOTIFY_ERRORS = ("Es ist noch kein Weg für Benachrichtigungen eingerichtet.",
                  "Bitte nur Hostnamen eintragen, zum Beispiel push.example.org.",
                  "Bitte eine Webhook-Adresse eintragen.", "Benutzer nicht gefunden")
 
@@ -51,7 +48,7 @@ def test_every_ui_text_has_an_english_translation():
               | set(loginweb.NET_LABELS.values()) | set(loginweb.OUTCOME_LABELS.values())
               | set(loginweb.FACTOR_NAMES.values()) | set(loginrisk.REASON_LABELS.values())
               | set(secalerts.KIND_TITLES.values()) | set(ALERT_TEXTS) | set(health.TEXTS.values())
-              | set(notify.TEXTS) | set(notify.EVENT_TITLES.values()) | set(NOTIFY_ERRORS)
+              | set(notify.TEXTS) | set(notify.EVENT_TITLES.values()) | set(NOTIFY_ERRORS) | set(notify.SUBSCRIBE_ERRORS.values())
               | {x for row in notifyweb.CIRCLE_LABELS for x in row[1:]}
               | {label for _, label in notifyweb.LIGHT_LABELS + notifyweb.CONTENT_LABELS})
     missing = sorted(k for k in needed if k not in i18n.EN and i18n.t(k, "en") == k)
