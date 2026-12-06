@@ -5,6 +5,35 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+### Added
+
+- **Removing a mailbox for good:** a mailbox that is no longer set up but still has mails in the
+  archive gets a "Remove for good" button on the status page ("Mailboxes no longer set up"). It
+  deletes what came only through this mailbox; mails that are also in another of your mailboxes
+  stay. With a tick the backup service deletes this mailbox's backup archives as well – without it
+  they stay in the backup folder.
+- **Help section "Backup folder in a cloud storage"** and a hint in the backup settings as soon as
+  the app finds archives that are not on the computer (admins, until "Understood").
+
+### Fixed
+
+- **A mailbox that was removed no longer raises a notice:** the notice "not synchronising for more
+  than 24 hours" counted mailboxes that had long been taken out of the app, and could not be got rid
+  of. Only mailboxes that are set up count now, and a mailbox that never fetched anything leaves
+  nothing behind when it is deleted.
+- **The notice names the mailbox** (up to three by name, then "and n more") and leads to its card on
+  the status page – in the app and in the webhook.
+- **Backup into a cloud folder no longer fails on the instructions file:** when the cloud storage had
+  taken the file off the computer, the whole run stopped with "Resource deadlock avoided". The file
+  is now written as a new file and can never stop a run; it is called `README.txt`, is in German and
+  English and names the format only. The old `LIESMICH.txt` is removed.
+- **Backup verification with archives that lie only in the cloud:** it takes archives that are on
+  the computer – also when a file is only partly there – and shows "Not verified" for a mailbox
+  without one, instead of an error.
+- A file that cannot be read because it lies only in the cloud is said in plain words. After an
+  aborted run the status no longer shows the numbers of the run before, and mailboxes that were not
+  backed up get one line each with the reason.
+
 ### Changed
 
 - **No statements about other products in the app:** hints no longer say what a particular mail
