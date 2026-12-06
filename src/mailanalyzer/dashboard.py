@@ -39,7 +39,7 @@ _cache_lock = threading.Lock()
 WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 DELAY_BUCKETS = [(10, "< 10 s"), (60, "< 1 min"), (300, "< 5 min"), (3600, "< 1 h"), (None, "≥ 1 h")]
 KEY_BUCKETS = ["RSA < 1024", "RSA 1024", "RSA 2048", "RSA ≥ 3072", "Ed25519", "unbekannt"]
-POLICIES = ["reject", "quarantine", "none", "kein DMARC"]
+POLICIES = ["reject", "quarantine", "none", "kein DMARC", "nicht prüfbar"]
 
 
 @dataclass
@@ -84,16 +84,19 @@ def _aware(d: datetime | None) -> datetime | None:
 
 
 def _light(auth_dmarc, risk, analysis_version, from_name, from_addr, auth_dmarc_delivery=None,
-           contact_check=None, ai_verdict=None, lookalike: bool = False) -> str:
+           contact_check=None, ai_verdict=None, lookalike: bool = False, **more) -> str:
     """The list's traffic light for one row – the same rule as the lists, MCP
-    and the report (SR5 B5-06: the statistics had a copy of their own)."""
+    and the report (SR5 B5-06: the statistics had a copy of their own).
+    ``more``: dmarc_via, source and the times for "checked long after delivery"."""
     from types import SimpleNamespace
 
     from .verdict import level_for_list
+    row = {"dmarc_via": None, "source": None, "delivered_at": None, "first_seen_at": None,
+           "auth_checked_at": None, "analyzed_at": None, **more}
     return level_for_list(SimpleNamespace(
         auth_dmarc=auth_dmarc, content_risk=risk, analysis_version=analysis_version, from_name=from_name,
         from_addr=from_addr, auth_dmarc_delivery=auth_dmarc_delivery, contact_check=contact_check,
-        ai_verdict=ai_verdict), True, lookalike)
+        ai_verdict=ai_verdict, **row), True, lookalike)
 
 
 def _tls_version(value: str) -> str:
@@ -168,7 +171,9 @@ def build(s: Session, days: int = 90, account: str = "", now: datetime | None = 
     rows = s.execute(select(Message.id, Message.date, Message.from_name, Message.from_addr, Message.auth_dkim,
                             Message.auth_spf, Message.auth_dmarc, Message.content_risk,
                             Message.analysis_version, Message.is_list, Message.auth_dmarc_delivery,
-                            Message.contact_check, Message.ai_verdict)
+                            Message.contact_check, Message.ai_verdict, Message.dmarc_via, Message.source,
+                            Message.delivered_at, Message.first_seen_at, Message.auth_checked_at,
+                            Message.analyzed_at)
                      .where(Message.id.in_(ids_stmt)).execution_options(yield_per=5000))
     local_tz = datetime.now().astimezone().tzinfo
     ids: list[int] = []
@@ -177,12 +182,15 @@ def build(s: Session, days: int = 90, account: str = "", now: datetime | None = 
     known = known_domains(s)
     maybe_alike: dict[str, bool] = {}
     alike_rows: list[tuple[int, str, str, str | None]] = []
-    for mid, date, name, addr, dk, sp, dm, risk, av, is_list, dm_delivery, cc, ai in rows:
+    for (mid, date, name, addr, dk, sp, dm, risk, av, is_list, dm_delivery, cc, ai,
+         via, source, delivered, first_seen, checked, analyzed) in rows:
         ids.append(mid)
         if risk in ("warn", "high"):
             risky.append(mid)
         d.total += 1
-        light = _light(dm, risk, av, name, addr, dm_delivery, cc, ai)
+        light = _light(dm, risk, av, name, addr, dm_delivery, cc, ai, dmarc_via=via, source=source,
+                       delivered_at=delivered, first_seen_at=first_seen, auth_checked_at=checked,
+                       analyzed_at=analyzed)
         d.lights[light] += 1
         date = _aware(date)
         month = date.strftime("%Y-%m") if date else None
@@ -258,7 +266,10 @@ def build(s: Session, days: int = 90, account: str = "", now: datetime | None = 
     for _mid, (status, result) in _latest(s, "dmarc", ids).items():
         if not isinstance(result, dict) or not result.get("from_domain"):
             continue
-        pol = "kein DMARC" if status == "none" else (result.get("effective_policy") or result.get("p") or "none")
+        if status in ("temperror", "permerror") and not result.get("effective_policy"):
+            pol = "nicht prüfbar"     # a DNS error or several records – no statement on the domain (K04)
+        else:
+            pol = "kein DMARC" if status == "none" else (result.get("effective_policy") or result.get("p") or "none")
         pol = pol if pol in POLICIES else "none"
         d.policy_messages[pol] += 1
         per_domain[result.get("org_domain") or org_domain(result["from_domain"])] = pol
@@ -383,7 +394,8 @@ def rows(d: Dashboard, search: str = "/mail?view=all&q=") -> dict:
         "lights_peak": max((sum(c.values()) for _, c in d.lights_by_month), default=0),
         "trick_rows": [(text, n, None, "lv-high" if level == "high" else "lv-warn") for text, n, level in d.tricks],
         "brand_rows": [(brand, n, q("from:" + doms[0]) if doms else None, "lv-high") for brand, n, doms in d.brands],
-        "policy_rows": [(p, d.policies[p], None, "pol-" + p.replace(" ", "-")) for p in POLICIES if d.policies[p]],
+        "policy_rows": [(p, d.policies[p], None, "pol-" + p.replace(" ", "-").replace("ü", "ue"))
+                        for p in POLICIES if d.policies[p]],
         "key_rows": [(k, d.keys[k], None, "key-weak" if k in ("RSA < 1024", "RSA 1024") else "key-ok")
                      for k in KEY_BUCKETS if d.keys[k]],
         "tls_rows": [(TLS_LABELS[k], d.tls[k], None, "tls-" + k) for k in ("all", "partly", "none", "unknown")

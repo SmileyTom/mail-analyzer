@@ -93,10 +93,10 @@ def upload(c, raw: bytes) -> int:
 def test_simple_view_in_pane_and_list(client):
     mid = upload(client, PHISH)
     expert = client.get(f"/messages/{mid}/pane").text
-    assert "Echte Absenderadresse" not in expert and 'class="verdict' not in expert
+    assert "Absenderadresse:" not in expert and 'class="verdict' not in expert
     client.post("/settings/view", headers=ORIGIN, data={"back": "/mail"})
     pane = client.get(f"/messages/{mid}/pane").text
-    assert "Wahrscheinlich Betrug" in pane and "Echte Absenderadresse" in pane
+    assert "Wahrscheinlich Betrug" in pane and "Absenderadresse:" in pane
     assert "Gibt sich als PayPal aus – kommt aber von paypa1-service.top." in pane
     assert "Technische Details anzeigen" in pane and 'data-tab="headers"' not in pane
     assert "body?links=1" in pane and "allow-popups-to-escape-sandbox" in pane
@@ -152,7 +152,7 @@ def test_dmarc_fail_is_only_yellow_when_the_provider_confirmed_it(factory):
     confirmed = msg(from_addr="a@shop.example", auth_dmarc="fail", auth_dmarc_delivery="pass",
                     content_risk="ok", date=now - timedelta(days=900), analyzed_at=now)
     backdated = msg(from_addr="a@shop.example", auth_dmarc="fail", content_risk="ok",
-                    date=now - timedelta(days=900), analyzed_at=now)
+                    date=now - timedelta(days=900), analyzed_at=now, dkim_domains=" shop.example ")
     failed = msg(from_addr="a@shop.example", auth_dmarc="fail", auth_dmarc_delivery="fail",
                  content_risk="ok", date=now - timedelta(days=900), analyzed_at=now)
     assert level_for_list(confirmed) == "yellow"
@@ -161,6 +161,8 @@ def test_dmarc_fail_is_only_yellow_when_the_provider_confirmed_it(factory):
         v = verdict(s, confirmed, [], pending=False)
         assert v.level == "yellow" and v.reasons[0].text.startswith("Bei der Zustellung bestätigt")
         v = verdict(s, backdated, [], pending=False)
-        assert v.level == "red" and "Alter nicht prüfbar" in v.reasons[0].detail
+        # uploaded: when it arrived is unknown, the failed signature of the sender may be old (F3-08)
+        assert v.level == "red" and "kann gefälscht sein" in v.reasons[0].detail
+        assert any(r.level == "info" and r.text.startswith("Hochgeladen: Wann die Mail ankam") for r in v.reasons)
         v = verdict(s, failed, [], pending=False)
-        assert v.level == "red" and "Alter nicht prüfbar" not in v.reasons[0].detail
+        assert v.level == "red" and not any(r.text.startswith("Hochgeladen:") for r in v.reasons)

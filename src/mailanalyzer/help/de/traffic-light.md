@@ -23,10 +23,11 @@ Expertenansicht zeigen“ dazuschalten.
 
 Rot bedeutet: Mindestens ein starkes Zeichen für Fälschung oder Betrug. Das ist der Fall, wenn
 
-- **der Absender nicht bestätigt ist:** Die Mail stammt nicht von einem Server, den die
-  Absender-Domain dafür freigegeben hat ([DMARC](dmarc) nicht bestanden), und dein Anbieter
-  hat sie auch beim Empfang nicht bestätigt. Die Absenderadresse ist dann sehr wahrscheinlich
-  [gefälscht](spoofing).
+- **der Absender nicht bestätigt ist:** Weder ein gültiges Siegel ([DKIM](dkim)) noch ein
+  freigegebener Server ([SPF](spf)) bestätigt die Absender-Domain ([DMARC](dmarc) nicht
+  bestanden), und dein Anbieter hat sie auch beim Empfang nicht bestätigt. Die Absenderadresse
+  kann dann [gefälscht](spoofing) sein – verlangt die Domain, solche Mails abzuweisen, sehr
+  wahrscheinlich.
 - **sich die Mail als bekannte Firma ausgibt:** Der angezeigte Name nennt etwa eine Bank, einen
   Paketdienst oder einen Onlineshop, die Mail kommt aber von einer ganz anderen Domain
   („Gibt sich als … aus – kommt aber von …“). Siehe [Anzeigename](phishing-tricks#display-name).
@@ -49,14 +50,23 @@ Gelb bedeutet: Etwas ist ungewöhnlich, aber kein klarer Beweis für Betrug. Gr�
 Beispiel:
 
 - **Der Absender lässt sich nicht sicher bestätigen.** Die Domain veröffentlicht keine
-  DMARC-Regel, oder die Prüfung war nicht möglich. Das betrifft auch viele echte, aber schlecht
-  eingerichtete Absender (siehe [Vorsichtig-Modus](#vorsichtig)).
+  DMARC-Regel, oder die Prüfung war nicht möglich (etwa weil das DNS des Absenders nicht
+  geantwortet hat). Das betrifft auch viele echte, aber schlecht eingerichtete Absender (siehe
+  [Vorsichtig-Modus](#vorsichtig)).
+- **Absender nicht sicher bestätigt:** DMARC besteht nur über SPF, und die App kennt den Server,
+  der die Mail eingeliefert hat, nicht sicher – bei hochgeladenen Mails oder ohne passende
+  [Vertrauensgrenze](mail-route#wie). Diese Angabe kann vom Absender stammen; nur ein gültiges
+  Siegel bestätigt ihn dann.
 - **Hinweise im Inhalt,** etwa gekürzte Links oder Klick-Tracking eines Newsletter-Dienstes.
 - **Die Domain enthält nur den Namen einer Firma,** etwa `bank-hilfe.example` – bestätigt, aber
   gehört sie wirklich zur Firma?
-- **Bei der Zustellung bestätigt, heute nicht mehr prüfbar.** Dein Anbieter hat die Mail beim
-  Empfang bestätigt, die Nachprüfung heute scheitert. Absender wechseln ihre Schlüssel
-  regelmäßig – bei älteren Mails ist das normal.
+- **Bei der Zustellung bestätigt.** Dein Anbieter hat die Mail beim Empfang bestätigt, die
+  eigene Prüfung kommt nicht zum selben Ergebnis. Lief sie erst lange danach, ist das normal –
+  Absender wechseln ihre Schlüssel regelmäßig; lief sie gleich, liegt es oft an einer DNS-Störung.
+- **Erst lange nach der Zustellung geprüft.** DMARC besteht nicht, die eigene Prüfung lief aber
+  erst mehr als 30 Tage nach der Zustellung, und dein Anbieter hat kein Ergebnis hinterlassen.
+  Der Absender kann seine Schlüssel inzwischen gewechselt haben – nicht bestätigt, aber auch kein
+  Beleg für eine Fälschung.
 - **Widersprüchlich:** Die eigene Prüfung ist zufrieden, dein Anbieter hat den Absender beim
   Empfang aber nicht bestätigt. Er hat die Verbindung selbst gesehen, deshalb gilt der
   Absender im Zweifel als nicht bestätigt.
@@ -64,14 +74,15 @@ Beispiel:
   Angriff.
 - **Die [KI-Zweitmeinung](ai-mcp#zweitmeinung) rät zur Vorsicht.**
 
-**Was tun:** Genau hinschauen. Erwartest du diese Mail? Passt die echte Absenderadresse? Führt
+**Was tun:** Genau hinschauen. Erwartest du diese Mail? Passt die Absenderadresse? Führt
 ein Link wirklich dorthin, wo er hinführen soll? Im Zweifel den Absender auf einem anderen Weg
 fragen.
 
 ## Grün – Unauffällig {#gruen}
 
-Grün bedeutet: Der Absender ist bestätigt (DMARC bestanden) und die App hat nichts Verdächtiges
-gefunden. Die Mail kommt also wirklich von der Domain, die sie angibt.
+Grün bedeutet: Die App hat nichts Verdächtiges gefunden. Im [Vorsichtig-Modus](#vorsichtig)
+(Grundeinstellung) ist außerdem der Absender bestätigt ([DMARC](dmarc) bestanden): Die Mail
+stammt von der Domain, die sie angibt.
 
 **Was tun:** Normal lesen. Grün sagt aber nur, *wer* die Mail geschickt hat – nicht, ob der
 Inhalt stimmt. Auch ein echter, aber gehackter Absender kann Unsinn schicken. Gib nie Passwörter,
@@ -95,7 +106,8 @@ Ampel weiterhin. In der Statistik zählen diese Mails nicht mit.
 
 Neben den Gründen zeigt die Bewertung auch neutrale Informationen: ob der Absender in deinem
 Adressbuch steht und ob du von dieser Adresse schon früher Mails bekommen oder ihr geschrieben
-hast („✓ bekannt“). Unter dem Namen steht immer die **echte Absenderadresse**.
+hast („✓ bekannt“). Unter dem Namen steht immer die **Absenderadresse** – die Adresse hinter
+dem angezeigten Namen. Ob sie echt ist, sagt die Bestätigung des Absenders.
 
 ## Vorsichtig-Modus {#vorsichtig}
 
@@ -105,17 +117,21 @@ auffällt. Lass ihn an, wenn du die Ampel für andere einrichtest.
 
 [[details:Für Fachleute: wie die Farbe entsteht]]
 - Rot bei: Auffälligkeit der Stufe „kritisch“, DMARC `fail` ohne `pass` des eigenen Anbieters
-  bei der Zustellung, Markenname im Anzeigenamen oder im lokalen Teil der Adresse bei fremder
+  bei der Zustellung (außer bei später Prüfung, siehe unten), Anbieter-`fail` bei eigenem
+  `none`/`temperror`, Markenname im Anzeigenamen oder im lokalen Teil der Adresse bei fremder
   Organisations-Domain, Kontakt-Abweichung „mismatch“, neuer Absender mit verwechselbarer
-  Domain (nur in der geöffneten Mail und nur mit „Bekannte Absender kennzeichnen“).
+  Domain (in Liste und geöffneter Mail; der Schalter „Bekannte Absender kennzeichnen“ blendet
+  nur den Hinweis „bekannt“ aus).
 - Gelb bei: Auffälligkeit „Hinweis“, Kontakt „changed“, KI-Urteil „Vorsicht“ oder
   „verdächtig“, bestätigte Domain, die den Markennamen nur enthält, eigene Prüfung `pass` bei
-  Anbieter-`fail`, DMARC `fail` bei Anbieter-`pass`, und im Vorsichtig-Modus jede Mail ohne
-  bestätigtes DMARC.
+  Anbieter-`fail`, eigenes `fail`/`none`/`temperror` bei Anbieter-`pass`, DMARC `fail` ohne
+  Anbieter-Ergebnis bei DKIM-Prüfung mehr als 30 Tage nach der Zustellung, und im
+  Vorsichtig-Modus jede Mail ohne bestätigtes DMARC – dazu zählt ein `pass` nur über SPF mit
+  geschätzter verbindender IP (keine passende Trust-Boundary).
 - Das Alter einer Mail misst die App an der Zustellzeit beim Anbieter, nie am `Date:`-Header,
-  den der Absender selbst schreibt.
-- Die Liste nutzt eine schnelle Bewertung ohne den Vergleich mit bekannten Domains; in der
-  geöffneten Mail kann die Ampel deshalb strenger ausfallen.
+  den der Absender selbst schreibt; als Prüfzeit gilt die letzte DKIM-Prüfung, nicht ein
+  späteres Analyse-Update.
+- Liste und geöffnete Mail nutzen dieselben Regeln.
 - Die KI kann die Ampel höchstens vorsichtiger machen, nie grüner.
 [[/details]]
 

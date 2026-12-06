@@ -130,7 +130,7 @@
   <img src="screenshots/themes.png" alt="The same message in four themes">
 
 * **Simple view for non-experts** – a traffic light per message (red "probably
-  fraud", yellow "caution", green "looks fine"), the real sender address next to
+  fraud", yellow "caution", green "looks fine"), the sender address behind the name next to
   the display name ("pretends to be MusterPay – but comes from musterpay-service.example"),
   reasons in plain language, links that first show where they really lead,
   dangerous attachments behind a warning, known senders marked and look-alikes of

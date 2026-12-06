@@ -56,6 +56,18 @@ class AnalysisContext:
         host = host.lower().rstrip(".")
         return any(fnmatch.fnmatchcase(host, p.lower()) for p in self.trust_boundary)
 
+    def is_trusted_authserv(self, authserv_id: str | None) -> bool:
+        """authserv-id of an Authentication-Results header: providers often write
+        their bare domain (``web.de``, ``kundenserver.de``, RFC 8601 §2.5), which
+        ``*.web.de`` does not match – here the pattern ``*.x`` also stands for ``x``.
+        Only for the authserv-id, never for hosts of the route: whether the header
+        was added inside the trust boundary is checked by position (trusted_headers)."""
+        if self.is_trusted_host(authserv_id):
+            return True
+        aid = (authserv_id or "").lower().rstrip(".")
+        return bool(aid) and any(p.lower().startswith("*.") and p.lower()[2:] == aid
+                                 for p in self.trust_boundary)
+
 
 class Module:
     name: str = ""

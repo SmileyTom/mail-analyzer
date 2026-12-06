@@ -51,7 +51,8 @@ encryption.
   server without a reverse name in DNS.
 
 For uploaded messages the app doesn't know your provider. It then uses the topmost stamp with a
-public address.
+public address. That line can be forged; that is why for uploaded messages only a valid seal
+([DKIM](dkim)) confirms the sender, SPF alone does not.
 
 [[shot:route-tab|The Route tab with the provider entry marked]]
 
@@ -68,8 +69,13 @@ on their own.
   per account (`trust_boundary`). A hop counts as internal if the connecting IP is private or
   the rDNS name logged by the provider matches a pattern – never the HELO, which the client
   chooses freely.
+- Some providers write an IP address or an internal name without a dot into their topmost
+  stamps (`by 2002:a05:…`, `by p00-icloudmta-…`). Such hops at the very top count as internal
+  when they themselves came from inside (local delivery, private IP, rDNS matching a pattern, or
+  an internal name that is exactly the server of the hop below).
 - Connecting IP for SPF: `Received-SPF`/`Authentication-Results` inside the boundary, else the
-  first hop from outside; without a boundary, the topmost public IP ("heuristic").
+  first hop from outside; without a matching boundary, the topmost public IP ("heuristic", a
+  guess) – a DMARC `pass` through SPF alone then does not count as confirmed.
 - Detected anomalies: timestamps more than 60 s backwards, delays over 1 h, more than 15 hops,
   `Date` more than 15 min after the first Received or more than 24 h before it. At the entry hop:
   HELO is an IP, HELO without a dot, HELO matching the provider pattern with a foreign rDNS, no

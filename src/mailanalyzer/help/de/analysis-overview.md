@@ -32,7 +32,8 @@ Kopfzeile (`Authentication-Results`). Die App macht zweierlei:
 1. Sie **liest das Ergebnis deines Anbieters** – aber nur, wenn es wirklich von ihm stammt.
    Solche Kopfzeilen kann ein Absender auch fälschen; die App vertraut nur denen, die die Server
    deines Anbieters hinzugefügt haben (die sogenannte Trust-Boundary).
-2. Sie **prüft selbst nach** – mit den heutigen DNS-Einträgen des Absenders.
+2. Sie **prüft selbst nach** – mit den DNS-Einträgen des Absenders zum Zeitpunkt der Prüfung,
+   bei neuen Mails also gleich nach dem Eingang.
 
 Beide Ergebnisse stehen im Reiter [Authentifizierung](tab-auth#vergleich) nebeneinander;
 Abweichungen sind markiert. Die Ampel nutzt beide: Hat dein Anbieter eine Mail beim Empfang
@@ -43,9 +44,11 @@ bestätigt und die eigene Prüfung scheitert heute, wird sie gelb statt rot.
 Absender tauschen ihre Signaturschlüssel regelmäßig aus und ändern ihre SPF-Einträge. Prüft die
 App eine Mail erst Tage oder Jahre nach der Zustellung – etwa beim ersten Abgleich eines alten
 Postfachs –, ist der alte Schlüssel oft schon weg. Dann zeigt DKIM „fail“, obwohl die Mail beim
-Empfang gültig war. Die App weist darauf hin („Nachträglich geprüft“) und berücksichtigt das in
-der Ampel. Das Alter misst sie an der Zustellzeit bei deinem Anbieter, nie am Datum, das der
-Absender in die Mail schreibt.
+Empfang gültig war. Die App weist darauf hin („Nachträglich geprüft“, ab 30 Tagen nach der
+Zustellung). Für die Ampel zählt dann das Ergebnis deines Anbieters bei der Zustellung; fehlt es,
+wird ein „fail“ gelb statt rot – nicht bestätigt, aber kein Beleg für eine Fälschung. Das Alter
+misst die App an der Zustellzeit bei deinem Anbieter, nie am Datum, das der Absender in die Mail
+schreibt.
 
 ## Neu prüfen {#neu-pruefen}
 

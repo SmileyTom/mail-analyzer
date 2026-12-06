@@ -62,8 +62,10 @@ Dort fehlen die Original-Kopfzeilen.
 - Eine hochgeladene Mail hat keinen Bericht deines Anbieters. Die Prüfung beruht deshalb ganz
   auf der [eigenen Nachprüfung](analysis-overview#provider-vs-eigene), und die Ampel ist bei
   alten Mails strenger.
-- Lädst du nur die Kopfzeilen hoch, kann DKIM nicht geprüft werden (DKIM prüft auch den Text);
-  der Absender wird dann nur über SPF bestätigt.
+- Lädst du nur die Kopfzeilen hoch, kann DKIM nicht geprüft werden (DKIM prüft auch den Text).
+  SPF allein bestätigt den Absender hier nicht: Welcher Server die Mail eingeliefert hat, steht
+  in einer Received-Zeile, die auch vom Absender stammen kann. Bei hochgeladenen Mails bestätigt
+  deshalb nur ein gültiges Siegel (DKIM) den Absender.
 
 Die Mails bleiben auf deinem Rechner. Für die Prüfung fragt die App nur öffentliche
 DNS-Einträge ab.

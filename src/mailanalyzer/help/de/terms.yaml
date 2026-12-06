@@ -39,12 +39,17 @@ dmarc:
   diagram: dmarc
   more: dmarc
   results:
-    pass: "Absender bestätigt – die Mail kommt wirklich von dieser Domain."
+    pass: "Absender bestätigt – die Mail stammt von dieser Domain."
     conflict: "Widersprüchlich – die eigene Prüfung ergibt pass, der Server des Empfangs hat bei der Zustellung aber fail festgestellt. Deshalb nicht bestätigt."
-    fail: "Absender nicht bestätigt – die Adresse ist sehr wahrscheinlich gefälscht."
+    delivered: "Dein Provider hat den Absender bei der Zustellung bestätigt; die eigene Prüfung kommt nicht zum selben Ergebnis."
+    guess: "Bestanden nur über SPF mit einer geschätzten IP (keine Vertrauensgrenze) – das bestätigt den Absender nicht."
+    late: "Nicht bestanden, aber erst lange nach der Zustellung geprüft – der Absender kann seine Schlüssel inzwischen gewechselt haben. Nicht bestätigt."
+    provider-fail: "Dein Provider hat bei der Zustellung fail festgestellt; die eigene Prüfung kann das heute nicht klären."
+    fail: "Absender nicht bestätigt – die Adresse kann gefälscht sein."
     none: "Die Domain hat keine DMARC-Regel, der Absender lässt sich nicht sicher bestätigen."
+    temperror: "Nicht prüfbar – das DNS des Absenders hat nicht geantwortet. Später erneut prüfen."
     neutral: "Nicht prüfbar – gespeichert sind nur die Kopfzeilen."
-    permerror: "Keine, mehrere oder eine mehrdeutige Absenderzeile."
+    permerror: "Keine, mehrere oder eine mehrdeutige Absenderzeile – oder die Domain hat mehrere DMARC-Einträge."
 
 alignment:
   title: Alignment
@@ -58,8 +63,8 @@ dmarc-policy:
   title: DMARC-Regel (Policy)
   text: >-
     Was mit Mails passieren soll, die DMARC nicht bestehen: none (trotzdem zustellen), quarantine
-    (Spam-Ordner) oder reject (ablehnen). Für die Ampel zählt nur, ob DMARC besteht – nicht die
-    Regel.
+    (Spam-Ordner) oder reject (ablehnen). Für die Farbe der Ampel zählt, ob DMARC besteht; die Regel
+    bestimmt, wie deutlich die Warnung ausfällt.
   more: dmarc#policy
 
 arc:
@@ -214,7 +219,7 @@ traffic-light:
     red: "Wahrscheinlich Betrug – nicht antworten, nichts anklicken, nichts öffnen."
     yellow: "Vorsicht – etwas ist ungewöhnlich oder der Absender nicht bestätigt."
     green: "Unauffällig – Absender bestätigt, nichts Verdächtiges gefunden."
-    green-unconfirmed: "Unauffällig – nichts Verdächtiges gefunden. Der Absender ist aber nicht bestätigt (kein DMARC); nach deiner Einstellung macht das die Ampel nicht gelb."
+    green-unconfirmed: "Unauffällig – nichts Verdächtiges gefunden. Der Absender ist aber nicht bestätigt; nach deiner Einstellung macht das die Ampel nicht gelb."
     grey: "Wird noch geprüft."
     own: "Von dir gesendet – deine eigene Kopie. Die Prüfung des Absender-Servers trifft auf sie nicht zu."
 

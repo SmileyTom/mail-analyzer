@@ -78,8 +78,9 @@ A [[pill:fail]] on a message from a mailing list or a forwarding is often harmle
   "Header twice – the shown value is not reliably signed".
 - Headers only stored (large message or uploaded internet headers): `b=` is verified over the
   headers, `bh=` skipped. If that passes, `neutral`; if even that fails, `fail`.
-- The "checked late" notice appears when the message is more than 30 days old according to
-  `Date`. The traffic light instead relies on your provider's result at delivery, see
-  [DMARC](dmarc#ergebnis).
-- `temperror` only when every key lookup timed out.
+- The "checked late" notice appears when the own check ran more than 30 days after delivery
+  (delivery time at the provider, not `Date`). The traffic light then relies on your provider's
+  result at delivery; without one, a DMARC `fail` turns yellow, see [DMARC](dmarc#ergebnis).
+- If a key cannot be fetched because of a DNS error (timeout, SERVFAIL), the signature shows
+  `temperror` instead of `fail`; the result is `temperror` when no signature passes.
 [[/details]]

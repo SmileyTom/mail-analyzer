@@ -58,9 +58,9 @@ Two gaps remain:
 
 ## What you should do {#tun}
 
-- Always look at the real address, not just the name.
-- Green means the message really comes from that domain. Whether it's the domain you expect is
-  for you to check.
+- Always look at the address behind the name, not just the name.
+- In [cautious mode](traffic-light#vorsichtig), green means the message comes from that domain.
+  Whether it's the domain you expect is for you to check.
 - When in doubt, get in touch through a channel you already know – not through the message.
 
 ## For experts {#fachleute}

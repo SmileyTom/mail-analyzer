@@ -1162,10 +1162,16 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
     # what the explanations say follows the effective state, not the own check
     # alone (SR5 B5-08): own DMARC pass that the provider contradicts, green without
     # a confirmed sender
-    from ..verdict import dmarc_conflict, dmarc_ok
-    ctx["dmarc_help"] = "conflict" if dmarc_conflict(msg.auth_dmarc, msg.auth_dmarc_delivery) else msg.auth_dmarc
+    from ..verdict import delivered_only, dmarc_conflict, dmarc_ok, late_fail
+    ctx["dmarc_help"] = ("conflict" if dmarc_conflict(msg.auth_dmarc, msg.auth_dmarc_delivery)
+                         else "delivered" if delivered_only(msg.auth_dmarc, msg.auth_dmarc_delivery)
+                         else "guess" if msg.auth_dmarc == "pass" and not dmarc_ok(
+                             msg.auth_dmarc, msg.auth_dmarc_delivery, msg.dmarc_via)
+                         else "late" if late_fail(msg)
+                         else "provider-fail" if msg.auth_dmarc_delivery == "fail" and msg.auth_dmarc != "fail"
+                         else msg.auth_dmarc)
     ctx["light_help"] = (lambda level: "green-unconfirmed" if level == "green" and not dmarc_ok(
-        msg.auth_dmarc, msg.auth_dmarc_delivery) else level)
+        msg.auth_dmarc, msg.auth_dmarc_delivery, msg.dmarc_via) else level)
     ctx["link_confirm"] = simple and ui.simple_link_confirm
     from ..contacts import find_address
     from ..models import AiOpinion

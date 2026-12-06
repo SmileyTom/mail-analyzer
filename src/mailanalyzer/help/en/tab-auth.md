@@ -29,9 +29,10 @@ then it doesn't count. A dash means the provider noted nothing for this method.
 
 The advantage of this column: your provider saw the connection itself, at the time of delivery.
 
-### “Own check (now)” column {#eigene-pruefung}
+### “Own check” column {#eigene-pruefung}
 
-The app's own result, using today's DNS records, with a short explanation. The advantage: you see
+The app's own result, using the DNS records at the time of the check, with a short explanation;
+the column heading says when DKIM was checked. The advantage: you see
 every detail and can follow it. The drawback: for old messages the sender's key may have changed by
 now (see [late checks](analysis-overview#nachtraeglich)).
 
@@ -66,7 +67,8 @@ where relevant:
 - **key** – key size (RSA under 2048 bits counts as weak), “revoked”, when it was fetched, and the
   DNS record to expand.
 
-If the message is more than a few days old, “Checked afterwards” with its age appears at the top.
+If the own check ran more than 30 days after delivery, “Checked afterwards” with its age appears
+at the top.
 
 ## SPF {#spf}
 

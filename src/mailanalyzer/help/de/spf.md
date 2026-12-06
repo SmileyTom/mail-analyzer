@@ -66,10 +66,13 @@ Ein SPF-Ergebnis allein sagt wenig über den angezeigten Absender. Schau auf DMA
 - Die verbindende IP ermittelt die App in dieser Reihenfolge: `client-ip` aus einem
   `Received-SPF` des Providers, `policy.iprev`/`smtp.remote-ip` aus dessen
   `Authentication-Results` (beide nur, wenn innerhalb der [Trust-Boundary](mail-route#wie)
-  gesetzt), sonst der erste Hop von außerhalb der Trust-Boundary, ohne Boundary der oberste
-  Received-Header mit öffentlicher IP („Heuristik“). Die Methode steht unter „Verbindende IP“.
+  gesetzt), sonst der erste Hop von außerhalb der Trust-Boundary, ohne passende Boundary der
+  oberste Received-Header mit öffentlicher IP („Heuristik“). Die Methode steht unter
+  „Verbindende IP“. Diese geschätzte IP kann vom Absender stammen: Ein SPF-`pass` darauf bestätigt
+  den Absender für [DMARC](dmarc) nicht allein.
 - `MAIL FROM` kommt aus `Return-Path`, sonst aus `Received-SPF`/`Authentication-Results`.
-- Ausgewertet wird mit dem **heutigen** DNS (pyspf, Ergebnisse 1 h gecacht, `temperror` 10 min).
+- Ausgewertet wird mit dem DNS zum Zeitpunkt der Prüfung (pyspf, Ergebnisse 1 h gecacht,
+  `temperror` 10 min).
   Wird eine Mail nach einem Update neu analysiert und die verbindende IP ist dieselbe, bleibt
   das alte Ergebnis stehen – geänderte Records würden sonst ein falsches `fail` erzeugen.
 - Angezeigt werden außerdem rDNS (PTR) und ob er forward-confirmed ist (FCrDNS).

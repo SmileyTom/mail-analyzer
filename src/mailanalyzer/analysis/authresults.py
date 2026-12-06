@@ -11,7 +11,7 @@ import re
 import authres
 
 from .base import AnalysisContext, Module, ModuleResult
-from .received import parse_route
+from .received import from_inside, inner_top_hop, parse_route
 
 METHODS = ("dkim", "spf", "dmarc", "arc", "iprev", "bimi", "auth")
 _PAIR = re.compile(r"\b([a-z][a-z0-9-]*)=([a-z]+)\b", re.I)
@@ -51,39 +51,55 @@ def trusted_headers(ctx: AnalysisContext, name: str) -> list[str]:
     any header may be the sender's."""
     if not ctx.trust_boundary:
         return []
+    hops = parse_route(ctx.values("Received"))
     out: list[str] = []
+    pos = 0
     for n, v in ctx.headers:
         low = n.lower()
         if low == "received":
-            hop = parse_route([v])
-            if not hop or not ctx.is_trusted_host(hop[0]["by_host"]):
+            h = hops[pos]
+            below = hops[pos + 1] if pos + 1 < len(hops) else None
+            pos += 1
+            if not ctx.is_trusted_host(h["by_host"]):
+                if inner_top_hop(h, ctx, below):
+                    continue    # the provider's own hop without a domain name (K58)
                 break
-            h = hop[0]
             # never the HELO: the connecting client chooses it (SR4 B4-01). A provider-logged
             # rDNS name is forward-confirmed by the MTA (Postfix writes "unknown" otherwise).
-            internal = (h["from_ip"] and not h["public_ip"]) or ctx.is_trusted_host(h["from_rdns"])
-            if not internal:
+            if not from_inside(h, ctx):
                 break   # the hop that received the mail from outside
         elif low == name.lower():
             out.append(v)
     return out
 
 
-def provider_view(headers: list[dict], ctx: AnalysisContext) -> dict:
-    """Pick the AR header to trust: the topmost one from a trusted authserv-id
-    that was added inside the trust boundary, otherwise simply the topmost
-    (shown, but not trusted). Lower ones could be forged by the sender."""
+def provider_view(headers: list[dict], ctx: AnalysisContext, arc_headers: list[dict] | None = None) -> dict:
+    """The provider's result at delivery: the Authentication-Results headers of a
+    trusted authserv-id that were added inside the trust boundary. Lower ones
+    could be forged by the sender. Some providers write one header per method
+    (``dmarc.icloud.com``, ``dkim-verifier.icloud.com``): they are merged, the
+    topmost result per method counts. Providers that put their own header below
+    the entry hop (where the sender's headers begin) are read from the
+    ARC-Authentication-Results they add inside the boundary instead (K58).
+    Without any, the topmost header is shown, but not trusted."""
     inside = len(trusted_headers(ctx, "Authentication-Results"))
-    chosen, trusted = None, False
-    for i, h in enumerate(headers):
-        if i < inside and ctx.is_trusted_host(h["authserv_id"]):
-            chosen, trusted = h, True
-            break
-    if chosen is None and headers:
-        chosen = headers[0]
-    view: dict = {"authserv_id": chosen["authserv_id"] if chosen else None, "trusted": trusted}
-    if chosen:
-        for r in chosen["results"]:
+    chosen = [h for i, h in enumerate(headers) if i < inside and ctx.is_trusted_authserv(h["authserv_id"])]
+    via_arc = False
+    if not chosen and arc_headers:
+        arc_inside = len(trusted_headers(ctx, "ARC-Authentication-Results"))
+        chosen = [h for i, h in enumerate(arc_headers)
+                  if i < arc_inside and ctx.is_trusted_authserv(h["authserv_id"])]
+        via_arc = bool(chosen)
+    trusted = bool(chosen)
+    if not chosen and headers:
+        chosen = [headers[0]]
+    shown = next((h for h in chosen if any(r["method"] == "dmarc" for r in h["results"])),
+                 chosen[0] if chosen else None)
+    view: dict = {"authserv_id": shown["authserv_id"] if shown else None, "trusted": trusted}
+    if via_arc:
+        view["via_arc"] = True
+    for h in chosen:
+        for r in h["results"]:
             view.setdefault(r["method"], r["result"])
             if r["method"] == "dkim" and r["result"] == "pass":
                 view["dkim"] = "pass"  # any passing signature counts
@@ -99,7 +115,7 @@ class AuthResultsModule(Module):
         ar = [parse_ar(v) for v in ctx.values("Authentication-Results")]
         arc_ar = [parse_ar(re.sub(r"^\s*i=\d+;\s*", "", v)) for v in ctx.values("ARC-Authentication-Results")]
         rspf = [parse_received_spf(v) for v in ctx.values("Received-SPF")]
-        view = provider_view(ar, ctx)
+        view = provider_view(ar, ctx, arc_ar)
         if not ar and rspf:
             view["spf"] = rspf[0]["result"]
         parts = [f"{m}={view[m]}" for m in ("dkim", "spf", "dmarc", "arc") if m in view]

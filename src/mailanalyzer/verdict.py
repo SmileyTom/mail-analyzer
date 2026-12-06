@@ -268,6 +268,8 @@ def brand_in_name(name: str | None, addr: str | None) -> str | None:
 # taken from the delivery time (IMAP INTERNALDATE), never from Date:, which the
 # sender writes.
 LATE_DAYS = 3
+# "checked long after delivery": the DKIM notice "checked late" and the traffic light (K05)
+RECHECK_DAYS = 30
 
 
 def late_days(date: datetime | None, analyzed_at: datetime | None) -> int:
@@ -282,15 +284,45 @@ def late_days(date: datetime | None, analyzed_at: datetime | None) -> int:
     return days if days >= LATE_DAYS else 0
 
 
+def _checked_at(m) -> datetime | None:
+    """When DKIM was verified – analyzed_at also moves with upgrades that keep it (F1-30)."""
+    return getattr(m, "auth_checked_at", None) or getattr(m, "analyzed_at", None)
+
+
+def _arrived(m) -> datetime | None:
+    """Delivery time at the provider (or when the app first saw the mail) – never Date:."""
+    return getattr(m, "delivered_at", None) or getattr(m, "first_seen_at", None)
+
+
 def checked_late(m: Message) -> bool:
-    """Our own check ran long after delivery (key rotation possible). The
-    delivery time comes from the provider, never from Date:."""
-    return bool(late_days(m.delivered_at or m.first_seen_at, m.analyzed_at))
+    """Our own check ran days after delivery (key rotation possible): too late to
+    learn a contact or show a logo. The delivery time comes from the provider,
+    never from Date:."""
+    return bool(late_days(_arrived(m), _checked_at(m)))
+
+
+def checked_long_after(m: Message) -> int:
+    """Days between delivery and our DKIM check when that was more than
+    RECHECK_DAYS, else 0. Never for uploads: when they arrived is not known."""
+    if getattr(m, "source", None) == "upload" and not getattr(m, "delivered_at", None):
+        return 0
+    days = late_days(_arrived(m), _checked_at(m))
+    return days if days > RECHECK_DAYS else 0
+
+
+def late_fail(m: Message) -> bool:
+    """DMARC fails, but our check ran long after delivery and the provider left no
+    result to compare with: the sender may have rotated its keys since – not
+    confirmed, but no evidence of forgery either (K05)."""
+    return m.auth_dmarc == "fail" and m.auth_dmarc_delivery is None and bool(checked_long_after(m))
 
 
 def hard_fail(auth_dmarc: str | None, auth_dmarc_delivery: str | None) -> bool:
-    """DMARC fails today and the provider did not confirm it at delivery."""
-    return auth_dmarc == "fail" and auth_dmarc_delivery != "pass"
+    """DMARC fails today and the provider did not confirm it at delivery – or the
+    provider said fail and our own check cannot say otherwise (no record or a DNS
+    error today, headers only)."""
+    return ((auth_dmarc == "fail" and auth_dmarc_delivery != "pass")
+            or (auth_dmarc_delivery == "fail" and auth_dmarc != "pass"))
 
 
 def dmarc_conflict(auth_dmarc: str | None, auth_dmarc_delivery: str | None) -> bool:
@@ -300,15 +332,26 @@ def dmarc_conflict(auth_dmarc: str | None, auth_dmarc_delivery: str | None) -> b
     return auth_dmarc == "pass" and auth_dmarc_delivery == "fail"
 
 
-def dmarc_ok(auth_dmarc: str | None, auth_dmarc_delivery: str | None) -> bool:
-    """The sender is confirmed: DMARC passes and the provider did not say fail."""
-    return auth_dmarc == "pass" and auth_dmarc_delivery != "fail"
+def delivered_only(auth_dmarc: str | None, auth_dmarc_delivery: str | None) -> bool:
+    """The provider confirmed the sender at delivery, our own check does not
+    (fail, no record or a DNS error today)."""
+    return auth_dmarc_delivery == "pass" and auth_dmarc in ("fail", "none", "temperror")
+
+
+def dmarc_ok(auth_dmarc: str | None, auth_dmarc_delivery: str | None, via: str | None = None) -> bool:
+    """The sender is confirmed: DMARC passes and the provider did not say fail. A
+    pass on SPF alone with a guessed connecting IP (no trust boundary) counts only
+    when the provider confirmed it (K08)."""
+    return (auth_dmarc == "pass" and auth_dmarc_delivery != "fail"
+            and (via != "spf_guess" or auth_dmarc_delivery == "pass"))
 
 
 def dmarc_ok_sql():
     """dmarc_ok() as a WHERE clause."""
-    return (Message.auth_dmarc == "pass") & or_(Message.auth_dmarc_delivery.is_(None),
-                                                Message.auth_dmarc_delivery != "fail")
+    return ((Message.auth_dmarc == "pass")
+            & or_(Message.auth_dmarc_delivery.is_(None), Message.auth_dmarc_delivery != "fail")
+            & or_(Message.dmarc_via.is_(None), Message.dmarc_via != "spf_guess",
+                  Message.auth_dmarc_delivery == "pass"))
 
 
 def level_for_list(m: Message, strict: bool = True, lookalike: bool = False) -> str:
@@ -319,14 +362,16 @@ def level_for_list(m: Message, strict: bool = True, lookalike: bool = False) -> 
     if getattr(m, "own_sent", False):
         # the user's own copy: not delivered, the sender checks do not apply (SR7 C8)
         return {"high": "red", "warn": "yellow"}.get(m.content_risk or "", "own")
-    ok = dmarc_ok(m.auth_dmarc, m.auth_dmarc_delivery)
-    if (m.content_risk == "high" or hard_fail(m.auth_dmarc, m.auth_dmarc_delivery)
+    ok = dmarc_ok(m.auth_dmarc, m.auth_dmarc_delivery, getattr(m, "dmarc_via", None))
+    late = late_fail(m)
+    if (m.content_risk == "high" or (hard_fail(m.auth_dmarc, m.auth_dmarc_delivery) and not late)
             or m.contact_check == "mismatch" or lookalike
             or claimed_brand(m.from_name, m.from_addr, ok)):
         return "red"
     if (m.content_risk == "warn" or m.contact_check == "changed" or m.ai_verdict in ("caution", "suspicious")
             or brand_lookalike(m.from_name, m.from_addr, ok) or brand_in_name(m.from_name, m.from_addr)
             or dmarc_conflict(m.auth_dmarc, m.auth_dmarc_delivery)
+            or delivered_only(m.auth_dmarc, m.auth_dmarc_delivery) or late
             or (strict and not ok)):
         return "yellow"
     return "green" if checked_now(m.analysis_version) else "grey"
@@ -457,6 +502,81 @@ def _own_verdict(v: Verdict, findings: list[dict]) -> Verdict:
     return v
 
 
+# how DMARC passed – the detail line of "sender confirmed" (K03)
+_VIA_DETAIL = {
+    "dkim": "DMARC bestanden – die Mail trägt ein gültiges Siegel (DKIM) von {org}.",
+    "spf": "DMARC bestanden – der einliefernde Server ist von {org} freigegeben (SPF).",
+    "both": "DMARC bestanden – gültiges Siegel (DKIM) und freigegebener Server (SPF).",
+}
+
+
+def _dmarc_reasons(reasons: list[Reason], m: Message, org: str, pending: bool, strict: bool) -> None:
+    """What the sender check says. The colour follows level_for_list()."""
+    dmarc, delivery = m.auth_dmarc, m.auth_dmarc_delivery
+    via = getattr(m, "dmarc_via", None)
+    params = {"org": org or "?", "dmarc": dmarc or "–"}
+    upload = getattr(m, "source", None) == "upload" and not getattr(m, "delivered_at", None)
+    if dmarc_conflict(dmarc, delivery):
+        reasons.append(Reason("yellow", "Widersprüchlich: Dein Provider hat den Absender bei der Zustellung nicht bestätigt.",
+                              "Das Prüfergebnis deines Providers lautet DMARC „fail“, die eigene Prüfung ergibt „pass“. "
+                              "Der Provider hat die Verbindung selbst gesehen – im Zweifel gilt der Absender als nicht bestätigt."))
+    elif dmarc_ok(dmarc, delivery, via):
+        reasons.append(Reason("green", "Absender bestätigt: Die Mail stammt von {org}.",
+                              _VIA_DETAIL.get(via or "", "DMARC bestanden – die Absender-Domain hat die Mail bestätigt."),
+                              params))
+    elif dmarc == "pass":
+        # passed on SPF alone, the connecting IP only guessed (K08)
+        reasons.append(Reason("yellow" if strict else "info",
+                              "Absender nicht sicher bestätigt: Der einliefernde Server lässt sich nicht sicher bestimmen.",
+                              "Bei hochgeladenen Mails kann jede Received-Zeile vom Absender stammen; deshalb bestätigt "
+                              "hier nur ein gültiges Siegel (DKIM) den Absender." if upload else
+                              "Für dieses Postfach passt keine Vertrauensgrenze zum Weg der Mail; die Angabe zum "
+                              "einliefernden Server kann vom Absender stammen. Nur ein gültiges Siegel (DKIM) "
+                              "bestätigt den Absender hier sicher.", params))
+    elif delivered_only(dmarc, delivery):
+        days = checked_long_after(m)
+        if days:
+            reasons.append(Reason("yellow", "Bei der Zustellung bestätigt, heute nicht mehr prüfbar.",
+                                  "Dein Provider hat DMARC bei der Zustellung bestanden; die eigene Prüfung lief erst "
+                                  "{days} Tage danach und ergibt „{dmarc}“. Absender wechseln ihre Schlüssel und "
+                                  "Einträge regelmäßig – das ist kein Beweis für eine Fälschung.",
+                                  {**params, "days": days}))
+        else:
+            reasons.append(Reason("yellow", "Bei der Zustellung bestätigt, die eigene Prüfung weicht ab.",
+                                  "Dein Provider hat DMARC bei der Zustellung bestanden, die eigene Prüfung ergibt "
+                                  "„{dmarc}“. Das kann an einer vorübergehenden DNS-Störung liegen; der Provider hat "
+                                  "die Verbindung selbst gesehen.", params))
+    elif late_fail(m):
+        reasons.append(Reason("yellow", "Erst lange nach der Zustellung geprüft – der Absender kann seine Schlüssel "
+                                        "inzwischen gewechselt haben. Nicht bestätigt.",
+                              "DMARC nicht bestanden, geprüft {days} Tage nach der Zustellung. Dein Provider hat kein "
+                              "Prüfergebnis hinterlassen, mit dem sich das vergleichen ließe.",
+                              {**params, "days": checked_long_after(m)}))
+    elif dmarc == "fail":
+        enforced = getattr(m, "dmarc_policy", None) in ("quarantine", "reject")
+        detail = ("DMARC nicht bestanden – {org} verlangt, solche Mails abzuweisen. Die Absenderadresse ist sehr "
+                  "wahrscheinlich gefälscht." if enforced else
+                  "DMARC nicht bestanden – die Absenderadresse kann gefälscht sein. Echte Mails scheitern selten, "
+                  "etwa nach einer Weiterleitung oder wenn die Domain ihre Versanddienste noch nicht eingetragen hat.")
+        reasons.append(Reason("red", "Absender nicht bestätigt: Weder ein gültiges Siegel noch ein freigegebener "
+                                     "Server bestätigt {org}.", detail, params))
+        if upload and any(org_domain(d) == org for d in (m.dkim_domains or "").split()):
+            # a signature of the sender failed, and when the mail arrived is not known (F3-08)
+            reasons.append(Reason("info", "Hochgeladen: Wann die Mail ankam, ist nicht bekannt – war sie schon älter, "
+                                          "kann ein Schlüsselwechsel des Absenders die Ursache sein."))
+    elif delivery == "fail":
+        reasons.append(Reason("red", "Absender nicht bestätigt: Dein Provider hat bei der Zustellung DMARC „fail“ festgestellt.",
+                              "Die eigene Prüfung kann das heute nicht klären („{dmarc}“). Der Provider hat die "
+                              "Verbindung selbst gesehen.", params))
+    elif dmarc == "temperror" and not pending:
+        reasons.append(Reason("yellow" if strict else "info", "Nicht prüfbar: Das DNS des Absenders hat nicht geantwortet.",
+                              "Ein DNS-Fehler verhinderte die Prüfung (DMARC „temperror“). „Jetzt neu prüfen“ versucht "
+                              "es erneut."))
+    elif not pending and strict:
+        reasons.append(Reason("yellow", "Der Absender lässt sich nicht sicher bestätigen.",
+                              "Die Domain veröffentlicht keine DMARC-Regel, oder die Prüfung war nicht möglich."))
+
+
 def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict: bool = True,
             known_senders: bool = True) -> Verdict:
     sender = m.from_addr or ""
@@ -467,7 +587,7 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
 
     if getattr(m, "own_sent", False):
         return _own_verdict(v, findings)
-    ok = dmarc_ok(m.auth_dmarc, m.auth_dmarc_delivery)
+    ok = dmarc_ok(m.auth_dmarc, m.auth_dmarc_delivery, getattr(m, "dmarc_via", None))
     brand = claimed_brand(m.from_name, m.from_addr, ok)
     if brand:
         v.impersonates = brand
@@ -487,28 +607,7 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
                               "beliebter Trick.",
                               {"brand": joined, "domain": domain or "?", "domains": ", ".join(BRANDS[joined][:3])}))
 
-    dmarc = m.auth_dmarc
-    if dmarc_conflict(dmarc, m.auth_dmarc_delivery):
-        reasons.append(Reason("yellow", "Widersprüchlich: Dein Provider hat den Absender bei der Zustellung nicht bestätigt.",
-                              "Das Prüfergebnis deines Providers lautet DMARC „fail“, die eigene Prüfung ergibt „pass“. "
-                              "Der Provider hat die Verbindung selbst gesehen – im Zweifel gilt der Absender als nicht bestätigt."))
-    elif dmarc == "pass":
-        reasons.append(Reason("green", "Absender bestätigt: Die Mail kommt wirklich von {org}.",
-                              "DMARC bestanden – der Server ist von der Domain dafür freigegeben.", {"org": org}))
-    elif dmarc == "fail" and m.auth_dmarc_delivery == "pass":
-        reasons.append(Reason("yellow", "Bei der Zustellung bestätigt, heute nicht mehr prüfbar.",
-                              "Dein Provider hat DMARC bei der Zustellung bestanden, die eigene Prüfung ergibt heute „fail“. "
-                              "Absender wechseln ihre Schlüssel und Einträge regelmäßig – das ist kein Beweis für eine Fälschung."))
-    elif dmarc == "fail":
-        detail = ("DMARC nicht bestanden – die Absenderadresse ist sehr wahrscheinlich gefälscht."
-                  if m.auth_dmarc_delivery is not None else
-                  "DMARC nicht bestanden – die Absenderadresse ist sehr wahrscheinlich gefälscht. "
-                  "Alter nicht prüfbar – bei einer alten Mail kann ein Schlüsselwechsel die Ursache sein.")
-        reasons.append(Reason("red", "Absender nicht bestätigt: Die Mail stammt nicht von einem Server, den {org} dafür freigegeben hat.",
-                              detail, {"org": org or "?"}))
-    elif not pending and strict:
-        reasons.append(Reason("yellow", "Der Absender lässt sich nicht sicher bestätigen.",
-                              "Die Domain veröffentlicht keine DMARC-Regel, oder die Prüfung war nicht möglich."))
+    _dmarc_reasons(reasons, m, org, pending, strict)
 
     seen: set[str] = set()
     from .analysis.e2e import GOOD as SIGNED_GOOD
@@ -537,6 +636,13 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
             reasons.append(Reason("red", "Gibt sich als dein Kontakt {name} aus, ist aber anders bestätigt als sonst.",
                                   "Erwartet: {expected}. Diese Mail: DMARC {dmarc}.",
                                   {"name": name, "expected": describe(ca), "dmarc": m.auth_dmarc or "–"}))
+        elif m.contact_check == "changed" and dmarc_conflict(m.auth_dmarc, m.auth_dmarc_delivery):
+            # the own check passes, the provider's does not (K07)
+            reasons.append(Reason("yellow", "Mail von deinem Kontakt {name}, aber dein Provider hat den Absender bei "
+                                            "der Zustellung nicht bestätigt.",
+                                  "Erwartet: {expected}. Die eigene Prüfung besteht, die deines Providers nicht – im "
+                                  "Zweifel gilt der Absender als nicht bestätigt.",
+                                  {"name": name, "expected": describe(ca)}))
         elif m.contact_check == "changed":
             reasons.append(Reason("yellow", "Mail von deinem Kontakt {name}, aber anders signiert als sonst.",
                                   "Erwartet: {expected}. Der Absender ist trotzdem bestätigt (DMARC bestanden) – "

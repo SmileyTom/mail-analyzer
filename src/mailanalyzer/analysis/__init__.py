@@ -38,7 +38,7 @@ from .transport import TransportModule
 
 log = logging.getLogger(__name__)
 
-PIPELINE_VERSION = 8
+PIPELINE_VERSION = 9
 # e2e before indicators: an invalid signature becomes a finding (traffic light)
 REGISTRY: list[Module] = [ReceivedModule(), AuthResultsModule(), DkimModule(), ArcModule(),
                           SpfModule(), DmarcModule(), E2eModule(), IndicatorsModule(), BimiModule(),
@@ -60,7 +60,12 @@ MODULES = {m.name: m for m in REGISTRY}
 # yields the IP; a provider hop without a readable IP ends the boundary search.
 # Version 8: S/MIME and OpenPGP (e2e), transport security and delivery time per
 # route section (transport); indicators take over the warnings of e2e.
-MODULE_SINCE = {"received": 7, "auth_results": 7, "spf": 7, "dmarc": 7, "indicators": 8, "bimi": 7,
+# Version 9 (domain review): the provider's result of a bare authserv-id
+# (web.de) and behind hops without a domain name (Gmail, iCloud), several
+# result headers merged; DNS errors are temperror; a guessed connecting IP is
+# marked (SPF keeps its old result when the IP is the same); DMARC records the
+# enforced policy and how it passed.
+MODULE_SINCE = {"received": 9, "auth_results": 9, "spf": 9, "dmarc": 9, "indicators": 8, "bimi": 7,
                 "e2e": 8, "transport": 8}
 
 
@@ -129,9 +134,14 @@ def store_results(s: Session, msg: Message, results: dict[str, ModuleResult], dn
     if "auth_results" in results:
         view = results["auth_results"].data.get("provider") or {}
         msg.auth_dmarc_delivery = view.get("dmarc") if view.get("trusted") else None
+    if "dmarc" in results:
+        d = results["dmarc"].data
+        msg.dmarc_policy = d.get("enforced_policy")
+        msg.dmarc_via = d.get("via") if results["dmarc"].status == "pass" else None
     if "dkim" in results:
         domains = results["dkim"].data.get("domains", [])
         msg.dkim_domains = f" {' '.join(domains)} " if domains else None
+        msg.auth_checked_at = now   # the keys of today – not moved by upgrades that keep DKIM
     msg.analysis_version = PIPELINE_VERSION
     msg.analyzed_at = now
 

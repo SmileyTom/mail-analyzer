@@ -137,6 +137,15 @@ class Message(Base):
     auth_arc: Mapped[str | None] = mapped_column(String(16))
     # DMARC as the user's own provider saw it at delivery (trusted authserv-id only)
     auth_dmarc_delivery: Mapped[str | None] = mapped_column(String(16))
+    # the policy the sender domain enforces: none | quarantine | reject ("none" also while
+    # it only tests, pct=0 / t=y) – for the wording of a DMARC fail (K02)
+    dmarc_policy: Mapped[str | None] = mapped_column(String(16))
+    # how DMARC passed: dkim | spf | both | spf_guess (SPF on a connecting IP that was only
+    # guessed, no trust boundary – never confirms the sender alone, K08)
+    dmarc_via: Mapped[str | None] = mapped_column(String(16))
+    # when DKIM was last verified (the keys of that day); analysed_at also moves with
+    # upgrades that keep the DKIM result (F1-30)
+    auth_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # when the provider stored the mail (IMAP INTERNALDATE) – unlike Date:, not set by the sender
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Space separated, with leading/trailing space: " example.org mail.example.com "

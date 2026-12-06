@@ -53,17 +53,29 @@ Die Domain sagt, was mit Mails passieren soll, die DMARC nicht bestehen:
 
 DMARC entscheidet maßgeblich über die [Ampel](traffic-light):
 
-- [[pill:pass]] – grün möglich: „Absender bestätigt: Die Mail kommt wirklich von …“.
-- [[pill:fail]] – rot: „Absender nicht bestätigt“. Das gilt unabhängig von der Regel der Domain,
-  auch bei „none“.
+- [[pill:pass]] – grün möglich: „Absender bestätigt: Die Mail stammt von …“. Darunter steht, was
+  bestätigt hat: ein gültiges Siegel ([DKIM](dkim)), ein freigegebener Server ([SPF](spf)) oder
+  beides.
+- [[pill:fail]] – rot: „Absender nicht bestätigt“, auch wenn die Domain nur „none“ verlangt. Der
+  Text richtet sich nach der Regel: Verlangt die Domain, solche Mails abzuweisen, ist die Adresse
+  sehr wahrscheinlich gefälscht. Bei „none“ kann sie gefälscht sein – echte Mails scheitern
+  selten, etwa nach einer Weiterleitung.
 - [[pill:fail]], aber dein Provider hat bei der Zustellung bestanden – gelb: „Bei der Zustellung
-  bestätigt, heute nicht mehr prüfbar.“ Meist hat der Absender inzwischen seine Schlüssel
-  gewechselt.
+  bestätigt“. Lief die eigene Prüfung erst lange danach, hat der Absender meist seine Schlüssel
+  gewechselt; lief sie gleich, liegt es oft an einer DNS-Störung.
+- [[pill:fail]], erst lange nach der Zustellung geprüft, und dein Provider hat kein Ergebnis
+  hinterlassen – gelb: „Erst lange nach der Zustellung geprüft … Nicht bestätigt.“
 - [[pill:pass]], aber dein Provider meldete bei der Zustellung „fail“ – gelb: „Widersprüchlich“.
+- [[pill:pass]] nur über SPF, und die App kennt den einliefernden Server nicht sicher (hochgeladene
+  Mail, keine passende [Vertrauensgrenze](mail-route#wie)) – höchstens gelb: „Absender nicht
+  sicher bestätigt“.
 - [[pill:none]] – die Domain hat keine Regel. In der Grundeinstellung gelb: „Der Absender lässt
   sich nicht sicher bestätigen.“
+- [[pill:temperror]] – das DNS des Absenders hat nicht geantwortet. In der Grundeinstellung gelb:
+  „Nicht prüfbar“. „Jetzt neu prüfen“ versucht es erneut.
 - [[pill:neutral]] – nur Kopfzeilen gespeichert, nicht prüfbar.
-- [[pill:permerror]] – keine, mehrere oder eine mehrdeutige Absenderzeile.
+- [[pill:permerror]] – keine, mehrere oder eine mehrdeutige Absenderzeile, oder die Domain hat
+  mehrere DMARC-Einträge.
 
 Im Reiter **Authentifizierung** siehst du die Regel der Domain und, ob SPF und DKIM „aligned“
 sind. Die [Statistik](statistics) zeigt, welcher Anteil deiner Mails DMARC besteht und wie gut
@@ -75,9 +87,11 @@ deine Absender geschützt sind.
 
 ## Was du tun solltest {#tun}
 
-- Rot wegen DMARC: Die Absenderadresse ist sehr wahrscheinlich gefälscht. Nicht antworten,
-  nichts anklicken.
-- Gelb ohne DMARC: Die Domain schützt sich nicht. Prüf die Mail besonders genau.
+- Rot wegen DMARC: Die Absenderadresse kann gefälscht sein – bei einer Domain, die Abweisung
+  verlangt, sehr wahrscheinlich. Nicht antworten, nichts anklicken. Erwartest du die Mail, frag
+  beim Absender auf einem anderen Weg nach.
+- Gelb ohne DMARC: Die Domain schützt sich nicht, oder die Prüfung war nicht möglich. Prüf die
+  Mail besonders genau.
 - Grün heißt nur: Die Mail kommt von dieser Domain. Ob es die richtige Domain ist, siehst du an
   der Adresse.
 
@@ -89,12 +103,22 @@ deine Absender geschützt sind.
 - Alignment nach `adkim=`/`aspf=` (`r` Standard, `s` strikt). DKIM: `d=` einer bestandenen
   Signatur; SPF: Domain aus `MAIL FROM` (bzw. HELO).
 - Die eigene Prüfung baut auf den eigenen DKIM- und SPF-Ergebnissen auf. `p=`, `sp=`, `pct=` und
-  `rua=` werden angezeigt; das Ergebnis `fail` hängt nicht von `p=` oder `pct=` ab.
-- Provider-Ergebnis: `dmarc=` aus dem obersten `Authentication-Results` einer
-  vertrauenswürdigen authserv-id, das innerhalb der [Trust-Boundary](mail-route#wie) gesetzt
-  wurde. Nur dann zählt es für die Ampel.
-- Ein eigenes `fail` wird gelb statt rot, wenn der Provider bei der Zustellung `dmarc=pass`
-  gemeldet hat; `Date:` spielt dabei keine Rolle. Hochgeladene Mails haben kein
-  vertrauenswürdiges Provider-Ergebnis; ein `fail` bleibt dort rot.
+  `rua=` werden angezeigt; das Ergebnis `fail` hängt nicht von `p=` oder `pct=` ab, nur sein
+  Text: `quarantine`/`reject` (nicht bei `pct=0` oder `t=y`) heißt „sehr wahrscheinlich
+  gefälscht“, sonst „kann gefälscht sein“.
+- DNS-Fehler (Timeout, SERVFAIL) bei `_dmarc` oder beim Schlüssel einer ausgerichteten
+  Signatur ergeben `temperror`, nicht „kein Record“ oder `fail`. Mehrere Records an einer
+  Domain: `permerror`, kein Rückgriff auf die Org-Domain.
+- Bestanden nur über SPF, und die verbindende IP stammt aus dem obersten `Received` ohne passende
+  Trust-Boundary (geschätzt): zählt nur zusammen mit einem Provider-`pass`.
+- Provider-Ergebnis: `dmarc=` aus den `Authentication-Results` vertrauenswürdiger authserv-ids,
+  die innerhalb der [Trust-Boundary](mail-route#wie) gesetzt wurden; je Verfahren gilt das
+  oberste. Das Muster `*.example.net` gilt dabei auch für die nackte authserv-id `example.net`.
+  Fehlt ein solches, gilt ein `ARC-Authentication-Results` des Providers innerhalb der Grenze.
+- Ein eigenes `fail`, `none` oder `temperror` wird gelb statt rot, wenn der Provider bei der
+  Zustellung `dmarc=pass` gemeldet hat; ein Provider-`fail` bei eigenem `none`/`temperror` ist
+  rot. Ohne Provider-Ergebnis wird ein `fail` gelb, wenn DKIM erst mehr als 30 Tage nach der
+  Zustellung (Zeit beim Provider, nicht `Date:`) geprüft wurde. Hochgeladene Mails haben weder
+  ein Provider-Ergebnis noch eine bekannte Zustellzeit; ein `fail` bleibt dort rot.
 - Suche: `dmarc:fail`, `dmarc:none` usw.
 [[/details]]

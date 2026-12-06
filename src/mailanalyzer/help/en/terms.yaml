@@ -39,12 +39,17 @@ dmarc:
   diagram: dmarc
   more: dmarc
   results:
-    pass: "Sender confirmed – the message really comes from this domain."
+    pass: "Sender confirmed – the message comes from this domain."
     conflict: "Contradictory – the own check says pass, but the receiving server found fail at delivery. So not confirmed."
-    fail: "Sender not confirmed – the address is very likely forged."
+    delivered: "Your provider confirmed the sender at delivery; the own check does not come to the same result."
+    guess: "Passed only through SPF on a guessed IP (no trust boundary) – that does not confirm the sender."
+    late: "Failed, but checked long after delivery – the sender may have changed its keys since. Not confirmed."
+    provider-fail: "Your provider found fail at delivery; the own check cannot settle this today."
+    fail: "Sender not confirmed – the address may be forged."
     none: "The domain has no DMARC rule; the sender can't be confirmed reliably."
+    temperror: "Can't be checked – the sender's DNS did not answer. Check again later."
     neutral: "Can't be checked – only the header lines are stored."
-    permerror: "No sender line, several, or an ambiguous one."
+    permerror: "No sender line, several, or an ambiguous one – or the domain has several DMARC records."
 
 alignment:
   title: Alignment
@@ -58,7 +63,8 @@ dmarc-policy:
   title: DMARC policy
   text: >-
     What should happen to mail that fails DMARC: none (deliver anyway), quarantine (spam folder) or
-    reject (refuse). The traffic light only cares whether DMARC passes, not about the rule.
+    reject (refuse). The colour of the traffic light depends on whether DMARC passes; the rule
+    decides how strongly the warning is worded.
   more: dmarc#policy
 
 arc:
@@ -213,7 +219,7 @@ traffic-light:
     red: "Probably fraud – don't reply, don't click, don't open anything."
     yellow: "Caution – something is unusual or the sender isn't confirmed."
     green: "Looks fine – sender confirmed, nothing suspicious found."
-    green-unconfirmed: "Looks fine – nothing suspicious found. The sender is not confirmed, though (no DMARC); with your setting that does not make the light yellow."
+    green-unconfirmed: "Looks fine – nothing suspicious found. The sender is not confirmed, though; with your setting that does not make the light yellow."
     grey: "Still being checked."
     own: "Sent by you – your own copy. The check of the sending server does not apply to it."
 

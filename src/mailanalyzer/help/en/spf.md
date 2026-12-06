@@ -65,10 +65,12 @@ forwarded message is often harmless.
 - The connecting IP is taken, in this order, from: `client-ip` of the provider's `Received-SPF`,
   `policy.iprev`/`smtp.remote-ip` from its `Authentication-Results` (both only when added inside
   the [trust boundary](mail-route#wie)), else the first hop from outside the trust boundary,
-  and without a boundary the topmost Received header with a public IP ("heuristic"). The method
-  is shown under "Connecting IP".
+  and without a matching boundary the topmost Received header with a public IP ("heuristic").
+  The method is shown under "Connecting IP". This guessed IP may come from the sender: an SPF
+  `pass` on it does not confirm the sender for [DMARC](dmarc) alone.
 - `MAIL FROM` comes from `Return-Path`, else from `Received-SPF`/`Authentication-Results`.
-- Evaluated against **today's** DNS (pyspf; results cached for 1 h, `temperror` for 10 min).
+- Evaluated against the DNS at the time of the check (pyspf; results cached for 1 h, `temperror`
+  for 10 min).
   When a message is re-analysed after an update and the connecting IP is unchanged, the old
   result is kept – changed records would otherwise produce a false `fail`.
 - Also shown: rDNS (PTR) and whether it is forward-confirmed (FCrDNS).

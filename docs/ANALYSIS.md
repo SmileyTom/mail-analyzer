@@ -44,14 +44,23 @@ the DNS changed.
   look-alike of a domain the user corresponded with.
 * **yellow** – `warn` indicators; with the default "cautious" threshold also any message
   whose sender is not DMARC-authenticated.
-* **green** – authenticated sender, nothing found.
+* **green** – nothing found; with the "cautious" threshold also an authenticated sender.
 
 A DMARC `fail` is red unless the user's own provider confirmed DMARC at delivery
 (`Authentication-Results` of a trusted authserv-id, added inside the trust boundary): then it
-is yellow ("confirmed at delivery, no longer verifiable today") – senders rotate DKIM keys and
-change SPF records, so a late re-verification fails without the message being forged. The
-`Date:` header plays no part: the sender writes it. Uploaded messages have no trusted delivery
-result, so a `fail` stays red, with a note that an old message may fail because of a key change.
+is yellow ("confirmed at delivery") – senders rotate DKIM keys and change SPF records, so a late
+re-verification fails without the message being forged. The same holds for an own `none` or
+`temperror` (DNS error). Without a provider result a `fail` is yellow when DKIM was checked more
+than 30 days after delivery (delivery time from the provider). The wording of a red `fail`
+follows the policy the domain enforces: "very likely forged" for `quarantine`/`reject`, "may be
+forged" for `none` or a domain still testing. The `Date:` header plays no part: the sender
+writes it. Uploaded messages have no trusted delivery result and no known delivery time, so a
+`fail` stays red, with a note that an old message may fail because of a key change.
+
+A DMARC `pass` that rests on SPF alone, with the connecting IP guessed from the topmost public
+`Received` header (no matching trust boundary – uploads, a forwarded `.eml`), does not confirm
+the sender: that header may be the sender's own. Only a valid aligned DKIM signature or the
+provider's result does.
 
 Brand check: names are compared as a reader sees them (fullwidth letters, invisible characters
 and look-alike letters of other scripts are normalised). A sender naming a brand from a domain
@@ -84,6 +93,7 @@ Full text (PostgreSQL FTS) plus filters, e.g. `dmarc:fail`, `dkim:fail`, `spf:so
   check ARC and the route.
 * SPF depends on the trust boundary. For mail that reached the mailbox via a forwarder you
   trust, add the forwarder's hosts to the account's `trust_boundary`.
-* Uploaded messages have no provider context; the SPF/route view uses the first public hop.
+* Uploaded messages have no provider context; the SPF/route view uses the first public hop,
+  which only DKIM can back up.
 * Indicators are heuristics without URL reputation or sandboxing. Nothing is fetched from
   links or attachments.

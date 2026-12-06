@@ -68,7 +68,10 @@ def test_unauthenticated_mail_learns_from_next_confirmed(factory):
         assert cs.check_message(s, mail(s, dmarc="none", dkim=())) is None   # nothing learned yet
         assert cs.check_message(s, mail(s, dmarc="pass", spf="example.org", dkim=())) == "ok"
         assert ca.expect_mode == "learned" and ca.expect_spf == "example.org"
-        assert cs.check_message(s, mail(s, dmarc="none", dkim=())) == "mismatch"
+        assert cs.check_message(s, mail(s, dmarc="fail", dkim=())) == "mismatch"
+        # no record today, or a DNS error: no verdict, nothing that contradicts the contact (K08)
+        assert cs.check_message(s, mail(s, dmarc="none", dkim=())) is None
+        assert cs.check_message(s, mail(s, dmarc="temperror", dkim=())) is None
 
 
 def test_manual_expectation_and_recheck(factory):

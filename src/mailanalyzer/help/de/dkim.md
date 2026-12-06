@@ -83,8 +83,10 @@ schau dann auf [ARC](arc) und die [Route](mail-route). Entscheidend für den Abs
   sind: „Kopfzeile doppelt – angezeigter Wert nicht sicher signiert“.
 - Nur Header gespeichert (große Mail oder hochgeladene Internetkopfzeilen): `b=` wird über die
   Header geprüft, `bh=` übersprungen. Passt es, `neutral`; scheitert schon das, `fail`.
-- Hinweis „Nachträglich geprüft“, wenn die Mail laut `Date` mehr als 30 Tage alt ist. Die Ampel
-  stützt sich dagegen auf das Ergebnis deines Providers bei der Zustellung, siehe
+- Hinweis „Nachträglich geprüft“, wenn die eigene Prüfung mehr als 30 Tage nach der Zustellung
+  lief (Zustellzeit beim Provider, nicht `Date`). Die Ampel stützt sich dann auf das Ergebnis
+  deines Providers bei der Zustellung; fehlt es, wird ein DMARC-`fail` gelb, siehe
   [DMARC](dmarc#ergebnis).
-- `temperror` nur, wenn alle Key-Abfragen in einen Timeout laufen.
+- Ist ein Schlüssel wegen eines DNS-Fehlers (Timeout, SERVFAIL) nicht abrufbar, zeigt die
+  Signatur `temperror` statt `fail`; das Ergebnis ist `temperror`, wenn keine Signatur besteht.
 [[/details]]

@@ -31,9 +31,10 @@ diesem Verfahren nichts vermerkt.
 Der Vorteil dieser Spalte: Dein Anbieter hat die Verbindung selbst gesehen, und zwar zum
 Zeitpunkt der Zustellung.
 
-### Spalte „Eigene Prüfung (jetzt)“ {#eigene-pruefung}
+### Spalte „Eigene Prüfung“ {#eigene-pruefung}
 
-Das Ergebnis der App selbst, mit den DNS-Einträgen von heute und einer kurzen Begründung. Der
+Das Ergebnis der App selbst, mit den DNS-Einträgen zum Zeitpunkt der Prüfung und einer kurzen
+Begründung; wann DKIM geprüft wurde, steht im Spaltenkopf. Der
 Vorteil: Du siehst jedes Detail und kannst es nachvollziehen. Der Nachteil: Bei alten Mails kann
 der Schlüssel des Absenders inzwischen gewechselt haben (siehe
 [nachträgliche Prüfung](analysis-overview#nachtraeglich)).
@@ -69,7 +70,8 @@ Verfahren. Darunter, falls zutreffend:
 - **Key** – Schlüssellänge (unter 2048 Bit gilt RSA als schwach), „widerrufen“, wann er abgerufen
   wurde, und der DNS-Eintrag zum Aufklappen.
 
-Ist die Mail älter als ein paar Tage, steht oben „Nachträglich geprüft“ mit dem Alter.
+Lief die eigene Prüfung mehr als 30 Tage nach der Zustellung, steht oben „Nachträglich geprüft“
+mit dem Alter.
 
 ## SPF {#spf}
 

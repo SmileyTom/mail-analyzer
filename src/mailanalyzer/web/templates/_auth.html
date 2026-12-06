@@ -12,15 +12,15 @@
 {% set prov = (R.auth_results.result.provider if R.auth_results and R.auth_results.result else {}) %}
 <h2>{{ _("Vergleich") }}{{ help_link("provider-check") }}</h2>
 <table class="grid compare">
-  <tr><th>{{ _("Methode") }}</th><th>{{ _("Provider") }}{% if prov.authserv_id %} <span class="muted">({{ prov.authserv_id }}{% if not prov.trusted %}{{ _(", nicht in Trust-Boundary") }}{% endif %})</span>{% endif %}</th><th>{{ _("Eigene Prüfung (jetzt)") }}</th><th></th></tr>
+  <tr><th>{{ _("Methode") }}</th><th>{{ _("Provider") }}{% if prov.authserv_id %} <span class="muted">({{ prov.authserv_id }}{% if not prov.trusted %}{{ _(", nicht in Trust-Boundary") }}{% elif prov.via_arc %}{{ _(", aus ARC") }}{% endif %})</span>{% endif %}</th><th>{{ _("Eigene Prüfung") }}{% if m.auth_checked_at %} <span class="muted">({{ _("DKIM geprüft") }} {{ m.auth_checked_at|dt }})</span>{% endif %}</th><th></th></tr>
   {% for meth in ["dkim", "spf", "dmarc", "arc"] %}
   {% set own = R[meth] if meth in R else None %}
   {% set pv = prov[meth] if meth in prov else None %}
   <tr>
-    <td><strong>{{ hx(meth, meth|upper, own.status if own else none) }}</strong></td>
+    <td><strong>{{ hx(meth, meth|upper, (p.dmarc_help if meth == "dmarc" else own.status) if own else none) }}</strong></td>
     <td>{% if pv %}<span class="st s-{{ pv }}">{{ pv }}</span>{% else %}<span class="muted">–</span>{% endif %}</td>
     <td>{% if own %}<span class="st s-{{ own.status }}">{{ own.status }}</span> <span class="muted">{{ own.summary|at }}</span>{% else %}<span class="muted">{{ _("nicht aktiviert") }}</span>{% endif %}</td>
-    <td>{% if own and pv and own.status != pv and own.status not in ("none",) %}<span class="diff">{{ _("abweichend") }}</span>{% endif %}</td>
+    <td>{% if own and pv and own.status != pv %}<span class="diff">{{ _("abweichend") }}</span>{% endif %}</td>
   </tr>
   {% endfor %}
 </table>
@@ -65,7 +65,7 @@
   {% if S.domain %}<tr><th>{{ _("Geprüfte Domain") }}</th><td class="mono">{{ S.domain }} <span class="muted">({{ S.scope }})</span></td></tr>{% endif %}
   {% if S.record is defined %}<tr><th>{{ _("SPF-Record") }}</th><td class="mono">{{ S.record or ("– " ~ (S.record_error or _("kein v=spf1"))) }}</td></tr>{% endif %}
 </table>
-<p class="muted">{{ help_link("own-check-today") }} {{ _("Ausgewertet mit dem heutigen DNS. Trust-Boundary:") }} {{ p.trust_boundary|join(", ") if p.trust_boundary else _("keine (Heuristik)") }}</p>
+<p class="muted">{{ help_link("own-check-today") }} {{ _("Ausgewertet mit den DNS-Einträgen zum Zeitpunkt der Prüfung (siehe DNS-Tab). Trust-Boundary:") }} {{ p.trust_boundary|join(", ") if p.trust_boundary else _("keine (Heuristik)") }}</p>
 {% endif %}
 
 {% if R.dmarc and R.dmarc.result %}{% set M = R.dmarc.result %}
@@ -74,10 +74,10 @@
   <tr><th>{{ _("Ergebnis") }}</th><td><span class="st s-{{ R.dmarc.status }}">{{ R.dmarc.status }}</span> {{ R.dmarc.summary|at }}</td></tr>
   <tr><th>{{ _("From-Domain") }}</th><td class="mono">{{ M.from_domain }} <span class="muted">{{ hx("org-domain", _("(Org-Domain")) }} {{ M.org_domain }})</span></td></tr>
   {% if M.record %}<tr><th>{{ _("Record") }}</th><td class="mono">{{ _("_dmarc.") }}{{ M.record_domain }}: {{ M.record }}</td></tr>
-  <tr><th>{{ hx("dmarc-policy", _("Policy")) }}</th><td class="mono">p={{ M.p }}{% if M.sp %} {{ _("sp=") }}{{ M.sp }}{% endif %} {{ _("pct=") }}{{ M.pct }} {{ _("→ angewendet:") }} {{ M.effective_policy }}</td></tr>{% endif %}
+  <tr><th>{{ hx("dmarc-policy", _("Policy")) }}</th><td class="mono">p={{ M.p }}{% if M.sp %} {{ _("sp=") }}{{ M.sp }}{% endif %} {{ _("pct=") }}{{ M.pct }} {{ _("→ angewendet:") }} {{ M.effective_policy }}{% if M.enforced_policy and M.enforced_policy != M.effective_policy %} <span class="muted">({{ _("nur Test – durchgesetzt:") }} {{ M.enforced_policy }})</span>{% endif %}</td></tr>{% endif %}
   {% if M.adkim %}<tr><th>{{ hx("alignment", _("Alignment")) }}</th><td class="mono">{{ _("adkim=") }}{{ M.adkim }} {{ _("aspf=") }}{{ M.aspf }}</td></tr>
   <tr><th>{{ _("DKIM aligned") }}</th><td class="mono">{{ M.dkim_aligned_domains|join(", ") or _("nein") }} <span class="muted">{{ _("(signiert:") }} {{ M.dkim_domains|join(", ") or "–" }})</span></td></tr>
-  <tr><th>{{ _("SPF aligned") }}</th><td class="mono">{{ _("ja") if M.spf_aligned else _("nein") }} <span class="muted">({{ M.spf_domain or "–" }}{{ _(", SPF") }} {{ "pass" if M.spf_pass else _("nicht pass") }})</span></td></tr>{% endif %}
+  <tr><th>{{ _("SPF aligned") }}</th><td class="mono">{{ _("ja") if M.spf_aligned else _("nein") }} <span class="muted">({{ M.spf_domain or "–" }}{{ _(", SPF") }} {{ "pass" if M.spf_pass else _("nicht pass") }})</span>{% if M.spf_guess %} <span class="warn-text">{{ _("– einliefernde IP nur geschätzt (keine Trust-Boundary), bestätigt den Absender nicht allein") }}</span>{% endif %}</td></tr>{% endif %}
   {% if M.rua %}<tr><th>{{ _("rua") }}</th><td class="mono">{{ M.rua }}</td></tr>{% endif %}
 </table>
 {% endif %}

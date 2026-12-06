@@ -58,9 +58,9 @@ Zwei Lücken bleiben:
 
 ## Was du tun solltest {#tun}
 
-- Schau immer auf die echte Adresse, nicht nur auf den Namen.
-- Grün heißt: Die Mail kommt wirklich von dieser Domain. Ob die Domain die ist, die du
-  erwartest, musst du selbst prüfen.
+- Schau immer auf die Adresse hinter dem Namen, nicht nur auf den Namen.
+- Grün heißt im [Vorsichtig-Modus](traffic-light#vorsichtig): Die Mail stammt von dieser Domain.
+  Ob die Domain die ist, die du erwartest, musst du selbst prüfen.
 - Im Zweifel: Kontakt über einen Weg aufnehmen, den du selbst kennst – nicht über die Mail.
 
 ## Für Fachleute {#fachleute}

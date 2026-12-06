@@ -24,7 +24,7 @@ import spf
 
 from .authresults import parse_ar, parse_received_spf, trusted_headers
 from .base import AnalysisContext, Module, ModuleResult
-from .received import local_hop, parse_route
+from .received import inner_top_hop, local_hop, parse_route
 
 
 def _valid_ip(ip: str | None) -> bool:
@@ -43,7 +43,7 @@ def find_boundary(ctx: AnalysisContext) -> dict:
             return {"ip": rs["client_ip"], "helo": rs.get("helo"), "method": "Received-SPF",
                     "hop_index": None, "explanation": "client-ip aus dem obersten Received-SPF-Header"}
     for h in map(parse_ar, trusted_headers(ctx, "Authentication-Results")):
-        if not ctx.is_trusted_host(h["authserv_id"]):
+        if not ctx.is_trusted_authserv(h["authserv_id"]):
             continue
         for r in h["results"]:
             for key in ("policy.iprev", "smtp.remote-ip", "smtp.client-ip"):
@@ -57,8 +57,10 @@ def find_boundary(ctx: AnalysisContext) -> dict:
         candidate = None
         inside = False
         below = None
-        for hop in hops:
+        for i, hop in enumerate(hops):
             if not ctx.is_trusted_host(hop["by_host"]):
+                if inner_top_hop(hop, ctx, hops[i + 1] if i + 1 < len(hops) else None):
+                    continue  # the provider's own hop without a domain name (K58)
                 below = hop
                 break  # left the provider's infrastructure
             inside = True
@@ -95,8 +97,10 @@ def find_boundary(ctx: AnalysisContext) -> dict:
                     "explanation": "keine verbindende IP ermittelbar"}
     for hop in hops:    # only when no hop of the provider is known at all
         if hop["public_ip"]:
+            # a guess: without a trust boundary any Received header may be the sender's
+            # (uploads, a forwarded .eml) – SPF on it never confirms the sender alone (K08)
             return {"ip": hop["from_ip"], "helo": hop["from_helo"], "method": "Heuristik",
-                    "hop_index": hop["index"],
+                    "hop_index": hop["index"], "guess": True,
                     "explanation": "oberster Received-Header mit öffentlicher IP (keine Trust-Boundary passend)"}
     return {"ip": None, "helo": None, "method": None, "hop_index": None,
             "explanation": "keine verbindende IP ermittelbar"}
@@ -112,7 +116,7 @@ def mail_from(ctx: AnalysisContext) -> tuple[str, str]:
         if rs.get("envelope_from"):
             return rs["envelope_from"].strip("<>"), "Received-SPF"
     for h in map(parse_ar, trusted_headers(ctx, "Authentication-Results")):
-        if not ctx.is_trusted_host(h["authserv_id"]):
+        if not ctx.is_trusted_authserv(h["authserv_id"]):
             continue
         for r in h["results"]:
             mf = r["props"].get("smtp.mailfrom")
@@ -166,8 +170,9 @@ class SpfModule(Module):
                 and (old.data.get("boundary") or {}).get("ip") == boundary["ip"]
                 and old.data.get("domain", "") == domain):
             # upgrade with the same connecting IP: keep the check of that time
-            # (SPF records change, today's answer could wrongly say fail)
-            return old
+            # (SPF records change, today's answer could wrongly say fail); how the IP
+            # was found is today's reading
+            return ModuleResult(old.status, old.summary, {**old.data, "boundary": boundary})
         if domain:
             recs, err = ctx.dns.txt(domain)
             data["record"] = next((r for r in recs if r.lower().startswith("v=spf1")), None)

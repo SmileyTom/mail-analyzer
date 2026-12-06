@@ -846,6 +846,7 @@ button.danger:not(.link):hover:not(:disabled), .btn.danger:hover { background: v
 .hb-bar rect.pol-quarantine, .hb-bar rect.tls-partly { fill: var(--caution); }
 .hb-bar rect.pol-none, .hb-bar rect.pol-kein-DMARC, .hb-bar rect.key-weak, .hb-bar rect.tls-none { fill: var(--bad); }
 .hb-bar rect.tls-unknown, .hb-bar rect.neutral { fill: var(--accent); }
+.hb-bar rect.pol-nicht-pruefbar { fill: var(--neutral); }
 .chart rect.seg.l-red { fill: var(--bad); } .chart rect.seg.l-yellow { fill: var(--caution); } .chart rect.seg.l-green { fill: var(--good); } .chart rect.seg.l-grey { fill: var(--neutral); }
 .chart.lines .line { fill: none; stroke-width: 2.5; }
 .chart.lines .grid-line { stroke: var(--line); stroke-width: 1; }

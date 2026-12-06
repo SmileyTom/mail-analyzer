@@ -61,7 +61,9 @@ way: the original headers are missing.
 - An uploaded message has no verdict from your provider. The check therefore relies entirely on the
   app's [own verification](analysis-overview#provider-vs-eigene), and the traffic light is stricter
   with old messages.
-- If you upload headers only, DKIM can't be verified (DKIM covers the text too); the sender is
-  then confirmed through SPF only.
+- If you upload headers only, DKIM can't be verified (DKIM covers the text too). SPF alone does
+  not confirm the sender here: which server delivered the message is stated in a Received line
+  that may also come from the sender. For uploaded messages only a valid seal (DKIM) confirms the
+  sender.
 
 The messages stay on your computer. For the checks the app only looks up public DNS records.

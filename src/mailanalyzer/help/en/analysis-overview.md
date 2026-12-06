@@ -32,7 +32,8 @@ Your mail provider already checks every message on arrival and writes the result
 1. It **reads your provider's result** – but only if it really comes from your provider. A sender
    can fake such lines too; the app trusts only those added by your provider's servers (the
    so-called trust boundary).
-2. It **checks again itself** – with the sender's DNS records as they are today.
+2. It **checks again itself** – with the sender's DNS records at the time of the check, so for
+   new messages right after they arrive.
 
 Both results appear side by side in the [Authentication](tab-auth#vergleich) tab; differences are
 marked. The traffic light uses both: if your provider confirmed a message on arrival and the app's
@@ -43,8 +44,10 @@ own check fails today, it turns yellow rather than red.
 Senders replace their signing keys regularly and change their SPF records. If the app checks a
 message days or years after delivery – say during the first sync of an old mailbox – the old key is
 often gone. DKIM then shows “fail” although the message was valid on arrival. The app points this
-out (“Checked afterwards”) and allows for it in the traffic light. It measures the age from the
-delivery time at your provider, never from the date the sender writes into the message.
+out (“Checked afterwards”, from 30 days after delivery). The traffic light then relies on your
+provider's result at delivery; without one, a “fail” turns yellow instead of red – not confirmed,
+but no evidence of forgery either. The app measures the age from the delivery time at your
+provider, never from the date the sender writes into the message.
 
 ## Re-checking {#neu-pruefen}
 

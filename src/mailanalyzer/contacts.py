@@ -66,7 +66,7 @@ def observed(s: Session, m: Message) -> dict:
 def learn_from(s: Session, ca: ContactAddress, m: Message) -> bool:
     """Take the expectation from this mail – only if it is authenticated and checked in time."""
     from .verdict import dmarc_ok
-    if not dmarc_ok(m.auth_dmarc, m.auth_dmarc_delivery) or not _timely(m):
+    if not dmarc_ok(m.auth_dmarc, m.auth_dmarc_delivery, m.dmarc_via) or not _timely(m):
         return False
     obs = observed(s, m)
     ca.expect_mode = "learned"
@@ -87,9 +87,15 @@ def compare(s: Session, ca: ContactAddress, m: Message) -> str | None:
     if m.truncated and m.auth_dmarc != "pass":
         return None     # headers only: DKIM could not be checked, that is no deviation
     if m.auth_dmarc != "pass":
+        # confirmed by the provider at delivery, or no verdict today (no record, DNS error):
+        # nothing that contradicts the contact – the traffic light says the rest (K08)
+        if m.auth_dmarc_delivery == "pass" or m.auth_dmarc in ("none", "temperror"):
+            return None
         return "mismatch"
     if m.auth_dmarc_delivery == "fail":
         return "changed"    # provider contradicts our own check (SR4 B4-01)
+    if m.dmarc_via == "spf_guess" and m.auth_dmarc_delivery != "pass":
+        return None     # SPF on a guessed connecting IP: nothing to compare with (K08)
     if ca.expect_mode == "manual" or not (ca.expect_dkim or ca.expect_spf):
         return "ok"
     obs = observed(s, m)

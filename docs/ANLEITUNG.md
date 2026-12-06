@@ -91,16 +91,16 @@ steht die Bewertung mit den Gründen:
 
 | Ampel | Bedeutung | Was tun? |
 |---|---|---|
-| 🔴 **Wahrscheinlich Betrug** | Die Mail ist gefälscht oder enthält gefährliche Tricks. | Nicht antworten, keine Links anklicken, keine Anhänge öffnen. Löschen oder als Spam markieren. |
+| 🔴 **Wahrscheinlich Betrug** | Die Mail ist wahrscheinlich gefälscht oder enthält gefährliche Tricks. | Nicht antworten, keine Links anklicken, keine Anhänge öffnen. Löschen oder als Spam markieren. |
 | 🟡 **Vorsicht** | Etwas ist ungewöhnlich, z. B. der Absender lässt sich nicht bestätigen. | Genau hinschauen. Im Zweifel den Absender auf einem anderen Weg fragen (Telefon, Webseite selbst aufrufen). |
-| 🟢 **Unauffällig** | Der Absender ist bestätigt, nichts Verdächtiges gefunden. | Normal lesen – aber trotzdem nie Passwörter per Mail herausgeben. |
+| 🟢 **Unauffällig** | Nichts Verdächtiges gefunden; in der Grundeinstellung ist auch der Absender bestätigt. | Normal lesen – aber trotzdem nie Passwörter per Mail herausgeben. |
 | ⚪ **Wird noch geprüft** | Die Prüfung läuft noch. | Kurz warten. |
 
 **Die wichtigsten Hinweise:**
 
-- **„Echte Absenderadresse“** – Betrüger schreiben den Namen einer bekannten Firma oder Bank als
+- **„Absenderadresse“** – Betrüger schreiben den Namen einer bekannten Firma oder Bank als
   Namen, die Adresse dahinter lautet aber z. B. `konto@musterpay-service.example`. Die App zeigt
-  die echte Adresse immer an und warnt: *„Gibt sich als … aus – kommt aber von …“*.
+  die Adresse hinter dem Namen immer an und warnt: *„Gibt sich als … aus – kommt aber von …“*.
 - **Links** öffnen sich in der einfachen Ansicht nicht sofort. Erst erscheint, **wohin der
   Link wirklich führt**. Steht dort nicht die erwartete Adresse: nicht öffnen.
 - **Anhänge**, die Programme enthalten (z. B. `rechnung.pdf.exe`), sind rot markiert. Nie öffnen.

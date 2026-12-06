@@ -51,7 +51,8 @@ von wem, an wen und die Verschlüsselung.
   Stempel, ein Server hat keinen Rückwärts-Namen im DNS.
 
 Bei hochgeladenen Mails kennt die App deinen Provider nicht. Sie nimmt dann den obersten Stempel
-mit öffentlicher Adresse.
+mit öffentlicher Adresse. Diese Angabe kann gefälscht sein; deshalb bestätigt bei hochgeladenen
+Mails nur ein gültiges Siegel ([DKIM](dkim)) den Absender, SPF allein nicht.
 
 [[shot:route-tab|Der Reiter Route mit markierter Einlieferung beim Provider]]
 
@@ -68,8 +69,13 @@ hinzusehen – allein aber kein Beweis.
   erweiterbar (`trust_boundary`). Ein Hop gilt als intern, wenn die einliefernde IP privat ist
   oder ihr vom Provider protokollierter rDNS-Name im Muster liegt – nie der HELO, den der
   Client frei wählt.
+- Manche Provider schreiben in ihre obersten Stempel statt eines Namens eine IP-Adresse oder
+  einen internen Namen ohne Punkt (`by 2002:a05:…`, `by p00-icloudmta-…`). Solche Hops ganz oben
+  gelten als intern, wenn sie selbst von innen kamen (lokale Zustellung, private IP, rDNS im
+  Muster oder ein interner Name, der genau der Server des Hops darunter ist).
 - Verbindende IP für SPF: `Received-SPF`/`Authentication-Results` innerhalb der Boundary,
-  sonst der erste Hop von außen; ohne Boundary die oberste öffentliche IP („Heuristik“).
+  sonst der erste Hop von außen; ohne passende Boundary die oberste öffentliche IP
+  („Heuristik“, geschätzt) – ein DMARC-`pass` nur über SPF zählt dann nicht als bestätigt.
 - Erkannte Anomalien: Zeitstempel > 60 s rückwärts, Verzögerung > 1 h, mehr als 15 Hops,
   `Date` > 15 min nach dem ersten Received oder > 24 h davor. An der Einlieferung: HELO ist eine
   IP, HELO ohne Punkt, HELO im Provider-Muster bei fremdem rDNS, kein rDNS protokolliert, HELO

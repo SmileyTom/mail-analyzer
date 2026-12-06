@@ -6,7 +6,7 @@ from email.message import EmailMessage
 
 from sqlalchemy import select
 
-from mailanalyzer.analysis import AnalysisRunner, analyze_raw
+from mailanalyzer.analysis import PIPELINE_VERSION, AnalysisRunner, analyze_raw
 from mailanalyzer.config import AppConfig
 from mailanalyzer.db import session_scope
 from mailanalyzer.models import AnalysisResult, Message
@@ -170,7 +170,7 @@ def test_upgrade_runs_only_new_modules(factory, store, fake_spf):  # noqa: F811
     with factory() as s:
         msg = s.get(Message, mid)
         mods = sorted(s.scalars(select(AnalysisResult.module).where(AnalysisResult.message_id == mid)))
-        assert msg.content_risk == "high" and msg.auth_dkim == "pass" and msg.analysis_version == 8
+        assert msg.content_risk == "high" and msg.auth_dkim == "pass" and msg.analysis_version == PIPELINE_VERSION
     assert mods == ["auth_results", "bimi", "dkim", "dmarc", "dns", "e2e", "indicators", "received", "spf",
                     "transport"]
     assert not any("_domainkey" in q[0] for q in dns.queries)  # DKIM not re-verified

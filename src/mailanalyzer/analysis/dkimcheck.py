@@ -9,6 +9,7 @@ import re
 import dkim
 
 from .base import AnalysisContext, Module, ModuleResult
+from .dmarccheck import transient
 
 _TAG = re.compile(r"\s*([a-zA-Z0-9_]+)\s*=\s*(.*?)\s*(?:;|$)", re.S)
 
@@ -126,11 +127,13 @@ class DkimModule(Module):
                 entry["key"] = _key_info(rec["records"][0] if rec and rec["records"] else None)
                 entry["key_lookup"] = {"name": name, "error": rec["error"] if rec else None,
                                        "at": rec["at"] if rec else None}
+                if entry["result"] in ("fail", "permerror") and transient(entry["key_lookup"]["error"]):
+                    # the key could not be fetched (timeout, SERVFAIL): no verdict on this signature
+                    entry["result"] = "temperror"
             sigs.append(entry)
 
         passed = [s for s in sigs if s["result"] == "pass"]
-        timeout = all((s.get("key_lookup") or {}).get("error") == "TIMEOUT" for s in sigs)
-        status = "pass" if passed else ("temperror" if timeout else "fail")
+        status = "pass" if passed else ("temperror" if any(s["result"] == "temperror" for s in sigs) else "fail")
         summary = ", ".join(f"{s['d']}: {s['result']}" for s in sigs)
         data = {"signatures": sigs, "domains": sorted({s["d"].lower() for s in sigs if s.get("d")}),
                 "pass_domains": sorted({s["d"].lower() for s in passed if s.get("d")})}

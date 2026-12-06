@@ -22,9 +22,10 @@ view as well”.
 
 Red means: at least one strong sign of forgery or fraud. That is the case when
 
-- **the sender isn't confirmed:** the message didn't come from a server the sender's domain
-  authorised ([DMARC](dmarc) failed), and your provider didn't confirm it on arrival either. The
-  sender address is then very likely [forged](spoofing).
+- **the sender isn't confirmed:** neither a valid seal ([DKIM](dkim)) nor an authorised server
+  ([SPF](spf)) confirms the sender's domain ([DMARC](dmarc) failed), and your provider didn't
+  confirm it on arrival either. The sender address may then be [forged](spoofing) – very likely
+  so if the domain asks for such mail to be rejected.
 - **the message poses as a well-known company:** the display name names a bank, a parcel service
   or an online shop, but the message comes from an entirely different domain (“Pretends to be … –
   but comes from …”). See [display name](phishing-tricks#display-name).
@@ -46,27 +47,34 @@ its website yourself from a bookmark or call them – never via links or numbers
 Yellow means: something is unusual, but it isn't clear proof of fraud. Typical reasons:
 
 - **The sender can't be confirmed reliably.** The domain publishes no DMARC policy, or the check
-  wasn't possible. This also affects many genuine but poorly configured senders (see
-  [cautious mode](#vorsichtig)).
+  wasn't possible (for example because the sender's DNS did not answer). This also affects many
+  genuine but poorly configured senders (see [cautious mode](#vorsichtig)).
+- **Sender not reliably confirmed:** DMARC passes through SPF only, and the app does not reliably
+  know the server that delivered the message – for uploaded messages or without a matching
+  [trust boundary](mail-route#wie). That line may come from the sender; only a valid seal
+  confirms it then.
 - **Hints in the content,** such as shortened links or a newsletter service's click tracking.
 - **The domain merely contains a company name,** like `bank-help.example` – confirmed, but does it
   really belong to the company?
-- **Confirmed on delivery, can no longer be verified today.** Your provider confirmed the message
-  when it arrived; re-checking it today fails. Senders change their keys regularly – for older mail
-  this is normal.
+- **Confirmed at delivery.** Your provider confirmed the message when it arrived; the own check
+  does not come to the same result. If it ran long afterwards, that is normal – senders change
+  their keys regularly; if it ran right away, a DNS problem is a common cause.
+- **Checked long after delivery.** DMARC fails, but the own check ran more than 30 days after
+  delivery and your provider left no result. The sender may have changed its keys since – not
+  confirmed, but no evidence of forgery either.
 - **Contradictory:** the app's own check is happy, but your provider did not confirm the sender on
   arrival. The provider saw the connection itself, so when in doubt the sender counts as
   unconfirmed.
 - **Your contact signed differently than usual** – often a new mailing service, rarely an attack.
 - **The [AI second opinion](ai-mcp#zweitmeinung) advises caution.**
 
-**What to do:** Look closely. Are you expecting this message? Does the real sender address fit?
+**What to do:** Look closely. Are you expecting this message? Does the sender address fit?
 Does a link really go where it should? If in doubt, ask the sender through another channel.
 
 ## Green – Looks fine {#gruen}
 
-Green means: the sender is confirmed (DMARC passed) and the app found nothing suspicious. The
-message really comes from the domain it claims.
+Green means: the app found nothing suspicious. In [cautious mode](#vorsichtig) (the default) the
+sender is also confirmed ([DMARC](dmarc) passed): the message comes from the domain it claims.
 
 **What to do:** Read as usual. But green only tells you *who* sent the message – not whether the
 content is true. A genuine but hacked sender can still send nonsense. Never give away passwords,
@@ -89,7 +97,8 @@ content (links, attachments) still show. These mails do not count in the statist
 
 Alongside the reasons the verdict shows neutral information: whether the sender is in your address
 book, and whether you've received confirmed mail from this address before or written to it
-(“✓ known”). Below the name you always see the **real sender address**.
+(“✓ known”). Below the name you always see the **sender address** – the address behind the
+display name. Whether it is genuine is what the sender confirmation tells you.
 
 ## Cautious mode {#vorsichtig}
 
@@ -99,17 +108,21 @@ it on if you set up the traffic light for someone else.
 
 [[details:For experts: how the colour is decided]]
 - Red for: an indicator of level “critical”, DMARC `fail` without a `pass` from your own provider
-  on delivery, a brand name in the display name or the local part of the address with a foreign
-  organisational domain, a contact deviation “mismatch”, a new sender with a look-alike domain
-  (only in the open message and only with “Mark known senders”).
+  on delivery (except when checked late, see below), a provider `fail` with an own
+  `none`/`temperror`, a brand name in the display name or the local part of the address with a
+  foreign organisational domain, a contact deviation “mismatch”, a new sender with a look-alike
+  domain (in the list and in the open message; the switch “Mark known senders” only hides the
+  “known” note).
 - Yellow for: an indicator of level “hint”, contact “changed”, AI verdict “caution” or
   “suspicious”, a confirmed domain that merely contains the brand name, own check `pass` against
-  provider `fail`, DMARC `fail` against provider `pass`, and in cautious mode every message without
-  confirmed DMARC.
+  provider `fail`, an own `fail`/`none`/`temperror` against provider `pass`, DMARC `fail` without a
+  provider result when DKIM was checked more than 30 days after delivery, and in cautious mode
+  every message without confirmed DMARC – including a `pass` through SPF alone on a guessed
+  connecting IP (no matching trust boundary).
 - The age of a message is measured from its delivery time at the provider, never from the `Date:`
-  header, which the sender writes.
-- The list uses a quick rating without the comparison against known domains; the light in the open
-  message can therefore be stricter.
+  header, which the sender writes; the time of the check is the last DKIM check, not a later
+  analysis update.
+- The list and the open message use the same rules.
 - The AI can only make the light more cautious, never greener.
 [[/details]]
 

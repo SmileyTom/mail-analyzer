@@ -217,6 +217,35 @@ def local_hop(hop: dict) -> bool:
     return not hop.get("from") or (hop.get("protocol") or "").upper() in _LOCAL_PROTOCOLS
 
 
+def _bare(host: str | None) -> bool:
+    """No domain name: an IP address or an internal name without a dot."""
+    return not host or "." not in host or _is_ip_literal(host)
+
+
+def from_inside(hop: dict, ctx: AnalysisContext) -> bool:
+    """The hop received the mail from inside the provider: a local delivery, a
+    private IP or a provider rDNS (never the HELO, SR4 B4-01)."""
+    return (local_hop(hop) or bool(hop.get("from_ip") and not hop.get("public_ip"))
+            or ctx.is_trusted_host(hop.get("from_rdns")))
+
+
+def inner_top_hop(hop: dict, ctx: AnalysisContext, below: dict | None = None) -> bool:
+    """A hop at the top of the route that the provider wrote although no pattern
+    matches its by-name: some providers write an IP address or an internal name
+    there (``by 2002:a05:…``, ``by p00-icloudmta-…``). Passed on the way down only
+    when it came from inside, or was handed over by an internal name without IP
+    that is exactly the host of the hop below. With a foreign sender it could be
+    the entry hop itself, so the search ends there as before (K58). Callers only
+    ask while walking down from the top, before the first hop of someone else."""
+    if not _bare(hop.get("by_host")):
+        return False
+    if from_inside(hop, ctx):
+        return True
+    helo = (hop.get("from_helo") or "").lower()
+    return bool(helo and not hop.get("from_ip") and not hop.get("from_rdns") and _bare(helo)
+                and below is not None and (below.get("by_host") or "").lower() == helo)
+
+
 def entry_hop(chrono: list[dict]) -> dict | None:
     """The hop where the mail entered the provider: oldest hop received by a
     trusted host from an untrusted, public sender."""
@@ -224,7 +253,7 @@ def entry_hop(chrono: list[dict]) -> dict | None:
     for hop in reversed(chrono):  # newest first
         if not hop.get("trusted_by"):
             break
-        if not hop["from_ip"] and not local_hop(hop):
+        if not hop["from_ip"] and not local_hop(hop) and not hop.get("inner"):
             break
         if hop["from_ip"] and hop["public_ip"] and not hop.get("trusted_from"):
             candidate = hop
@@ -248,8 +277,15 @@ class ReceivedModule(Module):
         def add(level: str, text: str) -> None:
             anomalies.append({"level": level, "text": text})
 
+        # the provider's hops from the top; one without a domain name counts while
+        # everything above it was the provider's (K58)
+        top = bool(ctx.trust_boundary)
+        for i, hop in enumerate(hops):
+            below = hops[i + 1] if i + 1 < len(hops) else None
+            hop["inner"] = top and not ctx.is_trusted_host(hop["by_host"]) and inner_top_hop(hop, ctx, below)
+            top = top and (hop["inner"] or (ctx.is_trusted_host(hop["by_host"]) and from_inside(hop, ctx)))
         for pos, hop in enumerate(chrono, 1):
-            hop["trusted_by"] = ctx.is_trusted_host(hop["by_host"])
+            hop["trusted_by"] = ctx.is_trusted_host(hop["by_host"]) or hop["inner"]
             # only what the provider logged counts: a private IP or a (forward-confirmed) rDNS
             # name – never the HELO, which the connecting client chooses (SR4 B4-01)
             hop["trusted_from"] = bool(hop["from_ip"] and not hop["public_ip"]) \

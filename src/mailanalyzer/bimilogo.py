@@ -427,7 +427,7 @@ def eligible(m, strict: bool = True, lookalike: bool = False) -> bool:
     """A logo only for mail that is confirmed and looks fine: DMARC pass,
     checked in time, not uploaded, green traffic light, contact as usual."""
     from .verdict import checked_late, dmarc_ok, level_for_list
-    return (m is not None and dmarc_ok(m.auth_dmarc, m.auth_dmarc_delivery) and m.source != "upload"
+    return (m is not None and dmarc_ok(m.auth_dmarc, m.auth_dmarc_delivery, m.dmarc_via) and m.source != "upload"
             and not checked_late(m) and m.contact_check in (None, "ok")
             and level_for_list(m, strict, lookalike) == "green")
 
