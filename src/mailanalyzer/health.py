@@ -57,6 +57,7 @@ TEXTS = {
     "sync_many": "{n} Postfächer synchronisieren seit über 24 Stunden nicht: {names}.",
     "sync_more": "{n} Postfächer synchronisieren seit über 24 Stunden nicht: {names} und {more} weitere.",
     "backup_failed": "Der letzte Backup-Lauf ist fehlgeschlagen.",
+    "backup_partly": "Beim letzten Backup-Lauf wurden {n} Postfächer nicht gesichert.",
     "backup_old": "Das letzte erfolgreiche Backup ist älter als 2 Tage.",
     "disk": "Im Datenverzeichnis sind nur noch {gib} GiB frei ({pct} %).",
     "geo": "Die Länder- und Netzdaten sind älter als 60 Tage – der Download klappt nicht.",
@@ -189,7 +190,10 @@ def backup_check(r: _Round, config) -> None:
     if status.get("ok") is False:
         data = _data("backup_failed", "/status#backup")
         reason = str(status.get("error") or "").strip()
-        if reason:      # the reason is a text of its own – the page and the webhook translate both parts
+        failed = (status.get("stats") or {}).get("failed") or {}
+        if failed:      # the others were saved; which and why is on the status page, one line each
+            data = _data("backup_partly", "/status#backup", n=len(failed))
+        elif reason:    # the reason is a text of its own – the page and the webhook translate both parts
             data["text"] = BACKUP_FAILED_BECAUSE + reason[:200]
         r.hold("health", "health:backup", data)
     elif last_ok is not None and now - last_ok > BACKUP_OLD:

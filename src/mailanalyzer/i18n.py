@@ -1708,6 +1708,10 @@ EN.update({  # 1.8.0: AI as a second opinion on sign-ins
     "{n} Postfächer synchronisieren seit über 24 Stunden nicht: {names} und {more} weitere.":
         "{n} mailboxes have not synchronised for more than 24 hours: {names} and {more} more.",
     "Der letzte Backup-Lauf ist fehlgeschlagen.": "The last backup run failed.",
+    "Beim letzten Backup-Lauf wurden {n} Postfächer nicht gesichert.":
+        "In the last backup run {n} mailboxes were not backed up.",
+    "Beim letzten Backup-Lauf wurden nicht alle Postfächer gesichert:":
+        "In the last backup run not all mailboxes were backed up:",
     "Das letzte erfolgreiche Backup ist älter als 2 Tage.": "The last successful backup is older than 2 days.",
     "Im Datenverzeichnis sind nur noch {gib} GiB frei ({pct} %).":
         "Only {gib} GiB free in the data directory ({pct} %).",

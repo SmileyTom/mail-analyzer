@@ -208,3 +208,36 @@ def test_status_page_says_partly_or_not_verified(web, factory):  # noqa: F811
     page = web.get("/status").text
     assert "Letzter Backup-Lauf fehlgeschlagen: Die Datei liegt gerade nicht auf diesem Rechner" in page
     assert "unverändert" not in page                             # no numbers of an aborted run
+
+
+def test_failed_mailboxes_one_line_each_and_translated(web, factory, tmp_path, monkeypatch):  # noqa: F811
+    web.app.state.config = web.app.state.config.model_copy(update={
+        "backup": BackupConfig(enabled=True, target_dir="/nowhere")})
+    failed = {"test": NOT_LOCAL + "2026-12.7z", "other": "RuntimeError: 7z failed (2)"}
+    update_setting(factory, STATUS_KEY, ok=False, finished_at=utcnow().isoformat(), heartbeat_at=utcnow().isoformat(),
+                   error="; ".join(f"{a}: {e}" for a, e in sorted(failed.items())),
+                   stats={"written": 1, "unchanged": 2, "messages": 3, "failed": failed, "warnings": []})
+    page = web.get("/status").text
+    assert "Beim letzten Backup-Lauf wurden nicht alle Postfächer gesichert:" in page
+    assert "Letzter Backup-Lauf fehlgeschlagen" not in page
+    assert "me@gmx.de: Die Datei liegt gerade nicht auf diesem Rechner" in page or \
+        "test: Die Datei liegt gerade nicht auf diesem Rechner" in page
+    assert "RuntimeError: 7z failed (2)" in page
+    # each reason is a text of its own – the English page has no German sentence left
+    web.post("/settings", headers={"origin": "http://testserver", "accept": "application/json"},
+             data={"group": "display", "language": "en", "theme": "light", "layout": "three_column",
+                   "density": "comfortable", "page_size": "50"})
+    web.app.state.config = web.app.state.config.model_copy(update={      # saving reloaded the configuration
+        "backup": BackupConfig(enabled=True, target_dir="/nowhere")})
+    page = web.get("/status").text
+    assert "In the last backup run not all mailboxes were backed up:" in page
+    assert "The file is currently not on this computer but only in the cloud storage" in page and "2026-12.7z" in page
+    assert "Die Datei liegt gerade" not in page
+    # the notice for admins counts them (which and why is on the status page)
+    monkeypatch.setattr(secalerts, "notify", lambda factory, data_dir, alert_id: None)
+    monkeypatch.setattr(health.shutil, "disk_usage", lambda p: SimpleNamespace(total=500 * 2**30, used=0, free=200 * 2**30))
+    health.worker_checks(_config(tmp_path, backup=True), factory, NOW)
+    from sqlalchemy import select
+    with factory() as s, tenancy.system():
+        alert = s.scalar(select(SecurityAlert).where(SecurityAlert.key == "health:backup"))
+        assert secalerts.payload(alert, lang="en")["message"] == "In the last backup run 2 mailboxes were not backed up."

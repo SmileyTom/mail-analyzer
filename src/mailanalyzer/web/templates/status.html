@@ -62,7 +62,7 @@
   <p class="muted">{{ _("Ein Admin sichert deine Postfächer täglich verschlüsselt. Eigenes Passwort:") }} <a href="/settings?tab=backup">{{ _("Einstellungen → Backup") }}</a></p>
   {% else %}
   {% set st = backup.status %}{% set vf = backup.verify %}
-  {% for w in backup.warnings %}<div class="warn">{{ _(w) }}</div>{% endfor %}
+  {% for w in backup.warnings %}<div class="warn">{% if w is string %}{{ _(w) }}{% else %}{{ w[0] }}: {{ _(w[1]) }}{% endif %}</div>{% endfor %}
   <div class="backup-cards">
     <div class="bcard">
       <div class="bcard-label">{{ _("Zielordner auf dem Mac") }}</div>

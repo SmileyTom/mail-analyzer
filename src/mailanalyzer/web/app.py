@@ -1689,7 +1689,7 @@ def _backup_overview(s: Session, config: AppConfig) -> dict:
     request_row = s.get(Setting, BACKUP_REQUEST)
     host_dir = os.environ.get("MA_BACKUP_DIR", "")
     now = utcnow()
-    warnings: list[str] = []
+    warnings: list[str | tuple[str, str]] = []      # a pair: (mailbox, what went wrong with it)
     if config.backup.enabled:
         beat = status.get("heartbeat_at")
         if status.get("not_started"):
@@ -1701,7 +1701,11 @@ def _backup_overview(s: Session, config: AppConfig) -> dict:
             warnings.append("MA_BACKUP_DIR enthält einen Backslash. Docker legt dann einen Ordner mit "
                             "Backslash im Namen an statt den gemeinten. Pfad in .env in Anführungszeichen "
                             "und ohne \\ schreiben.")
-        if status.get("ok") is False:
+        failed = (status.get("stats") or {}).get("failed") or {}
+        if status.get("ok") is False and failed:      # the other mailboxes were saved: one line each
+            warnings.append("Beim letzten Backup-Lauf wurden nicht alle Postfächer gesichert:")
+            warnings += [(names.get(a, a), str(e)) for a, e in sorted(failed.items())]
+        elif status.get("ok") is False:
             warnings.append("Letzter Backup-Lauf fehlgeschlagen: " + str(status.get("error") or ""))
         last_ok = status.get("last_success_at")
         if rows and last_ok and now - last_ok > timedelta(hours=26):
