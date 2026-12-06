@@ -79,7 +79,7 @@ TEXTS = (
     "Warst du das nicht? Prüfe deine Sitzungen und ändere dein Passwort.",
     "Ein neues Gerät erhält jetzt deine Benachrichtigungen",
     "Warst du das nicht? Entferne es in den Einstellungen und ändere dein Passwort.",
-    "Testmeldung", "Die Benachrichtigung funktioniert.", "unbekannter Ort",
+    "Testmeldung", "Die Benachrichtigung funktioniert.", "unbekannter Ort", "Wird noch geprüft",
 )
 
 
@@ -245,10 +245,14 @@ def subscribe(s: Session, data_dir, uid: int, endpoint: str, p256dh: str, auth: 
         hosts = policy(s).hosts
     try:
         webpush.check_endpoint(endpoint, hosts)
-        webpush.check_keys(p256dh, auth)
     except webpush.WebPushError as exc:
         raise NotifyError("Dieser Browser nutzt einen Benachrichtigungsdienst, den die App nicht kennt. "
                           "Ein Admin kann ihn unter Sicherheit ergänzen.") from exc
+    try:
+        webpush.check_keys(p256dh, auth)
+    except webpush.WebPushError as exc:
+        raise NotifyError("Der Browser hat unvollständige Schlüssel geschickt. Schalte die Benachrichtigungen "
+                          "auf diesem Gerät aus und wieder ein.") from exc
     box = secretbox.load_key(data_dir)
     h = _hash(endpoint)
     with tenancy.system():
@@ -294,6 +298,17 @@ def forget_user(s: Session, uid: int) -> None:
     with tenancy.system():
         s.execute(delete(PushSubscription).where(PushSubscription.owner_id == uid))
         s.execute(delete(Notification).where(Notification.owner_id == uid))
+
+
+def forget_sessions(s: Session, session_ids) -> int:
+    """Sign-ins were ended from elsewhere (other sessions ended, a new password, "that was not
+    me", a reset): the browsers switched on in them receive nothing any more – an intruder's
+    browser must not keep getting senders and subjects. Signing out oneself: see logout."""
+    prefixes = sorted({str(i)[:16] for i in session_ids or () if i})
+    if not prefixes:
+        return 0
+    with tenancy.system():
+        return s.execute(delete(PushSubscription).where(PushSubscription.created_session.in_(prefixes))).rowcount or 0
 
 
 # ------------------------------------------------------------------ Home Assistant webhook per user
@@ -395,9 +410,11 @@ def login_event(s: Session, ev) -> None:
             wanted = event in policy(s).user_events
         if not wanted:
             return
+        from .loginwatch import described
         hour = _now().strftime("%Y%m%d%H")
+        # the kind of device only if the app recognised it – never text a browser wrote (K50)
         enqueue(s, ev.owner_id, "login", f"login:{ev.owner_id}:{ev.outcome}:{ev.country or ev.net or '-'}:{hour}",
-                {"what": ev.outcome, "country": ev.country or "", "device": ev.device or "",
+                {"what": ev.outcome, "country": ev.country or "", "device": ev.device if described(ev.device) else "",
                  "exclude_session": ev.session or ""}, urgent=True)
     except Exception:                                   # noqa: BLE001
         log.exception("queueing a sign-in notification")
@@ -498,7 +515,8 @@ def _mail_text(rows: list[Notification], content: str, lang: str) -> dict:
     first = dict(rows[0].data or {})
     if len(rows) == 1:
         sender = first.get("from_name") or first.get("from_addr") or ""
-        note = {"yellow": t("Absender nicht bestätigt", lang), "red": t("Vorsicht, verdächtig", lang)}.get(first.get("light"))
+        note = {"yellow": t("Absender nicht bestätigt", lang), "red": t("Vorsicht, verdächtig", lang),
+                "grey": t("Wird noch geprüft", lang)}.get(first.get("light"))
         if content == "full":
             title, body = sender or t("Neue Mail", lang), first.get("subject") or t("(kein Betreff)", lang)
         elif content == "sender":
@@ -573,9 +591,15 @@ def _send_push(sub: dict, message: dict, key, subject: str, urgent: bool, hosts)
     try:
         return webpush.send(sub["endpoint"], sub["p256dh"], sub["auth"], message, key, subject,
                             ttl=86400 if urgent else 43200, urgent=urgent,
-                            topic=message.get("tag", "") if not urgent else "", extra_hosts=hosts)
+                            topic=_topic(message.get("tag", "")) if not urgent else "", extra_hosts=hosts)
     except webpush.WebPushError as exc:
         return str(exc)[:160] or "error"
+
+
+def _topic(tag: str) -> str:
+    """The Topic header reaches the push service in clear text: a hash of the tag, which
+    would name the mailbox (same tag, same topic – the newer message replaces the older)."""
+    return webpush.b64u(hashlib.sha256(tag.encode("utf-8")).digest()[:18]) if tag else ""
 
 
 def _targets(s: Session, data_dir, rows: list[Notification], p: Prefs) -> tuple[list[dict], str]:

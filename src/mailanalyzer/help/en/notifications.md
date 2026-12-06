@@ -38,8 +38,11 @@ Then you choose the traffic-light levels. By default [[pill:green]], [[pill:yell
 [[pill:grey]] are on and [[pill:red]] is off.
 
 **Both must match.** This is on purpose: if a message pretends to come from one of your contacts
-but fails the check, its traffic light is red. While red is off it stays silent – you are not called
-to a forged message with "mail from Mum". You still see it in the mail list, with its warning.
+whose messages the app could confirm so far, and fails the check this time, its traffic light is
+red. While red is off it stays silent – you are not called to a forged message with "mail from Mum".
+If a sender cannot be confirmed at all, the traffic light is yellow by default and the notification
+says "Sender not confirmed". You still see each of these messages in the mail list, with its
+warning.
 
 [[tip]]
 The traffic light is only known once the app has checked the message. That is why the notification
@@ -66,7 +69,7 @@ the notifications on that device off and on again.
 ## What the notification says {#inhalt}
 
 You choose how much the notification shows: **sender and subject** (default), **sender only** or
-only **"New mail"**. If the traffic light is yellow or red, the notification says so.
+only **"New mail"**. If the traffic light is yellow or red or still grey, the notification says so.
 
 Depending on your device's settings the text also shows on the lock screen. If you do not want
 that, choose a sparser level or set the device to show content only after unlocking.
@@ -91,7 +94,12 @@ clock applies. Notifications about the security of your account still arrive.
 By default signing out ends the notifications on that device. This way no senders and subjects show
 on a device nobody is signed in to any more. You can choose to keep them instead.
 
-If a session only ends because you were inactive for a while, the notifications stay in any case.
+If a session only ends because you were inactive for a while, the notifications stay.
+
+If you end other sessions, on the other hand – under [Security](/settings/security), with a new
+password or with "No, that was not me" – the notifications of the devices switched on in those
+sessions end too. The same applies when an admin ends your sessions or resets your sign-in. This
+way an intruder gets no more senders and subjects. On your own devices you switch them on again after you next sign in.
 
 ## Security of your account {#konto}
 

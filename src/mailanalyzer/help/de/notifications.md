@@ -39,8 +39,10 @@ Dann wählst du die Ampelstufen. In der Vorgabe sind [[pill:green]], [[pill:yell
 [[pill:grey]] an und [[pill:red]] ist aus.
 
 **Beides muss zutreffen.** Das ist Absicht: Gibt sich eine Mail als einer deiner Kontakte aus,
-besteht aber die Prüfung nicht, ist ihre Ampel rot. Solange Rot aus ist, bleibt sie still – du wirst
-nicht mit „Mail von Mama“ zu einer gefälschten Mail gerufen. In der Mailliste siehst du sie
+dessen Mails die App bisher bestätigen konnte, und besteht sie die Prüfung diesmal nicht, ist ihre
+Ampel rot. Solange Rot aus ist, bleibt sie still – du wirst nicht mit „Mail von Mama“ zu einer
+gefälschten Mail gerufen. Lässt sich ein Absender gar nicht bestätigen, ist die Ampel in der Vorgabe
+gelb, und die Meldung sagt „Absender nicht bestätigt“. In der Mailliste siehst du jede dieser Mails
 weiterhin, mit ihrer Warnung.
 
 [[tip]]
@@ -70,7 +72,7 @@ schalte die Benachrichtigungen auf dem Gerät aus und wieder ein.
 ## Was in der Meldung steht {#inhalt}
 
 Du wählst, wie viel die Meldung zeigt: **Absender und Betreff** (Vorgabe), **nur den Absender** oder
-nur **„Neue Mail“**. Ist die Ampel gelb oder rot, steht das mit in der Meldung.
+nur **„Neue Mail“**. Ist die Ampel gelb oder rot oder noch grau, steht das mit in der Meldung.
 
 Je nach Einstellung deines Geräts erscheint der Text auch auf dem Sperrbildschirm. Wer das nicht
 möchte, wählt eine sparsamere Stufe oder stellt das Gerät so ein, dass es den Inhalt erst nach dem
@@ -98,8 +100,13 @@ In der Vorgabe beendet das Abmelden die Benachrichtigungen auf diesem Gerät. So
 Absender und Betreffs auf einem Gerät, an dem niemand mehr angemeldet ist. Du kannst stattdessen
 wählen, dass sie bleiben.
 
-Endet eine Sitzung nur, weil du länger nichts getan hast, bleiben die Benachrichtigungen in jedem
-Fall bestehen.
+Endet eine Sitzung nur, weil du länger nichts getan hast, bleiben die Benachrichtigungen bestehen.
+
+Beendest du dagegen andere Sitzungen – unter [Sicherheit](/settings/security), mit einem neuen
+Passwort oder mit „Nein, das war ich nicht“ –, enden auch die Benachrichtigungen der Geräte, die in
+diesen Sitzungen eingeschaltet wurden. Dasselbe gilt, wenn ein Admin deine Sitzungen beendet oder
+deine Anmeldung zurücksetzt. So bekommt ein Eindringling keine Absender und Betreffs mehr. Auf
+deinen eigenen Geräten schaltest du sie nach dem nächsten Anmelden wieder ein.
 
 ## Sicherheit deines Kontos {#konto}
 

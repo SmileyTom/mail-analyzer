@@ -95,9 +95,11 @@ def page(request: Request, saved: str = "", error: str = ""):
         accounts = [(a.id, a.name) for a in s.scalars(select(Account).order_by(Account.name))]
         devs = notify.devices(s, uid)
         ha = bool(notify.ha_url(s, data_dir, uid))
+        events = notify.policy(s).user_events           # an installation value, readable by everybody
     return webapp.templates.TemplateResponse(request, "notifications.html", {
         "ui": ui, "p": p, "accounts": accounts, "devices": devs, "ha": ha, "saved": saved, "error": error,
         "circles": CIRCLE_LABELS, "lights": LIGHT_LABELS, "contents": CONTENT_LABELS,
+        "account_events": [(k, notify.EVENT_TITLES[k]) for k in events],      # what the admin switched on
     })
 
 
@@ -121,9 +123,16 @@ async def save(request: Request) -> Response:
         p.quiet_from, p.quiet_to = str(form.get("quiet_from") or ""), str(form.get("quiet_to") or "")
         p.logout_keeps = form.get("logout") == "keep"
         notify.save_prefs(s, p)
+        _remember_base(s, request)
+    return _back(saved="1")
+
+
+def _remember_base(s, request: Request) -> None:
+    """The app's address goes into every user's Home Assistant messages: only an admin's
+    request names it (the Host header of anybody else's could point elsewhere)."""
+    if authweb.is_admin(request):
         with tenancy.system():
             notify.remember_base(s, str(request.base_url))
-    return _back(saved="1")
 
 
 @router.post(PAGE + "/devices/{sub_id:int}/remove")
@@ -161,8 +170,7 @@ def push_subscribe(request: Request, payload: dict = Body(...)) -> Response:
     try:
         with session_scope(request.app.state.factory) as s:
             lang = getattr(_webapp().effective_ui(s, request.app.state.config), "language", "de")
-            with tenancy.system():
-                notify.remember_base(s, str(request.base_url))
+            _remember_base(s, request)
             sub = notify.subscribe(s, request.app.state.config.data_dir, _uid(request),
                                    str(payload.get("endpoint") or ""), str(keys.get("p256dh") or ""),
                                    str(keys.get("auth") or ""), str(payload.get("label") or ""), _session(request))

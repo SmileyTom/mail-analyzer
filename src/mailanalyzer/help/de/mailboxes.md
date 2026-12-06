@@ -81,8 +81,8 @@ wieder weg.
 **Bearbeiten** auf der Karte öffnet dasselbe Formular. **Postfach entfernen** nimmt es aus der App;
 bereits geholte Mails bleiben im Archiv der App (Suche, „Alle Nachrichten“). Das Postfach steht
 dann auf der Seite [Status](status) unter „Nicht mehr eingerichtete Postfächer“ und lässt sich
-dort samt seinen Mails endgültig entfernen. Ein Postfach, das noch nie Mails geholt hat,
-verschwindet sofort ganz.
+dort samt seinen Mails endgültig entfernen. Ein Postfach, von dem die App noch nichts hat – keine
+Ordner, Mails, Entwürfe oder Backup-Archive –, verschwindet sofort ganz.
 
 [[details:Postfächer aus der config.yaml]]
 Postfächer können auch in einer Konfigurationsdatei stehen; ihre Karte zeigt dann „config.yaml“.

@@ -17,7 +17,7 @@
   <p class="s-intro">{{ _("Die App meldet sich, wenn eine neue Mail zu deiner Auswahl passt oder wenn an deinem Konto etwas Auffälliges passiert. Du bestimmst, bei welchen Mails – damit nur ankommt, was dir wichtig ist.") }}
     <a href="/help/notifications">{{ _("Mehr dazu in der Hilfe") }}</a></p>
 
-  {% call kit.group(_("Dieses Gerät"), note=_("Der Text einer Meldung wird verschlüsselt bis zu diesem Browser übertragen. Der Benachrichtigungsdienst des Browsers sieht nur, dass und wann eine Meldung kommt. Je nach Einstellung des Geräts erscheint der Text auch auf dem Sperrbildschirm.")) %}
+  {% call kit.group(_("Dieses Gerät"), note=_("Der Text einer Meldung wird verschlüsselt bis zu diesem Browser übertragen. Der Benachrichtigungsdienst des Browsers sieht, dass und wann eine Meldung kommt, aber nicht ihren Text. Je nach Einstellung des Geräts erscheint der Text auch auf dem Sperrbildschirm.")) %}
     <div id="push-device" class="setting-row"
          data-msg-on="{{ _("Benachrichtigungen sind auf diesem Gerät eingeschaltet.") }}"
          data-msg-off="{{ _("Benachrichtigungen sind auf diesem Gerät ausgeschaltet.") }}"
@@ -60,7 +60,7 @@
     {% endcall %}
 
     {% if ui.view == "simple" %}<details class="s-group notify-more"><summary>{{ _("Mehr Einstellungen") }}</summary>{% endif %}
-    {% call kit.group(_("Neue Mail: mit welcher Ampel?"), note=_("Rot ist in der Vorgabe aus: Eine Mail, die sich als einer deiner Kontakte ausgibt, aber die Prüfung nicht besteht, ist rot – sie soll dich nicht aufschrecken. In der Mailliste siehst du sie weiterhin mit ihrer Warnung.")) %}
+    {% call kit.group(_("Neue Mail: mit welcher Ampel?"), note=_("Rot ist in der Vorgabe aus, damit dich eine Fälschung nicht aufschreckt: Gibt sich eine Mail als ein Kontakt aus, dessen Mails die App bisher bestätigen konnte, und besteht sie die Prüfung nicht, ist sie rot. In der Mailliste siehst du sie weiterhin mit ihrer Warnung.")) %}
       {% call kit.row(_("Melden bei"), tag="div") %}{% for key, label in lights %}<label class="inline-check"><input type="checkbox" name="light_{{ key }}"{% if key in p.lights %} checked{% endif %}> {{ _(label) }}</label> {% endfor %}{% endcall %}
     {% endcall %}
 
@@ -87,7 +87,9 @@
   </form>
 
   {% call kit.group(_("Sicherheit deines Kontos"), note=_("Diese Meldungen legt ein Admin fest, weil sie alle Konten der Installation schützen. Du kannst sie nicht abschalten; sie kommen auch in der Ruhezeit und auf allen deinen Wegen.")) %}
-    <p class="s-text">{{ _("Du erfährst sofort, wenn sich jemand auffällig an deinem Konto anmeldet, wenn eine Anmeldung trotz richtigem Passwort abgelehnt wurde, wenn Passwort, Passkey oder zweiter Faktor geändert wurden und wenn ein weiteres Gerät deine Benachrichtigungen erhält. Ein Gerät, das erst bei der auffälligen Anmeldung hinzukam, bekommt diese Meldung nicht.") }}</p>
+    <p class="s-text">{{ _("Gemeldet wird sofort:") }}</p>
+    <ul class="s-text">{% for k, label in account_events %}<li>{{ _(label) }}</li>{% endfor %}<li>{{ _("Ein weiteres Gerät erhält deine Benachrichtigungen (immer)") }}</li></ul>
+    <p class="s-text">{{ _("Ein Gerät, das erst bei der auffälligen Anmeldung hinzukam, bekommt diese Meldungen nicht.") }}</p>
   {% endcall %}
     </div>
   </div>

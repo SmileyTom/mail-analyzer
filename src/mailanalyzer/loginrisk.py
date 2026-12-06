@@ -323,12 +323,17 @@ def end_login_sessions(s: Session, owner_id: int, session_prefix: str, keep: str
     if not session_prefix or len(session_prefix) < 16:
         return 0
     with tenancy.system():
-        stmt = (update(AuthSession).where(AuthSession.owner_id == owner_id, AuthSession.revoked_at.is_(None),
-                                          AuthSession.id.like(session_prefix[:16] + "%"))
-                .values(revoked_at=_now()))
+        query = select(AuthSession.id).where(AuthSession.owner_id == owner_id, AuthSession.revoked_at.is_(None),
+                                             AuthSession.id.like(session_prefix[:16] + "%"))
         if keep:
-            stmt = stmt.where(AuthSession.id != keep)
-        return s.execute(stmt).rowcount or 0
+            query = query.where(AuthSession.id != keep)
+        ended = list(s.scalars(query))
+        if not ended:
+            return 0
+        s.execute(update(AuthSession).where(AuthSession.id.in_(ended)).values(revoked_at=_now()))
+    from . import notify
+    notify.forget_sessions(s, ended)        # web push switched on in that sign-in ends with it
+    return len(ended)
 
 
 def end_event_sessions(s: Session, event_id: int) -> int:

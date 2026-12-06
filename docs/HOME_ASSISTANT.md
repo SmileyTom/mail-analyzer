@@ -174,7 +174,7 @@ A `POST` with a JSON body:
 | Field | Meaning |
 |---|---|
 | `title`, `message` | the text to show, in the user's language |
-| `url` | the page to open (the mail, the settings) – absolute once the app knows its own address |
+| `url` | the page to open (the mail, the settings) – absolute once an admin has used the notification settings (the app takes its own address from an admin's request) |
 | `kind` | `mail`, `login`, `account`, `device` or `test`; the admin webhook sends `risky`, `stepup`, `denied`, `not_me`, `attack`, `health` or `test` |
 | `severity` | per user: `alert` for everything about the account, `info` for mail; admin webhook: `info`, `warn` or `alert` |
 | `tag` | the same tag replaces the older notification on the device (mail: one per mailbox) |

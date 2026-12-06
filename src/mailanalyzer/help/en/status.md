@@ -39,12 +39,12 @@ On “Login rejected” the app **pauses** the mailbox, so your provider doesn't
 failed attempts. Only **Retry** on the status page starts a new attempt.
 
 **Mailboxes no longer set up** are mailboxes that were removed from the app or from `config.yaml`
-and had already fetched messages. They are no longer synced; their messages stay in the app's
+but that the app still knows – usually because they had already fetched messages. They are no longer synced; their messages stay in the app's
 archive (search, “All messages”, backup).
 
-**Remove for good** deletes such a mailbox completely: its folders and all messages that came only
-through this mailbox. Messages that are also in another mailbox of yours, that you uploaded or
-sent, stay. The mailbox's backup archives stay in the backup folder – unless you tick **Delete the
+**Remove for good** deletes such a mailbox completely: its folders and all messages that came or
+were sent only through this mailbox. Messages that are also in another mailbox of yours, that were
+sent through another one or that you uploaded stay. The mailbox's backup archives stay in the backup folder – unless you tick **Delete the
 backup archives as well**. The tick is only offered while the backup service is running. Neither
 can be undone.
 

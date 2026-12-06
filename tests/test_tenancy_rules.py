@@ -75,13 +75,15 @@ ALLOWED_BYPASSES = {
                       "sign-in, before anybody is logged in; its owner must be an admin)"),
     "health.py": (3, "checks of the whole installation (worker and web): the worker's sign of life, failed "
                      "sign-ins of all users, mailboxes that do not synchronise, backup status – warnings for admins"),
-    "notify.py": (20, "notifications: the admin's choices and the installation's web push key (settings rows); "
+    "notify.py": (21, "notifications: the admin's choices and the installation's web push key (settings rows); "
                       "a user's browsers and Home Assistant webhook, always filtered by owner_id – they are "
                       "read before anybody is logged in (a sign-in event) and written by an admin (the webhook); "
+                      "browsers switched on in sessions that were just ended (by their session id); "
                       "the outbox: rows are queued for the user concerned by sync, sign-in and admin actions, "
                       "and the dispatcher (worker) finds what is due for all users, then works as that user"),
-    "web/notifyweb.py": (6, "admin area: what users are told and each user's webhook (role checked by the route); "
-                            "the app's own address for links (one settings row), remembered when a user saves"),
+    "web/notifyweb.py": (5, "admin area: what users are told and each user's webhook (role checked by the route); "
+                            "the app's own address for links (one settings row), remembered only from an admin's "
+                            "request"),
     "secalerts.py": (5, "warnings belong to the installation: raised during a sign-in or by a user, settled "
                         "by the system, sent on in the background – read by admins only (row security)"),
 }

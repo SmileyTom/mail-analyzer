@@ -138,8 +138,12 @@ def set_disabled(s: Session, user: AppUser, disabled: bool) -> None:
 
 def revoke_sessions(s: Session, user: AppUser) -> None:
     with tenancy.system():
+        ended = list(s.scalars(select(AuthSession.id).where(AuthSession.owner_id == user.id,
+                                                            AuthSession.revoked_at.is_(None))))
         s.execute(update(AuthSession).where(AuthSession.owner_id == user.id, AuthSession.revoked_at.is_(None))
                   .values(revoked_at=utcnow()))
+    from . import notify
+    notify.forget_sessions(s, ended)        # an intruder's browser gets nothing more
 
 
 def revoke_access_keys(s: Session, owner_id: int | None = None) -> int:

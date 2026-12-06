@@ -1085,7 +1085,7 @@ async def security_totp_confirm(request: Request):
     with session_scope(_factory(request)) as s:
         ok = auth.confirm_totp(s, cred_id, str(form.get("code") or ""))
         if ok:
-                _notify().account_event(s, getattr(request.state, "user_id", None) or tenancy.owner_default(), "factor_added", _sid(request) or "")
+            _notify().account_event(s, getattr(request.state, "user_id", None) or tenancy.owner_default(), "factor_added", _sid(request) or "")
     if not ok:
         return RedirectResponse(f"/settings/security?totp={cred_id}&" + urlencode(
             {"error": "Code ungültig – Uhrzeit des Geräts prüfen und erneut versuchen."}) + "#totp",
@@ -1201,6 +1201,7 @@ def security_revoke(request: Request, session_id: str):
         row = s.get(AuthSession, session_id)
         if row is not None and row.id != getattr(request.state, "auth_session", None):
             row.revoked_at = utcnow()
+            _notify().forget_sessions(s, [row.id])      # and the web push switched on in it
     return _security_redirect(saved="1")
 
 

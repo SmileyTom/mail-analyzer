@@ -78,7 +78,8 @@ all mailboxes, and “No colour for any mailbox” removes them again.
 **Edit** on the card opens the same form. **Remove mailbox** takes it out of the app; messages
 already fetched stay in the app's archive (search, “All messages”). The mailbox is then listed on
 the [Status](status) page under “Mailboxes no longer set up”, where it can be removed for good
-together with its messages. A mailbox that never fetched any message disappears completely at once.
+together with its messages. A mailbox the app has nothing of yet – no folders, messages, drafts or
+backup archives – disappears completely at once.
 
 [[details:Mailboxes from config.yaml]]
 Mailboxes can also be defined in a configuration file; their card then shows “config.yaml”. As long

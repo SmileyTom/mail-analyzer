@@ -1713,6 +1713,7 @@ EN.update({  # 1.8.0: AI as a second opinion on sign-ins
     "Der letzte Backup-Lauf ist fehlgeschlagen.": "The last backup run failed.",
     "Beim letzten Backup-Lauf wurden {n} Postfächer nicht gesichert.":
         "In the last backup run {n} mailboxes were not backed up.",
+    "Beim letzten Backup-Lauf wurde ein Postfach nicht gesichert.": "In the last backup run one mailbox was not backed up.",
     "Beim letzten Backup-Lauf wurden nicht alle Postfächer gesichert:":
         "In the last backup run not all mailboxes were backed up:",
     "Das letzte erfolgreiche Backup ist älter als 2 Tage.": "The last successful backup is older than 2 days.",
@@ -2736,8 +2737,8 @@ EN.update({  # 1.9.0: notifications (web push, Home Assistant webhook per user)
     "Die App meldet sich, wenn eine neue Mail zu deiner Auswahl passt oder wenn an deinem Konto etwas Auffälliges passiert. Du bestimmst, bei welchen Mails – damit nur ankommt, was dir wichtig ist.":
         "The app notifies you when a new message matches your choice or when something unusual happens to your account. You decide for which messages – so only what matters to you gets through.",
     "Dieses Gerät": "This device",
-    "Der Text einer Meldung wird verschlüsselt bis zu diesem Browser übertragen. Der Benachrichtigungsdienst des Browsers sieht nur, dass und wann eine Meldung kommt. Je nach Einstellung des Geräts erscheint der Text auch auf dem Sperrbildschirm.":
-        "The text of a notification is encrypted all the way to this browser. The browser's notification service only sees that and when a notification arrives. Depending on the device's settings the text also shows on the lock screen.",
+    "Der Text einer Meldung wird verschlüsselt bis zu diesem Browser übertragen. Der Benachrichtigungsdienst des Browsers sieht, dass und wann eine Meldung kommt, aber nicht ihren Text. Je nach Einstellung des Geräts erscheint der Text auch auf dem Sperrbildschirm.":
+        "The text of a notification is encrypted all the way to this browser. The browser's notification service sees that and when a notification arrives, but not its text. Depending on the device's settings the text also shows on the lock screen.",
     "Benachrichtigungen sind auf diesem Gerät eingeschaltet.": "Notifications are on for this device.",
     "Benachrichtigungen sind auf diesem Gerät ausgeschaltet.": "Notifications are off for this device.",
     "Dieser Browser hat Benachrichtigungen für diese Seite gesperrt. Erlaube sie in den Einstellungen des Browsers und lade die Seite neu.":
@@ -2776,8 +2777,8 @@ EN.update({  # 1.9.0: notifications (web push, Home Assistant webhook per user)
     "Meldungen zur Sicherheit deines Kontos kommen weiterhin.": "Notifications about the security of your account still arrive.",
     "Mehr Einstellungen": "More settings",
     "Neue Mail: mit welcher Ampel?": "New mail: with which traffic light?",
-    "Rot ist in der Vorgabe aus: Eine Mail, die sich als einer deiner Kontakte ausgibt, aber die Prüfung nicht besteht, ist rot – sie soll dich nicht aufschrecken. In der Mailliste siehst du sie weiterhin mit ihrer Warnung.":
-        "Red is off by default: a message that pretends to come from one of your contacts but fails the check is red – it should not startle you. You still see it in the mail list with its warning.",
+    "Rot ist in der Vorgabe aus, damit dich eine Fälschung nicht aufschreckt: Gibt sich eine Mail als ein Kontakt aus, dessen Mails die App bisher bestätigen konnte, und besteht sie die Prüfung nicht, ist sie rot. In der Mailliste siehst du sie weiterhin mit ihrer Warnung.":
+        "Red is off by default so that a forgery does not startle you: a message that pretends to come from a contact whose messages the app could confirm so far, and fails the check, is red. You still see it in the mail list with its warning.",
     "Melden bei": "Notify for",
     "Grau (nicht geprüft)": "Grey (not checked)", "Rot (Warnung)": "Red (warning)",
     "Neue Mail: was und wohin?": "New mail: what and where to?",
@@ -2801,8 +2802,10 @@ EN.update({  # 1.9.0: notifications (web push, Home Assistant webhook per user)
     "Sicherheit deines Kontos": "Security of your account",
     "Diese Meldungen legt ein Admin fest, weil sie alle Konten der Installation schützen. Du kannst sie nicht abschalten; sie kommen auch in der Ruhezeit und auf allen deinen Wegen.":
         "An admin decides on these notifications because they protect every account of the installation. You cannot switch them off; they also arrive during quiet hours and on all your channels.",
-    "Du erfährst sofort, wenn sich jemand auffällig an deinem Konto anmeldet, wenn eine Anmeldung trotz richtigem Passwort abgelehnt wurde, wenn Passwort, Passkey oder zweiter Faktor geändert wurden und wenn ein weiteres Gerät deine Benachrichtigungen erhält. Ein Gerät, das erst bei der auffälligen Anmeldung hinzukam, bekommt diese Meldung nicht.":
-        "You learn at once when somebody signs in to your account in an unusual way, when a sign-in was refused although the password was right, when the password, a passkey or a second factor was changed, and when another device receives your notifications. A device that was only added during the unusual sign-in does not get this notification.",
+    "Gemeldet wird sofort:": "Reported at once:",
+    "Ein weiteres Gerät erhält deine Benachrichtigungen (immer)": "Another device receives your notifications (always)",
+    "Ein Gerät, das erst bei der auffälligen Anmeldung hinzukam, bekommt diese Meldungen nicht.":
+        "A device that was only added during the unusual sign-in does not get these notifications.",
     "Testmeldung unterwegs – sie sollte in wenigen Sekunden ankommen.": "Test notification on its way – it should arrive within a few seconds.",
     "Dieses Gerät erhält jetzt Benachrichtigungen.": "This device now receives notifications.",
     "Gerät entfernt": "Device removed",
@@ -2845,6 +2848,8 @@ EN.update({  # 1.9.0: notifications (web push, Home Assistant webhook per user)
     # errors
     "Dieser Browser nutzt einen Benachrichtigungsdienst, den die App nicht kennt. Ein Admin kann ihn unter Sicherheit ergänzen.":
         "This browser uses a notification service the app does not know. An admin can add it under Security.",
+    "Der Browser hat unvollständige Schlüssel geschickt. Schalte die Benachrichtigungen auf diesem Gerät aus und wieder ein.":
+        "The browser sent incomplete keys. Switch notifications off and on again on this device.",
     "Zu viele Geräte – entferne zuerst eines, das du nicht mehr nutzt.": "Too many devices – first remove one you no longer use.",
     "Es ist noch kein Weg für Benachrichtigungen eingerichtet.": "No channel for notifications is set up yet.",
     "Bitte nur Hostnamen eintragen, zum Beispiel push.example.org.": "Please enter host names only, for example push.example.org.",

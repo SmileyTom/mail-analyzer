@@ -573,9 +573,14 @@ def active_sessions(s: Session, settings: AuthSettings) -> list[AuthSession]:
 
 
 def revoke_all(s: Session, except_id: str | None = None) -> int:
-    n = 0
+    """End every session (in user context: the user's) but one. The web push of the
+    browsers switched on in them ends too (notify.forget_sessions)."""
+    ended = []
     for row in s.scalars(select(AuthSession).where(AuthSession.revoked_at.is_(None))):
         if row.id != except_id:
             row.revoked_at = utcnow()
-            n += 1
-    return n
+            ended.append(row.id)
+    if ended:
+        from . import notify
+        notify.forget_sessions(s, ended)
+    return len(ended)
