@@ -66,9 +66,12 @@ Brand check (`brands.py`, `verdict.brand_check`): names are compared as a reader
 (fullwidth letters, invisible characters and look-alike letters of other scripts are
 normalised). A display name naming a brand from a domain that is neither one of the brand's nor
 below one is red. The local part is only looked at when the name names no brand; a hit there is
-yellow. Names shorter than four letters and digits match only as written (case included), as a
-whole word, and only in the display name. The sender's own address or domain inside the display
-name doesn't count.
+yellow. Names shorter than four letters and digits match only as a whole word and only in the
+display name, in any case – except built-in ones that are ordinary words as well
+(`verdict.WORDLIKE`) and the admin's own brands, which match only as written. Look-alike capitals
+of other scripts stay capitals for that comparison. A domain of the brand inside the display name
+counts like its name. The sender's own address or domain inside the display name doesn't count,
+nor does an address on a mailbox provider's user domain.
 
 Mailbox domains of mail providers, where anybody can have an address, are never a brand domain:
 only their subdomains and a short list of system addresses are. With DMARC `pass` some cases are

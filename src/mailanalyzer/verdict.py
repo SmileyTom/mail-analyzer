@@ -33,23 +33,29 @@ from .textnorm import skeleton
 # In longer names I/l/1 and o/0 are taken for each other ("PayPaI", "Amaz0n");
 # short ones (O2, UPS) would match ordinary text that way.
 _ALIKE = {"l": "[l1i]", "i": "[il1]", "o": "[o0]"}
-SHORT = 4       # names with fewer letters and digits count only as written, in the display name (K30)
+SHORT = 4       # names with fewer letters and digits: whole word, only in the display name (K30)
+# short names that are ordinary words as well ("Ups, …", "Start-ups", "o2"): only
+# exactly as written. The other built-in short names in any case ("Gmx-Support",
+# "DhL"); short names of the admin's own brands as written.
+WORDLIKE = frozenset({"UPS", "O2"})
 
 
 def _key(name: str) -> str:
     return re.sub(r"[^a-z0-9]", "", skeleton(name))
 
 
-def _brand_rx(name: str) -> re.Pattern:
+def _brand_rx(name: str, exact: bool = False) -> re.Pattern:
     """Brand name as a reader takes it: in the skeleton form, with up to two
     separators between letters ("Pay Pal", "P.a.y.P.a.l", "Pay·Pal", "Pay⠀Pal"
     with a Braille blank) (SR4 B4-02, SR5 B5-04). Every character that is no
     Latin letter or digit after the skeleton separates – punctuation, symbols,
-    spaces of any kind. A short name (UPS, O2) only as written: same case, a
-    whole word – "Ups, …" is no parcel service (K30); it is matched against
-    the skeleton that keeps the case."""
+    spaces of any kind. A short name only as a whole word, without separators;
+    with ``exact`` as written, against the skeleton that keeps the case –
+    "Ups, …" is no parcel service (K30)."""
     if len(_key(name)) < SHORT:
-        return re.compile(r"(?<![A-Za-z0-9])" + re.escape(skeleton(name, lower=False)) + r"(?![A-Za-z0-9])")
+        if exact:
+            return re.compile(r"(?<![A-Za-z0-9])" + re.escape(skeleton(name, lower=False)) + r"(?![A-Za-z0-9])")
+        return re.compile(r"(?<![a-z0-9])" + re.escape(skeleton(name)) + r"(?![a-z0-9])")
     letters = [c for c in skeleton(name) if not c.isspace()]
     fuzzy = sum(c.isalpha() for c in letters) >= 4
     parts = [(_ALIKE.get(c) if fuzzy else None) or re.escape(c) for c in letters]
@@ -67,9 +73,13 @@ _AFFIX = {"service", "services", "support", "security", "secure", "sicherheit", 
 class _Index:
     """The patterns of the current brand names (rebuilt when the tables change)."""
 
-    def __init__(self, names):
-        self.rx = {n: _brand_rx(n) for n in names}
+    def __init__(self, names, custom=()):
         self.short = {n for n in names if len(_key(n)) < SHORT}
+        self.exact = {n for n in self.short if n in WORDLIKE or n in custom}
+        self.rx = {n: _brand_rx(n, n in self.exact) for n in names}
+        # a domain of the brand in the display name names the brand ("www.ups.com", "gmx.de")
+        self.domains = {n: re.compile(r"(?<![a-z0-9])(?:" + "|".join(re.escape(d) for d in sorted(ds)) +
+                                      r")(?![a-z0-9])") for n, ds in names.items() if ds}
         self.words = {n: k for n in names if len(k := _key(n)) >= SHORT}
 
 
@@ -79,7 +89,7 @@ _index: _Index | None = None
 def _idx() -> _Index:
     global _index
     if _index is None:
-        _index = _Index(brands.current().brands)
+        _index = _Index(brands.current().brands, brands.current().custom)
     return _index
 
 
@@ -87,9 +97,14 @@ def _brand_in_word(name: str | None, addr: str | None) -> str | None:
     """A brand name (four letters or more) joined to another word as a new
     word starts – "PayPalService", "SicherheitAmazon", "paypal-konto" is caught
     by the brand pattern already (SR5 B5-04)."""
-    text = skeleton(f"{_strip_own(name, addr)} {(addr or '').split('@')[0]}", lower=False)
-    for word in re.findall(r"[A-Za-z0-9]+", text):
-        low = word.lower()
+    raw = f"{_strip_own(name, addr)} {(addr or '').split('@')[0]}"
+    # the case from one skeleton, the letters from the other: a Cyrillic "І"
+    # is a capital I for the case and an l for the name ("РауРаІ™")
+    text, lowered = skeleton(raw, lower=False), skeleton(raw)
+    if len(lowered) != len(text):
+        lowered = text.lower()
+    for m in re.finditer(r"[A-Za-z0-9]+", text):
+        word, low = m.group(), lowered[m.start():m.end()]
         for brand, key in _idx().words.items():
             i = low.find(key)
             if i < 0 or low == key:
@@ -176,14 +191,20 @@ def _domain(addr: str | None) -> str:
     return (addr or "").rpartition("@")[2].lower().strip(">. ") if addr and "@" in addr else ""
 
 
+_ADDRESS = re.compile(r"[^\s<>\"'(),;]+@([^\s<>\"'(),;]+)")
+
+
 def _strip_own(name: str | None, addr: str | None) -> str:
     """The display name without the sender's own address and domain – a name
-    like "max@gmx.example" names no brand (K55)."""
+    like "max@gmx.example" names no brand (K55) – and without addresses on the
+    mailbox domains of mail providers: "anna@gmx.de über Kleinanzeigen" names a
+    mailbox anybody can have, not the provider (K29)."""
     text = name or ""
     if addr and "@" in addr:
         for part in (addr, addr.rpartition("@")[2]):
             text = re.sub(re.escape(part), " ", text, flags=re.I)
-    return text
+    return _ADDRESS.sub(lambda m: " " if m.group(1).lower().rstrip(".") in brands.USER_DOMAINS else m.group(0),
+                        text)
 
 
 def _named(name: str | None, addr: str | None) -> list[tuple[str, str]]:
@@ -192,7 +213,8 @@ def _named(name: str | None, addr: str | None) -> list[tuple[str, str]]:
     idx = _idx()
     shown = _strip_own(name, addr)
     low, cased = skeleton(shown), skeleton(shown, lower=False)
-    out = [(b, "name") for b, rx in idx.rx.items() if rx.search(cased if b in idx.short else low)]
+    out = [(b, "name") for b, rx in idx.rx.items()
+           if rx.search(cased if b in idx.exact else low) or (b in idx.domains and idx.domains[b].search(low))]
     if not out:
         local = skeleton((addr or "").split("@")[0])
         out = [(b, "local") for b, rx in idx.rx.items() if b not in idx.short and rx.search(local)]

@@ -99,8 +99,12 @@ jeder als diese Domain ausgeben.
   `From`-Domain weder auf der Liste der Marke noch darunter, ist die Ampel rot. Den Local-Part
   prüft die App nur, wenn der Name keine Marke nennt – ein Treffer dort ist gelb. Die eigene
   Adresse oder Domain im Anzeigenamen zählt nicht.
-- Namen mit weniger als vier Buchstaben und Ziffern zählen nur in genau dieser Schreibweise
-  (Groß-/Kleinschreibung) als ganzes Wort und nur im Anzeigenamen.
+- Namen mit weniger als vier Buchstaben und Ziffern zählen nur als ganzes Wort und nur im
+  Anzeigenamen, in jeder Groß-/Kleinschreibung – außer eingebauten Namen, die auch gewöhnliche
+  Wörter sind („Ups, das ging schief“), und eigenen Marken des Admins: Die zählen nur in genau
+  dieser Schreibweise.
+- Eine Domain der Marke im Anzeigenamen (etwa „www.marke.example“) zählt wie ihr Name. Adressen
+  auf Postfach-Domains von Mail-Anbietern im Namen zählen nicht – so ein Postfach kann jeder haben.
 - Postfach-Domains von Mail-Anbietern zählen nie als Domain einer Marke, nur ihre Subdomains
   und die eingetragenen Systemadressen.
 - Gelb statt rot nur mit DMARC `pass`: Die Org-Domain enthält den Markennamen, sie passt zum

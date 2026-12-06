@@ -66,6 +66,19 @@ for _k, _v in list(_CONFUSABLE_PAIRS.items()):
     if "Ꭰ" <= _k <= "Ᏼ":        # Cherokee small letters look like the capitals
         _CONFUSABLE_PAIRS[_k.lower()] = _v
 _CONFUSABLES = str.maketrans(_CONFUSABLE_PAIRS)
+# The same with the case kept (short brand names count as written): a look-alike
+# capital stays a capital ("DKВ" with a Cyrillic В is "DKB"), one that looks like
+# a capital I becomes "I". Lisu letters and the small Cherokee letters look like
+# capitals.
+_I_LIKE = "ІӀΙⲒꓲ"
+
+
+def _looks_capital(ch: str) -> bool:
+    return ch.isupper() or "ꓐ" <= ch <= "꓿" or "ꭰ" <= ch <= "ꮿ"
+
+
+_CONFUSABLES_CASED = str.maketrans({k: ("I" if k in _I_LIKE else v.upper()) if _looks_capital(k) else v
+                                    for k, v in _CONFUSABLE_PAIRS.items()})
 
 # Default_Ignorable_Code_Point (Unicode DerivedCoreProperties): characters that
 # render as nothing – combining grapheme joiner, variation selectors, Khmer and
@@ -119,11 +132,11 @@ def skeleton(text: str | None, lower: bool = True) -> str:
     """``visible`` in lower case without accents and combining marks, with
     look-alike letters of other scripts mapped to Latin – for comparing
     against brand names (UTS #39 skeleton, Latin part). ``lower=False`` keeps
-    the case (to see where a word joined with a brand name starts)."""
+    the case, look-alike capitals included (short brand names written as they
+    are; where a word joined with a brand name starts)."""
     text = unicodedata.normalize("NFKD", visible(text))
     text = "".join(ch for ch in text if unicodedata.category(ch) not in ("Mn", "Me", "Cf"))
-    text = text.translate(_CONFUSABLES)
-    return text.lower() if lower else text
+    return text.translate(_CONFUSABLES).lower() if lower else text.translate(_CONFUSABLES_CASED)
 
 
 def _script(ch: str) -> str:

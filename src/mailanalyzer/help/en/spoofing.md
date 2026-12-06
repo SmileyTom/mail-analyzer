@@ -99,8 +99,12 @@ only applies when DMARC confirms the sender; otherwise anybody could pose as tha
   brand's list nor below one of its entries, the light is red. The local part is only checked
   when the name names no brand – a hit there is yellow. The sender's own address or domain in the
   display name doesn't count.
-- Names with fewer than four letters and digits count only exactly as written (case included), as
-  a whole word and only in the display name.
+- Names with fewer than four letters and digits count only as a whole word and only in the
+  display name, in any case – except built-in names that are ordinary words as well ("Ups, that
+  went wrong") and the admin's own brands: those count only exactly as written.
+- A domain of the brand in the display name (say "www.brand.example") counts like its name.
+  Addresses on mailbox domains of mail providers in the name don't count – anybody can have such
+  a mailbox.
 - Mailbox domains of mail providers never count as a brand's domain – only their subdomains and
   the listed system addresses.
 - Yellow instead of red only with DMARC `pass`: the organisational domain contains the brand name,

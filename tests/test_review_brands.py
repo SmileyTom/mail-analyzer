@@ -1,7 +1,8 @@
 """Domain review 1.9, package 5: brand detection and the admin's lists.
 
 K29 (user domains of mailbox providers are no brand domains, system addresses),
-K30 (short names only as written; the local part alone is a hint), K31 (a
+K30 (short names as a whole word – as written where they are ordinary words or
+the admin's own; a brand domain in the name counts; the local part alone is a hint), K31 (a
 mailbox of this app), K32 (ELSTER instead of "Finanzamt"), K33 (naming scheme
 of regional banks: a hint while the domain is new), K34 (more domains), K35
 (neutral wording), K36 (two domains of one brand are no look-alikes), K55 (the
@@ -57,6 +58,30 @@ def test_short_names_count_only_as_written_and_as_a_whole_word():
     assert kind("o2 trinken", "max@example.org", ok=False) is None
     assert kind("UPS", "info@versand.example", ok=False) == "claimed"
     assert kind("O2 Kunde", "info@versand.example", ok=False) == "claimed"
+    assert kind("Finanz Start-Ups", "info@versand.example", ok=False) is None
+
+
+@pytest.mark.parametrize("name", ["Gmx-Support", "gmx.de-Unterstützung", "DhL--# 1229", "DKВ", "DKВ.dе", "ո26.сom",
+                                  "www.ups.com", "Ups.com", "Outlook.com Team"])
+def test_short_names_in_other_spellings_and_brand_domains_in_the_name(name):
+    """From real phishing: other cases of short names that are no ordinary word,
+    look-alike capitals, and a domain of the brand in the display name."""
+    assert kind(name, "info@versand.example", ok=False) == "claimed"
+
+
+def test_look_alike_capitals_still_join_a_brand_name():
+    assert kind("РауРаІ™", "info@shop.example") == "joined"          # Cyrillic, "PayPaI" + "TM"
+
+
+def test_addresses_on_mailbox_domains_in_the_name_name_no_brand():
+    assert kind("anna@gmx.de über Kleinanzeigen", "post@markt.example") is None
+    assert kind("security@paypal.com", "info@versand.example", ok=False) == "claimed"
+
+
+def test_own_short_brands_count_as_written():
+    brands.use(brands.build({**brands.EMPTY, "custom": {"ABC": ["abc.example"]}}))
+    assert kind("ABC", "info@versand.example", ok=False) == "claimed"
+    assert kind("Abc", "info@versand.example", ok=False) is None
 
 
 def test_the_local_part_alone_is_a_hint():
