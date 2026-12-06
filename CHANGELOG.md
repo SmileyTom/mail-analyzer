@@ -10,7 +10,7 @@ No database changes; update as usual (`docker compose pull && docker compose up 
 ### Security
 
 - **Invitation links are used up in time:** a link stayed valid until its last step ("Show codes and
-  sign in") was clicked – even when password and second factor were long set up and the person was
+  log in") was clicked – even when password and second factor were long set up and the person was
   already signing in normally. Whoever got hold of the link later (chat, mail, a proxy log) could use
   that last step to sign in as the new user, or add a factor of their own, until the link expired.
   Now the set-up only goes on in the browser that chose the password, and the first sign-in uses the
