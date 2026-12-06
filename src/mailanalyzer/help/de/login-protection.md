@@ -93,7 +93,10 @@ Woher eine Adresse stammt, schlägt die App in den freien Datenbanken von
 Liste der Tor-Ausgänge täglich. **Nachgeschlagen wird nur auf deinem Server** – keine
 Anmelde-Adresse verlässt ihn.
 
-- **Heimnetz** und **Tailscale** haben kein Land; sie gelten als vertrauenswürdig.
+- **Heimnetz** und **privates Netz (VPN)** haben kein Land; sie gelten als vertrauenswürdig. Als
+  privates Netz zählt der ganze Bereich 100.64.0.0/10, den viele VPNs ihren Geräten geben. Steht
+  ein Proxy vor der App, muss er die echte Adresse weitergeben und als vertrauenswürdig eingetragen
+  sein (`MA_TRUSTED_PROXIES`) – sonst sieht die App nur seine Adresse.
 - **Privacy Relay** (z. B. iCloud Private Relay in Safari) behält das Land und ist kein
   Warnzeichen.
 - Mit dem Handy im Ausland erscheint oft trotzdem Deutschland: Viele Mobilfunkanbieter leiten den
@@ -173,7 +176,7 @@ Wer möchte, lässt bei auffälligen Anmeldungen (Stufe 1) zusätzlich eine KI u
 KI-Anbieter, gewählt unter [Einstellungen → Sicherheit](/settings/security#protection). Sie bekommt
 **nur Merkmale** – Land, bisherige Länder, Netzart, Netzbetreiber, Art Gerät, Uhrzeiten,
 Zeitabstände, Zahl der Fehlversuche –, **nie** die IP-Adresse und nie den Text, den ein Browser über
-sich schickt. Ein Beispiel steht direkt bei der Einstellung.
+sich schickt; kennt die App die Art Gerät nicht, steht dort „unknown“. Ein Beispiel steht direkt bei der Einstellung.
 
 [[shot:login-protection-ai|KI als Zweitmeinung: Wahl des Anbieters, Zustimmung für Cloud-Anbieter und ein Beispiel der Merkmale, die gesendet werden]]
 

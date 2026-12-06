@@ -32,6 +32,7 @@
       {% if op %}
       <div class="ai-op-head"><strong>✦ {{ _("Einschätzung der KI – kann sich irren") }}:</strong>{{ help_link("ai-opinion") }}
         {{ _({"ok": "unauffällig", "caution": "Vorsicht", "suspicious": "verdächtig"}[op.verdict]) }}</div>
+      {% if op.verdict == "ok" and v and v.level in ("red", "yellow") and (p.ui.simple_traffic_light or not p.simple) %}<div class="small"><strong>{{ _("Die Ampel bleibt maßgeblich.") }}</strong></div>{% endif %}
       {% if op.summary %}<div>{{ op.summary }}</div>{% endif %}
       {% if op.reasons %}<ul>{% for r in op.reasons %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
       <div class="muted small">{{ op.provider }} · {{ op.created_at|dt }}{% if assistant_on() %} · <button type="button" class="link ai-opinion-btn" data-message="{{ m.id }}">{{ _("neu einholen") }}</button>{% endif %}</div>

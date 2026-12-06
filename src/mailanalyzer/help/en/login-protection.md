@@ -90,7 +90,10 @@ The app looks up where an address is in [DB-IP](https://db-ip.com)'s free databa
 The background service downloads them once a month and the list of Tor exits daily. **Look-ups
 happen only on your server** – no sign-in address leaves it.
 
-- **Home network** and **Tailscale** have no country; they count as trustworthy.
+- **Home network** and **private network (VPN)** have no country; they count as trustworthy.
+  The whole range 100.64.0.0/10 counts as private network – many VPNs give their devices
+  addresses from it. If a proxy sits in front of the app, it has to pass on the real address
+  and be listed as trusted (`MA_TRUSTED_PROXIES`) – otherwise the app only sees its address.
 - A **privacy relay** (e.g. iCloud Private Relay in Safari) keeps the country and is no warning
   sign.
 - With a phone abroad your home country often still shows: many mobile providers route traffic
@@ -169,7 +172,7 @@ If you like, an AI can additionally judge unusual sign-ins (level 1) – one of 
 chosen under [Settings → Security](/settings/security#protection). It gets **only features** –
 country, previous countries, kind of network, network operator, kind of device, hours, time gaps,
 number of failed attempts – **never** the IP address and never the text a browser sends about
-itself. An example is shown right next to the setting.
+itself; if the app does not know the kind of device, it says "unknown". An example is shown right next to the setting.
 
 [[shot:login-protection-ai|AI as a second opinion: choice of provider, consent for cloud providers and an example of the features that are sent]]
 

@@ -23,6 +23,7 @@ from datetime import datetime, timezone
 
 from . import countries, tenancy
 from .loginrisk import Assessment, Known
+from .loginwatch import described
 
 log = logging.getLogger(__name__)
 
@@ -63,7 +64,8 @@ def features(a: Assessment, k: Known | None, failed_before: int = 0, now: dateti
         "continent": countries.continent(a.place.country), "known_countries": sorted(k.countries)[:20],
         "network_kind": a.place.net, "network_operator": _clean(a.place.asn_org),
         "network_known": bool(a.place.asn and a.place.asn in k.asns),
-        "device_kind": _clean(a.device, 48), "device_known": a.device in k.devices,
+        # a device the tables do not know: the raw text came from the browser (K50)
+        "device_kind": a.device if described(a.device) else "unknown", "device_known": a.device in k.devices,
         "hour_utc": now.hour, "usual_hours_utc": hours,
         "hours_since_last_sign_in": int((now - last).total_seconds() // 3600) if last else None,
         "previous_country": k.last[0] if k.last else "", "failed_attempts_before": int(failed_before),

@@ -731,7 +731,7 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
             reasons.append(Reason("info", "Absender steht in deinem Adressbuch: {name}.", "", {"name": name}))
     if m.ai_verdict in ("caution", "suspicious"):
         reasons.append(Reason("yellow", "Die KI-Zweitmeinung rät zur Vorsicht.",
-                              "Eine zusätzliche Einschätzung durch die KI – kann sich irren. Details oben im Kasten."))
+                              "Eine zusätzliche Einschätzung durch die KI – kann sich irren. Details im Kasten darunter."))
     if sender and ca is None:
         # mail from it that came in before does not make a look-alike of an older
         # known domain trustworthy – it may be the same campaign (SR6 B6-02). Checked

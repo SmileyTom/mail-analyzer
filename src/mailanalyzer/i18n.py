@@ -145,7 +145,7 @@ EN: dict[str, str] = {
     'Die KI prüft …': 'The AI is checking …',
     'Die KI-Zweitmeinung rät zur Vorsicht.': 'The AI second opinion advises caution.',
     'E-Mail-Adressen unkenntlich machen (anna.berg@… wird zu p1@…; die Domain bleibt für die Prüfung erhalten)': 'Pseudonymise e-mail addresses (anna.berg@… becomes p1@…; the domain stays for the checks)',
-    'Eine zusätzliche Einschätzung durch die KI – kann sich irren. Details oben im Kasten.': 'An additional assessment by the AI – it can be wrong. Details in the box above.',
+    'Eine zusätzliche Einschätzung durch die KI – kann sich irren. Details im Kasten darunter.': 'An additional assessment by the AI – it can be wrong. Details in the box below.',
     'Einschätzung der KI': 'AI assessment',
     'Einschätzung der KI – kann sich irren': 'AI assessment – can be wrong',
     'Höchstens': 'At most',
@@ -1519,8 +1519,8 @@ EN.update({  # 1.8.0: sign-in protection (history, statistics, notice, admin rul
     "Netze": "Networks",
     "Netze (ASN)": "Networks (ASN)",
     "Nicht mehr melden": "Don't report any more",
-    "Nur Anmeldungen aus dem Heimnetz oder über Tailscale – dafür gibt es kein Land.":
-        "Only sign-ins from the home network or through Tailscale – they have no country.",
+    "Nur Anmeldungen aus dem Heimnetz oder über ein privates Netz (VPN) – dafür gibt es kein Land.":
+        "Only sign-ins from the home network or through a private network (VPN) – they have no country.",
     "OK": "OK",
     "Ohne zweiten Faktor kann die App bei einer sehr verdächtigen Anmeldung nicht nachfragen – dann gilt die Vorgabe unter Einstellungen → Sicherheit.":
         "Without a second factor the app cannot ask for more on a very suspicious sign-in – then the rule under Settings → Security applies.",
@@ -1528,7 +1528,7 @@ EN.update({  # 1.8.0: sign-in protection (history, statistics, notice, admin rul
     "Rechenzentrum, Cloud oder VPN": "Data centre, cloud or VPN",
     "Seit deinem vorletzten Besuch abgewehrt:": "Fended off since your visit before last:",
     "Stand": "As of",
-    "Tailscale / privates Netz": "Tailscale / private network",
+    "Privates Netz (VPN)": "Private network (VPN)",
     "Tor": "Tor",
     "Tor-Ausgänge": "Tor exits",
     "Woher": "Where from",
@@ -2665,7 +2665,8 @@ EN.update({  # who may send without encryption (review 7, part A)
     "neue Adresse": "new address",
     "neues Gerät": "new device",
     "privates Netz": "private network",
-    "privates Netz (z. B. Tailscale)": "private network (e.g. Tailscale)",
+    "privates Netz (VPN)": "private network (VPN)",
+    "Die Ampel bleibt maßgeblich.": "The traffic light still decides.",
     "zuletzt am": "last on",
     "„Heimnetz“: Adresse aus dem eigenen Netz – auch Zugriffe von zu Hause über den öffentlichen Namen erscheinen oft als Adresse des Routers. „extern“: aus dem Internet, zum Beispiel unterwegs über Mobilfunk.":
         "“home network”: an address from your own network – access from home via the public name often shows "

@@ -216,7 +216,7 @@
 
   {% if sessions %}
   <h3 class="s-section" id="sessions">{{ _("Aktive Sitzungen") }}</h3>
-  {% set KIND = {"home": _("Heimnetz"), "private": _("privates Netz (z. B. Tailscale)"), "external": _("extern")} %}
+  {% set KIND = {"home": _("Heimnetz"), "private": _("privates Netz (VPN)"), "external": _("extern")} %}
   {% call kit.group(note=_("„Heimnetz“: Adresse aus dem eigenen Netz – auch Zugriffe von zu Hause über den öffentlichen Namen erscheinen oft als Adresse des Routers. „extern“: aus dem Internet, zum Beispiel unterwegs über Mobilfunk.")) %}
     {% for r in sessions %}{% set mk = session_marks.get(r.id[:16], {}) %}
     {% call kit.row((r.user_agent or "?")|truncate(70), (r.ip or "") ~ ((" (" ~ KIND[ip_kind(r.ip)] ~ ")") if ip_kind(r.ip) in KIND else "") ~ (" · ⚠ " ~ _("neue Adresse") if mk.new_ip else "") ~ (" · ⚠ " ~ _("neues Gerät") if mk.new_device else "") ~ " · " ~ _("Angemeldet") ~ ": " ~ (r.auth_at|dt) ~ ((" (" ~ _("über Home Assistant") ~ ")") if r.via == "ha" else "") ~ " · " ~ _("Zuletzt aktiv") ~ ": " ~ (r.last_seen_at|dt), tag="div") %}

@@ -104,7 +104,7 @@ asking anyone else:
 
 - **home network** – an address from your own network. Access from home via the public name often
   shows up with the router's address.
-- **private network (e.g. Tailscale)** – a VPN such as Tailscale.
+- **private network (VPN)** – an address from 100.64.0.0/10, as many VPNs give their devices.
 - **external** – from the internet, for example on the go over mobile data.
 
 **⚠ new address** and **⚠ new device** mark sign-ins from an address or a kind of device (for

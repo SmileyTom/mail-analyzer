@@ -56,6 +56,18 @@ _BROWSER = (("Home Assistant", "Home Assistant"), ("Edg/", "Edge"), ("OPR/", "Op
             ("curl/", "curl"))
 
 
+_OS_NAMES = {name for _, name in _OS}
+_BROWSER_NAMES = {name for _, name in _BROWSER}
+
+
+def described(kind: str | None) -> bool:
+    """True for a kind built from the tables above ("iPhone/Safari", "/curl"); False
+    for the raw text device_kind falls back to – that text comes from the browser."""
+    os_, sep, browser = (kind or "").partition("/")
+    return bool(sep and (os_ or browser) and (not os_ or os_ in _OS_NAMES)
+                and (not browser or browser in _BROWSER_NAMES))
+
+
 def device_kind(user_agent: str | None) -> str:
     """A coarse kind of device ("iPhone/Safari"): browser updates must not count as a new device."""
     ua = user_agent or ""

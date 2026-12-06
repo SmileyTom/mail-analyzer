@@ -109,7 +109,7 @@ Dritten:
 
 - **Heimnetz** – eine Adresse aus dem eigenen Netz. Auch wer zu Hause über den öffentlichen Namen
   zugreift, erscheint oft mit der Adresse des Routers.
-- **privates Netz (z. B. Tailscale)** – ein VPN wie Tailscale.
+- **privates Netz (VPN)** – eine Adresse aus 100.64.0.0/10, wie sie viele VPNs ihren Geräten geben.
 - **extern** – aus dem Internet, zum Beispiel unterwegs über Mobilfunk.
 
 **⚠ neue Adresse** und **⚠ neues Gerät** markieren Anmeldungen von einer Adresse oder einer Art

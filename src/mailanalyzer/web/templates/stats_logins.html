@@ -64,7 +64,7 @@
         {% for code, ok, failed in st.countries[:15] %}<tr><td>{{ country_name(code) }} <span class="muted">{{ code }}</span></td><td class="num">{{ ok }}</td><td class="num">{{ failed }}</td></tr>{% endfor %}
       </tbody></table>
       {% elif not geo_on %}<p class="muted">{{ _("Länderdaten sind ausgeschaltet (Einstellungen → Sicherheit).") }}</p>
-      {% else %}<p class="muted">{{ _("Nur Anmeldungen aus dem Heimnetz oder über Tailscale – dafür gibt es kein Land.") }}</p>{% endif %}
+      {% else %}<p class="muted">{{ _("Nur Anmeldungen aus dem Heimnetz oder über ein privates Netz (VPN) – dafür gibt es kein Land.") }}</p>{% endif %}
     </section>
 
     <section class="dash-card">

@@ -106,7 +106,7 @@ phone over mobile data: the session should show your public mobile address marke
   user before is not kept out by these address limits.
 * **`MA_ADMIN_NETWORKS`** (off by default): the security area, the user administration and
   admin settings only from these networks, for example `192.168.1.0/24,100.64.0.0/10` (home
-  network and Tailscale). Everybody can still sign in and read mail from anywhere. A value
+  network and the VPN range). Everybody can still sign in and read mail from anywhere. A value
   that cannot be read locks these areas instead of opening them.
 
 Slow clients that send a request byte by byte (Slowloris) are the proxy's job:
