@@ -72,6 +72,32 @@ Fehler gefunden hat.
 
 [[shot:backup-status|Der Backup-Bereich der Statusseite mit letztem Lauf, letzter Prüfung und den Knöpfen]]
 
+## Backup-Ordner in einem Cloud-Speicher {#cloud}
+
+Liegt der Zielordner in einem Ordner, den ein Cloud-Speicher mit deinem Rechner abgleicht, sind die
+Archive auch außerhalb des Rechners vorhanden. Viele dieser Dienste können Dateien vom Rechner
+nehmen, um Platz zu sparen: Die Datei bleibt im Ordner sichtbar, ihr Inhalt liegt aber nur noch in
+der Cloud und wird erst beim Öffnen wieder geladen. Das Backup kommt damit zurecht.
+
+- **Sichern geht weiter.** Neue und geänderte Archive schreibt die App als neue Datei und ersetzt
+  damit die alte. Dazu muss die alte nicht auf dem Rechner liegen.
+- **Geprüft werden nur Archive, die auf dem Rechner liegen.** Die App lädt nichts aus der Cloud
+  nach. Meist sind das die zuletzt geschriebenen Archive. Liegt von einem Postfach gerade keines
+  auf dem Rechner, steht dort „Nicht geprüft“ – das ist kein Fehler, sagt aber auch nichts über
+  diese Archive aus.
+- **Ältere Archive prüfen:** Lade den Ordner des Postfachs im Cloud-Speicher wieder auf den
+  Rechner und starte dann **Backup prüfen**.
+- **Alles prüfbar halten:** Stelle im Cloud-Speicher ein, dass der Backup-Ordner dauerhaft auf dem
+  Rechner bleibt. Das kostet den Platz der Archive auf der Platte.
+
+Unter [Einstellungen → Backup](/settings?tab=backup) erscheint für Admins ein Hinweis, sobald die
+App Archive findet, die nicht auf dem Rechner liegen. Mit **Verstanden** verschwindet er.
+
+[[details:Für Fachleute]]
+Ob eine Datei auf dem Rechner liegt, erkennt die App daran, dass sie dort weniger Platz belegt, als
+sie groß ist. Der Name des Ordners spielt dafür keine Rolle.
+[[/details]]
+
 ## Inhalt eines Archivs und Manifest {#manifest}
 
 Im Archiv liegen die Mails nach Ordnern sortiert (`INBOX/2025-03-14T10-22-05_3f9a1c2e.eml`),

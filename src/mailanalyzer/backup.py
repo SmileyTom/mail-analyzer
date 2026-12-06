@@ -64,6 +64,7 @@ log = logging.getLogger("mailanalyzer.backup")
 # backup folder nor the password).
 STATUS_KEY = "backup:status"     # heartbeat, last run, next run (written by the service)
 VERIFY_KEY = "backup:verify"     # result of the last verification
+CLOUD_HINT_KEY = "backup:cloud_hint"   # {"seen": true} once an admin has read the hint in the settings
 REQUEST_KEY = "backup:request"   # {"kind": "run"|"verify"} (written by the web UI)
 PURGE_PREFIX = "backup:purge:"   # + account id, {"owner_id": n}: remove a removed mailbox's archives
 USER_KEY = "backup"              # UserSetting: {"password": encrypted} – the user's own password
@@ -491,6 +492,18 @@ class BackupRunner:
         owner = self._owners.get(account_id, tenancy.ADMIN_ID)
         return self.owner_root(owner) / dir_name(owner, account_id)
 
+    def offloaded(self) -> int:
+        """How many of the archives written so far are not fully on this computer right now."""
+        with self.factory() as s:
+            states = list(s.scalars(select(BackupState)))
+        return sum(1 for st in states if not_local(self.account_dir(st.account_id) / st.archive_name))
+
+    def _note_offloaded(self) -> None:
+        try:
+            update_setting(self.factory, STATUS_KEY, offloaded=self.offloaded())
+        except Exception:      # a number for a hint, never a reason for a run to count as failed
+            log.exception("counting the archives that lie only in the cloud failed")
+
     def password_for(self, owner_id: int, default: str) -> tuple[str, str]:
         """(password, tag): the user's own password if set, else the installation's.
         The tag goes into the content hash, so a changed password – the user's or
@@ -531,10 +544,12 @@ class BackupRunner:
             update_setting(self.factory, STATUS_KEY, running=False, ok=False, stats=stats,
                            error="; ".join(f"{a}: {e}" for a, e in sorted(failed.items()))[:500],
                            finished_at=self.clock().isoformat())
+            self._note_offloaded()
             return stats
         update_setting(self.factory, STATUS_KEY, running=False, ok=True, error=None, stats=stats,
                        finished_at=self.clock().isoformat(),
                        last_success_at=self.clock().isoformat())
+        self._note_offloaded()
         return stats
 
     def verify(self, sample: int = 5, rng: random.Random | None = None) -> dict:
@@ -610,6 +625,7 @@ class BackupRunner:
                 entry["error"] = str(exc)[:400]
                 result["ok"] = False
         update_setting(self.factory, VERIFY_KEY, **result)
+        self._note_offloaded()
         log.info("backup verification: %s", "ok" if result["ok"] else result)
         return result
 

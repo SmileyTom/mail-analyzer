@@ -247,6 +247,9 @@ EN: dict[str, str] = {
     "Schreiben & Senden": "Writing & sending", "Suchen": "Searching", "Analyse verstehen": "Understanding the analysis",
     "E-Mail-Sicherheit einfach erklärt": "Email security made simple", "Einrichtung & Betrieb": "Setup & running",
     "Tastaturkürzel": "Keyboard shortcuts", "Themen": "Topics", "Auf dieser Seite": "On this page",
+    "Ein Teil der Backup-Archive ({n}) liegt gerade nicht auf diesem Rechner, sondern nur im Cloud-Speicher. Gesichert wird trotzdem. Die Backup-Prüfung nimmt nur Archive, die auf diesem Rechner liegen.":
+        "Some of the backup archives ({n}) are not on this computer right now, only in the cloud storage. Backups still run. The backup verification only takes archives that are on this computer.",
+    "Mehr dazu in der Hilfe": "More in the help", "Verstanden": "Understood",
     "Vorherige": "Previous", "Nächste": "Next", "Weitere Seiten": "More pages",
     "Hilfe durchsuchen": "Search the help", "Erklärung in der Hilfe": "Explanation in the help",
     "Mehr in der Hilfe": "More in the help",

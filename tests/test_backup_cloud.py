@@ -20,11 +20,11 @@ from mailanalyzer.backup import (NOT_CHECKED, NOT_LOCAL, OLD_README, README, REA
 from mailanalyzer.config import AccountConfig, AppConfig, BackupConfig
 from mailanalyzer.db import session_scope
 from mailanalyzer.i18n import t
-from mailanalyzer.models import BackupState, SecurityAlert, utcnow
+from mailanalyzer.models import BackupState, SecurityAlert, Setting, utcnow
 
 from test_health import NOW, _config  # noqa: F401
 from test_login_protection import factory as login_factory  # noqa: F401
-from test_web_actions import web  # noqa: F401  (fixture)
+from test_web_actions import ORIGIN, web  # noqa: F401  (fixture)
 
 PW = "test-backup-passwort-1234"
 
@@ -246,3 +246,40 @@ def test_failed_mailboxes_one_line_each_and_translated(web, factory, tmp_path, m
     with factory() as s, tenancy.system():
         alert = s.scalar(select(SecurityAlert).where(SecurityAlert.key == "health:backup"))
         assert secalerts.payload(alert, lang="en")["message"] == "In the last backup run 2 mailboxes were not backed up."
+
+
+def test_run_and_verification_count_what_lies_only_in_the_cloud(tmp_path, factory, store, monkeypatch):
+    cfg = AppConfig(data_dir=str(tmp_path), accounts=[
+        AccountConfig(id=a, preset="gmx", username=f"{a}@gmx.de", password_env="TEST_PW") for a in ("a", "b")],
+        backup=BackupConfig(enabled=True, target_dir=str(tmp_path / "backup")))
+    runner = BackupRunner(cfg, factory, store)
+    with session_scope(factory) as s:
+        for acc, name in (("a", "2024.7z"), ("a", "2026-11.7z"), ("b", "2025.7z")):
+            s.add(BackupState(account_id=acc, period=name[:-3], content_hash="x", archive_name=name,
+                              message_count=1, archive_size=1, written_at=utcnow()))
+    monkeypatch.setattr(backup, "not_local", lambda path: Path(path).name in ("2024.7z", "2025.7z"))
+    assert runner.offloaded() == 2
+    runner._note_offloaded()
+    with session_scope(factory) as s:
+        assert s.get(Setting, backup.STATUS_KEY).value["offloaded"] == 2
+
+
+def test_hint_in_the_settings_until_understood(web, factory):  # noqa: F811
+    def page() -> str:
+        return web.get("/settings?tab=backup").text
+
+    assert "backup-cloud-hint" not in page()                        # backup off
+    web.app.state.config = web.app.state.config.model_copy(update={
+        "backup": BackupConfig(enabled=True, target_dir="/nowhere")})
+    assert "backup-cloud-hint" not in page()                        # nothing found
+    with session_scope(factory) as s:
+        s.add(Setting(key=backup.STATUS_KEY, value={"offloaded": 0}))
+    assert "backup-cloud-hint" not in page()
+    with session_scope(factory) as s:
+        s.get(Setting, backup.STATUS_KEY).value = {"offloaded": 31}
+    text = page()
+    assert "backup-cloud-hint" in text and "Ein Teil der Backup-Archive (31)" in text
+    assert 'href="/help/backup#cloud"' in text
+    r = web.post("/backup/cloud-hint", headers=ORIGIN, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/settings?tab=backup"
+    assert "backup-cloud-hint" not in page()

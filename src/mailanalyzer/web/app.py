@@ -1769,6 +1769,35 @@ async def backup_request(request: Request):
     return RedirectResponse("/status#backup", status_code=303)
 
 
+def _backup_offloaded(s: Session, config: AppConfig, request: Request) -> int:
+    """Number of archives that lie only in the cloud, for the hint in the settings: admins only, and
+    only until one of them has said "understood"."""
+    if not config.backup.enabled or not authweb.is_admin(request):
+        return 0
+    seen = s.get(Setting, backup_mod.CLOUD_HINT_KEY)
+    if seen is not None and (seen.value or {}).get("seen"):
+        return 0
+    status = s.get(Setting, BACKUP_STATUS)
+    try:
+        return max(0, int((status.value or {}).get("offloaded") or 0)) if status else 0
+    except (TypeError, ValueError):
+        return 0
+
+
+@app.post("/backup/cloud-hint")
+async def backup_cloud_hint(request: Request):
+    """"Understood": the hint about archives that lie only in the cloud is not shown again."""
+    gate = authweb.require_admin(request)
+    if gate is not None:
+        return gate
+    with session_scope(request.app.state.factory) as s:
+        row = s.get(Setting, backup_mod.CLOUD_HINT_KEY) or Setting(key=backup_mod.CLOUD_HINT_KEY)
+        row.value = {"seen": True, "at": utcnow().isoformat()}
+        row.updated_at = utcnow()
+        s.add(row)
+    return RedirectResponse("/settings?tab=backup", status_code=303)
+
+
 # ------------------------------------------------------------------- stats
 @app.get("/stats", response_class=HTMLResponse)
 async def stats_page(request: Request, days: int = 90, account: str = "", group: str = "org",
@@ -2320,7 +2349,8 @@ def settings_page(request: Request, saved: int = 0, error: str = "", deleted: in
             "backup": config.backup, "backup_password_set": _backup_password_set(config),
             "backup_password_unreadable": "backup" in appconfig.UNREADABLE,
             "backup_own_password": backup_mod.has_user_password(s, tenancy.owner_default()),
-            "backup_folder": _backup_folder(s), "imported": _imported(imported),
+            "backup_folder": _backup_folder(s), "backup_offloaded": _backup_offloaded(s, config, request),
+            "imported": _imported(imported),
             "checks": config.checks, "crypto_hint": _crypto_hint_state(s),
         })
 

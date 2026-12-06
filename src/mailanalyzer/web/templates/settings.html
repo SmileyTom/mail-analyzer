@@ -281,6 +281,12 @@
         </form>
         {% endif %}
         {% if is_admin %}
+        {% if backup_offloaded %}
+        <div class="notice info" id="backup-cloud-hint">
+          <span>{{ _("Ein Teil der Backup-Archive ({n}) liegt gerade nicht auf diesem Rechner, sondern nur im Cloud-Speicher. Gesichert wird trotzdem. Die Backup-Prüfung nimmt nur Archive, die auf diesem Rechner liegen.", n=backup_offloaded) }} <a href="/help/backup#cloud">{{ _("Mehr dazu in der Hilfe") }} ›</a></span>
+          <form method="post" action="/backup/cloud-hint" class="inline-form"><button type="submit">{{ _("Verstanden") }}</button></form>
+        </div>
+        {% endif %}
         <form method="post" action="/settings" class="autosave">
           <input type="hidden" name="group" value="backup">
           {% call kit.group(_("Verschlüsseltes Backup") if not multi_user else _("Installation"), id="backup", note=_("Das Passwort im Passwortmanager aufbewahren – ohne es lässt sich das Backup nicht öffnen. Der Zielordner muss ein eingebundener Ordner sein, sonst geht das Backup mit dem Container verloren.")) %}

@@ -71,6 +71,32 @@ successful backup is older than a day, or the verification found errors.
 
 [[shot:backup-status|The backup section of the status page with last run, last verification and the buttons]]
 
+## Backup folder in a cloud storage {#cloud}
+
+If the target folder lies in a folder that a cloud storage keeps in sync with your computer, the
+archives also exist outside the computer. Many of these services can take files off the computer to
+save space: the file stays visible in the folder, but its content is only in the cloud and is
+loaded again when it is opened. The backup copes with that.
+
+- **Backups keep running.** The app writes new and changed archives as a new file and replaces the
+  old one with it. The old one does not have to be on the computer for that.
+- **Only archives that are on the computer are verified.** The app does not load anything from the
+  cloud. Usually these are the archives written last. If none of a mailbox's archives is on the
+  computer right now, it says "Not verified" there – that is not an error, but it says nothing
+  about these archives either.
+- **Verifying older archives:** load the mailbox's folder onto the computer again in the cloud
+  storage, then start **Verify backup**.
+- **Keeping everything verifiable:** set the cloud storage to keep the backup folder on the
+  computer permanently. That takes the archives' space on the disk.
+
+Under [Settings → Backup](/settings?tab=backup) admins see a hint as soon as the app finds
+archives that are not on the computer. **Understood** makes it go away.
+
+[[details:For experts]]
+The app recognises whether a file is on the computer by the fact that it takes up less room there
+than its size. The folder's name plays no part in this.
+[[/details]]
+
 ## What's in an archive, and the manifest {#manifest}
 
 Inside an archive, messages are sorted by folder (`INBOX/2025-03-14T10-22-05_3f9a1c2e.eml`),
