@@ -10,7 +10,6 @@ first:
 
 from __future__ import annotations
 
-import re
 import sys
 
 DEMO_BRANDS: dict[str, tuple[str, ...]] = {
@@ -21,16 +20,11 @@ DEMO_BRANDS: dict[str, tuple[str, ...]] = {
 
 
 def register() -> None:
-    """Add the fictional brands to the brand check of this process."""
-    from mailanalyzer import verdict
-    for name, domains in DEMO_BRANDS.items():
-        verdict.BRANDS[name] = domains
-        verdict._BRAND_RE[name] = verdict._brand_rx(name)
-        key = re.sub(r"[^a-z0-9]", "", verdict.skeleton(name))
-        if len(key) >= 4:
-            verdict._WORD_KEYS[name] = key
-    verdict.claimed_brand.cache_clear()
-    verdict.brand_lookalike.cache_clear()
+    """Add the fictional brands to the built-in brand list of this process (the
+    admin overlay is built on top of it, so they survive every reload)."""
+    from mailanalyzer import brands
+    brands.BUILTIN.update(DEMO_BRANDS)
+    brands.use(brands.build(None))
 
 
 if __name__ == "__main__":
