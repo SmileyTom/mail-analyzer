@@ -64,6 +64,7 @@ log = logging.getLogger("mailanalyzer.backup")
 STATUS_KEY = "backup:status"     # heartbeat, last run, next run (written by the service)
 VERIFY_KEY = "backup:verify"     # result of the last verification
 REQUEST_KEY = "backup:request"   # {"kind": "run"|"verify"} (written by the web UI)
+PURGE_PREFIX = "backup:purge:"   # + account id, {"owner_id": n}: remove a removed mailbox's archives
 USER_KEY = "backup"              # UserSetting: {"password": encrypted} – the user's own password
 USERS_DIR = "users"
 POLL_SECONDS = 10
@@ -308,6 +309,19 @@ def take_request(factory: sessionmaker[Session]) -> str | None:
         return kind if kind in ("run", "verify") else None
 
 
+def take_purges(factory: sessionmaker[Session]) -> list[tuple[str, int]]:
+    """Mailboxes removed for good whose archives are to go as well: (account id, owner)."""
+    out = []
+    with session_scope(factory) as s:
+        for row in s.scalars(select(Setting).where(Setting.key.like(PURGE_PREFIX + "%"))):
+            try:
+                out.append((row.key[len(PURGE_PREFIX):], int((row.value or {}).get("owner_id"))))
+            except (TypeError, ValueError):
+                log.error("backup: unreadable request %s dropped", row.key)
+            s.delete(row)
+    return out
+
+
 def user_purpose(owner_id: int) -> str:
     return f"backup:user:{owner_id}"
 
@@ -374,6 +388,34 @@ class BackupRunner:
             user = s.get(AppUser, owner_id)
             name = user.username if user is not None else f"user-{owner_id}"
         return self.target / USERS_DIR / name
+
+    def purge(self, account_id: str, owner_id: int) -> int:
+        """Remove the archives of a mailbox that was removed for good. Only this mailbox's own
+        folder, only files the backup wrote, never a mailbox that is (again) set up."""
+        self.refresh()
+        if account_id in self._owners:
+            log.warning("[%s] is set up – its archives stay", account_id)
+            return 0
+        root = self.owner_root(owner_id)
+        name = dir_name(owner_id, account_id)
+        folder = root / name
+        if (not account_id or name in (".", "..", USERS_DIR) or "/" in name or "\\" in name
+                or folder.is_symlink() or not folder.is_dir() or folder.resolve().parent != root.resolve()):
+            log.warning("[%s] no backup folder to remove", account_id)
+            return 0
+        removed = 0
+        for f in list(folder.iterdir()):
+            ours = ARCHIVE_RE.match(f.name) or f.name == INDEX_NAME or (
+                f.name.startswith(".") and f.name.endswith(".7z.partial"))
+            if ours and f.is_file() and not f.is_symlink():
+                f.unlink()
+                removed += 1
+        try:
+            folder.rmdir()
+        except OSError:
+            log.info("[%s] backup folder kept – it holds other files", account_id)
+        log.info("[%s] %s backup archives removed", account_id, removed)
+        return removed
 
     def account_dir(self, account_id: str) -> Path:
         owner = self._owners.get(account_id, tenancy.ADMIN_ID)
@@ -650,6 +692,11 @@ def serve(runner: BackupRunner, run_at: str, stop: threading.Event, run_now: boo
     last_beat = float("-inf")   # monotonic() counts from boot – may be < 60 on a fresh machine
     log.info("next backup at %s", nxt.isoformat(timespec="minutes"))
     while not stop.is_set():
+        try:
+            for account_id, owner_id in take_purges(factory):
+                runner.purge(account_id, owner_id)
+        except Exception:
+            log.exception("removing backup archives failed")
         kind = "run" if run_now else take_request(factory)
         run_now = False
         if kind is None and datetime.now().astimezone() >= nxt:

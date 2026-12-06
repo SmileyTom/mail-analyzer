@@ -39,9 +39,15 @@ Bei „Anmeldung abgelehnt“ **pausiert** die App das Postfach, damit dein Anbi
 wiederholter Fehlversuche sperrt. Erst **Erneut versuchen** auf der Statusseite startet einen neuen
 Versuch.
 
-**Nicht mehr konfigurierte Postfächer** sind Postfächer, die aus der `config.yaml` entfernt
-wurden. Sie werden nicht mehr abgeglichen; ihre Mails bleiben im Archiv der App (Suche, „Alle
-Nachrichten“, Backup-Bestand).
+**Nicht mehr eingerichtete Postfächer** sind Postfächer, die aus der App oder aus der
+`config.yaml` entfernt wurden und schon Mails geholt hatten. Sie werden nicht mehr abgeglichen;
+ihre Mails bleiben im Archiv der App (Suche, „Alle Nachrichten“, Backup-Bestand).
+
+**Endgültig entfernen** löscht ein solches Postfach ganz: seine Ordner und alle Mails, die nur
+über dieses Postfach kamen. Mails, die auch in einem anderen deiner Postfächer liegen, die du
+hochgeladen oder gesendet hast, bleiben. Die Backup-Archive des Postfachs bleiben im
+Backup-Ordner liegen – außer du setzt das Häkchen **Backup-Archive ebenfalls löschen**. Das
+Häkchen gibt es nur, solange der Backup-Dienst läuft. Beides lässt sich nicht rückgängig machen.
 
 ## Was im Hintergrund läuft {#worker}
 

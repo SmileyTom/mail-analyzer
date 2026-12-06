@@ -543,9 +543,16 @@ EN: dict[str, str] = {
     "(Analyse deaktiviert)": "(analysis disabled)", "· Version": "· version", "Server": "Server", "Ordner": "Folders",
     "Nachrichten": "Messages", "Letzter Sync": "Last sync", "Fehler": "Error", "· deaktiviert": "· disabled",
     "noch nie": "never", "Erneuter Versuch angefordert …": "Retry requested …", "Erneut versuchen": "Retry",
-    "Nicht mehr konfigurierte Postfächer": "Mailboxes no longer configured",
-    "Diese Postfächer stehen nicht mehr in config.yaml und werden nicht mehr synchronisiert. Ihre Mails bleiben im Archiv (Suche, „Alle Nachrichten“, Backup-Bestand).":
-        "These mailboxes are no longer in config.yaml and are not synchronised any more. Their messages stay in the archive (search, “All messages”, backup).",
+    "Nicht mehr eingerichtete Postfächer": "Mailboxes no longer set up",
+    "Diese Postfächer sind nicht mehr eingerichtet und werden nicht mehr synchronisiert. Ihre Mails bleiben im Archiv (Suche, „Alle Nachrichten“, Backup-Bestand), bis du das Postfach hier endgültig entfernst.":
+        "These mailboxes are no longer set up and are no longer synchronised. Their messages stay in the archive (search, “All messages”, backups) until you remove the mailbox here for good.",
+    "Postfach endgültig entfernen? Mails, die nur über dieses Postfach kamen, werden aus dem Archiv gelöscht. Das lässt sich nicht rückgängig machen.":
+        "Remove the mailbox for good? Messages that came only through this mailbox are deleted from the archive. This cannot be undone.",
+    "Backup-Archive ebenfalls löschen": "Delete the backup archives as well",
+    "Backup-Archive bleiben liegen – der Backup-Dienst läuft nicht.": "Backup archives stay – the backup service is not running.",
+    "Endgültig entfernen": "Remove for good",
+    "Ohne Häkchen bleiben die Backup-Archive des Postfachs im Backup-Ordner liegen.":
+        "Without the tick, the mailbox's backup archives stay in the backup folder.",
     "Nachrichten im Archiv": "Messages in the archive", "Backup": "Backup",
     "Backup ist deaktiviert (backup.enabled in config.yaml).": "Backup is disabled (backup.enabled in config.yaml).",
     "Geschrieben": "Written", "Noch kein Backup gelaufen.": "No backup has run yet.",
@@ -1690,8 +1697,12 @@ EN.update({  # 1.8.0: AI as a second opinion on sign-ins
         "From {ips} different addresses within an hour against this user (distributed guessing).",
     "Eine Adresse hat innerhalb einer Stunde {users} Benutzer durchprobiert (Password Spraying).":
         "One address tried {users} users within an hour (password spraying).",
-    "{n} Postfach/Postfächer synchronisieren seit über 24 Stunden nicht.":
-        "{n} mailbox(es) have not synchronised for more than 24 hours.",
+    "Das Postfach „{name}“ synchronisiert seit über 24 Stunden nicht.":
+        "The mailbox “{name}” has not synchronised for more than 24 hours.",
+    "{n} Postfächer synchronisieren seit über 24 Stunden nicht: {names}.":
+        "{n} mailboxes have not synchronised for more than 24 hours: {names}.",
+    "{n} Postfächer synchronisieren seit über 24 Stunden nicht: {names} und {more} weitere.":
+        "{n} mailboxes have not synchronised for more than 24 hours: {names} and {more} more.",
     "Der letzte Backup-Lauf ist fehlgeschlagen.": "The last backup run failed.",
     "Das letzte erfolgreiche Backup ist älter als 2 Tage.": "The last successful backup is older than 2 days.",
     "Im Datenverzeichnis sind nur noch {gib} GiB frei ({pct} %).":

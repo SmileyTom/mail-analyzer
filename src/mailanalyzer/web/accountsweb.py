@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import smtplib
+from datetime import timedelta
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, HTTPException, Request
@@ -12,11 +13,11 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
-from .. import appconfig, netguard
+from .. import appconfig, netguard, tenancy, users
 from ..colors import ACCOUNT_COLORS, PALETTE, norm_color
 from ..config import PROVIDER_PRESETS, SMTP_PRESETS, AccountConfig, AppConfig, ConfigError
 from ..db import session_scope
-from ..models import AccountRecord
+from ..models import Account, AccountRecord, Setting, utcnow
 from . import authweb
 
 log = logging.getLogger("mailanalyzer.accounts")
@@ -274,7 +275,58 @@ async def account_delete(request: Request, account_id: str):
         if not appconfig.delete_account(s, account_id):
             raise HTTPException(404, "Konto nicht gefunden")
     _webapp().reload_config(request, force=True)
+    if not _set_up(request, account_id):      # config.yaml may still have a mailbox with this id
+        with session_scope(request.app.state.factory) as s:
+            users.tidy_removed_account(s, account_id)
     return RedirectResponse("/settings?saved=1#accounts", status_code=303)
+
+
+def _set_up(request: Request, account_id: str) -> bool:
+    return any(a.id == account_id for a in request.app.state.config.all_accounts)
+
+
+def backup_can_purge(request: Request, s) -> bool:
+    """Only the backup service has the backup folder: archives can go when it is running."""
+    from ..backup import HEARTBEAT_SECONDS, STATUS_KEY
+    if not request.app.state.config.backup.enabled:
+        return False
+    row = s.get(Setting, STATUS_KEY)      # an installation value, readable by everybody
+    beat = _webapp()._parse_ts((row.value or {}).get("heartbeat_at")) if row is not None else None
+    return beat is not None and utcnow() - beat < timedelta(seconds=10 * HEARTBEAT_SECONDS)
+
+
+@router.post("/settings/accounts/{account_id}/purge")
+async def account_purge(request: Request, account_id: str):
+    """Remove a mailbox that is no longer set up for good: its rows, the mails that came only
+    through it and – if asked for – its backup archives (see users.purge_account)."""
+    gate = _gate(request, "/status")
+    if gate is not None:
+        return gate
+    form = await request.form()
+    if _set_up(request, account_id):
+        raise HTTPException(409, "Postfach ist noch eingerichtet")
+
+    def work() -> int | None:
+        from ..backup import PURGE_PREFIX
+        with session_scope(request.app.state.factory) as s:
+            acc = s.scalar(select(Account).where(Account.id == account_id))    # the user's own only
+            if acc is None:
+                return None
+            owner = acc.owner_id
+            archives = bool(form.get("archives")) and backup_can_purge(request, s)
+            gone = users.purge_account(s, account_id)
+            if archives:
+                with tenancy.system():
+                    s.merge(Setting(key=PURGE_PREFIX + account_id, value={"owner_id": owner}, updated_at=utcnow()))
+            return gone
+
+    gone = await run_in_threadpool(work)
+    if gone is None:
+        raise HTTPException(404, "Konto nicht gefunden")
+    from .usersweb import _purge_orphans
+    await run_in_threadpool(_purge_orphans, request)
+    log.info("mailbox %r removed for good (%s messages)", account_id, gone)
+    return RedirectResponse("/status", status_code=303)
 
 
 @router.post("/settings/accounts/{account_id}/import")

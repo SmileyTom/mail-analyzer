@@ -40,6 +40,7 @@ DISK_FREE_SHARE = 0.05          # little space: under 5 % of the disk …
 DISK_FREE_ENOUGH = 10 * 2**30   # … but 10 GiB are enough on any disk …
 DISK_FREE_LOW = 2**30           # … and under 1 GiB is little on every disk (then urgent)
 GEO_OLD = timedelta(days=60)
+SYNC_NAMES = 3                  # mailboxes a notice names; the rest is counted
 ATTACK_MIN = 500                # failed sign-ins a day before "many" …
 ATTACK_FACTOR = 10              # … and ten times the average of the last 30 days
 DISTRIBUTED_IPS = 20            # addresses against one user within an hour
@@ -52,7 +53,9 @@ TEXTS = {
     "volume": "Heute {n} Fehlversuche – sonst etwa {avg} am Tag.",
     "distributed": "Von {ips} verschiedenen Adressen innerhalb einer Stunde gegen diesen Benutzer (verteiltes Raten).",
     "spray": "Eine Adresse hat innerhalb einer Stunde {users} Benutzer durchprobiert (Password Spraying).",
-    "sync": "{n} Postfach/Postfächer synchronisieren seit über 24 Stunden nicht.",
+    "sync_one": "Das Postfach „{name}“ synchronisiert seit über 24 Stunden nicht.",
+    "sync_many": "{n} Postfächer synchronisieren seit über 24 Stunden nicht: {names}.",
+    "sync_more": "{n} Postfächer synchronisieren seit über 24 Stunden nicht: {names} und {more} weitere.",
     "backup_failed": "Der letzte Backup-Lauf ist fehlgeschlagen.",
     "backup_old": "Das letzte erfolgreiche Backup ist älter als 2 Tage.",
     "disk": "Im Datenverzeichnis sind nur noch {gib} GiB frei ({pct} %).",
@@ -145,18 +148,30 @@ def _name(s, uid) -> str:
     return (user.label or user.username) if user is not None else ""
 
 
-def sync_check(r: _Round) -> None:
+def sync_check(r: _Round, config) -> None:
+    """Mailboxes that should synchronise and have not for a day. A mailbox that was removed
+    or switched off keeps its last error in the database – it is not meant to synchronise."""
     s, now = r.s, r.now
+    wanted = {a.id: a for a in getattr(config, "all_accounts", None) or [] if getattr(a, "enabled", True)}
     failing = []
-    for acc in s.scalars(select(Account).where(Account.last_error.is_not(None))):
+    for acc in s.scalars(select(Account).where(Account.last_error.is_not(None)).order_by(Account.id)):
         since = _aware(acc.last_sync_at) or _aware(acc.created_at)
-        if since is not None and now - since > SYNC_FAILING:
+        if acc.id in wanted and since is not None and now - since > SYNC_FAILING:
             failing.append(acc)
-    if failing:
-        owners = sorted({n for n in (_name(s, a.owner_id) for a in failing) if n})
-        r.hold("health", "health:sync", {**_data("sync", "/status", n=len(failing)), "user": ", ".join(owners)[:120]})
-    else:
+    if not failing:
         r.clear("health:sync")
+        return
+    names = [str(getattr(wanted[a.id], "display_name", "") or a.name or a.id)[:60] for a in failing]
+    link = f"/status#acc-{failing[0].id}"
+    if len(failing) == 1:
+        data = _data("sync_one", link, name=names[0])
+    elif len(failing) <= SYNC_NAMES:
+        data = _data("sync_many", link, n=len(failing), names=", ".join(names))
+    else:
+        data = _data("sync_more", link, n=len(failing), names=", ".join(names[:SYNC_NAMES]),
+                     more=len(failing) - SYNC_NAMES)
+    owners = sorted({n for n in (_name(s, a.owner_id) for a in failing) if n})
+    r.hold("health", "health:sync", {**data, "user": ", ".join(owners)[:120]})
 
 
 def backup_check(r: _Round, config) -> None:
@@ -206,7 +221,7 @@ def worker_checks(config, factory, now: datetime | None = None) -> list[int]:
     with tenancy.system(), factory() as s:
         protection = loginlog.load_protection(s)
         r = _Round(s, now)
-        for check in (lambda: attack_checks(r), lambda: sync_check(r), lambda: backup_check(r, config),
+        for check in (lambda: attack_checks(r), lambda: sync_check(r, config), lambda: backup_check(r, config),
                       lambda: disk_check(r, config.data_dir), lambda: geo_check(r, config.data_dir, protection)):
             try:
                 check()

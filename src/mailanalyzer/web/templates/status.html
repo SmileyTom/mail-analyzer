@@ -21,7 +21,7 @@
   <h2>{{ _("Postfächer") }}</h2>
   <div class="account-cards status-cards">
     {% for a in accounts %}{% set err = a.db.last_error if a.db and a.db.last_error else "" %}
-    <div class="account-card{% if not a.cfg.enabled %} off{% endif %}{% if err %} has-error{% endif %}">
+    <div id="acc-{{ a.cfg.id }}" class="account-card{% if not a.cfg.enabled %} off{% endif %}{% if err %} has-error{% endif %}">
       <div class="ac-title"><strong>{{ a.cfg.display_name }}</strong>{% if not a.cfg.enabled %} <span class="muted">· {{ _("inaktiv") }}</span>{% endif %}</div>
       <div class="muted ac-user mono">{{ a.cfg.username }} @ {{ a.cfg.host }}:{{ a.cfg.port }}</div>
       <div class="ac-tags"><span class="tag-pill">{{ _("lesen + aufräumen") if a.cfg.mode == "read_write" else _("nur lesen") }}</span></div>
@@ -42,12 +42,18 @@
   </div>
 
   {% if orphans %}
-  <h2>{{ _("Nicht mehr konfigurierte Postfächer") }}</h2>
-  <p class="muted">{{ _("Diese Postfächer stehen nicht mehr in config.yaml und werden nicht mehr synchronisiert. Ihre Mails bleiben im Archiv (Suche, „Alle Nachrichten“, Backup-Bestand).") }}</p>
+  <h2 id="removed">{{ _("Nicht mehr eingerichtete Postfächer") }}</h2>
+  <p class="muted">{{ _("Diese Postfächer sind nicht mehr eingerichtet und werden nicht mehr synchronisiert. Ihre Mails bleiben im Archiv (Suche, „Alle Nachrichten“, Backup-Bestand), bis du das Postfach hier endgültig entfernst.") }}</p>
   <table class="grid">
-    <tr><th>{{ _("Postfach") }}</th><th>{{ _("Nachrichten im Archiv") }}</th><th>{{ _("Letzter Sync") }}</th></tr>
-    {% for o in orphans %}<tr><td>{{ o.db.name }} <span class="muted">({{ o.db.id }})</span></td><td>{{ o.messages }}</td><td>{{ o.db.last_sync_at|dt if o.db.last_sync_at else _("noch nie") }}</td></tr>{% endfor %}
+    <tr><th>{{ _("Postfach") }}</th><th>{{ _("Nachrichten im Archiv") }}</th><th>{{ _("Letzter Sync") }}</th><th></th></tr>
+    {% for o in orphans %}<tr><td>{{ o.db.name }} <span class="muted">({{ o.db.id }})</span></td><td>{{ o.messages }}</td><td>{{ o.db.last_sync_at|dt if o.db.last_sync_at else _("noch nie") }}</td>
+      <td><form method="post" action="/settings/accounts/{{ o.db.id }}/purge" class="ask-confirm inline-form"
+            data-confirm="{{ _("Postfach endgültig entfernen? Mails, die nur über dieses Postfach kamen, werden aus dem Archiv gelöscht. Das lässt sich nicht rückgängig machen.") }}">
+        {% if o.archives and backup_can_purge %}<label class="small"><input type="checkbox" name="archives" value="1"> {{ _("Backup-Archive ebenfalls löschen") }}</label>
+        {% elif o.archives %}<span class="muted small">{{ _("Backup-Archive bleiben liegen – der Backup-Dienst läuft nicht.") }}</span>{% endif %}
+        <button type="submit" class="link danger">{{ _("Endgültig entfernen") }}</button></form></td></tr>{% endfor %}
   </table>
+  {% if orphans|selectattr("archives")|list and backup_can_purge %}<p class="muted small">{{ _("Ohne Häkchen bleiben die Backup-Archive des Postfachs im Backup-Ordner liegen.") }}</p>{% endif %}
   {% endif %}
 
   <h2 id="backup">{{ _("Backup") }}</h2>

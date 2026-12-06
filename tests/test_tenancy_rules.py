@@ -45,7 +45,10 @@ ALLOWED_BYPASSES = {
                             "record of their last change, written by the system"),
     "appconfig.py": (4, "account ids unique across users; configuration of the whole installation"),
     "auth.py": (2, "login: count users, find the user by name"),
-    "users.py": (9, "admin area; revoking access keys on a login reset"),
+    "users.py": (11, "admin area; revoking access keys on a login reset; a removed mailbox of the user "
+                     "themself: tidying its row, removing it for good (the caller checked that it is theirs)"),
+    "web/accountsweb.py": (1, "the request to the backup service to remove a removed mailbox's archives "
+                              "(an installation setting – written after the user's own mailbox was found)"),
     "admin.py": (2, "operator command line: reset the login of a user picked by name; first admin's name"),
     "models.py": (4, "owners_of(): who gets the contact check (worker); add_message(): shared content row; "
                      "state_of(): a user's state row from sync/actions; grant(): only the app gives access"),

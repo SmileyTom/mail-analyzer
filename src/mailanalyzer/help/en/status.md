@@ -38,8 +38,15 @@ mailbox's card. Common causes:
 On “Login rejected” the app **pauses** the mailbox, so your provider doesn't lock it after repeated
 failed attempts. Only **Retry** on the status page starts a new attempt.
 
-**Mailboxes no longer configured** are mailboxes that were removed from `config.yaml`. They are no
-longer synced; their messages stay in the app's archive (search, “All messages”, backup).
+**Mailboxes no longer set up** are mailboxes that were removed from the app or from `config.yaml`
+and had already fetched messages. They are no longer synced; their messages stay in the app's
+archive (search, “All messages”, backup).
+
+**Remove for good** deletes such a mailbox completely: its folders and all messages that came only
+through this mailbox. Messages that are also in another mailbox of yours, that you uploaded or
+sent, stay. The mailbox's backup archives stay in the backup folder – unless you tick **Delete the
+backup archives as well**. The tick is only offered while the backup service is running. Neither
+can be undone.
 
 ## What runs in the background {#worker}
 

@@ -1627,12 +1627,15 @@ def status(request: Request):
             n = s.scalar(select(func.count(func.distinct(Location.message_id)))
                          .join(Folder, Location.folder_id == Folder.id)
                          .where(Folder.account_id == acc.id)) or 0
-            orphans.append({"db": acc, "messages": n})
+            archives = s.scalar(select(func.count()).select_from(BackupState)
+                                .where(BackupState.account_id == acc.id)) or 0
+            orphans.append({"db": acc, "messages": n, "archives": archives})
         retry_pending = {k[len(RETRY_PREFIX):] for k in s.scalars(
             select(Setting.key).where(Setting.key.like(RETRY_PREFIX + "%")))}
         return templates.TemplateResponse(request, "status.html", {
             "ui": effective_ui(s, config), "accounts": accounts, "runs": runs,
             "orphans": orphans, "retry_pending": retry_pending,
+            "backup_can_purge": bool(orphans) and accountsweb.backup_can_purge(request, s),
             "total_messages": s.scalar(select(func.count()).select_from(Message)),
             "analysis_pending": s.scalar(select(func.count()).select_from(Message).where(
                 Message.analysis_version < PIPELINE_VERSION)),

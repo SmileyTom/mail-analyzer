@@ -14,7 +14,7 @@ def test_sidebar_hides_unconfigured_accounts_and_status_lists_them(web, factory)
     page = web.get("/mail?view=inbox").text
     assert 'data-account="test"' in page and "Altes Konto" not in page
     status = web.get("/status").text
-    assert "Nicht mehr konfigurierte Postfächer" in status and "Altes Konto" in status
+    assert "Nicht mehr eingerichtete Postfächer" in status and "Altes Konto" in status
 
 
 def test_folded_accounts_from_cookie(web):  # noqa: F811

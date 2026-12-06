@@ -201,15 +201,8 @@ def delete_user(s: Session, user: AppUser) -> None:
     uid = user.id
     with tenancy.system():
         account_ids = list(s.scalars(select(Account.id).where(Account.owner_id == uid)))
-        folder_ids = select(Folder.id).where(Folder.account_id.in_(account_ids))
-        drafts = select(Draft.id).where(Draft.account_id.in_(account_ids))
-        s.execute(delete(DraftAttachment).where(DraftAttachment.draft_id.in_(drafts)))
-        for model in (Draft, Outgoing, SyncRun, Action, BackupState):
-            s.execute(delete(model).where(model.account_id.in_(account_ids)))
-        s.execute(delete(Location).where(Location.folder_id.in_(folder_ids)))
-        s.execute(delete(Folder).where(Folder.account_id.in_(account_ids)))
-        s.execute(delete(Event).where((Event.account_id.in_(account_ids))
-                                      | ((Event.account_id.is_(None)) & (Event.owner_id == uid))))
+        delete_account_data(s, account_ids)
+        s.execute(delete(Event).where((Event.account_id.is_(None)) & (Event.owner_id == uid)))
         s.execute(delete(MessageTag).where(MessageTag.tag_id.in_(select(Tag.id).where(Tag.owner_id == uid))))
         s.execute(delete(ContactAddress).where(ContactAddress.owner_id == uid))
         for model in (Tag, SavedSearch, Contact, ApiToken, McpCall, AiOpinion, AiUsage, MessageUserState,
@@ -229,9 +222,6 @@ def delete_user(s: Session, user: AppUser) -> None:
             loginlog.save_protection(s, protection)
         from .keystore import forget_user
         forget_user(s, uid)
-        s.execute(delete(Account).where(Account.id.in_(account_ids)))
-        for aid in account_ids:
-            s.execute(delete(Setting).where(Setting.key.like(f"special:{aid}:%")))
         s.delete(user)
         from .appconfig import bump
         bump(s)
@@ -240,6 +230,91 @@ def delete_user(s: Session, user: AppUser) -> None:
     from .dashboard import clear_cache
     clear_domain_cache()
     clear_cache()
+
+
+def delete_account_data(s: Session, account_ids: list[str]) -> None:
+    """Everything that hangs on these mailboxes, and their rows (system context). Who may
+    still see which mail is the caller's matter – see ``purge_account`` and ``delete_user``."""
+    from .worker_control import RETRY_PREFIX
+    if not account_ids:
+        return
+    folder_ids = select(Folder.id).where(Folder.account_id.in_(account_ids))
+    drafts = select(Draft.id).where(Draft.account_id.in_(account_ids))
+    s.execute(delete(DraftAttachment).where(DraftAttachment.draft_id.in_(drafts)))
+    for model in (Draft, Outgoing, SyncRun, Action, BackupState):
+        s.execute(delete(model).where(model.account_id.in_(account_ids)))
+    s.execute(delete(Location).where(Location.folder_id.in_(folder_ids)))
+    s.execute(delete(Folder).where(Folder.account_id.in_(account_ids)))
+    s.execute(delete(Event).where(Event.account_id.in_(account_ids)))
+    s.execute(delete(Account).where(Account.id.in_(account_ids)))
+    for aid in account_ids:
+        s.execute(delete(Setting).where(Setting.key.like(f"special:{aid}:%")))
+        s.execute(delete(Setting).where(Setting.key == RETRY_PREFIX + aid))
+
+
+def account_holdings(s: Session, account_id: str) -> dict[str, int]:
+    """What a mailbox has in the app: messages (also those gone from the server), drafts and
+    queued mail, backup archives. All zero: the mailbox never fetched anything."""
+    folder_ids = select(Folder.id).where(Folder.account_id == account_id)
+    return {
+        "messages": s.scalar(select(func.count(func.distinct(Location.message_id)))
+                             .where(Location.folder_id.in_(folder_ids))) or 0,
+        "folders": s.scalar(select(func.count()).select_from(Folder).where(Folder.account_id == account_id)) or 0,
+        "compose": sum(s.scalar(select(func.count()).select_from(m).where(m.account_id == account_id)) or 0
+                       for m in (Draft, Outgoing)),
+        "archives": s.scalar(select(func.count()).select_from(BackupState)
+                             .where(BackupState.account_id == account_id)) or 0,
+    }
+
+
+def tidy_removed_account(s: Session, account_id: str) -> bool:
+    """A mailbox was taken out of the app: its last error and a pending retry are of no use
+    any more. If it never fetched anything, its row goes too (True) – nothing is left of it."""
+    from .worker_control import RETRY_PREFIX
+    with tenancy.system():
+        acc = s.get(Account, account_id)
+        if acc is None:
+            return False
+        acc.last_error = None
+        s.execute(delete(Setting).where(Setting.key == RETRY_PREFIX + account_id))
+        if any(account_holdings(s, account_id).values()):
+            return False
+        s.flush()
+        s.expunge(acc)
+        delete_account_data(s, [account_id])
+        return True
+
+
+def purge_account(s: Session, account_id: str) -> int:
+    """Remove a mailbox that is no longer set up, for good. Its owner loses the mails that
+    came only through it – not those another mailbox of theirs also has, they uploaded or
+    sent. Returns how many. The content itself is left to purge_orphans (as in delete_user)."""
+    with tenancy.system():
+        acc = s.get(Account, account_id)
+        if acc is None:
+            return 0
+        uid = acc.owner_id
+        s.expunge(acc)
+        own_folders = select(Folder.id).where(Folder.account_id == account_id)
+        other_accounts = select(Account.id).where(Account.owner_id == uid, Account.id != account_id)
+        came = set(s.scalars(select(Location.message_id).where(Location.folder_id.in_(own_folders))))
+        came |= set(s.scalars(select(Event.message_id).where(Event.account_id == account_id,
+                                                             Event.message_id.is_not(None))))
+        came |= set(s.scalars(select(Outgoing.message_id).where(Outgoing.account_id == account_id)))   # sent copies
+        keep = set(s.scalars(select(Location.message_id).where(Location.folder_id.in_(
+            select(Folder.id).where(Folder.account_id.in_(other_accounts))))))
+        keep |= set(s.scalars(select(Outgoing.message_id).where(Outgoing.account_id.in_(other_accounts))))
+        keep |= set(s.scalars(select(MessageUserState.message_id).where(
+            MessageUserState.owner_id == uid, MessageUserState.uploaded_at.is_not(None))))
+        gone = sorted(came - keep)
+        tags = select(Tag.id).where(Tag.owner_id == uid)
+        for i in range(0, len(gone), 500):
+            part = gone[i:i + 500]
+            s.execute(delete(MessageTag).where(MessageTag.message_id.in_(part), MessageTag.tag_id.in_(tags)))
+            for model in (MessageUserState, AiOpinion, DecryptedText, MessageAccess):
+                s.execute(delete(model).where(model.owner_id == uid, model.message_id.in_(part)))
+        delete_account_data(s, [account_id])
+        return len(gone)
 
 
 def orphaned_messages(s: Session) -> list[int]:

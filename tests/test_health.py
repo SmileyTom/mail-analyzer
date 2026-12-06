@@ -18,8 +18,11 @@ from test_login_protection import factory  # noqa: F401
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
 
 
-def _config(tmp_path, backup=False):
-    return SimpleNamespace(data_dir=str(tmp_path), backup=SimpleNamespace(enabled=backup))
+def _config(tmp_path, backup=False, accounts=()):
+    """accounts: ids of the mailboxes that are set up (or (id, display name, enabled))."""
+    rows = [a if isinstance(a, tuple) else (a, "", True) for a in accounts]
+    return SimpleNamespace(data_dir=str(tmp_path), backup=SimpleNamespace(enabled=backup), all_accounts=[
+        SimpleNamespace(id=i, display_name=name, enabled=on) for i, name, on in rows])
 
 
 def _open(factory) -> dict[str, SecurityAlert]:
@@ -98,9 +101,10 @@ def test_sync_backup_disk_and_geo(tmp_path, factory, sent, monkeypatch):
         s.add(Setting(key="backup:status", value={"ok": True, "last_success_at": (NOW - timedelta(days=3)).isoformat()}))
         s.commit()
     monkeypatch.setattr(health.shutil, "disk_usage", lambda p: _disk(32 * GIB, GIB // 2))   # small disk, full
-    health.worker_checks(_config(tmp_path, backup=True), factory, NOW)
+    health.worker_checks(_config(tmp_path, backup=True, accounts=["a", "b"]), factory, NOW)
     alerts = _open(factory)
-    assert alerts["health:sync"].data["args"] == {"n": 1} and alerts["health:sync"].data["user"] == "Person 2"
+    assert alerts["health:sync"].data["args"] == {"name": "Privat"} and alerts["health:sync"].data["user"] == "Person 2"
+    assert alerts["health:sync"].data["link"] == "/status#acc-a"
     assert alerts["health:backup"].data["text"] == health.TEXTS["backup_old"]
     assert alerts["health:disk"].severity == "alert" and alerts["health:disk"].data["args"] == {"gib": 0.5, "pct": 1.6}
     # all cleared: settled by themselves
@@ -109,7 +113,7 @@ def test_sync_backup_disk_and_geo(tmp_path, factory, sent, monkeypatch):
         s.get(Setting, "backup:status").value = {"ok": True, "last_success_at": NOW.isoformat()}
         s.commit()
     monkeypatch.setattr(health.shutil, "disk_usage", lambda p: _disk(460 * GIB, 15 * GIB))   # 3 %, but 15 GiB
-    health.worker_checks(_config(tmp_path, backup=True), factory, NOW)
+    health.worker_checks(_config(tmp_path, backup=True, accounts=["a", "b"]), factory, NOW)
     assert _open(factory) == {}
     # a failed run comes back as a new warning
     with factory() as s:
@@ -190,3 +194,51 @@ def test_old_geo_data(tmp_path, factory, sent):
     health.worker_checks(_config(tmp_path), factory, NOW)
     assert _open(factory) == {}
     geoip.forget()
+
+
+def _failing(s, *ids):
+    for i in ids:
+        s.add(Account(id=i, name=f"Name {i}", host="imap.example.org", username="u", owner_id=1,
+                      created_at=NOW - timedelta(days=9), last_error="Anmeldung abgelehnt"))
+
+
+def test_sync_notice_only_for_mailboxes_that_should_synchronise(tmp_path, factory, sent):
+    """A mailbox that was removed (or switched off) keeps its last error – no notice for it,
+    and an open one settles by itself."""
+    with factory() as s:
+        _users(s, 1)
+        _failing(s, "gone", "off")
+        s.commit()
+    health.worker_checks(_config(tmp_path, accounts=[("off", "Aus", False)]), factory, NOW)
+    assert _open(factory) == {}
+    health.worker_checks(_config(tmp_path, accounts=["gone", "off"]), factory, NOW)
+    assert _open(factory)["health:sync"].data["args"] == {"n": 2, "names": "Name gone, Name off"}
+    health.worker_checks(_config(tmp_path, accounts=[("off", "Aus", False)]), factory, NOW)   # "gone" removed
+    assert _open(factory) == {}
+
+
+def test_sync_notice_names_the_mailboxes(tmp_path, factory, sent):
+    from mailanalyzer.i18n import t
+    with factory() as s:
+        _users(s, 1)
+        _failing(s, "a")
+        s.commit()
+    cfg = lambda *ids: _config(tmp_path, accounts=[(i, f"Postfach {i.upper()}", True) for i in ids])   # noqa: E731
+    new = health.worker_checks(cfg("a"), factory, NOW)
+    alert = _open(factory)["health:sync"]
+    assert sent == new == [alert.id]
+    assert t(alert.data["text"], "de", **alert.data["args"]) == \
+        "Das Postfach „Postfach A“ synchronisiert seit über 24 Stunden nicht."
+    assert secalerts.payload(alert, lang="en")["message"].endswith(
+        "The mailbox “Postfach A” has not synchronised for more than 24 hours.")
+    with factory() as s:
+        _failing(s, "b", "c", "d", "e")
+        s.commit()
+    assert health.worker_checks(cfg("a", "b", "c"), factory, NOW) == []      # the same warning, new text
+    alert = _open(factory)["health:sync"]
+    assert alert.count == 1 and t(alert.data["text"], "de", **alert.data["args"]) == \
+        "3 Postfächer synchronisieren seit über 24 Stunden nicht: Postfach A, Postfach B, Postfach C."
+    health.worker_checks(cfg("a", "b", "c", "d", "e"), factory, NOW)
+    alert = _open(factory)["health:sync"]
+    assert t(alert.data["text"], "en", **alert.data["args"]) == \
+        "5 mailboxes have not synchronised for more than 24 hours: Postfach A, Postfach B, Postfach C and 2 more."
