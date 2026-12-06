@@ -179,6 +179,10 @@ def test_no_open_redirect(web):
     assert safe_next("https://evil.example") == "/mail?view=inbox"
     assert safe_next("/stats?days=7") == "/stats?days=7"
     assert safe_next("/login?next=/x") == "/mail?view=inbox"
+    # browsers drop tabs and line breaks: "/<tab>/evil.example" is "//evil.example" to them (F8-02)
+    for c in "\t\r\n\x0b\x00\x7f":
+        assert safe_next(f"/{c}/evil.example") == "/mail?view=inbox"
+    assert safe_next("/mail?q=a b") == "/mail?q=a b"          # a space inside is no trick
 
 
 def test_cannot_remove_last_required_factor(web):
@@ -309,6 +313,13 @@ def test_passkey_only_login(web):
         assert other.post("/login/passkey", headers=ORIGIN, json={"credential": dev.get(opts2)}).status_code == 400
         opts3 = other.post("/login/passkey/options", headers=ORIGIN).json()
         assert other.post("/login/passkey", headers=ORIGIN, json={"credential": dev.get(opts3)}).json()["ok"]
+        # a tab in the target: browsers would make "//evil.example" of it in the script (F8-02)
+        other.cookies.clear()
+        page = other.get("/login?next=%2F%09%2Fevil.example").text
+        assert "evil.example" not in page
+        opts4 = other.post("/login/passkey/options", headers=ORIGIN).json()
+        r = other.post("/login/passkey", headers=ORIGIN, json={"credential": dev.get(opts4), "next": "/\t/evil.example"})
+        assert r.json() == {"ok": True, "next": "/mail?view=inbox"}
 
 
 def test_second_factor_either_passkey_or_totp(web):

@@ -3,6 +3,18 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
+## 1.8.1 – 2026-12-06
+
+No database changes; update as usual (`docker compose pull && docker compose up -d`).
+
+### Security
+
+- **No open redirect after signing in with a passkey:** the target after the sign-in ("next") may no
+  longer contain tabs or line breaks. Browsers drop them from an address, so a prepared link could turn
+  `/<tab>/evil.example` into `//evil.example` and send you to another site right after a genuine passkey
+  sign-in (also the "Cancel" link when asked to sign in again). Redirects by the server itself were not
+  affected.
+
 ## 1.8.0 – 2026-12-06
 
 **Before updating:** the update changes the database (migration 0032: sign-in history) – save the

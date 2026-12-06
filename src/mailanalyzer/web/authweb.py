@@ -43,9 +43,13 @@ log = logging.getLogger("mailanalyzer.auth")
 PASSKEY_FAILED = "Passkey nicht registriert – bitte erneut versuchen."
 
 def safe_next(value: str | None) -> str:
-    """Only local paths – never an open redirect."""
+    """Only local paths – never an open redirect. Browsers drop tabs and line breaks from
+    an address, so "/<tab>/evil.example" would become "//evil.example" where the target
+    reaches a script or a link instead of a Location header (passkey sign-in, "Cancel"):
+    no control characters at all."""
     value = (value or "").strip()
-    if not value.startswith("/") or value.startswith("//") or "\\" in value or "\n" in value:
+    if (not value.startswith("/") or value.startswith("//") or "\\" in value
+            or any(ord(c) < 0x20 or ord(c) == 0x7F for c in value)):
         return "/mail?view=inbox"
     if value.startswith("/login"):
         return "/mail?view=inbox"
