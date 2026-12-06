@@ -130,12 +130,14 @@ _NOT_LOCAL_ERRNOS = {errno.EDEADLK, errno.EIO}
 
 
 def not_local(path: Path) -> bool:
-    """Whether the file is only a placeholder here (its content lies in the cloud)."""
+    """Whether the file is not fully here (its content lies in the cloud, all of it or a part): it takes up
+    less room than it is long. An archive is encrypted and cannot be stored in less than its size."""
     try:
         st = path.stat()
     except OSError:
         return False
-    return st.st_size > 0 and getattr(st, "st_blocks", 1) == 0
+    blocks = getattr(st, "st_blocks", None)
+    return blocks is not None and blocks * 512 < st.st_size
 
 
 def describe(exc: BaseException) -> str:

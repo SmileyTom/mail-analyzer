@@ -125,6 +125,11 @@ def test_not_local_goes_by_size_and_blocks(tmp_path, monkeypatch):
     assert backup.not_local(f) is False and backup.not_local(tmp_path / "missing") is False
     monkeypatch.setattr(Path, "stat", lambda self, **kw: SimpleNamespace(st_size=5000, st_blocks=0))
     assert backup.not_local(f) is True
+    # a part of it is here, the rest in the cloud: reading it fails all the same
+    monkeypatch.setattr(Path, "stat", lambda self, **kw: SimpleNamespace(st_size=513_343_797, st_blocks=13152))
+    assert backup.not_local(f) is True
+    monkeypatch.setattr(Path, "stat", lambda self, **kw: SimpleNamespace(st_size=4_945_473, st_blocks=9664))
+    assert backup.not_local(f) is False
     monkeypatch.setattr(Path, "stat", lambda self, **kw: SimpleNamespace(st_size=0, st_blocks=0))
     assert backup.not_local(f) is False                         # an empty file is not a placeholder
 
