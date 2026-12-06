@@ -3,7 +3,7 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
-## 1.8.0 – in progress
+## 1.8.0 – 2026-12-06
 
 **Before updating:** the update changes the database (migration 0032: sign-in history) – save the
 database and `data/secret.key` first (commands in [docs/SETUP.md](docs/SETUP.md#backup)). The background
@@ -46,6 +46,8 @@ month; switch it off under Settings → Security if you don't want it.
   day, a failed or old backup, little free space, old country data, a background service that no
   longer reports, a proxy that forwards but is not trusted (`MA_TRUSTED_PROXIES`), requests from
   outside without HTTPS.
+- Help: "Sign-in protection" with pictures of the warning, the question, the settings and the
+  statistics.
 
 ### Changed
 
