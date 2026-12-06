@@ -35,7 +35,7 @@ Verglichen wird mit deinen erfolgreichen Anmeldungen der letzten 90 Tage:
 |---|---|
 | Land neu für dich **und** nicht unter den erlaubten Ländern | stark |
 | Rechenzentrum, Cloud, VPN-Anbieter oder Tor | stark |
-| Unmögliche Reise: kurz zuvor eine Anmeldung von einem anderen Kontinent | stark |
+| Unmögliche Reise: weniger als vier Stunden zuvor eine Anmeldung von einem anderen Kontinent | stark |
 | Viele falsche Passwörter für dein Konto kurz davor (erraten?) | stark |
 | Netz (Anbieter) neu für dich | mittel |
 | Art Gerät neu für dich (z. B. „Windows/Firefox“) | mittel |
@@ -55,7 +55,9 @@ Die beste Vorsorge ist ein **Passkey** oder eine **Code-App** für jeden Benutze
 bei einer verdächtigen Anmeldung einfach nachfragen, statt sie ablehnen zu müssen.
 [[/tip]]
 
-Die erste Anmeldung nach dem Einrichten gilt nie als auffällig: Die App lernt erst.
+Die erste Anmeldung nach dem Einrichten gilt nie als auffällig: Die App lernt erst. Als bekannt gelten
+nur unauffällige Anmeldungen, solche, die du mit „Ja, das war ich“ bestätigt hast, und solche mit
+bestandenem zusätzlichem Faktor – ein Eindringling kann der App sein Land also nicht beibringen.
 
 ## Warst du das? {#nachfrage}
 
@@ -64,7 +66,8 @@ Nach einer auffälligen Anmeldung fragt dich die App **bei der nächsten unauff�
 aus Spanien mit einem iPhone angemeldet. Warst du das?“
 
 - **Ja, das war ich** – Land, Netz und Gerät gelten künftig als bekannt; die Warnung beim Admin
-  ist erledigt.
+  ist erledigt. Gleichartige offene Fragen (gleiches Land, Netz und Gerät) sind damit mit
+  beantwortet.
 - **Nein** – die Sitzungen dieser Anmeldung werden sofort beendet. Erst jetzt rät die App, das
   Passwort zu ändern, denn jemand kannte es. Der Admin bekommt eine dringende Warnung.
 
@@ -116,23 +119,28 @@ abgewehrte Versuche, Länder, Netze, wer noch keinen zweiten Faktor hat, und die
 
 Fällt etwas auf, zeigt die App Admins oben einen Hinweis mit Verweis auf Statistik oder Status:
 
-- deutlich mehr Fehlversuche als sonst, verteiltes Raten gegen einen Namen, dasselbe Passwort gegen
-  viele Namen;
+- deutlich mehr Fehlversuche als sonst (über 500 am Tag und zehnmal so viele wie üblich),
+  verteiltes Raten (20 Adressen in einer Stunde gegen einen Benutzer), Password Spraying (eine
+  Adresse probiert in einer Stunde mehrere Benutzer durch);
 - „Das war ich nicht“ oder abgelehnte Anmeldungen mit richtigem Passwort;
-- Einrichtung: Die App sieht Proxy-Adressen statt der echten (siehe `MA_TRUSTED_PROXIES` in
-  `docs/SETUP.md`);
-- Zustand: Hintergrunddienst steht, ein Postfach synchronisiert seit einem Tag nicht, das Backup
-  ist alt oder fehlgeschlagen, der Speicher wird knapp, die Länderdaten sind veraltet, das
-  KI-Tageslimit ist erreicht.
+- Einrichtung: Ein Proxy leitet Anfragen weiter, ist aber nicht als vertrauenswürdig eingetragen –
+  dann sieht die App seine Adresse statt der echten (siehe `MA_TRUSTED_PROXIES` in
+  `docs/SETUP.md`); Anfragen von außen kommen ohne HTTPS an;
+- Zustand: Der Hintergrunddienst meldet sich seit 15 Minuten nicht, ein Postfach synchronisiert
+  seit einem Tag nicht, das Backup ist älter als zwei Tage oder fehlgeschlagen, der Speicher wird
+  knapp (unter 5 % und unter 10 GiB frei), die Länderdaten sind älter als 60 Tage.
 
-Jeder Hinweis lässt sich einzeln wegklicken; er kommt erst wieder, wenn es schlimmer wird.
+Jeder Hinweis lässt sich einzeln wegklicken; er kommt erst wieder, wenn es schlimmer wird. Ist die
+Ursache behoben, verschwindet er von selbst.
 
 ### Warnung aufs Handy über Home Assistant {#webhook}
 
 Trage unter Einstellungen → Sicherheit die Adresse eines **Home-Assistant-Webhooks** ein, etwa
 `http://homeassistant.local:8123/api/webhook/mail-analyzer-alarm`, und prüfe sie mit **Test
-senden**. Die App schickt dann jede Warnung dorthin – ohne IP-Adresse, nur Art, Benutzer, Land,
-Stufe und Zeit. Eine Automation in Home Assistant macht daraus eine Mitteilung aufs Handy:
+senden**. Die App schickt dann die gewählten Warnungen dorthin – ohne IP-Adresse, nur Art,
+Benutzer, Land, Gerät, Stufe und Zeit (JSON-Felder `title`, `message`, `url`, `kind`, `severity`,
+`user`, `country`, `level`, `count`, `at`). Eine Automation in Home Assistant macht daraus eine
+Mitteilung aufs Handy:
 
 ```yaml
 alias: mail-analyzer – Warnung aufs Handy
@@ -155,9 +163,17 @@ wartet nie auf den Webhook.
 
 ### KI als zweite Meinung {#ki}
 
-Wer möchte, lässt bei auffälligen Anmeldungen zusätzlich eine KI urteilen. Sie bekommt **nur
-Merkmale** – Land, bisherige Länder, Netzart, Netzbetreiber, Art Gerät, Zeitabstände –, **nie** die
-IP-Adresse und nie den Text, den ein Browser über sich schickt. Die KI darf eine Anmeldung nur als
-verdächtiger einstufen, nie als harmloser; ist sie langsam oder nicht erreichbar, entscheiden die
-Regeln allein. Ein Cloud-Anbieter muss ausdrücklich freigegeben werden, ein lokales Modell (Ollama)
-bleibt im Haus.
+Wer möchte, lässt bei auffälligen Anmeldungen (Stufe 1) zusätzlich eine KI urteilen – einen deiner
+KI-Anbieter, gewählt unter [Einstellungen → Sicherheit](/settings/security#protection). Sie bekommt
+**nur Merkmale** – Land, bisherige Länder, Netzart, Netzbetreiber, Art Gerät, Uhrzeiten,
+Zeitabstände, Zahl der Fehlversuche –, **nie** die IP-Adresse und nie den Text, den ein Browser über
+sich schickt. Ein Beispiel steht direkt bei der Einstellung.
+
+Hält die KI die Anmeldung für einen Angriff, wird sie zu Stufe 2 (weiterer Faktor). Sie darf eine
+Anmeldung nur als verdächtiger einstufen, nie als harmloser; antwortet sie nicht binnen 4 Sekunden,
+ist sie nicht erreichbar oder das Tageslimit erreicht, entscheiden die Regeln allein. Jede Frage
+zählt auf dein KI-Tageslimit. Ein Cloud-Anbieter muss ausdrücklich freigegeben werden, ein lokales
+Modell (Ollama) bleibt im Haus. Gefragt wird nur, wenn das Passwort stimmte – wer Passwörter rät,
+verursacht keine KI-Kosten – und nur, wenn ihr Urteil zu einem weiteren Faktor führen kann (oder du
+„zulassen und sofort warnen“ gewählt hast). Sonst käme eine Ablehnung später als bei einem falschen
+Passwort und verriete, dass das Passwort stimmte.

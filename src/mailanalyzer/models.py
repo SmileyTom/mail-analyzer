@@ -1021,7 +1021,7 @@ class LoginEvent(Base):
     risk: Mapped[int] = mapped_column(SmallInteger, default=0)        # 0 usual | 1 unusual | 2 probably a break-in
     reasons: Mapped[list | None] = mapped_column(JSON)                # signal codes
     ai: Mapped[dict | None] = mapped_column(JSON)                     # second opinion: verdict, why, provider
-    session: Mapped[str] = mapped_column(String(16), default="")      # first characters of the session id
+    session: Mapped[str] = mapped_column(String(16), default="", index=True)   # first characters of the session id
     ask: Mapped[bool] = mapped_column(Boolean, default=False)         # "was it you?" still to be asked
     confirmed: Mapped[str | None] = mapped_column(String(4))          # yes | no
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

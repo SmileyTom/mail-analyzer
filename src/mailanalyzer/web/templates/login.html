@@ -7,6 +7,7 @@
   <h1>{{ _("Erneut anmelden") if reauth else _("Anmelden") }}</h1>
   {% if reauth %}<p class="muted">{{ _({"send": "Zum Senden ist eine erneute Anmeldung nötig.", "settings": "Für die Einstellungen ist eine erneute Anmeldung nötig.", "security": "Für die Sicherheitseinstellungen ist eine erneute Anmeldung nötig.", "actions": "Für Änderungen im Postfach ist eine erneute Anmeldung nötig."}[reauth]) }}</p>{% endif %}
   {% if error %}<div class="warn" role="alert">{{ _(error) }}</div>{% endif %}
+  {% if step_up %}<div class="notice" role="status">{{ _("Diese Anmeldung sieht anders aus als sonst. Bitte bestätige sie zusätzlich.") }}</div>{% endif %}
   {% if done %}<p class="muted">{{ _("Bestätigt:") }} {% for f in done %}{{ _(factor_labels[f]) }} ✓ {% endfor %}</p>{% endif %}
 
   {% for f in factors %}

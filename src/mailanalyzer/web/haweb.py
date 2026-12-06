@@ -11,7 +11,7 @@ from fastapi import Request
 from fastapi.responses import RedirectResponse, Response
 from fastapi.routing import APIRouter
 
-from .. import auth, halogin, loginlog, loginwatch
+from .. import auth, halogin, loginlog, loginrisk, loginwatch
 from ..db import session_scope
 from .. import users
 from ..models import utcnow
@@ -25,15 +25,20 @@ def _webapp():
     return webapp
 
 
-def _refuse(request: Request, reason: str) -> Response:
+def _refuse(request: Request, reason: str, uid: int = 0, rating=None) -> Response:
+    """Every refusal looks the same – also one for a suspicious place (``rating``)."""
     webapp = _webapp()
     ip = webapp.client_ip(request)
     webapp._record_failure(ip, time.monotonic())
     request.state.login_failed = True          # the middleware waits, as after a wrong password
     webapp.auth_log.warning("home assistant login refused (%s) from %s", reason, ip)
-    loginlog.safely(request.app.state.factory, request.app.state.config.data_dir, owner_id=None,
-                    outcome="failed", factor=auth.HA_FACTOR, ip=ip, user_agent=request.headers.get("user-agent", ""),
-                    via="ha")
+    agent, data_dir = request.headers.get("user-agent", ""), request.app.state.config.data_dir
+    if rating is not None and uid:
+        loginrisk.refused(request.app.state.factory, data_dir, uid, "denied", auth.HA_FACTOR, ip, agent, rating,
+                          via="ha")
+    else:
+        loginlog.safely(request.app.state.factory, data_dir, owner_id=None, outcome="failed",
+                        factor=auth.HA_FACTOR, ip=ip, user_agent=agent, via="ha")
     return RedirectResponse("/login?" + urlencode({"error": "ha"}), status_code=303)
 
 
@@ -64,29 +69,49 @@ def login_ha(request: Request, token: str = "", next: str = ""):
         return _refuse(request, "nonce used before")
     target = authweb.safe_next(next)
     notice_waiting = False
+    refused = None                  # (user, rating) of a refusal for an unusual sign-in
     with session_scope(factory) as s:
         user = halogin.linked_user(s, claims.sub)
         if user is None:
             # the id is signed by the Home Assistant app: shown so the admin can link it
             webapp.auth_log.warning("home assistant user id %r is not linked or the user is disabled", claims.sub)
             return _refuse(request, "no linked user")
-        old = auth.get_session(s, request.cookies.get(auth.COOKIE))
-        if old is not None:           # this browser starts over (no session fixation)
-            old.revoked_at = utcnow()
         auth_settings = auth.load_settings(s)
-        if halogin.counts_fully(settings, auth.multi_user(s)):
+        fully = halogin.counts_fully(settings, auth.multi_user(s))
+        # how usual is this sign-in? Level 2 asks for the own passkey or code (loginrisk)
+        rating = authweb.rate(s, request, user.id, ip)
+        flow = {"done": [auth.HA_FACTOR], "user": user.id, "purpose": "login", "started": utcnow().isoformat(),
+                "risk": rating.as_flow()}
+        if rating.level >= 2:
+            paths = [[auth.HA_FACTOR]] if fully else auth.login_paths(s, auth_settings)
+            how, extra = loginrisk.plan_step_up(s, user.id, paths, [auth.HA_FACTOR])
+            if how == "stepup":
+                flow["stepup"], fully = extra, False
+            elif how == "none" and loginlog.load_protection(s).without_factor != "allow":
+                refused = (user.id, rating)
+                s.rollback()                # nothing of this attempt stays (not even "link last used")
+        if refused is not None:
+            pass
+        elif fully:
             new_token = auth.login_directly(s, ip, request.headers.get("user-agent", ""), owner_id=user.id,
                                             via=auth.HA_FACTOR)
             user.last_login_at = utcnow()
             location = target
             webapp.auth_log.info("login ok (home assistant) from %s", ip)
-            notice_waiting = authweb.signed_in(s, request, user.id, new_token, ip, auth.HA_FACTOR, via="ha")
+            notice_waiting = authweb.signed_in(s, request, user.id, new_token, ip, auth.HA_FACTOR, via="ha",
+                                               risk=flow["risk"], done=[auth.HA_FACTOR])
         else:
             new_token, row = auth.new_session(s, ip, request.headers.get("user-agent", ""))
-            row.flow = {"done": [auth.HA_FACTOR], "user": user.id, "purpose": "login",
-                        "started": utcnow().isoformat()}
+            row.flow = flow
             location = "/login?" + urlencode({"next": target})
             webapp.auth_log.info("home assistant confirmed from %s, own factor next", ip)
+        if refused is None:
+            old = auth.get_session(s, request.cookies.get(auth.COOKIE))
+            if old is not None and old.id != auth._hash_token(new_token):   # this browser starts over
+                old.revoked_at = utcnow()
+    if refused is not None:
+        return _refuse(request, "unusual sign-in", uid=refused[0], rating=refused[1])
+    authweb.send_alert(request)
     resp = RedirectResponse(location, status_code=303)
     authweb.set_cookie(request, resp, new_token, auth_settings)
     if notice_waiting:

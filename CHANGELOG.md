@@ -19,6 +19,33 @@ month; switch it off under Settings → Security if you don't want it.
   (adjustable), the daily counts a little over a year.
 - **Statistics → Sign-ins:** sign-ins and fended-off attempts per day, where attacks come from,
   countries, networks and the latest events; admins see every user and who has no second factor yet.
+- **Unusual sign-ins are noticed:** every sign-in with the right password is compared with the user's
+  earlier ones – country, network, device, time of day, impossible travel, data centres and Tor. Only
+  trusted sign-ins teach the app what is usual; the home network and Tailscale are always usual.
+  - *Unusual* (level 1): allowed; the admin is told, and the user is asked later "Was that you?".
+  - *Probably a break-in* (level 2): a passkey or code is asked for in addition – also for "password
+    only" and for sign-ins through Home Assistant. A user without either is refused (default) or let in
+    with an immediate warning (admin setting). A refusal looks exactly like a wrong password.
+  - **Allowed countries** (Settings → Security, e.g. only DE) and **trips** (a country for one user or
+    everybody until a date; one click in a warning allows it for 14 days).
+- **"Was that you?"** – asked at the next ordinary sign-in, never in the unusual session itself.
+  "No" ends that sign-in's sessions, warns the admins and only then suggests a new password and a
+  passkey; "Yes" teaches the place. Similar sign-ins are answered together.
+- **Warnings for admins:** a banner at the top (with "Allow country for 14 days", "End session",
+  "Seen"), a list on the status page and optionally a **Home Assistant webhook** – each switchable,
+  the events for the webhook selectable, with a "Send test" button. The webhook gets kind, user,
+  country, time and a link – never an IP address; it follows no redirects and never delays a sign-in.
+- **AI as a second opinion (off by default):** for unusual sign-ins the admin can let one of their AI
+  providers judge – a local one (Ollama) or, after explicit consent, a cloud provider. The AI gets
+  features only (country, kind of network, kind of device, hours, counts – never the IP address or
+  browser text; the settings page shows an example), may only raise the level, never lower it, and is
+  given 4 seconds; each question counts towards the admin's daily AI limit.
+- **Notices about the installation** (same banner, status page and webhook), settled by themselves when
+  the cause is gone: unusually many failed sign-ins (over 500 a day and ten times the usual),
+  distributed guessing against one user, password spraying, a mailbox that has not synchronised for a
+  day, a failed or old backup, little free space, old country data, a background service that no
+  longer reports, a proxy that forwards but is not trusted (`MA_TRUSTED_PROXIES`), requests from
+  outside without HTTPS.
 
 ### Changed
 

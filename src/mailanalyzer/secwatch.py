@@ -1,6 +1,6 @@
 """Background care for the sign-in protection (worker): the geo data (monthly)
-and the Tor list (daily), removing old sign-in events, and – see alerts.py –
-the checks for attacks and the health of the installation.
+and the Tor list (daily), removing old sign-in events, the worker's sign of life and the checks for
+attacks and the health of the installation (health.py).
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ import logging
 import time
 from datetime import datetime, timezone
 
-from . import geoip, loginlog
+from . import geoip, health, loginlog
 
 log = logging.getLogger(__name__)
 
@@ -27,6 +27,11 @@ def run_once(config, factory, now: datetime | None = None) -> None:
         geoip.refresh(config.data_dir, factory, now=now, enabled=protection.geo)
     except Exception:                                   # noqa: BLE001 – the next round tries again
         log.exception("geo data refresh failed")
+    try:
+        health.beat(factory, now)
+        health.worker_checks(config, factory, now)
+    except Exception:                                   # noqa: BLE001
+        log.exception("health checks failed")
     if time.monotonic() - _last_cleanup[0] > CLEANUP_SECONDS:
         _last_cleanup[0] = time.monotonic()
         with factory() as s:

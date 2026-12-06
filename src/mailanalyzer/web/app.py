@@ -28,7 +28,7 @@ from markupsafe import Markup, escape
 from sqlalchemy import String, and_, case, cast, delete, exists, func, literal, select
 from sqlalchemy.orm import Session
 
-from .. import __version__, appconfig, importing, search, tenancy
+from .. import __version__, appconfig, health, importing, search, tenancy
 from . import proxy
 from .. import backup as backup_mod
 from .. import transfer
@@ -622,6 +622,7 @@ async def security(request: Request, call_next):
     else:
         uid = tenancy.ADMIN_ID
     request.state.user_id = uid
+    health.maybe_web_checks(request.app)        # worker alive, proxy, HTTPS – background, once a minute
     token = tenancy.set_user(uid)
     try:
         response = await call_next(request)
@@ -1272,9 +1273,10 @@ def upload_only(config: AppConfig) -> bool:
 def index(request: Request) -> RedirectResponse:
     if getattr(request.app.state, "setup_pending", False):
         return RedirectResponse("/setup")
+    keep = "&notme=1" if request.query_params.get("notme") else ""    # "that was not me" (see base.html)
     if upload_only(request.app.state.config):
-        return RedirectResponse("/mail?view=uploads")
-    return RedirectResponse("/mail?view=inbox")
+        return RedirectResponse("/mail?view=uploads" + keep)
+    return RedirectResponse("/mail?view=inbox" + keep)
 
 
 @app.get("/mail", response_class=HTMLResponse)
@@ -2650,6 +2652,11 @@ from . import haweb  # noqa: E402
 app.include_router(haweb.router)
 
 # sign-in protection: statistics of sign-ins, the admin's rules
-from . import loginweb  # noqa: E402
+from . import loginweb
+from .. import loginrisk, secalerts  # noqa: E402
 app.include_router(loginweb.router)
 templates.env.globals["country_name"] = loginweb.country_name
+templates.env.globals["login_questions"] = loginweb.login_questions
+templates.env.globals["security_alerts"] = loginweb.security_alerts
+templates.env.globals["alert_title"] = lambda kind: secalerts.KIND_TITLES.get(kind, kind)
+templates.env.globals["reason_label"] = lambda code: loginrisk.REASON_LABELS.get(code, code)

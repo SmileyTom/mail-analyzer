@@ -10,6 +10,12 @@
   {% endif %}
   {% if secrets_unreadable %}<div class="warn">{{ _("Gespeicherte Passwörter lassen sich nicht entschlüsseln ({names}) – der Schlüssel passt nicht mehr. Wurde die Datenbank ohne ihren secret.key wiederhergestellt? Die Datei secret.key aus dem Backup in den Datenordner legen (oder MA_SECRET_KEY setzen) und die App neu starten.", names=secrets_unreadable|join(", ")) }}</div>{% endif %}
   {% if compose_counts and compose_counts.outbox_problems %}<div class="warn">{{ _("Im Postausgang liegen Mails, die nicht gesendet werden konnten oder deren Versand unklar ist.") }} <a href="/outbox">{{ _("Postausgang") }}</a></div>{% endif %}
+  {% set open_alerts = security_alerts(request, banner=false) %}{% if open_alerts %}
+  {% from "_alerts.html" import alert_list %}
+  <h2 id="alerts">{{ _("Warnungen") }}</h2>
+  {{ alert_list(open_alerts, "/status#alerts") }}
+  <p class="muted small"><a href="/stats/logins">{{ _("Statistik → Anmeldungen") }}</a> · <a href="/settings/security#protection">{{ _("Einstellungen") }}</a></p>
+  {% endif %}
   <p class="muted">{{ _("Nachrichten im Archiv gesamt:") }} {{ total_messages }} {{ _("· Analyse ausstehend:") }} {{ analysis_pending }}{% if not analysis_enabled %} {{ _("(Analyse deaktiviert)") }}{% endif %} {{ _("· Version") }} {{ version }}</p>
 
   <h2>{{ _("Postfächer") }}</h2>

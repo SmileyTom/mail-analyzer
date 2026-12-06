@@ -1288,3 +1288,16 @@ table.grid.logins tr.o-denied td, table.grid.logins tr.o-stepup_failed td { back
 .badge.risk-1 { background: var(--caution); color: #000000; }
 .badge.risk-2 { background: var(--bad-fill); color: var(--on-fill); }
 .login-notice form.inline-form { display: inline; }
+/* the admins' warnings (banner) and "was it you?" */
+.sec-alert, .login-question { margin: 8px 16px; flex-wrap: wrap; }
+.sec-alert form.inline-form, .login-question form.inline-form { display: inline; margin: 0; }
+.sec-alert.sev-info { background: var(--bg2); color: var(--fg); }
+.sec-alert.sev-alert { background: var(--bad-fill); color: var(--on-fill); }
+.sec-alert.sev-alert a, .sec-alert.sev-alert .muted { color: inherit; }
+.login-question { background: var(--bg2); color: var(--fg); border-left: 4px solid var(--accent); }
+.login-question button.danger { border-color: var(--bad); color: var(--bad); }
+table.grid.alerts tr.sev-alert td:first-child { border-left: 4px solid var(--bad); }
+table.grid.alerts tr.sev-warn td:first-child { border-left: 4px solid var(--caution); }
+.inline-check { display: inline-flex; gap: 4px; align-items: center; margin-right: 10px; white-space: nowrap; }
+.travel-add { flex-wrap: wrap; gap: 6px; }
+.ai-example { margin: 0; max-height: 14em; overflow: auto; font-size: 0.82em; white-space: pre-wrap; word-break: break-word; }

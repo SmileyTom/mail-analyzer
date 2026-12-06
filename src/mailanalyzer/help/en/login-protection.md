@@ -34,7 +34,7 @@ your successful sign-ins of the last 90 days:
 |---|---|
 | Country new for you **and** not among the allowed countries | strong |
 | Data centre, cloud, VPN provider or Tor | strong |
-| Impossible travel: shortly before, a sign-in from another continent | strong |
+| Impossible travel: less than four hours before, a sign-in from another continent | strong |
 | Many wrong passwords for your account shortly before (guessed?) | strong |
 | Network (provider) new for you | medium |
 | Kind of device new for you (e.g. "Windows/Firefox") | medium |
@@ -54,7 +54,9 @@ The best precaution is a **passkey** or an **authenticator app** for every user.
 simply ask for more on a suspicious sign-in instead of having to refuse it.
 [[/tip]]
 
-The first sign-in after setting things up never counts as unusual: the app is still learning.
+The first sign-in after setting things up never counts as unusual: the app is still learning. Only
+usual sign-ins, those you confirmed with "Yes, that was me" and those with a passed further factor
+count as known – so an intruder cannot teach the app his country.
 
 ## Was it you? {#nachfrage}
 
@@ -63,7 +65,8 @@ it knows – for example: "On 5 Dec at 16:28 somebody signed in from Spain with 
 you?"
 
 - **Yes, that was me** – country, network and device count as known from now on; the admin's
-  warning is settled.
+  warning is settled. Similar open questions (same country, network and device) are answered with
+  it.
 - **No** – that sign-in's sessions end at once. Only now does the app advise changing your
   password, because somebody knew it. The admin gets an urgent warning.
 
@@ -113,23 +116,27 @@ countries, networks, who has no second factor yet, and the latest events.
 
 When something stands out, admins see a note at the top pointing to statistics or status:
 
-- far more failed attempts than usual, distributed guessing against one name, the same password
-  against many names;
+- far more failed attempts than usual (over 500 a day and ten times the usual number), distributed
+  guessing (20 addresses within an hour against one user), password spraying (one address tries
+  several users within an hour);
 - "that was not me" or refused sign-ins with the right password;
-- set-up: the app sees proxy addresses instead of the real ones (see `MA_TRUSTED_PROXIES` in
-  `docs/SETUP.md`);
-- health: the background service has stopped, a mailbox hasn't synchronised for a day, the backup
-  is old or failed, storage is running low, the country data is out of date, the AI daily limit is
-  reached.
+- set-up: a proxy forwards requests but is not listed as trusted – then the app sees its address
+  instead of the real one (see `MA_TRUSTED_PROXIES` in `docs/SETUP.md`); requests from outside
+  arrive without HTTPS;
+- health: the background service has not reported for 15 minutes, a mailbox hasn't synchronised for
+  a day, the backup is older than two days or failed, storage is running low (under 5 % and under
+  10 GiB free), the country data is older than 60 days.
 
-Each note can be put away on its own; it only comes back when things get worse.
+Each note can be put away on its own; it only comes back when things get worse. Once the cause is
+gone, it disappears by itself.
 
 ### Warnings on your phone through Home Assistant {#webhook}
 
 Enter the address of a **Home Assistant webhook** under Settings → Security, for example
 `http://homeassistant.local:8123/api/webhook/mail-analyzer-alarm`, and check it with **Send test**.
-The app then sends every warning there – without IP address, only kind, user, country, level and
-time. An automation in Home Assistant turns it into a notification on your phone:
+The app then sends the chosen warnings there – without IP address, only kind, user, country,
+device, level and time (JSON fields `title`, `message`, `url`, `kind`, `severity`, `user`, `country`,
+`level`, `count`, `at`). An automation in Home Assistant turns it into a notification on your phone:
 
 ```yaml
 alias: mail-analyzer – warning to phone
@@ -152,8 +159,17 @@ the webhook.
 
 ### AI as a second opinion {#ki}
 
-If you like, an AI can additionally judge unusual sign-ins. It gets **only features** – country,
-previous countries, kind of network, network operator, kind of device, time gaps – **never** the IP
-address and never the text a browser sends about itself. The AI may only rate a sign-in as more
-suspicious, never as more harmless; if it is slow or unreachable, the rules decide alone. A cloud
-provider has to be allowed explicitly; a local model (Ollama) stays at home.
+If you like, an AI can additionally judge unusual sign-ins (level 1) – one of your AI providers,
+chosen under [Settings → Security](/settings/security#protection). It gets **only features** –
+country, previous countries, kind of network, network operator, kind of device, hours, time gaps,
+number of failed attempts – **never** the IP address and never the text a browser sends about
+itself. An example is shown right next to the setting.
+
+If the AI considers the sign-in an attack, it becomes level 2 (further factor). It may only rate a
+sign-in as more suspicious, never as more harmless; if it does not answer within 4 seconds, is
+unreachable or the daily limit is reached, the rules decide alone. Each question counts towards your
+AI daily limit. A cloud provider has to be allowed explicitly; a local model (Ollama) stays at home.
+The AI is only asked when the password was right – whoever guesses passwords causes no AI costs –
+and only when its verdict can lead to a further factor (or you chose "allow and warn at once").
+Otherwise a refusal would come later than for a wrong password and give away that the password was
+right.

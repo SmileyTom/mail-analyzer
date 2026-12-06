@@ -11,6 +11,7 @@
     <div class="settings-body">
   <h2 class="settings-title">{{ _("Sicherheit") }}</h2>
   {% if saved == "geo" %}<div class="notice ok">{{ _("Aktualisierung angefordert – der Hintergrunddienst lädt die Daten in den nächsten Minuten.") }}</div>
+  {% elif saved == "webhook" %}<div class="notice ok">{{ _("Testmeldung gesendet – sie sollte jetzt in Home Assistant ankommen.") }}</div>
   {% elif saved %}<div class="notice ok">{{ _("Gespeichert.") }}</div>{% endif %}
   {% if login_reset %}<div class="notice">{{ _("Deine Anmeldung wurde am {at} von {by} zurückgesetzt.", at=login_reset.at|dt, by=login_reset.by or "?") }}</div>{% endif %}
   {% if error %}<div class="warn" role="alert">{{ _("Nicht gespeichert:") }} {{ _(error) }}</div>{% endif %}
@@ -158,12 +159,47 @@
   {% endif %}
   {% if protection %}
   <form method="post" action="/settings/security/protection">
+    <input type="hidden" name="risk_form" value="1">
     {% call kit.group(_("Für alle Benutzer (Admin)")) %}
+      {{ kit.switch("risk", protection.risk, _("Ungewöhnliche Anmeldungen erkennen"), _("Jede Anmeldung mit richtigem Passwort wird mit den bisherigen des Benutzers verglichen: Land, Netz, Gerät, Uhrzeit. Auffällige meldet die App dem Admin und fragt später nach; sehr verdächtige verlangen einen weiteren Faktor.")) }}
+      {% call kit.row(_("Erlaubte Länder"), _("Ländercodes, durch Komma getrennt, z. B. DE, AT. Dazu kommen automatisch die Länder, aus denen sich in den letzten 90 Tagen jemand unauffällig angemeldet hat") ~ (": " ~ learned_countries|join(", ") if learned_countries else "") ~ ".") %}<input type="text" name="countries" value="{{ protection.countries|join(", ") }}" placeholder="DE" autocapitalize="characters" spellcheck="false" list="country-codes" size="18">{% endcall %}
+      {% call kit.row(_("Sehr verdächtig, aber kein weiterer Faktor"), _("Hat ein Benutzer weder Passkey noch Code-App, kann die App nicht nachfragen. Abgelehnt sieht genau so aus wie ein falsches Passwort."), tag="div") %}
+        <label><input type="radio" name="without_factor" value="deny"{% if protection.without_factor != "allow" %} checked{% endif %}> {{ _("ablehnen") }}</label>
+        <label><input type="radio" name="without_factor" value="allow"{% if protection.without_factor == "allow" %} checked{% endif %}> {{ _("zulassen und sofort warnen") }}</label>
+      {% endcall %}
       {{ kit.switch("geo", protection.geo, _("Länder- und Netzdaten laden"), _("Einmal im Monat die freien Datenbanken von DB-IP (CC BY 4.0) und täglich die öffentliche Liste der Tor-Ausgänge. Nachgeschlagen wird nur auf diesem Server – keine Anmelde-Adresse verlässt ihn. Ausschalten löscht die Dateien.")) }}
       {% call kit.row(_("Einzelne Anmeldungen aufbewahren (Tage)"), _("Die Tageszahlen für die Statistik bleiben gut ein Jahr.")) %}<input type="number" name="retention_days" min="7" max="730" value="{{ protection.retention_days }}">{% endcall %}
     {% endcall %}
+    {% call kit.group(_("KI als Zweitmeinung"), note=_("Nur bei auffälligen Anmeldungen mit richtigem Passwort. Die KI kann die Stufe nur erhöhen (dann wird ein weiterer Faktor verlangt), nie senken. Antwortet sie nicht binnen 4 Sekunden, entscheiden die Regeln allein.")) %}
+      {% call kit.row(_("Anbieter"), _("Einer deiner KI-Anbieter (Einstellungen → KI & MCP). Jede Frage zählt auf dein Tageslimit.")) %}<select name="ai_provider"><option value="">{{ _("aus") }}</option>{% for pid, name, local in ai_choices %}<option value="{{ pid }}"{% if protection.ai_provider == pid %} selected{% endif %}>{{ name }} ({{ _("lokal") if local else _("Cloud") }})</option>{% endfor %}</select>{% endcall %}
+      {{ kit.switch("ai_cloud_ok", protection.ai_cloud_ok, _("Cloud-Anbieter dürfen gefragt werden"), _("Ich bin einverstanden, dass bei einer auffälligen Anmeldung diese Merkmale an den gewählten Cloud-Anbieter gehen – nie die IP-Adresse, nie Texte des Browsers. Ein lokaler Anbieter (Ollama) braucht diese Zustimmung nicht.")) }}
+      {% call kit.row(_("So sieht eine Frage aus"), tag="div") %}<pre class="ai-example">{{ ai_example }}</pre>{% endcall %}
+    {% endcall %}
+    {% call kit.group(_("Warnungen an Admins")) %}
+      {{ kit.switch("alert_banner", protection.alert_banner, _("Banner ganz oben"), _("Für Admins auf jeder Seite, bis sie „Gesehen“ klicken.")) }}
+      {{ kit.switch("alert_status", protection.alert_status, _("Auf der Statusseite"), _("Offene Warnungen mit „Erledigt“.")) }}
+      {% call kit.row(_("Home-Assistant-Webhook"), (_("Gespeichert:") ~ " " ~ webhook_shown ~ ". " if webhook_shown else "") ~ _("Adresse eines Webhook-Auslösers in Home Assistant, z. B. http://homeassistant.local:8123/api/webhook/mail-analyzer-alarm. Gesendet werden Art, Benutzer, Land und Zeit – nie eine IP-Adresse. Leer lassen behält die gespeicherte Adresse.")) %}<input type="url" name="webhook" value="" placeholder="http://homeassistant.local:8123/api/webhook/…" autocomplete="off" spellcheck="false" size="34">{% endcall %}
+      {% if webhook_shown %}{{ kit.switch("webhook_clear", false, _("Webhook-Adresse entfernen")) }}{% endif %}
+      {% call kit.row(_("An den Webhook senden"), tag="div") %}{% for k, label in alert_events %}<label class="inline-check"><input type="checkbox" name="event_{{ k }}"{% if k in protection.webhook_events %} checked{% endif %}> {{ _(label) }}</label> {% endfor %}{% endcall %}
+    {% endcall %}
+    <datalist id="country-codes">{% for code, label in country_options %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</datalist>
     <div class="form-actions s-group"><button type="submit">{{ _("Speichern") }}</button></div>
   </form>
+  {% if webhook_shown %}<form method="post" action="/settings/security/webhook/test" class="s-actions"><button type="submit" class="link">{{ _("Test senden") }}</button></form>{% endif %}
+
+  {% call kit.group(_("Reisen"), note=_("Ein Land für einen Benutzer (oder alle) bis zu einem Datum erlauben. Ein Klick in einer Warnung erlaubt das Land 14 Tage lang.")) %}
+    {% for trip in trips %}
+    {% call kit.row(country_name(trip.country) ~ " (" ~ trip.country ~ ")", (people.get(trip.user, _("unbekannt")) if trip.user else _("alle Benutzer")) ~ " · " ~ _("bis") ~ " " ~ trip.until ~ (" · " ~ _("abgelaufen") if trip.over else ""), tag="div") %}
+      <form method="post" action="/settings/security/travel/remove"><input type="hidden" name="index" value="{{ trip.index }}"><button type="submit" class="link">{{ _("Entfernen") }}</button></form>
+    {% endcall %}
+    {% else %}<p class="muted">{{ _("Keine Reisen eingetragen.") }}</p>{% endfor %}
+    <form method="post" action="/settings/security/travel" class="s-actions travel-add">
+      <select name="user" aria-label="{{ _("Benutzer") }}"><option value="0">{{ _("alle Benutzer") }}</option>{% for uid, label in people.items() %}<option value="{{ uid }}">{{ label }}</option>{% endfor %}</select>
+      <select name="country" aria-label="{{ _("Land") }}" required><option value="">{{ _("Land wählen") }}</option>{% for code, label in country_options %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select>
+      <input type="date" name="until" aria-label="{{ _("bis") }}" required>
+      <button type="submit">{{ _("Hinzufügen") }}</button>
+    </form>
+  {% endcall %}
   {% call kit.group(_("Länder- und Netzdaten"), note=_("IP Geolocation by DB-IP (db-ip.com), CC BY 4.0.")) %}
     {% for kind, label in [("country", _("Länder")), ("asn", _("Netze (ASN)"))] %}
     {% call kit.row(label, (_("Stand") ~ " " ~ (geo_files[kind].built|dt) ~ " · " ~ geo_files[kind].type) if kind in geo_files else _("nicht vorhanden"), tag="div") %}{% if kind in geo_files %}✓{% else %}–{% endif %}{% endcall %}

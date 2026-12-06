@@ -92,7 +92,27 @@ class ProxyHeaders:
                 host = client_from(xff, trusted) if xff else None
                 if host:
                     scope["client"] = (host, 0)
+            elif peer:
+                _untrusted(scope, peer)
+            if scope["type"] == "http" and scope.get("scheme") == "http":
+                _plain_http(scope)
         return await self.app(scope, receive, send)
+
+
+def _untrusted(scope, peer: str) -> None:
+    """A notice for the admin (health.py) when a proxy forwards but is not trusted."""
+    xff = next((v for k, v in scope["headers"] if k == b"x-forwarded-for"), b"")
+    if xff:
+        from .. import health
+        health.saw_untrusted_proxy(peer, xff.decode("latin1").split(",")[0].strip())
+
+
+def _plain_http(scope) -> None:
+    """A notice for the admin (health.py) when requests from outside come without HTTPS."""
+    from ..loginwatch import ip_kind
+    if ip_kind((scope.get("client") or ("", 0))[0]) == "external":
+        from .. import health
+        health.saw_plain_http_from_outside()
 
 
 @lru_cache(maxsize=1)

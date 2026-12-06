@@ -1464,6 +1464,148 @@ EN.update({  # 1.8.0: sign-in protection (history, statistics, notice, admin rul
         "Since your last visit {n} sign-in attempts with a wrong password were fended off.",
 })
 
+EN.update({  # 1.8.0: unusual sign-ins, "was it you?", warnings for admins, Home Assistant webhook
+    "Abgelehnt, obwohl das Passwort stimmte.": "Refused although the password was right.",
+    "Adresse eines Webhook-Auslösers in Home Assistant, z. B. http://homeassistant.local:8123/api/webhook/mail-analyzer-alarm. Gesendet werden Art, Benutzer, Land und Zeit – nie eine IP-Adresse. Leer lassen behält die gespeicherte Adresse.":
+        "Address of a webhook trigger in Home Assistant, e.g. http://homeassistant.local:8123/api/webhook/"
+        "mail-analyzer-alarm. Sent are kind, user, country and time – never an IP address. Leave empty to keep "
+        "the stored address.",
+    "An den Webhook senden": "Send to the webhook",
+    "Anmeldung abgelehnt": "Sign-in refused",
+    "Auf der Statusseite": "On the status page",
+    "Auffällige Anmeldung": "Unusual sign-in",
+    "Banner ganz oben": "Banner at the top",
+    "Der Benutzer sagt: Das war ich nicht. Jemand kennt das Passwort.":
+        "The user says: that was not me. Somebody knows the password.",
+    "Die Sitzung dieser Anmeldung beenden?": "End the session of this sign-in?",
+    "Die Sitzungen dieser Anmeldung wurden beendet.": "The sessions of this sign-in have been ended.",
+    "Diese Anmeldung sieht anders aus als sonst. Bitte bestätige sie zusätzlich.":
+        "This sign-in looks different from usual. Please confirm it in addition.",
+    "Ein Land für einen Benutzer (oder alle) bis zu einem Datum erlauben. Ein Klick in einer Warnung erlaubt das Land 14 Tage lang.":
+        "Allow a country for one user (or everybody) until a date. One click in a warning allows the country "
+        "for 14 days.",
+    "Erlaubte Länder": "Allowed countries",
+    "Erledigt": "Done",
+    "Für Admins auf jeder Seite, bis sie „Gesehen“ klicken.": "For admins on every page until they click “Seen”.",
+    "Gerät neu": "new device",
+    "Gesehen": "Seen",
+    "Gespeichert:": "Stored:",
+    "Hat ein Benutzer weder Passkey noch Code-App, kann die App nicht nachfragen. Abgelehnt sieht genau so aus wie ein falsches Passwort.":
+        "If a user has neither a passkey nor an authenticator app, the app cannot ask for more. A refusal looks "
+        "exactly like a wrong password.",
+    "Home-Assistant-Webhook": "Home Assistant webhook",
+    "Ja, das war ich": "Yes, that was me",
+    "Jede Anmeldung mit richtigem Passwort wird mit den bisherigen des Benutzers verglichen: Land, Netz, Gerät, Uhrzeit. Auffällige meldet die App dem Admin und fragt später nach; sehr verdächtige verlangen einen weiteren Faktor.":
+        "Every sign-in with the right password is compared with the user's earlier ones: country, network, "
+        "device, time. The app reports unusual ones to the admin and asks later; very suspicious ones need a "
+        "further factor.",
+    "Jemand kannte dein Passwort – bitte ändere es jetzt. Am sichersten ist zusätzlich ein Passkey. Wenn du unsicher bist, melde auch alle anderen Sitzungen ab.":
+        "Somebody knew your password – please change it now. Safest is a passkey in addition. If you are "
+        "unsure, sign out all other sessions too.",
+    "KI hält sie für verdächtig": "AI considers it suspicious",
+    "Keine Reisen eingetragen.": "No travel entered.",
+    "Keine offenen Warnungen.": "No open warnings.",
+    "Land neu für diesen Benutzer": "country new for this user",
+    "Land neu und nicht erlaubt": "country new and not allowed",
+    "Land wählen": "Choose a country",
+    "Ländercodes, durch Komma getrennt, z. B. DE, AT. Dazu kommen automatisch die Länder, aus denen sich in den letzten 90 Tagen jemand unauffällig angemeldet hat":
+        "Country codes separated by commas, e.g. DE, AT. Countries from which somebody signed in normally in "
+        "the last 90 days are added automatically",
+    "Mit zusätzlichem Faktor bestätigt.": "Confirmed with a further factor.",
+    "Nein, das war ich nicht": "No, that was not me",
+    "Netz neu": "new network",
+    "Offene Warnungen": "Open warnings",
+    "Offene Warnungen mit „Erledigt“.": "Open warnings with “Done”.",
+    "Passwort richtig, zweiter Faktor falsch.": "Password right, second factor wrong.",
+    "Reisen": "Travel",
+    "Sehr verdächtig, aber kein weiterer Faktor": "Very suspicious, but no further factor",
+    "Sehr verdächtig, ohne weiteren Faktor zugelassen.": "Very suspicious, allowed without a further factor.",
+    "Sitzung beenden": "End session",
+    "Statistik → Anmeldungen": "Statistics → Sign-ins",
+    "Test senden": "Send test",
+    "Testmeldung gesendet – sie sollte jetzt in Home Assistant ankommen.":
+        "Test message sent – it should arrive in Home Assistant now.",
+    "Ungewöhnlich viele Fehlversuche": "Unusually many failed attempts",
+    "Ungewöhnliche Anmeldungen erkennen": "Detect unusual sign-ins",
+    "Warnung": "Warning",
+    "Warnungen": "Warnings",
+    "Warnungen an Admins": "Warnings for admins",
+    "Warst du das?": "Was it you?",
+    "Webhook-Adresse entfernen": "Remove the webhook address",
+    "Webhook:": "Webhook:",
+    "Zugelassen; der Benutzer wird später gefragt.": "Allowed; the user will be asked later.",
+    "Zuletzt": "Last",
+    "Zustand der Installation": "Health of the installation",
+    "Zusätzlicher Faktor verlangt": "Further factor requested",
+    "abgelaufen": "expired",
+    "ablehnen": "refuse",
+    "bis": "until",
+    "ungewöhnliche Uhrzeit": "unusual time of day",
+    "unmögliche Reise": "impossible travel",
+    "viele falsche Passwörter kurz davor": "many wrong passwords just before",
+    "zulassen und sofort warnen": "allow and warn at once",
+    "„Das war ich nicht“": "“That was not me”",
+    "„war ich nicht“": "“not me”",
+    "{country} für {user} 14 Tage erlauben": "Allow {country} for {user} for 14 days",
+    "Am {at} hat jemand mit deinem richtigen Passwort versucht, sich anzumelden – die App hat das abgelehnt:":
+        "On {at} somebody tried to sign in with your correct password – the app refused:",
+    "Am {at} hat jemand dein Passwort richtig eingegeben, aber den zweiten Faktor nicht:":
+        "On {at} somebody typed your password correctly, but not the second factor:",
+    "Am {at} hat sich jemand mit deinem Konto angemeldet:": "On {at} somebody signed in to your account:",
+    "Bitte eine Adresse mit http:// oder https:// angeben.": "Please enter an address with http:// or https://.",
+    "Die Adresse darf weder Benutzername, Passwort noch Parameter enthalten.":
+        "The address must contain neither user name, password nor parameters.",
+    "Erwartet wird eine Home-Assistant-Webhook-Adresse: …/api/webhook/<id>.":
+        "A Home Assistant webhook address is expected: …/api/webhook/<id>.",
+    "Ungültiger Port.": "Invalid port.",
+    "Zuerst eine Webhook-Adresse speichern.": "Save a webhook address first.",
+    "Bitte ein Land und ein Datum ab heute wählen.": "Please choose a country and a date from today.",
+    "Sitzungen": "Sessions",
+    "Unbekannter Ländercode – bitte zweistellige Codes wie DE oder AT verwenden.":
+        "Unknown country code – please use two-letter codes such as DE or AT.",
+})
+
+EN.update({  # 1.8.0: AI as a second opinion on sign-ins
+    "KI als Zweitmeinung": "AI as a second opinion",
+    "Nur bei auffälligen Anmeldungen mit richtigem Passwort. Die KI kann die Stufe nur erhöhen (dann wird ein weiterer Faktor verlangt), nie senken. Antwortet sie nicht binnen 4 Sekunden, entscheiden die Regeln allein.":
+        "Only for unusual sign-ins with the right password. The AI can only raise the level (then a further "
+        "factor is asked for), never lower it. If it does not answer within 4 seconds, the rules decide alone.",
+    "Anbieter": "Provider",
+    "Einer deiner KI-Anbieter (Einstellungen → KI & MCP). Jede Frage zählt auf dein Tageslimit.":
+        "One of your AI providers (Settings → AI & MCP). Each question counts towards your daily limit.",
+    "lokal": "local",
+    "Cloud": "cloud",
+    "Cloud-Anbieter dürfen gefragt werden": "Cloud providers may be asked",
+    "Ich bin einverstanden, dass bei einer auffälligen Anmeldung diese Merkmale an den gewählten Cloud-Anbieter gehen – nie die IP-Adresse, nie Texte des Browsers. Ein lokaler Anbieter (Ollama) braucht diese Zustimmung nicht.":
+        "I agree that for an unusual sign-in these features go to the chosen cloud provider – never the IP "
+        "address, never text from the browser. A local provider (Ollama) does not need this consent.",
+    "So sieht eine Frage aus": "What a question looks like",
+    "Ein Cloud-Anbieter fragt erst, wenn du dem Senden der Merkmale zustimmst.":
+        "A cloud provider is only asked once you agree to sending the features.",
+    # health.py – notices for admins
+    "Heute {n} Fehlversuche – sonst etwa {avg} am Tag.": "{n} failed attempts today – usually about {avg} a day.",
+    "Von {ips} verschiedenen Adressen innerhalb einer Stunde gegen diesen Benutzer (verteiltes Raten).":
+        "From {ips} different addresses within an hour against this user (distributed guessing).",
+    "Eine Adresse hat innerhalb einer Stunde {users} Benutzer durchprobiert (Password Spraying).":
+        "One address tried {users} users within an hour (password spraying).",
+    "{n} Postfach/Postfächer synchronisieren seit über 24 Stunden nicht.":
+        "{n} mailbox(es) have not synchronised for more than 24 hours.",
+    "Der letzte Backup-Lauf ist fehlgeschlagen.": "The last backup run failed.",
+    "Das letzte erfolgreiche Backup ist älter als 2 Tage.": "The last successful backup is older than 2 days.",
+    "Im Datenverzeichnis sind nur noch {gib} GiB frei ({pct} %).":
+        "Only {gib} GiB free in the data directory ({pct} %).",
+    "Die Länder- und Netzdaten sind älter als 60 Tage – der Download klappt nicht.":
+        "The country and network data is older than 60 days – the download does not work.",
+    "Der Hintergrunddienst meldet sich seit über 15 Minuten nicht – Abruf, Senden und Prüfungen stehen.":
+        "The background service has not reported for more than 15 minutes – fetching, sending and checks have "
+        "stopped.",
+    "Ein Proxy leitet Anfragen weiter, ist aber nicht als vertrauenswürdig eingetragen (MA_TRUSTED_PROXIES). Dann sehen alle Anfragen gleich aus, und die Bremsen treffen alle.":
+        "A proxy forwards requests but is not listed as trusted (MA_TRUSTED_PROXIES). Then all requests look "
+        "the same, and the brakes hit everybody.",
+    "Anfragen von außen kommen ohne HTTPS an (oder der Proxy meldet X-Forwarded-Proto nicht).":
+        "Requests from outside arrive without HTTPS (or the proxy does not send X-Forwarded-Proto).",
+})
+
 EN_PREFIX: dict[str, str] = {
     "Letzter Backup-Lauf fehlgeschlagen: ": "Last backup run failed: ",
     "Backup-Dienst nicht gestartet: ": "Backup service not started: ",

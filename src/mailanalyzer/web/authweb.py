@@ -20,7 +20,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
-from .. import auth, geoip, loginlog, loginwatch
+from .. import auth, geoip, loginai, loginlog, loginrisk, loginwatch, secalerts
 from ..db import session_scope
 from .. import tenancy
 from ..models import AppUser, AuthCredential, AuthSession, utcnow
@@ -238,11 +238,19 @@ def _flow_row(s, request: Request) -> tuple[AuthSession, str | None]:
     return row, token
 
 
-def flow_paths(s, settings: auth.AuthSettings | None, row: AuthSession | None) -> list[list[str]]:
-    """A new login may go through Home Assistant; a re-login only with the own factors."""
+def flow_paths(s, settings: auth.AuthSettings | None, row: AuthSession | None,
+               flow: dict | None = None) -> list[list[str]]:
+    """A new login may go through Home Assistant; a re-login only with the own factors.
+    A very suspicious sign-in (level 2) has its own, longer paths: the factors so far
+    plus a passkey or code (set by the server in ``flow["stepup"]``, never by the browser)."""
     if settings is None:
         return []
-    return settings.paths() if row is not None and row.auth_at is not None else auth.login_paths(s, settings)
+    if row is not None and row.auth_at is not None:
+        return settings.paths()
+    extra = (flow or {}).get("stepup") if row is not None else None
+    if extra:
+        return [list(p) for p in extra if isinstance(p, list) and all(isinstance(f, str) for f in p)]
+    return auth.login_paths(s, settings)
 
 
 def _state(s, request: Request) -> dict:
@@ -250,7 +258,7 @@ def _state(s, request: Request) -> dict:
     row = auth.get_session(s, request.cookies.get(auth.COOKIE))
     active = bool(settings and auth.is_active(row, settings))
     flow = auth.flow_of(row) if row is not None else {"done": []}
-    paths = flow_paths(s, settings, row)
+    paths = flow_paths(s, settings, row, flow)
     return {"settings": settings, "row": row, "active": active, "flow": flow, "paths": paths,
             "next": auth.next_factors(paths, flow["done"])}
 
@@ -291,6 +299,7 @@ def _login_page(request: Request, nxt: str, reauth: str, error: str = "", status
                                  and any(f in ("totp", "passkey") for f in st["next"]),
             "require_uv": _require_uv(st["settings"]),
             "ask_user": uid is None, "login_user": user.username if user else "",
+            "step_up": bool(st["flow"].get("stepup")),
         }, status_code=status)
 
 
@@ -321,23 +330,55 @@ def login_page(request: Request, next: str = "", reauth: str = "", error: str = 
 FLOW_MAX_FAILURES = 5   # wrong factors in one login attempt before it starts over
 
 
-def signed_in(s, request: Request, uid: int, new_token: str, ip: str, factor: str, via: str = "") -> bool:
+def signed_in(s, request: Request, uid: int, new_token: str, ip: str, factor: str, via: str = "",
+              risk: dict | None = None, done: list | None = None, flow_sid: str = "") -> bool:
     """After a complete sign-in (own factors or Home Assistant): remember address and
-    device, store the event, and decide whether the notice about fended-off attempts
-    is shown – only to experts who want it; for everybody else it is dropped.
-    Returns True when the notice is waiting."""
+    device, store the event with its level (loginrisk), tell the admin about an unusual
+    one, and decide whether the notice about fended-off attempts is shown – only to
+    experts who want it; for everybody else it is dropped. Returns True when the
+    notice is waiting."""
     session_id = auth._hash_token(new_token)
     agent = request.headers.get("user-agent", "")
-    waiting = loginwatch.on_login(s, uid, session_id, ip, agent)
+    data_dir = request.app.state.config.data_dir
+    rating = loginrisk.Assessment.from_flow(risk)
+    alert_id = None
     try:
-        loginlog.record(s, request.app.state.config.data_dir, owner_id=uid, outcome="ok", factor=factor,
-                        ip=ip, user_agent=agent, via=via, session=session_id)
+        outcome = loginrisk.outcome_of(rating.level, done or [factor])
+        ev = loginlog.record(s, data_dir, owner_id=uid, outcome=outcome, factor=factor, ip=ip, user_agent=agent,
+                             via=via, session=session_id, risk=rating.level, reasons=rating.reasons,
+                             ai=rating.ai, ask=rating.level >= 1)
+        if ev is not None and rating.level >= 1:
+            alert_id = loginrisk.alert_for(s, ev)
+        loginrisk.settle_flow(s, uid, flow_sid)
     except Exception:                           # noqa: BLE001 – the sign-in itself must not fail
         log.exception("recording a sign-in")
+    waiting = loginwatch.on_login(s, uid, session_id, ip, agent, remember=rating.level == 0)
     if waiting and not loginlog.wants_failure_notice(s, uid, request.app.state.config):
         loginwatch.dismiss(s, uid)
         waiting = False
+    if alert_id:
+        request.state.alert_id = alert_id       # sent once the sign-in is committed
     return waiting
+
+
+def rate(s, request: Request, uid: int, ip: str):
+    """Level of a sign-in whose first factor was right (loginrisk); never raises."""
+    try:
+        protection = loginlog.load_protection(s)
+        rating = loginrisk.assess(s, request.app.state.config.data_dir, uid, ip, request.headers.get("user-agent", ""),
+                                  protection=protection)
+        return loginai.second_opinion(s, request, uid, rating, protection)     # level 1 only, may raise to 2
+    except Exception:                           # noqa: BLE001
+        log.exception("rating a sign-in")
+        return loginrisk.Assessment()
+
+
+def send_alert(request: Request) -> None:
+    """After the transaction: the warning of this request on to the webhook (background)."""
+    alert_id = getattr(request.state, "alert_id", None)
+    if alert_id:
+        request.state.alert_id = None
+        secalerts.notify(request.app.state.factory, request.app.state.config.data_dir, alert_id)
 
 
 def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_reply: bool = False,
@@ -367,6 +408,8 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
     fail_uid = 0
     several = False
     notice_waiting = False
+    denied = None
+    flow_sid, done_before, risk_before = "", [], None
     with session_scope(_factory(request)) as s:
         settings = auth.load_settings(s)
         if settings is None or settings.level == "none":
@@ -381,8 +424,10 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
             token, row = auth.new_session(s, ip, request.headers.get("user-agent", ""))
             s.flush()
             flow = auth.flow_of(row)
-        paths = flow_paths(s, settings, row)
+        paths = flow_paths(s, settings, row, flow)
         allowed = [f for f in auth.next_factors(paths, flow["done"]) if f != auth.HA_FACTOR]
+        flow_sid = (row.id or "")[:16]              # this sign-in attempt (before the new session)
+        done_before, risk_before = list(flow["done"]), flow.get("risk")
         # several users and a fresh sign-in: the answer names user name and password together
         several = row.auth_at is None and auth.multi_user(s)
         uid = _flow_user(s, row, flow)
@@ -428,6 +473,19 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
             elif factor in allowed and verify(s):
                 flow["done"].append(factor)
                 ok = True
+        if ok and uid and row.auth_at is None and len(flow["done"]) == 1 and "risk" not in flow:
+            # the first factor was right: how usual is this sign-in? (loginrisk)
+            rating = rate(s, request, uid, ip)
+            flow["risk"] = rating.as_flow()
+            if rating.level >= 2:
+                how, extra = loginrisk.plan_step_up(s, uid, paths, flow["done"])
+                if how == "stepup":                 # the own passkey or code in addition
+                    flow["stepup"] = paths = extra
+                elif how == "none" and loginlog.load_protection(s).without_factor != "allow":
+                    # refused – answered exactly like a wrong password (text, status, waiting, brakes)
+                    flow["done"].pop()
+                    flow.pop("risk", None)
+                    ok, denied = False, rating
         if ok and uid:
             flow["user"] = uid
             if unlock is not None:
@@ -455,7 +513,8 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
                 who.last_login_at = utcnow()
                 if new_token:              # a sign-in (not a re-authentication): what the user should know
                     notice_waiting = signed_in(s, request, uid, new_token, ip, factor,
-                                               via="ha" if auth.HA_FACTOR in flow["done"] else "")
+                                               via="ha" if auth.HA_FACTOR in flow["done"] else "",
+                                               risk=flow.get("risk"), done=flow["done"], flow_sid=flow_sid)
                 token = new_token or token
                 webapp.auth_log.info("login %s from %s", "re-auth" if new_token is None else "ok", ip)
                 webapp.forgive(ip, f"uid:{uid}", "user:" + (who.username or "").lower()[:64],
@@ -465,6 +524,7 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
             else:
                 row.flow = flow
                 done = False
+    send_alert(request)
     if failure:
         webapp._record_failure(ip, _t.monotonic())
         if name_key and factor == "password":
@@ -475,14 +535,24 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
             webapp._record_failure(factor_key, _t.monotonic())
         request.state.login_failed = True       # the middleware waits (same pace as Basic auth)
         webapp.auth_log.warning("failed %s from %s", factor, ip)
-        if fail_uid and factor == "password":   # shown (to experts who want it) after the next sign-in
-            try:
-                with session_scope(_factory(request)) as s:
-                    loginwatch.record_failure(s, fail_uid, ip, factor)
-            except Exception:                   # noqa: BLE001 – the login answer must not fail
-                log.exception("recording a failed sign-in")
-        loginlog.safely(_factory(request), request.app.state.config.data_dir, owner_id=fail_uid or None,
-                        outcome="failed", factor=factor, ip=ip, user_agent=request.headers.get("user-agent", ""))
+        agent = request.headers.get("user-agent", "")
+        data_dir = request.app.state.config.data_dir
+        if denied is not None:                  # the password was right: "was it you?" later, admin warned
+            loginrisk.refused(_factory(request), data_dir, fail_uid, "denied", factor, ip, agent, denied,
+                              session=flow_sid)
+        elif fail_uid and factor != "password" and {"password", auth.HA_FACTOR} & set(done_before):
+            # password (or Home Assistant) right, further factor wrong: somebody may know the password
+            loginrisk.refused(_factory(request), data_dir, fail_uid, "stepup_failed", factor, ip, agent,
+                              loginrisk.Assessment.from_flow(risk_before), session=flow_sid)
+        else:
+            if fail_uid and factor == "password":   # shown (to experts who want it) after the next sign-in
+                try:
+                    with session_scope(_factory(request)) as s:
+                        loginwatch.record_failure(s, fail_uid, ip, factor)
+                except Exception:               # noqa: BLE001 – the login answer must not fail
+                    log.exception("recording a failed sign-in")
+            loginlog.safely(_factory(request), data_dir, owner_id=fail_uid or None, outcome="failed", factor=factor,
+                            ip=ip, user_agent=agent)
         key = "credentials" if factor == "password" and several else (factor if factor in LOGIN_ERRORS else "failed")
         if json_reply:
             resp = JSONResponse({"error": LOGIN_ERRORS[key]}, status_code=400)
@@ -552,7 +622,7 @@ def login_passkey_options(request: Request):
             raise HTTPException(400, "keine Anmeldung eingerichtet")
         row, token = _flow_row(s, request)
         flow = auth.flow_of(row)
-        if "passkey" not in auth.next_factors(flow_paths(s, settings, row), flow["done"]):
+        if "passkey" not in auth.next_factors(flow_paths(s, settings, row, flow), flow["done"]):
             raise HTTPException(400, "Passkey ist jetzt nicht dran")
         uid = _flow_user(s, row, flow)
         if uid is None:

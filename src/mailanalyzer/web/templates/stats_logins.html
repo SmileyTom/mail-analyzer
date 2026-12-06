@@ -16,6 +16,10 @@
 
   <p class="s-intro">{{ _("Jeder Server im Internet wird ständig mit geratenen Passwörtern angegriffen. Die App bremst solche Versuche, sperrt Adressen zeitweise und erlaubt nur sichere Passwörter – abgewehrte Versuche sind deshalb kein Grund zur Sorge und kein Grund, das Passwort zu ändern. Wichtig sind Anmeldungen, die geklappt haben, aber ungewöhnlich waren: Nach denen fragt die App nach.") }} {{ help_link("login-protection") }}</p>
 
+  {% if admin and alerts %}{% from "_alerts.html" import alert_list %}
+  <h2 class="dash-h" id="alerts">{{ _("Offene Warnungen") }}</h2>
+  {{ alert_list(alerts, "/stats/logins") }}
+  {% endif %}
   <div class="kpis">
     <div class="kpi"><div class="kpi-v">{{ st.totals.ok }}</div><div class="kpi-l"><span class="light l-green" aria-hidden="true"></span>{{ _("Anmeldungen") }}</div></div>
     <div class="kpi"><div class="kpi-v">{{ st.totals.failed }}</div><div class="kpi-l"><span class="light l-grey" aria-hidden="true"></span>{{ _("abgewehrte Versuche") }}</div></div>
@@ -87,7 +91,7 @@
     {% for e in st.recent %}<tr class="o-{{ e.outcome }}">
       <td>{{ e.at|dt }}</td>
       {% if everyone %}<td>{{ users.get(e.owner_id, _("unbekannter Name")) if e.owner_id else _("unbekannter Name") }}</td>{% endif %}
-      <td>{{ _(outcome_labels.get(e.outcome, e.outcome)) }}{% if e.risk %} <span class="badge risk-{{ e.risk }}">{{ _("auffällig") if e.risk == 1 else _("sehr verdächtig") }}</span>{% endif %}</td>
+      <td>{{ _(outcome_labels.get(e.outcome, e.outcome)) }}{% if e.risk %} <span class="badge risk-{{ e.risk }}" title="{% for r in e.reasons or [] %}{{ _(reason_label(r)) }}{% if not loop.last %}, {% endif %}{% endfor %}">{{ _("auffällig") if e.risk == 1 else _("sehr verdächtig") }}</span>{% endif %}{% if e.confirmed == "yes" %} <span class="muted small">{{ _("bestätigt") }}</span>{% elif e.confirmed == "no" %} <span class="warn-text small">{{ _("„war ich nicht“") }}</span>{% endif %}</td>
       <td>{{ _(factor_names.get(e.factor, e.factor)) }}</td>
       <td>{% if e.country %}{{ country_name(e.country) }} · {% endif %}{{ _(net_labels.get(e.net, e.net)) }}{% if e.asn_org %} <span class="muted">({{ e.asn_org }})</span>{% endif %} <code class="muted">{{ e.ip }}</code></td>
       <td>{{ e.device or "–" }}</td></tr>{% endfor %}

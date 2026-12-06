@@ -47,7 +47,7 @@ def upgrade() -> None:
         sa.Column('risk', sa.SmallInteger(), nullable=False, server_default='0'),
         sa.Column('reasons', sa.JSON(), nullable=True),
         sa.Column('ai', sa.JSON(), nullable=True),
-        sa.Column('session', sa.String(16), nullable=False, server_default=''),
+        sa.Column('session', sa.String(16), nullable=False, server_default='', index=True),
         sa.Column('ask', sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.Column('confirmed', sa.String(4), nullable=True),
         sa.Column('confirmed_at', sa.DateTime(timezone=True), nullable=True),

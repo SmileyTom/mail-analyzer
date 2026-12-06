@@ -82,9 +82,11 @@ def record_failure(s: Session, uid: int, ip: str, factor: str) -> None:
         s.flush()
 
 
-def on_login(s: Session, uid: int, session_id: str, ip: str, user_agent: str) -> bool:
+def on_login(s: Session, uid: int, session_id: str, ip: str, user_agent: str, remember: bool = True) -> bool:
     """After a complete sign-in: mark new address/device, turn counted failures into a
-    notice. Returns True if a notice is waiting for the user."""
+    notice. Returns True if a notice is waiting for the user. An unusual sign-in
+    (``remember=False``, loginrisk) is marked but its address and device are not
+    remembered as known."""
     with tenancy.as_user(uid):
         seen = user_value(s, SEEN_KEY)
         ips = [x for x in seen.get("ips") or [] if isinstance(x, str)]
@@ -95,8 +97,9 @@ def on_login(s: Session, uid: int, session_id: str, ip: str, user_agent: str) ->
         sessions[session_id[:16]] = {"new_ip": not first and ip not in ips,
                                      "new_device": not first and kind not in agents}
         sessions = dict(list(sessions.items())[-MAX_SESSIONS:])
-        ips = ([ip] + [x for x in ips if x != ip])[:MAX_IPS] if ip else ips
-        agents = ([kind] + [x for x in agents if x != kind])[:MAX_AGENTS] if kind else agents
+        if remember:
+            ips = ([ip] + [x for x in ips if x != ip])[:MAX_IPS] if ip else ips
+            agents = ([kind] + [x for x in agents if x != kind])[:MAX_AGENTS] if kind else agents
         set_user_value(s, SEEN_KEY, {"ips": ips, "agents": agents, "sessions": sessions})
         fails = user_value(s, FAIL_KEY)
         notice = fails.get("notice") if isinstance(fails.get("notice"), dict) else None

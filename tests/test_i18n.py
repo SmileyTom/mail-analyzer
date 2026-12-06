@@ -6,7 +6,14 @@ from pathlib import Path
 from mailanalyzer import i18n
 from mailanalyzer.actions import PURPOSE_LABELS
 from mailanalyzer.analysis import indicators
+from mailanalyzer import health, loginrisk, secalerts
 from mailanalyzer.web import app as webapp, loginweb
+
+# texts of warnings, stored with the warning and translated when shown
+ALERT_TEXTS = ("Abgelehnt, obwohl das Passwort stimmte.", "Passwort richtig, zweiter Faktor falsch.",
+               "Mit zusätzlichem Faktor bestätigt.", "Sehr verdächtig, ohne weiteren Faktor zugelassen.",
+               "Zugelassen; der Benutzer wird später gefragt.",
+               "Der Benutzer sagt: Das war ich nicht. Jemand kennt das Passwort.")
 
 from test_web_actions import ORIGIN, web  # noqa: F401  (fixture)
 
@@ -34,7 +41,8 @@ def test_every_ui_text_has_an_english_translation():
               | set(PURPOSE_LABELS.values()) | finding_titles()
               | {"Alle Posteingänge", "Auf Server gelöscht", "Alle Nachrichten", "Hochgeladen"}
               | set(loginweb.NET_LABELS.values()) | set(loginweb.OUTCOME_LABELS.values())
-              | set(loginweb.FACTOR_NAMES.values()))
+              | set(loginweb.FACTOR_NAMES.values()) | set(loginrisk.REASON_LABELS.values())
+              | set(secalerts.KIND_TITLES.values()) | set(ALERT_TEXTS) | set(health.TEXTS.values()))
     missing = sorted(k for k in needed if k not in i18n.EN and i18n.t(k, "en") == k)
     assert missing == []
 

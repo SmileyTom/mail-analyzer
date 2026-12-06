@@ -233,6 +233,10 @@ folder, and can be verified with a restore test.
   (tracking pixels) are blocked until you click "load remote content".
 * **Login:** from password to one-time code and passkeys (Touch ID, Face ID, security keys),
   recovery codes, session list and re-authentication before sending or changing settings.
+* **Sign-in protection:** each sign-in is compared with the user's earlier ones (country, network,
+  device, time) – locally, with the free DB-IP data. Unusual ones are reported to the admins (banner,
+  status page, optionally a Home Assistant webhook) and asked about later ("Was that you?"); a probable
+  break-in needs a passkey or code in addition, optionally with an AI as second opinion.
 * **Network limits:** users without admin rights only reach public mail servers and AI providers;
   the address is checked again right before every connection.
 

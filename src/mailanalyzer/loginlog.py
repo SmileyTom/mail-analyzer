@@ -21,13 +21,14 @@ import threading
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from . import countries, geoip
 from .loginwatch import device_kind, ip_kind
-from .models import AppUser, AuthCredential, LoginDaily, LoginEvent, Setting
+from .models import AppUser, AuthCredential, LoginDaily, LoginEvent, SecurityAlert, Setting
 from .settings import set_user_value, user_value
 
 log = logging.getLogger(__name__)
@@ -60,6 +61,8 @@ class Protection:
     alert_status: bool = True             # notes on the status page
     webhook: str = ""                     # Home Assistant webhook URL, encrypted (secretbox)
     webhook_events: list[str] = field(default_factory=lambda: list(ALERT_EVENTS))
+    link_base: str = ""                   # the app's address as the admin uses it (links in the webhook)
+    lang: str = "de"                      # language of the webhook messages
 
     def clean(self) -> "Protection":
         self.retention_days = max(7, min(int(self.retention_days or 90), 730))
@@ -78,6 +81,9 @@ class Protection:
         if self.without_factor not in ("deny", "allow"):
             self.without_factor = "deny"
         self.webhook_events = [e for e in self.webhook_events if e in ALERT_EVENTS]
+        base = urlsplit(str(self.link_base or ""))
+        self.link_base = f"{base.scheme}://{base.netloc}" if base.scheme in ("http", "https") and base.netloc else ""
+        self.lang = self.lang if self.lang in ("de", "en") else "de"
         if self.ai_provider is not None:
             try:
                 self.ai_provider = int(self.ai_provider)
@@ -209,10 +215,13 @@ def event_of_session(s: Session, session_id: str | None) -> LoginEvent | None:
 
 # ------------------------------------------------------------------ keeping it small
 def cleanup(s: Session, keep_days: int, now: datetime | None = None) -> int:
-    """Drop single events after the retention period and counts after about a year (system context)."""
+    """Drop single events and settled warnings after the retention period, counts after about
+    a year (system context)."""
     now = now or datetime.now(timezone.utc)
     n = s.execute(delete(LoginEvent).where(LoginEvent.at < now - timedelta(days=keep_days))).rowcount or 0
     s.execute(delete(LoginDaily).where(LoginDaily.day < (now - timedelta(days=DAILY_KEEP_DAYS)).date()))
+    s.execute(delete(SecurityAlert).where(SecurityAlert.resolved_at.is_not(None),
+                                          SecurityAlert.updated_at < now - timedelta(days=keep_days)))
     return n
 
 

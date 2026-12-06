@@ -1,0 +1,14 @@
+{# The admins' open warnings: status page and statistics (security_alerts / secalerts.py). #}
+{% macro alert_list(alerts, back) -%}
+{% if alerts %}
+<table class="grid alerts"><thead><tr><th>{{ _("Warnung") }}</th><th>{{ _("Benutzer") }}</th><th>{{ _("Woher") }}</th><th>{{ _("Zuletzt") }}</th><th></th></tr></thead><tbody>
+  {% for a in alerts %}{% set d = a.data or {} %}
+  <tr class="sev-{{ a.severity }}"><td><strong>{{ _(alert_title(a.kind)) }}</strong>{% if a.count > 1 %} ({{ a.count }}×){% endif %}{% if d.text %}<br><span class="muted small">{{ _(d.text, **(d.args or {})) }}</span>{% endif %}{% if a.send_error %}<br><span class="warn-text small">{{ _("Webhook:") }} {{ a.send_error }}</span>{% endif %}</td>
+    <td>{{ d.user or "–" }}</td>
+    <td>{% if d.country %}{{ country_name(d.country) }}{% endif %}{% if d.device %} · {{ d.device }}{% endif %}{% if d.reasons %}<br><span class="muted small">{% for r in d.reasons %}{{ _(reason_label(r)) }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}</td>
+    <td>{{ a.updated_at|dt }}</td>
+    <td><form method="post" action="/settings/security/alerts/{{ a.id }}/resolve" class="inline-form"><input type="hidden" name="back" value="{{ back }}"><button type="submit" class="link">{{ _("Erledigt") }}</button></form></td></tr>
+  {% endfor %}
+</tbody></table>
+{% else %}<p class="muted">{{ _("Keine offenen Warnungen.") }}</p>{% endif %}
+{%- endmacro %}

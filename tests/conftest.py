@@ -48,6 +48,15 @@ def _fresh_login_counters(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_background_health_checks(monkeypatch):
+    """The admin pages start the web health checks in a thread – not in tests (test_health)."""
+    from mailanalyzer import health
+    monkeypatch.setattr(health, "maybe_web_checks", lambda app: None)
+    health._signs.clear()
+    health._proxy_peers.clear()
+
+
+@pytest.fixture(autouse=True)
 def _no_setup_wizard(monkeypatch):
     """Fresh test databases would start the setup wizard; its own tests turn it on."""
     monkeypatch.setenv("MA_SETUP", "off")

@@ -61,6 +61,15 @@ ALLOWED_BYPASSES = {
     "loginlog.py": (2, "a sign-in event is stored before anybody is logged in (unknown names have no owner); "
                        "the admin statistics of sign-ins read every user's events and counts (role checked "
                        "by the route)"),
+    "loginrisk.py": (5, "countries of the installation's trusted sign-ins (only country codes); the user's name "
+                        "for a warning; ending the sessions of a sign-in (own after \"that was not me\", any "
+                        "for an admin acting on a warning); one question per sign-in attempt"),
+    "loginai.py": (1, "the AI provider an admin chose for the second opinion on sign-ins (read during the "
+                      "sign-in, before anybody is logged in; its owner must be an admin)"),
+    "health.py": (3, "checks of the whole installation (worker and web): the worker's sign of life, failed "
+                     "sign-ins of all users, mailboxes that do not synchronise, backup status – warnings for admins"),
+    "secalerts.py": (5, "warnings belong to the installation: raised during a sign-in or by a user, settled "
+                        "by the system, sent on in the background – read by admins only (row security)"),
 }
 
 
