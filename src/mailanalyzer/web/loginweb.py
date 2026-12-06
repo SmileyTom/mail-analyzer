@@ -154,7 +154,8 @@ def page_context(s, request: Request) -> dict:
                    webhook_shown=secalerts.webhook_host(secalerts.webhook_url(data_dir, p.webhook)),
                    alert_events=[(k, secalerts.KIND_TITLES[k]) for k in loginlog.ALERT_EVENTS],
                    ai_choices=_ai_choices(s),
-                   ai_example=json.dumps(loginai.EXAMPLE, ensure_ascii=False, indent=1))
+                   ai_example="{\n" + ",\n".join(f'  "{k}": {json.dumps(v, ensure_ascii=False)}'
+                                                     for k, v in loginai.EXAMPLE.items()) + "\n}")
     return ctx
 
 

@@ -39,7 +39,8 @@
         <g><title>{{ day|string }}: {{ _("angemeldet") }} {{ c.ok }}, {{ _("abgewehrt") }} {{ c.failed }}{% if c.blocked %}, {{ _("abgelehnt") }} {{ c.blocked }}{% endif %}</title>
         {% for k, cls in [("ok", "l-green"), ("blocked", "l-red"), ("failed", "l-grey")] %}{% set h = (H * c[k] / peak) %}{% set ns.y = ns.y - h %}
         {% if c[k] %}<rect class="seg {{ cls }}" x="{{ x }}" y="{{ ns.y }}" width="{{ [W - 3, 2]|max }}" height="{{ [h - 1, 1]|max }}"/>{% endif %}{% endfor %}
-        {% if loop.first or loop.last or (bars|length <= 31 and loop.index0 % 7 == 0) or (bars|length > 31 and loop.index0 % 13 == 0) %}<text class="tick" x="{{ x + W / 2 }}" y="{{ H + 16 }}" text-anchor="middle">{{ day.strftime("%d.%m.") }}</text>{% endif %}</g>
+        {% set step = 7 if bars|length <= 31 else 13 %}
+        {% if loop.first or loop.last or (loop.index0 % step == 0 and bars|length - 1 - loop.index0 >= 3) %}<text class="tick" x="{{ x + W / 2 }}" y="{{ H + 16 }}" text-anchor="middle">{{ day.strftime("%d.%m.") }}</text>{% endif %}</g>
         {% endfor %}
       </svg>
       <div class="legend"><span><span class="light l-green" aria-hidden="true"></span>{{ _("angemeldet") }}</span><span><span class="light l-grey" aria-hidden="true"></span>{{ _("abgewehrt") }}</span><span><span class="light l-red" aria-hidden="true"></span>{{ _("abgelehnt") }}</span></div>

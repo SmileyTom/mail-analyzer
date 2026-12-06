@@ -64,6 +64,8 @@ After an unusual sign-in the app asks you **at your next usual sign-in** – fro
 it knows – for example: "On 5 Dec at 16:28 somebody signed in from Spain with an iPhone. Was it
 you?"
 
+[[shot:login-question|At the top a warning for admins with "allow country for 14 days" and "Seen", below it the question "Was it you?" with yes and no]]
+
 - **Yes, that was me** – country, network and device count as known from now on; the admin's
   warning is settled. Similar open questions (same country, network and device) are answered with
   it.
@@ -98,6 +100,8 @@ happen only on your server** – no sign-in address leaves it.
 
 Under [Settings → Security](/settings/security#protection):
 
+[[shot:login-protection-rules|Settings → Security → Sign-in protection: detection, allowed countries, rule without a further factor, country data and retention]]
+
 - **Allowed countries** – countries that never count as "new". Countries from which somebody
   signed in successfully in the last 90 days are added automatically.
 - **Travel** – allow a country for one user (or everybody) until a date, for example "Spain for
@@ -111,6 +115,8 @@ Under [Settings → Security](/settings/security#protection):
 
 As an admin, [Statistics → Sign-ins](/stats/logins) shows all users: sign-ins, fended-off attempts,
 countries, networks, who has no second factor yet, and the latest events.
+
+[[shot:login-stats|Statistics → Sign-ins: totals, sign-ins and fended-off attempts per day, where attacks come from, countries and networks]]
 
 ### Notes on security and health {#gesundheit}
 
@@ -164,6 +170,8 @@ chosen under [Settings → Security](/settings/security#protection). It gets **o
 country, previous countries, kind of network, network operator, kind of device, hours, time gaps,
 number of failed attempts – **never** the IP address and never the text a browser sends about
 itself. An example is shown right next to the setting.
+
+[[shot:login-protection-ai|AI as a second opinion: choice of provider, consent for cloud providers and an example of the features that are sent]]
 
 If the AI considers the sign-in an attack, it becomes level 2 (further factor). It may only rate a
 sign-in as more suspicious, never as more harmless; if it does not answer within 4 seconds, is

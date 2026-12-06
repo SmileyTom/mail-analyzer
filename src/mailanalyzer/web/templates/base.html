@@ -26,7 +26,7 @@
     </div>{% endblock %}
   </header>
   {% for a in security_alerts(request) %}
-  <div class="notice sec-alert sev-{{ a.severity }}" role="status"><strong>{{ _(alert_title(a.kind)) }}</strong>{% if a.count > 1 %} ({{ a.count }}×){% endif %}:
+  <div class="notice sec-alert sev-{{ a.severity }}" role="status"><strong>{{ _(alert_title(a.kind)) }}{% if a.count > 1 %} ({{ a.count }}×){% endif %}:</strong>
     {% set d = a.data or {} %}{% if d.user %}{{ d.user }} · {% endif %}{% if d.country %}{{ country_name(d.country) }} · {% endif %}{% if d.device %}{{ d.device }} · {% endif %}{% if d.text %}{{ _(d.text, **(d.args or {})) }} {% endif %}<span class="muted">{{ a.updated_at|dt }}</span>
     <a href="{{ d.link or "/stats/logins" }}">{{ _("Details") }}</a>
     {% if a.kind in ("risky", "denied") and d.country and d.uid %}<form method="post" action="/settings/security/alerts/{{ a.id }}/travel" class="inline-form"><input type="hidden" name="back" value="{{ request.url.path }}"><button type="submit" class="link">{{ _("{country} für {user} 14 Tage erlauben", country=country_name(d.country), user=d.user) }}</button></form>{% endif %}

@@ -1300,4 +1300,4 @@ table.grid.alerts tr.sev-alert td:first-child { border-left: 4px solid var(--bad
 table.grid.alerts tr.sev-warn td:first-child { border-left: 4px solid var(--caution); }
 .inline-check { display: inline-flex; gap: 4px; align-items: center; margin-right: 10px; white-space: nowrap; }
 .travel-add { flex-wrap: wrap; gap: 6px; }
-.ai-example { margin: 0; max-height: 14em; overflow: auto; font-size: 0.82em; white-space: pre-wrap; word-break: break-word; }
+.ai-example { margin: 0; max-height: 24em; overflow: auto; font-size: 0.82em; white-space: pre-wrap; word-break: break-word; }

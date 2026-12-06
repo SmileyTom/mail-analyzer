@@ -106,8 +106,79 @@ SHOTS: dict[str, dict] = {
                         crop=["#ha", 'form[action="/settings/security/ha"]'], view_size=(1100, 2600)),
     "peer-fingerprint": dict(url="/settings/encryption/peer?address=anna.berg%40mailbox.example",
                              ui=dict(view="expert"), crop=[".settings-body"], max_h=482, view_size=(1000, 900)),
+    "login-question": dict(url="/status", ui=dict(view="expert"), crop=[".sec-alert", ".login-question"],
+                           view_size=(1100, 900)),
+    "login-protection-rules": dict(url="/settings/security", ui=dict(view="expert"),
+                                   crop=['form[action="/settings/security/protection"] > div.s-group:nth-of-type(1)'],
+                                   view_size=(1100, 5200)),
+    "login-protection-ai": dict(url="/settings/security", ui=dict(view="expert"),
+                                crop=['form[action="/settings/security/protection"] > div.s-group:nth-of-type(2)'],
+                                view_size=(1100, 5200)),
+    "login-stats": dict(url="/stats/logins?days=30", ui=dict(view="expert"), crop=[".kpis", ".dash-grid"],
+                        view_size=(1200, 1100), scale=1.25),
 }
 SHOTS["route-tab"] = SHOTS["tab-route"]
+
+
+def login_history(url: str, token: str) -> None:
+    """Fictional sign-ins for the pictures of the sign-in protection: 30 days of Alex and
+    Jonas at home, attacks from data centres, one unusual sign-in of each, warnings."""
+    import random
+    from datetime import datetime, timedelta, timezone
+
+    from sqlalchemy import select
+
+    from mailanalyzer import auth, loginlog, secalerts, tenancy
+    from mailanalyzer.db import make_engine, make_session_factory
+    from mailanalyzer.models import AppUser, LoginDaily, LoginEvent
+    rnd = random.Random(7)
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    factory = make_session_factory(make_engine(url))
+    with tenancy.system(), factory() as s:
+        jonas = s.scalar(select(AppUser.id).where(AppUser.username == "jonas"))
+        attackers = [("hosting", "NL", "Example Cloud B.V."), ("hosting", "US", "Demo Hosting Inc."),
+                     ("hosting", "CN", "Sample Data Center"), ("isp", "BR", "Exemplo Telecom"),
+                     ("tor", "DE", "Tor exit"), ("hosting", "RU", "Muster Hosting"), ("isp", "VN", "Vi Du Net")]
+        for d in range(30):
+            day = (now - timedelta(days=d)).date()
+            s.add(LoginDaily(day=day, owner_id=1, outcome="ok", net="home", country="", count=rnd.randint(1, 3)))
+            if d % 2:
+                s.add(LoginDaily(day=day, owner_id=jonas, outcome="ok", net="isp", country="DE", count=1))
+            for net, country, _org in rnd.sample(attackers, 3):
+                s.add(LoginDaily(day=day, owner_id=0, outcome="failed", net=net, country=country,
+                                 count=rnd.randint(5, 40) + (160 if d == 9 and net == "hosting" else 0)))
+        place = dict(ip_kind="external")
+        for i in range(6):
+            net, country, org = attackers[i]
+            s.add(LoginEvent(owner_id=None, at=now - timedelta(hours=i * 5 + 1), outcome="failed", factor="password",
+                             ip=f"198.51.100.{20 + i}", net=net, country=country, asn_org=org, device="curl",
+                             **place))
+        s.add(LoginEvent(owner_id=jonas, at=now - timedelta(hours=26), outcome="allowed_risky", factor="password",
+                         ip="203.0.113.7", net="isp", country="IT", asn_org="Telecom Italia", device="Android/Chrome",
+                         risk=1, reasons=["country_foreign"], ask=True, **place))
+        s.add(LoginEvent(owner_id=1, at=now - timedelta(hours=20), outcome="allowed_risky", factor="totp",
+                         ip="203.0.113.44", net="isp", country="ES", asn_org="Telefonica de Espana",
+                         device="Windows/Chrome", risk=1, reasons=["country_foreign"], ask=True, **place))
+        for uid, when, country in ((jonas, now - timedelta(hours=26), "IT"), (1, now - timedelta(hours=20), "ES")):
+            row = s.get(LoginDaily, (when.date(), uid, "allowed_risky", "isp", country))
+            if row is None:
+                s.add(LoginDaily(day=when.date(), owner_id=uid, outcome="allowed_risky", net="isp", country=country,
+                                 count=1))
+            else:
+                row.count += 1
+            s.flush()
+        s.add(LoginEvent(owner_id=1, at=now - timedelta(minutes=5), outcome="ok", factor="totp", ip="192.168.1.20",
+                         ip_kind="home", net="home", device="Mac/Safari", session=auth._hash_token(token)[:16]))
+        secalerts.raise_alert(s, "risky", f"risky:{jonas}:IT:{(now - timedelta(hours=26)).date()}", "warn",
+                              user_id=jonas, data={"user": "Jonas", "country": "IT", "country_name": "Italien",
+                                                   "device": "Android/Chrome", "level": 1, "uid": jonas,
+                                                   "outcome": "allowed_risky", "link": "/stats/logins",
+                                                   "text": "Zugelassen; der Benutzer wird später gefragt."},
+                              now=now - timedelta(hours=26))
+        p = loginlog.load_protection(s)
+        p.countries = ["DE", "AT"]
+        loginlog.save_protection(s, p)
+        s.commit()
 
 CROP_JS = """([kind, a, b]) => {
   const vis = (el) => el && el.getClientRects().length;
@@ -215,7 +286,7 @@ def take(page, ctx_base: str, url_db: str, config, name: str, spec: dict, lang: 
         page.wait_for_load_state("load")
         page.goto(ctx_base + url, wait_until="load")
         page.wait_for_timeout(700)
-    if "/login" in page.url:
+    if page.url.split("://", 1)[-1].partition("/")[2].startswith("login"):
         raise SystemExit(f"signed out at {url}")
     if spec.get("prepare"):
         spec["prepare"](page)
@@ -244,6 +315,7 @@ def main(only: list[str]) -> None:
     os.environ.update({k: env[k] for k in ("DATABASE_URL", "MA_DATA_DIR")})
     config = load_config(tmp / "config.yaml")
     token = base.prepare(url, ai_port)
+    login_history(url, token)
     app = subprocess.Popen([str(Path(sys.executable).parent / "mail-analyzer"), "serve", "--role", "web", "--host",
                             "127.0.0.1", "--port", str(app_port)], env=env, cwd=base.ROOT,
                            stdout=open(tmp / "app.log", "w"), stderr=subprocess.STDOUT)

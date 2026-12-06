@@ -65,6 +65,8 @@ Nach einer auffälligen Anmeldung fragt dich die App **bei der nächsten unauff�
 – also von einem Gerät und Ort, den sie kennt –, zum Beispiel: „Am 5.12. um 16:28 hat sich jemand
 aus Spanien mit einem iPhone angemeldet. Warst du das?“
 
+[[shot:login-question|Oben eine Warnung für Admins mit „Land 14 Tage erlauben“ und „Gesehen“, darunter die Frage „Warst du das?“ mit Ja und Nein]]
+
 - **Ja, das war ich** – Land, Netz und Gerät gelten künftig als bekannt; die Warnung beim Admin
   ist erledigt. Gleichartige offene Fragen (gleiches Land, Netz und Gerät) sind damit mit
   beantwortet.
@@ -101,6 +103,8 @@ Anmelde-Adresse verlässt ihn.
 
 Unter [Einstellungen → Sicherheit](/settings/security#protection):
 
+[[shot:login-protection-rules|Einstellungen → Sicherheit → Anmeldeschutz: Erkennen, erlaubte Länder, Regel ohne weiteren Faktor, Länderdaten und Aufbewahrung]]
+
 - **Erlaubte Länder** – Länder, die nie als „neu“ zählen. Dazu kommen automatisch die Länder, aus
   denen sich in den letzten 90 Tagen jemand erfolgreich angemeldet hat.
 - **Reisen** – ein Land für einen Benutzer (oder alle) bis zu einem Datum erlauben, zum Beispiel
@@ -114,6 +118,8 @@ Unter [Einstellungen → Sicherheit](/settings/security#protection):
 
 Die [Statistik → Anmeldungen](/stats/logins) zeigt dir als Admin alle Benutzer: Anmeldungen,
 abgewehrte Versuche, Länder, Netze, wer noch keinen zweiten Faktor hat, und die letzten Ereignisse.
+
+[[shot:login-stats|Statistik → Anmeldungen: Zahlen, Anmeldungen und abgewehrte Versuche pro Tag, woher die Angriffe kommen, Länder und Netze]]
 
 ### Hinweise zu Sicherheit und Zustand {#gesundheit}
 
@@ -168,6 +174,8 @@ KI-Anbieter, gewählt unter [Einstellungen → Sicherheit](/settings/security#pr
 **nur Merkmale** – Land, bisherige Länder, Netzart, Netzbetreiber, Art Gerät, Uhrzeiten,
 Zeitabstände, Zahl der Fehlversuche –, **nie** die IP-Adresse und nie den Text, den ein Browser über
 sich schickt. Ein Beispiel steht direkt bei der Einstellung.
+
+[[shot:login-protection-ai|KI als Zweitmeinung: Wahl des Anbieters, Zustimmung für Cloud-Anbieter und ein Beispiel der Merkmale, die gesendet werden]]
 
 Hält die KI die Anmeldung für einen Angriff, wird sie zu Stufe 2 (weiterer Faktor). Sie darf eine
 Anmeldung nur als verdächtiger einstufen, nie als harmloser; antwortet sie nicht binnen 4 Sekunden,
