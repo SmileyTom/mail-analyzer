@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import re
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
@@ -330,7 +331,11 @@ def _wrong(c, name: str = NAMES[2]):
 def test_wrong_password_and_unknown_name_look_the_same(two):
     """Several users: the answer names neither which part was wrong nor whether the name exists."""
     known, unknown = _wrong(two), _wrong(two, "niemand-hier")
-    assert known.headers["location"] == unknown.headers["location"]
+
+    def unsigned(location: str) -> str:     # es= signs the error with the second it was sent in
+        assert "&es=" in location
+        return re.sub(r"&es=[0-9a-f]+\.[0-9a-f]+", "", location)
+    assert unsigned(known.headers["location"]) == unsigned(unknown.headers["location"])
     assert "error=credentials" in known.headers["location"]
     page = two.get(known.headers["location"]).text
     assert "Benutzername oder Passwort falsch." in page
