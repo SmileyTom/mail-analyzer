@@ -23,7 +23,9 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
     to the home screen). The text is encrypted all the way to the browser (RFC 8291, signed requests
     after RFC 8292, built on `cryptography` – no new dependency). The app only sends to the
     notification services of the browser makers; admins can add host names. Signing out ends web
-    push on that device unless the user chooses to keep it.
+    push on that device unless the user chooses to keep it. Ending other sessions – also with a new
+    password, "No, that was not me" or a reset by an admin – ends web push on the devices switched
+    on in them, so an intruder's browser gets nothing more.
   - *Home Assistant webhook per user:* an admin enters it under Settings → Users; the text is
     readable in Home Assistant, the help says so. Example automation in `docs/HOME_ASSISTANT.md`.
   - The worker needs outgoing HTTPS to the notification services; a reverse proxy must pass
@@ -57,6 +59,42 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Changed
 
+- **Domain review of the analysis** (every statement checked from a postmaster's point of view):
+  - *DMARC:* a fail stays red, but its wording follows the policy the domain enforces (`p=none`,
+    `pct=0` or `t=y`: "may be forged"; quarantine/reject: "very likely forged"); green says whether
+    DKIM, SPF or both confirmed. DNS errors are `temperror`, several DMARC records `permerror`. A
+    fail checked more than 30 days after delivery without a result of the provider is yellow with a
+    hint, and the time of the own check is shown. A provider's pass against the own fail is yellow,
+    a provider's fail red. `np=` and `t=y` are honoured. Database migration 0033.
+  - *DKIM and ARC:* an analysis upgrade keeps the earlier verification instead of checking again
+    with today's keys; `l=` warns only when the body really is longer than the signed part;
+    `rsa-sha1` is not verified (RFC 8301); a terminated ARC chain is "fail – chain broken".
+  - *Route, TLS, BIMI, uploads:* TLS is "recognisable" rather than "encrypted"; headers below the
+    entry point are marked as written by the sender, a forged `Authentication-Results` there is
+    named; no web requests (WKD, MTA-STS, BIMI) for senders known only from uploads; a BIMI logo
+    needs `sp=` for a subdomain and no test mode.
+  - *Brand detection:* one rule for list, reading pane, statistics, MCP and BIMI. The mailbox
+    domains of mail providers are never a brand's domain (only their system addresses are). Short
+    names count as a whole word in any spelling, except those that are ordinary words as well;
+    look-alike letters of other scripts are seen; a brand's domain in the display name counts like
+    its name; the sender's own address in the name names no brand. New admin page
+    **Settings → Brand detection**: more domains per brand, built-in entries switched off, own
+    brands, system addresses and sender domains exempt from the check (only with DMARC pass).
+  - *Links and sender line:* a domain with umlauts is information only, mixed scripts are a hint
+    (UTS #39); links rewritten by a mail gateway are compared with the target inside them; a sender
+    line without a complete address is a hint, not a forgery.
+  - *End-to-end encryption:* compressed OpenPGP messages are unpacked and read, and what cannot be
+    unpacked never counts as encrypted; after decryption a signature by an unknown key says so; a
+    fingerprint compared with the sender counts as confirmed; a protected subject and protected
+    headers count only with a valid signature.
+  - *Sign-in protection and AI:* the AI never gets text a browser wrote (a device the app does not
+    recognise goes out as "unknown"); "Private network (VPN)" instead of a product name, for the
+    whole range 100.64.0.0/10; an AI "inconspicuous" on a red or yellow light says "The traffic
+    light still decides."
+  - *English:* every text the analysis stores has an English form; traffic-light reasons translate
+    their values.
+  - The analysis version goes up: after the update every mail is checked again in the background,
+    and until then a green light shows grey.
 - **No statements about other products in the app:** hints no longer say what a particular mail
   program or provider cannot do – they say what is needed instead (for example "a program with
   OpenPGP"). Such statements age with every update of the other product. The interface no longer
