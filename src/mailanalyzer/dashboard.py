@@ -382,8 +382,9 @@ def _crypto_stats(s: Session, d: Dashboard, ids: list[int], ids_stmt) -> None:
             d.domain_security["none"] += 1
 
 
-TLS_LABELS = {"all": "alle Stationen verschlüsselt", "partly": "teilweise verschlüsselt",
-              "none": "unverschlüsselt", "unknown": "keine Angabe"}
+# what the Received lines show – a hop that does not mention TLS may still have used it (K18)
+TLS_LABELS = {"all": "TLS an allen Stationen erkennbar", "partly": "TLS an einigen Stationen erkennbar",
+              "none": "an keiner Station TLS erkennbar", "unknown": "keine Angabe"}
 
 
 def rows(d: Dashboard, search: str = "/mail?view=all&q=") -> dict:

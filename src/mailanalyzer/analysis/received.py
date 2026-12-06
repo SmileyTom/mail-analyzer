@@ -155,9 +155,9 @@ def parse_received(value: str) -> dict:
     cipher = _CIPHER.search(value)
     hop["tls"] = tls.group(1) if tls else None
     hop["cipher"] = cipher.group(1) if cipher else None
-    if not hop["tls"] and hop["protocol"] and hop["protocol"].upper().endswith(("S", "SA")) \
-            and "SMTP" in hop["protocol"].upper():
-        hop["tls"] = "TLS (laut Protokoll)"
+    proto = (hop["protocol"] or "").upper()
+    if not hop["tls"] and ((proto.endswith(("S", "SA")) and "SMTP" in proto) or proto == "HTTPS"):
+        hop["tls"] = "TLS (laut Protokoll)"     # ESMTPS (RFC 3848), webmail over HTTPS
     date = None
     if date_part.strip():
         try:
@@ -319,6 +319,14 @@ class ReceivedModule(Module):
                             "(Rückdatierung, Entwurf oder lange Warteschlange)")
 
         entry = entry_hop(chrono) if ctx.trust_boundary else None
+        # the provider's own hops: down to the entry, or – without one – the unbroken run of
+        # trusted hops from the top. A provider name further down was written before the
+        # provider had the mail, by the sender: it proves nothing (K20, RFC 5321 §4.4)
+        top_run = True
+        for hop in hops:
+            in_run = top_run and hop["trusted_by"]
+            top_run = in_run
+            hop["provider"] = bool(hop["trusted_by"] and (hop["index"] <= entry["index"] if entry else in_run))
         if entry is not None:
             entry["entry"] = True
             helo = entry["from_helo"] or ""

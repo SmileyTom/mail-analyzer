@@ -24,8 +24,8 @@ Die wichtigsten Begriffe von A bis Z. Ein Klick auf den Verweis führt zum ausf�
   notiert. Verlässlich ist nur die deines eigenen Providers. → [Route](mail-route#wie)
 - **BIMI** – Ein Verfahren, mit dem Firmen ihr Logo neben ihren Mails anzeigen lassen.
   → [BIMI](bimi)
-- **DKIM** – Ein digitales Siegel, das zeigt: unterwegs nicht verändert, von dieser Domain
-  gesiegelt. → [DKIM](dkim)
+- **DKIM** – Ein digitales Siegel, das zeigt: Die gesiegelten Teile wurden unterwegs nicht
+  verändert, und diese Domain steht für die Mail ein. → [DKIM](dkim)
 - **DMARC** – Die Hausregel einer Domain: Der angezeigte Absender muss durch SPF oder DKIM
   bestätigt sein. → [DMARC](dmarc)
 - **DNS** – Das öffentliche Telefonbuch des Internets. Domains tragen dort ihre Server, Schlüssel

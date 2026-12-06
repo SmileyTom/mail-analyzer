@@ -11,13 +11,13 @@ summary: >-
 ## In einem Satz {#kurz}
 
 BIMI lässt eine Firma ihr Logo neben ihren Mails zeigen – aber nur, wenn die Mail sicher von ihr
-kommt, und vertrauenswürdig ist das Logo erst mit einem geprüften Markenzertifikat.
+kommt, und aussagekräftig ist das Logo erst mit einem geprüften Markenzertifikat.
 
 ## Wie im Alltag {#alltag}
 
-Ein Logo auf einem Briefumschlag kann jeder drucken. Anders ist es mit einem Gütesiegel, das
-eine unabhängige Stelle vergibt, nachdem sie geprüft hat: Diese Marke gehört wirklich dieser
-Firma. So ein Siegel ist das Markenzertifikat (VMC).
+Ein Logo auf einem Briefumschlag kann jeder drucken. Anders ist es mit einem Stempel, den eine
+unabhängige Stelle vergibt, nachdem sie geprüft hat: Diese Marke gehört wirklich dieser Firma.
+Ob die Firma seriös ist, sagt der Stempel nicht. So ein Stempel ist das Markenzertifikat (VMC).
 
 ## So funktioniert es {#wie}
 
@@ -32,7 +32,8 @@ Firma. So ein Siegel ist das Markenzertifikat (VMC).
 
 **Ohne Zertifikat** kann jeder, der eine Domain mit strenger DMARC-Regel betreibt, irgendein Logo
 eintragen – auch das einer fremden Firma. **Mit Zertifikat** hat eine Zertifizierungsstelle
-geprüft, dass Logo und Domain zur selben Marke gehören.
+geprüft, dass Logo und Domain zur selben Marke gehören – nicht, dass die Firma vertrauenswürdig
+ist.
 
 Auch dann gilt: Das Logo bestätigt die Domain. Ob es die Domain ist, die du erwartest, zeigt
 die Adresse.
@@ -72,16 +73,20 @@ aber nicht den Blick auf die Absenderadresse.
 [[details:Für Fachleute]]
 - Record `<selector>._bimi.<domain>` (Fallback Org-Domain), Tags `l=` (SVG) und `a=` (PEM mit
   VMC/CMC). Ohne `l=` und `a=`: Opt-out (`neutral`).
-- Voraussetzung im Modul: `p=quarantine` oder `reject` mit `pct=100` und DMARC `pass` dieser
-  Mail. Ein Zertifikat ist für `pass` nicht nötig; die Zusammenfassung sagt „mit VMC/CMC“ oder
-  „ohne Zertifikat“.
+- Voraussetzung im Modul: `p=quarantine` oder `reject` ohne Testmodus (`pct=100`, kein `t=y`)
+  und DMARC `pass` dieser Mail; für eine Subdomain gilt die Regel, die DMARC für sie anwendet
+  (`sp=` der Org-Domain). Ein Zertifikat ist für `pass` nicht nötig; die Zusammenfassung sagt
+  „mit VMC/CMC“ oder „ohne Zertifikat“.
 - Die Analyse beachtet einen `BIMI-Selector`-Header. Das Logo lädt die App aber nur mit dem
   Selector `default` – ein Selector pro Empfänger würde das Logo zum Tracking-Pixel machen.
 - Abruf durch den Server, nie durch den Browser: einmal pro Domain, nur HTTPS, keine privaten
   Adressen, Größenlimit 32 KB (SVG), erneute Prüfung nach 7 Tagen.
 - Mit Zertifikat stammt das Logo aus dem Zertifikat selbst (Logotype-Extension, RFC 3709). Die
   Kette muss bei einer anerkannten BIMI-Wurzel enden; das Zertifikat muss gültig sein, die
-  BIMI-Key-Usage (`1.3.6.1.5.5.7.3.31`) tragen und die Domain nennen.
+  BIMI-Key-Usage (`1.3.6.1.5.5.7.3.31`) tragen und die Domain nennen. Sperrlisten (CRL, OCSP)
+  prüft die App nicht.
+- Ein `BIMI-Location`-Header sollte vom Provider stammen; der Absender kann ihn ebenso setzen.
+  Die App zeigt ihn nur an und nutzt ihn nicht.
 - Jedes SVG wird aus einer Allowlist (SVG Tiny PS) neu aufgebaut: keine Skripte, keine externen
   Verweise.
 [[/details]]

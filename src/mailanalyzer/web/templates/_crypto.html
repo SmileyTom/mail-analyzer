@@ -13,7 +13,7 @@
 {% set CHAIN = {"trusted": _("bestätigt"), "untrusted": _("nicht bestätigt"), "unknown": _("nicht prüfbar")} %}
 {% set PROT = {"seipd1": _("SEIPD v1 (mit MDC)"), "seipd2": _("SEIPD v2 (AEAD)"), "sed": _("SED ohne Integritätsschutz"),
                "aead-ocb": _("LibrePGP-AEAD (OCB)")} %}
-{% set RATING = {"good": _("TLS"), "weak": _("veraltetes TLS"), "none": _("ohne TLS"), "internal": _("intern"), "unknown": _("keine Angabe")} %}
+{% set RATING = {"good": _("TLS"), "weak": _("veraltetes TLS"), "none": _("ohne erkennbares TLS"), "internal": _("intern"), "unknown": _("keine Angabe")} %}
 {% set RATECLS = {"good": "pass", "weak": "warn", "none": "fail", "internal": "info", "unknown": "neutral"} %}
 <div class="auth-head">
   <form class="js-pane-post" method="post" action="/messages/{{ m.id }}/analyze">

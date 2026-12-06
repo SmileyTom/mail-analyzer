@@ -254,7 +254,7 @@ def test_greylisting_and_timeline():
     assert [c["code"] for c in d["causes"]] == ["greylisting"]
     assert d["segments"]["handover"] == pytest.approx(655) and d["tls_required"] == "no"
     assert d["plain"] == 1 and r.status == "warn"
-    assert r.summary.startswith("Zustellung ") and "1 öffentliche(r) Hop(s) ohne TLS" in r.summary
+    assert r.summary.startswith("Zustellung ") and "1 öffentliche(r) Hop(s) ohne erkennbares TLS" in r.summary
     assert len(d["timeline"]) == 4
 
 
@@ -399,8 +399,8 @@ def test_https_get_has_a_total_deadline(monkeypatch, tmp_path):
     assert time.monotonic() - started < 3
 
 
-def add_mail(s, from_addr, date, e2e_summary=None, version=PIPELINE_VERSION):
-    m = Message(sha256=f"{from_addr}{date}".ljust(64, "0")[:64], size=1, source="upload",
+def add_mail(s, from_addr, date, e2e_summary=None, version=PIPELINE_VERSION, source="imap"):
+    m = Message(sha256=f"{from_addr}{date}".ljust(64, "0")[:64], size=1, source=source,
                 from_addr=from_addr, date=date, analysis_version=version, subject="x")
     s.add(m)
     s.flush()

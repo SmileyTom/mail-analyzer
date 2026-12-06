@@ -45,7 +45,7 @@ newsletters.
 - The message is shown in isolation: no scripts run, remote fonts and style sheets are blocked.
 - The **Indicators** tab reports a mailing service's click tracking as [[pill:warn]].
 - Brand logos ([BIMI](bimi)) are fetched by the app itself, once per domain – never by your
-  browser when you open a message.
+  browser when you open a message, and never for domains it knows only from uploaded messages.
 
 [[shot:remote-blocked|Notice above the message: remote content blocked]]
 

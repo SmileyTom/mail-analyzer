@@ -53,8 +53,9 @@ wie ernst sie Verschlüsselung nimmt – über die Echtheit einer einzelnen Mail
 
 [[shot:tab-crypto-transport|Im Reiter Verschlüsselung: TLS je Station und die Prüfungen der Absender-Domain]]
 
-Verlangt eine Absender-Domain TLS und lief die Mail trotzdem über eine Station ohne, steht dort
-ein Hinweis. In die Ampel fließen diese Prüfungen nicht ein.
+Verlangt die Absender-Domain TLS für Mail, die sie empfängt, und lief diese Mail über eine
+Station ohne erkennbares TLS, steht dort ein Hinweis. Für ihren eigenen Versand gilt die Regel
+nicht – der Hinweis ist nur ein Indiz. In die Ampel fließen diese Prüfungen nicht ein.
 
 ### DANE „nicht prüfbar“ {#nicht-pruefbar}
 

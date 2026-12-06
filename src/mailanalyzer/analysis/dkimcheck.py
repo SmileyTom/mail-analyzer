@@ -7,9 +7,13 @@ import logging
 import re
 
 import dkim
+from dkim.canonicalization import CanonicalizationPolicy
 
 from .base import AnalysisContext, Module, ModuleResult
 from .dmarccheck import transient
+
+# RFC 8301 §3.1: rsa-sha1 "MUST NOT be used for signing or verifying"
+OBSOLETE_ALGORITHMS = ("rsa-sha1",)
 
 _TAG = re.compile(r"\s*([a-zA-Z0-9_]+)\s*=\s*(.*?)\s*(?:;|$)", re.S)
 
@@ -67,6 +71,27 @@ def _header_counts(headers: list[tuple[str, str]]) -> dict[str, int]:
 NOT_CHECKABLE = "nicht prüfbar – gespeichert sind nur die Kopfzeilen, nicht der Mailtext"
 
 
+def body_exceeds(raw: bytes, c: str | None, length: str | None) -> bool | None:
+    """True when the body is longer than the part ``l=`` signs. ``l=`` counts the bytes
+    of the body *canonicalised* per ``c=`` (RFC 6376 §3.4.4, §3.5) – relaxed drops spaces
+    at line ends and folds runs of blanks, so the raw length would raise false alarms.
+    None when there is nothing to judge (no l=, or a c= dkimpy does not know)."""
+    if not length:
+        return None
+    if not length.strip().isdigit():
+        return True
+    try:
+        _headers, body = dkim.rfc822_parse(raw)
+        policy = CanonicalizationPolicy.from_c_value((c or "simple/simple").strip().encode())
+        return int(length) < len(policy.canonicalize_body(body))
+    except Exception:
+        return None
+
+
+def obsolete(sig: dict) -> bool:
+    return (sig.get("a") or "").strip().lower() in OBSOLETE_ALGORITHMS
+
+
 class _HeaderOnlyDKIM(dkim.DKIM):
     """Verifies b= over the headers only. The body hash (bh=) needs the body,
     which is not stored – but a signature that fails over the headers is
@@ -86,10 +111,10 @@ class DkimModule(Module):
         sig_values = ctx.values("DKIM-Signature")
         if not sig_values:
             return ModuleResult("none", "keine DKIM-Signatur", {"signatures": []})
+        old = ctx.previous.get("dkim")
+        if old is not None and old.status != "error" and old.data.get("signatures"):
+            return self._reread(ctx, old)
         counts = _header_counts(ctx.headers)
-        # trailing empty lines do not count for DKIM (both canonicalisations drop them)
-        body_len = (len(ctx.raw.split(b"\r\n\r\n", 1)[-1].rstrip(b"\r\n")) + 2
-                    if b"\r\n\r\n" in ctx.raw else None)
         sigs = []
         for idx, value in enumerate(sig_values):
             tags = parse_tags(value)
@@ -104,8 +129,13 @@ class DkimModule(Module):
                 "unsigned_present": sorted({h for h in ("subject", "to", "date", "reply-to", "cc")
                                             if counts.get(h) and h not in h_list}),
             }
-            if tags.get("l") and body_len is not None and not ctx.truncated:
-                entry["l_warning"] = int(tags["l"]) < body_len if tags["l"].isdigit() else True
+            if tags.get("l") and not ctx.truncated:
+                entry["l_warning"] = body_exceeds(ctx.raw, entry["c"], tags["l"])
+            if obsolete(entry):
+                # not verified at all, so it can never count (RFC 8301 §3.1)
+                entry.update({"result": "permerror", "obsolete": True, "reason": None})
+                sigs.append(entry)
+                continue
             try:
                 # headers only: the signature covers the body, which is not stored
                 d = (_HeaderOnlyDKIM if ctx.truncated else dkim.DKIM)(ctx.raw, logger=log, minkey=1024)
@@ -131,10 +161,30 @@ class DkimModule(Module):
                     # the key could not be fetched (timeout, SERVFAIL): no verdict on this signature
                     entry["result"] = "temperror"
             sigs.append(entry)
+        late = ((ctx.now - ctx.arrived_at).days if ctx.arrived_at and (ctx.now - ctx.arrived_at).days > 30
+                else None)
+        return self._conclude(ctx, sigs, late)
 
+    def _reread(self, ctx: AnalysisContext, old: ModuleResult) -> ModuleResult:
+        """Upgrade: keep the verification of back then (keys rotate, so checking again today
+        would turn valid old signatures into "fail"), only re-judge what does not need the
+        key – the l= length and the algorithm."""
+        sigs = []
+        for sig in old.data["signatures"]:
+            sig = dict(sig)
+            if sig.get("l") and not ctx.truncated:
+                sig["l_warning"] = body_exceeds(ctx.raw, sig.get("c"), sig["l"])
+            if obsolete(sig):
+                sig.update({"result": "permerror", "obsolete": True})
+            sigs.append(sig)
+        res = self._conclude(ctx, sigs, old.data.get("late_verification_days"))
+        res.data["kept"] = True     # not checked again: the time of the check stays (auth_checked_at)
+        return res
+
+    def _conclude(self, ctx: AnalysisContext, sigs: list[dict], late: int | None) -> ModuleResult:
         passed = [s for s in sigs if s["result"] == "pass"]
         status = "pass" if passed else ("temperror" if any(s["result"] == "temperror" for s in sigs) else "fail")
-        summary = ", ".join(f"{s['d']}: {s['result']}" for s in sigs)
+        summary = ", ".join(f"{s['d']}: {s['result']}" + (" (rsa-sha1)" if s.get("obsolete") else "") for s in sigs)
         data = {"signatures": sigs, "domains": sorted({s["d"].lower() for s in sigs if s.get("d")}),
                 "pass_domains": sorted({s["d"].lower() for s in passed if s.get("d")})}
         if ctx.truncated:
@@ -146,8 +196,8 @@ class DkimModule(Module):
                 summary = "Signatur schon über die Kopfzeilen ungültig – " + summary
         # age from the delivery, not from Date: – the sender could make a fresh failure look
         # like an old key rotation (SR5 B5-09)
-        if ctx.arrived_at and (ctx.now - ctx.arrived_at).days > 30:
-            data["late_verification_days"] = (ctx.now - ctx.arrived_at).days
+        if late:
+            data["late_verification_days"] = late
         return ModuleResult(status, summary, data)
 
 
@@ -159,6 +209,14 @@ class ArcModule(Module):
     def run(self, ctx: AnalysisContext) -> ModuleResult:
         if not ctx.values("ARC-Seal"):
             return ModuleResult("none", "keine ARC-Kette", {})
+        old = ctx.previous.get("arc")
+        if old is not None and old.status != "error":
+            # upgrade: keep the check of back then; a chain dkimpy had reported as ended
+            # (cv=None, stored as "none") was a broken one
+            if old.status == "none" and "terminated" in (old.data.get("reason") or ""):
+                return ModuleResult("fail", _broken(len(old.data.get("instances") or [])),
+                                    {**old.data, "cv": "fail", "broken": True})
+            return old
         if ctx.truncated:
             return ModuleResult("neutral", NOT_CHECKABLE, {"truncated": True})
         log, collector = _logger()
@@ -166,11 +224,18 @@ class ArcModule(Module):
             cv, results, reason = dkim.arc_verify(ctx.raw, logger=log, dnsfunc=ctx.dns.dkim_dnsfunc)
         except Exception as exc:
             return ModuleResult("error", f"{type(exc).__name__}: {exc}", {})
-        cv = (cv.decode() if isinstance(cv, bytes) else str(cv)).lower()
         instances = []
         for r in results or []:
             instances.append({k: (v.decode() if isinstance(v, bytes) else v) for k, v in r.items()})
         reason = reason.decode() if isinstance(reason, bytes) else reason
-        return ModuleResult(cv, f"cv={cv} ({len(instances)} Instanz(en))",
-                            {"cv": cv, "instances": instances, "reason": reason,
-                             "log": collector.messages})
+        data = {"instances": instances, "reason": reason, "log": collector.messages}
+        if cv is None:
+            # dkimpy: a seal already reported cv=fail, the chain has ended – that is a
+            # failed chain (RFC 8617 §5.2), "none" is only for a message without ARC (§4.1.3)
+            return ModuleResult("fail", _broken(len(instances)), {**data, "cv": "fail", "broken": True})
+        cv = (cv.decode() if isinstance(cv, bytes) else str(cv)).lower()
+        return ModuleResult(cv, f"cv={cv} ({len(instances)} Instanz(en))", {**data, "cv": cv})
+
+
+def _broken(n: int) -> str:
+    return f"cv=fail – Kette gebrochen, eine Station meldete schon cv=fail ({n} Instanz(en))"

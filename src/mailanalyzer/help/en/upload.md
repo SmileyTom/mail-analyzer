@@ -66,4 +66,7 @@ way: the original headers are missing.
   that may also come from the sender. For uploaded messages only a valid seal (DKIM) confirms the
   sender.
 
-The messages stay on your computer. For the checks the app only looks up public DNS records.
+The messages stay on your computer. For the checks the app looks up public DNS records; the
+operator of the sender domain can see that its records were looked up. Web fetches (MTA-STS
+policy, brand logo, key from the Web Key Directory) are not made for senders the app knows only
+from uploaded messages.

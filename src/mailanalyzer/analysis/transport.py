@@ -126,7 +126,7 @@ class TransportModule(Module):
         if total is not None and total >= 0:
             parts.append(f"Zustellung {_fmt(total)}")
         if plain:
-            parts.append(f"{len(plain)} öffentliche(r) Hop(s) ohne TLS")
+            parts.append(f"{len(plain)} öffentliche(r) Hop(s) ohne erkennbares TLS")
         if weak:
             parts.append(f"{len(weak)} Hop(s) mit veraltetem TLS")
         if tls_required == "no":

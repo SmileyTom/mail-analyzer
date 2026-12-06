@@ -45,7 +45,8 @@
   {% for meth in ["dkim", "spf", "dmarc", "arc", "bimi"] if meth in R %}
   <tr><th>{{ meth|upper }}</th><td><span class="st s-{{ R[meth].status }}">{{ R[meth].status }}</span> {{ (R[meth].summary or "")|at }}</td></tr>
   {% endfor %}
-  {% if R.auth_results %}<tr><th>{{ _("Provider") }}</th><td>{{ (R.auth_results.summary or "")|at }}</td></tr>{% endif %}
+  {% if R.auth_results %}{% set PV = (R.auth_results.result or {}).get("provider") or {} %}
+  <tr><th>{{ _("Provider") }}</th><td>{{ (R.auth_results.summary or "")|at }}{% if PV.authserv_id and not PV.trusted %} <span class="warn-text">({{ _("nicht in der Trust-Boundary – vom Absender fälschbar, nicht verwendet") }})</span>{% endif %}</td></tr>{% endif %}
 </table>
 {% if R.dkim and R.dkim.result and R.dkim.result.signatures %}
 <table>{% for sig in R.dkim.result.signatures %}

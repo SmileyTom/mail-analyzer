@@ -4,8 +4,8 @@ section: knowledge
 order: 80
 keywords: [TLS, encryption, transport, STARTTLS, ESMTPS, eavesdropping, MTA-STS, DANE]
 summary: >-
-  TLS encrypts the connection between two servers so nobody can read along on the way. The app
-  shows what the servers wrote about it into the message – nothing more.
+  TLS encrypts the connection between two servers so nobody listening on the line can read along.
+  The app shows what the servers wrote about it into the message – nothing more.
 ---
 
 ## In one sentence {#kurz}
@@ -22,8 +22,9 @@ there in the open.
 
 [[diagram:tls]]
 
-When two servers connect, they agree on encryption. After that, nobody on the line can read
-along or change anything unnoticed.
+When two servers connect, they agree on encryption. After that, nobody merely listening on the
+line can read along. Protection against an attacker who actively steps in only comes when the
+receiver requires it with [MTA-STS or DANE](mta-sts).
 
 TLS does **not**:
 
@@ -39,10 +40,10 @@ The app only reads what the servers wrote into their stamps ("Received"):
   was recorded.
 - The summary above the route counts internet stops without recognisable TLS.
 - If the message reached your provider without recognisable TLS, a note says so.
-- The [statistics](statistics) show under "Encryption in transit" how many messages travelled
-  fully, partly or not encrypted.
+- The [statistics](statistics) show under "Encryption in transit" for how many messages TLS was
+  recognisable at all, at some or at no stops.
 
-- The **Encryption** tab rates every stop (good, outdated, no TLS) and shows whether the sender
+- The **Encryption** tab rates every stop (good, outdated, no recognisable TLS) and shows whether the sender
   domain and the domains of your mailboxes use [MTA-STS, DANE and TLS-RPT](mta-sts).
 
 TLS doesn't affect the traffic light. The app doesn't check the servers' certificates.

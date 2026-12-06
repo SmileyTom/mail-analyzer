@@ -26,10 +26,10 @@ configurable number of days (default 30 without mailboxes).
 |---|---|
 | `received` | parses the Received chain into hops (HELO, rDNS, IP, TLS, protocol, delay); anomalies such as timestamps running backwards, long delays, a `Date` after delivery, a HELO pretending to be the provider, missing rDNS at the entry hop |
 | `auth_results` | the provider's `Authentication-Results` / `ARC-Authentication-Results`, trusted only if the authserv-id belongs to the account's trust boundary |
-| `dkim` | independent verification of every signature (dkimpy): key size, signed/over-signed headers, `l=`, body hash mismatch, DNS key snapshot; late verification is flagged (rotated keys) |
-| `arc` | ARC chain validation |
+| `dkim` | independent verification of every signature (dkimpy): key size, signed/over-signed headers, `l=` against the canonicalised body, body hash mismatch, DNS key snapshot; `rsa-sha1` is not verified or counted (RFC 8301); late verification is flagged (rotated keys); upgrades keep the verification of back then |
+| `arc` | ARC chain validation; a chain in which a hop already reported `cv=fail` is `fail` (RFC 8617 §5.2) |
 | `spf` | re-evaluation with the connecting IP taken from the first hop outside the **trust boundary** (provider MTA host patterns, per preset, extendable per account), FCrDNS |
-| `dmarc` | alignment (relaxed/strict) of SPF and DKIM with the From domain, effective policy incl. `sp=`, organisational domain via the Public Suffix List |
+| `dmarc` | alignment (relaxed/strict) of SPF and DKIM with the From domain, effective policy incl. `sp=` and `np=` (RFC 9989, subdomain that does not exist), test mode `t=y`/`pct=0`, organisational domain via the Public Suffix List (not yet the RFC 9989 tree walk) |
 | `indicators` | no network access: links (text ≠ target, IP links, `user@host`, punycode, shorteners, dangerous schemes), forms with password fields, display names containing another address or domain, Reply-To to another (free-mail) domain, multiple From; attachments (executables, double extensions, RTL override, `MZ` header behind a harmless name, content-type mismatch, macros, HTML/SVG, password-protected or executable-containing archives) |
 | `bimi` | record lookup (selector aware), VMC presence, DMARC prerequisites; the check itself fetches nothing – the logo is loaded separately, once per domain and only with the `default` selector, verified (VMC chain), rebuilt from an SVG allowlist and shown only on green, DMARC-authenticated mail |
 

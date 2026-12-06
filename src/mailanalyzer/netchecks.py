@@ -364,7 +364,9 @@ def _domain_of(addr: str | None) -> str:
 def refresh_domains(factory, config, dns=None, now: datetime | None = None, fetcher=https_get,
                     lookup=tlsa_lookup, limit: int = DOMAINS_PER_ROUND) -> int:
     """Check own domains and sender domains of the last 30 days that have no
-    fresh entry yet (or were checked with other switches)."""
+    fresh entry yet (or were checked with other switches). Domains known only from
+    uploads are left out: the HTTPS fetch of their MTA-STS policy would tell their
+    operator that the mail is being looked at (K22) – often an attacker's domain."""
     from sqlalchemy import func, select
 
     from .db import session_scope
@@ -378,7 +380,7 @@ def refresh_domains(factory, config, dns=None, now: datetime | None = None, fetc
         known = {d: (_aware(t), c) for d, t, c in
                  s.execute(select(DomainTransport.domain, DomainTransport.checked_at, DomainTransport.checks))}
         rows = s.execute(select(func.lower(Message.from_addr), func.max(Message.date)).where(
-            Message.from_addr.like("%@%"), Message.date >= now - timedelta(days=30))
+            Message.from_addr.like("%@%"), Message.date >= now - timedelta(days=30), Message.source != "upload")
             .group_by(func.lower(Message.from_addr))).all()
     latest: dict[str, datetime] = {}
     for a, d in rows:
@@ -417,7 +419,8 @@ def refresh_keys(factory, config, now: datetime | None = None, fetcher=https_get
                  limit: int = KEYS_PER_ROUND) -> int:
     """WKD keys for senders of signed OpenPGP mail (last 90 days) whose key is
     not known yet; mails of a sender whose key arrived or changed are checked
-    again (e2e and the findings based on it)."""
+    again (e2e and the findings based on it). Senders known only from uploads are
+    left out, as for the MTA-STS policy (K22)."""
     from sqlalchemy import func, select, update
 
     from .analysis import MODULE_SINCE
@@ -430,7 +433,8 @@ def refresh_keys(factory, config, now: datetime | None = None, fetcher=https_get
         addrs = [a for (a,) in s.execute(
             select(func.lower(Message.from_addr)).join(AnalysisResult, AnalysisResult.message_id == Message.id)
             .where(AnalysisResult.module == "e2e", AnalysisResult.summary.like("OpenPGP%Signatur%"),
-                   Message.date >= now - timedelta(days=90), Message.from_addr.like("%@%"))
+                   Message.date >= now - timedelta(days=90), Message.from_addr.like("%@%"),
+                   Message.source != "upload")
             .group_by(func.lower(Message.from_addr)).order_by(func.max(Message.date).desc()).limit(500))]
         known = {a: (st, _aware(f), fp) for a, st, f, fp in s.execute(
             select(PeerKey.address, PeerKey.status, PeerKey.fetched_at, PeerKey.fingerprint)

@@ -28,6 +28,9 @@
     {% endif %}
     {% endfor %}
   </table>
+  {% for side, X in (("A", A), ("B", B)) %}{% if X.prov and X.prov.authserv_id and not X.prov.trusted %}
+  <p class="muted small">{{ side }}: {{ _("Provider-Ergebnis nicht in der Trust-Boundary – vom Absender fälschbar, nicht verwendet.") }}</p>
+  {% endif %}{% endfor %}
 
   <h2>{{ _("DKIM-Signaturen") }}</h2>
   <div class="cmp-cols">

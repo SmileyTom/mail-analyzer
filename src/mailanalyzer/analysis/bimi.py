@@ -12,7 +12,7 @@ import re
 
 from ..parsing import parse_from
 from .base import AnalysisContext, Module, ModuleResult
-from .dmarccheck import lookup_policy, org_domain, parse_record
+from .dmarccheck import lookup_policy, org_domain, parse_record, testing
 
 _SELECTOR = re.compile(r"\bs\s*=\s*([A-Za-z0-9._-]+)")
 
@@ -58,22 +58,28 @@ class BimiModule(Module):
         if dmarc and dmarc.data.get("record"):
             p = dmarc.data.get("effective_policy") or dmarc.data.get("p")
             pct = str(dmarc.data.get("pct") or "100")
+            t = dmarc.data.get("t")
         else:
-            dtags, _, _ = lookup_policy(ctx, domain)
-            p = (dtags or {}).get("p")
-            pct = (dtags or {}).get("pct", "100")
-        enforced = p in ("quarantine", "reject") and pct == "100"
+            dtags, policy_domain, _ = lookup_policy(ctx, domain)
+            dtags = dtags or {}
+            p = dtags.get("sp", dtags.get("p")) if policy_domain and policy_domain != domain else dtags.get("p")
+            pct = dtags.get("pct", "100")
+            t = dtags.get("t")
+        test = testing({"pct": pct, "t": t})
+        enforced = p in ("quarantine", "reject") and not test
         dmarc_pass = bool(dmarc and dmarc.status == "pass")
-        data.update({"dmarc_policy": p, "dmarc_pct": pct, "dmarc_enforced": enforced,
+        data.update({"dmarc_policy": p, "dmarc_pct": pct, "dmarc_t": t, "dmarc_enforced": enforced,
                      "dmarc_pass": dmarc_pass})
         problems = []
         if not enforced:
             problems.append(f"DMARC-Policy {p or 'fehlt'}" + (f", pct={pct}" if pct != "100" else "")
-                            + " – BIMI verlangt quarantine/reject mit pct=100")
+                            + (f", t={t}" if (t or "").strip().lower() == "y" else "")
+                            + " – BIMI verlangt quarantine/reject ohne Testmodus (pct=100, kein t=y)")
         if dmarc is not None and not dmarc_pass:
             problems.append("DMARC dieser Mail nicht bestanden")
         data["problems"] = problems
-        vmc = " mit VMC/CMC" if tags.get("a") else " ohne Zertifikat (große Postfachanbieter zeigen dann meist kein Logo)"
+        vmc = (" mit VMC/CMC" if tags.get("a")
+               else " ohne Zertifikat (VMC/CMC) – ob ein Logo erscheint, entscheidet das Mailprogramm des Empfängers")
         if problems:
             return ModuleResult("fail", f"Record vorhanden{vmc}, aber: {'; '.join(problems)}", data)
         return ModuleResult("pass", f"Logo darf angezeigt werden{vmc}", data)

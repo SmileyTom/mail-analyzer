@@ -83,7 +83,8 @@ def provider_view(headers: list[dict], ctx: AnalysisContext, arc_headers: list[d
     ARC-Authentication-Results they add inside the boundary instead (K58).
     Without any, the topmost header is shown, but not trusted."""
     inside = len(trusted_headers(ctx, "Authentication-Results"))
-    chosen = [h for i, h in enumerate(headers) if i < inside and ctx.is_trusted_authserv(h["authserv_id"])]
+    used = [i for i, h in enumerate(headers) if i < inside and ctx.is_trusted_authserv(h["authserv_id"])]
+    chosen = [headers[i] for i in used]
     via_arc = False
     if not chosen and arc_headers:
         arc_inside = len(trusted_headers(ctx, "ARC-Authentication-Results"))
@@ -95,9 +96,12 @@ def provider_view(headers: list[dict], ctx: AnalysisContext, arc_headers: list[d
         chosen = [headers[0]]
     shown = next((h for h in chosen if any(r["method"] == "dmarc" for r in h["results"])),
                  chosen[0] if chosen else None)
-    view: dict = {"authserv_id": shown["authserv_id"] if shown else None, "trusted": trusted}
+    view: dict = {"authserv_id": shown["authserv_id"] if shown else None, "trusted": trusted, "used": used}
     if via_arc:
         view["via_arc"] = True
+    if not trusted and shown and ctx.trust_boundary and ctx.is_trusted_authserv(shown["authserv_id"]):
+        # the provider's name, but written below the entry: brought along by the sender (K20)
+        view["below_entry"] = True
     for h in chosen:
         for r in h["results"]:
             view.setdefault(r["method"], r["result"])

@@ -64,9 +64,14 @@ MODULES = {m.name: m for m in REGISTRY}
 # (web.de) and behind hops without a domain name (Gmail, iCloud), several
 # result headers merged; DNS errors are temperror; a guessed connecting IP is
 # marked (SPF keeps its old result when the IP is the same); DMARC records the
-# enforced policy and how it passed.
-MODULE_SINCE = {"received": 9, "auth_results": 9, "spf": 9, "dmarc": 9, "indicators": 8, "bimi": 7,
-                "e2e": 8, "transport": 8}
+# enforced policy and how it passed, np= for subdomains that do not exist.
+# DKIM and ARC keep the verification of back then (see DkimModule._reread):
+# l= measured on the canonical body, rsa-sha1 no longer counts, a chain dkimpy
+# reported as ended is "fail"; BIMI sees t=y as test mode and the policy of a
+# subdomain. Route: provider hops below the entry are marked as the sender's,
+# webmail over HTTPS counts as TLS; transport says "without recognisable TLS".
+MODULE_SINCE = {"received": 9, "auth_results": 9, "dkim": 9, "arc": 9, "spf": 9, "dmarc": 9,
+                "indicators": 9, "bimi": 9, "e2e": 8, "transport": 9}
 
 
 def modules_for_upgrade(from_version: int, configured: list[str]) -> list[str]:
@@ -141,7 +146,8 @@ def store_results(s: Session, msg: Message, results: dict[str, ModuleResult], dn
     if "dkim" in results:
         domains = results["dkim"].data.get("domains", [])
         msg.dkim_domains = f" {' '.join(domains)} " if domains else None
-        msg.auth_checked_at = now   # the keys of today – not moved by upgrades that keep DKIM
+        if not results["dkim"].data.get("kept"):
+            msg.auth_checked_at = now   # the keys of today – an upgrade that keeps DKIM leaves it
     msg.analysis_version = PIPELINE_VERSION
     msg.analyzed_at = now
 
@@ -208,7 +214,9 @@ class AnalysisRunner:
             prior: dict[str, ModuleResult] = {}
             previous: dict[str, ModuleResult] = {}
             earlier_dns: list[dict] = []
-            if set(modules) != set(configured):
+            if not full:
+                # an upgrade – even one that runs every module keeps what must not be checked
+                # again (DKIM with today's keys, SPF for the same IP): the modules get ``previous``
                 stored = latest_results(s, msg.id)
                 prior = {k: ModuleResult(r.status, r.summary or "", r.result or {})
                          for k, r in stored.items() if k in MODULES and k not in modules}

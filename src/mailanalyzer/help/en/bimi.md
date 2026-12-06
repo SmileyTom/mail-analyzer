@@ -11,13 +11,13 @@ summary: >-
 ## In one sentence {#kurz}
 
 BIMI lets a company show its logo next to its messages – but only when the message provably
-comes from it, and the logo is only trustworthy with a verified mark certificate.
+comes from it, and the logo only carries weight with a verified mark certificate.
 
 ## In everyday terms {#alltag}
 
-Anyone can print a logo on an envelope. A quality seal handed out by an independent body after
-checking that the brand really belongs to that company is something else. The mark certificate
-(VMC) is that kind of seal.
+Anyone can print a logo on an envelope. A stamp handed out by an independent body after
+checking that the brand really belongs to that company is something else. Whether the company is
+reputable, the stamp doesn't say. The mark certificate (VMC) is that kind of stamp.
 
 ## How it works {#wie}
 
@@ -31,7 +31,7 @@ checking that the brand really belongs to that company is something else. The ma
 
 **Without a certificate**, anyone running a domain with a strict DMARC rule can publish any
 logo – including another company's. **With a certificate**, a certification authority has
-checked that logo and domain belong to the same brand.
+checked that logo and domain belong to the same brand – not that the company is trustworthy.
 
 Even then: the logo confirms the domain. Whether it's the domain you expect, the address tells
 you.
@@ -70,15 +70,18 @@ look at the sender address.
 [[details:For experts]]
 - Record `<selector>._bimi.<domain>` (fallback: organisational domain), tags `l=` (SVG) and `a=`
   (PEM with VMC/CMC). Neither `l=` nor `a=`: opt-out (`neutral`).
-- Module requirements: `p=quarantine` or `reject` with `pct=100`, and DMARC `pass` for this
-  message. A certificate isn't needed for `pass`; the summary says "with VMC/CMC" or "without
-  certificate".
+- Module requirements: `p=quarantine` or `reject` without test mode (`pct=100`, no `t=y`), and
+  DMARC `pass` for this message; for a subdomain the policy DMARC applies to it counts (`sp=` of
+  the organisational domain). A certificate isn't needed for `pass`; the summary says "with
+  VMC/CMC" or "without certificate".
 - The analysis honours a `BIMI-Selector` header. The logo itself is only fetched with the
   `default` selector – a per-recipient selector would turn the logo into a tracking pixel.
 - Fetched by the server, never by the browser: once per domain, HTTPS only, no private addresses,
   32 KB limit (SVG), re-checked after 7 days.
 - With a certificate, the logo comes from the certificate itself (logotype extension, RFC 3709).
   The chain must end at a recognised BIMI root; the certificate must be valid, carry the BIMI
-  key usage (`1.3.6.1.5.5.7.3.31`) and name the domain.
+  key usage (`1.3.6.1.5.5.7.3.31`) and name the domain. Revocation (CRL, OCSP) is not checked.
+- A `BIMI-Location` header should come from the provider; the sender can set one just as well.
+  The app only shows it and does not use it.
 - Every SVG is rebuilt from an allowlist (SVG Tiny PS): no scripts, no external references.
 [[/details]]

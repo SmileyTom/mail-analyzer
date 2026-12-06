@@ -48,7 +48,7 @@ the message carries an ARC chain, a separate section shows every link of the cha
 - [[pill:none]] – the message carries no ARC chain.
 - [[pill:neutral]] – can't be checked because only the header lines are stored.
 
-The traffic light doesn't take ARC into account. It's extra information for a closer look.
+The traffic light doesn't judge the ARC chain. It's extra information for a closer look.
 
 [[shot:auth-arc|The ARC section in the Authentication tab]]
 
@@ -63,9 +63,12 @@ a stop you know suggests the message was genuine to begin with.
 - RFC 8617. Per instance `i=`: `ARC-Authentication-Results` (AAR), `ARC-Message-Signature` (AMS,
   DKIM-like over headers and body) and `ARC-Seal` (AS, over the chain so far).
 - Shown: `cv=` (`pass`/`fail`/`none`) of the chain validation (dkimpy `arc_verify`) and the
-  checked fields per instance.
-- The app does not judge whether the sealing domains are trustworthy. `ARC-Authentication-Results`
-  are parsed but feed neither DMARC nor the traffic light.
+  checked fields per instance. If a hop already reported `cv=fail`, the chain is broken and the
+  result is `fail` (RFC 8617 §5.2); `none` only means "no ARC headers".
+- The app does not judge whether the sealing domains are trustworthy; the chain feeds neither
+  DMARC nor the traffic light. One exception: if your own provider added no
+  `Authentication-Results` inside the trust boundary but an `ARC-Authentication-Results`, that
+  counts as its result at delivery (see [DMARC](dmarc#fachleute)).
 - If mail reaches you through your own trusted forwarder, it is often better to add its hosts to
   the account's trust boundary, see [Route](mail-route#fachleute).
 [[/details]]

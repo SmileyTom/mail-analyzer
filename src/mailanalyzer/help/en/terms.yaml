@@ -19,8 +19,8 @@ spf:
 dkim:
   title: DKIM
   text: >-
-    A digital seal from the sending server. If it checks out, the message wasn't changed in transit
-    and comes from the domain that sealed it.
+    A digital seal from the sending server. If it checks out, the sealed parts weren't changed in
+    transit, and the domain that sealed it vouches for the message.
   diagram: dkim
   more: dkim
   results:
@@ -29,7 +29,7 @@ dkim:
     none: "The message carries no seal."
     neutral: "Can't be checked – only the header lines are stored."
     temperror: "The key couldn't be fetched from DNS at that moment."
-    permerror: "The key is unusable, for example too short."
+    permerror: "The key is unusable (too short, for example), or the seal uses the obsolete algorithm rsa-sha1."
 
 dmarc:
   title: DMARC
@@ -71,7 +71,7 @@ arc:
   title: ARC
   text: >-
     A chain of seals for forwarders and mailing lists. Every stop in between confirms how the
-    message reached it. The traffic light doesn't use ARC.
+    message reached it. The traffic light doesn't judge the chain.
   diagram: arc
   more: arc
   results:
@@ -96,8 +96,9 @@ bimi:
 vmc:
   title: Mark certificate (VMC)
   text: >-
-    An authority uses it to confirm that a logo belongs to the brand behind the domain. By default
-    the app only shows logos that come with such a certificate.
+    An authority uses it to confirm that a logo belongs to the brand behind the domain – not that
+    the company is trustworthy. By default the app only shows logos that come with such a
+    certificate.
   diagram: bimi
   more: bimi#wie
 

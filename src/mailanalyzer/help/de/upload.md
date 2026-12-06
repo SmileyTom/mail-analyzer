@@ -67,5 +67,7 @@ Dort fehlen die Original-Kopfzeilen.
   in einer Received-Zeile, die auch vom Absender stammen kann. Bei hochgeladenen Mails bestätigt
   deshalb nur ein gültiges Siegel (DKIM) den Absender.
 
-Die Mails bleiben auf deinem Rechner. Für die Prüfung fragt die App nur öffentliche
-DNS-Einträge ab.
+Die Mails bleiben auf deinem Rechner. Für die Prüfung fragt die App öffentliche DNS-Einträge ab;
+der Betreiber der Absender-Domain kann sehen, dass seine Einträge abgefragt wurden. Abrufe übers
+Web (MTA-STS-Regel, Markenlogo, Schlüssel aus dem Web Key Directory) macht die App für Absender,
+die sie nur aus hochgeladenen Mails kennt, nicht.

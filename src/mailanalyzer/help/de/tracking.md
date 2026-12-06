@@ -47,7 +47,7 @@ Newslettern üblich.
   Stilvorlagen sind gesperrt.
 - Klick-Tracking eines Versanddienstes meldet der Reiter **Auffälligkeiten** als [[pill:warn]].
 - Markenlogos ([BIMI](bimi)) lädt die App selbst, einmal pro Domain – nie dein Browser beim
-  Öffnen einer Mail.
+  Öffnen einer Mail, und nie für Domains, die sie nur aus hochgeladenen Mails kennt.
 
 [[shot:remote-blocked|Hinweis über der Mail: externe Inhalte blockiert]]
 

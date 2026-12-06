@@ -37,7 +37,7 @@
       {% if h.from_ip %}<div>{{ h.from_ip }}{% if not h.public_ip %} <span class="muted">{{ _("(intern)") }}</span>{% endif %}</div>{% endif %}
       {% if boundary.hop_index is not none and boundary.hop_index == h.index %}<span class="st s-info">{{ _("Absender laut Trust-Boundary") }}</span>
       {% elif entry_index is not none and entry_index == h.index %}<span class="st s-info"{{ hx_attrs("trust-boundary") }}>{{ _("Einlieferung beim Provider") }}</span>{% endif %}</td>
-    <td class="mono">{{ h.by_host or "–" }}{% if h.trusted_by %} <span class="st s-pass" title="{{ _("in Trust-Boundary") }}">{{ _("Provider") }}</span>{% endif %}</td>
+    <td class="mono">{{ h.by_host or "–" }}{% if h.trusted_by and h.provider is defined and not h.provider %} <span class="st s-neutral"{{ hx_attrs("trust-boundary") }}>{{ _("laut Absender (nicht überprüfbar)") }}</span>{% elif h.trusted_by %} <span class="st s-pass" title="{{ _("in Trust-Boundary") }}">{{ _("Provider") }}</span>{% endif %}</td>
     <td class="mono">{{ h.protocol or "–" }}{% if h.tls %}<div>{{ h.tls|at }}{% if h.cipher %} {{ h.cipher }}{% endif %}</div>{% endif %}</td>
   </tr>
   {% endfor %}

@@ -98,8 +98,13 @@ deine Absender geschützt sind.
 ## Für Fachleute {#fachleute}
 
 [[details:Für Fachleute]]
-- RFC 7489. Record unter `_dmarc.<From-Domain>`, sonst `_dmarc.<Org-Domain>`; Org-Domain über
-  die Public Suffix List. Wird der Record an der Org-Domain gefunden, gilt `sp=` (falls gesetzt).
+- RFC 7489 mit Teilen von RFC 9989 (DMARCbis, 2026). Record unter `_dmarc.<From-Domain>`, sonst
+  `_dmarc.<Org-Domain>`; die Org-Domain bestimmt die App noch über die Public Suffix List, nicht
+  über die DNS-Suche entlang der Domain-Hierarchie von RFC 9989 – die Ergebnisse weichen nur
+  selten ab. Wird der Record an der Org-Domain gefunden, gilt `sp=` (falls gesetzt); existiert die
+  Subdomain nicht (NXDOMAIN oder keine Antwort für A, AAAA und MX), gilt `np=` (falls gesetzt).
+- Testmodus: `t=y` (RFC 9989) und `pct=0` gelten als „nur Test“; die Regel wird angezeigt, aber
+  nicht als durchgesetzt gewertet.
 - Alignment nach `adkim=`/`aspf=` (`r` Standard, `s` strikt). DKIM: `d=` einer bestandenen
   Signatur; SPF: Domain aus `MAIL FROM` (bzw. HELO).
 - Die eigene Prüfung baut auf den eigenen DKIM- und SPF-Ergebnissen auf. `p=`, `sp=`, `pct=` und

@@ -53,8 +53,9 @@ seriously it takes encryption – they say nothing about whether a single messag
 
 [[shot:tab-crypto-transport|In the Encryption tab: TLS per station and the checks of the sender domain]]
 
-If a sender domain demands TLS and the message still passed a station without it, a note says
-so. These checks do not affect the traffic light.
+If the sender domain requires TLS for mail it receives and this message passed a station
+without recognisable TLS, a note says so. The rule does not apply to the domain's own outgoing mail –
+the note is only a hint. These checks do not affect the traffic light.
 
 ### DANE “not checkable” {#nicht-pruefbar}
 

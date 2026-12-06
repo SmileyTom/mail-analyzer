@@ -155,14 +155,17 @@ def test_bimi(fake_spf):  # noqa: F811
 
 
 def test_upgrade_runs_only_new_modules(factory, store, fake_spf):  # noqa: F811
-    raw = mail(html='<a href="http://198.51.100.9/">Login</a>')
+    raw = (b"DKIM-Signature: v=1; a=rsa-sha256; d=old.example; s=sel; h=from; bh=AAAA; b=AAAA\r\n"
+           + mail(html='<a href="http://198.51.100.9/">Login</a>'))
     sha = store.put(raw)
     with session_scope(factory) as s:
         msg = Message(sha256=sha, size=len(raw), source="upload", analysis_version=1,
                       auth_dkim="pass", subject="x")
         s.add(msg)
         s.flush()
-        s.add(AnalysisResult(message_id=msg.id, module="dkim", status="pass", summary="old", result={}))
+        s.add(AnalysisResult(message_id=msg.id, module="dkim", status="pass", summary="old",
+                             result={"signatures": [{"d": "old.example", "s": "sel", "a": "rsa-sha256",
+                                                     "result": "pass"}]}))
         mid = msg.id
     dns = FakeDns({})
     runner = AnalysisRunner(AppConfig(accounts=[]), factory, store, dns_client=dns)
@@ -171,9 +174,10 @@ def test_upgrade_runs_only_new_modules(factory, store, fake_spf):  # noqa: F811
         msg = s.get(Message, mid)
         mods = sorted(s.scalars(select(AnalysisResult.module).where(AnalysisResult.message_id == mid)))
         assert msg.content_risk == "high" and msg.auth_dkim == "pass" and msg.analysis_version == PIPELINE_VERSION
-    assert mods == ["auth_results", "bimi", "dkim", "dmarc", "dns", "e2e", "indicators", "received", "spf",
-                    "transport"]
-    assert not any("_domainkey" in q[0] for q in dns.queries)  # DKIM not re-verified
+    # dkim twice: the stored row and the kept one of the upgrade
+    assert mods == ["arc", "auth_results", "bimi", "dkim", "dkim", "dmarc", "dns", "e2e", "indicators", "received",
+                    "spf", "transport"]
+    assert not any("_domainkey" in q[0] for q in dns.queries)  # DKIM not re-verified, its old result kept
 
 
 def test_sentence_is_not_a_domain_and_esp_tracking_is_a_hint():

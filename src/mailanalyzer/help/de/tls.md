@@ -4,8 +4,8 @@ section: knowledge
 order: 80
 keywords: [TLS, Verschlüsselung, Transport, STARTTLS, ESMTPS, abhören, MTA-STS, DANE]
 summary: >-
-  TLS verschlüsselt die Verbindung zwischen zwei Servern, damit unterwegs niemand mitliest. Die
-  App zeigt, was die Server darüber in die Mail geschrieben haben – mehr nicht.
+  TLS verschlüsselt die Verbindung zwischen zwei Servern, damit niemand mitliest, der die Leitung
+  abhört. Die App zeigt, was die Server darüber in die Mail geschrieben haben – mehr nicht.
 ---
 
 ## In einem Satz {#kurz}
@@ -23,8 +23,9 @@ Stationen. In der Station selbst wird der Brief ausgeladen und liegt offen da.
 
 [[diagram:tls]]
 
-Wenn zwei Server sich verbinden, handeln sie eine Verschlüsselung aus. Danach kann niemand auf
-der Leitung mitlesen oder unbemerkt etwas ändern.
+Wenn zwei Server sich verbinden, handeln sie eine Verschlüsselung aus. Danach kann niemand, der
+die Leitung nur abhört, mitlesen. Gegen einen Angreifer, der sich gezielt dazwischenschaltet,
+schützt das erst, wenn der Empfänger es mit [MTA-STS oder DANE](mta-sts) verlangt.
 
 Drei Dinge leistet TLS **nicht**:
 
@@ -40,10 +41,10 @@ Die App liest nur, was die Server selbst in ihre Stempel („Received“) geschr
   sie notiert wurde.
 - Die Zusammenfassung über der Route nennt Stationen im Internet ohne erkennbares TLS.
 - Kam die Mail bei deinem Provider ohne erkennbares TLS an, steht dort ein Hinweis.
-- Die [Statistik](statistics) zeigt unter „Verschlüsselung beim Transport“, wie viele Mails
-  ganz, teilweise oder gar nicht verschlüsselt reisten.
+- Die [Statistik](statistics) zeigt unter „Verschlüsselung beim Transport“, bei wie vielen Mails
+  TLS an allen, an einigen oder an keiner Station erkennbar war.
 
-- Der Reiter **Verschlüsselung** bewertet jede Station (gut, veraltet, ohne TLS) und zeigt, ob
+- Der Reiter **Verschlüsselung** bewertet jede Station (gut, veraltet, ohne erkennbares TLS) und zeigt, ob
   die Absender-Domain und die Domains deiner Postfächer [MTA-STS, DANE und TLS-RPT](mta-sts) nutzen.
 
 TLS beeinflusst die Ampel nicht. Zertifikate der beteiligten Server prüft die App nicht.

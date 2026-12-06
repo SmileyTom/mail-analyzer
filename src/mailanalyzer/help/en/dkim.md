@@ -4,14 +4,14 @@ section: knowledge
 order: 40
 keywords: [DKIM, signature, seal, modified, key, DomainKeys, selector, body hash, l=]
 summary: >-
-  The sending server seals the message digitally. If the seal checks out on arrival, the message
-  wasn't changed in transit and comes from the domain that sealed it.
+  The sending server seals the message digitally. If the seal checks out on arrival, the sealed
+  parts weren't changed in transit, and the domain that sealed it vouches for the message.
 ---
 
 ## In one sentence {#kurz}
 
-DKIM is a digital seal: if it's intact, the message wasn't changed in transit and the sealing
-domain sent it.
+DKIM is a digital seal: if it's intact, the sealed parts weren't changed in transit, and the
+sealing domain vouches for the message.
 
 ## In everyday terms {#alltag}
 
@@ -24,7 +24,7 @@ crest looked like and could compare.
 [[diagram:dkim]]
 
 1. The sending server computes a kind of fingerprint of the text and important header lines
-   (sender, subject, date …). It encrypts that with a **private key**. The result is the seal,
+   (sender, subject, date …). It signs that with a **private key**. The result is the seal,
    and it travels with the message.
 2. The domain publishes the matching **public key** – the well-known crest – in DNS.
 3. The recipient fetches that key and checks the seal. If it fits, the result is [[pill:pass]].
@@ -34,7 +34,8 @@ sender you see – newsletter services often seal with their own. Whether the tw
 is checked by [DMARC](dmarc#alignment).
 
 If anyone changes the message after sealing – a mailing list adding a footer, for instance – the
-seal breaks.
+seal breaks. The seal doesn't say who sent the message last: anyone can send a sealed message
+again unchanged.
 
 ## What you see in the app {#ergebnis}
 
@@ -47,7 +48,8 @@ lines are sealed and how long the key is.
 - [[pill:none]] – the message carries no seal.
 - [[pill:neutral]] – can't be checked because only the header lines are stored.
 - [[pill:temperror]] – the key couldn't be fetched from DNS at that moment.
-- [[pill:permerror]] – the key is unusable, for example too short.
+- [[pill:permerror]] – the key is unusable (too short, for example), or the seal uses the
+  obsolete algorithm rsa-sha1.
 
 The app checks with the key that is in DNS **at the time of its check**. For old messages – say,
 when a mailbox is read in for the first time – that is long after delivery. Senders replace their
@@ -72,8 +74,11 @@ A [[pill:fail]] on a message from a mailing list or a forwarding is often harmle
 - Shown per signature: `d=`, `s=`, `a=`, `c=`, `i=`, `t=`/`x=`, header list `h=`, over-signed
   headers, headers present but not signed (`subject`, `to`, `date`, `reply-to`, `cc`), "From is
   not signed!", key record with fetch time, revoked keys (empty `p=`).
-- `l=`: if the body is longer than signed, the indicators module reports "Unsigned content
-  appended" – judged on the signature that makes DMARC pass.
+- `l=` counts the bytes of the body after the canonicalisation given in `c=` (RFC 6376 §3.4.4,
+  §3.5). If the canonical body is longer than signed, the indicators module reports "Unsigned
+  content appended" – judged on the signature that makes DMARC pass.
+- `a=rsa-sha1` is neither verified nor counted, per RFC 8301 §3.1 (`permerror`); such a
+  signature never contributes to DMARC.
 - Duplicate visible headers (`Subject`, `To`, `Cc`, `Date`, `Reply-To`) that aren't over-signed:
   "Header twice – the shown value is not reliably signed".
 - Headers only stored (large message or uploaded internet headers): `b=` is verified over the
@@ -83,4 +88,6 @@ A [[pill:fail]] on a message from a mailing list or a forwarding is often harmle
   result at delivery; without one, a DMARC `fail` turns yellow, see [DMARC](dmarc#ergebnis).
 - If a key cannot be fetched because of a DNS error (timeout, SERVFAIL), the signature shows
   `temperror` instead of `fail`; the result is `temperror` when no signature passes.
+- App updates don't verify DKIM again – today's keys often no longer fit old messages. Only what
+  needs no key is judged again (`l=`, algorithm); the time of the check stays.
 [[/details]]

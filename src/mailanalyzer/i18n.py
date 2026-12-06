@@ -473,10 +473,11 @@ EN: dict[str, str] = {
     "pct=": "pct=", "→ angewendet:": "→ applied:", "Alignment": "Alignment", "adkim=": "adkim=", "aspf=": "aspf=",
     "DKIM aligned": "DKIM aligned", "nein": "no", "(signiert:": "(signed:", "SPF aligned": "SPF aligned", "ja": "yes",
     ", SPF": ", SPF", "nicht pass": "not pass", "rua": "rua", "BIMI": "BIMI", "._bimi.": "._bimi.",
-    "Logo (l=)": "Logo (l=)", "(nicht geladen – externer Inhalt)": "(not loaded – remote content)",
+    "Logo (l=)": "Logo (l=)", "(nicht direkt vom Browser geladen)": "(not loaded by your browser)",
     "Zertifikat (a=)": "Certificate (a=)", "DMARC-Voraussetzung": "DMARC prerequisite", "erfüllt": "met",
     "nicht erfüllt": "not met", "BIMI-Selector": "BIMI-Selector", "BIMI-Location": "BIMI-Location",
-    "(vom Provider gesetzt)": "(set by the provider)", "ARC": "ARC", "Kette": "Chain", "cv=": "cv=",
+    "(sollte vom Provider stammen – sonst vom Absender gesetzt und bedeutungslos)":
+        "(should come from the provider – otherwise set by the sender and meaningless)", "ARC": "ARC", "Kette": "Chain", "cv=": "cv=",
     "Authentication-Results": "Authentication-Results",
     "(oben = zuletzt hinzugefügt; nur vom eigenen Provider vertrauenswürdig)":
         "(top = added last; only trustworthy from your own provider)",
@@ -781,7 +782,6 @@ EN: dict[str, str] = {
     'Wann kommen Mails?': 'When does mail arrive?',
     'Wochentag × Uhrzeit': 'weekday × time of day',
     'Zustelldauer': 'Delivery time',
-    'alle Stationen verschlüsselt': 'all hops encrypted',
     'aller Mails sind Newsletter oder Verteiler (mit Abmelde-Link oder List-Id).': 'of all messages are newsletters or mailing lists (with unsubscribe link or List-Id).',
     'bei 9 von 10 Mails höchstens': 'at most, for 9 out of 10 messages',
     'davon Anhänge': 'of which attachments',
@@ -791,10 +791,12 @@ EN: dict[str, str] = {
     'none': 'none',
     'quarantine': 'quarantine',
     'reject': 'reject',
-    'teilweise verschlüsselt': 'partly encrypted',
     'typisch (Median)': 'typical (median)',
     'unbekannt': 'unknown',
     'unverschlüsselt': 'unencrypted',
+    'TLS an allen Stationen erkennbar': 'TLS recognisable at all stops',
+    'TLS an einigen Stationen erkennbar': 'TLS recognisable at some stops',
+    'an keiner Station TLS erkennbar': 'no TLS recognisable at any stop',
     'Statistik': 'Statistics',
     # credits
     "mail-analyzer ist ein Open-Source-Projekt von": "mail-analyzer is an open-source project by",
@@ -1666,6 +1668,8 @@ _ANALYSIS_PATTERNS: list[tuple[str, str]] = [
     (r"Signatur schon über die Kopfzeilen ungültig – (?P<rest>.*)",
      "signature invalid even over the header section – {rest}"),
     (r"keine ARC-Kette", "no ARC chain"),
+    (r"cv=fail – Kette gebrochen, eine Station meldete schon cv=fail \((?P<n>\d+) Instanz\(en\)\)",
+     "cv=fail – chain broken, a hop had already reported cv=fail ({n} instance(s))"),
     (r"cv=(?P<cv>\S+) \((?P<n>\d+) Instanz\(en\)\)", "cv={cv} ({n} instance(s))"),
     # DMARC
     (r"Absender nicht eindeutig: (?P<why>.*)", "sender not unambiguous: {why}"),
@@ -1752,10 +1756,13 @@ _ROUTE_SUMMARY = re.compile(r"(?P<n>\d+) Hops(?:, Gesamtdauer (?P<d>[^,]+))?"
                             r"(?:, (?P<t>\d+) öffentliche\(r\) Hop\(s\) ohne erkennbares TLS)?"
                             r"(?:, (?P<a>\d+) Auffälligkeit\(en\))?")
 _EN_WORDS = {" Tage": " days", "fehlt": "missing", " mit VMC/CMC": " with VMC/CMC",
-             " ohne Zertifikat (große Postfachanbieter zeigen dann meist kein Logo)":
-                 " without certificate (large mailbox providers then usually show no logo)",
+             " ohne Zertifikat (VMC/CMC) – ob ein Logo erscheint, entscheidet das Mailprogramm des Empfängers":
+                 " without certificate (VMC/CMC) – whether a logo appears is up to the recipient's mail program",
              "DMARC dieser Mail nicht bestanden": "DMARC of this mail not passed",
-             "DMARC-Policy ": "DMARC policy "}
+             "DMARC-Policy ": "DMARC policy ",
+             " – BIMI verlangt quarantine/reject ohne Testmodus (pct=100, kein t=y)":
+                 " – BIMI requires quarantine/reject without test mode (pct=100, no t=y)",
+             " – BIMI verlangt quarantine/reject mit pct=100": " – BIMI requires quarantine/reject with pct=100"}
 
 
 def _words(text: str) -> str:
@@ -1961,7 +1968,7 @@ EN.update({
     "nicht prüfbar": "not checkable",
     "nicht prüfbar – kein validierender Resolver eingestellt": "not checkable – no validating resolver configured",
     "nur für einen Teil der MX": "only for some of the MX",
-    "ohne TLS": "without TLS",
+    "ohne erkennbares TLS": "no recognisable TLS",
     "passt nicht zum Absender": "does not match the sender",
     "passt zum Absender": "matches the sender",
     "signiert": "signed",
@@ -2005,8 +2012,8 @@ EN.update({
         "Encrypted part between unencrypted HTML parts – a typical EFAIL pattern.",
     "Nur ein Teil der Mail ist geschützt – {parts} weitere(r) Textteil(e) ohne Schutz (z. B. Fußzeile einer Mailingliste).":
         "Only part of the message is protected – {parts} more text part(s) without protection (e.g. a mailing list footer).",
-    "Die Absender-Domain verlangt für ihre eingehende Mail TLS (MTA-STS oder DANE) – diese Mail lief trotzdem über eine Station ohne TLS.":
-        "The sender domain demands TLS for its incoming mail (MTA-STS or DANE) – this message still passed a station without TLS.",
+    "Die Absender-Domain verlangt TLS für Mail, die sie empfängt (MTA-STS oder DANE). Diese Mail lief über eine Station ohne erkennbares TLS – für ihren eigenen Versand ist das keine Pflicht, aber ungewöhnlich.":
+        "The sender's domain requires TLS for mail it receives (MTA-STS or DANE). This message passed a station without recognisable TLS – not required for its own outgoing mail, but unusual.",
     # findings, verdict and statistics
     "Digitale Signatur ungültig": "Digital signature invalid",
     "Signatur gehört nicht zur Absenderadresse": "Signature does not belong to the sender address",
@@ -2050,6 +2057,8 @@ _SUMMARY_PARTS = {"verschlüsselt": "encrypted", "Signatur gültig": "signature 
                   "S/MIME": "S/MIME", "OpenPGP": "OpenPGP", "OpenPGP + S/MIME": "OpenPGP + S/MIME"}
 _SUMMARY_RE = [(re.compile(r"verschlüsselt an (\d+) Empfänger"), "encrypted to {} recipient(s)"),
                (re.compile(r"Zustellung (.+)"), "delivery {}"),
+               (re.compile(r"(\d+) öffentliche\(r\) Hop\(s\) ohne erkennbares TLS"),
+                "{} public hop(s) without recognisable TLS"),
                (re.compile(r"(\d+) öffentliche\(r\) Hop\(s\) ohne TLS"), "{} public hop(s) without TLS"),
                (re.compile(r"(\d+) Hop\(s\) mit veraltetem TLS"), "{} hop(s) with outdated TLS")]
 _analysis_base = analysis
@@ -2067,7 +2076,9 @@ def _summary_part(p: str) -> str | None:
 
 # stored texts from older versions, worded without statements about other products (since 1.8.3)
 _REWORDED = {" ohne Zertifikat (Gmail/Apple zeigen dann kein Logo)":
-             " ohne Zertifikat (große Postfachanbieter zeigen dann meist kein Logo)"}
+             " ohne Zertifikat (VMC/CMC) – ob ein Logo erscheint, entscheidet das Mailprogramm des Empfängers",
+             " ohne Zertifikat (große Postfachanbieter zeigen dann meist kein Logo)":
+             " ohne Zertifikat (VMC/CMC) – ob ein Logo erscheint, entscheidet das Mailprogramm des Empfängers"}
 
 
 def analysis(text: str | None, lang: str = "de") -> str:  # noqa: F811 – extends the function above
@@ -2537,6 +2548,19 @@ EN.update({
     "Ausgewertet mit den DNS-Einträgen zum Zeitpunkt der Prüfung (siehe DNS-Tab). Trust-Boundary:":
         "Evaluated with the DNS records at the time of the check (see the DNS tab). Trust boundary:",
     "nur Test – durchgesetzt:": "test only – enforced:",
+    "Absender-Domain existiert nicht": "sender domain does not exist",
+    "laut Absender (nicht überprüfbar)": "claimed by the sender (not verifiable)",
+    ", unterhalb der Einlieferung – vom Absender mitgebracht, nicht verwendet":
+        ", below the provider's entry – brought along by the sender, not used",
+    "verwendet": "used",
+    "nicht in der Trust-Boundary – vom Absender fälschbar, nicht verwendet":
+        "outside the trust boundary – can be forged by the sender, not used",
+    "Provider-Ergebnis nicht in der Trust-Boundary – vom Absender fälschbar, nicht verwendet.":
+        "Provider result outside the trust boundary – can be forged by the sender, not used.",
+    "Veraltetes Verfahren rsa-sha1 – nach RFC 8301 nicht geprüft und nicht gewertet.":
+        "Obsolete algorithm rsa-sha1 – not checked and not counted, per RFC 8301.",
+    "Kette gebrochen: Eine Station hatte sie schon als ungültig gemeldet (cv=fail).":
+        "Chain broken: a hop had already reported it as invalid (cv=fail).",
     "– einliefernde IP nur geschätzt (keine Trust-Boundary), bestätigt den Absender nicht allein":
         "– connecting IP only guessed (no trust boundary), does not confirm the sender alone",
     ", aus ARC": ", from ARC",

@@ -43,7 +43,7 @@ fail and without DMARC.
 - **Protection level of senders** – which [DMARC policy](dmarc#policy) your senders publish;
   “reject” protects best. Frequent senders without protection are named.
 - **DKIM keys** – key lengths; RSA below 2048 bits is considered weak.
-- **Encryption in transit** – how many messages were transferred with [TLS](tls).
+- **Encryption in transit** – for how many messages [TLS](tls) was recognisable at the stops.
 
 **Mailboxes**
 

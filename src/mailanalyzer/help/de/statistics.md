@@ -43,7 +43,7 @@ DMARC pass, fail und ohne DMARC.
 - **Schutzniveau der Absender** – welche [DMARC-Regel](dmarc#policy) deine Absender
   veröffentlichen; „reject“ schützt am besten. Häufige Absender ohne Schutz werden genannt.
 - **DKIM-Schlüssel** – Schlüssellängen; unter 2048 Bit gilt RSA als schwach.
-- **Verschlüsselung beim Transport** – wie viele Mails mit [TLS](tls) übertragen wurden.
+- **Verschlüsselung beim Transport** – bei wie vielen Mails [TLS](tls) an den Stationen erkennbar war.
 
 **Postfächer**
 

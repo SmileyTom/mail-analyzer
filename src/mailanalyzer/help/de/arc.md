@@ -49,7 +49,7 @@ Trägt die Mail eine ARC-Kette, zeigt ein eigener Abschnitt jedes Glied der Kett
 - [[pill:none]] – die Mail trägt keine ARC-Kette.
 - [[pill:neutral]] – nicht prüfbar, weil nur die Kopfzeilen gespeichert sind.
 
-Die Ampel berücksichtigt ARC nicht. Es ist eine Zusatzinformation für den genaueren Blick.
+Die Ampel bewertet die ARC-Kette nicht. Sie ist eine Zusatzinformation für den genaueren Blick.
 
 [[shot:auth-arc|Der ARC-Abschnitt im Reiter Authentifizierung]]
 
@@ -65,9 +65,12 @@ war.
 - RFC 8617. Pro Instanz `i=`: `ARC-Authentication-Results` (AAR), `ARC-Message-Signature`
   (AMS, DKIM-ähnlich über Header und Body) und `ARC-Seal` (AS, über die bisherige Kette).
 - Angezeigt wird `cv=` (`pass`/`fail`/`none`) der Kettenprüfung (dkimpy `arc_verify`) und je
-  Instanz die geprüften Felder.
-- Die App bewertet nicht, ob die versiegelnden Domains vertrauenswürdig sind. Die
-  `ARC-Authentication-Results` werden mitgelesen, fließen aber nicht in DMARC oder die Ampel ein.
+  Instanz die geprüften Felder. Hat eine Station schon `cv=fail` gemeldet, ist die Kette
+  gebrochen und das Ergebnis `fail` (RFC 8617 §5.2); `none` heißt nur „keine ARC-Header“.
+- Die App bewertet nicht, ob die versiegelnden Domains vertrauenswürdig sind; die Kette fließt
+  nicht in DMARC oder die Ampel ein. Einzige Ausnahme: Hat dein eigener Provider innerhalb der
+  Trust-Boundary kein `Authentication-Results`, aber ein `ARC-Authentication-Results` gesetzt,
+  gilt dieses als sein Ergebnis bei der Zustellung (siehe [DMARC](dmarc#fachleute)).
 - Kommt Mail über einen eigenen, vertrauenswürdigen Weiterleiter, ist es oft besser, dessen
   Hosts in die Trust-Boundary des Kontos aufzunehmen, siehe [Route](mail-route#fachleute).
 [[/details]]

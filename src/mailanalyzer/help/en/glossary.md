@@ -21,8 +21,8 @@ The key terms from A to Z. Follow the link to read the full article.
 - **BIMI** – A way for companies to have their logo shown next to their messages. → [BIMI](bimi)
 - **Display name** – The freely chosen name in front of the address, such as "Customer Service".
   → [Phishing tricks](phishing-tricks#display-name)
-- **DKIM** – A digital seal showing the message wasn't changed in transit and was sealed by this
-  domain. → [DKIM](dkim)
+- **DKIM** – A digital seal showing that the sealed parts weren't changed in transit and that
+  this domain vouches for the message. → [DKIM](dkim)
 - **DMARC** – A domain's house rule: the sender you see must be confirmed by SPF or DKIM.
   → [DMARC](dmarc)
 - **DNS** – The internet's public phone book. Domains publish their servers, keys and rules

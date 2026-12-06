@@ -314,7 +314,7 @@ def load_logo(domain: str, dns, allow_without_cert: bool, now: datetime | None =
               fetcher=fetch, roots=None) -> LogoResult:
     """Look up ``default._bimi`` for the domain (or its organisational domain),
     check the DMARC prerequisites and return the cleaned logo."""
-    from .analysis.dmarccheck import lookup_policy, org_domain, parse_record
+    from .analysis.dmarccheck import lookup_policy, org_domain, parse_record, testing
     if not hasattr(dns, "txt"):     # plain DnsClient: offers query() only
         dns = SimpleNamespace(txt=lambda name, _c=dns: _c.query(name, "TXT"))
     domain = domain.lower().strip(".")
@@ -328,9 +328,11 @@ def load_logo(domain: str, dns, allow_without_cert: bool, now: datetime | None =
     if record is None:
         return LogoResult("none", error="kein BIMI-Record")
     tags = parse_record(record)
-    dtags, _, _ = lookup_policy(SimpleNamespace(dns=dns), domain)
-    p, pct = (dtags or {}).get("p"), (dtags or {}).get("pct", "100")
-    if p not in ("quarantine", "reject") or pct != "100":
+    dtags, policy_domain, _ = lookup_policy(SimpleNamespace(dns=dns), domain)
+    dtags = dtags or {}
+    # the policy DMARC applies to the sender domain: sp= when it comes from the organisational domain
+    policy = dtags.get("sp", dtags.get("p")) if policy_domain and policy_domain != domain else dtags.get("p")
+    if policy not in ("quarantine", "reject") or testing(dtags):
         return LogoResult("none", error="DMARC-Policy nicht streng genug für BIMI", record_domain=rec_domain)
     try:
         if tags.get("a"):
@@ -355,7 +357,9 @@ def sha(svg: bytes) -> str:
 # ------------------------------------------------------------ background
 def refresh(factory, config, dns=None, limit: int = 40, now: datetime | None = None, loader=load_logo) -> int:
     """Check sender domains of authenticated mail from the last 90 days that
-    have no fresh entry yet. Returns the number of domains checked."""
+    have no fresh entry yet. Returns the number of domains checked. Uploads are
+    left out: their logo is never shown, and fetching it would tell the domain's
+    operator that the mail is being looked at (K22)."""
     from sqlalchemy import func, select
 
     from .db import session_scope
@@ -371,7 +375,7 @@ def refresh(factory, config, dns=None, limit: int = 40, now: datetime | None = N
         addr = func.lower(Message.from_addr)
         from .verdict import dmarc_ok_sql
         rows = s.execute(select(addr, func.max(Message.date)).where(
-            dmarc_ok_sql(), Message.from_addr.like("%@%"),
+            dmarc_ok_sql(), Message.from_addr.like("%@%"), Message.source != "upload",
             Message.date >= now - timedelta(days=90)).group_by(addr)).all()
     latest: dict[str, datetime] = {}
     for a, d in rows:

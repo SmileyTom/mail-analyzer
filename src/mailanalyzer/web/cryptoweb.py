@@ -41,8 +41,9 @@ HINTS: dict[str, str] = {
 }
 WARN_HINTS = {"weak_hash", "weak_rsa", "weak_cipher", "no_mdc", "signer_not_sender", "no_email_eku",
               "subject_differs", "from_differs", "inline_html", "efail_mixed"}
-NOTES = {"strict_but_plain": "Die Absender-Domain verlangt für ihre eingehende Mail TLS (MTA-STS oder DANE) – "
-                             "diese Mail lief trotzdem über eine Station ohne TLS."}
+NOTES = {"strict_but_plain": "Die Absender-Domain verlangt TLS für Mail, die sie empfängt (MTA-STS oder DANE). "
+                             "Diese Mail lief über eine Station ohne erkennbares TLS – für ihren eigenen Versand "
+                             "ist das keine Pflicht, aber ungewöhnlich."}
 
 
 def e2e_of(s: Session, message_id: int) -> dict | None:

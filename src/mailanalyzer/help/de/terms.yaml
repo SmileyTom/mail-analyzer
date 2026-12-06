@@ -19,8 +19,8 @@ spf:
 dkim:
   title: DKIM
   text: >-
-    Ein digitales Siegel des Absender-Servers. Passt es, wurde die Mail unterwegs nicht verändert
-    und stammt von der Domain, die gesiegelt hat.
+    Ein digitales Siegel des Absender-Servers. Passt es, wurden die gesiegelten Teile unterwegs
+    nicht verändert, und die Domain, die gesiegelt hat, steht für die Mail ein.
   diagram: dkim
   more: dkim
   results:
@@ -29,7 +29,7 @@ dkim:
     none: "Die Mail trägt kein Siegel."
     neutral: "Nicht prüfbar – gespeichert sind nur die Kopfzeilen."
     temperror: "Der Schlüssel war im DNS gerade nicht abrufbar."
-    permerror: "Der Schlüssel ist unbrauchbar, zum Beispiel zu kurz."
+    permerror: "Der Schlüssel ist unbrauchbar (zum Beispiel zu kurz), oder das Siegel nutzt das veraltete Verfahren rsa-sha1."
 
 dmarc:
   title: DMARC
@@ -71,7 +71,7 @@ arc:
   title: ARC
   text: >-
     Eine Kette von Siegeln für Weiterleitungen und Mailinglisten. Jede Zwischenstation bestätigt,
-    wie die Mail bei ihr ankam. Die Ampel berücksichtigt ARC nicht.
+    wie die Mail bei ihr ankam. Die Ampel bewertet die Kette nicht.
   diagram: arc
   more: arc
   results:
@@ -84,7 +84,7 @@ bimi:
   title: BIMI
   text: >-
     Damit kann eine Firma ihr Logo neben ihren Mails anzeigen lassen. Ein Logo allein beweist
-    nichts – vertrauenswürdig ist es erst mit geprüftem Markenzertifikat (VMC).
+    nichts – aussagekräftig ist es erst mit geprüftem Markenzertifikat (VMC).
   diagram: bimi
   more: bimi
   results:
@@ -96,8 +96,9 @@ bimi:
 vmc:
   title: Markenzertifikat (VMC)
   text: >-
-    Eine Prüfstelle bestätigt damit, dass ein Logo zur Marke der Domain gehört. Die App zeigt
-    Logos in der Grundeinstellung nur mit einem solchen Zertifikat.
+    Eine Prüfstelle bestätigt damit, dass ein Logo zur Marke der Domain gehört – nicht, dass die
+    Firma vertrauenswürdig ist. Die App zeigt Logos in der Grundeinstellung nur mit einem solchen
+    Zertifikat.
   diagram: bimi
   more: bimi#wie
 

@@ -64,6 +64,24 @@ def lookup_policy(ctx: AnalysisContext, from_domain: str) -> tuple[dict | None, 
     return tags, dom, raw
 
 
+def testing(tags: dict | None) -> bool:
+    """DMARCbis test mode (RFC 9989 ``t=y``) – or ``pct`` below 100 of RFC 7489."""
+    tags = tags or {}
+    return (tags.get("pct") or "100").strip() != "100" or (tags.get("t") or "").strip().lower() == "y"
+
+
+def nonexistent(ctx: AnalysisContext, domain: str) -> bool | None:
+    """RFC 9989: a domain that answers NXDOMAIN or NODATA for A, AAAA and MX does not
+    exist. None when a lookup failed – then it is not known."""
+    for rtype in ("A", "AAAA", "MX"):
+        recs, err = ctx.dns.query(domain, rtype)
+        if recs:
+            return False
+        if transient(err):
+            return None
+    return True
+
+
 def enforced(tags: dict, policy: str) -> str:
     """The policy the domain actually enforces: quarantine/reject, or "none" also
     while it only tests (pct=0, or t=y of DMARCbis)."""
@@ -114,7 +132,11 @@ class DmarcModule(Module):
 
         is_sub = rec_domain != from_domain
         policy = tags.get("sp", tags.get("p", "none")) if is_sub else tags.get("p", "none")
-        data.update({"p": tags.get("p"), "sp": tags.get("sp"), "pct": tags.get("pct", "100"),
+        if is_sub and tags.get("np") and nonexistent(ctx, from_domain):
+            # RFC 9989: np= is the policy for subdomains that do not exist
+            policy, data["nonexistent"] = tags["np"], True
+        data.update({"p": tags.get("p"), "sp": tags.get("sp"), "np": tags.get("np"), "t": tags.get("t"),
+                     "pct": tags.get("pct", "100"),
                      "rua": tags.get("rua"), "ruf": tags.get("ruf"), "effective_policy": policy,
                      "enforced_policy": enforced(tags, policy)})
         passed = bool(dkim_aligned) or spf_aligned

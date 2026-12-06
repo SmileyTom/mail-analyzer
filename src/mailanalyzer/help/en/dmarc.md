@@ -96,9 +96,13 @@ protect themselves.
 ## For experts {#fachleute}
 
 [[details:For experts]]
-- RFC 7489. Record at `_dmarc.<From domain>`, else `_dmarc.<organisational domain>`; the
-  organisational domain comes from the Public Suffix List. If the record is found at the
-  organisational domain, `sp=` applies (when set).
+- RFC 7489 with parts of RFC 9989 (DMARCbis, 2026). Record at `_dmarc.<From domain>`, else
+  `_dmarc.<organisational domain>`; the app still takes the organisational domain from the Public
+  Suffix List, not from the DNS tree walk of RFC 9989 – the results differ only rarely. If the
+  record is found at the organisational domain, `sp=` applies (when set); if the subdomain does
+  not exist (NXDOMAIN or no answer for A, AAAA and MX), `np=` applies (when set).
+- Test mode: `t=y` (RFC 9989) and `pct=0` count as "test only"; the policy is shown but not
+  counted as enforced.
 - Alignment per `adkim=`/`aspf=` (`r` default, `s` strict). DKIM: `d=` of a passing signature;
   SPF: the domain from `MAIL FROM` (or HELO).
 - The own check builds on the app's own DKIM and SPF results. `p=`, `sp=`, `pct=` and `rua=` are

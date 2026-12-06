@@ -4,14 +4,15 @@ section: knowledge
 order: 40
 keywords: [DKIM, Signatur, Siegel, verändert, Schlüssel, DomainKeys, Selector, Body-Hash, l=]
 summary: >-
-  Der Absender-Server versiegelt die Mail digital. Passt das Siegel beim Empfang, wurde die Mail
-  unterwegs nicht verändert und stammt von der Domain, die gesiegelt hat.
+  Der Absender-Server versiegelt die Mail digital. Passt das Siegel beim Empfang, wurden die
+  gesiegelten Teile unterwegs nicht verändert, und die Domain, die gesiegelt hat, steht für die
+  Mail ein.
 ---
 
 ## In einem Satz {#kurz}
 
-DKIM ist ein digitales Siegel: Ist es unversehrt, wurde die Mail unterwegs nicht verändert, und
-die siegelnde Domain hat sie verschickt.
+DKIM ist ein digitales Siegel: Ist es unversehrt, wurden die gesiegelten Teile unterwegs nicht
+verändert, und die siegelnde Domain steht für die Mail ein.
 
 ## Wie im Alltag {#alltag}
 
@@ -24,7 +25,7 @@ Wappens war bekannt, jeder konnte es vergleichen.
 [[diagram:dkim]]
 
 1. Der Absender-Server berechnet aus dem Text und wichtigen Kopfzeilen (Absender, Betreff,
-   Datum …) eine Art Fingerabdruck. Den verschlüsselt er mit einem **geheimen Schlüssel**.
+   Datum …) eine Art Fingerabdruck. Den unterschreibt er mit einem **geheimen Schlüssel**.
    Das Ergebnis ist das Siegel, es reist in der Mail mit.
 2. Den passenden **öffentlichen Schlüssel** – das bekannte Wappen – veröffentlicht die Domain
    im DNS.
@@ -36,7 +37,8 @@ angezeigten Absender sein – Newsletter-Dienste siegeln oft mit ihrer eigenen. 
 zusammenpasst, prüft [DMARC](dmarc#alignment).
 
 Verändert jemand die Mail nach dem Siegeln – etwa eine Mailingliste, die eine Fußzeile
-anhängt –, bricht das Siegel.
+anhängt –, bricht das Siegel. Wer die Mail zuletzt verschickt hat, sagt das Siegel nicht: Eine
+gesiegelte Mail kann jemand unverändert ein zweites Mal verschicken.
 
 ## Was du in der App siehst {#ergebnis}
 
@@ -49,7 +51,8 @@ welche Kopfzeilen gesiegelt sind und wie lang der Schlüssel ist.
 - [[pill:none]] – die Mail trägt kein Siegel.
 - [[pill:neutral]] – nicht prüfbar, weil nur die Kopfzeilen gespeichert sind.
 - [[pill:temperror]] – der Schlüssel war im DNS gerade nicht abrufbar.
-- [[pill:permerror]] – der Schlüssel ist unbrauchbar, zum Beispiel zu kurz.
+- [[pill:permerror]] – der Schlüssel ist unbrauchbar (zum Beispiel zu kurz), oder das Siegel
+  nutzt das veraltete Verfahren rsa-sha1.
 
 Die App prüft mit dem Schlüssel, der **zum Zeitpunkt ihrer Prüfung** im DNS steht. Bei alten
 Mails – etwa beim ersten Einlesen eines Postfachs – ist das lange nach der Zustellung.
@@ -77,8 +80,11 @@ schau dann auf [ARC](arc) und die [Route](mail-route). Entscheidend für den Abs
   übersignierte Header, vorhandene aber nicht signierte Header (`subject`, `to`, `date`,
   `reply-to`, `cc`), „From ist nicht signiert!“, Key-Record mit Abrufzeit, widerrufene Keys
   (`p=` leer).
-- `l=`: Ist der Body länger als signiert, meldet das Indikator-Modul „Nicht signierter Inhalt
+- `l=` zählt die Bytes des Bodys nach der Kanonisierung aus `c=` (RFC 6376 §3.4.4, §3.5). Ist
+  der kanonisierte Body länger als signiert, meldet das Indikator-Modul „Nicht signierter Inhalt
   angehängt“ – maßgeblich ist die Signatur, mit der DMARC besteht.
+- `a=rsa-sha1` wird nach RFC 8301 §3.1 weder geprüft noch gewertet (`permerror`); eine solche
+  Signatur trägt nie zu DMARC bei.
 - Doppelte angezeigte Header (`Subject`, `To`, `Cc`, `Date`, `Reply-To`), die nicht übersigniert
   sind: „Kopfzeile doppelt – angezeigter Wert nicht sicher signiert“.
 - Nur Header gespeichert (große Mail oder hochgeladene Internetkopfzeilen): `b=` wird über die
@@ -89,4 +95,7 @@ schau dann auf [ARC](arc) und die [Route](mail-route). Entscheidend für den Abs
   [DMARC](dmarc#ergebnis).
 - Ist ein Schlüssel wegen eines DNS-Fehlers (Timeout, SERVFAIL) nicht abrufbar, zeigt die
   Signatur `temperror` statt `fail`; das Ergebnis ist `temperror`, wenn keine Signatur besteht.
+- Updates der App prüfen DKIM nicht neu – die Schlüssel von heute passen zu alten Mails oft nicht
+  mehr. Neu bewertet wird nur, was ohne Schlüssel geht (`l=`, Verfahren); der Zeitpunkt der
+  Prüfung bleibt.
 [[/details]]
