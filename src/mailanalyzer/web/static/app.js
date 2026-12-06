@@ -34,7 +34,7 @@
     "Ordner löschen": "Delete folder", "Löschen": "Delete", "Ordner gelöscht": "Folder deleted",
     "Der Ordner wird auf dem Mailserver gelöscht. Das lässt sich nicht rückgängig machen.": "The folder is deleted on the mail server. This cannot be undone.",
     "Ordner ist nicht leer": "Folder is not empty", "Mail(s) liegen noch darin.": "message(s) are still in it.",
-    "Bei Gmail kannst du auch nur das Label entfernen – die Mails bleiben in „Alle Nachrichten“.": "With Gmail you can also just remove the label – the messages stay in “All Mail”.",
+    "In diesem Postfach ist der Ordner ein Label: Du kannst auch nur das Label entfernen – die Mails bleiben in „Alle Nachrichten“.": "In this mailbox the folder is a label: you can also just remove the label – the messages stay in “All Mail”.",
     "In den Papierkorb verschieben und löschen": "Move to trash and delete", "Nur Label entfernen": "Only remove the label",
     "Mail(s) im Papierkorb": "message(s) in the trash",
     "Verbindung ok": "Connection ok", "Modelle verfügbar": "models available",
@@ -837,7 +837,7 @@
     if (!d) return;
     if (!d.ok && d.code === "not_empty") {
       const a = await fmAsk({ title: T("Ordner ist nicht leer"),
-        text: d.count + " " + T("Mail(s) liegen noch darin.") + (d.gmail ? " " + T("Bei Gmail kannst du auch nur das Label entfernen – die Mails bleiben in „Alle Nachrichten“.") : ""),
+        text: d.count + " " + T("Mail(s) liegen noch darin.") + (d.gmail ? " " + T("In diesem Postfach ist der Ordner ein Label: Du kannst auch nur das Label entfernen – die Mails bleiben in „Alle Nachrichten“.") : ""),
         ok: T("In den Papierkorb verschieben und löschen"), danger: true, extra: d.gmail ? T("Nur Label entfernen") : null });
       if (!a) return;
       return folderDelete(id, label, a.extra ? "keep" : "trash");

@@ -96,7 +96,7 @@ def test_backup_section_warnings_and_requests(web, factory, monkeypatch):  # noq
     monkeypatch.setenv("MA_BACKUP_DIR", "/Users/x/Library/Mobile Documents/com~apple~CloudDocs/B")
     page = web.get("/status").text
     assert "meldet sich nicht" not in page and "Backslash" not in page
-    assert "fehlgeschlagen: 7z kaputt" in page and "liegt in iCloud Drive" in page
+    assert "fehlgeschlagen: 7z kaputt" in page and "liegt in einem Cloud-Ordner" in page
     r = web.post("/backup/request", headers=ORIGIN, data={"kind": "verify"}, follow_redirects=False)
     assert r.status_code == 303 and get_setting(factory, REQUEST_KEY)["kind"] == "verify"
     assert "Angefordert" in web.get("/status").text
@@ -131,3 +131,13 @@ def test_search_relevance_order_and_highlight(web, factory):  # noqa: F811
         s.commit()
     page = web.get("/mail", params={"q": "steuererklärung"}).text
     assert "&lt;b&gt;x&lt;/b&gt; <mark>steuererklärung</mark>" in page
+
+
+def test_backup_folder_in_a_cloud_folder_is_recognised():
+    from mailanalyzer.web.app import in_cloud_folder
+    for path in ("/Users/x/Library/Mobile Documents/com~apple~CloudDocs/B",
+                 "/Users/x/Library/CloudStorage/OneDrive-Persönlich/B", "C:\\Users\\x\\OneDrive\\MailBackup",
+                 "/home/x/Dropbox/backup", "/Users/x/Nextcloud/Mail"):
+        assert in_cloud_folder(path), path
+    for path in ("/Users/x/MailBackup", "", "/srv/backup", "D:/Sicherung"):
+        assert not in_cloud_folder(path), path

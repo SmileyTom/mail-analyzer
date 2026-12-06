@@ -69,7 +69,7 @@ Reiter ein oder aus. „Nachricht“ ist immer da.
 
 Ebenfalls unter Darstellung:
 
-- **Layout:** „3 Spalten (wie Apple Mail)“ oder „Liste oben, Vorschau unten“.
+- **Layout:** „3 Spalten“ oder „Liste oben, Vorschau unten“.
 - **Dichte:** „normal“ oder „kompakt“ (mehr Mails auf einmal).
 - **Spaltenbreite:** Den Trennstrich zwischen den Spalten ziehen; Doppelklick setzt zurück.
 

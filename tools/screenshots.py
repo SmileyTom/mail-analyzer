@@ -41,7 +41,7 @@ from mailanalyzer.colors import ACCOUNT_COLORS  # noqa: E402
 from mailanalyzer.settings import effective_ui, save_ui, set_user_value  # noqa: E402
 from mailanalyzer import users  # noqa: E402
 
-PHISH, DHL, ANNA, STADTWERKE = 901, 905, 903, 906
+PHISH, FAKE_PARCEL, ANNA, STADTWERKE = 901, 905, 903, 906
 # local tags (colours from the app's palette) on some of the messages in the list
 TAGS = [("Bills", "#ff9500"), ("Club", "#34c759"), ("Family", "#bf5af2"), ("Orders", "#0a84ff")]
 TAGGED = {ANNA: ["Family"], 904: ["Orders"], STADTWERKE: ["Bills"], 909: ["Club"], 910: ["Club", "Family"]}
@@ -70,8 +70,8 @@ def free_port() -> int:
 
 # ------------------------------------------------------------- AI stand-in
 ANSWER = ("Two recent messages pretended to be companies you know:\n\n"
-          "#{a} claims to be PayPal, but comes from paypa1-konto-hilfe.example – the link shows "
-          "paypal.com and opens somewhere else.\n\n"
+          "#{a} claims to be MusterPay, but comes from musterpay-konto-hilfe.example – the link shows "
+          "www.musterpay.example.com and opens somewhere else.\n\n"
           "#{b} imitates your parcel service (blitzpaket-zustellung.example instead of "
           "blitzpaket.example) and asks for a small fee.\n\n"
           "Neither is authenticated (no DKIM signature, no DMARC) and both are marked red. "
@@ -97,10 +97,10 @@ class FakeAI(BaseHTTPRequestHandler):
         msgs = body.get("messages") or []
         if not any(m.get("role") == "tool" for m in msgs):
             calls = [{"id": f"c{i}", "type": "function",
-                      "function": {"name": "get_message", "arguments": json.dumps({"id": i})}} for i in (PHISH, DHL)]
+                      "function": {"name": "get_message", "arguments": json.dumps({"id": i})}} for i in (PHISH, FAKE_PARCEL)]
             msg = {"role": "assistant", "content": "", "tool_calls": calls}
         else:
-            msg = {"role": "assistant", "content": ANSWER.format(a=PHISH, b=DHL)}
+            msg = {"role": "assistant", "content": ANSWER.format(a=PHISH, b=FAKE_PARCEL)}
         self._send({"choices": [{"message": msg, "finish_reason": "stop"}]})
 
     def _send(self, data):
@@ -142,7 +142,7 @@ def prepare(url: str, ai_port: int) -> str:
                     s.add(MessageTag(message_id=mid, tag_id=tags[name].id))
             s.add(AiProvider(kind="compatible", name="Local model", base_url=f"http://127.0.0.1:{ai_port}/v1",
                              model="demo-model", level="meta", active=True, shared=True))
-            s.add(AiOpinion(message_id=DHL, provider="Local model · demo-model", verdict=OPINION["verdict"],
+            s.add(AiOpinion(message_id=FAKE_PARCEL, provider="Local model · demo-model", verdict=OPINION["verdict"],
                             summary=OPINION["summary"], reasons=OPINION["reasons"], level="text"))
         with session_scope(factory) as s, tenancy.system():   # sign-in through Home Assistant, a throw-away key
             from cryptography.hazmat.primitives import serialization
@@ -261,7 +261,7 @@ def pictures(base: str, token: str, url: str, config, out: Path) -> None:
             shoot(page, out, f"statistics-{theme}")
         page.set_viewport_size({"width": 1280, "height": 800})
         ui(theme="light", view="simple")
-        go(f"/mail?view=inbox&msg={DHL}")
+        go(f"/mail?view=inbox&msg={FAKE_PARCEL}")
         shoot(page, out, "mail-ai-opinion")
         go("/assistant")
         page.fill("textarea[name=question]", "Which messages last month pretended to be a company I know?")
@@ -269,7 +269,7 @@ def pictures(base: str, token: str, url: str, config, out: Path) -> None:
             page.click("form.ask-form button[type=submit]")
         page.wait_for_timeout(600)
         shoot(page, out, "assistant")
-        go(f"/compare?a={DHL}&b=904")
+        go(f"/compare?a={FAKE_PARCEL}&b=904")
         shoot(page, out, "compare")
         go("/settings/users")
         shoot(page, out, "users")
@@ -343,7 +343,7 @@ def setup_pictures(out: Path) -> None:
     env = {**os.environ, "DATABASE_URL": f"sqlite:///{tmp}/fresh.db", "MA_CONFIG": str(tmp / "config.yaml"),
            "MA_DATA_DIR": str(tmp / "data"), "MA_LOG_LEVEL": "warning"}
     env.pop("MA_SETUP", None)
-    app = subprocess.Popen([str(Path(sys.executable).parent / "mail-analyzer"), "serve", "--role", "web", "--host",
+    app = subprocess.Popen([sys.executable, str(ROOT / "tools/demo_brands.py"), "serve", "--role", "web", "--host",
                             "127.0.0.1", "--port", str(port)], env=env, cwd=ROOT,
                            stdout=open(tmp / "app.log", "w"), stderr=subprocess.STDOUT)
     try:
@@ -383,7 +383,7 @@ def main(out_dir: str = "docs/screenshots") -> None:
     os.environ.update({k: env[k] for k in ("DATABASE_URL", "MA_DATA_DIR")})
     config = load_config(tmp / "config.yaml")
     token = prepare(url, ai_port)
-    app = subprocess.Popen([str(Path(sys.executable).parent / "mail-analyzer"), "serve", "--role", "web", "--host",
+    app = subprocess.Popen([sys.executable, str(ROOT / "tools/demo_brands.py"), "serve", "--role", "web", "--host",
                             "127.0.0.1", "--port", str(app_port)], env=env, cwd=ROOT,
                            stdout=open(tmp / "app.log", "w"), stderr=subprocess.STDOUT)
     try:

@@ -73,7 +73,7 @@ class BimiModule(Module):
         if dmarc is not None and not dmarc_pass:
             problems.append("DMARC dieser Mail nicht bestanden")
         data["problems"] = problems
-        vmc = " mit VMC/CMC" if tags.get("a") else " ohne Zertifikat (Gmail/Apple zeigen dann kein Logo)"
+        vmc = " mit VMC/CMC" if tags.get("a") else " ohne Zertifikat (große Postfachanbieter zeigen dann meist kein Logo)"
         if problems:
             return ModuleResult("fail", f"Record vorhanden{vmc}, aber: {'; '.join(problems)}", data)
         return ModuleResult("pass", f"Logo darf angezeigt werden{vmc}", data)

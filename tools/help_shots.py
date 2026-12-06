@@ -29,7 +29,7 @@ from mailanalyzer.config import load_config  # noqa: E402
 from mailanalyzer.i18n import t as translate  # noqa: E402
 
 OUT = base.ROOT / "src/mailanalyzer/help/shots"
-PHISH, NORDLICHT, ANNA, BLITZ, DHL, STADTWERKE, KINO, BUCHWURM, TSV = range(901, 910)
+PHISH, NORDLICHT, ANNA, BLITZ, FAKE_PARCEL, STADTWERKE, KINO, BUCHWURM, TSV = range(901, 910)
 ENCRYPTED = 911       # Anna's OpenPGP mail (tools/demo_data.py)
 SCALE = 1.5          # pixels per CSS pixel in the saved picture
 QUALITY = 72
@@ -49,7 +49,7 @@ SHOTS: dict[str, dict] = {
                               max_h=560),
     "selection-bar": dict(url="/mail?view=inbox", ui=dict(view="expert"), crop=[".list", ".selbar"],
                           view_size=(1280, 640),
-                          prepare=lambda page: [page.locator("li.msg input.sel").nth(i).check(force=True)
+                          prepare=lambda page: [page.locator("li.msg input.sel").nth(i).click(force=True)
                                                 for i in (1, 2, 3)]),
     "upload-dropstart": dict(url="/mail?view=uploads", ui=dict(view="expert"), crop=[".dropstart"]),
     "actions-toolbar": dict(url=f"/mail?view=inbox&msg={NORDLICHT}", ui=dict(view="expert"),
@@ -78,7 +78,7 @@ SHOTS: dict[str, dict] = {
     "search-scope": dict(url="/mail?view=all&q=dmarc%3Anone", ui=dict(view="expert"), crop=[".list"],
                          max_h=440),
     "contacts-book": dict(url="/contacts", ui=dict(view="expert"), crop=["main"], max_h=420, view_size=(820, 800)),
-    "compare-view": dict(url=f"/compare?a={DHL}&b={BLITZ}", ui=dict(view="expert"), crop=["main"], max_h=640,
+    "compare-view": dict(url=f"/compare?a={FAKE_PARCEL}&b={BLITZ}", ui=dict(view="expert"), crop=["main"], max_h=640,
                          view_size=(1000, 900)),
     "mailbox-form": dict(url="/settings/accounts/new", ui=dict(view="expert"), crop=["main"], max_h=760),
     "appearance-themes": dict(url="/settings?tab=display", ui=dict(view="expert"),
@@ -316,7 +316,7 @@ def main(only: list[str]) -> None:
     config = load_config(tmp / "config.yaml")
     token = base.prepare(url, ai_port)
     login_history(url, token)
-    app = subprocess.Popen([str(Path(sys.executable).parent / "mail-analyzer"), "serve", "--role", "web", "--host",
+    app = subprocess.Popen([sys.executable, str(HERE / "demo_brands.py"), "serve", "--role", "web", "--host",
                             "127.0.0.1", "--port", str(app_port)], env=env, cwd=base.ROOT,
                            stdout=open(tmp / "app.log", "w"), stderr=subprocess.STDOUT)
     failed = []

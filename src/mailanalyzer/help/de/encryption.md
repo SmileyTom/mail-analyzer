@@ -116,9 +116,8 @@ Gut zu wissen:
 
 ### Verborgener Betreff und Spam-Filter {#spam}
 
-Manche Anbieter – im Test GMX und WEB.DE – stufen eine Mail als Spam ein, wenn **beides** zutrifft:
-nur verschlüsselter Inhalt **und** verborgener Betreff. Das gilt für jedes Mailprogramm, auch für
-Thunderbird. Mit lesbarem Betreff oder unverschlüsselt kommt dieselbe Mail im Posteingang an. Ob
+Manche Anbieter stufen eine Mail als Spam ein, wenn **beides** zutrifft: nur verschlüsselter Inhalt
+**und** verborgener Betreff. Das gilt unabhängig vom Mailprogramm, mit dem sie geschrieben wurde. Mit lesbarem Betreff oder unverschlüsselt kommt dieselbe Mail im Posteingang an. Ob
 sie dann im Spam-Ordner landet, hängt zusätzlich vom Postfach des Empfängers ab.
 
 Was hilft:
@@ -129,8 +128,8 @@ Was hilft:
 
 ### Ohne Verschlüsselung senden – und Ausnahmen {#ausnahmen}
 
-Manche Empfänger haben einen Schlüssel, lesen ihre Mail aber auf einem Gerät ohne OpenPGP (zum
-Beispiel Apple Mail auf dem iPhone). Dafür gibt es zwei Wege, die der Admin einzeln erlauben kann:
+Manche Empfänger haben einen Schlüssel, lesen ihre Mail aber auch auf einem Gerät ohne OpenPGP
+(zum Beispiel mit einer Mail-App ohne OpenPGP auf dem Handy). Dafür gibt es zwei Wege, die der Admin einzeln erlauben kann:
 
 - **Pro Mail:** „Ohne Verschlüsselung senden“ unter dem Betreff (Expertenansicht: „Nicht
   verschlüsseln“ oder „Nur signieren“).
@@ -194,8 +193,8 @@ die Wahl – im Zweifel die erste:
 
 | Art | Wer kann dir schreiben? | Wann wählen? |
 |---|---|---|
-| **Kompatibel** (empfohlen, Standard) | Jedes Programm: Thunderbird, GnuPG, Proton, Outlook-Add-ins, Apps auf dem Handy | Immer, wenn du nicht genau weißt, womit deine Gesprächspartner schreiben. |
-| **v4 mit SEIPDv2** | Programme, die die neuere Verschlüsselung (AEAD) kennen, z. B. Proton, GnuPG ab 2.5 – **Thunderbird und GnuPG bis 2.4 nicht**: Dort kommt eine solche Mail leer oder gar nicht an. | Nur wenn alle deine Gesprächspartner solche Programme nutzen. |
+| **Kompatibel** (empfohlen, Standard) | Jedes OpenPGP-Programm, z. B. Thunderbird, GnuPG, Proton, Outlook-Add-ins, OpenPGP-Apps auf dem Handy | Immer, wenn du nicht genau weißt, womit deine Gesprächspartner schreiben. |
+| **v4 mit SEIPDv2** | Programme, die die neuere Verschlüsselung (AEAD) kennen, z. B. Proton, GnuPG ab 2.5 – **ältere Programme nicht**: Von dort kommt eine verschlüsselte Mail an dich leer oder gar nicht an. | Nur wenn alle deine Gesprächspartner solche Programme nutzen. |
 | **Modern: Post-Quanten (v6)** | Nur wenige, sehr neue Programme | Zum Ausprobieren oder für Partner, die es ausdrücklich können – wenn der Admin es erlaubt. |
 
 Technisch sind „Kompatibel“ und „v4 mit SEIPDv2“ derselbe Schlüssel (Ed25519/Cv25519, OpenPGP v4).
@@ -205,8 +204,7 @@ das jedes Programm lesen kann. Sicher sind beide; SEIPDv2 schützt zusätzlich m
 Schlüssel, die die App bis Version 1.6 erzeugt hat, kündigen SEIPDv2 an. Beim nächsten Anmelden
 oder Entsperren stellt die App sie auf „Kompatibel“ um – Fingerabdruck und Schlüssel bleiben
 gleich, nur die Selbstsignatur wird neu ausgestellt (auch im Verzeichnis für die anderen Benutzer).
-Hast du den öffentlichen Schlüssel schon an jemanden mit Thunderbird gegeben, schick ihn danach
-noch einmal.
+Hast du den öffentlichen Schlüssel schon weitergegeben, schick ihn danach noch einmal.
 
 ## Vorhandene Schlüssel importieren {#import}
 
@@ -273,8 +271,8 @@ verwenden** an der Schlüsselzeile nimmt ihn wieder heraus. Standardmäßig ist 
 
 ## Nur in der App lesbar? {#nur-in-der-app}
 
-Apple Mail und die Mail-App auf iPhone und iPad können OpenPGP nicht von Haus aus: Eine
-verschlüsselte Mail erscheint dort nur als Anhang. In dieser App lässt sie sich lesen, auf jedem
+Nicht jedes Mailprogramm kann OpenPGP: Ohne OpenPGP erscheint eine verschlüsselte Mail nur als
+Anhang. In dieser App lässt sie sich lesen, auf jedem
 Gerät mit Browser. Über verschlüsselten Mails steht dazu eine ruhige Zeile; **Nicht mehr anzeigen**
 blendet sie aus, unter **Einstellungen → Darstellung → Hinweise** kommt sie wieder.
 
@@ -301,7 +299,8 @@ Domain selbst, zeigt die Expertenansicht bei jedem Schlüssel unter **Im Web Key
 veröffentlichen** die beiden möglichen Adressen und die passende Datei zum Herunterladen. Lege sie
 unter einer der Adressen ab (die „direkte“ Variante reicht meist).
 
-Bei Postfächern großer Anbieter (web.de, GMX, Gmail …) geht das nicht – dort hilft Autocrypt.
+Liegt deine Adresse auf der Domain eines Postfachanbieters, kannst du dort selbst nichts ablegen –
+manche Anbieter veröffentlichen Schlüssel selbst, sonst hilft Autocrypt.
 
 ## Schutz deiner Schlüssel {#schutz}
 
@@ -369,7 +368,7 @@ Unter **Einstellungen → Verschlüsselung → Für diese Installation**:
 | Fehlende Schlüssel bei keys.openpgp.org suchen | aus ist voreingestellt; die Adresse des Empfängers geht an keys.openpgp.org |
 | Benutzer dürfen ihre privaten Schlüssel exportieren | mit eigener Passphrase, nach dem Sicherheitsfaktor ([Export](#export)) |
 | Eigenen Schlüssel mitsenden (Autocrypt) | Programme der Empfänger lernen den Schlüssel |
-| Betreff mit verschlüsseln | unterwegs steht nur „...“ als Betreff ([Spam bei GMX/WEB.DE](#spam)) |
+| Betreff mit verschlüsseln | unterwegs steht nur „...“ als Betreff ([Spam bei manchen Anbietern](#spam)) |
 | Entschlüsselten Text für die Suche speichern | sonst nur beim Öffnen entschlüsselt, nicht durchsuchbar |
 | KI-Assistent und MCP dürfen entschlüsselte Inhalte sehen | sonst bleiben verschlüsselte Mails für die KI gesperrt |
 

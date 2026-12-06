@@ -297,7 +297,7 @@ def test_app_only_notice_and_putting_it_away(setup):
     """Review 7, A5: a quiet line on encrypted mail only; "do not show again" and back on."""
     c = setup
     pane = c.get(f"/messages/{c.mid}/pane").text
-    assert "Apple Mail und die iPhone-Mail-App zeigen sie nicht an" in pane and "hint-hide" in pane
+    assert "nicht jedes Mailprogramm kann sie anzeigen" in pane and "hint-hide" in pane
     r = c.post("/settings/encryption/hint", headers=ORIGIN, json={"hide": True})
     assert r.status_code == 200 and r.json() == {"ok": True}
     assert "hint-hide" not in c.get(f"/messages/{c.mid}/pane").text

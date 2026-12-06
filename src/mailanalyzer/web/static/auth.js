@@ -10,15 +10,15 @@
     "Abgebrochen.": "Cancelled.",
     "Fehlgeschlagen": "Failed",
     "Passkey hinzugefügt.": "Passkey added.",
-    "In der Home-Assistant-App gehen Passkeys nicht – nimm den Einmalcode oder öffne mail-analyzer in Safari bzw. Chrome.":
-      "Passkeys do not work in the Home Assistant app – use the one-time code or open mail-analyzer in Safari or Chrome.",
+    "In dieser App-Ansicht gehen Passkeys nicht – nimm den Einmalcode oder öffne mail-analyzer direkt im Browser.":
+      "Passkeys do not work in this in-app view – use the one-time code or open mail-analyzer directly in your browser.",
   };
   function T(t) { return (LANG === "en" && EN[t]) || t; }
   // the Home Assistant app: a passkey is refused there at once (NotAllowedError) – say why (SR7 C7)
   const HA_APP = /Home Assistant\//.test(navigator.userAgent);
   function failed(e) {
     if (e.name === "NotAllowedError" && HA_APP) {
-      return T("In der Home-Assistant-App gehen Passkeys nicht – nimm den Einmalcode oder öffne mail-analyzer in Safari bzw. Chrome.");
+      return T("In dieser App-Ansicht gehen Passkeys nicht – nimm den Einmalcode oder öffne mail-analyzer direkt im Browser.");
     }
     return e.name === "NotAllowedError" ? T("Abgebrochen.") : T("Fehlgeschlagen") + ": " + e.message;
   }

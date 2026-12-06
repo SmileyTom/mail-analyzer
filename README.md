@@ -73,13 +73,13 @@ reverse proxy, configuration by file: [docs/SETUP.md](docs/SETUP.md).
 ### 🚦 Spot fraud at a glance
 
 A traffic light per message – red *probably fraud*, yellow *caution*, green *looks fine* – with
-the reasons in plain language. The real sender next to the display name ("pretends to be PayPal –
-but comes from paypa1-service.top"), links that first show where they really lead, dangerous
+the reasons in plain language. The real sender next to the display name ("pretends to be MusterPay –
+but comes from musterpay-service.example"), links that first show where they really lead, dangerous
 attachments behind a warning, known senders marked and look-alikes of them flagged.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/mail-indicators.png" alt="Indicators of a phishing message: the link shows paypal.com but leads elsewhere, replies go to a freemail address"></td>
+    <td width="50%"><img src="docs/screenshots/mail-indicators.png" alt="Indicators of a phishing message: the link shows www.musterpay.example.com but leads elsewhere, replies go to a freemail address"></td>
     <td width="50%"><img src="docs/screenshots/contacts.png" alt="Address book: for each contact the app remembers how its mail is normally authenticated"></td>
   </tr>
   <tr>
@@ -297,3 +297,6 @@ MA_CONFIG=config/config.yaml .venv/bin/uvicorn mailanalyzer.web.app:app --reload
 ## License
 
 MIT – see [LICENSE](LICENSE).
+
+Product and company names mentioned here belong to their owners; mail-analyzer is not affiliated
+with or endorsed by them.

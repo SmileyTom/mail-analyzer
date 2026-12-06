@@ -76,8 +76,8 @@ Kopfzeilen gespeichert sind, wird ein fehlendes DKIM nicht als Abweichung gewert
 
 Unten im Adressbuch:
 
-- **vCard-Datei (.vcf) importieren:** funktioniert mit Apple Kontakte, Outlook, Thunderbird und
-  Google Kontakte. Vorhandene Adressen werden übersprungen, neue bekommen „Automatisch lernen“
+- **vCard-Datei (.vcf) importieren:** für vCard-Dateien, wie sie zum Beispiel Apple Kontakte,
+  Outlook, Thunderbird und Google Kontakte exportieren. Vorhandene Adressen werden übersprungen, neue bekommen „Automatisch lernen“
   und werden gleich mit vorhandenen bestätigten Mails abgeglichen. Höchstens 5 MB pro Datei.
 - **Alle als vCard exportieren** lädt alle Kontakte als eine `.vcf`-Datei herunter.
 

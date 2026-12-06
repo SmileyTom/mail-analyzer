@@ -98,9 +98,9 @@ steht die Bewertung mit den Gründen:
 
 **Die wichtigsten Hinweise:**
 
-- **„Echte Absenderadresse“** – Betrüger schreiben „PayPal“ oder „Sparkasse“ als Namen, die
-  Adresse dahinter lautet aber z. B. `konto@paypa1-service.top`. Die App zeigt die echte
-  Adresse immer an und warnt: *„Gibt sich als PayPal aus – kommt aber von …“*.
+- **„Echte Absenderadresse“** – Betrüger schreiben den Namen einer bekannten Firma oder Bank als
+  Namen, die Adresse dahinter lautet aber z. B. `konto@musterpay-service.example`. Die App zeigt
+  die echte Adresse immer an und warnt: *„Gibt sich als … aus – kommt aber von …“*.
 - **Links** öffnen sich in der einfachen Ansicht nicht sofort. Erst erscheint, **wohin der
   Link wirklich führt**. Steht dort nicht die erwartete Adresse: nicht öffnen.
 - **Anhänge**, die Programme enthalten (z. B. `rechnung.pdf.exe`), sind rot markiert. Nie öffnen.
@@ -116,7 +116,7 @@ steht die Bewertung mit den Gründen:
 
 **Faustregeln, die immer gelten:**
 
-- Banken, PayPal, Amazon, Behörden fragen **nie** per Mail nach Passwörtern, PINs oder TANs.
+- Seriöse Firmen, Banken und Behörden fragen **nie** per Mail nach Passwörtern, PINs oder TANs.
 - Zeitdruck („Konto wird in 24 Stunden gesperrt“) ist ein typisches Betrugszeichen.
 - Im Zweifel die Webseite **selbst** über ein Lesezeichen aufrufen – nicht über den Link in
   der Mail.

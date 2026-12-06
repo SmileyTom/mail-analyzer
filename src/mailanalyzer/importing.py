@@ -28,9 +28,9 @@ ZIP_MAGIC = b"PK\x03\x04"
 MAX_MESSAGES = 10_000            # per upload
 MAX_ZIP_MEMBERS = 10_000
 
-MSG_HINT = ("Outlook-.msg wird nicht unterstützt. In Outlook die Mail als Anlage an dich selbst "
-            "weiterleiten und die Anlage als .eml speichern – oder unter Datei → Eigenschaften die "
-            "„Internetkopfzeilen“ kopieren und hier einfügen (nur Header).")
+MSG_HINT = ("Dateien im Format .msg werden nicht unterstützt. Leite die Mail als Anlage an dich selbst weiter "
+            "und speichere die Anlage als .eml – oder kopiere die Kopfzeilen der Mail und füge sie hier ein "
+            "(nur Header). Schritt für Schritt: Hilfe → „Mails hochladen“.")
 
 _HEADER_LINE = re.compile(rb"^[!-9;-~]+:[ \t]?")
 _LEADING = b"\xef\xbb\xbf \t\r\n"

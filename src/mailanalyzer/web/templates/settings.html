@@ -20,7 +20,7 @@
         <h2 id="accounts">{{ _("Postfächer") }}</h2>
         {% if not account_rows %}
         <div class="empty-state">
-          <p><strong>{{ _("Noch kein Postfach verbunden.") }}</strong> {{ _("Die App läuft bisher nur zum Hochladen und Analysieren. Verbinde ein Postfach, damit neue Mails automatisch geprüft werden – nur lesend, Apple Mail und Handy bleiben unberührt.") }}</p>
+          <p><strong>{{ _("Noch kein Postfach verbunden.") }}</strong> {{ _("Die App läuft bisher nur zum Hochladen und Analysieren. Verbinde ein Postfach, damit neue Mails automatisch geprüft werden – nur lesend, dein Mailprogramm und dein Handy bleiben unberührt.") }}</p>
         </div>
         {% endif %}
         <div class="account-cards">
@@ -85,7 +85,7 @@
               <option value="large" {% if ui.font_size == "large" %}selected{% endif %}>{{ _("groß") }}</option>
             </select>{% endcall %}
             {% call kit.row(_("Layout")) %}<select name="layout">
-              <option value="three_column" {% if ui.layout == "three_column" %}selected{% endif %}>{{ _("3 Spalten (wie Apple Mail)") }}</option>
+              <option value="three_column" {% if ui.layout == "three_column" %}selected{% endif %}>{{ _("3 Spalten") }}</option>
               <option value="preview_below" {% if ui.layout == "preview_below" %}selected{% endif %}>{{ _("Liste oben, Vorschau unten") }}</option>
             </select>{% endcall %}
             {% call kit.row(_("Dichte"), _("Kompakt zeigt mehr Mails auf einmal.")) %}<select name="density">
@@ -125,7 +125,7 @@
         {% if crypto_hint %}
         <form method="post" action="/settings/encryption/hint" class="autosave" id="hinweise">
           {% call kit.group(_("Hinweise")) %}
-            {{ kit.switch("app_only", crypto_hint.app_only, _("Hinweis bei verschlüsselten Mails"), _("Eine ruhige Zeile über verschlüsselten Mails: Apple Mail und die iPhone-Mail-App zeigen sie nicht an, lesen lassen sie sich hier in der App.")) }}
+            {{ kit.switch("app_only", crypto_hint.app_only, _("Hinweis bei verschlüsselten Mails"), _("Eine ruhige Zeile über OpenPGP-verschlüsselten Mails: Nicht jedes Mailprogramm kann sie anzeigen, lesen lassen sie sich hier in der App.")) }}
           {% endcall %}
         </form>
         {% endif %}

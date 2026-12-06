@@ -62,7 +62,7 @@
   </form>
 
   {% elif second == "totp" and totp %}
-  <p>{{ _("Scanne den QR-Code mit einer Authenticator-App (z. B. im Passwortmanager, Google Authenticator, Microsoft Authenticator) und gib den angezeigten Code ein.") }}</p>
+  <p>{{ _("Scanne den QR-Code mit einer Authenticator-App oder deinem Passwortmanager und gib den angezeigten Code ein.") }}</p>
   <div class="totp-qr">{{ totp.qr|safe }}</div>
   <p class="muted">{{ _("Code zum Abtippen:") }} <code>{{ totp.secret }}</code></p>
   <form method="post" action="/setup" class="setup-form">
@@ -85,10 +85,10 @@
   </form>
   <p class="muted">{{ _("Weitere Geräte (z. B. das Handy) kannst du jetzt oder später unter Einstellungen → Sicherheit hinzufügen.") }}</p>
   {% else %}
-  <p>{{ _("Ein Passkey meldet dich mit Touch ID, Face ID, Windows Hello oder einem Sicherheitsschlüssel an – ohne Code abzutippen.") }}</p>
+  <p>{{ _("Ein Passkey meldet dich mit Fingerabdruck, Gesichtserkennung, Geräte-PIN oder einem Sicherheitsschlüssel an – ohne Code abzutippen.") }}</p>
   {% endif %}
   <div class="passkey-register inline-form" data-next="/setup?step=protection">
-    <label>{{ _("Name") }} <input class="passkey-name" maxlength="64" placeholder="{{ _("z. B. MacBook Touch ID") }}"></label>
+    <label>{{ _("Name") }} <input class="passkey-name" maxlength="64" placeholder="{{ _("z. B. Laptop") }}"></label>
     <button type="button" class="passkey-add primary">{{ _("Passkey hinzufügen") if not passkey_count else _("Weiteren Passkey hinzufügen") }}</button>
     <span class="muted passkey-msg" hidden></span>
   </div>
@@ -116,7 +116,7 @@
     <div class="choice-cards">
       <label class="card"><input type="radio" name="choice" value="passkey" {% if st.profile != "upload" %}checked{% endif %}>
         <strong>{{ _("Passwort + Passkey") }} {% if st.profile != "upload" %}<span class="badge-rec">{{ _("empfohlen") }}</span>{% endif %}</strong>
-        <span class="muted">{{ _("Zusätzlich Touch ID, Face ID oder Windows Hello – sicher und bequem.") }}</span></label>
+        <span class="muted">{{ _("Zusätzlich Fingerabdruck, Gesichtserkennung oder Geräte-PIN – sicher und bequem.") }}</span></label>
       <label class="card"><input type="radio" name="choice" value="2fa">
         <strong>{{ _("Passwort + Einmalcode") }}</strong>
         <span class="muted">{{ _("Zusätzlich ein Code aus einer Authenticator-App. Passkeys lassen sich später ergänzen.") }}</span></label>
@@ -161,7 +161,7 @@
     <label>{{ _("Zur Kontrolle: die letzten 4 Zeichen") }} <input name="last4" maxlength="4" required autocomplete="off"></label>
     <label>{{ _("Täglich um") }} <input type="time" name="run_at" value="{{ backup.run_at }}"></label>
     <label>{{ _("Zielordner (im Container)") }} <input name="target_dir" value="{{ backup.target_dir }}"></label>
-    <details class="muted"><summary>{{ _("Backup in einen Ordner auf meinem Rechner (z. B. iCloud Drive, OneDrive)") }}</summary>
+    <details class="muted"><summary>{{ _("Backup in einen Ordner auf meinem Rechner (z. B. einen Cloud-Ordner)") }}</summary>
       <p>{{ _("Standardmäßig landet das Backup im Docker-Volume „backup“. Für einen Ordner auf deinem Rechner in der compose.yaml beim Dienst „app“ die Zeile mit /backup ersetzen und neu starten:") }}</p>
       <pre>      - "/Users/DEIN-NAME/Library/Mobile Documents/com~apple~CloudDocs/MailBackup:/backup"</pre>
       <p>{{ _("Windows: z. B. \"C:/Users/DEIN-NAME/OneDrive/MailBackup:/backup\". Danach: docker compose up -d") }}</p>
@@ -188,17 +188,17 @@
         <span class="muted">{{ _("Ampel, echte Absenderadresse, Erklärungen in Alltagssprache. Links öffnen erst nach Anzeige des echten Ziels.") }}</span>
         <span class="mock">
           <span class="verdict v-red"><span class="verdict-head"><span class="light l-red" aria-hidden="true"></span><strong>{{ _("Wahrscheinlich Betrug") }}</strong></span>
-            <span class="mock-line">• {{ _("Gibt sich als PayPal aus – kommt aber von paypa1-service.top.") }}</span>
+            <span class="mock-line">• {{ _("Gibt sich als MusterPay aus – kommt aber von musterpay-service.example.") }}</span>
             <span class="mock-line">• {{ _("Ein Link zeigt eine andere Adresse an, als er tatsächlich öffnet.") }}</span></span>
-          <span class="mock-line"><b>PayPal Service</b><br>{{ _("Echte Absenderadresse:") }} <code class="fake">konto@paypa1-service.top</code></span>
+          <span class="mock-line"><b>MusterPay Service</b><br>{{ _("Echte Absenderadresse:") }} <code class="fake">konto@musterpay-service.example</code></span>
         </span></label>
       <label class="card preview"><input type="radio" name="view" value="expert" {% if view_default != "simple" %}checked{% endif %}>
         <strong>{{ _("Experte") }}</strong>
         <span class="muted">{{ _("Alle Prüfergebnisse: Header, DKIM, SPF, DMARC, Weg der Mail, MIME-Struktur.") }}</span>
         <span class="mock">
-          <span class="mock-line"><b>PayPal Service</b> &lt;konto@paypa1-service.top&gt;</span>
+          <span class="mock-line"><b>MusterPay Service</b> &lt;konto@musterpay-service.example&gt;</span>
           <span class="mock-line"><span class="st s-none">DKIM none</span> <span class="st s-fail">SPF fail</span> <span class="st s-fail">DMARC fail</span> <span class="st s-high">⚠ {{ _("auffällig") }}</span></span>
-          <span class="mock-line mono">Received: from mx.paypa1-service.top (185.…)<br>Authentication-Results: mx.example.net; spf=fail …</span>
+          <span class="mock-line mono">Received: from mx.musterpay-service.example (203.0.113.…)<br>Authentication-Results: mx.example.net; spf=fail …</span>
         </span></label>
     </div>
     <p class="muted">{{ _("Umschalten geht jederzeit über „Einfach“ über der Mail-Liste oder in den Einstellungen.") }}</p>

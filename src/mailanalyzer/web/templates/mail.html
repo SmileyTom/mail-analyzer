@@ -7,7 +7,7 @@
   {% else %}<input type="hidden" name="view" value="{{ 'all' if special else view }}">{% endif %}
   {% if base.scope %}<input type="hidden" name="scope" value="{{ base.scope }}">{% endif %}
   {% if base.order %}<input type="hidden" name="order" value="{{ base.order }}">{% endif %}
-  <input type="search" name="q" value="{{ q }}" placeholder="{{ _("Suchen … z. B. dmarc:fail d:paypal.com has:attachment") }}" title="{{ _("Freitext sucht in Betreff, Absender, Empfänger und Text. Filter: from: to: subject: dkim: spf: dmarc: d: has:attachment is:unread is:flagged is:suspicious tag: contact: account: after:JJJJ-MM-TT before:JJJJ-MM-TT – mit - davor ausschließen. Alle Filter unter Hilfe (?).") }}">
+  <input type="search" name="q" value="{{ q }}" placeholder="{{ _("Suchen … z. B. dmarc:fail d:example.com has:attachment") }}" title="{{ _("Freitext sucht in Betreff, Absender, Empfänger und Text. Filter: from: to: subject: dkim: spf: dmarc: d: has:attachment is:unread is:flagged is:suspicious tag: contact: account: after:JJJJ-MM-TT before:JJJJ-MM-TT – mit - davor ausschließen. Alle Filter unter Hilfe (?).") }}">
 </form>
 {% if upload_enabled %}
 <form class="upload" method="post" action="/upload" enctype="multipart/form-data">
@@ -239,7 +239,7 @@
     </div>
     <label class="fd-label" for="fd-name">{{ _("Name des neuen Ordners") }}</label>
     <input id="fd-name" type="text" class="fd-name" maxlength="200" autocomplete="off" spellcheck="false" required>
-    <p class="fd-note">{{ _("Der Ordner wird auf dem IMAP-Server angelegt und ist danach auch in Apple Mail, im Webmail und auf dem Handy sichtbar.") }}</p>
+    <p class="fd-note">{{ _("Der Ordner wird auf dem IMAP-Server angelegt und ist danach auch in deinem Mailprogramm, im Webmail und auf dem Handy sichtbar.") }}</p>
     <p class="fd-error" role="alert" hidden></p>
     <div class="fd-actions">
       <button type="button" class="link fd-existing">{{ _("Vorhandenen Ordner wählen …") }}</button>

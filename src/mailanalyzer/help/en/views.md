@@ -68,7 +68,7 @@ Under [Settings → Appearance → Visible tabs](/settings?tab=display) you show
 
 Also under Appearance:
 
-- **Layout:** “3 columns (like Apple Mail)” or “List on top, preview below”.
+- **Layout:** “3 columns” or “List on top, preview below”.
 - **Density:** “normal” or “compact” (more messages at once).
 - **Column width:** drag the divider between the columns; double-click resets it.
 

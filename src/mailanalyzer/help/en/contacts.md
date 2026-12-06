@@ -71,7 +71,8 @@ very large messages stored with headers only, a missing DKIM result doesn't coun
 
 At the bottom of the address book:
 
-- **Import vCard file (.vcf):** works with Apple Contacts, Outlook, Thunderbird and Google Contacts.
+- **Import vCard file (.vcf):** for vCard files as exported by, for example, Apple Contacts, Outlook,
+  Thunderbird and Google Contacts.
   Existing addresses are skipped; new ones get “Learn automatically” and are matched against
   confirmed messages you already have. At most 5 MB per file.
 - **Export all as vCard** downloads all contacts as one `.vcf` file.

@@ -92,7 +92,7 @@ def test_zip_is_read_member_by_member_from_a_file():
 
 
 def test_msg_and_non_mail_rejected():
-    assert "Outlook" in importing.split_upload("x.msg", importing.OLE_MAGIC, 10**6).errors[0]
+    assert "Format .msg" in importing.split_upload("x.msg", importing.OLE_MAGIC, 10**6).errors[0]
     assert importing.split_upload("bild.png", b"\x89PNG\r\n\x1a\n...", 10**6).errors
     assert importing.split_upload("leer.eml", b"just text\nno headers", 10**6).errors
 
@@ -188,7 +188,7 @@ def test_upload_mbox_json_with_errors(client):
         ("files", ("x.msg", importing.OLE_MAGIC + b"..", "application/vnd.ms-outlook"))])
     data = r.json()
     assert r.status_code == 200 and data["count"] == 2
-    assert len(data["errors"]) == 1 and "Outlook" in data["errors"][0]
+    assert len(data["errors"]) == 1 and "Format .msg" in data["errors"][0]
     assert "view=uploads" in data["url"]
     assert count(client, source="upload") == 2
     r = client.post("/upload", headers=JSON, files=[("files", ("x.txt", b"hello", "text/plain"))])

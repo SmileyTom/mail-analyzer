@@ -82,7 +82,7 @@ where there's something to learn.
 
 ## Layout and density {#layout}
 
-- **Layout:** “3 columns (like Apple Mail)” or “List on top, preview below”.
+- **Layout:** “3 columns” or “List on top, preview below”.
 - **Density:** “normal” or “compact” – compact shows more messages at once.
 - **Messages per page:** 10 to 500.
 - Drag the divider to change column widths; double-click resets it.

@@ -179,14 +179,14 @@ def real_messages(alex_public: bytes) -> list[tuple[str, bytes, str]]:
     t = lambda h, m=0, d=0: (NOW - timedelta(days=d)).replace(hour=h, minute=m)  # noqa: E731
     out = [
         ("INBOX", build_raw(
-            "paypa1-konto-hilfe.example", "Ihr Konto wurde vorübergehend eingeschränkt",
+            "musterpay-konto-hilfe.example", "Ihr Konto wurde vorübergehend eingeschränkt",
             html_mail("Handeln Sie jetzt", "Sehr geehrter Kunde,\n\nwir haben ungewöhnliche Aktivitäten in "
                       "Ihrem Konto festgestellt. Bitte bestätigen Sie Ihre Daten innerhalb von 24 Stunden, "
                       "sonst wird Ihr Konto dauerhaft gesperrt.",
-                      ("Konto bestätigen", "https://paypa1-konto-hilfe.example/login"), "#003087")
-            .replace(">Konto bestätigen<", ">www.paypal.com/de/bestaetigen<"),
-            t(9, 41), name="PayPal Service", local="service", ip=PHISH_IP, sign=False,
-            reply_to="paypal.hilfe@freemail.example"), "privat"),
+                      ("Konto bestätigen", "https://musterpay-konto-hilfe.example/login"), "#1f4e8c")
+            .replace(">Konto bestätigen<", ">www.musterpay.example.com/bestaetigen<"),
+            t(9, 41), name="MusterPay Service", local="service", ip=PHISH_IP, sign=False,
+            reply_to="musterpay.hilfe@freemail.example"), "privat"),
         ("INBOX", build_raw("nordlicht-reisen.example", "Polarlichter live erleben – 15 % Frühbucherrabatt",
                             html_mail("Ab in den Norden", "Eine Woche Lappland mit Hundeschlitten und "
                                       "Polarlicht-Garantie.\n\nNur bis Sonntag: 15 % Frühbucherrabatt.",
@@ -204,8 +204,8 @@ def real_messages(alex_public: bytes) -> list[tuple[str, bytes, str]]:
             "blitzpaket-zustellung.example", "Zustellung fehlgeschlagen – Gebühr offen",
             html_mail("Zustellung nicht möglich", "Ihr Paket konnte nicht zugestellt werden. Bitte zahlen Sie "
                       "die Nachsendegebühr von 1,99 €.",
-                      ("Gebühr bezahlen", "https://kurz.example/x7Gq"), "#ffcc00"),
-            t(7, 48), name="DHL Paket", local="zustellung", ip="198.51.100.23", sign=False), "privat"),
+                      ("Gebühr bezahlen", "https://kurz.example/x7Gq"), "#f28c28"),
+            t(7, 48), name="Blitzpaket Zustellung", local="zustellung", ip="198.51.100.23", sign=False), "privat"),
         ("INBOX", build_raw("stadtwerke-musterstadt.example", "Ihre Jahresabrechnung 2026",
                             html_mail("Ihre Jahresabrechnung", "Die Abrechnung steht im Kundenportal für Sie "
                                       "bereit.\n\nGuthaben: 42,17 €.",
@@ -234,8 +234,8 @@ def real_messages(alex_public: bytes) -> list[tuple[str, bytes, str]]:
 SYN_DOMAINS = [("nordlicht-reisen.example", 30), ("stadtwerke-musterstadt.example", 8), ("blitzpaket.example", 22),
                ("tsv-musterstadt.example", 12), ("buchwurm-shop.example", 18), ("kino-am-markt.example", 14),
                ("mailbox.example", 10), ("bank-musterstadt.example", 9), ("cloudspeicher.example", 7),
-               ("paypa1-konto-hilfe.example", 3), ("prime-gewinnspiel.example", 2), ("altkunden.example", 6)]
-SYN_PHISH = {"paypa1-konto-hilfe.example": "PayPal", "prime-gewinnspiel.example": "Amazon"}
+               ("musterpay-konto-hilfe.example", 3), ("musterkauf-gewinnspiel.example", 2), ("altkunden.example", 6)]
+SYN_PHISH = {"musterpay-konto-hilfe.example": "MusterPay", "musterkauf-gewinnspiel.example": "MusterKauf"}
 SYN_POLICY = {"nordlicht-reisen.example": "reject", "stadtwerke-musterstadt.example": "quarantine",
               "blitzpaket.example": "reject", "buchwurm-shop.example": "none", "kino-am-markt.example": "quarantine",
               "mailbox.example": "reject", "bank-musterstadt.example": "reject", "cloudspeicher.example": "reject",
@@ -253,6 +253,8 @@ def demo_config(data_dir: str) -> AppConfig:
 
 
 def main(url: str, data_dir: str) -> None:
+    from demo_brands import register
+    register()                      # fictional brands only (tools/demo_brands.py)
     engine = make_engine(url)
     init_db(engine)
     factory = make_session_factory(engine)

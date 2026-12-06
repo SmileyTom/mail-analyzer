@@ -27,7 +27,7 @@ log = logging.getLogger(__name__)
 router = APIRouter()
 
 NET_LABELS = {"home": "Heimnetz", "tailnet": "Tailscale / privates Netz", "isp": "Anbieter (DSL, Kabel, Mobilfunk)",
-              "hosting": "Rechenzentrum, Cloud oder VPN", "relay": "Privacy Relay (z. B. iCloud)",
+              "hosting": "Rechenzentrum, Cloud oder VPN", "relay": "Privacy-Relay-Dienst",
               "tor": "Tor", "unknown": "unbekannt"}
 OUTCOME_LABELS = {"ok": "angemeldet", "failed": "abgewehrt", "stepup": "mit Zusatzfaktor angemeldet",
                   "stepup_failed": "Zusatzfaktor nicht bestanden", "denied": "abgelehnt (Risiko)",

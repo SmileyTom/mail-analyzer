@@ -1668,9 +1668,20 @@ def _backup_overview(s: Session, config: AppConfig) -> dict:
         "status": status, "verify": verify,
         "pending": (request_row.value or {}).get("kind") if request_row else None,
         "host_dir": host_dir,
-        "in_icloud": "Mobile Documents/com~apple~CloudDocs" in host_dir,
+        "in_cloud": in_cloud_folder(host_dir),
         "warnings": warnings,
     }
+
+
+# path parts of folders that a sync client keeps in the cloud (macOS, Windows, Linux)
+CLOUD_FOLDER_PARTS = ("mobile documents/com~apple~clouddocs", "library/cloudstorage/", "onedrive", "dropbox",
+                      "google drive", "googledrive", "nextcloud", "owncloud", "pcloud", "megasync", "seadrive")
+
+
+def in_cloud_folder(host_dir: str) -> bool:
+    """Whether the backup folder on the host lies in a synchronised cloud folder."""
+    path = (host_dir or "").replace("\\", "/").lower()
+    return any(part in path for part in CLOUD_FOLDER_PARTS)
 
 
 @app.post("/settings/threads")

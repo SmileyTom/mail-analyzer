@@ -73,7 +73,7 @@ Zwei Lücken bleiben:
   mehrdeutig“ (Parser-Differenzen) als `high`.
 - Marken-Erkennung: Anzeigename und Local-Part werden so verglichen, wie ein Mensch sie liest
   (Vollbreiten-Zeichen, unsichtbare Zeichen und ähnliche Buchstaben anderer Schriften werden
-  normalisiert, `PayPaI`/`Amaz0n` erkannt). Liegt die Org-Domain nicht auf der Liste der Marke,
+  normalisiert; großes I statt kleinem l oder Null statt O werden erkannt). Liegt die Org-Domain nicht auf der Liste der Marke,
   ist die Ampel rot. Eine DMARC-bestätigte Domain, die den Markennamen nur enthält
   (`marke-hilfe.example`), ergibt gelb.
 - Heuristik für Laien; die Expertenansicht zeigt die Rohdaten. Die Ampel-Logik steht in

@@ -109,8 +109,8 @@ Good to know:
 
 ### Hidden subject and spam filters {#spam}
 
-Some providers – GMX and WEB.DE in our tests – file a mail as spam when **both** apply: only
-encrypted content **and** a hidden subject. This happens with every mail program, Thunderbird too.
+Some providers file a mail as spam when **both** apply: only encrypted content **and** a hidden
+subject. This happens whatever mail program it was written with.
 With a readable subject, or unencrypted, the same mail arrives in the inbox. Whether it then lands
 in the spam folder also depends on the recipient's mailbox.
 
@@ -122,8 +122,8 @@ What helps:
 
 ### Sending without encryption – and exceptions {#ausnahmen}
 
-Some recipients have a key but read their mail on a device without OpenPGP (Apple Mail on the
-iPhone, for example). There are two ways for that, which the admin can allow one by one:
+Some recipients have a key but also read their mail on a device without OpenPGP (a mail app
+without OpenPGP on their phone, for example). There are two ways for that, which the admin can allow one by one:
 
 - **Per mail:** “Send without encryption” below the subject (expert view: “Do not encrypt” or
   “Sign only”).
@@ -186,8 +186,8 @@ doubt, the first one:
 
 | Kind | Who can write to you? | When to choose it? |
 |---|---|---|
-| **Compatible** (recommended, default) | Every program: Thunderbird, GnuPG, Proton, Outlook add-ins, phone apps | Whenever you don't know exactly what your correspondents use. |
-| **v4 with SEIPDv2** | Programs that know the newer encryption (AEAD), e.g. Proton, GnuPG 2.5 and later – **not Thunderbird and GnuPG up to 2.4**: there such mail arrives empty or not at all. | Only when all your correspondents use such programs. |
+| **Compatible** (recommended, default) | Every OpenPGP program, e.g. Thunderbird, GnuPG, Proton, Outlook add-ins, OpenPGP phone apps | Whenever you don't know exactly what your correspondents use. |
+| **v4 with SEIPDv2** | Programs that know the newer encryption (AEAD), e.g. Proton, GnuPG 2.5 and later – **not older programs**: from there an encrypted mail to you arrives empty or not at all. | Only when all your correspondents use such programs. |
 | **Modern: post-quantum (v6)** | Only a few very new programs | To try it out, or for partners that explicitly support it – if the admin allows it. |
 
 Technically "Compatible" and "v4 with SEIPDv2" are the same key (Ed25519/Cv25519, OpenPGP v4).
@@ -197,7 +197,7 @@ program can read. Both are secure; SEIPDv2 additionally protects with AEAD.
 Keys the app made up to version 1.6 announce SEIPDv2. At your next sign-in or unlock the app
 switches them to "Compatible" – fingerprint and key stay the same, only the self-signature is
 issued again (in the directory for the other users too). If you already gave the public key to
-someone using Thunderbird, send it again afterwards.
+someone, send it again afterwards.
 
 ## Importing existing keys {#import}
 
@@ -259,8 +259,8 @@ takes it out again. By default none of this is active.
 
 ## Only readable in the app? {#nur-in-der-app}
 
-Apple Mail and the Mail app on iPhone and iPad do not support OpenPGP out of the box: an encrypted
-mail only shows up as an attachment there. In this app it can be read, on any device with a
+Not every mail program supports OpenPGP: without it an encrypted mail only shows up as an
+attachment. In this app it can be read, on any device with a
 browser. A quiet line above encrypted mail says so; **Do not show again** hides it, and **Settings
 → Display → Notices** brings it back.
 
@@ -286,8 +286,8 @@ find your public key by themselves. If you run your domain's web server yourself
 shows for every key under **Publish in the Web Key Directory** the two possible addresses and the
 matching file to download. Put it at one of the addresses (the “direct” one is usually enough).
 
-For mailboxes of large providers (web.de, GMX, Gmail …) this is not possible – Autocrypt helps
-there.
+If your address is on a mailbox provider's domain, you cannot put anything there yourself – some
+providers publish keys themselves, otherwise Autocrypt helps.
 
 ## Protecting your keys {#schutz}
 
@@ -352,7 +352,7 @@ Under **Settings → Encryption → For this installation**:
 | Look up missing keys at keys.openpgp.org | off by default; the recipient's address is sent to keys.openpgp.org |
 | Users may export their private keys | with their own passphrase, after the security factor ([export](#export)) |
 | Send own key along (Autocrypt) | the recipients' programs learn the key |
-| Encrypt the subject too | on the way the subject is only “...” ([spam at GMX/WEB.DE](#spam)) |
+| Encrypt the subject too | on the way the subject is only “...” ([spam at some providers](#spam)) |
 | Store decrypted text for search | otherwise decrypted only when opened, not searchable |
 | AI assistant and MCP may see decrypted content | otherwise encrypted mail stays closed to the AI |
 

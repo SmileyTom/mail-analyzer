@@ -85,7 +85,7 @@ du, wo es etwas zu erfahren gibt.
 
 ## Layout und Dichte {#layout}
 
-- **Layout:** „3 Spalten (wie Apple Mail)“ oder „Liste oben, Vorschau unten“.
+- **Layout:** „3 Spalten“ oder „Liste oben, Vorschau unten“.
 - **Dichte:** „normal“ oder „kompakt“ – kompakt zeigt mehr Mails auf einmal.
 - **Mails pro Seite:** 10 bis 500.
 - Die Spaltenbreite ziehst du direkt am Trennstrich; Doppelklick setzt zurück.

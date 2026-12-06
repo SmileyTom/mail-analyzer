@@ -33,7 +33,7 @@
   <section class="login-step">
     <h3>{{ _("Einmalcode (TOTP)") }}</h3>
     {% if pending_totp %}
-    <p>{{ _("Mit der Authenticator-App scannen (z. B. Apple Passwörter, 1Password, Google Authenticator) oder den Schlüssel eintippen:") }}</p>
+    <p>{{ _("Mit der Authenticator-App oder dem Passwortmanager scannen oder den Schlüssel eintippen:") }}</p>
     <div class="qr">{{ pending_totp.qr|safe }}</div>
     <p class="mono">{{ pending_totp.secret }}</p>
     <form method="post" action="/welcome/{{ token }}/totp/confirm" class="inline-form">
@@ -51,7 +51,7 @@
     {% if "totp" in missing %}<p class="muted">{{ _("oder") if either else _("und") }}</p>{% endif %}
     <h3>{{ _("Passkey") }}</h3>
     <div class="passkey-register inline-form" data-options="/welcome/{{ token }}/passkey/options" data-verify="/welcome/{{ token }}/passkey" data-next="/welcome/{{ token }}">
-      <label>{{ _("Name") }} <input class="passkey-name" maxlength="64" placeholder="{{ _("z. B. iPhone") }}"></label>
+      <label>{{ _("Name") }} <input class="passkey-name" maxlength="64" placeholder="{{ _("z. B. Handy") }}"></label>
       <button type="button" class="passkey-add">{{ _("Passkey hinzufügen") }}</button>
       <span class="muted passkey-msg" hidden></span>
     </div>

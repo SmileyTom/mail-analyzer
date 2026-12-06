@@ -61,7 +61,7 @@
     <div class="bcard">
       <div class="bcard-label">{{ _("Zielordner auf dem Mac") }}</div>
       <div class="mono bcard-path">{{ backup.host_dir or _("(nicht gesetzt – ./backup)") }}</div>
-      <div class="muted">{% if backup.in_icloud %}☁︎ {{ _("liegt in iCloud Drive") }}{% else %}{{ _("liegt nicht in iCloud Drive") }}{% endif %}</div>
+      <div class="muted">{% if backup.in_cloud %}☁︎ {{ _("liegt in einem Cloud-Ordner") }}{% else %}{{ _("kein Cloud-Ordner erkannt") }}{% endif %}</div>
     </div>
     <div class="bcard">
       <div class="bcard-label">{{ _("Letzter Lauf") }}</div>

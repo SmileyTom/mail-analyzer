@@ -73,7 +73,7 @@ Two gaps remain:
   differentials) as `high`.
 - Brand detection compares display name and local part the way a person reads them (fullwidth
   letters, invisible characters and look-alike letters from other scripts are normalised;
-  `PayPaI`/`Amaz0n` are caught). If the organisational domain isn't on the brand's list, the
+  a capital I for a small l or a zero for an O is caught). If the organisational domain isn't on the brand's list, the
   light is red. A DMARC-authenticated domain that merely contains the brand name
   (`brand-help.example`) turns it yellow.
 - This is a heuristic for non-experts; the expert view shows the underlying data. The traffic

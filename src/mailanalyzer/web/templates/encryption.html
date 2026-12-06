@@ -43,7 +43,7 @@
   {% if simple %}
   {% call kit.group(_("Wo sich verschlüsselte Mails lesen lassen"), id="app-only") %}
     <div class="setting-row"><span class="sr-text">
-      <span class="sr-help">{{ _("Verschlüsselte Mails kannst du hier in der App lesen. Apple Mail und die iPhone-Mail-App können OpenPGP nicht von Haus aus – dort erscheint nur ein Anhang statt des Textes.") }}</span>
+      <span class="sr-help">{{ _("Verschlüsselte Mails kannst du hier in der App lesen. Mailprogramme ohne OpenPGP zeigen statt des Textes nur einen Anhang.") }}</span>
       {% if policy.allow_secret_export %}<span class="sr-help">{{ _("Möchtest du sie auch in Thunderbird lesen, kannst du deinen privaten Schlüssel exportieren: Darstellung → Ansicht „Experte“, dann hier unter „Deine Schlüssel“.") }}</span>{% endif %}
     </span></div>
   {% endcall %}
@@ -141,8 +141,8 @@
       <input type="hidden" name="address" value="{{ address }}">
       {% if not simple %}
       <fieldset class="key-kinds"><legend>{{ _("Art des neuen Schlüssels") }} <a class="help-link" href="/help/encryption#schluesselarten" target="_blank" rel="noopener" title="{{ _("Erklärung in der Hilfe") }}">?</a></legend>
-        {{ kit.choice("kind", "compat", true, _("Kompatibel (empfohlen)"), _("v4 – jedes Programm kann dir verschlüsselt schreiben, auch Thunderbird und ältere GnuPG-Versionen.")) }}
-        {{ kit.choice("kind", "v4", false, _("v4 mit SEIPDv2"), _("Neuere Verschlüsselung (AEAD) für Absender, die sie kennen – Thunderbird und GnuPG bis 2.4 können solche Mails nicht lesen.")) }}
+        {{ kit.choice("kind", "compat", true, _("Kompatibel (empfohlen)"), _("v4 – jedes OpenPGP-Programm kann dir verschlüsselt schreiben, auch Thunderbird und ältere GnuPG-Versionen.")) }}
+        {{ kit.choice("kind", "v4", false, _("v4 mit SEIPDv2"), _("Neuere Verschlüsselung (AEAD, RFC 9580) für Absender, die sie kennen – von älteren OpenPGP-Programmen kommt eine verschlüsselte Mail an dich leer oder gar nicht an.")) }}
         {% if policy.allow_pq %}{{ kit.choice("kind", "pq", false, _("Modern: Post-Quanten (v6)"), _("Schutz auch gegen künftige Quantenrechner – bisher können nur wenige Programme ihn lesen.")) }}{% endif %}
       </fieldset>
       {% endif %}
@@ -216,7 +216,7 @@
     {% if passkeys %}
     <div class="passkey-login s-actions" data-options="/settings/encryption/passkey/options" data-verify="/settings/encryption/passkey">
       <button type="button" class="passkey-go">{{ _("Passkey als Schlüssel hinzufügen") }}</button>
-      <span class="sr-help">{{ _("Nur Passkeys mit PRF-Unterstützung (z. B. iCloud-Schlüsselbund, Google Passwortmanager, neuere Sicherheitsschlüssel).") }}</span>
+      <span class="sr-help">{{ _("Nur Passkeys mit PRF-Unterstützung (eine Erweiterung, die viele aktuelle Passwortmanager und Sicherheitsschlüssel können).") }}</span>
       <span class="muted passkey-msg" hidden></span>
     </div>
     {% endif %}
@@ -246,12 +246,12 @@
       {{ kit.switch("allow_escrow", fp.allow_escrow, _("Notfallzugang durch Admins erlauben"), _("Pro Benutzer einschaltbar; der Benutzer sieht es. Hilft, wenn jemand Passwort und Notfall-Code verliert.")) }}
     {% endcall %}
     {% call kit.group(_("Senden und Lesen")) %}
-      {{ kit.switch("auto_encrypt", fp.auto_encrypt, _("Automatisch verschlüsseln"), _("Wenn für alle Empfänger ein Schlüssel bekannt ist. Solche Mails lassen sich nur in Programmen mit OpenPGP lesen – in der App, Thunderbird oder Proton, nicht in Apple Mail und der Mail-App des iPhone.")) }}
+      {{ kit.switch("auto_encrypt", fp.auto_encrypt, _("Automatisch verschlüsseln"), _("Wenn für alle Empfänger ein Schlüssel bekannt ist. Solche Mails lassen sich nur in Programmen mit OpenPGP lesen – zum Beispiel hier in der App, in Thunderbird oder in Proton Mail.")) }}
       {{ kit.switch("allow_plain_per_mail", fp.allow_plain_per_mail, _("Benutzer dürfen eine Mail ohne Verschlüsselung senden"), _("Aus: Ist für alle Empfänger ein Schlüssel bekannt, wird immer verschlüsselt – „Ohne Verschlüsselung senden“, „Nur signieren“ und „Nicht verschlüsseln“ gelten dann nicht. Gilt auch für Admins."), cls="sub", dep="auto_encrypt") }}
       {{ kit.switch("allow_plain_per_mailbox", fp.allow_plain_per_mailbox, _("Benutzer dürfen das automatische Verschlüsseln je Absenderadresse abschalten"), _("Im Expertenmodus unter „Automatisch verschlüsseln je Absenderadresse“. Aus: gespeicherte Ausnahmen gelten nicht."), cls="sub", dep="auto_encrypt") }}
       {{ kit.switch("keyserver", fp.keyserver, _("Fehlende Schlüssel bei keys.openpgp.org suchen"), _("Nur beim Schreiben, nur für Empfänger ohne bekannten Schlüssel. Die Adresse des Empfängers geht dabei an keys.openpgp.org; dort gefundene Schlüssel gelten als unbestätigt.")) }}
       {{ kit.switch("autocrypt", fp.autocrypt, _("Eigenen Schlüssel mitsenden (Autocrypt)"), _("So lernen die Programme der Empfänger den Schlüssel automatisch.")) }}
-      {{ kit.switch("protect_subject", fp.protect_subject, _("Betreff mit verschlüsseln"), _("Unterwegs steht dann nur „...“ als Betreff. GMX und WEB.DE sortieren verschlüsselte Mails mit verborgenem Betreff oft als Spam ein – auch aus Thunderbird.")) }}
+      {{ kit.switch("protect_subject", fp.protect_subject, _("Betreff mit verschlüsseln"), _("Unterwegs steht dann nur „...“ als Betreff. Manche Anbieter sortieren verschlüsselte Mails mit verborgenem Betreff eher als Spam ein.")) }}
       {{ kit.switch("keep_plaintext", fp.keep_plaintext, _("Entschlüsselten Text für die Suche speichern"), _("Aus: Verschlüsselte Mails werden nur beim Öffnen entschlüsselt und sind nicht durchsuchbar.")) }}
       {{ kit.switch("ai_may_read", fp.ai_may_read, _("KI-Assistent und MCP dürfen entschlüsselte Inhalte sehen"), _("Aus: Verschlüsselte Mails bleiben für die KI gesperrt.")) }}
     {% endcall %}

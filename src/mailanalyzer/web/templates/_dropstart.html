@@ -19,21 +19,14 @@
   <details class="howto">
     <summary>{{ _("Wie bekomme ich eine Mail als Datei?") }}</summary>
     <dl>
-      <dt>{{ _("Apple Mail") }}</dt>
-      <dd>{{ _("Mail aus der Liste direkt in dieses Fenster ziehen – oder Ablage → Sichern unter … → Format „Rohdaten der E-Mail“.") }}</dd>
-      <dt>{{ _("Thunderbird") }}</dt>
-      <dd>{{ _("Mail in dieses Fenster ziehen – oder Datei → Speichern als → Datei (.eml).") }}</dd>
-      <dt>{{ _("Outlook (neu) und Outlook im Web") }}</dt>
-      <dd>{{ _("Mail öffnen → „…“ → Speichern unter bzw. Herunterladen → .eml.") }}</dd>
-      <dt>{{ _("Outlook (klassisch)") }}</dt>
-      <dd>{{ _("Speichert nur .msg, das wird nicht unterstützt. Stattdessen die Mail als Anlage an dich selbst weiterleiten und die Anlage als .eml speichern – oder Datei → Eigenschaften → „Internetkopfzeilen“ kopieren und hier einfügen (nur Header).") }}</dd>
-      <dt>{{ _("Gmail") }}</dt>
-      <dd>{{ _("Mail öffnen → ⋮ → „Original anzeigen“ → „Original herunterladen“.") }}</dd>
+      <dt>{{ _("Mailprogramm") }}</dt>
+      <dd>{{ _("Mail aus der Liste direkt in dieses Fenster ziehen – oder in der Mail „Sichern unter“ bzw. „Speichern als“ wählen und als Datei im Rohformat (.eml) speichern.") }}</dd>
       <dt>{{ _("Webmailer") }}</dt>
       <dd>{{ _("In der Mail „Quelltext“ bzw. „Nachrichtenquelle anzeigen“ öffnen, alles kopieren und hier einfügen.") }}</dd>
       <dt>{{ _("Weitergeleitete Verdachtsmail") }}</dt>
       <dd>{{ _("Wurde die Mail „als Anhang“ weitergeleitet, die Weiterleitung hochladen – die App bietet dann an, die angehängte Mail direkt zu analysieren.") }}</dd>
     </dl>
+    <p><a href="/help/upload#datei" target="_blank" rel="noopener">{{ _("Schritt für Schritt für einzelne Mailprogramme (Hilfe)") }}</a></p>
   </details>
   <p class="muted privacy">{{ _("Die Mails bleiben auf diesem Rechner. Für die Prüfung von DKIM, SPF und DMARC fragt die App öffentliche DNS-Einträge ab.") }}{% if upload_retention %} {{ _("Hochgeladene Mails werden nach") }} {{ upload_retention }} {{ _("Tagen automatisch gelöscht (änderbar in den Einstellungen).") }}{% endif %}</p>
 </div>

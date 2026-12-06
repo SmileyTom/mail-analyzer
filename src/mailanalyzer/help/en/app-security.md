@@ -186,8 +186,8 @@ You choose how much it counts:
 
 - In the **Home Assistant app** (iPhone, iPad, Android) the app always opens in the same window –
   a new tab of the Home Assistant app would have no Home Assistant session.
-- **Passkeys do not work in the Home Assistant app:** Apple allows them in another app's web view
-  only for that app's own domains. Use the **one-time code** there – or add the app to the home
+- **Passkeys do not work in the Home Assistant app:** in an app's web view passkeys are usually only
+  available for the app maker's own domains. Use the **one-time code** there – or add the app to the home
   screen from Safari (Android: Chrome) and use passkeys there.
 - If you switch to the authenticator app for the code, the Home Assistant app sometimes reloads
   when you come back. Then open the app from the sidebar again and enter a **fresh** code (a code

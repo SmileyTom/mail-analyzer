@@ -19,7 +19,7 @@ EN: dict[str, str] = {
     "Einstellungen – mail-analyzer": "Settings – mail-analyzer", "Status – mail-analyzer": "Status – mail-analyzer",
     "Vergleich – mail-analyzer": "Compare – mail-analyzer", "Hilfe – mail-analyzer": "Help – mail-analyzer",
     # ------------------------------------------------------------- mail list
-    "Suchen … z. B. dmarc:fail d:paypal.com has:attachment": "Search … e.g. dmarc:fail d:paypal.com has:attachment",
+    "Suchen … z. B. dmarc:fail d:example.com has:attachment": "Search … e.g. dmarc:fail d:example.com has:attachment",
     ".eml-Dateien zur Analyse hochladen (oder auf das Fenster ziehen)": "Upload .eml files for analysis (or drop them on the window)",
     ".eml hochladen": "Upload .eml", ".eml-Dateien hier ablegen zur Analyse": "Drop .eml files here for analysis",
     "Alle Posteingänge": "All inboxes", "Alle Nachrichten": "All messages", "Auf Server gelöscht": "Deleted on server",
@@ -195,7 +195,7 @@ EN: dict[str, str] = {
     "Erwartet: {expected}. Der Absender ist trotzdem bestätigt (DMARC bestanden) – oft ein neuer Versanddienst, selten ein Angriff.": "Expected: {expected}. The sender is still confirmed (DMARC passed) – usually a new mailing service, rarely an attack.",
     "Erwartet: {expected}. Diese Mail: DMARC {dmarc}.": "Expected: {expected}. This message: DMARC {dmarc}.",
     "Erwartete Bestätigung": "Expected authentication",
-    "Funktioniert mit Apple Kontakte, Outlook, Thunderbird und Google Kontakte. Vorhandene Adressen werden beim Import übersprungen.": "Works with Apple Contacts, Outlook, Thunderbird and Google Contacts. Addresses already present are skipped.",
+    "Für vCard-Dateien, wie Adressbuch-Programme sie exportieren. Vorhandene Adressen werden beim Import übersprungen.": "For vCard files as address book programs export them. Addresses already present are skipped.",
     "Gelernt:": "Learned:",
     "Gibt sich als dein Kontakt {name} aus, ist aber anders bestätigt als sonst.": "Claims to be your contact {name}, but is authenticated differently than usual.",
     "Hinzufügen": "Add",
@@ -338,8 +338,8 @@ EN: dict[str, str] = {
     "Keine Nachricht ausgewählt": "No message selected", "Verschieben nach …": "Move to …",
     "Ordner filtern": "Filter folders", "Abbrechen": "Cancel",
     "Name des neuen Ordners": "Name of the new folder",
-    "Der Ordner wird auf dem IMAP-Server angelegt und ist danach auch in Apple Mail, im Webmail und auf dem Handy sichtbar.":
-        "The folder is created on the IMAP server and then also shows up in Apple Mail, webmail and on your phone.",
+    "Der Ordner wird auf dem IMAP-Server angelegt und ist danach auch in deinem Mailprogramm, im Webmail und auf dem Handy sichtbar.":
+        "The folder is created on the IMAP server and then also shows up in your mail program, webmail and on your phone.",
     "Vorhandenen Ordner wählen …": "Choose existing folder …",
     "(nicht gesetzt – ./backup)": "(not set – ./backup)", "Angefordert:": "Requested:",
     "Archive": "Archives", "Backup prüfen": "Verify backup", "Fehler – siehe unten": "Errors – see below",
@@ -352,8 +352,8 @@ EN: dict[str, str] = {
     "Zielordner auf dem Mac": "Target folder on the Mac", "Zuletzt geschrieben": "Last written",
     "der Backup-Dienst startet innerhalb von 10 Sekunden. Seite neu laden für das Ergebnis.":
         "the backup service starts within 10 seconds. Reload the page for the result.",
-    "geschrieben": "written", "liegt in iCloud Drive": "is in iCloud Drive",
-    "liegt nicht in iCloud Drive": "is not in iCloud Drive", "läuft gerade …": "running …",
+    "geschrieben": "written", "liegt in einem Cloud-Ordner": "is in a cloud folder",
+    "kein Cloud-Ordner erkannt": "no cloud folder detected", "läuft gerade …": "running …",
     "noch keiner seit dem Update": "none since the update", "noch nie geprüft": "never verified",
     "unverändert": "unchanged",
     "Der Backup-Dienst meldet sich nicht. Läuft der Container? (COMPOSE_PROFILES=backup in .env, dann docker compose up -d)":
@@ -510,7 +510,7 @@ EN: dict[str, str] = {
         "Results of the own check (not the provider headers). “Third-party DKIM signers”: signing domains that do not belong to the From domain – typical for sending services without own alignment. Uploaded .eml files are not included.",
     # ------------------------------------------------------------- settings
     "Gespeichert.": "Saved.", "Nicht gespeichert:": "Not saved:", "Darstellung": "Appearance",
-    "Sprache": "Language", "Layout": "Layout", "3 Spalten (wie Apple Mail)": "3 columns (like Apple Mail)",
+    "Sprache": "Language", "Layout": "Layout", "3 Spalten": "3 columns",
     "Liste oben, Vorschau unten": "List on top, preview below", "Theme": "Theme", "wie System": "like system",
     "hell": "light", "dunkel": "dark", "Dichte": "Density", "normal": "normal", "kompakt": "compact",
     "Mails pro Seite": "Messages per page", "DKIM/SPF/DMARC-Badges in der Liste": "DKIM/SPF/DMARC badges in the list",
@@ -573,11 +573,11 @@ EN: dict[str, str] = {
     "Mindestens {n} Zeichen. Am besten aus dem Passwortmanager erzeugen.": "At least {n} characters. Best generated by your password manager.",
     "Einmalcode (TOTP)": "One-time code (TOTP)", "Name": "Name", "Eingerichtet": "Set up", "Zuletzt benutzt": "Last used",
     "Diesen Einmalcode-Zugang entfernen?": "Remove this one-time code access?", "Entfernen": "Remove",
-    "Mit der Authenticator-App scannen (z. B. Apple Passwörter, 1Password, Google Authenticator) oder den Schlüssel eintippen:":
-        "Scan with your authenticator app (e.g. Apple Passwords, 1Password, Google Authenticator) or type the key:",
-    "Angezeigter Code": "Code shown", "Bestätigen": "Confirm", "z. B. iPhone": "e.g. iPhone",
+    "Mit der Authenticator-App oder dem Passwortmanager scannen oder den Schlüssel eintippen:":
+        "Scan with your authenticator app or password manager, or type the key:",
+    "Angezeigter Code": "Code shown", "Bestätigen": "Confirm", "z. B. Handy": "e.g. phone",
     "Einmalcode einrichten": "Set up one-time code", "Hostname": "Host name", "Umbenennen": "Rename",
-    "Diesen Passkey entfernen?": "Remove this passkey?", "z. B. MacBook Touch ID": "e.g. MacBook Touch ID",
+    "Diesen Passkey entfernen?": "Remove this passkey?", "z. B. Laptop": "e.g. laptop",
     "Passkey hinzufügen": "Add passkey",
     "Passkeys gelten nur für den Hostnamen, unter dem die App gerade aufgerufen wird, und brauchen HTTPS (oder localhost).":
         "Passkeys only work for the host name the app is opened under right now and need HTTPS (or localhost).",
@@ -670,8 +670,8 @@ EN: dict[str, str] = {
     "Anhang erwähnt, aber nichts angehängt": "Attachment mentioned, but nothing attached",
     "Anhänge zusammen höchstens (MB)": "Attachments in total at most (MB)",
     "Anhänge pro Mail höchstens": "Attachments per mail at most", "Standard aus config.yaml:": "Default from config.yaml:",
-    "Der Provider hat eigene Grenzen (GMX und WEB.DE nehmen meist nicht mehr als rund 20–50 MB an); Anhänge werden beim Senden um etwa ein Drittel größer (Base64).":
-        "The provider has its own limits (GMX and WEB.DE usually accept no more than about 20–50 MB); attachments grow by about a third when sent (Base64).",
+    "Der Provider hat eigene Grenzen (oft rund 20–50 MB je Mail); Anhänge werden beim Senden um etwa ein Drittel größer (Base64).":
+        "The provider has its own limits (often about 20–50 MB per message); attachments grow by about a third when sent (Base64).",
     "Kein Betreff": "No subject", "Viele sichtbare Empfänger – Bcc verwenden?": "Many visible recipients – use Bcc?",
     "Menü": "Menu",
     # wizard passkey, mailbox access, sending for all providers
@@ -679,7 +679,7 @@ EN: dict[str, str] = {
     'Anders einrichten': 'Set up differently',
     'Braucht „Lesen und aufräumen“, weil die App die gesendete Mail in „Gesendet“ ablegt und Antworten markiert. Mit „Testmail“ in den Einstellungen prüfst du danach, ob alles klappt.': 'Needs “read and tidy up”, because the app files the sent message in “Sent” and marks replies. Use “Test mail” in the settings afterwards to check that everything works.',
     'Die App holt sich eine Kopie jeder Mail und prüft sie, verändert im Postfach aber nichts – nicht einmal „gelesen“. Mail-Programm und Handy sehen alles wie vorher. Gut zum Ausprobieren und für reine Analyse.': 'The app fetches a copy of every message and checks it, but changes nothing in the mailbox – not even “read”. Your mail app and phone see everything as before. Good for trying out and for pure analysis.',
-    'Ein Passkey meldet dich mit Touch ID, Face ID, Windows Hello oder einem Sicherheitsschlüssel an – ohne Code abzutippen.': 'A passkey signs you in with Touch ID, Face ID, Windows Hello or a security key – no code to type.',
+    'Ein Passkey meldet dich mit Fingerabdruck, Gesichtserkennung, Geräte-PIN oder einem Sicherheitsschlüssel an – ohne Code abzutippen.': 'A passkey signs you in with your fingerprint, face, device PIN or a security key – no code to type.',
     'Holt neue Mails laufend ab. Ausgeschaltet bleibt das Postfach eingerichtet und die bisherigen Mails bleiben sichtbar, es kommen aber keine neuen dazu.': 'Keeps fetching new messages. When switched off the mailbox stays set up and existing messages stay visible, but no new ones arrive.',
     'Legt fest, was die App in diesem Postfach darf. Gelesen und analysiert wird immer – die Frage ist, ob die App dort auch etwas verändern darf.': 'Defines what the app may do in this mailbox. Reading and analysing always happen – the question is whether the app may also change something there.',
     'Lesen und aufräumen': 'Read and tidy up',
@@ -697,7 +697,7 @@ EN: dict[str, str] = {
     'Weitere Geräte (z. B. das Handy) kannst du jetzt oder später unter Einstellungen → Sicherheit hinzufügen.': 'You can add more devices (e.g. your phone) now or later under Settings → Security.',
     'Weiteren Passkey hinzufügen': 'Add another passkey',
     'Wer eine Mail in der App öffnet, markiert sie auch im Postfach als gelesen – wie in einem normalen Mail-Programm. Nur mit „Lesen und aufräumen“.': 'Opening a message in the app also marks it as read in the mailbox – like a normal mail app. Only with “read and tidy up”.',
-    'Zusätzlich Touch ID, Face ID oder Windows Hello – sicher und bequem.': 'Plus Touch ID, Face ID or Windows Hello – secure and convenient.',
+    'Zusätzlich Fingerabdruck, Gesichtserkennung oder Geräte-PIN – sicher und bequem.': 'Plus fingerprint, face or device PIN – secure and convenient.',
     'Zusätzlich kannst du in der App Mails archivieren, als Spam markieren, in den Papierkorb legen, verschieben und markieren. Diese Änderungen landen im Postfach und erscheinen auch in anderen Mail-Programmen. Nötig, um aus diesem Postfach zu senden. Endgültig gelöscht wird nie etwas.': 'In addition you can archive, mark as junk, move to the trash, move and flag messages in the app. These changes are made in the mailbox and show up in other mail apps too. Needed to send from this mailbox. Nothing is ever deleted permanently.',
     'Zweiter Faktor eingerichtet.': 'Second factor set up.',
     'leer = Passwort von oben': 'empty = password above',
@@ -800,7 +800,7 @@ EN: dict[str, str] = {
     'Allgemein': 'General',
     'Bereiche': 'Sections',
     'Darstellung, Funktionen und Backup-Einstellungen auf die Werte aus config.yaml zurücksetzen?': 'Reset display, features and backup settings to the values from config.yaml?',
-    'Die App läuft bisher nur zum Hochladen und Analysieren. Verbinde ein Postfach, damit neue Mails automatisch geprüft werden – nur lesend, Apple Mail und Handy bleiben unberührt.': 'So far the app only uploads and analyses. Connect a mailbox so new messages are checked automatically – read-only, Apple Mail and your phone stay untouched.',
+    'Die App läuft bisher nur zum Hochladen und Analysieren. Verbinde ein Postfach, damit neue Mails automatisch geprüft werden – nur lesend, dein Mailprogramm und dein Handy bleiben unberührt.': 'So far the app only uploads and analyses. Connect a mailbox so new messages are checked automatically – read-only, your mail program and your phone stay untouched.',
     'Diese Seite fragt bei jedem Aufruf einen Sicherheitsfaktor ab (Passkey oder Einmalcode, sonst das Passwort).': 'This page asks for a security factor every time it is opened (passkey or one-time code, otherwise the password).',
     'Ein- und ausschalten': 'Switch on and off',
     'Gespeichert': 'Saved',
@@ -907,7 +907,7 @@ EN: dict[str, str] = {
     'Experte – alle Prüfergebnisse, Header, DKIM/SPF/DMARC im Detail': 'Expert – all check results, headers, DKIM/SPF/DMARC in detail',
     'Gibt sich als': 'Pretends to be',
     'aus – kommt aber von': '– but comes from',
-    'Gibt sich als PayPal aus – kommt aber von paypa1-service.top.': 'Pretends to be PayPal – but comes from paypa1-service.top.',
+    'Gibt sich als MusterPay aus – kommt aber von musterpay-service.example.': 'Pretends to be MusterPay – but comes from musterpay-service.example.',
     'In der einfachen Ansicht:': 'In the simple view:',
     'Link prüfen': 'Check link',
     'Links erst nach Anzeige des echten Ziels öffnen': 'Open links only after showing the real target',
@@ -950,7 +950,7 @@ EN: dict[str, str] = {
     'Aufteilung': 'Layout',
     'Backup einrichten': 'Set up backup',
     'Backup einschalten': 'Turn on backup',
-    'Backup in einen Ordner auf meinem Rechner (z. B. iCloud Drive, OneDrive)': 'Backup into a folder on my computer (e.g. iCloud Drive, OneDrive)',
+    'Backup in einen Ordner auf meinem Rechner (z. B. einen Cloud-Ordner)': 'Backup into a folder on my computer (e.g. a cloud folder)',
     'Backup:': 'Backup:',
     'Bitte bestätigen und die letzten 4 Zeichen des Passworts eintippen.': 'Please confirm and type the last 4 characters of the password.',
     'Code aus der App': 'Code from the app',
@@ -964,7 +964,7 @@ EN: dict[str, str] = {
     'Die erste Synchronisation großer Postfächer dauert eine Weile – der Fortschritt steht auf der Seite Status.': 'The first sync of large mailboxes takes a while – progress is shown on the Status page.',
     'Diese Wiederherstellungscodes helfen, falls das Handy verloren geht. Jeder funktioniert einmal. Jetzt in den Passwortmanager kopieren oder ausdrucken – sie werden nicht wieder angezeigt.': 'These recovery codes help if your phone gets lost. Each works once. Copy them into your password manager or print them now – they are not shown again.',
     'Drei Spalten (Ordner, Liste, Mail)': 'Three columns (folders, list, message)',
-    'Einen Passkey (Touch ID, Face ID, Windows Hello) kannst du später unter Einstellungen → Sicherheit hinzufügen.': 'You can add a passkey (Touch ID, Face ID, Windows Hello) later under Settings → Security.',
+    'Einen Passkey (Fingerabdruck, Gesichtserkennung oder Geräte-PIN) kannst du später unter Einstellungen → Sicherheit hinzufügen.': 'You can add a passkey (fingerprint, face or device PIN) later under Settings → Security.',
     'Einfach, aber nur so gut wie das Passwort.': 'Simple, but only as good as the password.',
     'Einmalcode eingerichtet.': 'One-time code set up.',
     'Einrichtung': 'Setup',
@@ -1000,7 +1000,7 @@ EN: dict[str, str] = {
     'Postfächer lesen, aufräumen (Archiv, Spam, Papierkorb) und Mails schreiben.': 'Read and tidy up mailboxes (archive, junk, trash) and write messages.',
     'Postfächer verbinden': 'Connect mailboxes',
     'Postfächer:': 'Mailboxes:',
-    'Scanne den QR-Code mit einer Authenticator-App (z. B. im Passwortmanager, Google Authenticator, Microsoft Authenticator) und gib den angezeigten Code ein.': 'Scan the QR code with an authenticator app (e.g. in your password manager, Google Authenticator, Microsoft Authenticator) and enter the code shown.',
+    'Scanne den QR-Code mit einer Authenticator-App oder deinem Passwortmanager und gib den angezeigten Code ein.': 'Scan the QR code with an authenticator app or your password manager and enter the code shown.',
     'Schritte': 'Steps',
     'Schutz': 'Protection',
     'Schutz der App': 'Protecting the app',
@@ -1096,7 +1096,6 @@ EN: dict[str, str] = {
     'Alle hochgeladenen Mails löschen': 'Delete all uploaded messages',
     'Analysieren': 'Analyse',
     'Angehängte Mail analysieren': 'Analyse attached message',
-    'Apple Mail': 'Apple Mail',
     'Automatisch löschen nach (Tagen)': 'Delete automatically after (days)',
     'Datei auswählen …': 'Choose file …',
     'Derzeit gespeichert:': 'Currently stored:',
@@ -1104,25 +1103,23 @@ EN: dict[str, str] = {
     'Diese Mail enthält': 'This message contains',
     'Eingefügter Text kann Zeilenumbrüche verlieren – dann schlägt die DKIM-Prüfung fehl, obwohl die Mail echt ist. Für ein sicheres Ergebnis die Mail als Datei speichern.': 'Pasted text can lose line breaks – DKIM then fails even though the message is genuine. For a reliable result save the message as a file.',
     'Webmailer': 'Webmail', 'jeder Anbieter mit IMAP': 'any provider with IMAP',
+    'Mailprogramm': 'Mail program',
+    'Genannte Marken und Produktnamen gehören ihren Inhabern; mail-analyzer steht in keiner Verbindung zu ihnen.':
+        'Trademarks and product names mentioned belong to their owners; mail-analyzer is not affiliated with them.',
+    'Mail aus der Liste direkt in dieses Fenster ziehen – oder in der Mail „Sichern unter“ bzw. „Speichern als“ wählen und als Datei im Rohformat (.eml) speichern.':
+        'Drag the message from the list straight into this window – or choose “Save as” in the message and save it as a raw file (.eml).',
+    'Schritt für Schritt für einzelne Mailprogramme (Hilfe)': 'Step by step for individual mail programs (help)',
     'Gmail': 'Gmail',
     'Hochgeladene Mails': 'Uploaded messages',
     'Hochgeladene Mails werden nach': 'Uploaded messages are deleted automatically after',
     'In der Mail „Quelltext“ bzw. „Nachrichtenquelle anzeigen“ öffnen, alles kopieren und hier einfügen.': 'Open “view source” / “show original” in the message, copy everything and paste it here.',
     'Kompletten Quelltext der Mail hier einfügen (beginnt meist mit Received: oder Return-Path:)': 'Paste the complete source of the message here (usually starts with Received: or Return-Path:)',
-    'Mail aus der Liste direkt in dieses Fenster ziehen – oder Ablage → Sichern unter … → Format „Rohdaten der E-Mail“.': 'Drag the message from the list straight into this window – or File → Save As … → format “Raw Message Source”.',
     'Mail hierher ziehen': 'Drop a message here',
     'Mail hochladen': 'Upload message',
-    'Mail in dieses Fenster ziehen – oder Datei → Speichern als → Datei (.eml).': 'Drag the message into this window – or File → Save As → File (.eml).',
-    'Mail öffnen → „…“ → Speichern unter bzw. Herunterladen → .eml.': 'Open the message → “…” → Save as / Download → .eml.',
-    'Mail öffnen → ⋮ → „Original anzeigen“ → „Original herunterladen“.': 'Open the message → ⋮ → “Show original” → “Download original”.',
     'Mails hier ablegen zur Analyse (.eml, .mbox, .zip)': 'Drop messages here to analyse them (.eml, .mbox, .zip)',
     'Mails zur Analyse hochladen: .eml, .mbox, .zip (oder auf das Fenster ziehen)': 'Upload messages for analysis: .eml, .mbox, .zip (or drag them onto the window)',
-    'Outlook (klassisch)': 'Outlook (classic)',
-    'Outlook (neu) und Outlook im Web': 'Outlook (new) and Outlook on the web',
     'Quelltext einfügen': 'Paste message source',
-    'Speichert nur .msg, das wird nicht unterstützt. Stattdessen die Mail als Anlage an dich selbst weiterleiten und die Anlage als .eml speichern – oder Datei → Eigenschaften → „Internetkopfzeilen“ kopieren und hier einfügen (nur Header).': 'Only saves .msg, which is not supported. Instead forward the message to yourself as an attachment and save the attachment as .eml – or copy File → Properties → “Internet headers” and paste them here (headers only).',
     'Tagen automatisch gelöscht (änderbar in den Einstellungen).': 'days (can be changed in the settings).',
-    'Thunderbird': 'Thunderbird',
     'Unterstützt: .eml, .mbox und .zip mit Mails darin. Quelltext einfügen geht auch: einfach ⌘V bzw. Strg+V drücken.': 'Supported: .eml, .mbox and .zip containing messages. Pasting the source works too: just press ⌘V or Ctrl+V.',
     'Weitergeleitete Verdachtsmail': 'Forwarded suspicious message',
     'Wie bekomme ich eine Mail als Datei?': 'How do I get a message as a file?',
@@ -1304,10 +1301,10 @@ EN.update({  # settings pages, rows and groups (SR3 follow-up: settings rework)
     "Verschlüsselte 7z-Archive deiner Postfächer, täglich – lesbar auch ohne diese App. Fortschritt, Fehler und Wiederherstellungstest stehen auf der Status-Seite.": "Encrypted 7z archives of your mailboxes, daily – readable without this app. Progress, errors and the restore test are on the status page.",
     "Verschlüsseltes Backup aller Postfächer": "Encrypted backup of all mailboxes",
     "Verschlüsselter Betreff": "Encrypted subject",
-    "In der Home-Assistant-App gehen Passkeys nicht – nimm hier den Einmalcode oder öffne mail-analyzer in Safari bzw. Chrome.":
-        "Passkeys do not work in the Home Assistant app – use the one-time code here or open mail-analyzer in Safari or Chrome.",
-    "In der Home-Assistant-App lassen sich Passkeys nicht einrichten – bitte in Safari bzw. Chrome.":
-        "Passkeys cannot be set up in the Home Assistant app – please use Safari or Chrome.",
+    "In dieser App-Ansicht gehen Passkeys nicht – nimm hier den Einmalcode oder öffne mail-analyzer direkt im Browser.":
+        "Passkeys do not work in this in-app view – use the one-time code here or open mail-analyzer directly in your browser.",
+    "In dieser App-Ansicht lassen sich Passkeys nicht einrichten – bitte mail-analyzer direkt im Browser öffnen.":
+        "Passkeys cannot be set up in this in-app view – please open mail-analyzer directly in your browser.",
     "Passwort der Datei": "Password of the file",
     "signiert, nicht prüfbar": "signed, cannot be checked",
     "Weiterer eigener Schlüssel (anderes Programm)": "Further own key (other program)",
@@ -1428,7 +1425,7 @@ EN.update({  # 1.8.0: sign-in protection (history, statistics, notice, admin rul
     "OK": "OK",
     "Ohne zweiten Faktor kann die App bei einer sehr verdächtigen Anmeldung nicht nachfragen – dann gilt die Vorgabe unter Einstellungen → Sicherheit.":
         "Without a second factor the app cannot ask for more on a very suspicious sign-in – then the rule under Settings → Security applies.",
-    "Privacy Relay (z. B. iCloud)": "Privacy relay (e.g. iCloud)",
+    "Privacy-Relay-Dienst": "Privacy relay service",
     "Rechenzentrum, Cloud oder VPN": "Data centre, cloud or VPN",
     "Seit deinem vorletzten Besuch abgewehrt:": "Fended off since your visit before last:",
     "Stand": "As of",
@@ -1729,8 +1726,8 @@ _ROUTE_SUMMARY = re.compile(r"(?P<n>\d+) Hops(?:, Gesamtdauer (?P<d>[^,]+))?"
                             r"(?:, (?P<t>\d+) öffentliche\(r\) Hop\(s\) ohne erkennbares TLS)?"
                             r"(?:, (?P<a>\d+) Auffälligkeit\(en\))?")
 _EN_WORDS = {" Tage": " days", "fehlt": "missing", " mit VMC/CMC": " with VMC/CMC",
-             " ohne Zertifikat (Gmail/Apple zeigen dann kein Logo)":
-                 " without certificate (Gmail/Apple then show no logo)",
+             " ohne Zertifikat (große Postfachanbieter zeigen dann meist kein Logo)":
+                 " without certificate (large mailbox providers then usually show no logo)",
              "DMARC dieser Mail nicht bestanden": "DMARC of this mail not passed",
              "DMARC-Policy ": "DMARC policy "}
 
@@ -2042,8 +2039,16 @@ def _summary_part(p: str) -> str | None:
     return None
 
 
+# stored texts from older versions, worded without statements about other products (since 1.8.3)
+_REWORDED = {" ohne Zertifikat (Gmail/Apple zeigen dann kein Logo)":
+             " ohne Zertifikat (große Postfachanbieter zeigen dann meist kein Logo)"}
+
+
 def analysis(text: str | None, lang: str = "de") -> str:  # noqa: F811 – extends the function above
     """As above, plus the comma-separated summaries of the e2e and transport modules."""
+    for old, new in _REWORDED.items():
+        if text and old in text:
+            text = text.replace(old, new)
     out = _analysis_base(text, lang)
     if lang != "en" or not text or out != text:
         return out
@@ -2086,11 +2091,11 @@ EN.update({  # encryption: key ring, protection levels, emergency code, admin es
     "Noch kein Schlüssel.": "No key yet.",
     "Art des neuen Schlüssels": "Kind of the new key",
     "Kompatibel (empfohlen)": "Compatible (recommended)",
-    "v4 – jedes Programm kann dir verschlüsselt schreiben, auch Thunderbird und ältere GnuPG-Versionen.":
-        "v4 – every program can write to you encrypted, Thunderbird and older GnuPG versions too.",
+    "v4 – jedes OpenPGP-Programm kann dir verschlüsselt schreiben, auch Thunderbird und ältere GnuPG-Versionen.":
+        "v4 – every OpenPGP program can write to you encrypted, Thunderbird and older GnuPG versions too.",
     "v4 mit SEIPDv2": "v4 with SEIPDv2",
-    "Neuere Verschlüsselung (AEAD) für Absender, die sie kennen – Thunderbird und GnuPG bis 2.4 können solche Mails nicht lesen.":
-        "Newer encryption (AEAD) for senders that know it – Thunderbird and GnuPG up to 2.4 cannot read such mail.",
+    "Neuere Verschlüsselung (AEAD, RFC 9580) für Absender, die sie kennen – von älteren OpenPGP-Programmen kommt eine verschlüsselte Mail an dich leer oder gar nicht an.":
+        "Newer encryption (AEAD, RFC 9580) for senders that know it – from older OpenPGP programs an encrypted mail to you arrives empty or not at all.",
     "Modern: Post-Quanten (v6)": "Modern: post-quantum (v6)",
     "Schutz auch gegen künftige Quantenrechner – bisher können nur wenige Programme ihn lesen.":
         "Protection against future quantum computers too – so far only a few programs can read it.",
@@ -2120,8 +2125,8 @@ EN.update({  # encryption: key ring, protection levels, emergency code, admin es
         "Create a new emergency code? The previous one stops working.",
     "Neuen Notfall-Code erzeugen": "Create new emergency code",
     "Passkey als Schlüssel hinzufügen": "Add passkey as a key",
-    "Nur Passkeys mit PRF-Unterstützung (z. B. iCloud-Schlüsselbund, Google Passwortmanager, neuere Sicherheitsschlüssel).":
-        "Only passkeys with PRF support (e.g. iCloud Keychain, Google Password Manager, newer security keys).",
+    "Nur Passkeys mit PRF-Unterstützung (eine Erweiterung, die viele aktuelle Passwortmanager und Sicherheitsschlüssel können).":
+        "Only passkeys with PRF support (an extension that many current password managers and security keys offer).",
     "Strenger Schutz braucht die Anmeldung der App (Einstellungen → Sicherheit).":
         "Strict protection needs the app's sign-in (Settings → Security).",
     "Für diese Installation": "For this installation",
@@ -2146,14 +2151,14 @@ EN.update({  # encryption: key ring, protection levels, emergency code, admin es
         "Switched on per user; the user sees it. Helps when someone loses password and emergency code.",
     "Senden und Lesen": "Sending and reading",
     "Automatisch verschlüsseln": "Encrypt automatically",
-    "Wenn für alle Empfänger ein Schlüssel bekannt ist. Solche Mails lassen sich nur in Programmen mit OpenPGP lesen – in der App, Thunderbird oder Proton, nicht in Apple Mail und der Mail-App des iPhone.":
-        "When a key is known for every recipient. Such mail can only be read in programs with OpenPGP – in the "
-        "app, Thunderbird or Proton, not in Apple Mail and the iPhone's Mail app.",
+    "Wenn für alle Empfänger ein Schlüssel bekannt ist. Solche Mails lassen sich nur in Programmen mit OpenPGP lesen – zum Beispiel hier in der App, in Thunderbird oder in Proton Mail.":
+        "When a key is known for every recipient. Such mail can only be read in programs with OpenPGP – for "
+        "example here in the app, in Thunderbird or in Proton Mail.",
     "Eigenen Schlüssel mitsenden (Autocrypt)": "Send own key along (Autocrypt)",
     "So lernen die Programme der Empfänger den Schlüssel automatisch.": "So the recipients' programs learn the key automatically.",
     "Betreff mit verschlüsseln": "Encrypt the subject too",
-    "Unterwegs steht dann nur „...“ als Betreff. GMX und WEB.DE sortieren verschlüsselte Mails mit verborgenem Betreff oft als Spam ein – auch aus Thunderbird.":
-        "On the way the subject is only “...”. GMX and WEB.DE often file encrypted mail with a hidden subject as spam – from Thunderbird too.",
+    "Unterwegs steht dann nur „...“ als Betreff. Manche Anbieter sortieren verschlüsselte Mails mit verborgenem Betreff eher als Spam ein.":
+        "On the way the subject is only “...”. Some providers are more likely to file encrypted mail with a hidden subject as spam.",
     "Entschlüsselten Text für die Suche speichern": "Store decrypted text for search",
     "Aus: Verschlüsselte Mails werden nur beim Öffnen entschlüsselt und sind nicht durchsuchbar.":
         "Off: encrypted mail is decrypted only when opened and cannot be searched.",
@@ -2448,19 +2453,19 @@ EN.update({  # who may send without encryption (review 7, part A)
     "von der Domain bestätigt (Web Key Directory)": "confirmed by the domain (Web Key Directory)",
     "von dir bestätigt": "confirmed by you",
     # A5: only readable in the app
-    "Diese Mail ist verschlüsselt – Apple Mail und die iPhone-Mail-App zeigen sie nicht an, hier in der App lässt sie sich lesen.":
-        "This mail is encrypted – Apple Mail and the iPhone Mail app do not show it; it can be read here in the app.",
-    "Eine ruhige Zeile über verschlüsselten Mails: Apple Mail und die iPhone-Mail-App zeigen sie nicht an, lesen lassen sie sich hier in der App.":
-        "A quiet line above encrypted mail: Apple Mail and the iPhone Mail app do not show it, it can be read here "
-        "in the app.",
+    "Diese Mail ist mit OpenPGP verschlüsselt – nicht jedes Mailprogramm kann sie anzeigen, hier in der App lässt sie sich lesen.":
+        "This mail is encrypted with OpenPGP – not every mail program can show it; it can be read here in the app.",
+    "Eine ruhige Zeile über OpenPGP-verschlüsselten Mails: Nicht jedes Mailprogramm kann sie anzeigen, lesen lassen sie sich hier in der App.":
+        "A quiet line above OpenPGP-encrypted mail: not every mail program can show it, it can be read here in "
+        "the app.",
     "Hinweis bei verschlüsselten Mails": "Notice on encrypted mail",
     "Möchtest du sie auch in Thunderbird lesen, kannst du deinen privaten Schlüssel exportieren: Darstellung → Ansicht „Experte“, dann hier unter „Deine Schlüssel“.":
         "To read them in Thunderbird as well, you can export your private key: Display → view “Expert”, then here "
         "under “Your keys”.",
     "Nicht mehr anzeigen": "Do not show again",
-    "Verschlüsselte Mails kannst du hier in der App lesen. Apple Mail und die iPhone-Mail-App können OpenPGP nicht von Haus aus – dort erscheint nur ein Anhang statt des Textes.":
-        "You can read encrypted mail here in the app. Apple Mail and the iPhone Mail app do not support OpenPGP out "
-        "of the box – they show only an attachment instead of the text.",
+    "Verschlüsselte Mails kannst du hier in der App lesen. Mailprogramme ohne OpenPGP zeigen statt des Textes nur einen Anhang.":
+        "You can read encrypted mail here in the app. Mail programs without OpenPGP show only an attachment "
+        "instead of the text.",
     "Wo sich verschlüsselte Mails lesen lassen": "Where encrypted mail can be read",
     # A6: hover texts of the tabs
     "Die Mail selbst mit Anhängen und Tags": "The mail itself with attachments and tags",

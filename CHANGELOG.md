@@ -3,6 +3,21 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
+## Unreleased
+
+### Changed
+
+- **No statements about other products in the app:** hints no longer say what a particular mail
+  program or provider cannot do – they say what is needed instead (for example "a program with
+  OpenPGP"). Such statements age with every update of the other product. The interface no longer
+  names other companies' products; settings, set-up and help name them only where it helps with a
+  concrete step (exporting a key for Thunderbird, an app password for Gmail).
+- Example and demo data (the preview when setting up, screenshots, help pictures) use fictional
+  companies only.
+- The status page recognises a backup folder in other cloud folders too (OneDrive, Dropbox,
+  Nextcloud …), not only in iCloud Drive; otherwise it says "no cloud folder detected".
+- Help and README carry a short note that the trademarks mentioned belong to their owners.
+
 ## 1.8.2 – 2026-12-06
 
 No database changes; update as usual (`docker compose pull && docker compose up -d`).
