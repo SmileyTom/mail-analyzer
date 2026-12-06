@@ -17,7 +17,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from starlette.concurrency import run_in_threadpool
 
 from .. import auth, geoip, loginai, loginlog, loginrisk, loginwatch, secalerts
@@ -671,6 +671,15 @@ def logout(request: Request):
         row = auth.get_session(s, request.cookies.get(auth.COOKIE))
         if row is not None:
             row.revoked_at = utcnow()
+            # the page removes its own web push before it signs out (push.js); a browser
+            # registered in this very session goes in any case, unless the user keeps it
+            with tenancy.as_user(row.owner_id):
+                keeps = _notify().prefs(s).logout_keeps
+            if not keeps:
+                from ..models import PushSubscription
+                with tenancy.system():
+                    s.execute(delete(PushSubscription).where(PushSubscription.owner_id == row.owner_id,
+                                                             PushSubscription.created_session == row.id[:16]))
     resp = RedirectResponse("/login", status_code=303)
     resp.delete_cookie(auth.COOKIE, path="/")
     resp.delete_cookie(_webapp().KNOWN_COOKIE, path="/login")    # signing out forgets the browser (SR6 A6-01)
@@ -938,6 +947,11 @@ def login_notice(request: Request) -> dict | None:
     return value
 
 
+def _notify():
+    from .. import notify
+    return notify
+
+
 def _keysweb():
     from . import keysweb
     return keysweb
@@ -1042,6 +1056,7 @@ async def security_password(request: Request):
                                     getattr(request.state, "user_id", None) or tenancy.owner_default(), old, pw)
             # every other login of this user ends (this one stays)
             ended = auth.revoke_all(s, except_id=_sid(request))
+            _notify().account_event(s, getattr(request.state, "user_id", None) or tenancy.owner_default(), "password", _sid(request) or "")
     except ValueError as exc:
         return _security_redirect(error=str(exc))
     _webapp().auth_log.info("password changed, %s other session(s) ended", ended)
@@ -1069,6 +1084,8 @@ async def security_totp_confirm(request: Request):
     cred_id = int(form.get("id") or 0)
     with session_scope(_factory(request)) as s:
         ok = auth.confirm_totp(s, cred_id, str(form.get("code") or ""))
+        if ok:
+                _notify().account_event(s, getattr(request.state, "user_id", None) or tenancy.owner_default(), "factor_added", _sid(request) or "")
     if not ok:
         return RedirectResponse(f"/settings/security?totp={cred_id}&" + urlencode(
             {"error": "Code ungültig – Uhrzeit des Geräts prüfen und erneut versuchen."}) + "#totp",
@@ -1105,6 +1122,7 @@ def security_delete_credential(request: Request, cred_id: int):
         if cred.kind == "passkey":
             _keysweb().on_passkey_removed(s, cred.owner_id, cred)
         s.delete(cred)
+        _notify().account_event(s, getattr(request.state, "user_id", None) or tenancy.owner_default(), "factor_removed", _sid(request) or "")
     return _security_redirect(saved="1")
 
 
@@ -1157,6 +1175,7 @@ def security_passkey_register(request: Request, payload: dict = Body(...)):
         except Exception:                 # noqa: BLE001 – the library's text stays in the log
             log.warning("passkey not registered", exc_info=True)
             return JSONResponse({"error": PASSKEY_FAILED}, status_code=400)
+        _notify().account_event(s, getattr(request.state, "user_id", None) or tenancy.owner_default(), "factor_added", _sid(request) or "")
     return {"ok": True}
 
 

@@ -38,6 +38,11 @@ PERIODS = (7, 30, 90, 365)
 TRAVEL_DAYS = 14                    # "allow the country for 14 days" from a warning
 
 
+def _notifyweb():
+    from . import notifyweb
+    return notifyweb
+
+
 def _webapp():
     from . import app as webapp
     return webapp
@@ -154,7 +159,7 @@ def page_context(s, request: Request) -> dict:
                    trips=[dict(t, index=i, over=t["until"] < today) for i, t in enumerate(p.travel)],
                    webhook_shown=secalerts.webhook_host(secalerts.webhook_url(data_dir, p.webhook)),
                    alert_events=[(k, secalerts.KIND_TITLES[k]) for k in loginlog.ALERT_EVENTS],
-                   ai_choices=_ai_choices(s),
+                   ai_choices=_ai_choices(s), **_notifyweb().security_context(s, request),
                    ai_example="{\n" + ",\n".join(f'  "{k}": {json.dumps(v, ensure_ascii=False)}'
                                                      for k, v in loginai.EXAMPLE.items()) + "\n}")
     return ctx

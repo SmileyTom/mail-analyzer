@@ -30,14 +30,16 @@ def test_every_table_is_filtered_or_shared_on_purpose():
 
 # file → number of filter bypasses and why they are fine
 ALLOWED_BYPASSES = {
-    "sync.py": (1, "content dedup by SHA-256 across users (worker)"),
+    "sync.py": (2, "content dedup by SHA-256 across users (worker); is the mail new for the mailbox's owner "
+                   "(a notification) – asked about that owner's mailboxes only"),
     "backup.py": (2, "backup service: user name for the folder, the user's own password"),
     "outbox.py": (2, "content dedup by SHA-256 when sending – the sender built these bytes; "
                      "the installation-wide send limit counts every user's mail"),
     "web/app.py": (4, "content dedup by SHA-256 on upload – the user has these bytes; is there a second user; "
                    "the password time of the user who logs in (known browser, read only); "
                    "analysing an uploaded or re-checked mail of the user (shared results, as in the worker)"),
-    "web/authweb.py": (1, "who is logged in (the user row itself)"),
+    "web/authweb.py": (2, "who is logged in (the user row itself); signing out removes the web push of that "
+                          "session (filtered by the session's owner)"),
     "web/assistantweb.py": (3, "admin: requests per user on shared providers (counts only); role of a provider's owner; "
                             "the installation-wide AI call limits (one settings row, read only)"),
     "web/usersweb.py": (3, "admin area: user list, changes, removing mail nobody has any more"),
@@ -73,6 +75,13 @@ ALLOWED_BYPASSES = {
                       "sign-in, before anybody is logged in; its owner must be an admin)"),
     "health.py": (3, "checks of the whole installation (worker and web): the worker's sign of life, failed "
                      "sign-ins of all users, mailboxes that do not synchronise, backup status – warnings for admins"),
+    "notify.py": (20, "notifications: the admin's choices and the installation's web push key (settings rows); "
+                      "a user's browsers and Home Assistant webhook, always filtered by owner_id – they are "
+                      "read before anybody is logged in (a sign-in event) and written by an admin (the webhook); "
+                      "the outbox: rows are queued for the user concerned by sync, sign-in and admin actions, "
+                      "and the dispatcher (worker) finds what is due for all users, then works as that user"),
+    "web/notifyweb.py": (6, "admin area: what users are told and each user's webhook (role checked by the route); "
+                            "the app's own address for links (one settings row), remembered when a user saves"),
     "secalerts.py": (5, "warnings belong to the installation: raised during a sign-in or by a user, settled "
                         "by the system, sent on in the background – read by admins only (row security)"),
 }

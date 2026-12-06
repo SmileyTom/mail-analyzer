@@ -178,7 +178,11 @@ APP_CSP = (
 # Reachable without login: health check and the icons (so the tab shows the
 # icon even while the browser's login prompt is open). Nothing sensitive.
 PUBLIC_PATHS = {"/healthz", "/favicon.ico", "/static/favicon.svg", "/static/favicon-32.png",
-                "/static/apple-touch-icon.png", "/static/icon-192.png"}
+                "/static/apple-touch-icon.png", "/static/icon-192.png", "/static/icon-512.png",
+                "/static/icon-maskable-512.png",
+                # the service worker (shows notifications, nothing else) and the app description:
+                # browsers fetch them without the session
+                "/sw.js", "/manifest.webmanifest"}
 LOGIN_MAX_FAILURES = 10    # per user name at one address, per user, per access key
 
 
@@ -2748,6 +2752,10 @@ app.include_router(haweb.router)
 from . import loginweb
 from .. import loginrisk, secalerts  # noqa: E402
 app.include_router(loginweb.router)
+
+# notifications: web push, the users' rules, the service worker
+from . import notifyweb
+app.include_router(notifyweb.router)
 templates.env.globals["country_name"] = loginweb.country_name
 templates.env.globals["login_questions"] = loginweb.login_questions
 templates.env.globals["security_alerts"] = loginweb.security_alerts

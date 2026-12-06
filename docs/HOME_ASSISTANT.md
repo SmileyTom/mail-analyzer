@@ -141,3 +141,93 @@ settings apply. `MA_HA_LOGIN=off` always wins.
 
 The sign-in through Home Assistant only works while a protection level other than "none" is
 active.
+
+# Notifications through Home Assistant
+
+Independent of the sign-in above: mail-analyzer can send a user's notifications to a webhook
+trigger in Home Assistant, and an automation there shows them on that person's devices. Use it for
+people who already have the Home Assistant app on their phone – nothing has to be installed or
+allowed on the device. (The other channel, web push in the browser, needs no Home Assistant; see
+the in-app help page "Notifications".)
+
+There are two kinds of webhook, both entered by an admin:
+
+| Webhook | Where | Receives |
+|---|---|---|
+| per user | Settings → Users → the person → "Home Assistant webhook" | that person's notifications: new mail by their own rule, and what concerns the security of their account |
+| for admins | Settings → Security → "Warnings to admins" | warnings about the installation: unusual or refused sign-ins of all users, many failed attempts, health problems |
+
+> **Who can read the text?** On this channel the text is not encrypted end to end. Home Assistant
+> can read it, and from there it travels through the notification service of the Home Assistant app
+> to the device. Each user chooses under Settings → Notifications how much a mail notification
+> says (sender and subject, sender only, or just "New mail").
+
+The address must have the form `http(s)://<host>[:port]/api/webhook/<id>`. mail-analyzer never
+follows a redirect and waits at most five seconds. The webhook id is the only secret: whoever knows
+it can make the automation show a notification. Use a long random id, one per person, and keep
+`local_only` on.
+
+## What is sent
+
+A `POST` with a JSON body:
+
+| Field | Meaning |
+|---|---|
+| `title`, `message` | the text to show, in the user's language |
+| `url` | the page to open (the mail, the settings) – absolute once the app knows its own address |
+| `kind` | `mail`, `login`, `account`, `device` or `test`; the admin webhook sends `risky`, `stepup`, `denied`, `not_me`, `attack`, `health` or `test` |
+| `severity` | per user: `alert` for everything about the account, `info` for mail; admin webhook: `info`, `warn` or `alert` |
+| `tag` | the same tag replaces the older notification on the device (mail: one per mailbox) |
+| `count` | per user: how many mails this notification stands for |
+| `light`, `account` | mail only: the traffic light (`green`, `yellow`, `grey`, `red`) and the mailbox's name |
+| `country` | sign-ins only: ISO country code |
+| `at` | time, ISO 8601 |
+
+Never an IP address.
+
+## Example automation
+
+One automation per person. Replace the webhook id with a long random one and the `notify` action
+with the one of the person's device (Developer tools → Actions → `notify.mobile_app_…`). The keys
+under `data` cover both phone systems; each ignores what it does not know.
+
+```yaml
+alias: "mail-analyzer: notification Anna"
+mode: queued
+max: 10
+triggers:
+  - trigger: webhook
+    webhook_id: mail-analyzer-anna-REPLACE-WITH-A-LONG-RANDOM-ID
+    allowed_methods: [POST]
+    local_only: true
+actions:
+  - variables:
+      urgent: "{{ trigger.json.severity | default('info') == 'alert' }}"
+      title: "{{ trigger.json.title | default('mail-analyzer', true) }}"
+      message: "{{ trigger.json.message | default('mail-analyzer', true) }}"
+      link: "{{ trigger.json.url | default('', true) }}"
+      tag: "{{ trigger.json.tag | default('mail-analyzer', true) }}"
+  - action: notify.mobile_app_annas_phone
+    data:
+      title: "{{ title }}"
+      message: "{{ message }}"
+      data:
+        url: "{{ link }}"
+        clickAction: "{{ link }}"
+        tag: "{{ tag }}"
+        group: mail-analyzer
+        push:
+          interruption-level: "{{ 'time-sensitive' if urgent else 'active' }}"
+        ttl: 0
+        priority: high
+        channel: "{{ 'mail-analyzer security' if urgent else 'mail-analyzer' }}"
+        importance: "{{ 'high' if urgent else 'default' }}"
+```
+
+`queued` keeps notifications that arrive close together. For a second device add a second
+`notify` action and give both `continue_on_error: true`, so one unreachable device does not keep
+the other from getting the notification.
+
+Then enter `http://<home-assistant>:8123/api/webhook/<id>` in mail-analyzer and click "Send test".
+The background service (worker) sends the request, so it must be able to reach Home Assistant.
+`local_only: true` accepts requests from the local network only.

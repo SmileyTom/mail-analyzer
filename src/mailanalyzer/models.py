@@ -1076,3 +1076,51 @@ class SecurityAlert(Base):
 
 OWNED = OWNED + (LoginEvent, LoginDaily)
 GLOBAL = GLOBAL + ("SecurityAlert",)
+
+
+# ------------------------------------------------- notifications (notify.py, webpush.py)
+class Notification(Base):
+    """Something a user should hear about now: new mail, an unusual sign-in, a change
+    to the account. The web process only writes rows; the worker sends them
+    (web push, the user's Home Assistant webhook) and removes them after a week."""
+
+    __tablename__ = "notification"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True)
+    kind: Mapped[str] = mapped_column(String(16))                 # mail | login | account | device | test
+    key: Mapped[str] = mapped_column(String(96), unique=True)    # one row per matter
+    ref_id: Mapped[int | None] = mapped_column(Integer, index=True)   # mail: the message
+    data: Mapped[dict | None] = mapped_column(JSON)
+    urgent: Mapped[bool] = mapped_column(Boolean, default=False)
+    # waiting (mail not analysed yet) | ready | sent | skipped (rule, quiet hours, no channel) | failed
+    state: Mapped[str] = mapped_column(String(8), default="ready", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    done: Mapped[list | None] = mapped_column(JSON)               # channels that got it ("ha", "push:7")
+    error: Mapped[str | None] = mapped_column(String(255))
+
+
+class PushSubscription(Base):
+    """A browser that receives web push for a user. Address and keys come from the
+    browser and are stored encrypted (secretbox); the hash finds a known address."""
+
+    __tablename__ = "push_subscription"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True)
+    endpoint_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    endpoint: Mapped[str] = mapped_column(Text)
+    p256dh: Mapped[str] = mapped_column(Text)
+    auth: Mapped[str] = mapped_column(Text)
+    label: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_session: Mapped[str] = mapped_column(String(16), default="")   # as LoginEvent.session
+    last_ok_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    fail_count: Mapped[int] = mapped_column(Integer, default=0)
+    last_error: Mapped[str | None] = mapped_column(String(255))
+
+
+OWNED = OWNED + (Notification, PushSubscription)

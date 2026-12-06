@@ -132,6 +132,8 @@ def set_disabled(s: Session, user: AppUser, disabled: bool) -> None:
     user.disabled_at = utcnow() if disabled else None
     if disabled:
         revoke_sessions(s, user)
+        from . import notify
+        notify.forget_user(s, user.id)      # nothing is sent to a locked user
 
 
 def revoke_sessions(s: Session, user: AppUser) -> None:
@@ -215,6 +217,8 @@ def delete_user(s: Session, user: AppUser) -> None:
         s.execute(delete(SecurityAlert).where(SecurityAlert.user_id == uid))
         s.execute(delete(LoginEvent).where(LoginEvent.owner_id == uid))
         s.execute(delete(LoginDaily).where(LoginDaily.owner_id == uid))
+        from . import notify
+        notify.forget_user(s, uid)
         from . import loginlog
         protection = loginlog.load_protection(s)
         if any(trip.get("user") == uid for trip in protection.travel):

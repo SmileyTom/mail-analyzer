@@ -60,11 +60,14 @@ def _page(request: Request, invite: dict | None = None, saved: str = "", error: 
         numbers = users.usage(s)
         logins = {u.id: users.has_login(s, u) for u in rows}
         why_not = users.can_add_users(s)
+        from .. import notify
+        channels = notify.channels_by_user(s, request.app.state.config.data_dir)
     with _factory(request)() as s:
         ui = webapp.effective_ui(s, request.app.state.config)
     return webapp.templates.TemplateResponse(request, "users.html", {
         "ui": ui, "rows": rows, "numbers": numbers, "logins": logins, "why_not": why_not,
         "invite": invite, "saved": saved, "error": error, "now": utcnow(), "me_id": request.state.user_id,
+        "channels": channels,
     })
 
 

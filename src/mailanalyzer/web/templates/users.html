@@ -10,6 +10,7 @@
     <div class="settings-body">
   <h2 class="settings-title">{{ _("Benutzer") }}</h2>
   {% if saved == "deleted" %}<p class="notice ok">{{ _("Benutzer gelöscht") }} ✓</p>
+  {% elif saved == "test" %}<p class="notice ok">{{ _("Testmeldung unterwegs – sie sollte in wenigen Sekunden ankommen.") }}</p>
   {% elif saved %}<p class="notice ok">{{ _("Gespeichert") }} ✓</p>{% endif %}
   {% if error %}<div class="warn" role="alert">{{ _(error) }}</div>{% endif %}
   <p class="s-intro">{{ _("Weitere Personen können diese Installation mit eigenen Postfächern nutzen. Jeder sieht nur die eigenen Mails, Kontakte, Tags und Einstellungen – auch Admins sehen fremde Mails hier nicht.") }}</p>
@@ -35,6 +36,21 @@
       {% if u.display_name %}<div class="sc-meta">{{ u.username }}</div>{% endif %}
       <div class="sc-meta">{{ _("Letzte Anmeldung") }}: {{ u.last_login_at|dt if u.last_login_at else "–" }}</div>
       <div class="sc-meta">{{ _("Postfächer") }}: {{ n.accounts or 0 }} · {{ _("Spalte::Mails") }}: {{ n.messages or 0 }} · {{ _("Speicher") }}: {{ (n.size or 0)|size }}</div>
+      {% set ch = channels.get(u.id, {}) %}
+      <div class="sc-meta">{{ _("Benachrichtigungen") }}: {% if ch.push or ch.ha %}{% if ch.push %}{{ _("{n} Gerät(e)", n=ch.push) }}{% endif %}{% if ch.push and ch.ha %} · {% endif %}{% if ch.ha %}Home Assistant{% endif %}{% else %}{{ _("nichts eingerichtet") }}{% endif %}</div>
+      <div class="sc-actions">
+        <details class="user-edit"><summary class="link">{{ _("Home-Assistant-Webhook") }}</summary>
+          <form method="post" action="/settings/users/{{ u.id }}/webhook" class="user-form">
+            <label>{{ _("Webhook-Adresse für {name}", name=u.label) }} <input type="url" name="webhook" value="" placeholder="http://homeassistant.local:8123/api/webhook/…" autocomplete="off" spellcheck="false"></label>
+            <p class="muted small">{% if ch.ha %}{{ _("Gespeichert:") }} {{ ch.ha }}. {% endif %}{{ _("Adresse eines Webhook-Auslösers in Home Assistant, eigens für diese Person. Dorthin gehen ihre Meldungen zu neuer Mail (nach ihrer eigenen Auswahl) und zur Sicherheit ihres Kontos. Der Text ist in Home Assistant lesbar.") }}</p>
+            <button type="submit">{{ _("Speichern") }}</button>
+          </form>
+          {% if ch.ha %}<div class="user-links">
+            <form method="post" action="/settings/users/{{ u.id }}/webhook/test"><button type="submit" class="link">{{ _("Test senden") }}</button></form>
+            <form method="post" action="/settings/users/{{ u.id }}/webhook" class="ask-confirm" data-confirm="{{ _("Webhook-Adresse entfernen") }}?"><input type="hidden" name="clear" value="on"><button type="submit" class="link">{{ _("Webhook-Adresse entfernen") }}</button></form>
+          </div>{% endif %}
+        </details>
+      </div>
       {% if u.id != me_id %}
       <div class="sc-actions">
         <details class="user-edit"><summary class="link">{{ _("Verwalten") }}</summary>

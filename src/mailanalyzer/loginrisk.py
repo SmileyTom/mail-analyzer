@@ -285,6 +285,8 @@ def alert_for(s: Session, ev: LoginEvent, now: datetime | None = None) -> int | 
                         else "Zugelassen; der Benutzer wird später gefragt.")
     else:
         return None
+    from . import notify
+    notify.login_event(s, ev)           # the user concerned, if the admin wants that
     return secalerts.raise_alert(s, kind, key, severity, user_id=ev.owner_id, event_id=ev.id, data=data,
                                  now=now).id
 

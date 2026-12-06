@@ -187,6 +187,14 @@
   </form>
   {% if webhook_shown %}<form method="post" action="/settings/security/webhook/test" class="s-actions"><button type="submit" class="link">{{ _("Test senden") }}</button></form>{% endif %}
 
+  <form method="post" action="/settings/security/usernotify" id="usernotify">
+    {% call kit.group(_("Benutzer benachrichtigen"), note=_("Die Meldung geht an den Benutzer, um dessen Konto es geht – auf seine Geräte und, falls eingetragen, an seinen Home-Assistant-Webhook (Einstellungen → Benutzer). Benutzer können diese Meldungen nicht abschalten. Sie nennen Land und Geräteart, nie eine IP-Adresse, und gehen nie an ein Gerät, das erst in der auffälligen Anmeldung hinzukam. Fehlversuche mit falschem Passwort werden nicht gemeldet.")) %}
+      {% call kit.row(_("Sofort melden bei"), tag="div") %}{% for k, label in notify_events %}<label class="inline-check"><input type="checkbox" name="uevent_{{ k }}"{% if k in notify_policy.user_events %} checked{% endif %}> {{ _(label) }}</label> {% endfor %}{% endcall %}
+      {% call kit.row(_("Weitere Benachrichtigungsdienste"), _("Die App sendet Meldungen für Browser nur an die Dienste der Browserhersteller ({builtin}). Nutzt ein Browser bei euch einen anderen Dienst, trage dessen Hostnamen hier ein – einen je Zeile.", builtin=push_hosts|join(", ")), cls="stack") %}<textarea name="hosts" rows="2" spellcheck="false" autocomplete="off" placeholder="push.example.org">{{ notify_policy.hosts|join("\n") }}</textarea>{% endcall %}
+      <div class="s-actions"><button type="submit">{{ _("Speichern") }}</button></div>
+    {% endcall %}
+  </form>
+
   {% call kit.group(_("Reisen"), note=_("Ein Land für einen Benutzer (oder alle) bis zu einem Datum erlauben. Ein Klick in einer Warnung erlaubt das Land 14 Tage lang.")) %}
     {% for trip in trips %}
     {% call kit.row(country_name(trip.country) ~ " (" ~ trip.country ~ ")", (people.get(trip.user, _("unbekannt")) if trip.user else _("alle Benutzer")) ~ " · " ~ _("bis") ~ " " ~ trip.until ~ (" · " ~ _("abgelaufen") if trip.over else ""), tag="div") %}

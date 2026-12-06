@@ -214,6 +214,9 @@ async def ai_token_create(request: Request):
     token = "ma_" + secrets.token_urlsafe(32)
     with session_scope(request.app.state.factory) as s:
         s.add(ApiToken(name=name, token_hash=_hash(token), prefix=token[:10], scope="mcp", created_at=utcnow()))
+        from .. import notify, tenancy
+        notify.account_event(s, getattr(request.state, "user_id", None) or tenancy.owner_default(), "token",
+                             getattr(request.state, "auth_session", None) or "")
     return _page(request, new_token=token)   # shown once, never stored in clear
 
 

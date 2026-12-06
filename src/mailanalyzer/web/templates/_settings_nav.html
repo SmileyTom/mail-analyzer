@@ -5,6 +5,7 @@
   <a href="/settings?tab={{ key }}" {% if in_settings %}data-settings-tab="{{ key }}"{% endif %} class="{% if nav_active == key %}active{% endif %}">{{ icon(ic) }} {{ _(label) }}{% if key == "accounts" and not has_accounts() %} <span class="badge-rec">{{ _("einrichten") }}</span>{% endif %}</a>
   {% endif %}{% endfor %}
   <a href="/settings/ai" class="{% if nav_active == "ai" %}active{% endif %}">{{ icon("ai") }} {{ _("KI & MCP") }}</a>
+  <a href="/settings/notifications" class="{% if nav_active == "notifications" %}active{% endif %}">{{ icon("bell") }} {{ _("Benachrichtigungen") }}</a>
   <a href="/settings/security" class="{% if nav_active == "security" %}active{% endif %}">{{ icon("lock") }} {{ _("Sicherheit") }}</a>
   <a href="/settings/encryption" class="{% if nav_active == "encryption" %}active{% endif %}">{{ icon("key") }} {{ _("Verschlüsselung") }}</a>
   {% if is_admin %}<a href="/settings/users" class="{% if nav_active == "users" %}active{% endif %}">{{ icon("users") }} {{ _("Benutzer") }}</a>{% endif %}

@@ -1302,3 +1302,12 @@ table.grid.alerts tr.sev-warn td:first-child { border-left: 4px solid var(--caut
 .inline-check { display: inline-flex; gap: 4px; align-items: center; margin-right: 10px; white-space: nowrap; }
 .travel-add { flex-wrap: wrap; gap: 6px; }
 .ai-example { margin: 0; max-height: 24em; overflow: auto; font-size: 0.82em; white-space: pre-wrap; word-break: break-word; }
+/* notifications (Settings → Benachrichtigungen) */
+.this-device-mark { display: none; }
+.this-device .this-device-mark { display: inline; }
+.notify-settings .s-text, .notify-settings .s-empty { margin: 0; padding: 12px 16px; line-height: 1.45; }
+.notify-settings .push-label { display: block; margin-top: 6px; }
+.notify-settings .setting-row .sr-control form { display: inline; }
+.notify-settings details.notify-more > summary { cursor: pointer; padding: 6px 0 12px; color: var(--muted); }
+.notify-settings .quiet-range { white-space: nowrap; }
+.notify-settings .quiet-range input { width: auto; }

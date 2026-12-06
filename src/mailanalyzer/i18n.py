@@ -2729,3 +2729,124 @@ EN.update({
         "– connecting IP only guessed (no trust boundary), does not confirm the sender alone",
     ", aus ARC": ", from ARC",
 })
+
+
+EN.update({  # 1.9.0: notifications (web push, Home Assistant webhook per user)
+    "Benachrichtigungen": "Notifications",
+    "Die App meldet sich, wenn eine neue Mail zu deiner Auswahl passt oder wenn an deinem Konto etwas Auffälliges passiert. Du bestimmst, bei welchen Mails – damit nur ankommt, was dir wichtig ist.":
+        "The app notifies you when a new message matches your choice or when something unusual happens to your account. You decide for which messages – so only what matters to you gets through.",
+    "Dieses Gerät": "This device",
+    "Der Text einer Meldung wird verschlüsselt bis zu diesem Browser übertragen. Der Benachrichtigungsdienst des Browsers sieht nur, dass und wann eine Meldung kommt. Je nach Einstellung des Geräts erscheint der Text auch auf dem Sperrbildschirm.":
+        "The text of a notification is encrypted all the way to this browser. The browser's notification service only sees that and when a notification arrives. Depending on the device's settings the text also shows on the lock screen.",
+    "Benachrichtigungen sind auf diesem Gerät eingeschaltet.": "Notifications are on for this device.",
+    "Benachrichtigungen sind auf diesem Gerät ausgeschaltet.": "Notifications are off for this device.",
+    "Dieser Browser hat Benachrichtigungen für diese Seite gesperrt. Erlaube sie in den Einstellungen des Browsers und lade die Seite neu.":
+        "This browser has blocked notifications for this site. Allow them in the browser's settings and reload the page.",
+    "Dieser Browser kann hier keine Benachrichtigungen empfangen.": "This browser cannot receive notifications here.",
+    "Auf diesem Gerät gehen Benachrichtigungen erst, wenn die App auf dem Home-Bildschirm liegt: im Teilen-Menü „Zum Home-Bildschirm“ wählen, die App von dort öffnen und hier einschalten.":
+        "On this device notifications only work once the app is on the home screen: choose “Add to Home Screen” in the share menu, open the app from there and switch them on here.",
+    "Das hat nicht geklappt.": "That did not work.",
+    "Wird geprüft …": "Checking …",
+    "Name des Geräts (für deine Liste)": "Name of the device (for your list)",
+    "z. B. Tablet": "e.g. tablet",
+    "Auf diesem Gerät einschalten": "Switch on for this device",
+    "Auf diesem Gerät ausschalten": "Switch off for this device",
+    "Wege": "Channels",
+    "dieses Gerät": "this device",
+    "hinzugefügt am": "added on",
+    "zuletzt zugestellt": "last delivered",
+    "noch nichts zugestellt": "nothing delivered yet",
+    "zuletzt fehlgeschlagen": "last attempt failed",
+    "Dieses Gerät entfernen? Es erhält dann keine Benachrichtigungen mehr.": "Remove this device? It will no longer receive notifications.",
+    "Von einem Admin eingerichtet. Auf diesem Weg ist der Text nicht durchgehend verschlüsselt: Er liegt in Home Assistant lesbar vor und geht von dort über den Benachrichtigungsdienst der Home-Assistant-App zu deinem Gerät.":
+        "Set up by an admin. On this channel the text is not encrypted end to end: Home Assistant can read it, and from there it travels through the notification service of the Home Assistant app to your device.",
+    "Noch kein Weg eingerichtet. Schalte Benachrichtigungen oben für dieses Gerät ein – oder bitte einen Admin, deinen Home-Assistant-Webhook einzutragen.":
+        "No channel set up yet. Switch notifications on for this device above – or ask an admin to enter your Home Assistant webhook.",
+    "Neue Mail: von wem?": "New mail: from whom?",
+    "Gemeldet wird nur, was neu im Posteingang liegt und noch ungelesen ist – und nur, wenn Absender und Ampel beide zu deiner Auswahl passen.":
+        "Only mail that is new in the inbox and still unread is announced – and only if sender and traffic light both match your choice.",
+    "Nur Kontakte aus dem Adressbuch": "Only contacts from the address book",
+    "Absender, die du im Adressbuch hast.": "Senders you have in your address book.",
+    "Kontakte und alle, denen ich schon geschrieben habe": "Contacts and everybody I have written to",
+    "Das Adressbuch und jede Adresse, an die du aus dieser App eine Mail gesendet hast.":
+        "The address book and every address you have sent a message to from this app.",
+    "Alle – der komplette Posteingang": "Everyone – the whole inbox",
+    "Jede neue Mail im Posteingang, die zur Ampel-Auswahl passt.": "Every new message in the inbox that matches the traffic-light choice.",
+    "Niemand – keine Meldung bei neuer Mail": "Nobody – no notification for new mail",
+    "Meldungen zur Sicherheit deines Kontos kommen weiterhin.": "Notifications about the security of your account still arrive.",
+    "Mehr Einstellungen": "More settings",
+    "Neue Mail: mit welcher Ampel?": "New mail: with which traffic light?",
+    "Rot ist in der Vorgabe aus: Eine Mail, die sich als einer deiner Kontakte ausgibt, aber die Prüfung nicht besteht, ist rot – sie soll dich nicht aufschrecken. In der Mailliste siehst du sie weiterhin mit ihrer Warnung.":
+        "Red is off by default: a message that pretends to come from one of your contacts but fails the check is red – it should not startle you. You still see it in the mail list with its warning.",
+    "Melden bei": "Notify for",
+    "Grau (nicht geprüft)": "Grey (not checked)", "Rot (Warnung)": "Red (warning)",
+    "Neue Mail: was und wohin?": "New mail: what and where to?",
+    "An meine Geräte (Browser)": "To my devices (browsers)",
+    "Die Geräte aus der Liste oben.": "The devices in the list above.",
+    "Text der Meldung auf meinen Geräten": "Text of the notification on my devices",
+    "Absender und Betreff": "Sender and subject", "Nur der Absender": "Sender only", "Nur „Neue Mail“": "Only “New mail”",
+    "An Home Assistant": "To Home Assistant",
+    "Text der Meldung in Home Assistant": "Text of the notification in Home Assistant",
+    "Dieser Text ist in Home Assistant lesbar.": "Home Assistant can read this text.",
+    "Ruhezeit": "Quiet hours",
+    "In dieser Zeit meldet die App keine neuen Mails und reicht sie auch nicht nach. Es gilt die Uhrzeit des Servers. Beide Felder leer: keine Ruhezeit.":
+        "During this time the app does not announce new mail and does not catch up later. The server's clock applies. Both fields empty: no quiet hours.",
+    "Beim Abmelden": "When signing out",
+    "Benachrichtigungen auf dem Gerät beenden": "Stop notifications on the device",
+    "Wer sich abmeldet, bekommt auf diesem Gerät nichts mehr, bis er sie dort wieder einschaltet.":
+        "After signing out, this device receives nothing until notifications are switched on there again.",
+    "Benachrichtigungen bleiben": "Keep notifications",
+    "Absender und Betreff neuer Mails erscheinen dann auch auf einem abgemeldeten Gerät.":
+        "Sender and subject of new mail then also show on a device that is signed out.",
+    "Sicherheit deines Kontos": "Security of your account",
+    "Diese Meldungen legt ein Admin fest, weil sie alle Konten der Installation schützen. Du kannst sie nicht abschalten; sie kommen auch in der Ruhezeit und auf allen deinen Wegen.":
+        "An admin decides on these notifications because they protect every account of the installation. You cannot switch them off; they also arrive during quiet hours and on all your channels.",
+    "Du erfährst sofort, wenn sich jemand auffällig an deinem Konto anmeldet, wenn eine Anmeldung trotz richtigem Passwort abgelehnt wurde, wenn Passwort, Passkey oder zweiter Faktor geändert wurden und wenn ein weiteres Gerät deine Benachrichtigungen erhält. Ein Gerät, das erst bei der auffälligen Anmeldung hinzukam, bekommt diese Meldung nicht.":
+        "You learn at once when somebody signs in to your account in an unusual way, when a sign-in was refused although the password was right, when the password, a passkey or a second factor was changed, and when another device receives your notifications. A device that was only added during the unusual sign-in does not get this notification.",
+    "Testmeldung unterwegs – sie sollte in wenigen Sekunden ankommen.": "Test notification on its way – it should arrive within a few seconds.",
+    "Dieses Gerät erhält jetzt Benachrichtigungen.": "This device now receives notifications.",
+    "Gerät entfernt": "Device removed",
+    # what a notification says
+    "Neue Mail": "New mail", "{n} neue Mails": "{n} new messages", "(kein Betreff)": "(no subject)",
+    "Absender nicht bestätigt": "Sender not confirmed", "Vorsicht, verdächtig": "Careful, suspicious",
+    "Auffällige Anmeldung an deinem Konto": "Unusual sign-in to your account",
+    "Warst du das? Öffne die App und antworte.": "Was it you? Open the app and answer.",
+    "Anmeldung von ungewohntem Ort": "Sign-in from an unusual place",
+    "Jemand hat dein Passwort richtig eingegeben": "Somebody entered your password correctly",
+    "Der zweite Faktor war falsch – die Anmeldung wurde abgelehnt.": "The second factor was wrong – the sign-in was refused.",
+    "Die App hat die Anmeldung abgelehnt.": "The app refused the sign-in.",
+    "Dein Passwort wurde geändert": "Your password was changed",
+    "Ein Passkey oder zweiter Faktor wurde hinzugefügt": "A passkey or second factor was added",
+    "Ein Passkey oder zweiter Faktor wurde entfernt": "A passkey or second factor was removed",
+    "Ein neuer Zugriffsschlüssel wurde erstellt": "A new access key was created",
+    "Warst du das nicht? Prüfe deine Sitzungen und ändere dein Passwort.": "Not you? Check your sessions and change your password.",
+    "Ein neues Gerät erhält jetzt deine Benachrichtigungen": "A new device now receives your notifications",
+    "Warst du das nicht? Entferne es in den Einstellungen und ändere dein Passwort.":
+        "Not you? Remove it in the settings and change your password.",
+    "Testmeldung": "Test notification", "Die Benachrichtigung funktioniert.": "The notification works.",
+    "unbekannter Ort": "unknown place",
+    # admin: what users are told, their webhooks
+    "Benutzer benachrichtigen": "Notify users",
+    "Die Meldung geht an den Benutzer, um dessen Konto es geht – auf seine Geräte und, falls eingetragen, an seinen Home-Assistant-Webhook (Einstellungen → Benutzer). Benutzer können diese Meldungen nicht abschalten. Sie nennen Land und Geräteart, nie eine IP-Adresse, und gehen nie an ein Gerät, das erst in der auffälligen Anmeldung hinzukam. Fehlversuche mit falschem Passwort werden nicht gemeldet.":
+        "The notification goes to the user whose account it is about – to their devices and, if entered, to their Home Assistant webhook (Settings → Users). Users cannot switch these notifications off. They name country and kind of device, never an IP address, and never go to a device that was only added during the unusual sign-in. Failed attempts with a wrong password are not reported.",
+    "Sofort melden bei": "Notify at once about",
+    "Anmeldung abgelehnt, obwohl das Passwort stimmte": "Sign-in refused although the password was right",
+    "Passwort geändert": "Password changed",
+    "Passkey oder zweiter Faktor hinzugefügt oder entfernt": "Passkey or second factor added or removed",
+    "Neuer Zugriffsschlüssel (MCP)": "New access key (MCP)",
+    "Weitere Benachrichtigungsdienste": "Further notification services",
+    "Die App sendet Meldungen für Browser nur an die Dienste der Browserhersteller ({builtin}). Nutzt ein Browser bei euch einen anderen Dienst, trage dessen Hostnamen hier ein – einen je Zeile.":
+        "The app sends notifications for browsers only to the services of the browser makers ({builtin}). If a browser of yours uses another service, enter its host name here – one per line.",
+    "nichts eingerichtet": "nothing set up",
+    "{n} Gerät(e)": "{n} device(s)",
+    "Webhook-Adresse für {name}": "Webhook address for {name}",
+    "Adresse eines Webhook-Auslösers in Home Assistant, eigens für diese Person. Dorthin gehen ihre Meldungen zu neuer Mail (nach ihrer eigenen Auswahl) und zur Sicherheit ihres Kontos. Der Text ist in Home Assistant lesbar.":
+        "Address of a webhook trigger in Home Assistant, just for this person. Their notifications about new mail (by their own choice) and about the security of their account go there. Home Assistant can read the text.",
+    # errors
+    "Dieser Browser nutzt einen Benachrichtigungsdienst, den die App nicht kennt. Ein Admin kann ihn unter Sicherheit ergänzen.":
+        "This browser uses a notification service the app does not know. An admin can add it under Security.",
+    "Zu viele Geräte – entferne zuerst eines, das du nicht mehr nutzt.": "Too many devices – first remove one you no longer use.",
+    "Es ist noch kein Weg für Benachrichtigungen eingerichtet.": "No channel for notifications is set up yet.",
+    "Bitte nur Hostnamen eintragen, zum Beispiel push.example.org.": "Please enter host names only, for example push.example.org.",
+    "Bitte eine Webhook-Adresse eintragen.": "Please enter a webhook address.",
+})

@@ -7,6 +7,27 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Added
 
+- **Notifications:** the app tells a user at once about new mail that matters to them and about
+  unusual things happening to their account (Settings → Notifications, help page "Notifications").
+  - *New mail:* each user chooses from whom (address book / also everybody they wrote to / everyone)
+    and with which traffic light. Both must match, so a forged mail with a contact's address (red)
+    stays silent while red is off – the default. Only mail that is new in the inbox and unread;
+    several mails arriving together become one notification; quiet hours; sender and subject, sender
+    only or just "New mail".
+  - *The own account:* an unusual sign-in, a sign-in refused although the password was right, a
+    changed password, passkey or second factor, a new access key and a new device for
+    notifications. An admin decides which are sent (Settings → Security → "Notify users"); the user
+    concerned receives them and cannot switch them off. Never an IP address, and never to a device
+    that was only registered in the sign-in in question.
+  - *Web push:* notifications in the browser without any further app (the app can now be installed
+    to the home screen). The text is encrypted all the way to the browser (RFC 8291, signed requests
+    after RFC 8292, built on `cryptography` – no new dependency). The app only sends to the
+    notification services of the browser makers; admins can add host names. Signing out ends web
+    push on that device unless the user chooses to keep it.
+  - *Home Assistant webhook per user:* an admin enters it under Settings → Users; the text is
+    readable in Home Assistant, the help says so. Example automation in `docs/HOME_ASSISTANT.md`.
+  - The worker needs outgoing HTTPS to the notification services; a reverse proxy must pass
+    `/sw.js` and `/manifest.webmanifest` through unchanged. Database migration 0034.
 - **Removing a mailbox for good:** a mailbox that is no longer set up but still has mails in the
   archive gets a "Remove for good" button on the status page ("Mailboxes no longer set up"). It
   deletes what came only through this mailbox; mails that are also in another of your mailboxes

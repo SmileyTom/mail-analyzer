@@ -144,6 +144,12 @@ hoch – die App bietet dann an, die angehängte Mail direkt zu prüfen.
 Mit **„Bericht“** oben in der Mail erhältst du eine Zusammenfassung, die du ausdrucken oder
 als PDF speichern und z. B. an deine Bank oder die Polizei weitergeben kannst.
 
+**Tipp – Benachrichtigungen:** Unter **Einstellungen → Benachrichtigungen** kannst du dich auf
+deinem Gerät melden lassen, wenn eine neue Mail von jemandem kommt, den du kennst. In der Vorgabe
+meldet die App nur Mails von Kontakten und von Leuten, denen du schon geschrieben hast – und keine
+Mails mit roter Ampel. Dafür muss die App über **https** erreichbar sein; auf dem eigenen Rechner
+(`localhost`) geht es auch so.
+
 ## 6. Aktualisieren, Sichern, Entfernen
 
 Im Terminal, im Ordner `mail-analyzer`:

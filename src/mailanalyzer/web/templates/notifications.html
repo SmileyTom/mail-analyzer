@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% import "_ui.html" as kit with context %}
+{% block title %}{{ _("Benachrichtigungen") }} {{ _("– mail-analyzer") }}{% endblock %}
+{% block content %}
+<main class="page settings notify-settings">
+  <div class="settings-head"><h1>{{ _("Einstellungen") }}</h1></div>
+  <div class="settings-layout">
+    {% set nav_active = "notifications" %}
+    {% include "_settings_nav.html" %}
+    <div class="settings-body">
+  <h2 class="settings-title">{{ _("Benachrichtigungen") }}</h2>
+  {% if saved == "test" %}<p class="notice ok">{{ _("Testmeldung unterwegs – sie sollte in wenigen Sekunden ankommen.") }}</p>
+  {% elif saved == "device-on" %}<p class="notice ok">{{ _("Dieses Gerät erhält jetzt Benachrichtigungen.") }} ✓</p>
+  {% elif saved == "device" %}<p class="notice ok">{{ _("Gerät entfernt") }} ✓</p>
+  {% elif saved %}<p class="notice ok">{{ _("Gespeichert") }} ✓</p>{% endif %}
+  {% if error %}<div class="warn" role="alert">{{ _(error) }}</div>{% endif %}
+  <p class="s-intro">{{ _("Die App meldet sich, wenn eine neue Mail zu deiner Auswahl passt oder wenn an deinem Konto etwas Auffälliges passiert. Du bestimmst, bei welchen Mails – damit nur ankommt, was dir wichtig ist.") }}
+    <a href="/help/notifications">{{ _("Mehr dazu in der Hilfe") }}</a></p>
+
+  {% call kit.group(_("Dieses Gerät"), note=_("Der Text einer Meldung wird verschlüsselt bis zu diesem Browser übertragen. Der Benachrichtigungsdienst des Browsers sieht nur, dass und wann eine Meldung kommt. Je nach Einstellung des Geräts erscheint der Text auch auf dem Sperrbildschirm.")) %}
+    <div id="push-device" class="setting-row"
+         data-msg-on="{{ _("Benachrichtigungen sind auf diesem Gerät eingeschaltet.") }}"
+         data-msg-off="{{ _("Benachrichtigungen sind auf diesem Gerät ausgeschaltet.") }}"
+         data-msg-denied="{{ _("Dieser Browser hat Benachrichtigungen für diese Seite gesperrt. Erlaube sie in den Einstellungen des Browsers und lade die Seite neu.") }}"
+         data-msg-unsupported="{{ _("Dieser Browser kann hier keine Benachrichtigungen empfangen.") }}"
+         data-msg-install="{{ _("Auf diesem Gerät gehen Benachrichtigungen erst, wenn die App auf dem Home-Bildschirm liegt: im Teilen-Menü „Zum Home-Bildschirm“ wählen, die App von dort öffnen und hier einschalten.") }}"
+         data-msg-failed="{{ _("Das hat nicht geklappt.") }}">
+      <span class="sr-text"><span class="sr-title push-status" role="status">{{ _("Wird geprüft …") }}</span>
+        <label class="sr-help push-label" hidden>{{ _("Name des Geräts (für deine Liste)") }} <input name="label" maxlength="64" placeholder="{{ _("z. B. Tablet") }}" autocomplete="off"></label></span>
+      <span class="sr-control"><button type="button" class="push-on" hidden>{{ _("Auf diesem Gerät einschalten") }}</button>
+        <button type="button" class="push-off link" hidden>{{ _("Auf diesem Gerät ausschalten") }}</button></span>
+    </div>
+  {% endcall %}
+
+  {% call kit.group(_("Wege")) %}
+    {% for d in devices %}
+    <div class="setting-row" data-device-hash="{{ d.endpoint_hash }}">
+      <span class="sr-text"><span class="sr-title">{{ d.label or _("Gerät") }} <span class="tag-pill this-device-mark">{{ _("dieses Gerät") }}</span></span>
+        <span class="sr-help">{{ _("hinzugefügt am") }} {{ d.created_at|dt }} · {% if d.last_ok_at %}{{ _("zuletzt zugestellt") }} {{ d.last_ok_at|dt }}{% else %}{{ _("noch nichts zugestellt") }}{% endif %}{% if d.fail_count %} · <span class="err-text">{{ _("zuletzt fehlgeschlagen") }}</span>{% endif %}</span></span>
+      <span class="sr-control">
+        <form method="post" action="/settings/notifications/test"><input type="hidden" name="channel" value="push:{{ d.id }}"><button type="submit" class="link">{{ _("Test senden") }}</button></form>
+        <form method="post" action="/settings/notifications/devices/{{ d.id }}/remove" class="ask-confirm" data-confirm="{{ _("Dieses Gerät entfernen? Es erhält dann keine Benachrichtigungen mehr.") }}"><button type="submit" class="link">{{ _("Entfernen") }}</button></form></span>
+    </div>
+    {% endfor %}
+    {% if ha %}
+    <div class="setting-row">
+      <span class="sr-text"><span class="sr-title">Home Assistant</span>
+        <span class="sr-help">{{ _("Von einem Admin eingerichtet. Auf diesem Weg ist der Text nicht durchgehend verschlüsselt: Er liegt in Home Assistant lesbar vor und geht von dort über den Benachrichtigungsdienst der Home-Assistant-App zu deinem Gerät.") }}</span></span>
+      <span class="sr-control"><form method="post" action="/settings/notifications/test"><input type="hidden" name="channel" value="ha"><button type="submit" class="link">{{ _("Test senden") }}</button></form></span>
+    </div>
+    {% endif %}
+    {% if not devices and not ha %}<p class="muted s-empty">{{ _("Noch kein Weg eingerichtet. Schalte Benachrichtigungen oben für dieses Gerät ein – oder bitte einen Admin, deinen Home-Assistant-Webhook einzutragen.") }}</p>{% endif %}
+  {% endcall %}
+
+  <form method="post" action="/settings/notifications">
+    {% call kit.group(_("Neue Mail: von wem?"), note=_("Gemeldet wird nur, was neu im Posteingang liegt und noch ungelesen ist – und nur, wenn Absender und Ampel beide zu deiner Auswahl passen.")) %}
+      <div class="choice-cards">
+        {% for key, title, help in circles %}{{ kit.choice("circle", key, p.circle == key, _(title), _(help)) }}{% endfor %}
+      </div>
+    {% endcall %}
+
+    {% if ui.view == "simple" %}<details class="s-group notify-more"><summary>{{ _("Mehr Einstellungen") }}</summary>{% endif %}
+    {% call kit.group(_("Neue Mail: mit welcher Ampel?"), note=_("Rot ist in der Vorgabe aus: Eine Mail, die sich als einer deiner Kontakte ausgibt, aber die Prüfung nicht besteht, ist rot – sie soll dich nicht aufschrecken. In der Mailliste siehst du sie weiterhin mit ihrer Warnung.")) %}
+      {% call kit.row(_("Melden bei"), tag="div") %}{% for key, label in lights %}<label class="inline-check"><input type="checkbox" name="light_{{ key }}"{% if key in p.lights %} checked{% endif %}> {{ _(label) }}</label> {% endfor %}{% endcall %}
+    {% endcall %}
+
+    {% call kit.group(_("Neue Mail: was und wohin?")) %}
+      {% if accounts|length > 1 %}<input type="hidden" name="accounts_form" value="1">
+      {% call kit.row(_("Postfächer"), tag="div") %}{% for id, name in accounts %}<label class="inline-check"><input type="checkbox" name="account_{{ id }}"{% if p.accounts is none or id in p.accounts %} checked{% endif %}> {{ name }}</label> {% endfor %}{% endcall %}{% endif %}
+      {{ kit.switch("push", p.push, _("An meine Geräte (Browser)"), _("Die Geräte aus der Liste oben.")) }}
+      {% call kit.row(_("Text der Meldung auf meinen Geräten")) %}<select name="content">{% for key, label in contents %}<option value="{{ key }}"{% if p.content == key %} selected{% endif %}>{{ _(label) }}</option>{% endfor %}</select>{% endcall %}
+      {% if ha %}
+      {{ kit.switch("ha", p.ha, _("An Home Assistant")) }}
+      {% call kit.row(_("Text der Meldung in Home Assistant"), _("Dieser Text ist in Home Assistant lesbar.")) %}<select name="ha_content">{% for key, label in contents %}<option value="{{ key }}"{% if p.ha_content == key %} selected{% endif %}>{{ _(label) }}</option>{% endfor %}</select>{% endcall %}
+      {% else %}{% if p.ha %}<input type="hidden" name="ha" value="on">{% endif %}{% endif %}
+      {% call kit.row(_("Ruhezeit"), _("In dieser Zeit meldet die App keine neuen Mails und reicht sie auch nicht nach. Es gilt die Uhrzeit des Servers. Beide Felder leer: keine Ruhezeit."), tag="div") %}<span class="quiet-range"><input type="time" name="quiet_from" value="{{ p.quiet_from }}" aria-label="{{ _("von") }}"> – <input type="time" name="quiet_to" value="{{ p.quiet_to }}" aria-label="{{ _("bis") }}"></span>{% endcall %}
+    {% endcall %}
+
+    {% call kit.group(_("Beim Abmelden")) %}
+      <div class="choice-cards">
+        {{ kit.choice("logout", "remove", not p.logout_keeps, _("Benachrichtigungen auf dem Gerät beenden"), _("Wer sich abmeldet, bekommt auf diesem Gerät nichts mehr, bis er sie dort wieder einschaltet.")) }}
+        {{ kit.choice("logout", "keep", p.logout_keeps, _("Benachrichtigungen bleiben"), _("Absender und Betreff neuer Mails erscheinen dann auch auf einem abgemeldeten Gerät.")) }}
+      </div>
+    {% endcall %}
+    {% if ui.view == "simple" %}</details>{% endif %}
+    <div class="form-actions s-group"><button type="submit">{{ _("Speichern") }}</button></div>
+  </form>
+
+  {% call kit.group(_("Sicherheit deines Kontos"), note=_("Diese Meldungen legt ein Admin fest, weil sie alle Konten der Installation schützen. Du kannst sie nicht abschalten; sie kommen auch in der Ruhezeit und auf allen deinen Wegen.")) %}
+    <p class="s-text">{{ _("Du erfährst sofort, wenn sich jemand auffällig an deinem Konto anmeldet, wenn eine Anmeldung trotz richtigem Passwort abgelehnt wurde, wenn Passwort, Passkey oder zweiter Faktor geändert wurden und wenn ein weiteres Gerät deine Benachrichtigungen erhält. Ein Gerät, das erst bei der auffälligen Anmeldung hinzukam, bekommt diese Meldung nicht.") }}</p>
+  {% endcall %}
+    </div>
+  </div>
+</main>
+{% endblock %}

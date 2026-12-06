@@ -150,6 +150,15 @@
   limits. A "test mail" button sends to yourself so you can check DKIM/SPF/DMARC
   of your own outgoing mail. Works with every provider – presets bring the SMTP
   settings along, own servers need SMTP host and port.
+* **Notifications** – each user chooses for which new mail the app speaks up: from whom (address
+  book, also everybody they wrote to, or everyone) *and* with which traffic light; both must match,
+  so a forged mail with a contact's address stays silent while red is off (the default). Only mail
+  new in the inbox and unread, bundled when several arrive, with quiet hours and three levels of
+  detail. Unusual sign-ins and changes to the own account (password, passkey, second factor, access
+  key, a new device) reach the user concerned – the admin decides which, the user cannot switch them
+  off, and a device registered during the sign-in in question never gets them. Channels: web push in
+  the browser (text encrypted to the device after RFC 8291, the app is installable to the home
+  screen) and a Home Assistant webhook per user that only an admin sets.
 * **Login** – protection levels from "none" to password + one-time code (TOTP) +
   passkey (WebAuthn, Touch ID / Face ID / security keys) or passkey only, recovery
   codes, session list; configurable idle timeout and re-authentication before

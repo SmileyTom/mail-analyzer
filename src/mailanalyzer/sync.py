@@ -308,6 +308,11 @@ class AccountSyncer:
         sha = self.store.put(raw)
         msg = s.scalar(select(Message).where(Message.sha256 == sha).execution_options(all_users=True))
         is_new = msg is None
+        # new for this user: new content, or content only other users (or an upload) had so far
+        fresh = msg is None or s.scalar(
+            select(Location.id).join(Folder, Location.folder_id == Folder.id).join(Account, Folder.account_id == Account.id)
+            .where(Location.message_id == msg.id, Account.owner_id == self.cfg.owner_id).limit(1)
+            .execution_options(all_users=True)) is None
         if msg is not None and msg.source == "upload":
             msg.source = "imap"      # uploaded earlier, now in a mailbox: backup and statistics include it
         if is_new:
@@ -360,6 +365,9 @@ class AccountSyncer:
         ))
         grant(s, self.cfg.owner_id, msg.id)
         s.flush()
+        if fresh and not initial and folder.special_use == "INBOX" and b"\\Seen" not in data.get(b"FLAGS", ()):
+            from . import notify
+            notify.mail_arrived(s, self.cfg.owner_id, msg.id, self.cfg.id, internaldate, now)
 
     def _headers_only(self, client, uids: list[int], sizes: dict) -> dict:
         """Mails above max_message_mb: the headers and a note instead of the body."""

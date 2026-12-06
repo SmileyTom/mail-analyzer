@@ -42,8 +42,20 @@ def render(size: int, rounded: bool) -> Image.Image:
     return img.resize((size, size), Image.LANCZOS)
 
 
+def maskable(size: int) -> Image.Image:
+    """Full-bleed icon whose drawing stays inside the safe zone (the system cuts its own shape)."""
+    img = render(size, rounded=False)
+    inner = img.resize((round(size * 0.72),) * 2, Image.LANCZOS)
+    img.paste(Image.new("RGBA", (size, size), (0x1D, 0x1D, 0x3A, 255)), (0, 0))
+    off = (size - inner.width) // 2
+    img.paste(inner, (off, off))
+    return img
+
+
 if __name__ == "__main__":
     render(180, rounded=False).save(OUT / "apple-touch-icon.png")   # iOS rounds itself
     render(192, rounded=True).save(OUT / "icon-192.png")
+    render(512, rounded=True).save(OUT / "icon-512.png")            # installable app (manifest)
+    maskable(512).save(OUT / "icon-maskable-512.png")
     render(32, rounded=True).save(OUT / "favicon-32.png")
     print("written to", OUT)

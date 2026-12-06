@@ -174,6 +174,15 @@ def sender_keys(s: Session, addr: str | None) -> list[bytes]:
         PeerKey.address == addr, PeerKey.status == "ok", PeerKey.source == "wkd").limit(5)) if k]
 
 
+_WAKE = threading.Event()
+
+
+def wake() -> None:
+    """New mail was stored: the runner looks for work now instead of at its next round
+    (a notification waits for the traffic light)."""
+    _WAKE.set()
+
+
 class AnalysisRunner:
     def __init__(self, config: AppConfig, factory: sessionmaker[Session], store: RawStore,
                  dns_client: DnsClient | None = None):
@@ -329,6 +338,10 @@ class AnalysisRunner:
                     last_cleanup = utcnow()
                 ids = self.pending()
                 if not ids:
-                    stop.wait(10)
+                    for _ in range(10):         # up to 10 s, less when new mail came in (wake())
+                        if stop.is_set() or _WAKE.is_set():
+                            break
+                        _WAKE.wait(1)
+                    _WAKE.clear()
                     continue
                 list(pool.map(self._safe, ids))
