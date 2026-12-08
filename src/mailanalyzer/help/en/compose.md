@@ -18,7 +18,8 @@ Writing is off until you need it:
    access, because the app stores the sent message in “Sent” and marks replied messages. See
    [Mailboxes](mailboxes#senden).
 
-Then **✎ New message** appears at the top (key [[key:n]]), and every message gets reply buttons.
+Then **✎ New message** appears at the top (key [[key:n]]), and every message gets buttons for replying and forwarding on the
+right of the bar at the top.
 The editor opens in its own tab.
 
 ## Replying and forwarding {#antworten}
@@ -27,9 +28,9 @@ The editor opens in its own tab.
 |---|---|---|
 | ↩ Reply | [[key:r]] | to the sender (or to the reply-to address) |
 | ↩↩ Reply all | [[key:a]] | to the sender and all recipients, without your own addresses |
-| → Forward | [[key:f]] | forward the text, without attachments |
-| Forward with attachments | | forward text and attachments |
-| Forward as attachment | | attach the original unchanged as an `.eml` |
+| Forward ▾ → Forward | [[key:f]] | forward the text, without attachments |
+| Forward ▾ → Forward with attachments | | forward text and attachments |
+| Forward ▾ → Forward as attachment | | attach the original unchanged as an `.eml` |
 
 **Forward as attachment** is the right way to send spam or phishing to a reporting service or your
 IT people: every header and signature stays intact, so the recipients can check the message just as

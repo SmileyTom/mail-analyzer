@@ -10,7 +10,7 @@ summary: >-
 
 ## Report {#bericht}
 
-**Report** at the top of an open message opens a summary in a new tab. It contains:
+**Report** in the **⋯** menu (More actions) at the top right of an open message opens a summary in a new tab. It contains:
 
 - the [traffic light](traffic-light) verdict,
 - the sender and key headers,
@@ -24,11 +24,11 @@ summary: >-
 a reporting office without revealing anything personal.
 
 - Save it as a PDF with your browser's **Print**.
-- **↓** next to “Report” downloads it as an HTML file.
+- **Save the report as an HTML file** in the same menu downloads it as a file.
 
 [[tip]]
 Anyone who needs to check the message themselves needs the original: use
-[Forward as attachment](compose#antworten) or **Download .eml**.
+[Forward as attachment](compose#antworten) or **Download .eml** in the **⋯** menu.
 [[/tip]]
 
 ## Comparing two messages {#vergleich}

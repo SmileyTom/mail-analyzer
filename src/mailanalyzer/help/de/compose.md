@@ -18,8 +18,8 @@ Schreiben ist ausgeschaltet, bis du es brauchst:
    „Lesen und aufräumen“, weil die App die gesendete Mail im Ordner „Gesendet“ ablegt und
    Antworten markiert. Siehe [Postfächer](mailboxes#senden).
 
-Danach erscheint oben **✎ Neue E-Mail** (Taste [[key:n]]), und in jeder Mail die Knöpfe zum
-Antworten. Der Editor öffnet sich in einem eigenen Tab.
+Danach erscheint oben **✎ Neue E-Mail** (Taste [[key:n]]), und in jeder Mail rechts in der Leiste oben
+die Knöpfe zum Antworten und Weiterleiten. Der Editor öffnet sich in einem eigenen Tab.
 
 ## Antworten und weiterleiten {#antworten}
 
@@ -27,9 +27,9 @@ Antworten. Der Editor öffnet sich in einem eigenen Tab.
 |---|---|---|
 | ↩ Antworten | [[key:r]] | an den Absender (bzw. an die Antwortadresse) |
 | ↩↩ Allen antworten | [[key:a]] | an Absender und alle Empfänger, ohne deine eigenen Adressen |
-| → Weiterleiten | [[key:f]] | den Text weiterleiten, ohne Anhänge |
-| Weiterleiten mit Anhängen | | Text und Anhänge weiterleiten |
-| Als Anhang weiterleiten | | das Original unverändert als `.eml` anhängen |
+| Weiterleiten ▾ → Weiterleiten | [[key:f]] | den Text weiterleiten, ohne Anhänge |
+| Weiterleiten ▾ → Weiterleiten mit Anhängen | | Text und Anhänge weiterleiten |
+| Weiterleiten ▾ → Als Anhang weiterleiten | | das Original unverändert als `.eml` anhängen |
 
 **Als Anhang weiterleiten** ist der richtige Weg, um Spam oder Phishing an eine Meldestelle oder
 die IT zu schicken: Alle Kopfzeilen und Signaturen bleiben erhalten, die Empfänger können die

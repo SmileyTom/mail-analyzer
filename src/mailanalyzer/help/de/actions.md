@@ -9,13 +9,16 @@ summary: >-
 ---
 
 Aufräumen geht nur in Postfächern mit dem Zugriff **„Lesen und aufräumen“**
-([Postfächer](mailboxes#zugriff)). Bei „Nur lesen“ siehst du in der Mail stattdessen
-„Konto nur lesend“.
+([Postfächer](mailboxes#zugriff)). Bei „Nur lesen“ sind die Knöpfe in der Mail ausgegraut; fährst du
+darüber, steht dort „Postfach nur lesend“.
 
 ## Die Aktionen {#aktionen}
 
-Du findest sie als Knöpfe in der geöffneten Mail, in der [Aktionsleiste](selection#aktionsleiste)
-für mehrere Mails und als Tasten:
+Du findest sie als Knöpfe in der Leiste oben in der geöffneten Mail, in der
+[Aktionsleiste](selection#aktionsleiste) für mehrere Mails und als Tasten. Die Leiste oben steht
+bei jeder Mail an derselben Stelle – auch wenn die Bewertung mal länger ist – und bleibt beim
+Scrollen sichtbar. Ist das Fenster schmal, zeigen die Knöpfe nur ihr Symbol; den Namen siehst du,
+wenn du darüberfährst.
 
 | Knopf | Taste | Wirkung |
 |---|---|---|

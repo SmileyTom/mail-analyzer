@@ -53,7 +53,7 @@ SHOTS: dict[str, dict] = {
                                                 for i in (1, 2, 3)]),
     "upload-dropstart": dict(url="/mail?view=uploads", ui=dict(view="expert"), crop=[".dropstart"]),
     "actions-toolbar": dict(url=f"/mail?view=inbox&msg={NORDLICHT}", ui=dict(view="expert"),
-                            crop=[".pane-inner .msg-head"]),
+                            crop=[".pane-inner .pane-bar", ".pane-inner .msg-head"]),
     "indicators-tab": dict(url=f"/mail?view=inbox&msg={PHISH}&tab=indicators", ui=dict(view="expert"),
                            crop=("tab",), max_h=620),
     "tab-auth-compare": dict(url=f"/mail?view=inbox&msg={STADTWERKE}&tab=auth", ui=dict(view="expert"),

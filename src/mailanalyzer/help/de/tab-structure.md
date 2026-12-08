@@ -24,8 +24,8 @@ Heruntergeladene Teile sind die Originaldaten. Öffne keine Anhänge aus verdäc
 ## Rohdaten {#rohdaten}
 
 Der vollständige Quelltext der Mail, genau so, wie er vom Server kam. Sehr große Mails werden
-auf 2 MB gekürzt angezeigt; „vollständig anzeigen“ öffnet den ganzen Text. Mit **.eml laden** oben
-in der Mail speicherst du die Originaldatei – byte-genau, sodass auch andere die Signaturen
+auf 2 MB gekürzt angezeigt; „vollständig anzeigen“ öffnet den ganzen Text. Mit **.eml laden** im Menü
+**⋯** oben in der Mail speicherst du die Originaldatei – byte-genau, sodass auch andere die Signaturen
 prüfen können.
 
 ## Verlauf {#verlauf}

@@ -9,13 +9,15 @@ summary: >-
 ---
 
 Tidying up only works in mailboxes with **“Read and tidy up”** access
-([Mailboxes](mailboxes#zugriff)). With “Read only” the open message says the account is read-only
-instead.
+([Mailboxes](mailboxes#zugriff)). With “Read only” the buttons in the open message are greyed out;
+hovering over them shows “Mailbox is read-only”.
 
 ## The actions {#aktionen}
 
-You'll find them as buttons in the open message, in the [action bar](selection#aktionsleiste) for
-several messages, and as keys:
+You'll find them as buttons in the bar at the top of the open message, in the
+[action bar](selection#aktionsleiste) for several messages, and as keys. The bar at the top stays in
+the same place for every message – even when the verdict is longer – and stays visible while you
+scroll. In a narrow window the buttons show only their icon; hover over one to see its name.
 
 | Button | Key | Effect |
 |---|---|---|

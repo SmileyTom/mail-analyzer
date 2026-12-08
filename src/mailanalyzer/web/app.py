@@ -1177,6 +1177,13 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
                  "all_tags": list(s.scalars(select(Tag).order_by(Tag.name))),
                  "compose": bool(config.sending_accounts),
                  "tabs": [(k, label) for k, label in TABS if k in ui.visible_tabs], "tab_hints": TAB_HINTS}
+    if loc is not None:     # "Liegt in: <mailbox> · Posteingang" instead of the internal names
+        folders = list(s.scalars(select(Folder).where(Folder.account_id == loc.folder.account_id,
+                                                      Folder.removed_at.is_(None))))
+        role = folder_roles(s, loc.folder.account_id, folders, account).get(loc.folder.id)
+        f = loc.folder
+        ctx["where"] = {"account": (f.account.name if f.account else None) or f.account_id, "role": role,
+                        "folder": ROLE_LABELS[role] if role else (f.name.split(f.delimiter)[-1] if f.delimiter else f.name)}
     simple = ui.view == "simple"
     ctx["simple"] = simple
     if simple and ui.simple_hide_tabs and tab == "message":

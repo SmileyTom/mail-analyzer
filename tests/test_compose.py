@@ -414,6 +414,33 @@ def test_pane_shows_reply_buttons_and_compose_link(web):
     assert "Postausgang" in web.get("/mail").text
 
 
+def test_pane_bar_sits_above_the_mail_and_offers_every_action(web):
+    pane = web.get("/messages/1/pane").text
+    bar, head = pane.index('class="pane-bar"'), pane.index('class="msg-head"')
+    assert bar < head                 # above subject and verdict: same place for every mail
+    strip = pane[bar:head]
+    for act in ('data-act="archive"', 'data-act="junk"', 'data-act="trash"', 'data-act="move"',
+                'data-act="seen"', 'data-act="flag"'):
+        assert act in strip, act
+    assert " disabled" not in strip
+    assert "/compose?reply=1&amp;" in strip and "/compose?reply_all=1&amp;" in strip
+    for mode in ("forward", "forward_attachments", "forward_attachment"):
+        assert f"/compose?forward=1&amp;mode={mode}&amp;" in strip, mode
+    assert "/messages/1/report" in strip and "/messages/1/raw?download=1" in strip
+    # where the mail lies: the mailbox's name and the folder in plain words, not the IDs
+    assert "Liegt in: me@web.de · Posteingang" in pane
+
+
+def test_pane_bar_of_an_uploaded_mail_names_the_reason(web):
+    r = web.post("/upload", headers=ORIGIN,
+                 files=[("files", ("fremd.eml", make_raw(7), "message/rfc822"))])
+    assert r.status_code == 200
+    pane = web.get("/messages/3/pane").text
+    strip = pane[pane.index('class="pane-bar"'):pane.index('class="msg-head"')]
+    assert 'title="Hochgeladene Mail – liegt in keinem Postfach" disabled' in strip
+    assert "Postfach nur lesend" not in strip and "Liegt in:" not in pane
+
+
 def test_reply_compose_send_flow(web):
     r = web.get(compose_url(web, "reply_all=1"), follow_redirects=False)
     assert r.status_code == 303

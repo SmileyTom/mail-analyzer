@@ -92,6 +92,18 @@ def test_mail_list_and_pane(client):
     assert "Entdeckt" in client.get("/messages/1/pane?tab=history").text
 
 
+def test_pane_bar_of_a_read_only_mailbox_keeps_its_buttons_disabled(client):
+    # no account in the config may write: the buttons stay in place, greyed out with the
+    # reason, so that nothing moves between mails
+    pane = client.get("/messages/1/pane").text
+    strip = pane[pane.index('class="pane-bar"'):pane.index('class="msg-head"')]
+    for act in ("archive", "junk", "trash", "move", "seen", "flag"):
+        tag = strip[strip.index(f'data-act="{act}"'):]
+        tag = tag[:tag.index(">")]
+        assert 'title="Postfach nur lesend"' in tag and tag.endswith(" disabled"), act
+    assert "Weitere Aktionen" in strip
+
+
 def test_body_is_sanitized_with_strict_csp(client):
     r = client.get("/messages/1/body")
     assert "<script" not in r.text and "onclick" not in r.text
@@ -151,6 +163,11 @@ def test_upload_eml_and_search(client):
     assert "Alice" in r.text
     r = client.get("/mail", params={"view": "all", "q": "foo:bar after:kaputt"})
     assert "Ungültiges Datum" in r.text
+    # no mailbox configured (upload only): an uploaded mail gets no move buttons at all
+    pane = client.get("/messages/3/pane").text
+    strip = pane[pane.index('class="pane-bar"'):pane.index('class="msg-head"')]
+    assert "data-act=" not in strip and "Liegt in:" not in pane
+    assert "/messages/3/report" in strip
 
 
 def test_upload_too_large(client, monkeypatch):

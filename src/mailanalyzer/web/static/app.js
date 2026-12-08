@@ -942,6 +942,26 @@
     if (ev.key === "Escape" && popTag) closeColorPop();
   }, true);
 
+  // the menus of the reading pane's bar (Weiterleiten ▾, ⋯): one open at a time, closed by a
+  // click elsewhere, by choosing an entry or by Escape
+  document.addEventListener("click", function (ev) {
+    $$(".pb-menu[open]").forEach(function (d) {
+      if (!d.contains(ev.target) || ev.target.closest(".pb-pop a")) d.open = false;
+    });
+  });
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape") $$(".pb-menu[open]").forEach(function (d) { d.open = false; });
+  });
+  // a menu opens to the left of its button; where the bar has wrapped and the button sits
+  // at the left edge (narrow screens), it opens to the right instead
+  document.addEventListener("toggle", function (ev) {
+    var d = ev.target;
+    if (!d.classList || !d.classList.contains("pb-menu") || !d.open) return;
+    d.classList.remove("pb-left");
+    var pop = d.querySelector(".pb-pop");
+    if (pop && pop.getBoundingClientRect().left < 4) d.classList.add("pb-left");
+  }, true);
+
   // ---------------------------------------------------------------- events
   document.addEventListener("click", async function (ev) {
     const t = ev.target;
@@ -963,8 +983,8 @@
       remote.closest(".notice").remove();
       return;
     }
-    const paneAct = t.closest(".toolbar [data-act]");
-    if (paneAct) { act(paneAct.dataset.act, "pane"); return; }
+    const paneAct = t.closest(".pane-bar [data-act]");
+    if (paneAct) { if (!paneAct.disabled) act(paneAct.dataset.act, "pane"); return; }
     const bulk = t.closest(".selbar [data-bulk]");
     if (bulk) {
       if (bulk.dataset.bulk === "compare") {
@@ -1263,7 +1283,7 @@
       return;
     }
     if (k === "?") { ev.preventDefault(); window.location.href = "/help"; return; }
-    const composeLink = { "r": ".compose-actions a.reply", "a": ".compose-actions a.reply-all", "f": ".compose-actions a.forward" }[k];
+    const composeLink = { "r": ".pane-bar a.reply", "a": ".pane-bar a.reply-all", "f": ".pane-bar a.forward" }[k];
     if (composeLink && inner && $(composeLink, inner)) { ev.preventDefault(); window.open($(composeLink, inner).href, "_blank", "noopener"); return; }
     const newMail = $("a.compose-link");      // next to the menu, not inside .topnav
     if (k === "n" && newMail) { ev.preventDefault(); window.open(newMail.getAttribute("href"), "_blank", "noopener"); return; }

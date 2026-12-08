@@ -10,7 +10,7 @@ summary: >-
 
 ## Bericht {#bericht}
 
-**Bericht** oben in der geöffneten Mail öffnet eine Zusammenfassung in einem neuen Tab. Sie
+**Bericht** im Menü **⋯** (Weitere Aktionen) oben rechts in der geöffneten Mail öffnet eine Zusammenfassung in einem neuen Tab. Sie
 enthält:
 
 - die Bewertung der [Ampel](traffic-light),
@@ -25,11 +25,11 @@ enthält:
 eine Meldestelle weitergeben, ohne persönliche Inhalte preiszugeben.
 
 - Im Browser über **Drucken** als PDF speichern.
-- **↓** neben „Bericht“ lädt ihn als HTML-Datei herunter.
+- **Bericht als HTML-Datei speichern** im selben Menü lädt ihn als Datei herunter.
 
 [[tip]]
 Wer die Mail selbst prüfen soll, braucht das Original: Nutze
-[Als Anhang weiterleiten](compose#antworten) oder **.eml laden**.
+[Als Anhang weiterleiten](compose#antworten) oder **.eml laden** im Menü **⋯**.
 [[/tip]]
 
 ## Zwei Mails vergleichen {#vergleich}

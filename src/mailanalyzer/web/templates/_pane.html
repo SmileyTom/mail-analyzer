@@ -4,8 +4,50 @@
      data-loc="{{ p.loc.id if p.loc else '' }}" data-account="{{ p.loc.folder.account_id if p.loc else '' }}"
      data-writable="{{ 1 if p.writable else 0 }}" data-seen="{{ 1 if p.seen else 0 }}"
      data-flagged="{{ 1 if p.flagged else 0 }}" {% if p.mark_read %}data-mark-read="1"{% endif %}>
-  <div class="msg-head">
+  {# one bar at a fixed place: the buttons do not move with the height of the verdict #}
+  <div class="pane-bar" role="toolbar" aria-label="{{ _("Aktionen") }}">
     <button type="button" class="pane-back">‹ {{ _("Zurück") }}</button>
+    {% if p.loc or not upload_only_mode() %}
+    {% set off = not p.writable %}
+    {% set why = _("Postfach nur lesend") if p.loc else _("Hochgeladene Mail – liegt in keinem Postfach") %}
+    <div class="pb-group">
+      <button type="button" data-act="archive" title="{{ why if off else _("Archivieren (e)") }}"{% if off %} disabled{% endif %}><svg class="ficon" aria-hidden="true"><use href="#fi-archive"/></svg><span class="lbl">{{ _("Archivieren") }}</span></button>
+      <button type="button" data-act="junk" title="{{ why if off else _("Als Spam markieren (!)") }}"{% if off %} disabled{% endif %}><svg class="ficon" aria-hidden="true"><use href="#fi-junk"/></svg><span class="lbl">{{ _("Spam") }}</span></button>
+      <button type="button" data-act="trash" class="danger-hover" title="{{ why if off else _("In den Papierkorb (Entf)") }}"{% if off %} disabled{% endif %}><svg class="ficon" aria-hidden="true"><use href="#fi-trash"/></svg><span class="lbl">{{ _("Papierkorb") }}</span></button>
+      <button type="button" data-act="move" title="{{ why if off else _("Verschieben (v)") }}"{% if off %} disabled{% endif %}><svg class="ficon" aria-hidden="true"><use href="#fi-move"/></svg><span class="lbl">{{ _("Verschieben …") }}</span></button>
+    </div>
+    <div class="pb-group">
+      <button type="button" data-act="{{ 'unseen' if p.seen else 'seen' }}" title="{{ why if off else _("Gelesen/ungelesen (u)") }}"{% if off %} disabled{% endif %}><svg class="ficon" aria-hidden="true"><use href="#fi-{{ 'unread' if p.seen else 'read' }}"/></svg><span class="lbl tg"><span>{{ _("Ungelesen") if p.seen else _("Gelesen") }}</span><span class="alt" aria-hidden="true">{{ _("Gelesen") if p.seen else _("Ungelesen") }}</span></span></button>
+      <button type="button" data-act="{{ 'unflag' if p.flagged else 'flag' }}"{% if p.flagged %} class="on"{% endif %} title="{{ why if off else _("Markieren (s)") }}"{% if off %} disabled{% endif %}><svg class="ficon star" aria-hidden="true"><use href="#fi-star"/></svg><span class="lbl tg"><span>{{ _("Markiert") if p.flagged else _("Markieren") }}</span><span class="alt" aria-hidden="true">{{ _("Markieren") if p.flagged else _("Markiert") }}</span></span></button>
+    </div>
+    {% endif %}
+    <span class="pb-gap"></span>
+    {% if p.compose and not p.raw_missing %}
+    <div class="pb-group">
+      <a class="btn reply" href="/compose?reply={{ m.id }}&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener" title="{{ _("Antworten (r)") }}"><svg class="ficon" aria-hidden="true"><use href="#fi-reply"/></svg><span class="lbl">{{ _("Antworten") }}</span></a>
+      <a class="btn reply-all" href="/compose?reply_all={{ m.id }}&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener" title="{{ _("Allen antworten (a)") }}"><svg class="ficon" aria-hidden="true"><use href="#fi-replyall"/></svg><span class="lbl">{{ _("Allen antworten") }}</span></a>
+      <details class="pb-menu">
+        <summary class="btn" title="{{ _("Weiterleiten (f)") }}"><svg class="ficon" aria-hidden="true"><use href="#fi-forward"/></svg><span class="lbl">{{ _("Weiterleiten") }}</span><span class="caret" aria-hidden="true">▾</span></summary>
+        <div class="pb-pop" role="menu">
+          <a class="forward" role="menuitem" href="/compose?forward={{ m.id }}&amp;mode=forward&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener">{{ _("Weiterleiten") }}</a>
+          <a role="menuitem" href="/compose?forward={{ m.id }}&amp;mode=forward_attachments&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener">{{ _("Weiterleiten mit Anhängen") }}</a>
+          <a role="menuitem" href="/compose?forward={{ m.id }}&amp;mode=forward_attachment&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener" title="{{ _("Original unverändert als .eml-Anhang – mit allen Headern und Signaturen (z. B. zum Melden von Spam und Phishing)") }}">{{ _("Als Anhang weiterleiten") }}</a>
+        </div>
+      </details>
+    </div>
+    {% endif %}
+    {% if not p.raw_missing %}{# report, .eml and answers need the original (SR5 E5-05) #}
+    <details class="pb-menu pb-more">
+      <summary class="btn" title="{{ _("Weitere Aktionen") }}" aria-label="{{ _("Weitere Aktionen") }}"><svg class="ficon" aria-hidden="true"><use href="#fi-more"/></svg></summary>
+      <div class="pb-pop" role="menu">
+        <a role="menuitem" href="/messages/{{ m.id }}/report" target="_blank" rel="noopener" title="{{ _("Analysebericht zum Weitergeben oder Melden – im Browser als PDF drucken") }}">{{ _("Bericht") }}</a>
+        <a role="menuitem" href="/messages/{{ m.id }}/report?download=1">{{ _("Bericht als HTML-Datei speichern") }}</a>
+        <a role="menuitem" href="/messages/{{ m.id }}/raw?download=1">{{ _(".eml laden") }}</a>
+      </div>
+    </details>
+    {% endif %}
+  </div>
+  <div class="msg-head">
     <h1>{{ (p.opened.subject if p.opened and p.opened.subject else (p.e2e.subject if p.e2e and p.e2e.subject else m.subject)) or _("(kein Betreff)") }}{% if p.e2e %}{% set ee = p.e2e %}{% set sg = ee.sig or {} %}
       <a class="e2e-marks" href="/messages/{{ m.id }}/pane?tab=crypto{{ locq }}" data-pane="/messages/{{ m.id }}/pane?tab=crypto{{ locq }}" data-id="{{ m.id }}" data-tab="crypto">
       {%- if ee.encrypted %}<span class="st s-info" title="{{ _("Ende-zu-Ende verschlüsselt") }}">🔒 {{ _("verschlüsselt") }}</span>{% endif %}
@@ -60,6 +102,7 @@
       </div>
       {% elif m.from_addr and m.source != "sent" %}<div class="contact-line"><button type="button" class="link add-contact" data-message="{{ m.id }}" title="{{ _("Absender ins Adressbuch übernehmen – die App merkt sich, wie seine Mails bestätigt sind") }}">+ {{ _("Ins Adressbuch") }}</button></div>{% endif %}
       {% if m.to_addrs %}<div class="muted">{{ _("An:") }} {{ m.to_addrs }}</div>{% endif %}
+      {% if p.where %}<div class="muted where" title="{{ p.loc.folder.account_id }} / {{ p.loc.folder.name }}">{{ _("Liegt in:") }} {{ p.where.account }} · {{ _(p.where.folder) if p.where.role else p.where.folder }}</div>{% endif %}
       <div class="muted">{{ m.date|dt }} · {{ m.size|size }} · {{ p.received_count }} {{ _("Received ·") }} {{ p.dkim_count }} {{ _("DKIM-Signatur(en)") }}</div>
       {% if not p.simple and (m.auth_dkim or m.auth_spf or m.auth_dmarc or m.content_risk in ("warn", "high")) %}<div class="badges">{% for k, v in [("DKIM", m.auth_dkim), ("SPF", m.auth_spf), ("DMARC", m.auth_dmarc)] if v %}<span class="st s-{{ 'neutral' if m.own_sent and v != 'pass' else v }}"{{ hx_attrs(k|lower, p.dmarc_help if k == "DMARC" else v) }}>{{ k }} {{ v }}</span>{% endfor %}
         {% if m.content_risk in ("warn", "high") %}<a class="st s-{{ m.content_risk }}" href="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-pane="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-id="{{ m.id }}" data-tab="indicators">{{ _("⚠ auffällig") if m.content_risk == "high" else _("Hinweise") }}</a>{% endif %}</div>{% endif %}
@@ -73,37 +116,6 @@
       </form>{% endif %}
       {% if m.deleted_on_server_at %}<div class="warn">{{ _("Auf dem Server gelöscht am") }} {{ m.deleted_on_server_at|dt }} {{ _("– nur noch im Archiv.") }}</div>{% endif %}
     </div>
-    {% if not p.raw_missing %}{# report, .eml and answers need the original (SR5 E5-05) #}
-    <div class="actions">
-      <a href="/messages/{{ m.id }}/report" target="_blank" rel="noopener" title="{{ _("Analysebericht zum Weitergeben oder Melden – im Browser als PDF drucken") }}">{{ _("Bericht") }}</a>
-      <a href="/messages/{{ m.id }}/report?download=1" title="{{ _("Bericht als HTML-Datei speichern") }}">↓</a>
-      <a href="/messages/{{ m.id }}/raw?download=1">{{ _(".eml laden") }}</a>
-    </div>
-    {% endif %}
-    {% if p.compose and not p.raw_missing %}
-    <div class="compose-actions toolbar">
-      <a class="btn reply" href="/compose?reply={{ m.id }}&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener" title="{{ _("Antworten (r)") }}">{{ _("↩ Antworten") }}</a>
-      <a class="btn reply-all" href="/compose?reply_all={{ m.id }}&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener" title="{{ _("Allen antworten (a)") }}">{{ _("↩↩ Allen antworten") }}</a>
-      <a class="btn forward" href="/compose?forward={{ m.id }}&amp;mode=forward&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener" title="{{ _("Weiterleiten (f)") }}">{{ _("→ Weiterleiten") }}</a>
-      <a class="btn" href="/compose?forward={{ m.id }}&amp;mode=forward_attachments&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener">{{ _("Weiterleiten mit Anhängen") }}</a>
-      <a class="btn" href="/compose?forward={{ m.id }}&amp;mode=forward_attachment&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener" title="{{ _("Original unverändert als .eml-Anhang – mit allen Headern und Signaturen (z. B. zum Melden von Spam und Phishing)") }}">{{ _("Als Anhang weiterleiten") }}</a>
-    </div>
-    {% endif %}
-    {% if p.loc %}
-    <div class="toolbar" role="toolbar">
-      <span class="muted where">{{ p.loc.folder.account_id }} / {{ p.loc.folder.name }}</span>
-      {% if p.writable %}
-      <button type="button" data-act="archive" title="{{ _("Archivieren (e)") }}">{{ _("Archivieren") }}</button>
-      <button type="button" data-act="junk" title="{{ _("Als Spam markieren (!)") }}">{{ _("Spam") }}</button>
-      <button type="button" data-act="trash" title="{{ _("In den Papierkorb (Entf)") }}">{{ _("Papierkorb") }}</button>
-      <button type="button" data-act="move" title="{{ _("Verschieben (v)") }}">{{ _("Verschieben …") }}</button>
-      <button type="button" data-act="{{ 'unseen' if p.seen else 'seen' }}" title="{{ _("Gelesen/ungelesen (u)") }}">{{ _("Ungelesen") if p.seen else _("Gelesen") }}</button>
-      <button type="button" data-act="{{ 'unflag' if p.flagged else 'flag' }}" title="{{ _("Markieren (s)") }}">{{ _("★ Markiert") if p.flagged else _("☆ Markieren") }}</button>
-      {% else %}
-      <span class="muted" title="{{ _("In config.yaml: mode: read_write") }}">{{ _("Postfach nur lesend") }}</span>
-      {% endif %}
-    </div>
-    {% endif %}
     {% if p.thread %}
     <details class="thread-strip" {% if p.thread|length <= 6 %}open{% endif %}>
       <summary>{{ _("Unterhaltung") }} · {{ p.thread|length }} {{ _("Mails") }}</summary>

@@ -7,6 +7,16 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Changed
 
+- **Reading pane – the buttons stay in one place:** archive, junk, trash, move, read/unread and flag
+  now sit in a bar at the very top of the open mail, above the subject and the verdict, and stay
+  visible while you scroll. They no longer move with the height of the verdict, so you can go
+  through mail after mail clicking at the same spot. Reply, reply all and a “Forward ▾” menu
+  (normal, with attachments, as attachment) sit on the right; the report, saving the report and
+  “Download .eml” moved into the “⋯” menu. Every button has a line icon – archive, junk and trash
+  the same as their folders in the sidebar – and the toggles keep their width when they switch. In
+  a narrow pane or with compact density only the icons show; the name is in the tooltip. In
+  read-only mailboxes the buttons stay in place, greyed out. Under the recipients the pane now
+  says where the mail lies, with the mailbox's name and the folder in plain words.
 - **Analysis results take less space:** each update of the checks stored its results next to the
   earlier ones and kept all of them, although only the newest is ever read – after several updates
   up to six copies per check and mail, often most of the analysis data. Now the newest replaces the

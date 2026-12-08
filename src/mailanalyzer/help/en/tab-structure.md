@@ -24,8 +24,8 @@ Downloaded parts are the original data. Don't open attachments from suspicious m
 ## Raw {#rohdaten}
 
 The complete source of the message, exactly as it came from the server. Very large messages are
-truncated to 2 MB on screen; “show all” opens the full text. **Download .eml** at the top of the
-message saves the original file – byte for byte, so others can verify the signatures too.
+truncated to 2 MB on screen; “show all” opens the full text. **Download .eml** in the **⋯** menu at
+the top of the message saves the original file – byte for byte, so others can verify the signatures too.
 
 ## History {#verlauf}
 
