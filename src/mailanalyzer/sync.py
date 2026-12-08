@@ -23,6 +23,7 @@ the same methods, see tests/fake_imap.py).
 from __future__ import annotations
 
 import logging
+import threading
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from typing import Callable, Iterable
@@ -72,6 +73,10 @@ def _chunks(seq: list, n: int) -> Iterable[list]:
         yield seq[i : i + n]
 
 
+class SyncStopped(Exception):
+    """The mailbox was taken out of the app or changed while it synced."""
+
+
 class AccountSyncer:
     def __init__(
         self,
@@ -79,12 +84,20 @@ class AccountSyncer:
         session_factory: sessionmaker[Session],
         store: RawStore,
         clock: Callable[[], datetime] = utcnow,
+        stop: threading.Event | None = None,
     ):
         self.cfg = cfg
         self.factory = session_factory
         self.store = store
         self.clock = clock
+        self.stop = stop
         self._initial = False
+
+    def _check_stop(self) -> None:
+        """Between folders and batches: a mailbox removed during its first sync would
+        otherwise still fetch all its mails (minutes for a large one)."""
+        if self.stop is not None and self.stop.is_set():
+            raise SyncStopped(self.cfg.id)
 
     # ------------------------------------------------------------------ run
     def run(self, client) -> dict:
@@ -100,6 +113,7 @@ class AccountSyncer:
             condstore = b"CONDSTORE" in caps
             folder_ids = self._sync_folder_list(client, stats)
             for fid in folder_ids:
+                self._check_stop()
                 with session_scope(self.factory) as s:
                     self._sync_folder(s, client, s.get(Folder, fid), condstore, stats)
             with session_scope(self.factory) as s:
@@ -116,6 +130,13 @@ class AccountSyncer:
                 run.status = "ok"
                 run.stats = dict(stats)
                 self._prune_runs(s)
+        except SyncStopped:
+            with session_scope(self.factory) as s:
+                run = s.get(SyncRun, run_id)
+                run.finished_at = self.clock()
+                run.status = "stopped"
+                run.stats = dict(stats)
+            raise
         except Exception as exc:
             with session_scope(self.factory) as s:
                 run = s.get(SyncRun, run_id)
@@ -295,6 +316,7 @@ class AccountSyncer:
                         self._store_new(s, folder, uidvalidity, uid, raw, data, now, stats, initial,
                                         minimal=True)
             s.commit()  # keep progress during long initial syncs
+            self._check_stop()
 
         folder.uidvalidity = uidvalidity
         folder.uidnext = uidnext

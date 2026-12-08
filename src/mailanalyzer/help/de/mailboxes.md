@@ -84,6 +84,11 @@ dann auf der Seite [Status](status) unter „Nicht mehr eingerichtete Postfäche
 dort samt seinen Mails endgültig entfernen. Ein Postfach, von dem die App noch nichts hat – keine
 Ordner, Mails, Entwürfe oder Backup-Archive –, verschwindet sofort ganz.
 
+Richtest du ein entferntes Postfach später wieder ein – gleicher Server, gleicher Benutzername –,
+macht die App mit dem alten weiter: Seine Mails werden nicht noch einmal geholt und stehen nicht
+doppelt in der Liste; Verlauf, Farbe und Backup-Bestand bleiben. Ein Postfach, das schon
+eingerichtet ist, lässt sich kein zweites Mal hinzufügen.
+
 [[details:Postfächer aus der config.yaml]]
 Postfächer können auch in einer Konfigurationsdatei stehen; ihre Karte zeigt dann „config.yaml“.
 Solange ein Postfach dort steht, gilt die Datei. **In die App übernehmen** kopiert es samt

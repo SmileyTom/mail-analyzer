@@ -25,7 +25,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from . import brands, secretbox, tenancy
-from .config import AccountConfig, AppConfig, BackupConfig, ComposeConfig, ConfigError, UploadConfig
+from .config import (PROVIDER_PRESETS, AccountConfig, AppConfig, BackupConfig, ComposeConfig, ConfigError,
+                     UploadConfig)
 from .db import session_scope
 from .models import Account, AccountRecord, AppUser, Setting, utcnow
 
@@ -92,6 +93,40 @@ def new_account_id(s: Session, config: AppConfig, username: str) -> str:
     while candidate in taken:
         candidate, n = f"{base}-{n}", n + 1
     return candidate
+
+
+def _mailbox(host: str | None, username: str | None) -> tuple[str, str]:
+    return (host or "").strip().lower(), (username or "").strip().lower()
+
+
+def data_host(data: dict) -> str:
+    """IMAP server of account data from the form or the database (the preset's if none is given)."""
+    return data.get("host") or PROVIDER_PRESETS.get(data.get("preset") or "", {}).get("host") or ""
+
+
+def set_up_twin(s: Session, config: AppConfig, data: dict) -> AccountRecord | AccountConfig | None:
+    """A mailbox of the current user already set up with the same server and login – the
+    database is asked as well as the loaded config: a double click on "Save" sends the form
+    twice, and the second request may come before the config is reloaded."""
+    key = _mailbox(data_host(data), data.get("username"))
+    for rec in s.scalars(select(AccountRecord)):
+        if _mailbox(data_host(rec.data), rec.data.get("username")) == key:
+            return rec
+    return next((a for a in config.accounts if _mailbox(a.host, a.username) == key), None)
+
+
+def leftover_account_id(s: Session, config: AppConfig, data: dict) -> str | None:
+    """A mailbox of the current user that was taken out of the app but whose mails are still
+    kept, with the same server and login. Setting it up again takes its id back, so its mails
+    are not fetched and listed a second time and its history and backups carry on."""
+    key = _mailbox(data_host(data), data.get("username"))
+    set_up = {a.id for a in config.all_accounts}
+    uid = tenancy.owner_default()
+    rows = [a for a in s.scalars(select(Account))
+            if a.owner_id == uid and a.id not in set_up and s.get(AccountRecord, a.id) is None
+            and _mailbox(a.host, a.username) == key]
+    rows.sort(key=lambda a: a.last_sync_at or a.created_at, reverse=True)
+    return rows[0].id if rows else None
 
 
 # --------------------------------------------------------------- accounts

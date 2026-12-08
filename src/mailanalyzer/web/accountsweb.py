@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import smtplib
-from datetime import timedelta
+from datetime import timedelta, timezone
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, HTTPException, Request
@@ -115,6 +115,7 @@ def form_to_data(form, existing: dict | None, account_id: str) -> dict:
 
 
 NEW_PASSWORD = "Server oder Benutzername geändert – bitte das Passwort erneut eingeben."
+ALREADY_SET_UP = "Dieses Postfach ist schon eingerichtet – du findest es in der Liste deiner Postfächer."
 
 
 def _check(data: dict) -> AccountConfig:
@@ -246,8 +247,15 @@ async def account_save(request: Request):
             raise ValueError(blocked)
         with session_scope(request.app.state.factory) as s:
             if not account_id:
-                account_id = appconfig.new_account_id(s, request.app.state.config,
-                                                      str(form.get("username") or ""))
+                config = request.app.state.config
+                probe = form_to_data(form, None, "neu")
+                twin = appconfig.set_up_twin(s, config, probe)
+                if twin is not None:
+                    if _just_created(twin):   # the same form sent twice: the first one saved it
+                        return _after_save(form)
+                    raise ValueError(ALREADY_SET_UP)
+                account_id = (appconfig.leftover_account_id(s, config, probe)
+                              or appconfig.new_account_id(s, config, str(form.get("username") or "")))
             data = form_to_data(form, existing.data if existing else None, account_id)
             _check(data)      # the real problem first, not "type the password again" (SR4 C-09)
             if server_changed(existing.data if existing else None, data, password, str(smtp_password or ""),
@@ -261,9 +269,26 @@ async def account_save(request: Request):
                      has_password=bool(existing and existing.imap_secret), status_code=422,
                      setup=bool(form.get("setup")))
     _webapp().reload_config(request, force=True)
+    return _after_save(form)
+
+
+def _after_save(form) -> RedirectResponse:
     if form.get("setup"):
         return RedirectResponse("/setup?step=accounts", status_code=303)
     return RedirectResponse("/settings?" + urlencode({"saved": 1}) + "#accounts", status_code=303)
+
+
+DOUBLE_SUBMIT = timedelta(minutes=2)
+
+
+def _just_created(twin) -> bool:
+    """Was this mailbox saved in the app a moment ago (a double click on "Save")?"""
+    created = getattr(twin, "created_at", None)
+    if created is None:
+        return False
+    if created.tzinfo is None:          # SQLite keeps no time zone
+        created = created.replace(tzinfo=timezone.utc)
+    return utcnow() - created < DOUBLE_SUBMIT
 
 
 @router.post("/settings/accounts/{account_id}/delete")

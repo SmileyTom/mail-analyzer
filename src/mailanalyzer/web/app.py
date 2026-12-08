@@ -969,17 +969,21 @@ def _sidebar(s: Session, config: AppConfig, folded: set[str] | None = None,
     return out
 
 
-def _row_accounts(s: Session, ids: list[int]) -> dict[int, str]:
-    """Mailbox of list rows without a location ("All messages", search): the
-    first account the message lives in – for the colour stripe."""
+def _row_accounts(s: Session, ids: list[int], order: dict[str, int]) -> dict[int, str]:
+    """Mailbox of list rows without a location ("All messages", search) – for the colour
+    stripe: of the mailboxes the message lives in, the first set up one in sidebar order
+    (``order``), not one taken out of the app that still keeps its mails."""
     if not ids:
         return {}
-    rows = s.execute(
-        select(Location.message_id, func.min(Folder.account_id))
-        .join(Folder, Location.folder_id == Folder.id)
-        .where(Location.message_id.in_(ids), Location.removed_at.is_(None))
-        .group_by(Location.message_id)).all()
-    return dict(rows)
+    best: dict[int, str] = {}
+    rank = lambda aid: (order.get(aid, len(order)), aid)   # noqa: E731
+    for mid, aid in s.execute(
+            select(Location.message_id, Folder.account_id).distinct()
+            .join(Folder, Location.folder_id == Folder.id)
+            .where(Location.message_id.in_(ids), Location.removed_at.is_(None))).all():
+        if mid not in best or rank(aid) < rank(best[mid]):
+            best[mid] = aid
+    return best
 
 
 ROLE_LABELS = {"inbox": "Posteingang", "drafts": "Entwürfe", "sent": "Gesendet", "archive": "Archiv",
@@ -1036,14 +1040,16 @@ def side_tags(tag_list: list, order: str, folded: set[str]) -> dict:
             "folded": ":tags" in folded}
 
 
-def _contacts_unseen(s: Session) -> int | None:
-    """Unread mail from contacts in the inboxes – None when the address book is empty."""
+def _contacts_unseen(s: Session, accounts: list[str]) -> int | None:
+    """Unread mail from contacts in the inboxes of the set-up mailboxes – None when the
+    address book is empty."""
     if s.scalar(select(ContactAddress.id).limit(1)) is None:
         return None
     return s.scalar(
         select(func.count(Location.id)).join(Folder, Location.folder_id == Folder.id)
         .join(Message, Message.id == Location.message_id)
-        .where(Folder.special_use == "INBOX", Location.removed_at.is_(None), ~Location.flags.contains("\\Seen"),
+        .where(Folder.special_use == "INBOX", Folder.account_id.in_(accounts),
+               Location.removed_at.is_(None), ~Location.flags.contains("\\Seen"),
                func.lower(Message.from_addr).in_(select(ContactAddress.address)))) or 0
 
 
@@ -1052,8 +1058,12 @@ def _url(**params) -> str:
 
 
 def _message_list(s: Session, view: str, folder: Folder | None, q: str, page: int, size: int,
-                  dialect: str = "postgresql", threads: bool = False, order: str = "relevance"):
-    """Rows (message, location or None, number of messages in the conversation)."""
+                  dialect: str = "postgresql", threads: bool = False, order: str = "relevance",
+                  accounts: list[str] | None = None):
+    """Rows (message, location or None, number of messages in the conversation).
+    ``accounts``: the set-up mailboxes – "All inboxes" and "Contacts" show only theirs. A mailbox
+    taken out of the app keeps its mails in "All messages" and the search, but its inbox would
+    show every mail a second time once the same mailbox is set up again."""
     loc_date = func.coalesce(Location.internaldate, Message.date)
     with_loc = folder is not None or view in ("inbox", "contacts")
     from_contact = func.lower(Message.from_addr).in_(select(ContactAddress.address))
@@ -1066,6 +1076,8 @@ def _message_list(s: Session, view: str, folder: Folder | None, q: str, page: in
         else:
             stmt = stmt.join(Folder, Location.folder_id == Folder.id).where(
                 Folder.special_use == "INBOX", Folder.removed_at.is_(None))
+            if accounts is not None:
+                stmt = stmt.where(Folder.account_id.in_(accounts))
             if view == "contacts":   # mail from contacts in all inboxes
                 stmt = stmt.where(from_contact)
         sort = loc_date
@@ -1410,7 +1422,7 @@ def mail(
             messages, has_more, search_errors = _message_list(
                 s, "all" if search_all else view, None if search_all else current_folder,
                 q.strip(), page, ui.page_size, request.app.state.dialect, threads=ui.threads,
-                order="date" if order == "date" else "relevance")
+                order="date" if order == "date" else "relevance", accounts=[a.id for a in config.accounts])
         hl_terms = search.terms(search.parse(q.strip())) if q.strip() else []
         selected = s.get(Message, msg) if msg else None
         pane = _pane_context(request, s, selected, tab, loc, remote) if selected else None
@@ -1441,7 +1453,8 @@ def mail(
             "bimi": logos_for(s, [m for m, _, _ in messages], ui.bimi_logos, ui.simple_strict)
             if ui.bimi_in_list else {},
             "acc_colors": (acc_colors := account_colors(s, config)),
-            "row_acc": _row_accounts(s, [m.id for m, loc, _ in messages if loc is None]) if acc_colors else {},
+            "row_acc": _row_accounts(s, [m.id for m, loc, _ in messages if loc is None],
+                                     {a.id: i for i, a in enumerate(config.accounts)}) if acc_colors else {},
             "any_writable": any(a.mode == "read_write" for a in config.accounts),
             "writable_ids": {a.id for a in config.accounts if a.mode == "read_write"},
             "messages": messages,
@@ -1466,7 +1479,8 @@ def mail(
             "selected_id": selected.id if selected else None,
             "deleted_count": s.scalar(select(func.count()).where(search.deleted_for_me())),
             "upload_count": s.scalar(select(func.count()).where(search.uploaded_by_me())),
-            "contacts_unseen": None if "contacts" in side_hidden else _contacts_unseen(s),
+            "contacts_unseen": (None if "contacts" in side_hidden
+                                else _contacts_unseen(s, [a.id for a in config.accounts])),
             # "Hochgeladen" hidden: no upload button and no dropping files on the window either
             "upload_enabled": config.upload.enabled and "uploads" not in side_hidden,
             "upload_only": upload_only(config),

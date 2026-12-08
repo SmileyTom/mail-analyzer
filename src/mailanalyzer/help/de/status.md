@@ -42,7 +42,8 @@ Versuch.
 **Nicht mehr eingerichtete Postfächer** sind Postfächer, die aus der App oder aus der
 `config.yaml` entfernt wurden, die die App aber noch kennt – meist, weil sie schon Mails geholt
 hatten. Sie werden nicht mehr abgeglichen;
-ihre Mails bleiben im Archiv der App (Suche, „Alle Nachrichten“, Backup-Bestand).
+ihre Mails bleiben im Archiv der App (Suche, „Alle Nachrichten“, Backup-Bestand), in „Alle
+Posteingänge“ stehen sie nicht mehr.
 
 **Endgültig entfernen** löscht ein solches Postfach ganz: seine Ordner und alle Mails, die nur
 über dieses Postfach kamen oder gesendet wurden. Mails, die auch in einem anderen deiner Postfächer

@@ -82,9 +82,12 @@ def test_auth_required(client):
 
 
 def test_mail_list_and_pane(client):
-    r = client.get("/mail?view=inbox")
+    # the mailbox that fetched these mails is not set up here (upload mode): its mails are in
+    # "All messages", not in "All inboxes"
+    r = client.get("/mail?view=all")
     assert r.status_code == 200
     assert "Grüße" in r.text and "Test message 2" in r.text
+    assert "Grüße" not in client.get("/mail?view=inbox").text
     for tab in ("message", "auth", "route", "headers", "mime", "raw", "history"):
         r = client.get(f"/messages/1/pane?tab={tab}")
         assert r.status_code == 200, tab

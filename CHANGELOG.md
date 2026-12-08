@@ -48,6 +48,18 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   reported that the mail on the server does not match its copy). In that case the app now fetches the whole mail
   and moves it only if it is byte for byte the stored copy. The header comparison itself is not
   loosened; a different mail at the same place is still refused.
+- **The same mailbox twice:** a double click on “Save” when adding a mailbox sent the form twice
+  and set the mailbox up twice. When one of them was removed, its messages stayed in the app's
+  archive as intended – but also in “All inboxes”, so every message showed up twice, once without
+  the mailbox's colour; set up again, the mailbox got a new internal id and fetched everything
+  once more. Now “Save” sends the form only once, and a mailbox that is already set up
+  (same server and user name) is not added a second time. Setting up a removed mailbox again
+  carries on with the old one – nothing is fetched again; history, colour and backup carry on.
+  “All inboxes” and “Contacts” show only mailboxes that are set up (removed ones stay in “All
+  messages” and the search), and in “All messages” the colour stripe comes from a set-up mailbox.
+  A mailbox removed while it is still fetching stops after the current batch instead of fetching
+  all of its messages. Mailboxes left over this way are listed on the Status page under “Mailboxes
+  no longer set up” and can be removed for good there.
 - **Umlauts with SQLite:** SQLite (local development, tests, demo) only folds A–Z to lower case. So
   giving the tag “Ärger” a second time failed with an error, “ärger” became a second tag, and
   searches missed mails whenever a capital umlaut was involved – `tag:ärger` did not find “Ärger”,

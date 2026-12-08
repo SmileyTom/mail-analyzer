@@ -40,7 +40,7 @@ failed attempts. Only **Retry** on the status page starts a new attempt.
 
 **Mailboxes no longer set up** are mailboxes that were removed from the app or from `config.yaml`
 but that the app still knows – usually because they had already fetched messages. They are no longer synced; their messages stay in the app's
-archive (search, “All messages”, backup).
+archive (search, “All messages”, backup), but no longer show in “All inboxes”.
 
 **Remove for good** deletes such a mailbox completely: its folders and all messages that came or
 were sent only through this mailbox. Messages that are also in another mailbox of yours, that were

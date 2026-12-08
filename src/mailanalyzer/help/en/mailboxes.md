@@ -81,6 +81,10 @@ the [Status](status) page under “Mailboxes no longer set up”, where it can b
 together with its messages. A mailbox the app has nothing of yet – no folders, messages, drafts or
 backup archives – disappears completely at once.
 
+If you set up a removed mailbox again later – same server, same user name –, the app carries on
+with the old one: its messages are not fetched again and do not show up twice in the list; history,
+colour and backup carry on. A mailbox that is already set up cannot be added a second time.
+
 [[details:Mailboxes from config.yaml]]
 Mailboxes can also be defined in a configuration file; their card then shows “config.yaml”. As long
 as a mailbox is listed there, the file applies. **Move into the app** copies it, password included,

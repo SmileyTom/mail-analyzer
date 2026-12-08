@@ -26,7 +26,7 @@ from .db import init_db, make_engine, make_session_factory
 from .analysis import AnalysisRunner
 from .appconfig import Live
 from .storage import RawStore
-from .sync import AccountSyncer
+from .sync import AccountSyncer, SyncStopped
 from .worker_control import take_retry_request
 
 log = logging.getLogger("mailanalyzer.worker")
@@ -126,6 +126,9 @@ def account_loop(cfg: AccountConfig, syncer: AccountSyncer, stop: threading.Even
                 syncer.run(client)
                 backoff = 5  # only a successful sync resets the retry delay
                 wait_for_changes(client, cfg, stop)
+        except SyncStopped:
+            log.info("[%s] sync stopped", cfg.id)
+            return
         except ConfigError as exc:
             log.error("[%s] %s – account disabled until restart", cfg.id, exc)
             _record_error(syncer, f"Konfiguration: {exc}")
@@ -288,7 +291,7 @@ class Supervisor:
             if acc_id in self.accounts:
                 continue
             ev = threading.Event()
-            thread = self._spawn(account_loop, (acc, AccountSyncer(acc, self.factory, self.store), ev),
+            thread = self._spawn(account_loop, (acc, AccountSyncer(acc, self.factory, self.store, stop=ev), ev),
                                  f"acc-{acc_id}")
             self.accounts[acc_id] = (_fingerprint(acc), ev, thread)
         if not config.accounts:

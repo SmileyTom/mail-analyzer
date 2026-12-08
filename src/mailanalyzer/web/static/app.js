@@ -1531,6 +1531,16 @@
     };
     form.addEventListener("change", sync);
     sync();
+    // Saving takes a moment (server check): a second click must not send the form again –
+    // that set up the same mailbox twice. Back in the browser history the form works again.
+    form.addEventListener("submit", function (ev) {
+      if (form.dataset.sending) { ev.preventDefault(); return; }
+      form.dataset.sending = "1";
+      form.setAttribute("aria-busy", "true");
+      setTimeout(ready, 20000);        // no answer (connection lost): it can be sent again
+    });
+    const ready = function () { delete form.dataset.sending; form.removeAttribute("aria-busy"); };
+    window.addEventListener("pageshow", ready);
     // Pick the provider from the address – unless one was chosen by hand.
     let chosen = !!form.account_id.value;
     form.addEventListener("change", function (ev) { if (ev.target.name === "preset") chosen = true; });
