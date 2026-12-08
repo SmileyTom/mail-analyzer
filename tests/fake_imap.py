@@ -32,6 +32,7 @@ class FakeIMAP:
         self.has_move = move
         self.prefix = ""              # personal namespace, e.g. "INBOX."
         self.fetch_log: list[tuple] = []
+        self.header_view = None       # how the server shows BODY[HEADER] (Gmail changes it for some mails)
         self.write_log: list[tuple] = []
         # what imaplib keeps of untagged "* OK [CODE data]" answers: {"CODE": [b"data"]}
         self._imap = type("Imaplib", (), {"untagged_responses": {}})()
@@ -127,6 +128,8 @@ class FakeIMAP:
                 data[b"RFC822.SIZE"] = len(raw)
             if b"BODY.PEEK[HEADER]" in items:
                 data[b"BODY[HEADER]"] = raw.split(b"\r\n\r\n", 1)[0] + b"\r\n\r\n"
+                if self.header_view:
+                    data[b"BODY[HEADER]"] = self.header_view(data[b"BODY[HEADER]"])
             if any(i.startswith(b"BODY.PEEK[HEADER.FIELDS") for i in items):
                 mid = next((l for l in raw.split(b"\r\n") if l.lower().startswith(b"message-id:")), b"")
                 data[b"BODY[HEADER.FIELDS (MESSAGE-ID)]"] = mid + b"\r\n\r\n"

@@ -10,6 +10,11 @@ Safety rules:
   to the archived copy (Message-ID, Received chain, signatures …). If another
   client moved it in the meantime, the action fails instead of touching a
   different message. (RFC822.SIZE is not used – some servers report it wrongly.)
+  Gmail serves the header block of some (mostly old) mails changed – blanks at
+  line ends dropped, a blank added after the colon, 8-bit bytes as U+FFFD, even
+  header lines that are not in the mail. Then the whole mail is fetched and
+  must be byte for byte the archived copy (SHA-256); the header comparison is
+  never loosened.
 * MOVE (RFC 6851) is used when available. The fallback COPY + \\Deleted +
   UID EXPUNGE requires UIDPLUS; a plain EXPUNGE could remove other messages
   that another client marked \\Deleted, so without UIDPLUS we refuse.
@@ -34,7 +39,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from .config import AccountConfig, AppConfig
 from .db import session_scope
 from .models import Action, Event, Folder, Location, Message, MessageUserState, Setting, utcnow
-from .storage import RawStore
+from .storage import RawStore, sha256_hex
 
 
 def friendly_error(exc: BaseException) -> str:
@@ -75,6 +80,9 @@ PURPOSE_LABELS = {"archive": "Archiviert", "junk": "Als Spam markiert", "trash":
                   "unanswered": "Beantwortet entfernt", "unforwarded": "Weitergeleitet entfernt"}
 _COPYUID = re.compile(rb"COPYUID\s+(\d+)\s+([\d:,]+)\s+([\d:,]+)", re.I)
 _COPYUID_DATA = re.compile(rb"^\s*(?:COPYUID\s+)?(\d+)\s+([\d:,]+)\s+([\d:,]+)", re.I)
+MISMATCH = "Mail auf dem Server passt nicht zur Mail in der App – abgebrochen"
+FULL_CHECK_BYTES = 20 * 1024 * 1024   # whole mails fetched per round trip for the content check
+
 _HEADER_END = re.compile(rb"\r?\n\r?\n")
 
 
@@ -567,6 +575,7 @@ class ActionService:
                 if act.source_uidvalidity != uidvalidity:
                     act.status, act.error = "failed", "Ordner wurde auf dem Server neu indiziert (UIDVALIDITY)"
             pending = [a for a in acts if a.status == "pending"]
+            unsure: list[tuple[Action, Message]] = []
             if pending:
                 check = client.fetch([a.source_uid for a in pending], [b"BODY.PEEK[HEADER]"])
                 for act in pending:
@@ -580,10 +589,13 @@ class ActionService:
                         local_raw = self.store.get(msg.sha256)
                     except FileNotFoundError:
                         local_raw = None
-                    if server_head is None or local_raw is None or not same_headers(server_head, local_raw):
-                        act.status, act.error = "failed", "Mail auf dem Server passt nicht zur Mail in der App – abgebrochen"
-                        continue
-                    ok.append(act)
+                    if server_head is None or local_raw is None:
+                        act.status, act.error = "failed", MISMATCH
+                    elif same_headers(server_head, local_raw):
+                        ok.append(act)
+                    else:
+                        unsure.append((act, msg))
+                ok += self._same_content(client, unsure)
             for act in acts:
                 if act.status == "failed":
                     act.finished_at = self.clock()
@@ -618,6 +630,28 @@ class ActionService:
                                 folder_to=folder.name, created_at=now,
                                 details={"action_id": a.id, "purpose": a.purpose, "by": "user"}))
                     result.done.append(a.message_id)
+
+    def _same_content(self, client, unsure: list[tuple[Action, Message]]) -> list[Action]:
+        """The header block did not match: the whole mail at the UID must be the archived
+        copy byte for byte (its SHA-256 is the stored one). A copy with the headers only (a
+        mail above max_message_mb) can never match, so it is not downloaded."""
+        same: list[Action] = []
+        chunk: list[tuple[Action, Message]] = []
+        for n, (act, msg) in enumerate(unsure):
+            if msg.truncated:
+                act.status, act.error = "failed", MISMATCH
+            else:
+                chunk.append((act, msg))
+            if chunk and (n == len(unsure) - 1 or sum(m.size or 0 for _, m in chunk) >= FULL_CHECK_BYTES):
+                found = client.fetch([a.source_uid for a, _ in chunk], [b"BODY.PEEK[]"])
+                for a, m in chunk:
+                    body = (found.get(a.source_uid) or {}).get(b"BODY[]")
+                    if body is not None and sha256_hex(body) == m.sha256:
+                        same.append(a)
+                    else:
+                        a.status, a.error = "failed", MISMATCH
+                chunk = []
+        return same
 
     def _move(self, s: Session, client, folder: Folder, dest: str, acts: list[Action], result: Result) -> None:
         caps = {c.upper() for c in client.capabilities()}

@@ -14,6 +14,16 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   several minutes while the app starts. Postgres reuses the freed space for new data;
   `VACUUM FULL analysis_result` returns it to the system at once (the table is locked meanwhile).
 
+### Fixed
+
+- **Moving old mail in Gmail:** before moving a mail the app compares the server's header block
+  with its own copy. Gmail shows the header block of some (mostly older) mails changed – blanks at
+  line ends dropped, a blank added after the colon, non-UTF-8 characters replaced, even header lines
+  that are not in the mail – so such mails could not be archived, moved or moved back (the app
+  reported that the mail on the server does not match its copy). In that case the app now fetches the whole mail
+  and moves it only if it is byte for byte the stored copy. The header comparison itself is not
+  loosened; a different mail at the same place is still refused.
+
 ## 1.9.0 – 2026-12-06
 
 **Before updating:** the update changes the database (migrations 0033: what the DMARC check rests on, and

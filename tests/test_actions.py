@@ -218,3 +218,51 @@ def test_header_check_ignores_refolding_but_not_changes():
     assert same_headers(gmail, original)
     assert not same_headers(gmail.replace(b"Hallo", b"Hello"), original)
     assert not same_headers(gmail.replace(b"Subject", b"X-Subject"), original)
+
+
+def gmail_view(head: bytes) -> bytes:
+    """What Gmail does to BODY[HEADER] of some old mails (the whole mail, BODY[], stays as it is)."""
+    head = head.replace(b" \r\n", b"\r\n").replace(b"X-Old:caf\xe9", b"X-Old: caf\xef\xbf\xbd")
+    return head[:-2] + b"Delivered-To: me@example.net\r\n\r\n"
+
+
+def test_header_view_changed_by_the_server_is_checked_on_the_whole_mail(setup, factory):
+    reader, writer, syncer, svc = setup()
+    # a Latin-1 byte (not UTF-8), no blank after the colon, a blank at the end of the line
+    reader.add("INBOX", make_raw(1, extra="X-Old:caf# \r\n").replace(b"caf#", b"caf\xe9"))
+    syncer.run(reader)
+    writer.header_view = gmail_view
+    r = svc.perform("archive", [(1, None)])
+    assert r.done == [1] and r.failed == []
+    assert [i for _, i in writer.fetch_log if b"BODY.PEEK[]" in i]        # decided on the whole mail
+    assert len(reader.folders["Archiv"].messages) == 1
+
+
+def test_whole_mail_check_refuses_another_mail_with_the_same_headers(setup, factory):
+    """A different mail at the stored UID – same headers, other body – is never moved, even
+    when the server's header view is changed and the decision falls to the whole mail."""
+    reader, writer, syncer, svc = setup()
+    uid = reader.add("INBOX", make_raw(1))
+    syncer.run(reader)
+    raw, flags = reader.folders["INBOX"].messages[uid]
+    reader.folders["INBOX"].messages[uid] = (raw.replace(b"Hello world 1", b"Hello world 2"), flags)
+    writer.header_view = gmail_view
+    r = svc.perform("archive", [(1, None)])
+    assert r.done == [] and "passt nicht" in r.failed[0]["error"]
+    assert reader.folders["Archiv"].messages == {} and len(reader.folders["INBOX"].messages) == 1
+
+
+def test_matching_headers_need_no_download_and_headers_only_copies_none_either(setup, factory):
+    reader, writer, syncer, svc = setup()
+    reader.add("INBOX", make_raw(1))
+    reader.add("INBOX", make_raw(2))
+    syncer.run(reader)
+    assert svc.perform("archive", [(1, None)]).done == [1]
+    assert not [i for _, i in writer.fetch_log if b"BODY.PEEK[]" in i]   # the header block was enough
+    with factory() as s:                    # a mail above max_message_mb: the app keeps its headers only
+        s.get(Message, 2).truncated = True
+        s.commit()
+    writer.header_view = gmail_view
+    r = svc.perform("archive", [(2, None)])
+    assert r.done == [] and "passt nicht" in r.failed[0]["error"]
+    assert not [i for _, i in writer.fetch_log if b"BODY.PEEK[]" in i]
