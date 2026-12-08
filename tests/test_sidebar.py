@@ -144,8 +144,7 @@ def _names(group: str) -> list[str]:
 
 
 def test_few_tags_show_all_without_tools(many):
-    # (once each: SQLite's lower() does not fold "Ä", Postgres does)
-    _tags(many, {"Bank": 1, "Arzt": 3, "Ärger": 1})
+    _tags(many, {"Bank": 1, "Arzt": 3, "Ärger": 2})
     g = _group(many.get("/mail").text)
     assert _names(g) == ["Arzt", "Ärger", "Bank"]            # most used first, then by name
     assert "tag-tools" not in g and "tag-all" not in g and " limited" not in g

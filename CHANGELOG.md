@@ -48,6 +48,11 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   reported that the mail on the server does not match its copy). In that case the app now fetches the whole mail
   and moves it only if it is byte for byte the stored copy. The header comparison itself is not
   loosened; a different mail at the same place is still refused.
+- **Umlauts with SQLite:** SQLite (local development, tests, demo) only folds A–Z to lower case. So
+  giving the tag “Ärger” a second time failed with an error, “ärger” became a second tag, and
+  searches missed mails whenever a capital umlaut was involved – `tag:ärger` did not find “Ärger”,
+  `from:MÜLLER` not “Müller”. The app now gives SQLite the same lower-case rule as Postgres.
+  Installations on Postgres were not affected.
 
 ## 1.9.0 – 2026-12-06
 

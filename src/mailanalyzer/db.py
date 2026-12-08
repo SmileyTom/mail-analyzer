@@ -45,6 +45,12 @@ def database_url() -> str | URL:
     return "sqlite:///./data/mail-analyzer.db"
 
 
+def _lower(value):
+    """lower() for SQLite as Postgres has it: SQLite's own only folds A–Z, so the
+    tag "Ärger" was not found again as "ärger" and ``tag:ärger`` missed it."""
+    return value.lower() if isinstance(value, str) else value
+
+
 def make_engine(url: str | URL | None = None) -> Engine:
     url = url or database_url()
     kwargs: dict = {"future": True, "pool_pre_ping": True, "hide_parameters": True}
@@ -52,6 +58,10 @@ def make_engine(url: str | URL | None = None) -> Engine:
         kwargs["connect_args"] = {"check_same_thread": False}
     engine = create_engine(url, **kwargs)
     if engine.dialect.name == "sqlite":
+        @event.listens_for(engine, "connect")
+        def _unicode_lower(dbapi_connection, record):
+            dbapi_connection.create_function("lower", 1, _lower, deterministic=True)
+
         # enforce foreign keys like Postgres does (SQLite leaves them off by default) – at every
         # checkout: a migration switches them off for its batch steps (see migrations/env.py)
         @event.listens_for(engine, "checkout")

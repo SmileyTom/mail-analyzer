@@ -187,6 +187,18 @@ def test_tag_color_rename_and_delete(web):
     assert "Rechnungen" not in page and "Bank" in page
 
 
+
+def test_umlaut_tags_match_in_any_case(web):
+    """SQLite's own lower() only folds A–Z; the app gives it one that folds "Ä" too,
+    as Postgres does – otherwise "ärger" made a second tag and a repeat gave a 500."""
+    tag = web.post("/messages/1/tags", headers=ORIGIN, json={"name": "Ärger"}).json()
+    again = web.post("/messages/2/tags", headers=ORIGIN, json={"name": "ärger"})
+    assert again.status_code == 200 and again.json()["id"] == tag["id"]
+    assert web.post("/messages/2/tags", headers=ORIGIN, json={"name": "Ärger"}).json()["id"] == tag["id"]
+    other = web.post("/messages/1/tags", headers=ORIGIN, json={"name": "Öl"}).json()
+    r = web.post(f"/tags/{other['id']}", headers=ORIGIN, json={"name": "ÄRGER"})
+    assert r.status_code == 400 and "gibt es schon" in r.json()["error"]
+
 def test_folder_roles_icons_and_order(factory):
     from mailanalyzer.folderroles import folder_roles, sort_key
     from mailanalyzer.models import Account, Folder
