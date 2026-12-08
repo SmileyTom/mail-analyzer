@@ -28,7 +28,9 @@
 <p align="center">
   <img src="docs/video/promo.webp" width="100%" alt="Short animation: a suspicious mail arrives, the traffic light turns red and names the reasons, the real sender address and where the link leads; the app's own check of DKIM, SPF and DMARC; the same view in several colour themes; started with docker compose up -d">
 </p>
-<!-- full video with sound (1 min): the player goes here once the MP4 is uploaded to GitHub -->
+**The full tour with sound** (1¼ min) – also [in German](docs/ANLEITUNG.md):
+
+https://github.com/user-attachments/assets/a3df36ac-8a56-45b3-a7ef-31f4dce6db51
 
 mail-analyzer works alongside your usual mail apps: it reads your mailboxes without changing
 anything, keeps every message byte for byte, checks it independently and explains the result. A
