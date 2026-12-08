@@ -6,7 +6,7 @@ weiter.
 
 **Die App in gut einer Minute** – Video mit Ton:
 
-https://github.com/user-attachments/assets/a51382f3-1ff2-415d-a997-48637d87ed30
+https://github.com/user-attachments/assets/a3df36ac-8a56-45b3-a7ef-31f4dce6db51
 
 Diese Anleitung erklärt Schritt für Schritt:
 

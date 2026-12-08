@@ -30,7 +30,7 @@
 </p>
 **The full tour with sound** (1¼ min) – also [in German](docs/ANLEITUNG.md):
 
-https://github.com/user-attachments/assets/a3df36ac-8a56-45b3-a7ef-31f4dce6db51
+https://github.com/user-attachments/assets/a51382f3-1ff2-415d-a997-48637d87ed30
 
 mail-analyzer works alongside your usual mail apps: it reads your mailboxes without changing
 anything, keeps every message byte for byte, checks it independently and explains the result. A
