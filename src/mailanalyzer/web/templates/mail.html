@@ -24,27 +24,27 @@
   <aside class="sidebar">
     <div class="group">
       {% if not upload_only %}
-      <a class="nav {% if active_view == 'inbox' %}active{% endif %}" href="/mail?view=inbox">{{ _("Alle Posteingänge") }}</a>
-      {% if contacts_unseen is not none %}<a class="nav {% if active_view in ('contacts', 'contacts_all') %}active{% endif %}" href="/mail?view=contacts"><span>{{ icon("person") }} {{ _("Kontakte") }}</span>{% if contacts_unseen %}<span class="count unseen">{{ contacts_unseen }}</span>{% endif %}</a>{% endif %}
-      <a class="nav {% if active_view == 'all' and not (q and saved_searches and saved_searches|selectattr('query', 'equalto', q)|list) %}active{% endif %}" href="/mail?view=all">{{ _("Alle Nachrichten") }}</a>
-      <a class="nav {% if active_view == 'deleted' %}active{% endif %}" href="/mail?view=deleted">{{ _("Auf Server gelöscht") }}
-        {% if deleted_count %}<span class="count">{{ deleted_count }}</span>{% endif %}</a>
+      {% if 'inbox' not in side_hidden %}<a class="nav {% if active_view == 'inbox' %}active{% endif %}" href="/mail?view=inbox" data-side="inbox">{{ _("Alle Posteingänge") }}</a>{% endif %}
+      {% if contacts_unseen is not none %}<a class="nav {% if active_view in ('contacts', 'contacts_all') %}active{% endif %}" href="/mail?view=contacts" data-side="contacts"><span>{{ icon("person") }} {{ _("Kontakte") }}</span>{% if contacts_unseen %}<span class="count unseen">{{ contacts_unseen }}</span>{% endif %}</a>{% endif %}
+      {% if 'all' not in side_hidden %}<a class="nav {% if active_view == 'all' and not (q and saved_searches and saved_searches|selectattr('query', 'equalto', q)|list) %}active{% endif %}" href="/mail?view=all" data-side="all">{{ _("Alle Nachrichten") }}</a>{% endif %}
+      {% if 'deleted' not in side_hidden %}<a class="nav {% if active_view == 'deleted' %}active{% endif %}" href="/mail?view=deleted" data-side="deleted">{{ _("Auf Server gelöscht") }}
+        {% if deleted_count %}<span class="count">{{ deleted_count }}</span>{% endif %}</a>{% endif %}
       {% endif %}
-      {% if upload_enabled %}<a class="nav {% if active_view == 'uploads' %}active{% endif %}" href="/mail?view=uploads">{{ _("Hochgeladen") }}
+      {% if upload_enabled %}<a class="nav {% if active_view == 'uploads' %}active{% endif %}" href="/mail?view=uploads"{% if not upload_only %} data-side="uploads"{% endif %}>{{ _("Hochgeladen") }}
         {% if upload_count %}<span class="count">{{ upload_count }}</span>{% endif %}</a>{% endif %}
-      {% if compose_counts %}<a class="nav {% if active_view == 'drafts' %}active{% endif %}" href="/mail?view=drafts">{{ _("Entwürfe") }}{% if compose_counts.drafts %}<span class="count">{{ compose_counts.drafts }}</span>{% endif %}</a>
-      <a class="nav {% if active_view == 'outbox' %}active{% endif %}" href="/mail?view=outbox">{{ _("Postausgang") }}{% if compose_counts.outbox %}<span class="count {% if compose_counts.outbox_problems %}bad{% endif %}">{{ compose_counts.outbox }}</span>{% endif %}</a>{% endif %}
+      {% if compose_counts %}{% if 'drafts' not in side_hidden %}<a class="nav {% if active_view == 'drafts' %}active{% endif %}" href="/mail?view=drafts" data-side="drafts">{{ _("Entwürfe") }}{% if compose_counts.drafts %}<span class="count">{{ compose_counts.drafts }}</span>{% endif %}</a>{% endif %}
+      {% if 'outbox' not in side_hidden %}<a class="nav {% if active_view == 'outbox' %}active{% endif %}" href="/mail?view=outbox" data-side="outbox">{{ _("Postausgang") }}{% if compose_counts.outbox %}<span class="count {% if compose_counts.outbox_problems %}bad{% endif %}">{{ compose_counts.outbox }}</span>{% endif %}</a>{% endif %}{% endif %}
     </div>
-    {% if saved_searches %}
-    <div class="group">
+    {% if saved_searches and 'searches' not in side_hidden %}
+    <div class="group" data-side="searches">
       <div class="account">{{ _("Gespeicherte Suchen") }}</div>
       {% for ss in saved_searches %}
       <span class="nav-row"><a class="nav {% if q == ss.query %}active{% endif %}" href="/mail?view=all&q={{ ss.query|urlencode }}" title="{{ ss.query }}">{{ ss.name }}</a><button type="button" class="del-search" data-id="{{ ss.id }}" title="{{ _("Gespeicherte Suche löschen") }}">×</button></span>
       {% endfor %}
     </div>
     {% endif %}
-    {% if tag_list %}
-    <div class="group">
+    {% if tag_list and 'tags' not in side_hidden %}
+    <div class="group" data-side="tags">
       <div class="account">{{ _("Tags") }}</div>
       {% for t, n in tag_list %}
       <span class="nav-row tag-row"><button type="button" class="tag-color" data-tag-id="{{ t.id }}" data-color="{{ t.color }}" title="{{ _("Farbe ändern") }}" aria-label="{{ _("Farbe ändern") }} – {{ t.name }}"><span class="dot" data-tag-color="{{ t.color }}"></span></button><a class="nav" href="/mail?view=all&q={{ ('tag:"' ~ t.name ~ '"')|urlencode }}"><span>{{ t.name }}</span><span class="count">{{ n }}</span></a></span>

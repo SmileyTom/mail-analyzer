@@ -5,6 +5,15 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+### Added
+
+- **Sidebar to your liking:** each user chooses which entries stand above the mailboxes – All
+  inboxes, Contacts, All messages, Deleted on server, Uploaded, Drafts, Outbox, Saved searches and
+  Tags – under Settings → Appearance → Sidebar, or with a right-click on an entry or group heading
+  (“Hide in the sidebar”). Hiding “Uploaded” also removes the “Upload message” button and dropping
+  files on the window; uploaded messages stay. Hidden views remain reachable through search and
+  links. In upload-only mode (no mailbox) “Uploaded” stays, as it is the main view.
+
 ### Changed
 
 - **Reading pane – the buttons stay in one place:** archive, junk, trash, move, read/unread and flag

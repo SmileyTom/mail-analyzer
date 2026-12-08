@@ -40,6 +40,9 @@ die Suche:
 Die Suche erscheint dann unter **Gespeicherte Suchen** in der Seitenleiste. Ein Klick führt sie
 neu aus, das × daneben löscht den Eintrag (die Mails bleiben unberührt).
 
+Brauchst du die Gruppe „Gespeicherte Suchen“ oder „Tags“ in der Seitenleiste nicht, blendest du
+sie mit einem Rechtsklick auf die Überschrift aus ([mehr](mail-list#ausblenden)).
+
 ## Mitnehmen in eine andere Installation {#export}
 
 Unter [Einstellungen → Export & Import](/settings?tab=transfer) lädst du Tags, gespeicherte

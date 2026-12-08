@@ -18,6 +18,11 @@ Zieh eine oder mehrere Dateien irgendwo ins Fenster der Mail-Ansicht. Die App ni
 
 Statt zu ziehen geht auch **Mail hochladen** oben in der Leiste.
 
+Brauchst du das Hochladen nicht, blende **Hochgeladen** in der
+[Seitenleiste](mail-list#ausblenden) aus: Dann verschwinden auch der Knopf und das Ablegen per
+Ziehen. Bereits hochgeladene Mails bleiben erhalten. Ohne verbundenes Postfach ist „Hochgeladen“
+die Hauptansicht und lässt sich nicht ausblenden.
+
 [[shot:upload-dropstart|Die Ablagefläche unter „Hochgeladen“ mit „Mail hierher ziehen“ und „Quelltext einfügen“]]
 
 Outlook-Dateien im Format `.msg` gehen nicht – speichere die Mail als `.eml`.

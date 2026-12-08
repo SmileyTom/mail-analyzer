@@ -37,6 +37,18 @@ Signs next to a mailbox:
 Right-clicking (on a phone: long-pressing) a folder or mailbox name opens a menu to
 [create, rename and delete folders](actions#ordner).
 
+### Hiding entries {#ausblenden}
+
+Hide what you don't need: right-click (on a phone: long-press) an entry above the mailboxes or the
+heading “Saved searches” or “Tags” → **Hide in the sidebar**. Show it again – and see everything at
+a glance – under [Settings → Appearance → Sidebar](/settings?tab=display#seitenleiste).
+
+- The choice applies to your user; other users set their own.
+- Hidden views can still be reached through the [search](search) and links.
+- Without **Uploaded**, the “Upload message” button and dropping files on the window go away too
+  ([more](upload#ziehen)).
+- Mailboxes can't be hidden, only folded.
+
 ## The message list {#liste}
 
 Each row shows sender, date, subject and the start of the text. Unread messages are bold. Small

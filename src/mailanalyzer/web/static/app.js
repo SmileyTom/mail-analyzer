@@ -85,6 +85,8 @@
     "Server nicht erreichbar – Verbindung prüfen": "Server not reachable – check the connection",
     "Unerwartete Antwort vom Server": "Unexpected answer from the server",
     "Einen Moment …": "One moment …",
+    "In der Seitenleiste ausblenden": "Hide in the sidebar",
+    "Ausgeblendet – wieder einblenden unter Einstellungen → Darstellung → Seitenleiste": "Hidden – show it again under Settings → Appearance → Sidebar",
   };
   function T(text) { return (LANG === "en" && EN[text]) || text; }
   window.maT = T;
@@ -716,7 +718,22 @@
   const ctx = $(".ctx-menu");
   let pressTimer = null, pressFired = false;
   function closeCtx() { if (ctx) { ctx.hidden = true; ctx.textContent = ""; } }
+  // a view or group above the mailboxes: hide it (shown again under Settings → Display)
+  async function hideSide(key) {
+    try {
+      await postJSON("/settings/sidebar", { item: key });
+    } catch (e) { toast(e.message, { error: true }); return; }
+    $$('.sidebar [data-side="' + key + '"]').forEach(function (el) { el.remove(); });
+    if (key === "uploads") {          // no upload button and no dropping files either
+      $$("form.upload").forEach(function (el) { el.remove(); });
+      const main = $("main[data-upload]");
+      if (main) main.removeAttribute("data-upload");
+    }
+    toast(T("Ausgeblendet – wieder einblenden unter Einstellungen → Darstellung → Seitenleiste"));
+  }
   function menuItems(target) {
+    const side = target.closest(".sidebar [data-side]");
+    if (side) return [{ label: T("In der Seitenleiste ausblenden"), run: function () { hideSide(side.dataset.side); } }];
     const group = target.closest(".acc-group");
     if (!group) return null;
     const account = group.dataset.account, writable = group.dataset.writable === "1";
@@ -751,7 +768,8 @@
     if (first) first.focus();
     return true;
   }
-  const CTX_TARGET = ".sidebar .acc-group .account, .sidebar .acc-group [data-folder-id]";
+  const CTX_TARGET = ".sidebar .acc-group .account, .sidebar .acc-group [data-folder-id], " +
+    ".sidebar a[data-side], .sidebar [data-side] > .account";
   document.addEventListener("contextmenu", function (ev) {
     const t = ev.target.closest(CTX_TARGET);
     if (t && openCtx(t, ev.clientX, ev.clientY)) ev.preventDefault();

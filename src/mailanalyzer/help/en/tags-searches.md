@@ -40,6 +40,9 @@ search:
 The search then appears under **Saved searches** in the sidebar. A click runs it again; the × next
 to it deletes the entry (the messages are untouched).
 
+If you don't need the “Saved searches” or “Tags” group in the sidebar, hide it with a right-click
+on its heading ([more](mail-list#ausblenden)).
+
 ## Taking them to another installation {#export}
 
 Under [Settings → Export & import](/settings?tab=transfer) you download tags, saved searches,

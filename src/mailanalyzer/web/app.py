@@ -40,7 +40,7 @@ from ..colors import PALETTE, TAG_AUTO, account_colors, norm_color
 from ..bimilogo import logos_for
 from . import cryptoweb, e2eview
 from ..contacts import contact_addresses
-from ..config import ALL_TABS, AppConfig, get_config
+from ..config import ALL_TABS, SIDEBAR_ITEMS, AppConfig, get_config
 from ..folderroles import folder_roles, sort_key as folder_sort_key
 from ..appconfig import Live
 from ..db import init_db, make_engine, make_session_factory, session_scope
@@ -994,6 +994,26 @@ def _sidebar_extras(s: Session) -> dict:
             "tag_list": [(t, tag_counts.get(t.id, 0)) for t in s.scalars(select(Tag).order_by(Tag.name))]}
 
 
+SIDEBAR_LABELS = {"inbox": "Alle Posteingänge", "contacts": "Kontakte", "all": "Alle Nachrichten",
+                  "deleted": "Auf Server gelöscht", "uploads": "Hochgeladen", "drafts": "Entwürfe",
+                  "outbox": "Postausgang", "searches": "Gespeicherte Suchen", "tags": "Tags"}
+
+
+def sidebar_offered(config: AppConfig) -> list[str]:
+    """Sidebar entries this installation can show at all – the ones the settings offer
+    to hide. In upload-only mode "Hochgeladen" is the main view and stays."""
+    only = upload_only(config)
+    on = {"inbox": not only, "contacts": not only, "all": not only, "deleted": not only,
+          "uploads": config.upload.enabled and not only,
+          "drafts": bool(config.sending_accounts), "outbox": bool(config.sending_accounts)}
+    return [k for k in SIDEBAR_ITEMS if on.get(k, True)]
+
+
+def sidebar_hidden(ui, config: AppConfig) -> set[str]:
+    """The user's hidden sidebar entries that apply here."""
+    return set(ui.sidebar_hidden) & set(sidebar_offered(config))
+
+
 def _contacts_unseen(s: Session) -> int | None:
     """Unread mail from contacts in the inboxes – None when the address book is empty."""
     if s.scalar(select(ContactAddress.id).limit(1)) is None:
@@ -1381,8 +1401,10 @@ def mail(
         base = {"view": None if current_folder else view, "folder": folder, "q": q,
                 "scope": "here" if scopable and not search_all else None,
                 "order": "date" if (hl_terms and order == "date") else None}
+        side_hidden = sidebar_hidden(ui, config)
         return templates.TemplateResponse(request, "mail.html", {
             "ui": ui,
+            "side_hidden": side_hidden,
             "sidebar": _sidebar(s, config, _folded(request), current_folder),
             **_sidebar_extras(s),
             "list_tags": _tags_of(s, [m.id for m, _, _ in messages]),
@@ -1417,8 +1439,9 @@ def mail(
             "selected_id": selected.id if selected else None,
             "deleted_count": s.scalar(select(func.count()).where(search.deleted_for_me())),
             "upload_count": s.scalar(select(func.count()).where(search.uploaded_by_me())),
-            "contacts_unseen": _contacts_unseen(s),
-            "upload_enabled": config.upload.enabled,
+            "contacts_unseen": None if "contacts" in side_hidden else _contacts_unseen(s),
+            # "Hochgeladen" hidden: no upload button and no dropping files on the window either
+            "upload_enabled": config.upload.enabled and "uploads" not in side_hidden,
             "upload_only": upload_only(config),
             "light": (ui.view == "simple" and ui.simple_traffic_light) or ui.light_in_expert,
             "upload_retention": upload_retention(s, config),
@@ -1758,6 +1781,20 @@ async def toggle_threads(request: Request):
         ui = effective_ui(s, config)
         save_ui(s, config, {**ui.model_dump(), "threads": not ui.threads})
     return RedirectResponse(back, status_code=303)
+
+
+@app.post("/settings/sidebar")
+async def sidebar_hide(request: Request) -> dict:
+    """Context menu of a sidebar entry: hide it (shown again under Settings → Display)."""
+    data = await request.json()
+    item = data.get("item") if isinstance(data, dict) else None
+    config: AppConfig = request.app.state.config
+    if item not in sidebar_offered(config):
+        raise HTTPException(400, "unknown sidebar entry")
+    with session_scope(request.app.state.factory) as s:
+        ui = effective_ui(s, config)
+        save_ui(s, config, {**ui.model_dump(), "sidebar_hidden": [*ui.sidebar_hidden, item]})
+    return {"ok": True}
 
 
 @app.post("/backup/request")
@@ -2347,6 +2384,7 @@ def settings_page(request: Request, saved: int = 0, error: str = "", deleted: in
     with _session(request) as s:
         return templates.TemplateResponse(request, "settings.html", {
             "ui": effective_ui(s, config), "defaults": config.ui, "all_tabs": ALL_TABS,
+            "sidebar_items": [(k, SIDEBAR_LABELS[k]) for k in sidebar_offered(config)],
             "tab_labels": TAB_LABELS, "saved": saved, "error": error, "tab": tab, "tabs": SETTINGS_TABS,
             "accounts": config.accounts, "compose_enabled": config.compose.enabled,
             "limits": compose_limits(s, config), "limit_defaults": config.compose.limits,
@@ -2403,6 +2441,16 @@ def _display_values(form) -> dict:
     return values
 
 
+def _sidebar_values(form, current: dict, config: AppConfig) -> dict:
+    """Settings → Display → Sidebar: ticked entries are shown. Entries this installation
+    does not offer keep their state; a form without the section changes nothing."""
+    if not form.get("sidebar_form"):
+        return {}
+    offered, shown = sidebar_offered(config), set(form.getlist("sidebar_show"))
+    keep = [k for k in current.get("sidebar_hidden") or [] if k not in offered]
+    return {"sidebar_hidden": keep + [k for k in offered if k not in shown]}
+
+
 def _view_values(form) -> dict:
     return {"view": form.get("view") or "expert", **{k: form.get(k) == "on" for k in VIEW_FLAGS}}
 
@@ -2448,7 +2496,7 @@ async def settings_save(request: Request):
         with session_scope(request.app.state.factory) as s:
             current = effective_ui(s, config).model_dump()
             if group == "display":
-                save_ui(s, config, {**current, **_display_values(form)})
+                save_ui(s, config, {**current, **_display_values(form), **_sidebar_values(form, current, config)})
             elif group == "view":
                 save_ui(s, config, {**current, **_view_values(form)})
             elif group == "writing":
@@ -2480,7 +2528,7 @@ async def settings_save(request: Request):
             elif group == "backup_password":     # own form with repetition, never autosaved
                 appconfig.save_backup_password(s, appconfig.key_for(file_cfg), _repeated(form, "backup_password"))
             else:   # whole form (older clients, tests)
-                values = _display_values(form)
+                values = {**_display_values(form), **_sidebar_values(form, current, config)}
                 if form.get("view"):
                     values.update(_view_values(form))
                 save_ui(s, config, {**current, **values})

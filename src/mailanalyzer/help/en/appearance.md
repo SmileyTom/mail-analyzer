@@ -94,6 +94,13 @@ where there's something to learn.
   view).
 - **Brand logos in the message list too** – see [BIMI](bimi).
 
+## Sidebar {#seitenleiste}
+
+Which entries are listed on the left above your mailboxes: All inboxes, Contacts, All messages,
+Deleted on server, Uploaded, Drafts, Outbox, Saved searches and Tags – as far as your installation
+has them. Without “Uploaded”, the “Upload message” button and dropping files go away too. More
+under [Hiding entries](mail-list#ausblenden).
+
 ## Privacy while reading {#datenschutz}
 
 - **Block remote content (tracking pixels) by default** – the app only loads images and fonts from

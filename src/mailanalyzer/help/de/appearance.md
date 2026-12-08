@@ -97,6 +97,13 @@ du, wo es etwas zu erfahren gibt.
   Expertenansicht).
 - **Markenlogos auch in der Mail-Liste** – siehe [BIMI](bimi).
 
+## Seitenleiste {#seitenleiste}
+
+Welche Einträge links über deinen Postfächern stehen: Alle Posteingänge, Kontakte, Alle
+Nachrichten, Auf Server gelöscht, Hochgeladen, Entwürfe, Postausgang, Gespeicherte Suchen und Tags
+– soweit es sie in deiner Installation gibt. Ohne „Hochgeladen“ verschwinden auch der Knopf „Mail
+hochladen“ und das Ablegen von Dateien. Mehr unter [Einträge ausblenden](mail-list#ausblenden).
+
 ## Datenschutz beim Lesen {#datenschutz}
 
 - **Externe Inhalte (Tracking-Pixel) standardmäßig blockieren** – Bilder und Schriften aus dem

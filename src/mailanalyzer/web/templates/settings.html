@@ -107,6 +107,13 @@
             {{ kit.switch("bimi_in_list", ui.bimi_in_list, _("Markenlogos auch in der Mail-Liste"), dep="bimi_logos=!off") }}
           {% endcall %}
 
+          {% call kit.group(_("Seitenleiste"), id="seitenleiste", note=_("Was links über deinen Postfächern steht. Ausgeblendete Ansichten bleiben über die Suche und Links erreichbar; deine Postfächer klappst du mit einem Klick auf ihren Namen ein.")) %}
+            <input type="hidden" name="sidebar_form" value="1">
+            {% for key, label in sidebar_items %}
+            {{ kit.switch("sidebar_show", key not in ui.sidebar_hidden, _(label), _("Dazu gehören der Knopf „Mail hochladen“ und das Ablegen von Dateien auf dem Fenster.") if key == "uploads" else "", value=key) }}
+            {% endfor %}
+          {% endcall %}
+
           {% call kit.group(_("Datenschutz beim Lesen")) %}
             {{ kit.switch("block_remote_content", ui.block_remote_content, _("Externe Inhalte (Tracking-Pixel) standardmäßig blockieren"), _("Bilder und Schriften aus dem Internet werden erst auf Klick geladen – der Absender erfährt sonst, wann du die Mail öffnest.")) }}
             {{ kit.switch("contact_remote_content", ui.contact_remote_content, _("Externe Inhalte von bestätigten Adressbuchkontakten immer laden"), cls="sub", dep="block_remote_content") }}

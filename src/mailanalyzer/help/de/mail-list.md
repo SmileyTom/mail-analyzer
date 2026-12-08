@@ -37,6 +37,19 @@ Zeichen neben einem Postfach:
 Ein Rechtsklick (am Handy: lange drücken) auf einen Ordner oder Postfachnamen öffnet ein Menü
 zum [Anlegen, Umbenennen und Löschen von Ordnern](actions#ordner).
 
+### Einträge ausblenden {#ausblenden}
+
+Was du nicht brauchst, blendest du aus: Rechtsklick (am Handy: lange drücken) auf einen Eintrag
+über den Postfächern oder auf die Überschrift „Gespeicherte Suchen“ oder „Tags“ → **In der
+Seitenleiste ausblenden**. Wieder einblenden – und alles auf einen Blick – unter
+[Einstellungen → Darstellung → Seitenleiste](/settings?tab=display#seitenleiste).
+
+- Die Auswahl gilt für deinen Benutzer; andere Benutzer stellen ihre eigene ein.
+- Ausgeblendete Ansichten bleiben über die [Suche](search) und Links erreichbar.
+- Ohne **Hochgeladen** verschwinden auch der Knopf „Mail hochladen“ und das Ablegen von Dateien
+  auf dem Fenster ([mehr](upload#ziehen)).
+- Postfächer lassen sich nicht ausblenden, nur einklappen.
+
 ## Die Mail-Liste {#liste}
 
 Jede Zeile zeigt Absender, Datum, Betreff und den Anfang des Textes. Ungelesene Mails sind fett.

@@ -36,6 +36,11 @@ EN: dict[str, str] = {
     "Aktionen": "Actions", "Weitere Aktionen": "More actions", "Antworten": "Reply", "Allen antworten": "Reply all",
     "Weiterleiten": "Forward", "Liegt in:": "In:",
     "Hochgeladene Mail – liegt in keinem Postfach": "Uploaded message – it is not in any mailbox",
+    "Seitenleiste": "Sidebar",
+    "Was links über deinen Postfächern steht. Ausgeblendete Ansichten bleiben über die Suche und Links erreichbar; deine Postfächer klappst du mit einem Klick auf ihren Namen ein.":
+        "What is listed on the left above your mailboxes. Hidden views can still be reached through search and links; fold your mailboxes with a click on their name.",
+    "Dazu gehören der Knopf „Mail hochladen“ und das Ablegen von Dateien auf dem Fenster.":
+        "This includes the “Upload message” button and dropping files on the window.",
     "Farbe": "Colour", "keine Farbe": "no colour", "eigene Farbe": "own colour", "Farben": "Colours",
     '/Pfad/zum/mail-analyzer-Ordner': '/path/to/mail-analyzer-folder',
     'Achtung: Was die KI abfragt, geht an den Anbieter des KI-Programms (bei Cloud-Modellen ins Internet). Mit einem lokalen Modell bleibt alles auf deinem Rechner. Mail-Inhalte werden der KI immer als fremde, nicht vertrauenswürdige Daten übergeben.': 'Note: whatever the AI requests goes to the provider of the AI program (to the internet with cloud models). With a local model everything stays on your computer. Mail content is always handed to the AI as untrusted third-party data.',

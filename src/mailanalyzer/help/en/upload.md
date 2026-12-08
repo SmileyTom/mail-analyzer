@@ -18,6 +18,10 @@ Drag one or more files anywhere onto the mail view. The app accepts
 
 Instead of dragging, you can use **Upload message** in the top bar.
 
+If you don't need uploads, hide **Uploaded** in the [sidebar](mail-list#ausblenden): the button
+and dropping files go away too. Messages already uploaded stay. Without a connected mailbox,
+“Uploaded” is the main view and can't be hidden.
+
 [[shot:upload-dropstart|The drop area under “Uploaded” with “Drop a message here” and “Paste message source”]]
 
 Outlook `.msg` files are not supported – save the message as `.eml` instead.

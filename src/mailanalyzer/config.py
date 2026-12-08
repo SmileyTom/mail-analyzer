@@ -244,6 +244,9 @@ def _secret(account_id: str, env: str | None, file: str | None) -> str:
 
 
 ALL_TABS = ["message", "indicators", "auth", "route", "crypto", "headers", "mime", "raw", "history"]
+# entries of the left sidebar a user may hide (Settings → Display → Sidebar); the
+# mailboxes themselves only fold
+SIDEBAR_ITEMS = ["inbox", "contacts", "all", "deleted", "uploads", "drafts", "outbox", "searches", "tags"]
 
 
 class UIConfig(BaseModel):
@@ -261,6 +264,9 @@ class UIConfig(BaseModel):
     bimi_in_list: bool = True         # also in the message list (always in the reading pane)
     list_badges: bool = True          # DKIM/SPF/DMARC pills in the message list
     visible_tabs: list[str] = Field(default_factory=lambda: list(ALL_TABS))
+    # sidebar entries the user hid – stored as the hidden ones, so that entries a later
+    # version brings are shown until the user hides them
+    sidebar_hidden: list[str] = Field(default_factory=list)
     language: Literal["de", "en"] = "de"
     threads: bool = False             # group the message list by conversation
     # Simple view for non-experts: traffic light, real sender, plain language.
@@ -308,6 +314,13 @@ class UIConfig(BaseModel):
     def _tabs(cls, v: list[str]) -> list[str]:
         v = [t for t in ALL_TABS if t in v]
         return v if "message" in v else ["message"] + v
+
+    @field_validator("sidebar_hidden")
+    @classmethod
+    def _sidebar(cls, v: list[str]) -> list[str]:
+        # only known entries, in their fixed order, each once (unknown ones are dropped)
+        wanted = set(v)
+        return [k for k in SIDEBAR_ITEMS if k in wanted]
 
 
 ALL_MODULES = ["received", "auth_results", "dkim", "arc", "spf", "dmarc", "e2e", "indicators", "bimi", "transport"]
