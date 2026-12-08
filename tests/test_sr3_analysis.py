@@ -52,8 +52,11 @@ def test_trusted_provider_result_is_stored(fake_spf):  # noqa: F811
     from mailanalyzer.analysis import store_results
     from mailanalyzer.models import Message
 
-    class S:   # store_results only adds rows
+    class S:   # store_results only replaces rows
         def add(self, _):
+            pass
+
+        def execute(self, _):
             pass
     m = Message(sha256="0" * 64, size=1)
     res, log = analyze_raw(signed_mail(), dns_for_sender(), ALL_MODULES, TRUST)

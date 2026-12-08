@@ -126,6 +126,10 @@ def store_results(s: Session, msg: Message, results: dict[str, ModuleResult], dn
     """``earlier_dns``: lookups of modules that were not re-run (partial upgrade),
     so the DNS tab keeps showing the complete picture."""
     dns_log = list(earlier_dns or []) + list(dns_log)
+    # the new rows replace the stored ones of the same modules: every reader takes the newest
+    # (latest_results), older ones would only pile up with every pipeline upgrade (migration 0035)
+    s.execute(delete(AnalysisResult).where(AnalysisResult.message_id == msg.id,
+                                           AnalysisResult.module.in_([*results, "dns"])))
     for name, res in results.items():
         s.add(AnalysisResult(message_id=msg.id, module=name, module_version=MODULES[name].version,
                              status=res.status, summary=(res.summary or "")[:500],

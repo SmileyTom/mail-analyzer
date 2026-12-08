@@ -3,6 +3,17 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
+## Unreleased
+
+### Changed
+
+- **Analysis results take less space:** each update of the checks stored its results next to the
+  earlier ones and kept all of them, although only the newest is ever read – after several updates
+  up to six copies per check and mail, often most of the analysis data. Now the newest replaces the
+  earlier one, and migration 0035 removes the copies already stored. On a large archive it runs for
+  several minutes while the app starts. Postgres reuses the freed space for new data;
+  `VACUUM FULL analysis_result` returns it to the system at once (the table is locked meanwhile).
+
 ## 1.9.0 – 2026-12-06
 
 **Before updating:** the update changes the database (migrations 0033: what the DMARC check rests on, and

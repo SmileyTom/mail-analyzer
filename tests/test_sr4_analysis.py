@@ -53,6 +53,9 @@ def _stored(res) -> Message:
     class S:
         def add(self, _):
             pass
+
+        def execute(self, _):
+            pass
     m = Message(sha256="0" * 64, size=1, source="imap", from_addr="service@sender.example",
                 from_name="Bank Service", analysis_version=99)
     store_results(S(), m, res, [], datetime.now(timezone.utc))

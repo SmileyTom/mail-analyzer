@@ -173,11 +173,20 @@ def test_upgrade_runs_only_new_modules(factory, store, fake_spf):  # noqa: F811
     with factory() as s:
         msg = s.get(Message, mid)
         mods = sorted(s.scalars(select(AnalysisResult.module).where(AnalysisResult.message_id == mid)))
+        dkim = s.scalar(select(AnalysisResult).where(AnalysisResult.message_id == mid, AnalysisResult.module == "dkim"))
         assert msg.content_risk == "high" and msg.auth_dkim == "pass" and msg.analysis_version == PIPELINE_VERSION
-    # dkim twice: the stored row and the kept one of the upgrade
-    assert mods == ["arc", "auth_results", "bimi", "dkim", "dkim", "dmarc", "dns", "e2e", "indicators", "received",
+        # the kept verification replaced the stored row instead of being added next to it
+        assert dkim.result.get("kept") and dkim.result["signatures"][0]["d"] == "old.example"
+    assert mods == ["arc", "auth_results", "bimi", "dkim", "dmarc", "dns", "e2e", "indicators", "received",
                     "spf", "transport"]
     assert not any("_domainkey" in q[0] for q in dns.queries)  # DKIM not re-verified, its old result kept
+    with session_scope(factory) as s:                           # a second run: still one row per module
+        s.get(Message, mid).analysis_version = 1
+    runner.analyze_message(mid)
+    runner.analyze_message(mid, full=True)
+    with factory() as s:
+        again = sorted(s.scalars(select(AnalysisResult.module).where(AnalysisResult.message_id == mid)))
+    assert again == mods
 
 
 def test_sentence_is_not_a_domain_and_esp_tracking_is_a_hint():
