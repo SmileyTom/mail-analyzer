@@ -4,6 +4,10 @@ mail-analyzer zeigt dir, ob eine E-Mail echt ist oder ob jemand versucht, dich z
 („Phishing“). Das Programm läuft auf deinem eigenen Rechner – deine Mails gehen an niemanden
 weiter.
 
+**Die App in gut einer Minute** – Video mit Ton:
+
+https://github.com/user-attachments/assets/a3df36ac-8a56-45b3-a7ef-31f4dce6db51
+
 Diese Anleitung erklärt Schritt für Schritt:
 
 1. [Docker installieren](#1-docker-installieren) (einmalig)

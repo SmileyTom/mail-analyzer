@@ -25,10 +25,12 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/mail-simple-dark.png">
-  <img src="docs/screenshots/mail-simple-light.png" alt="Simple view: a phishing message with the red traffic light, the real sender address and the reasons in plain language">
-</picture>
+<p align="center">
+  <img src="docs/video/promo.webp" width="100%" alt="Short animation: a suspicious mail arrives, the traffic light turns red and names the reasons, the real sender address and where the link leads; the app's own check of DKIM, SPF and DMARC; the same view in several colour themes; started with docker compose up -d">
+</p>
+**The full tour with sound** (1¼ min) – also [in German](docs/ANLEITUNG.md):
+
+https://github.com/user-attachments/assets/a51382f3-1ff2-415d-a997-48637d87ed30
 
 mail-analyzer works alongside your usual mail apps: it reads your mailboxes without changing
 anything, keeps every message byte for byte, checks it independently and explains the result. A
@@ -76,6 +78,11 @@ A traffic light per message – red *probably fraud*, yellow *caution*, green *l
 the reasons in plain language. The real sender next to the display name ("pretends to be MusterPay –
 but comes from musterpay-service.example"), links that first show where they really lead, dangerous
 attachments behind a warning, known senders marked and look-alikes of them flagged.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/mail-simple-dark.png">
+  <img src="docs/screenshots/mail-simple-light.png" alt="Simple view: a phishing message with the red traffic light, the real sender address and the reasons in plain language">
+</picture>
 
 <table>
   <tr>
@@ -292,10 +299,12 @@ MA_CONFIG=config/config.yaml .venv/bin/mail-analyzer serve      # web + backgrou
 MA_CONFIG=config/config.yaml .venv/bin/uvicorn mailanalyzer.web.app:app --reload
 # screenshots for this README (fictional demo data, needs playwright):
 .venv/bin/python tools/screenshots.py
+# the animation at the top of this README, and the full video (same demo data, also needs ffmpeg):
+.venv/bin/python tools/promo_video.py --full en de
 ```
 
-<sub>All screenshots show fictional demo data on `.example` domains, made with
-`tools/screenshots.py`; own addresses and user names are blurred.</sub>
+<sub>All screenshots and the video show fictional demo data on `.example` domains, made with
+`tools/screenshots.py` and `tools/promo_video.py`; own addresses and user names are blurred.</sub>
 
 ## License
 
