@@ -136,9 +136,18 @@ function raw(el, frames, start, dur, opts = {}) {
 
 // ------------------------------------------------------------------ texts and pictures
 function split(el) {
-  const chars = el.dataset.split === "chars";
-  const parts = chars ? [...el.textContent] : el.innerHTML.trim().split(/ (?![^<]*>)/);
-  el.innerHTML = parts.map(p => `<span class="w"><i>${p}</i></span>`).join(chars ? "" : " ");
+  if (el.dataset.split === "chars") {          // plain text: one element per character
+    el.replaceChildren(...[...el.textContent].map(c => {
+      const w = document.createElement("span"), i = document.createElement("i");
+      w.className = "w";
+      i.textContent = c;
+      w.append(i);
+      return w;
+    }));
+    return;
+  }
+  const parts = el.innerHTML.trim().split(/ (?![^<]*>)/);
+  el.innerHTML = parts.map(p => `<span class="w"><i>${p}</i></span>`).join(" ");
 }
 
 function prepare() {
