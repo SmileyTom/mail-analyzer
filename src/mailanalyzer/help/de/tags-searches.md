@@ -23,6 +23,22 @@ in der App und werden **nie auf den Mailserver geschrieben**.
 - **Umbenennen und löschen:** unter [Einstellungen → Darstellung → Tags](/settings?tab=display).
   Löschen entfernt den Tag von allen Mails; die Mails selbst bleiben.
 
+### Viele Tags {#viele-tags}
+
+Damit die Seitenleiste übersichtlich bleibt:
+
+- Die meistbenutzten Tags stehen oben, bei gleicher Zahl nach Name.
+- Ab 11 Tags zeigt die Leiste die ersten 8; **Alle … anzeigen** klappt den Rest auf, **Weniger
+  anzeigen** wieder zu. Darüber sortierst du mit **A–Z** nach Name und mit **Häufigkeit** wieder
+  nach Zahl der Mails.
+- Ab 12 Tags steht darüber ein Feld **Tag suchen …**: Tippen filtert die Liste (Groß- und
+  Kleinschreibung und Akzente zählen nicht), [[key:↩]] öffnet den ersten Treffer, [[key:Esc]] leert
+  das Feld.
+- Ein Tag, den keine Mail mehr trägt, steht blass am Ende.
+- Ein Klick auf die Überschrift **Tags** klappt die ganze Gruppe ein.
+
+Sortierung, „alle anzeigen“ und Eingeklapptes merkt sich der Browser.
+
 [[tip]]
 Ein KI-Programm darf Tags setzen, wenn du das unter [KI & MCP](ai-mcp#mcp) erlaubst. Jede
 Änderung steht dort im Protokoll.

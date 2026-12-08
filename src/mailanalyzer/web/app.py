@@ -1014,6 +1014,28 @@ def sidebar_hidden(ui, config: AppConfig) -> set[str]:
     return set(ui.sidebar_hidden) & set(sidebar_offered(config))
 
 
+# Tags in the sidebar: the most used first; with many, only the first TAG_TOP until
+# "show all"; a filter field from TAG_FILTER_FROM on. Order and "show all" per browser.
+TAG_TOP, TAG_LIMIT_FROM, TAG_FILTER_FROM = 8, 11, 12
+TAG_ORDER_COOKIE = "ma_tagsort"
+
+
+def tag_sort_key(name: str) -> str:
+    """Lower case without accents – the same key app.js compares and filters with."""
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFKD", name.lower()) if not unicodedata.combining(c))
+
+
+def side_tags(tag_list: list, order: str, folded: set[str]) -> dict:
+    """The tag group of the sidebar: used tags by count (or name), unused ones last."""
+    rows = [(t, n, tag_sort_key(t.name)) for t, n in tag_list]
+    used = sorted((r for r in rows if r[1]), key=(lambda r: (-r[1], r[2])) if order == "count" else (lambda r: r[2]))
+    unused = sorted((r for r in rows if not r[1]), key=lambda r: r[2])
+    return {"rows": used + unused, "order": order, "top": TAG_TOP, "limited": len(rows) >= TAG_LIMIT_FROM,
+            "show_all": ":tags-all" in folded, "filter": len(rows) >= TAG_FILTER_FROM,
+            "folded": ":tags" in folded}
+
+
 def _contacts_unseen(s: Session) -> int | None:
     """Unread mail from contacts in the inboxes – None when the address book is empty."""
     if s.scalar(select(ContactAddress.id).limit(1)) is None:
@@ -1402,11 +1424,16 @@ def mail(
                 "scope": "here" if scopable and not search_all else None,
                 "order": "date" if (hl_terms and order == "date") else None}
         side_hidden = sidebar_hidden(ui, config)
+        folded = _folded(request)
+        extras = _sidebar_extras(s)
         return templates.TemplateResponse(request, "mail.html", {
             "ui": ui,
             "side_hidden": side_hidden,
-            "sidebar": _sidebar(s, config, _folded(request), current_folder),
-            **_sidebar_extras(s),
+            "folded": folded,
+            "sidebar": _sidebar(s, config, folded, current_folder),
+            **extras,
+            "tag_side": side_tags(extras["tag_list"], "name" if request.cookies.get(TAG_ORDER_COOKIE) == "name"
+                                  else "count", folded),
             "list_tags": _tags_of(s, [m.id for m, _, _ in messages]),
             "dec_subjects": _decrypted_subjects(s, [m.id for m, _, _ in messages]),
             "palette": PALETTE,

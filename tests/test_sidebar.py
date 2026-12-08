@@ -105,3 +105,104 @@ def test_upload_only_mode_keeps_the_upload_view(web):
 def test_unknown_names_are_dropped_and_order_is_fixed():
     ui = UIConfig(sidebar_hidden=["tags", "nonsense", "inbox", "tags"])
     assert ui.sidebar_hidden == ["inbox", "tags"]
+
+
+# ------------------------------------------------------------------ tags
+def _tags(web, spec: dict[str, int]):
+    """Tag messages 1..n with each name (n = the wanted count)."""
+    for name, n in spec.items():
+        for mid in range(1, n + 1):
+            assert web.post(f"/messages/{mid}/tags", headers=ORIGIN, json={"name": name}).status_code == 200
+
+
+@pytest.fixture
+def many(tmp_path, monkeypatch, factory, store, clock):
+    monkeypatch.setenv("TEST_PW", "secret")
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/test.db")
+    monkeypatch.setenv("MA_AUTH_PASSWORD", "pw")
+    acc = AccountConfig(id="test", preset="gmx", username="me@gmx.de", password_env="TEST_PW")
+    imap = FakeIMAP()
+    for i in range(1, 6):
+        imap.add("INBOX", make_raw(i))
+    AccountSyncer(acc, factory, store, clock=clock).run(imap)
+    from mailanalyzer.web import app as webapp
+    webapp.app.state.config = AppConfig(data_dir=str(tmp_path), accounts=[acc])
+    with TestClient(webapp.app) as c:
+        c.auth = ("admin", "pw")
+        c.factory = factory
+        yield c
+
+
+def _group(page: str) -> str:
+    start = page.rindex("<div", 0, page.index('data-side="tags"'))
+    return page[start:page.index('data-fold="test"', start)]
+
+
+def _names(group: str) -> list[str]:
+    import re
+    return re.findall(r'aria-label="Farbe ändern – ([^"]+)"', group)
+
+
+def test_few_tags_show_all_without_tools(many):
+    # (once each: SQLite's lower() does not fold "Ä", Postgres does)
+    _tags(many, {"Bank": 1, "Arzt": 3, "Ärger": 1})
+    g = _group(many.get("/mail").text)
+    assert _names(g) == ["Arzt", "Ärger", "Bank"]            # most used first, then by name
+    assert "tag-tools" not in g and "tag-all" not in g and " limited" not in g
+
+
+def test_many_tags_show_the_most_used_first(many):
+    spec = {f"T{i:02d}": 1 for i in range(1, 11)} | {"Oft": 5, "Mittel": 3}
+    _tags(many, spec)
+    g = _group(many.get("/mail").text)
+    names = _names(g)
+    assert names[:2] == ["Oft", "Mittel"] and len(names) == 12
+    assert "fold-group tag-group limited" in g and 'class="tag-filter"' in g
+    assert "Alle 12 anzeigen" in g
+    rows = g.split('class="nav-row tag-row')[1:]
+    assert all(" more" not in r.split('"')[0] for r in rows[:8])
+    assert all(r.startswith(" more") for r in rows[8:])
+    # by name (cookie of the sort switch), all shown (fold cookie)
+    many.cookies.set("ma_tagsort", "name")
+    many.cookies.set("ma_fold", "%3Atags-all")
+    g = _group(many.get("/mail").text)
+    assert _names(g) == ["Mittel", "Oft"] + [f"T{i:02d}" for i in range(1, 11)]
+    assert " limited" not in g and 'data-order="name" aria-pressed="true"' in g
+
+
+def test_eleven_tags_limit_without_filter(many):
+    _tags(many, {f"T{i:02d}": 1 for i in range(1, 12)})
+    g = _group(many.get("/mail").text)
+    assert " limited" in g and "tag-filter" not in g and "tag-order" in g
+
+
+def test_unused_tags_come_last_and_dimmed(many):
+    from sqlalchemy import delete
+    from mailanalyzer.models import MessageTag, Tag
+    _tags(many, {"Alt": 1, "Neu": 2})
+    with many.factory() as s:       # the mail of "Alt" went away, the tag stayed
+        alt = s.query(Tag).filter_by(name="Alt").one()
+        s.execute(delete(MessageTag).where(MessageTag.tag_id == alt.id))
+        s.commit()
+    g = _group(many.get("/mail").text)
+    assert _names(g) == ["Neu", "Alt"]
+    assert 'tag-row unused" data-key="alt" data-count="0"' in g
+
+
+def test_tags_and_searches_fold(many):
+    _tags(many, {"Bank": 1})
+    many.post("/searches", headers=ORIGIN, json={"name": "Neu", "query": "is:unread"})
+    page = many.get("/mail").text
+    assert 'class="group fold-group" data-side="searches" data-fold=":searches"' in page
+    assert 'class="group fold-group tag-group" data-side="tags" data-fold=":tags"' in page
+    many.cookies.set("ma_fold", "%3Atags%2C%3Asearches%2Ctest")
+    page = many.get("/mail").text
+    assert 'fold-group folded" data-side="searches"' in page
+    assert 'fold-group tag-group folded" data-side="tags"' in page
+    assert 'acc-group fold-group folded" data-account="test"' in page
+    assert '<span class="count fold-count">1</span>' in page        # the number shows when folded
+
+
+def test_sort_key_ignores_case_and_accents():
+    from mailanalyzer.web.app import tag_sort_key
+    assert tag_sort_key("Ärger") == "arger" and tag_sort_key("ÉCOLE") == "ecole"

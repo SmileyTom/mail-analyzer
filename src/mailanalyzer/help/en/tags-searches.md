@@ -23,6 +23,20 @@ are **never written to the mail server**.
 - **Rename and delete:** under [Settings → Appearance → Tags](/settings?tab=display). Deleting
   removes the tag from all messages; the messages themselves stay.
 
+### Many tags {#viele-tags}
+
+To keep the sidebar tidy:
+
+- The most used tags come first; tags with the same number by name.
+- From 11 tags on, the sidebar shows the first 8; **Show all …** unfolds the rest, **Show fewer**
+  folds it again. Above them, **A–Z** sorts by name and **Most used** by number of messages again.
+- From 12 tags on, a **Find tag …** field sits above them: typing filters the list (case and
+  accents don't matter), [[key:↩]] opens the first match, [[key:Esc]] clears the field.
+- A tag no message carries any more stands pale at the end.
+- A click on the heading **Tags** folds the whole group.
+
+The browser remembers the order, “show all” and what is folded.
+
 [[tip]]
 An AI program may set tags if you allow it under [AI & MCP](ai-mcp#mcp). Every change is logged
 there.

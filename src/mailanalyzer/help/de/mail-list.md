@@ -25,7 +25,9 @@ Ganz oben stehen Sammelansichten, darunter deine Postfächer mit ihren Ordnern.
 [[shot:mail-list-sidebar|Seitenleiste mit Sammelansichten, zwei Postfächern, gespeicherten Suchen und Tags]]
 
 Ein Klick auf den Namen eines Postfachs klappt es auf oder zu; zugeklappt zeigt es die Zahl der
-ungelesenen Mails im Posteingang. Mit [[key:⌥]]-Klick klappst du alle auf einmal.
+ungelesenen Mails im Posteingang. Mit [[key:⌥]]-Klick klappst du alle auf einmal. Genauso klappen
+„Gespeicherte Suchen“ und „Tags“ mit einem Klick auf die Überschrift; zugeklappt steht dort, wie
+viele es sind. Der Browser merkt sich, was zu ist.
 
 Zeichen neben einem Postfach:
 

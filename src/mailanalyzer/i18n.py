@@ -37,6 +37,11 @@ EN: dict[str, str] = {
     "Weiterleiten": "Forward", "Liegt in:": "In:",
     "Hochgeladene Mail – liegt in keinem Postfach": "Uploaded message – it is not in any mailbox",
     "Seitenleiste": "Sidebar",
+    "Klicken zum Auf-/Zuklappen": "Click to fold or unfold", "Tag suchen …": "Find tag …",
+    "Tags filtern": "Filter tags", "Tags sortieren": "Sort tags", "Meistbenutzte zuerst": "Most used first",
+    "Nach Name sortieren": "Sort by name", "Häufigkeit": "Most used", "A–Z": "A–Z",
+    "Keine Mail trägt diesen Tag": "No message has this tag", "Alle {n} anzeigen": "Show all {n}",
+    "Weniger anzeigen": "Show fewer", "Kein Tag passt.": "No tag matches.",
     "Was links über deinen Postfächern steht. Ausgeblendete Ansichten bleiben über die Suche und Links erreichbar; deine Postfächer klappst du mit einem Klick auf ihren Namen ein.":
         "What is listed on the left above your mailboxes. Hidden views can still be reached through search and links; fold your mailboxes with a click on their name.",
     "Dazu gehören der Knopf „Mail hochladen“ und das Ablegen von Dateien auf dem Fenster.":

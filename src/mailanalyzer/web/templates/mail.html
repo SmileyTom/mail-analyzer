@@ -36,23 +36,42 @@
       {% if 'outbox' not in side_hidden %}<a class="nav {% if active_view == 'outbox' %}active{% endif %}" href="/mail?view=outbox" data-side="outbox">{{ _("Postausgang") }}{% if compose_counts.outbox %}<span class="count {% if compose_counts.outbox_problems %}bad{% endif %}">{{ compose_counts.outbox }}</span>{% endif %}</a>{% endif %}{% endif %}
     </div>
     {% if saved_searches and 'searches' not in side_hidden %}
-    <div class="group" data-side="searches">
-      <div class="account">{{ _("Gespeicherte Suchen") }}</div>
+    {% set sfold = ':searches' in folded %}
+    <div class="group fold-group{% if sfold %} folded{% endif %}" data-side="searches" data-fold=":searches">
+      <button type="button" class="account fold" aria-expanded="{{ 'false' if sfold else 'true' }}" title="{{ _("Klicken zum Auf-/Zuklappen") }}">
+        <span class="chev" aria-hidden="true">▾</span><span>{{ _("Gespeicherte Suchen") }}</span><span class="count fold-count">{{ saved_searches|length }}</span>
+      </button>
+      <div class="folders">
       {% for ss in saved_searches %}
       <span class="nav-row"><a class="nav {% if q == ss.query %}active{% endif %}" href="/mail?view=all&q={{ ss.query|urlencode }}" title="{{ ss.query }}">{{ ss.name }}</a><button type="button" class="del-search" data-id="{{ ss.id }}" title="{{ _("Gespeicherte Suche löschen") }}">×</button></span>
       {% endfor %}
+      </div>
     </div>
     {% endif %}
-    {% if tag_list and 'tags' not in side_hidden %}
-    <div class="group" data-side="tags">
-      <div class="account">{{ _("Tags") }}</div>
-      {% for t, n in tag_list %}
-      <span class="nav-row tag-row"><button type="button" class="tag-color" data-tag-id="{{ t.id }}" data-color="{{ t.color }}" title="{{ _("Farbe ändern") }}" aria-label="{{ _("Farbe ändern") }} – {{ t.name }}"><span class="dot" data-tag-color="{{ t.color }}"></span></button><a class="nav" href="/mail?view=all&q={{ ('tag:"' ~ t.name ~ '"')|urlencode }}"><span>{{ t.name }}</span><span class="count">{{ n }}</span></a></span>
+    {% if tag_list and 'tags' not in side_hidden %}{% set ts = tag_side %}
+    <div class="group fold-group tag-group{% if ts.folded %} folded{% endif %}{% if ts.limited and not ts.show_all %} limited{% endif %}" data-side="tags" data-fold=":tags" data-top="{{ ts.top }}"{% if ts.limited %} data-limit="1"{% endif %}>
+      <button type="button" class="account fold" aria-expanded="{{ 'false' if ts.folded else 'true' }}" title="{{ _("Klicken zum Auf-/Zuklappen") }}">
+        <span class="chev" aria-hidden="true">▾</span><span>{{ _("Tags") }}</span><span class="count fold-count">{{ ts.rows|length }}</span>
+      </button>
+      <div class="folders">
+      {% if ts.limited %}
+      <div class="tag-tools">
+        {% if ts.filter %}<input type="search" class="tag-filter" placeholder="{{ _("Tag suchen …") }}" aria-label="{{ _("Tags filtern") }}" autocomplete="off" spellcheck="false">{% endif %}
+        <span class="tag-order" role="group" aria-label="{{ _("Tags sortieren") }}"><button type="button" data-order="count" aria-pressed="{{ 'true' if ts.order == 'count' else 'false' }}" title="{{ _("Meistbenutzte zuerst") }}">{{ _("Häufigkeit") }}</button><button type="button" data-order="name" aria-pressed="{{ 'true' if ts.order == 'name' else 'false' }}" title="{{ _("Nach Name sortieren") }}">{{ _("A–Z") }}</button></span>
+      </div>
+      {% endif %}
+      <div class="tag-rows">
+      {% for t, n, key in ts.rows %}
+      <span class="nav-row tag-row{% if ts.limited and loop.index > ts.top %} more{% endif %}{% if not n %} unused{% endif %}" data-key="{{ key }}" data-count="{{ n }}"><button type="button" class="tag-color" data-tag-id="{{ t.id }}" data-color="{{ t.color }}" title="{{ _("Farbe ändern") }}" aria-label="{{ _("Farbe ändern") }} – {{ t.name }}"><span class="dot" data-tag-color="{{ t.color }}"></span></button><a class="nav" href="/mail?view=all&q={{ ('tag:"' ~ t.name ~ '"')|urlencode }}"{% if not n %} title="{{ _("Keine Mail trägt diesen Tag") }}"{% endif %}><span>{{ t.name }}</span><span class="count">{{ n }}</span></a></span>
       {% endfor %}
+      </div>
+      {% if ts.limited %}<button type="button" class="tag-all link"><span class="more-lbl">{{ _("Alle {n} anzeigen", n=ts.rows|length) }}</span><span class="less-lbl">{{ _("Weniger anzeigen") }}</span></button>{% endif %}
+      <p class="tag-none muted" hidden>{{ _("Kein Tag passt.") }}</p>
+      </div>
     </div>
     {% endif %}
     {% for entry in sidebar %}
-    <div class="group acc-group{% if entry.folded %} folded{% endif %}" data-account="{{ entry.account.id }}" data-writable="{{ 1 if entry.writable else 0 }}">
+    <div class="group acc-group fold-group{% if entry.folded %} folded{% endif %}" data-account="{{ entry.account.id }}" data-fold="{{ entry.account.id }}" data-writable="{{ 1 if entry.writable else 0 }}">
       <button type="button" class="account fold" aria-expanded="{{ 'false' if entry.folded else 'true' }}"
               title="{{ entry.account.username }} @ {{ entry.account.host }} – klicken zum Auf-/Zuklappen">
         <span class="chev" aria-hidden="true">▾</span>

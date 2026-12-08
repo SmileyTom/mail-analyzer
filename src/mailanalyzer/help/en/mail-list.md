@@ -25,7 +25,9 @@ At the top are combined views, below them your mailboxes with their folders.
 [[shot:mail-list-sidebar|Sidebar with combined views, two mailboxes, saved searches and tags]]
 
 Clicking a mailbox name folds or unfolds it; folded, it shows the number of unread messages in its
-inbox. [[key:⌥]]-click folds or unfolds all of them at once.
+inbox. [[key:⌥]]-click folds or unfolds all of them at once. “Saved searches” and “Tags” fold the
+same way with a click on their heading; folded, it shows how many there are. The browser remembers
+what is folded.
 
 Signs next to a mailbox:
 

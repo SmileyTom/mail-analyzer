@@ -1628,18 +1628,34 @@
     if (table) table.classList.toggle("only-diff-on", ev.target.checked);
   });
 
-  // ------------------------------------------------- sidebar: fold accounts
-  // State lives in a cookie so the server renders folded groups directly.
-  function saveFolded() {
-    const ids = $$(".acc-group.folded").map(function (g) { return g.dataset.account; });
-    document.cookie = "ma_fold=" + encodeURIComponent(ids.join(",")) +
+  // ------------------------------------- sidebar: fold mailboxes, tags, searches
+  // State lives in a cookie so the server renders folded groups directly: the
+  // mailbox ids, ":tags", ":searches" and ":tags-all" (all tags shown).
+  function setCookie(name, value) {
+    document.cookie = name + "=" + encodeURIComponent(value) +
       "; path=/; max-age=31536000; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
+  }
+  function saveFolded() {
+    const groups = $$(".sidebar .fold-group");
+    const tags = $(".sidebar .tag-group[data-limit]");
+    const ids = groups.filter(function (g) { return g.classList.contains("folded"); })
+      .map(function (g) { return g.dataset.fold; });
+    if (tags && !tags.classList.contains("limited")) ids.push(":tags-all");
+    // keep what this page does not show (a hidden tag group, a mailbox of another view)
+    const shown = new Set(groups.map(function (g) { return g.dataset.fold; }));
+    if (tags) shown.add(":tags-all");
+    const m = /(?:^|;\s*)ma_fold=([^;]*)/.exec(document.cookie);
+    let old = [];
+    try { old = m ? decodeURIComponent(m[1]).split(",") : []; } catch (e) { /* broken value: start fresh */ }
+    old.forEach(function (k) { if (k && !shown.has(k) && ids.indexOf(k) < 0) ids.push(k); });
+    setCookie("ma_fold", ids.join(","));
   }
   document.addEventListener("click", function (ev) {
     const btn = ev.target.closest(".sidebar button.fold");
     if (!btn) return;
-    const group = btn.closest(".acc-group");
-    if (ev.altKey) {  // Alt-click: fold/unfold all accounts
+    const group = btn.closest(".fold-group");
+    if (!group) return;
+    if (ev.altKey && group.classList.contains("acc-group")) {  // Alt-click: fold/unfold all accounts
       const fold = !group.classList.contains("folded");
       $$(".acc-group").forEach(function (g) {
         g.classList.toggle("folded", fold);
@@ -1650,6 +1666,55 @@
       btn.setAttribute("aria-expanded", String(!folded));
     }
     saveFolded();
+  });
+
+  // tags: show all / fewer, filter, order (most used first or A–Z); keys and order as
+  // the server renders them (app.py side_tags), unused tags always last
+  function tagKey(s) { return s.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, ""); }
+  document.addEventListener("click", function (ev) {
+    const all = ev.target.closest(".sidebar .tag-all");
+    if (all) {
+      all.closest(".tag-group").classList.toggle("limited");
+      saveFolded();
+      return;
+    }
+    const ord = ev.target.closest(".sidebar .tag-order button");
+    if (!ord) return;
+    const group = ord.closest(".tag-group"), rows = $(".tag-rows", group), byName = ord.dataset.order === "name";
+    $$(".tag-order button", group).forEach(function (b) { b.setAttribute("aria-pressed", String(b === ord)); });
+    const list = $$(".tag-row", rows);
+    list.sort(function (a, b) {
+      const ca = +a.dataset.count, cb = +b.dataset.count;
+      if (!ca !== !cb) return ca ? -1 : 1;
+      if (!byName && ca !== cb) return cb - ca;
+      return a.dataset.key < b.dataset.key ? -1 : a.dataset.key > b.dataset.key ? 1 : 0;
+    });
+    const top = parseInt(group.dataset.top, 10) || 8;
+    list.forEach(function (r, i) { rows.appendChild(r); r.classList.toggle("more", i >= top); });
+    setCookie("ma_tagsort", byName ? "name" : "count");
+  });
+  document.addEventListener("input", function (ev) {
+    if (!ev.target.matches(".sidebar .tag-filter")) return;
+    const group = ev.target.closest(".tag-group"), q = tagKey(ev.target.value.trim());
+    group.classList.toggle("filtering", !!q);
+    let hits = 0;
+    $$(".tag-row", group).forEach(function (r) {
+      const miss = !!q && r.dataset.key.indexOf(q) < 0;
+      r.classList.toggle("nomatch", miss);
+      if (!miss) hits++;
+    });
+    $(".tag-none", group).hidden = !q || hits > 0;
+  });
+  document.addEventListener("keydown", function (ev) {
+    if (!ev.target.matches || !ev.target.matches(".sidebar .tag-filter")) return;
+    if (ev.key === "Enter" && ev.target.value.trim()) {     // open the first matching tag
+      const first = $(".tag-row:not(.nomatch) a.nav", ev.target.closest(".tag-group"));
+      if (first) { ev.preventDefault(); window.location.href = first.href; }
+    } else if (ev.key === "Escape" && ev.target.value) {
+      ev.preventDefault();
+      ev.target.value = "";
+      ev.target.dispatchEvent(new Event("input", { bubbles: true }));
+    }
   });
 
   // ------------------------------------------------ resizable columns

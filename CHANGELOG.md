@@ -13,6 +13,12 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   (“Hide in the sidebar”). Hiding “Uploaded” also removes the “Upload message” button and dropping
   files on the window; uploaded messages stay. Hidden views remain reachable through search and
   links. In upload-only mode (no mailbox) “Uploaded” stays, as it is the main view.
+- **Tags stay manageable:** the “Tags” and “Saved searches” groups in the sidebar fold like the
+  mailboxes, with their number on the folded heading. The most used tags come first; from 11 tags
+  on only the first 8 show until “Show all”, from 12 on a “Find tag …” field filters them (case and
+  accents don't matter, Enter opens the first match), and a switch sorts them by name instead. Tags
+  no message carries any more stand pale at the end. Order, “show all” and folding are remembered
+  per browser. The counts of folded mailboxes now sit on the right like all other counts.
 
 ### Changed
 

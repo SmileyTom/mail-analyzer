@@ -149,11 +149,30 @@ body.resizing iframe { pointer-events: none; }
 .sidebar button.fold:hover { background: var(--bg3); color: var(--fg); }
 .sidebar .acc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar .chev { display: inline-block; width: 10px; transition: transform .12s; }
-.sidebar .fold-count { margin-left: auto; text-transform: none; display: none; }
-.sidebar .acc-group.folded .chev { transform: rotate(-90deg); }
-.sidebar .acc-group.folded .folders { display: none; }
-.sidebar .acc-group.folded .fold-count { display: inline; }
-.sidebar .acc-group.folded { margin-bottom: 2px; }
+.sidebar button.fold .fold-count { margin-left: auto; text-transform: none; display: none; }
+.sidebar .fold-group.folded .chev { transform: rotate(-90deg); }
+.sidebar .fold-group.folded .folders { display: none; }
+.sidebar .fold-group.folded .fold-count { display: inline; }
+.sidebar .fold-group.folded { margin-bottom: 2px; }
+/* tags: the most used first; with many only the first few until "show all", a filter field,
+   unused tags dimmed at the end */
+.sidebar .tag-tools { display: flex; align-items: center; gap: 4px; padding: 2px 4px 4px 8px; }
+.sidebar .tag-filter { flex: 1 1 auto; min-width: 0; font: inherit; font-size: var(--fs-s); padding: 2px 6px;
+  border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); color: var(--fg); }
+.sidebar .tag-order { display: inline-flex; flex: 0 0 auto; margin-left: auto; border: 1px solid var(--line); border-radius: var(--r-s); overflow: hidden; }
+.sidebar .tag-order button { font: inherit; font-size: 0.7857rem; padding: 1px 6px; border: none; background: none;
+  color: var(--muted); cursor: pointer; white-space: nowrap; }
+.sidebar .tag-order button + button { border-left: 1px solid var(--line); }
+.sidebar .tag-order button[aria-pressed="true"] { background: var(--accent-bg); color: var(--fg); font-weight: 600; }
+.sidebar .tag-order button:focus-visible, .sidebar .tag-all:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.sidebar .tag-group.limited .tag-row.more { display: none; }
+.sidebar .tag-group.filtering .tag-row.more { display: flex; }
+.sidebar .tag-group.filtering .tag-row.nomatch { display: none; }
+.sidebar .tag-row.unused .nav, .sidebar .tag-row.unused .dot { opacity: .55; }
+.sidebar .tag-all { display: block; margin: 2px 0 0 8px; padding: 2px 8px; font-size: var(--fs-s); }
+.sidebar .tag-group.limited .tag-all .less-lbl, .sidebar .tag-group:not(.limited) .tag-all .more-lbl { display: none; }
+.sidebar .tag-group.filtering .tag-all { display: none; }
+.sidebar .tag-none { margin: 2px 0 0 16px; font-size: var(--fs-s); }
 .sidebar .nav { display: flex; justify-content: space-between; align-items: center; padding: 3px 8px; border-radius: var(--r-s); color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sidebar .nav:hover { background: var(--bg3); }
 .sidebar .nav.active { background: var(--accent-bg); }
@@ -353,6 +372,7 @@ table.route td.n { color: var(--muted); }
 .mail.density-compact .pane-bar .lbl { display: none; }
 @container (max-width: 1080px) { .pane-bar .pb-gap ~ .pb-group .lbl { display: none; } }
 @container (max-width: 860px) { .pane-bar .tg { display: none; } }
+@container (max-width: 760px) { .pane-bar [data-act="move"] .lbl { display: none; } }
 @container (max-width: 640px) { .pane-bar .lbl { display: none; } .pane-bar { padding: 6px 10px; } }
 
 /* ------------------------------------------------ narrow screens / phones
@@ -1024,7 +1044,7 @@ details.pr-new > summary { cursor: pointer; margin: 8px 0; }
 .ai-opinion.v-suspicious .ai-op-head { color: var(--err); }
 
 /* --------------------------------------------------- folder management */
-.sidebar .acc-group .account, .sidebar .acc-group [data-folder-id] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.sidebar .fold-group > .account, .sidebar .acc-group [data-folder-id] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .ctx-menu { position: fixed; z-index: 60; min-width: 200px; background: var(--bg); border: 1px solid var(--line);
   border-radius: var(--r-m); box-shadow: 0 6px 24px rgba(0,0,0,.2); padding: 4px; display: flex; flex-direction: column; }
 .ctx-menu button { text-align: left; background: none; border: none; color: var(--fg); font: inherit; font-size: 0.9286rem;
