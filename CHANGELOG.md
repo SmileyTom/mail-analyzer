@@ -3,7 +3,12 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
-## Unreleased
+## 1.10.0 – 2026-12-08
+
+**Before updating:** the update changes the database (migration 0035 removes the stored copies of
+earlier analysis results that are never read) – save the database and `data/secret.key` first
+(commands in [docs/SETUP.md](docs/SETUP.md#backup)). On a large archive the migration runs for
+several minutes while the app starts. Mails are not checked again.
 
 ### Added
 
