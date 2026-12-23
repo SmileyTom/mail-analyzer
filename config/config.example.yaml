@@ -13,6 +13,9 @@ ui:
   block_remote_content: true  # never load remote images/CSS unless clicked
   contact_remote_content: true  # ...but load them for contacts authenticated as usual
 
+site:
+  name: ""                    # shown at the top left and in the browser tab; empty = mail-analyzer
+
 analysis:
   enabled: true
   modules: [received, auth_results, dkim, arc, spf, dmarc, e2e, indicators, bimi, transport]

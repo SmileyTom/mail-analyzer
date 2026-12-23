@@ -241,6 +241,9 @@
         <p class="s-intro">{{ _("Was diese Installation kann – gilt für alle Benutzer. Änderungen gelten sofort.") }}</p>
         <form method="post" action="/settings" class="autosave" id="features">
           <input type="hidden" name="group" value="features">
+          {% call kit.group(_("Diese Installation")) %}
+            {% call kit.row(_("Name der App"), _("Steht oben links, im Titel des Browser-Tabs und unter dem Symbol auf dem Startbildschirm des Handys. Leer = mail-analyzer.")) %}<input type="text" name="app_name" maxlength="40" value="{{ site.name }}" placeholder="mail-analyzer" autocomplete="off">{% endcall %}
+          {% endcall %}
           {% call kit.group(_("Hochladen")) %}
             {{ kit.switch("upload_enabled", upload_enabled, _("Mails hochladen und analysieren"), _("Mails als Datei (.eml, .mbox, .zip) prüfen lassen – auch ohne verbundenes Postfach."), attrs='data-reload="1"') }}
             {% if upload_enabled %}

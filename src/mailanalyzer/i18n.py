@@ -1409,6 +1409,8 @@ EN.update({  # settings pages, rows and groups (SR3 follow-up: settings rework)
     "Grenzen": "Limits",
     "Hell, dunkel oder wie im Betriebssystem eingestellt.": "Light, dark or as set in the operating system.",
     "Herunterladen": "Download",
+    "Diese Installation": "This installation", "Name der App": "Name of the app",
+    "Steht oben links, im Titel des Browser-Tabs und unter dem Symbol auf dem Startbildschirm des Handys. Leer = mail-analyzer.": "Shown at the top left, in the title of the browser tab and below the icon on a phone's home screen. Empty = mail-analyzer.",
     "Hochladen": "Upload",
     "Installation": "Installation",
     "KI-Anfragen pro Tag höchstens": "AI requests per day at most",

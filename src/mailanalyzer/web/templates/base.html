@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>{% block title %}{{ _("mail-analyzer") }}{% endblock %}</title>
+  <title>{% filter own_title %}{% block title %}{{ _("mail-analyzer") }}{% endblock %}{% endfilter %}</title>
   <link rel="icon" href="{{ static_url('favicon.svg') }}" type="image/svg+xml">
   <link rel="icon" href="{{ static_url('favicon-32.png') }}" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="{{ static_url('apple-touch-icon.png') }}">
@@ -20,7 +20,7 @@
 </head>
 <body class="layout-{{ ui.layout }}">
   <header class="topbar">
-    <a class="brand" href="/"><img class="brand-icon" src="{{ static_url('favicon.svg') }}" alt="">{{ _("mail-analyzer") }}</a>
+    <a class="brand" href="/"><img class="brand-icon" src="{{ static_url('favicon.svg') }}" alt=""><span class="brand-name">{{ app_name() }}</span></a>
     {% block topbar %}{% endblock %}
     {% block nav %}<div class="topright">
       {% if compose_on() %}<a class="compose-link" href="/compose?t={{ compose_t(request) }}" target="_blank" rel="noopener" title="{{ _("Neue E-Mail (n)") }}" aria-label="{{ _("Neue E-Mail") }}">{{ icon("compose") }}<span class="label"> {{ _("Neue E-Mail") }}</span></a>{% endif %}

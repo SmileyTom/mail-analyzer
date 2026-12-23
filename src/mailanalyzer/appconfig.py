@@ -361,3 +361,9 @@ from .config import NetChecksConfig  # noqa: E402
 
 EDITABLE["checks"] = ("wkd", "mta_sts", "dane", "tls_rpt", "dane_resolver", "smime_roots")
 SECTION_MODELS["checks"] = NetChecksConfig
+
+# the name of the installation
+from .config import SiteConfig  # noqa: E402
+
+EDITABLE["site"] = ("name",)
+SECTION_MODELS["site"] = SiteConfig

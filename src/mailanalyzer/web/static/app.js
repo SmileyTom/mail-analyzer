@@ -1808,6 +1808,9 @@
           window.location.reload();
           return;
         }
+        if (field && field.name === "app_name" && $(".brand-name")) {
+          $(".brand-name").textContent = field.value.trim() || field.placeholder;
+        }
         say(T("Gespeichert") + " ✓", "ok");
         const row = field && field.closest && field.closest(".setting-row");
         if (row) { row.classList.remove("just-saved"); void row.offsetWidth; row.classList.add("just-saved"); }

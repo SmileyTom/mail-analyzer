@@ -25,6 +25,9 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   authenticated as usual and nothing is suspicious about the link; this can be switched off. In the
   expert view links stay switched off, unless you allow them.
 
+- **A name of your own for the installation:** Settings → Features → “Name of the app”. It appears at
+  the top left, in the browser tab and on a phone's home screen, for all users.
+
 ### Changed
 
 - The question before a link opens (“This link leads to …”) is a dialog in view, instead of replacing

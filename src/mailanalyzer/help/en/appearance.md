@@ -126,6 +126,14 @@ under [Hiding entries](mail-list#ausblenden).
 - **Mailbox colours** – assign automatically or remove all ([Mailboxes](mailboxes#farben)).
 - **Tags** – rename, choose a colour, delete ([Tags](tags-searches#tags)).
 
+## Name of the app {#name}
+
+As an admin you can give your installation a name of its own under
+[Settings → Features](/settings?tab=features). It applies to all users and is shown at the top left
+(on a phone there is only the icon), in the title of the browser tab and below the icon if you add
+the app to your home screen afterwards. In authenticator apps and for passkeys it remains
+“mail-analyzer”.
+
 ## Reset {#zuruecksetzen}
 
 **Reset** in the section at the very bottom returns appearance, features and backup settings to the

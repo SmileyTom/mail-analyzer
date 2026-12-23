@@ -39,7 +39,7 @@ from ..colors import PALETTE, TAG_AUTO, account_colors, norm_color
 from ..bimilogo import logos_for
 from . import cryptoweb, e2eview
 from ..contacts import contact_addresses
-from ..config import ALL_TABS, SIDEBAR_ITEMS, AppConfig, get_config
+from ..config import ALL_TABS, APP_NAME, SIDEBAR_ITEMS, AppConfig, get_config
 from ..folderroles import folder_roles, sort_key as folder_sort_key
 from ..appconfig import Live
 from ..db import init_db, make_engine, make_session_factory, session_scope
@@ -774,6 +774,23 @@ def _gettext(ctx, text, **kwargs) -> str:
 
 
 templates.env.globals["_"] = _gettext
+
+
+def app_name() -> str:
+    """What the installation calls itself (Settings → Features)."""
+    config = getattr(app.state, "config", None)
+    return config.site.shown if config is not None else APP_NAME
+
+
+def _own_title(title: str) -> Markup:
+    """Page titles end with "– mail-analyzer"; an installation with a name of its own shows
+    that. The title comes from the template's own block, already escaped."""
+    title = str(title).strip()
+    return Markup(title.removesuffix(APP_NAME)) + app_name() if title.endswith(APP_NAME) else Markup(title)
+
+
+templates.env.globals["app_name"] = app_name
+templates.env.filters["own_title"] = _own_title
 
 
 @pass_context
@@ -2647,7 +2664,7 @@ def settings_page(request: Request, saved: int = 0, error: str = "", deleted: in
             "backup_own_password": backup_mod.has_user_password(s, tenancy.owner_default()),
             "backup_folder": _backup_folder(s), "backup_offloaded": _backup_offloaded(s, config, request),
             "imported": _imported(imported),
-            "checks": config.checks, "crypto_hint": _crypto_hint_state(s),
+            "site": config.site, "checks": config.checks, "crypto_hint": _crypto_hint_state(s),
         })
 
 
@@ -2759,6 +2776,7 @@ async def settings_save(request: Request):
                     "compose": {"enabled": form.get("compose_enabled") == "on",
                                 "undo_seconds": form.get("undo_seconds") or config.compose.undo_seconds},
                     "upload": {"enabled": form.get("upload_enabled") == "on"},
+                    **({"site": {"name": str(form.get("app_name"))}} if form.get("app_name") is not None else {}),
                     **cryptoweb.checks_values(form)})
                 if config.compose.enabled and form.get("max_attachment_mb") is not None:
                     save_compose_limits(s, config, {

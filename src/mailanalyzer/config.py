@@ -472,6 +472,30 @@ class NetChecksConfig(BaseModel):
         return v
 
 
+APP_NAME = "mail-analyzer"
+
+
+class SiteConfig(BaseModel):
+    """How this installation calls itself: top left, in the browser tab and on a phone's
+    home screen. Empty = mail-analyzer. The product keeps its name everywhere else (help,
+    authenticator apps, passkeys)."""
+    name: str = ""
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        import unicodedata
+        # one line of visible text: no control characters, none that turn the direction of writing
+        v = " ".join("".join(c if unicodedata.category(c)[0] != "C" else " " for c in v).split())
+        if len(v) > 40:
+            raise ValueError("Name der App: höchstens 40 Zeichen.")
+        return v
+
+    @property
+    def shown(self) -> str:
+        return self.name or APP_NAME
+
+
 class AppConfig(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
@@ -485,6 +509,7 @@ class AppConfig(BaseModel):
     backup: BackupConfig = Field(default_factory=BackupConfig)
     compose: ComposeConfig = Field(default_factory=ComposeConfig)
     checks: NetChecksConfig = Field(default_factory=NetChecksConfig)
+    site: SiteConfig = Field(default_factory=SiteConfig)
 
     @model_validator(mode="after")
     def _unique_ids(self) -> "AppConfig":

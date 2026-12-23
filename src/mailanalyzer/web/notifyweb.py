@@ -66,9 +66,10 @@ def service_worker() -> Response:
 
 
 @router.get("/manifest.webmanifest")
-def manifest() -> Response:
+def manifest(request: Request) -> Response:
+    name = request.app.state.config.site.shown
     data = {
-        "name": "mail-analyzer", "short_name": "mail-analyzer", "id": "/", "start_url": "/mail", "scope": "/",
+        "name": name, "short_name": name, "id": "/", "start_url": "/mail", "scope": "/",
         "display": "standalone", "background_color": "#14142b", "theme_color": "#26264a",
         "icons": [
             {"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"},

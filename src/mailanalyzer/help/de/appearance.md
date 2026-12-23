@@ -131,6 +131,14 @@ hochladen“ und das Ablegen von Dateien. Mehr unter [Einträge ausblenden](mail
   ([Postfächer](mailboxes#farben)).
 - **Tags** – umbenennen, Farbe wählen, löschen ([Tags](tags-searches#tags)).
 
+## Name der App {#name}
+
+Als Admin kannst du deiner Installation unter
+[Einstellungen → Funktionen](/settings?tab=features) einen eigenen Namen geben. Er gilt für alle
+Benutzer und steht oben links (am Handy ist dort nur das Symbol zu sehen), im Titel des
+Browser-Tabs und unter dem Symbol, wenn du die App danach zum Startbildschirm hinzufügst. In der
+Authenticator-App und bei Passkeys bleibt es bei „mail-analyzer“.
+
 ## Zurücksetzen {#zuruecksetzen}
 
 **Zurücksetzen** im Abschnitt ganz unten stellt Darstellung, Funktionen und Backup-Einstellungen
