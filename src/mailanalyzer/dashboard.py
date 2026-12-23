@@ -233,9 +233,10 @@ def build(s: Session, days: int = 90, account: str = "", now: datetime | None = 
     if alike_rows:
         from types import SimpleNamespace
 
-        from .verdict import lookalike_sender
+        from .verdict import SenderFacts, lookalike_sender
+        facts = SenderFacts(s, {addr for _, addr, _, _ in alike_rows}, known)
         for mid, addr, light, month in alike_rows:
-            if lookalike_sender(s, SimpleNamespace(id=mid, from_addr=addr), known):
+            if lookalike_sender(s, SimpleNamespace(id=mid, from_addr=addr), facts):
                 d.lights[light] -= 1
                 d.lights["red"] += 1
                 if month:

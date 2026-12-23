@@ -25,6 +25,7 @@ from ..db import session_scope
 from .. import tenancy
 from ..models import AppUser, AuthCredential, AuthSession, utcnow
 from ..settings import set_user_value, user_value
+from .assets import static_url
 
 router = APIRouter()
 
@@ -197,7 +198,7 @@ def network_refused(request: Request) -> Response | None:
     back = translate("Zurück zur App", lang)
     return HTMLResponse(f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8">'
                         f'<meta name="viewport" content="width=device-width, initial-scale=1">'
-                        f'<title>{_html.escape(text[:60])}</title><link rel="stylesheet" href="/static/app.css">'
+                        f'<title>{_html.escape(text[:60])}</title><link rel="stylesheet" href="{static_url("app.css")}">'
                         f'</head><body><main class="page"><p class="warn">{_html.escape(text)}</p>'
                         f'<p><a href="/">{_html.escape(back)}</a></p></main></body></html>', status_code=403)
 

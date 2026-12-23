@@ -16,7 +16,7 @@ Built on top of the analysis results – nothing is checked twice:
 from __future__ import annotations
 
 import re
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from datetime import datetime, timezone
 from dataclasses import dataclass, field
 
@@ -184,6 +184,7 @@ class Verdict:
     sender: str = ""                     # real address
     sender_domain: str = ""
     known_sender: bool = False
+    lookalike: str | None = None        # the older known domain the sender can be mistaken for
     contact: object | None = None       # ContactAddress of the sender, if in the address book
 
 
@@ -469,33 +470,95 @@ def _day():
     return func.date(func.coalesce(Message.delivered_at, Message.first_seen_at))
 
 
+class SenderFacts:
+    """What the look-alike check asks the database, for the senders ``addrs`` of one
+    page or one mail. Everything is loaded when it is first needed and in one query
+    each, however many senders there are. Made anew for every page, never kept: the
+    session's user decides which mail counts."""
+
+    def __init__(self, s: Session, addrs, known: set[str] | None = None):
+        from .compose import known_domains
+        self.s = s
+        self.addrs = {a.lower() for a in addrs if a}
+        self.known = known_domains(s) if known is None else known
+        self._alike: dict[tuple[str, bool], list[str]] = {}
+
+    def lookalikes(self, domain: str, same_name_ok: bool = False) -> list[str]:
+        """compose.lookalikes among the known domains, compared once per domain."""
+        from .compose import lookalikes
+        key = (domain, same_name_ok)
+        if key not in self._alike:
+            self._alike[key] = lookalikes(domain, self.known - {org_domain(domain)}, same_name_ok)
+        return self._alike[key]
+
+    @cached_property
+    def contacts(self) -> set[str]:
+        from .contacts import contact_addresses
+        return set(contact_addresses(self.s))
+
+    def is_contact(self, addr: str) -> bool:
+        from .contacts import norm_address
+        return norm_address(addr) in self.contacts
+
+    @cached_property
+    def written_to(self) -> set[str]:
+        """Those of the senders I sent mail to."""
+        if len(self.addrs) == 1:
+            from .compose import known_addresses
+            return known_addresses(self.s, list(self.addrs), received=False)
+        from .models import Outgoing
+        return {a.lower() for rcpts in self.s.scalars(select(Outgoing.rcpt_to).where(Outgoing.state == "sent"))
+                for a in rcpts or []} & self.addrs
+
+    @cached_property
+    def _days(self) -> dict[str, list[int]]:
+        """{sender: the lowest message id of each day with confirmed mail from it}"""
+        out: dict[str, list[int]] = {}
+        low, addrs = func.lower(Message.from_addr), sorted(self.addrs)
+        for i in range(0, len(addrs), 1000):
+            for addr, first in self.s.execute(
+                    select(low, func.min(Message.id))
+                    .where(low.in_(addrs[i:i + 1000]), Message.source == "imap", dmarc_ok_sql())
+                    .group_by(low, _day())):
+                out.setdefault(addr, []).append(first)
+        return out
+
+    def known_sender(self, addr: str, before_id: int | None = None) -> bool:
+        """See is_known_sender."""
+        low = addr.lower()
+        return low in self.written_to or sum(
+            before_id is None or first < before_id for first in self._days.get(low, ())) >= 2
+
+    @cached_property
+    def _first_mail(self) -> dict[str, datetime]:
+        """{domain: when the first confirmed mail from it or a subdomain came in}"""
+        out: dict[str, datetime] = {}
+        low = func.lower(Message.from_addr)
+        for addr, at in self.s.execute(
+                select(low, func.min(func.coalesce(Message.delivered_at, Message.first_seen_at)))
+                .where(Message.source == "imap", Message.from_addr.is_not(None), dmarc_ok_sql()).group_by(low)):
+            if at is None:
+                continue
+            domain = addr.rpartition("@")[2]
+            while domain:
+                if domain not in out or at < out[domain]:
+                    out[domain] = at
+                domain = domain.partition(".")[2]
+        return out
+
+    def older(self, original: str, org: str) -> bool:
+        """Mail from ``original`` came in before the first mail from ``org``."""
+        a, b = self._first_mail.get(original), self._first_mail.get(org)
+        return a is not None and (b is None or a < b)
+
+
 def is_known_sender(s: Session, addr: str | None, before_id: int | None = None) -> bool:
     """I wrote to this address, or mail from it came in before on at least two
     different days. Only mail that really came from there counts: synced from a
     mailbox (an upload can claim any sender), DMARC-authenticated without the
     provider contradicting it, and older than the mail being judged – so a second
     mail of a look-alike campaign does not vouch for the first (SR6 B6-02)."""
-    if not addr:
-        return False
-    low = addr.lower()
-    if sent_to(s, low):
-        return True
-    stmt = select(func.count(func.distinct(_day()))).select_from(Message).where(
-        func.lower(Message.from_addr) == low, Message.source == "imap", dmarc_ok_sql())
-    if before_id is not None:
-        stmt = stmt.where(Message.id < before_id)
-    return (s.scalar(stmt) or 0) >= 2
-
-
-def _older(s: Session, original: str, org: str) -> bool:
-    """Mail from ``original`` came in before the first mail from ``org``."""
-    def first(d: str):
-        return s.scalar(select(func.min(func.coalesce(Message.delivered_at, Message.first_seen_at)))
-                        .where(Message.source == "imap", dmarc_ok_sql(),
-                               or_(func.lower(Message.from_addr).like("%@" + d),
-                                   func.lower(Message.from_addr).like("%." + d))))
-    a, b = first(original), first(org)
-    return a is not None and (b is None or a < b)
+    return bool(addr) and SenderFacts(s, [addr], known=set()).known_sender(addr, before_id)
 
 
 def sent_to(s: Session, low: str) -> bool:
@@ -503,25 +566,22 @@ def sent_to(s: Session, low: str) -> bool:
     return low in known_addresses(s, [low], received=False)
 
 
-def lookalike_sender(s: Session, m: Message, known: set[str] | None = None) -> str | None:
+def lookalike_sender(s: Session, m: Message, facts: SenderFacts | None = None) -> str | None:
     """The older known domain that the sender of ``m`` can be mistaken for – one
     rule for the reading pane, the lists, the statistics, MCP and the report
     (SR5 B5-06: it was red in the simple pane only). Contacts and addresses I
-    wrote to never count."""
-    from .compose import known_domains, lookalikes
-    from .contacts import find_address
+    wrote to never count. ``facts``: loaded for several mails at once."""
     sender = (m.from_addr or "").lower()
     domain = _domain(sender)
     if not domain:
         return None
+    facts = facts or SenderFacts(s, [sender])
     org = org_domain(domain)
-    known = known_domains(s) if known is None else known
-    candidates = lookalikes(domain, known - {org})
-    if not candidates or sent_to(s, sender) or find_address(s, sender) is not None:
+    if not facts.lookalikes(domain) or facts.is_contact(sender) or sender in facts.written_to:
         return None
-    same_name_ok = org in known or is_known_sender(s, sender, m.id)
-    return next((k for k in lookalikes(domain, known - {org}, same_name_ok=same_name_ok)
-                 if not same_brand(org, k) and _older(s, k, org)), None)
+    same_name_ok = org in facts.known or facts.known_sender(sender, m.id)
+    return next((k for k in facts.lookalikes(domain, same_name_ok)
+                 if not same_brand(org, k) and facts.older(k, org)), None)
 
 
 def same_brand(a: str, b: str) -> bool:
@@ -532,23 +592,13 @@ def same_brand(a: str, b: str) -> bool:
 def lookalike_ids(s: Session, msgs) -> set[int]:
     """The messages among ``msgs`` whose sender is a look-alike (for lists and
     counts). Domains are compared once each; the database is asked only for the
-    few senders that look like a known domain."""
-    from .compose import known_domains, lookalikes
-    known = known_domains(s)
-    if not known:
+    senders that look like a known domain, for all of them together."""
+    facts = SenderFacts(s, ())
+    if not facts.known:
         return set()
-    by_domain: dict[str, bool] = {}
-    out: set[int] = set()
-    for m in msgs:
-        domain = _domain((m.from_addr or "").lower())
-        if not domain:
-            continue
-        org = org_domain(domain)
-        if org not in by_domain:
-            by_domain[org] = bool(lookalikes(domain, known - {org}))
-        if by_domain[org] and lookalike_sender(s, m, known):
-            out.add(m.id)
-    return out
+    alike = [m for m in msgs if (domain := _domain((m.from_addr or "").lower())) and facts.lookalikes(domain)]
+    facts.addrs = {m.from_addr.lower() for m in alike}
+    return {m.id for m in alike if lookalike_sender(s, m, facts)}
 
 
 _BRAND_TEXTS = {
@@ -759,8 +809,9 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
         # known domain trustworthy – it may be the same campaign (SR6 B6-02). Checked
         # in every view, like the lists (SR5 B5-06); the switch only hides the note
         # "known sender".
-        similar = lookalike_sender(s, m)
-        v.known_sender = not similar and is_known_sender(s, sender, m.id)
+        facts = SenderFacts(s, [sender])
+        v.lookalike = similar = lookalike_sender(s, m, facts)
+        v.known_sender = not similar and facts.known_sender(sender, m.id)
         if similar:
             reasons.append(Reason("red", "Neuer Absender, dessen Adresse {similar} zum Verwechseln ähnlich sieht.",
                                   "{domain} ≠ {similar}", {"similar": similar, "domain": domain}))

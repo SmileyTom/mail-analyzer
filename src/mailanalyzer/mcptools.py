@@ -213,11 +213,12 @@ class Tools:
         with self.factory() as s:
             m = _message(s, id)
             locs, flags = _locations(s, [m.id]), _flags(s, [m.id])
-            out = _summary(m, locs, flags, contact_addresses(s), self.base_url, lookalike_ids(s, [m]), known_orgs(s))
             results = latest_results(s, m.id)
             ind = results.get("indicators")
             data = ind.result if ind is not None and isinstance(ind.result, dict) else {}
             v = verdict(s, m, data.get("findings") or [], pending=m.analysis_version < PIPELINE_VERSION)
+            out = _summary(m, locs, flags, contact_addresses(s), self.base_url, {m.id} if v.lookalike else set(),
+                           known_orgs(s))
             out["assessment"] = {"level": v.level, "headline": v.headline,
                                  "reasons": [{"level": r.level, "text": _fill(r.text, r.params),
                                               "detail": _fill(r.detail, r.params)} for r in v.reasons],

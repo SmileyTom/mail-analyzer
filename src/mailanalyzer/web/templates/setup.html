@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Einrichtung") }} {{ _("– mail-analyzer") }}{% endblock %}
 {% block nav %}{% endblock %}
-{% block scripts %}<script src="/static/auth.js" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ static_url('auth.js') }}" defer></script>{% endblock %}
 {% block content %}
 <main class="page setup">
   <ol class="setup-steps" aria-label="{{ _("Schritte") }}">

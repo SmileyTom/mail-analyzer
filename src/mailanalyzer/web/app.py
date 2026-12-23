@@ -20,7 +20,6 @@ from urllib.parse import unquote, urlencode
 from fastapi import Body, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import (HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse,
                                Response)
-from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
@@ -58,6 +57,7 @@ from ..storage import RawStore
 from ..verdict import known_orgs as verdict_known_orgs, level_for_list, lookalike_ids, verdict as verdict_of, \
     _plain as verdict_plain
 from ..threads import key_from_raw
+from .assets import STATIC, Assets, static_url
 from .sanitize import content_disposition, frame_csp, render_frame, render_plain, sanitize_html
 from ..i18n import t as translate
 
@@ -121,7 +121,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="mail-analyzer", lifespan=lifespan, docs_url=None, redoc_url=None,
               openapi_url=None)
-app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+app.mount("/static", Assets(directory=STATIC), name="static")
 templates = Jinja2Templates(directory=HERE / "templates")
 
 
@@ -151,7 +151,7 @@ def _raw_missing(request: Request, exc: Exception) -> Response:
         return JSONResponse({"error": text}, status_code=404)
     # a page in the user's language, not bare German text (SR5 E5-05)
     page = (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><title>{html.escape(text)}</title>'
-            f'<link rel="stylesheet" href="/static/app.css?v={__version__}"></head>'
+            f'<link rel="stylesheet" href="{static_url("app.css")}"></head>'
             f'<body><main class="page"><p class="notice bad">{html.escape(text)}</p></main></body></html>')
     return HTMLResponse(page, status_code=404)
 
@@ -903,6 +903,7 @@ templates.env.filters["tag_query"] = search.tag_query
 templates.env.filters["size"] = fmt_size
 templates.env.globals["event_label"] = lambda t: EVENT_LABELS.get(t, t)
 templates.env.globals["version"] = __version__
+templates.env.globals["static_url"] = static_url
 
 
 def _hidden_subject(subject) -> bool:
@@ -1279,7 +1280,8 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
     ctx["contact"] = find_address(s, msg.from_addr)
     ctx["ai_opinion"] = s.scalar(select(AiOpinion).where(AiOpinion.message_id == msg.id)
                                  .order_by(AiOpinion.id.desc()).limit(1))
-    ctx["bimi"] = logos_for(s, [msg], ui.bimi_logos, ui.simple_strict).get(msg.id)
+    red = None if "verdict" not in ctx else {msg.id} if ctx["verdict"].lookalike else set()
+    ctx["bimi"] = logos_for(s, [msg], ui.bimi_logos, ui.simple_strict, red=red).get(msg.id)
     from .. import keystore
     uid = tenancy.user_id()
     sure = (keystore.user_prefs(s, uid)["confirmed"].get(keystore.norm_address(msg.from_addr or ""))
@@ -1456,6 +1458,7 @@ def mail(
         side_hidden = sidebar_hidden(ui, config)
         folded = _folded(request)
         extras = _sidebar_extras(s)
+        red = lookalike_ids(s, [m for m, _, _ in messages])
         return templates.TemplateResponse(request, "mail.html", {
             "ui": ui,
             "side_hidden": side_hidden,
@@ -1474,7 +1477,7 @@ def mail(
             "dec_subjects": _decrypted_subjects(s, [m.id for m, _, _ in messages]),
             "palette": PALETTE,
             "contact_addrs": contact_addresses(s),
-            "bimi": logos_for(s, [m for m, _, _ in messages], ui.bimi_logos, ui.simple_strict)
+            "bimi": logos_for(s, [m for m, _, _ in messages], ui.bimi_logos, ui.simple_strict, red=red)
             if ui.bimi_in_list else {},
             "acc_colors": (acc_colors := account_colors(s, config)),
             "row_acc": _row_accounts(s, [m.id for m, loc, _ in messages if loc is None],
@@ -1482,7 +1485,7 @@ def mail(
             "any_writable": any(a.mode == "read_write" for a in config.accounts),
             "writable_ids": {a.id for a in config.accounts if a.mode == "read_write"},
             "messages": messages,
-            "lookalike_ids": lookalike_ids(s, [m for m, _, _ in messages]),
+            "lookalike_ids": red,
             "known_orgs": verdict_known_orgs(s),
             "has_more": has_more,
             "page": page,

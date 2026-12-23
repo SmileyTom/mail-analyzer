@@ -36,6 +36,13 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - With an active tag filter, archive, move, trash and the other actions on a grouped conversation act
   only on its messages that match the filter, not on hidden ones.
 
+- **Faster lists on large archives:** the check for senders that resemble a known domain runs once per
+  page instead of twice and asks the database for all senders together. With 90,000 messages, lists
+  and searches that took one to three seconds now take about half a second; the statistics are about
+  three times as fast. The traffic lights stay the same.
+- The browser keeps the app's styles and scripts instead of loading them again with every page. After
+  an update it fetches the changed ones at once.
+
 ### Fixed
 
 - With the question before links switched off, links in the simple view did not open at all. This

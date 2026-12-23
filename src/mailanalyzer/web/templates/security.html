@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "_ui.html" as kit with context %}
 {% block title %}{{ _("Sicherheit – mail-analyzer") }}{% endblock %}
-{% block scripts %}<script src="/static/auth.js" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ static_url('auth.js') }}" defer></script>{% endblock %}
 {% block content %}
 <main class="page settings settings-wide security">
   <div class="settings-head"><h1>{{ _("Einstellungen") }}</h1></div>

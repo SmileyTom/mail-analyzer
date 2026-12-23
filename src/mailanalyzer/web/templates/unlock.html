@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Sicherheitsbereich") }} {{ _("– mail-analyzer") }}{% endblock %}
-{% block scripts %}<script src="/static/auth.js" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ static_url('auth.js') }}" defer></script>{% endblock %}
 {% block content %}
 <main class="page login">
   <h1>{{ icon("lock") }} {{ _("Sicherheitsbereich") }}</h1>
