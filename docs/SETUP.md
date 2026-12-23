@@ -223,7 +223,8 @@ IMAP SPECIAL-USE (`\Archive`, `\Junk`, `\Trash`), then by common names
 (`Archive`, `Archiv`, `Spam`, `Trash`, `Papierkorb` …); Gmail archives to
 "All Mail". If no folder is found, the UI offers to create it on the server.
 Override them with `special_folders`. `mark_read_on_open: true` marks a message as read on the
-server when you open it in the app (default: off).
+server when you open it in the app (default: off). `empty_trash: false` removes "Empty trash"
+from the app, which deletes the messages there for good (default: on).
 
 Shortcuts: `e` archive · `!` spam · `Del`/`#` trash · `v` move · `u` read/unread ·
 `s` flag · `x` select · `z` undo · `j`/`k` next/previous · `/` search ·

@@ -240,6 +240,7 @@ def _anna_unchanged(c) -> None:
     ("post", "/settings/ai/providers/{provider}/activate", None),
     ("post", "/folders/{folder}/rename", {"name": "geklaut"}),
     ("post", "/folders/{folder}/delete", {"mode": "trash"}),
+    ("post", "/folders/{folder}/empty", {"up_to": 2000000000}),
     ("post", "/actions/{batch}/undo", None),
     ("post", "/actions", {"purpose": "trash", "items": [{"message_id": "{message}"}]}),
     ("post", "/messages/{message}/analyze", None),
@@ -1113,3 +1114,37 @@ def test_password_change_needs_the_old_one_and_ends_other_logins(two, monkeypatc
         assert s.get(AuthSession, "anderes-geraet").revoked_at is not None
     with tenancy.as_user(2), two.app.state.factory() as s:               # anna's logins are not touched
         assert s.scalar(select(AuthSession.id).where(AuthSession.revoked_at.is_not(None))) is None
+
+
+def test_emptying_the_trash_runs_as_its_user(two):
+    """The run goes on in a thread of its own: it must keep the user (row-level security)."""
+    from fake_imap import FakeFolder, FakeIMAP
+    from mailanalyzer.actions import ActionError, ActionService, ImapPool
+    from mailanalyzer.models import MessageUserState
+    state = two.app.state
+    anna = two.ids[2]
+    writer = FakeIMAP(writable=True)
+    writer.folders["Papierkorb"] = FakeFolder()
+    uid = writer.add("Papierkorb", _raw(2))
+    with state.factory() as s:
+        trash = Folder(account_id="box2", name="Papierkorb", delimiter="/", special_use="\\Trash")
+        s.add(trash)
+        s.flush()
+        s.add(Location(message_id=anna["message"], folder_id=trash.id, uidvalidity=1, uid=uid, flags=""))
+        s.query(Location).filter(Location.folder_id == anna["folder"]).delete()
+        s.commit()
+        fid = trash.id
+    svc = ActionService(state.config, state.factory, ImapPool(lambda c: writer), state.store)
+    with tenancy.as_user(1), pytest.raises(ActionError):
+        svc.trash.start(fid, 10 ** 6)
+    assert len(writer.folders["Papierkorb"].messages) == 1
+    with tenancy.as_user(2):
+        job = svc.trash.start(fid, 10 ** 6)
+        for _ in range(500):
+            if not job.running:
+                break
+            time.sleep(0.01)
+    assert (job.done, job.error) == (1, None) and writer.folders["Papierkorb"].messages == {}
+    with state.factory() as s:
+        assert s.get(MessageUserState, (2, anna["message"])).deleted_on_server_at is not None
+        assert s.get(MessageUserState, (1, anna["message"])) is None

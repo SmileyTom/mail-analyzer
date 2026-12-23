@@ -127,6 +127,8 @@ class AccountConfig(BaseModel):
     special_folders: dict[Literal["archive", "junk", "trash", "sent"], str] = Field(default_factory=dict)
     # Mark a message as read on the server when it is opened in the app.
     mark_read_on_open: bool = False
+    # "Empty trash" in the app: deletes the mails there for good on the server (read_write only).
+    empty_trash: bool = True
     enabled: bool = True
     # user the mailbox belongs to (accounts in config.yaml: the admin)
     owner_id: int = 1

@@ -33,7 +33,8 @@ passed on to anyone.
   but doesn't even mark anything as read. Your mail program and your phone see everything as
   before. Only with “Read and tidy up” can you move messages from the app – and even then only what
   you click happens.
-- **It never deletes anything for good.** “Trash” moves to the trash folder. Messages that
+- **It deletes for good only when you empty the trash** and confirm the question
+  ([more](actions#nie-loeschen)). “Trash” itself only moves to the trash folder. Messages that
   disappear from the server stay readable in the app.
 - **It never opens links or runs attachments.** The checks work with the message alone. Images
   from the internet (often [tracking pixels](tracking)) load only when you click.

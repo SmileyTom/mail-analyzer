@@ -5,7 +5,7 @@ order: 10
 keywords: [archive, junk, spam, trash, move, read, unread, flag, star, undo, delete, folder, UID, server, Gmail]
 summary: >-
   Archive messages, mark them as junk, move them to the trash, move and flag them – directly on the
-  server, with undo. Nothing is ever deleted for good.
+  server, with undo. Nothing is deleted for good unless you empty the trash.
 ---
 
 Tidying up only works in mailboxes with **“Read and tidy up”** access
@@ -59,10 +59,25 @@ holds exactly this message – every header, byte for byte. If another device ha
 in the meantime, the app stops instead of hitting a different message by mistake. You'll see
 “failed” with a reason; after the next sync it works again.
 
-## Nothing is deleted for good {#nie-loeschen}
+## Emptying the trash {#nie-loeschen}
 
-“Trash” moves to the trash folder – emptying it is up to you, in your mail program or webmail. The
-app has no command that deletes messages from the server permanently.
+“Trash” only moves a message to the trash folder. The app deletes messages from the mail server for
+good only with **Empty trash …**: the button stands above the list when you open the trash of a
+mailbox, and in the menu when you right-click the folder (on a phone: long-press). The question names
+the mailbox and the number of messages.
+
+[[warn]]
+On the mail server this can't be undone; the messages disappear from other mail programs too. Copies
+stay in the app under [Deleted on server](#geloescht).
+[[/warn]]
+
+- **If it takes longer,** it keeps running in the background; you can leave the page.
+- **Left in place** is what arrived after the question was opened, what on the server is not exactly
+  the copy in the app, and what the app has not stored completely (messages above 200 MB unless set
+  otherwise). Subfolders of the trash are not touched.
+- **Switch it off** per mailbox: Settings → Mailboxes → Edit → “Allow emptying the trash”.
+
+Many providers also empty the trash on their own, independently of the app.
 
 ## “Deleted on server” {#geloescht}
 

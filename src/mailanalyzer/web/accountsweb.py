@@ -86,6 +86,7 @@ def form_to_data(form, existing: dict | None, account_id: str) -> dict:
         data["tls"] = tls if tls in ("implicit", "starttls") or tls == (existing or {}).get("tls") else "implicit"
     data["mode"] = "read_write" if form.get("mode") == "read_write" else "read_only"
     data["mark_read_on_open"] = form.get("mark_read_on_open") == "on"
+    data["empty_trash"] = form.get("empty_trash") == "on"
     data["enabled"] = form.get("enabled") == "on"
     data["include_in_backup"] = form.get("include_in_backup") == "on"
     folders = dict(data.get("folders") or {})

@@ -47,6 +47,8 @@ many failed attempts. After fixing it, click **Retry** on the [status page](stat
 More switches:
 
 - **Mark as read when opened** – like a normal mail program. Only with “Read and tidy up”.
+- **Allow emptying the trash** – shows “Empty trash …” in the trash
+  ([more](actions#nie-loeschen)). Only with “Read and tidy up”.
 - **Active (synchronise)** – off: the mailbox stays set up and its messages stay visible, but no new
   ones arrive.
 - **Include in backup** – adds the mailbox to the [backup](backup).

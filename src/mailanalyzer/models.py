@@ -329,9 +329,9 @@ class Action(Base):
     batch_id: Mapped[str] = mapped_column(String(32), index=True)
     account_id: Mapped[str] = mapped_column(String(64), index=True)
     message_id: Mapped[int] = mapped_column(ForeignKey("message.id"), index=True)
-    # move | add_flag | remove_flag
+    # move | add_flag | remove_flag | delete (empty the trash)
     kind: Mapped[str] = mapped_column(String(16))
-    # archive | junk | trash | move | seen | unseen | flag | unflag | undo
+    # archive | junk | trash | move | seen | unseen | flag | unflag | undo | empty_trash
     purpose: Mapped[str] = mapped_column(String(16))
     flag: Mapped[str | None] = mapped_column(String(32))
     source_folder: Mapped[str] = mapped_column(String(1024))

@@ -985,7 +985,9 @@ def _sidebar(s: Session, config: AppConfig, folded: set[str] | None = None,
         has_current = bool(current_folder and current_folder.account_id == acc.id)
         out.append({"account": acc, "folders": items, "inbox_unseen": inbox_unseen,
                     "folded": acc.id in folded and not has_current, "color": colors.get(acc.id),
-                    "writable": bool(config.account(acc.id) and config.account(acc.id).mode == "read_write")})
+                    "writable": bool(config.account(acc.id) and config.account(acc.id).mode == "read_write"),
+                    "can_empty": bool(config.account(acc.id) and config.account(acc.id).mode == "read_write"
+                                      and config.account(acc.id).empty_trash)})
     return out
 
 
@@ -1511,6 +1513,7 @@ def mail(
             "title": title,
             "view": view,
             "current_folder": current_folder,
+            "trash_job": request.app.state.actions.trash.job(current_folder.id) if current_folder else None,
             "q": q,
             "scopable": scopable,
             "hl_terms": hl_terms,
@@ -1523,8 +1526,8 @@ def mail(
             "url": _url,
             "pane": pane,
             "selected_id": selected.id if selected else None,
-            "deleted_count": s.scalar(select(func.count()).where(search.deleted_for_me())),
-            "upload_count": s.scalar(select(func.count()).where(search.uploaded_by_me())),
+            "deleted_count": s.scalar(select(func.count(Message.id)).where(search.deleted_for_me())),
+            "upload_count": s.scalar(select(func.count(Message.id)).where(search.uploaded_by_me())),
             "contacts_unseen": (None if "contacts" in side_hidden
                                 else _contacts_unseen(s, [a.id for a in config.accounts])),
             # "Hochgeladen" hidden: no upload button and no dropping files on the window either
@@ -2444,6 +2447,35 @@ async def folder_delete(request: Request, folder_id: int, payload: dict = Body(d
     return await run_in_threadpool(_folder_reply, request.app.state.actions.delete_folder, folder_id, mode)
 
 
+@app.get("/folders/{folder_id}/empty")
+def trash_info(request: Request, folder_id: int):
+    """What emptying this trash folder would delete, and how a run is going."""
+    trash = request.app.state.actions.trash
+    try:
+        info = trash.info(folder_id)
+    except ActionError as exc:
+        return JSONResponse({"ok": False, "error": _t(request, str(exc))}, status_code=400)
+    job = trash.job(folder_id)
+    return {"ok": True, **info, "job": job.as_dict() if job else None}
+
+
+@app.post("/folders/{folder_id}/empty")
+async def trash_empty(request: Request, folder_id: int, payload: dict = Body(default={})):
+    gate = authweb.require_fresh(request, "actions")
+    if gate is not None:
+        return gate
+    try:
+        job = await run_in_threadpool(request.app.state.actions.trash.start, folder_id, payload.get("up_to"))
+    except ActionError as exc:
+        return JSONResponse({"ok": False, "error": _t(request, str(exc))}, status_code=400)
+    return {"ok": True, "job": job.as_dict()}
+
+
+def _t(request: Request, text: str) -> str:
+    with _session(request) as s:
+        return translate(text, effective_ui(s, request.app.state.config).language)
+
+
 @app.get("/accounts/{account_id}/folders")
 def account_folders(request: Request, account_id: str):
     with _session(request) as s:
@@ -2657,7 +2689,7 @@ def settings_page(request: Request, saved: int = 0, error: str = "", deleted: in
             "accounts": config.accounts, "compose_enabled": config.compose.enabled,
             "limits": compose_limits(s, config), "limit_defaults": config.compose.limits,
             "upload_enabled": config.upload.enabled, "upload_retention": upload_retention(s, config),
-            "upload_count": s.scalar(select(func.count()).where(search.uploaded_by_me())),
+            "upload_count": s.scalar(select(func.count(Message.id)).where(search.uploaded_by_me())),
             "deleted": deleted,
             "account_rows": accountsweb.list_accounts(request),
             "acc_colors": account_colors(s, config), "palette": PALETTE, **_sidebar_extras(s),

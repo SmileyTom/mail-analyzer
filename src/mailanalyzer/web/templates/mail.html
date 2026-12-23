@@ -84,7 +84,7 @@
         {% if item.folder.selectable %}
         <a class="nav depth-{{ [item.depth, 6]|min }} {% if active_folder_id == item.folder.id %}active{% endif %}"
            href="/mail?folder={{ item.folder.id }}{{ side_filter }}" title="{{ item.folder.name }}"
-           data-folder-id="{{ item.folder.id }}" data-label="{{ item.label }}"{% if item.role or item.folder.special_use %} data-system="1"{% endif %}>
+           data-folder-id="{{ item.folder.id }}" data-label="{{ item.label }}"{% if item.role or item.folder.special_use %} data-system="1"{% endif %}{% if item.role == "trash" and entry.can_empty and item.count %} data-can-empty="1"{% endif %}>
           <span class="fname"><svg class="ficon" aria-hidden="true"><use href="#fi-{{ item.role or 'folder' }}"/></svg>{{ _(role_labels[item.role]) if item.role else item.label }}</span>
           {% if item.unseen %}<span class="count unseen">{{ item.unseen }}</span>
           {% elif item.count %}<span class="count">{{ item.count }}</span>{% endif %}
@@ -115,6 +115,9 @@
                 title="{{ _("Einfache Ansicht mit Ampel und Erklärungen – ein/aus") }}">{{ _("Einfach") }}</button>
       </form>{% if search_all %}{{ _("Alle Nachrichten") }}{% else %}{{ _(title) }}{% endif %}{% if q %} · „{{ q }}“
       <button type="button" class="link save-search" data-query="{{ q }}" title="{{ _("Diese Suche in der Seitenleiste speichern") }}">{{ _("Suche speichern") }}</button>{% endif %}
+      {% for entry in sidebar if entry.can_empty and active_folder_id %}{% for item in entry.folders if item.role == "trash" and item.count and item.folder.id == active_folder_id and not q %}
+      <button type="button" class="link danger empty-trash" data-folder="{{ item.folder.id }}"{% if trash_job and trash_job.running %} hidden{% endif %}>{{ _("Papierkorb leeren …") }}</button>
+      {% endfor %}{% endfor %}
       {% if view in ("contacts", "contacts_all") and not current_folder and not q %}
       <nav class="scope-bar" aria-label="{{ _("Kontakte") }}">
         <a class="scope {% if view == 'contacts' %}on{% endif %}" href="{{ url(view="contacts", **tag_filter.params) }}">{{ _("Posteingänge") }}</a>
@@ -156,6 +159,18 @@
       {% endif %}</div>
     <div class="warn outbox-note"{% if special == "outbox" or not (compose_counts and compose_counts.outbox_problems) %} hidden{% endif %}>{{ _("Eine Mail wurde nicht gesendet, oder es ist unklar, ob sie angekommen ist.") }}
       <a href="/mail?view=outbox">{{ _("Im Postausgang ansehen") }}</a></div>
+    {% if trash_job %}{% set j = trash_job.as_dict() %}
+    <div class="{{ 'warn' if j.error or j.changed or j.refused or j.large else 'notice' }} trash-run" role="status" data-folder="{{ current_folder.id }}"{% if j.running %} data-running="1"{% endif %}>
+      {% if j.running %}<span class="trash-text">{{ _("Papierkorb wird geleert …") }}</span> <progress max="{{ j.total or 1 }}" value="{{ j.done }}"></progress>
+      <span class="muted">{{ _("Du kannst die Seite verlassen, es läuft weiter.") }}</span>
+      {% else %}
+      {% if j.error %}<p><strong>{{ _("Der Papierkorb wurde nicht vollständig geleert:") }}</strong> {{ _(j.error) }}</p>{% endif %}
+      <p>{{ _("Endgültig vom Mailserver gelöscht:") }} {{ j.done }}. {% if j.done %}{{ _("Die Kopien bleiben in der App:") }} <a href="/mail?view=deleted">{{ _("Auf Server gelöscht") }}</a>{% endif %}</p>
+      {% if j.large %}<p>{{ _("Liegen geblieben, weil die App nur die Kopfzeilen gespeichert hat (sehr große Mails):") }} {{ j.large }}</p>{% endif %}
+      {% if j.changed %}<p>{{ _("Liegen geblieben, weil die Mail auf dem Server nicht genau der Kopie in der App entspricht:") }} {{ j.changed }}</p>{% endif %}
+      {% if j.refused %}<p>{{ _("Vom Mailserver nicht gelöscht:") }} {{ j.refused }}</p>{% endif %}
+      {% endif %}
+    </div>{% endif %}
     {% if special %}{% include "_special_list.html" %}{% else %}
     {% for e in search_errors %}<div class="notice">{{ e }}</div>{% endfor %}
     <ul class="messages">

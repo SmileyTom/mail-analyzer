@@ -1055,6 +1055,11 @@ button.danger:not(.link):hover:not(:disabled), .btn.danger:hover { background: v
 .tag-manage .acc-colors { margin: 0; }
 .tag-manage input[type=text] { width: 140px; }
 button.link.danger { color: var(--err); border: none; padding: 0 4px; }
+.list-head .empty-trash { font-weight: 400; font-size: 0.9286rem; }
+/* it empties the whole folder: not offered while a tag filter shows only a part of it */
+.list-head:has(.filter-reset) .empty-trash { display: none; }
+.notice.trash-run { display: block; } .trash-run p { margin: 0 0 4px; }
+.trash-run progress { width: 100%; display: block; margin: 6px 0; accent-color: var(--accent); }
 
 /* ------------------------------------------------------------ folder icons */
 .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }

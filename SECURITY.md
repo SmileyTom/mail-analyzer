@@ -36,8 +36,9 @@ released as a new version and mentioned in the CHANGELOG.
   admin rights can only connect to public addresses (own mail servers, AI providers), and
   stored passwords and keys only go to the server they were entered for.
 * *Accidental changes to mailboxes*: accounts are read-only unless explicitly switched to
-  read-write; nothing is ever deleted permanently on the server; actions re-verify the
-  message on the server before touching it.
+  read-write; actions re-verify the message on the server before touching it. Messages are
+  deleted permanently only by “Empty trash” after a question that names the mailbox and the number,
+  only those the app holds a complete copy of, and it can be switched off per mailbox.
 
 **Not protected against**
 

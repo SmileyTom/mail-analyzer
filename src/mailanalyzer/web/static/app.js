@@ -24,6 +24,14 @@
     "Keine Nachricht ausgewählt": "No message selected",
     "markiert": "flagged", "Markieren": "Flag", "Markierung entfernen": "Remove flag",
     "Ins Adressbuch übernommen": "Added to contacts",
+    "Papierkorb leeren …": "Empty trash …", "Papierkorb leeren": "Empty trash", "Der Papierkorb ist leer.": "The trash is empty.",
+    "Hier liegen nur sehr große Mails, von denen die App keine vollständige Kopie hat. Sie bleiben liegen.": "Only very large messages are here, of which the app has no complete copy. They stay.",
+    "Postfach": "Mailbox", "Ordner": "Folder",
+    "Die Mails verschwinden vom Mailserver und damit auch aus anderen Mail-Programmen. Das lässt sich nicht rückgängig machen.": "The messages disappear from the mail server and so from other mail programs too. This can't be undone.",
+    "In der App bleiben Kopien unter „Auf Server gelöscht“.": "Copies stay in the app under “Deleted on server”.",
+    "Sehr große Mails, von denen die App keine vollständige Kopie hat, bleiben liegen:": "Very large messages of which the app has no complete copy stay:",
+    "1 Mail endgültig löschen?": "Delete 1 message for good?", "{n} Mails endgültig löschen?": "Delete {n} messages for good?",
+    "Papierkorb wird geleert …": "Emptying the trash …", "{n} von {total}": "{n} of {total}",
     "Postfach ist nur lesend – keine Änderungen": "Mailbox is read-only – no changes", "Neuer Ordner …": "New folder …",
     "Neuer Unterordner …": "New subfolder …", "Umbenennen …": "Rename …", "Löschen …": "Delete …",
     "Systemordner – nicht umbenennbar": "System folder – cannot be renamed", "Neuer Unterordner in": "New subfolder in",
@@ -1116,6 +1124,8 @@
     if (!target.dataset.system && !target.dataset.noselect) {
       items.push({ label: T("Umbenennen …"), run: function () { folderRename(id, label); } });
       items.push({ label: T("Löschen …"), danger: true, run: function () { folderDelete(id, label); } });
+    } else if (target.dataset.canEmpty) {
+      items.push({ label: T("Papierkorb leeren …"), danger: true, run: function () { emptyTrash(id); } });
     } else if (target.dataset.system) {
       items.push({ label: T("Systemordner – nicht umbenennbar"), disabled: true });
     }
@@ -1214,6 +1224,54 @@
     if (new URLSearchParams(window.location.search).get("folder") === String(id)) { window.location.href = "/mail?view=inbox"; return; }
     refreshListAndSidebar([]);
   }
+
+  // ------------------------------------------------- empty the trash
+  function count(n) { return n.toLocaleString(LANG); }
+  async function emptyTrash(id) {
+    let info;
+    try { info = await (await fetch("/folders/" + id + "/empty", { credentials: "same-origin" })).json(); }
+    catch (e) { toast(e.message, { error: true }); return; }
+    if (!info.ok) { toast(info.error || T("Fehlgeschlagen"), { error: true }); return; }
+    const here = "/mail?folder=" + id;
+    if (info.job && info.job.running) { window.location.href = here; return; }
+    if (!info.count) { toast(info.large ? T("Hier liegen nur sehr große Mails, von denen die App keine vollständige Kopie hat. Sie bleiben liegen.") : T("Der Papierkorb ist leer.")); return; }
+    const facts = document.createElement("div");
+    [T("Postfach") + ": " + info.account, T("Ordner") + ": " + info.folder,
+      T("Die Mails verschwinden vom Mailserver und damit auch aus anderen Mail-Programmen. Das lässt sich nicht rückgängig machen."),
+      T("In der App bleiben Kopien unter „Auf Server gelöscht“."),
+      info.large ? T("Sehr große Mails, von denen die App keine vollständige Kopie hat, bleiben liegen:") + " " + count(info.large) : ""
+    ].forEach(function (line) {
+      if (!line) return;
+      const p = document.createElement("p"); p.textContent = line; facts.appendChild(p);
+    });
+    const a = await window.maAsk({ title: info.count === 1 ? T("1 Mail endgültig löschen?") : T("{n} Mails endgültig löschen?").replace("{n}", count(info.count)),
+                                   body: facts, ok: T("Papierkorb leeren"), danger: true });
+    if (!a) return;
+    const d = await folderCall("/folders/" + id + "/empty", { up_to: info.up_to });
+    if (!d) return;
+    if (!d.ok) { toast(T("Fehlgeschlagen") + ": " + d.error, { error: true }); return; }
+    window.location.href = here;
+  }
+  document.addEventListener("click", function (ev) {
+    const b = ev.target.closest(".empty-trash");
+    if (b) emptyTrash(b.dataset.folder);
+  });
+  (function () {
+    const run = $(".trash-run[data-running]");
+    if (!run) return;
+    const text = run.querySelector(".trash-text"), bar = run.querySelector("progress");
+    async function follow() {
+      try {
+        const res = await fetch("/folders/" + run.dataset.folder + "/empty", { credentials: "same-origin", headers: { "X-Background": "1" } });
+        const d = await res.json();
+        if (!d.ok || !d.job || !d.job.running) { window.location.reload(); return; }
+        bar.value = d.job.done;
+        text.textContent = T("Papierkorb wird geleert …") + " " + T("{n} von {total}").replace("{n}", count(d.job.done)).replace("{total}", count(d.job.total));
+      } catch (e) { /* offline – try again */ }
+      setTimeout(follow, 1000);
+    }
+    setTimeout(follow, 500);
+  })();
 
   // ------------------------------------------------- AI provider form
   document.addEventListener("change", function (ev) {

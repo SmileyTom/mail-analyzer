@@ -28,6 +28,11 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - **A name of your own for the installation:** Settings → Features → “Name of the app”. It appears at
   the top left, in the browser tab and on a phone's home screen, for all users.
 
+- **Empty the trash:** “Empty trash …” above the list of a trash folder and in its right-click menu
+  deletes the messages from the mail server for good, after a question that names the mailbox and the
+  number. Copies stay in the app under “Deleted on server”. Messages of which the app has no complete
+  copy stay in place. It keeps running when the page is closed, and can be switched off per mailbox
+  (“Allow emptying the trash”).
 - **Attach files by drag and drop:** drop them anywhere in the editor window, or paste a screenshot or
   copied files. Every file shows its progress and can be cancelled; files that are too large are
   named before the upload starts.
@@ -63,6 +68,7 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Fixed
 
+- The numbers next to “Deleted on server” and “Uploaded” in the sidebar were always 1.
 - A message sent while an attachment was still uploading went out without it. Sending now waits.
 - Enter in the subject or a recipient field sent the message. Now only the button or Ctrl/⌘ + Enter does.
 - “Send anyway” after a warning, and saving after “Undo”, were refused with “This draft has been saved

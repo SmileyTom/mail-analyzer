@@ -18,7 +18,8 @@ Safety rules:
 * MOVE (RFC 6851) is used when available. The fallback COPY + \\Deleted +
   UID EXPUNGE requires UIDPLUS; a plain EXPUNGE could remove other messages
   that another client marked \\Deleted, so without UIDPLUS we refuse.
-* Nothing is ever permanently deleted – "trash" moves to the trash folder.
+* "trash" moves to the trash folder. Only emptying the trash (trash.py) deletes for good, and
+  only mails whose complete original is stored in the app.
 """
 
 from __future__ import annotations
@@ -38,7 +39,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .config import AccountConfig, AppConfig
 from .db import session_scope
-from .models import Action, Event, Folder, Location, Message, MessageUserState, Setting, utcnow
+from .models import (Account, Action, Event, Folder, Location, Message, MessageUserState, Setting, state_of,
+                     utcnow)
 from .storage import RawStore, sha256_hex
 
 
@@ -80,6 +82,10 @@ PURPOSE_LABELS = {"archive": "Archiviert", "junk": "Als Spam markiert", "trash":
                   "unanswered": "Beantwortet entfernt", "unforwarded": "Weitergeleitet entfernt"}
 _COPYUID = re.compile(rb"COPYUID\s+(\d+)\s+([\d:,]+)\s+([\d:,]+)", re.I)
 _COPYUID_DATA = re.compile(rb"^\s*(?:COPYUID\s+)?(\d+)\s+([\d:,]+)\s+([\d:,]+)", re.I)
+REINDEXED = "Ordner wurde auf dem Server neu indiziert (UIDVALIDITY)"
+GONE = "Mail nicht mehr unter dieser UID – wurde sie woanders verschoben?"
+NOT_DELETED = "Der Mailserver hat die Mail nicht gelöscht"
+NO_UIDPLUS = "Der Mailserver kann einzelne Mails nicht gezielt löschen (UIDPLUS fehlt) – nichts gelöscht"
 MISMATCH = "Mail auf dem Server passt nicht zur Mail in der App – abgebrochen"
 FULL_CHECK_BYTES = 20 * 1024 * 1024   # whole mails fetched per round trip for the content check
 
@@ -269,6 +275,8 @@ class ActionService:
         self.pool = pool
         self.store = store
         self.clock = clock
+        from .trash import TrashJobs
+        self.trash = TrashJobs(self)
 
     # ---------------------------------------------------------------- helpers
     def writable(self, account_id: str) -> bool:
@@ -573,7 +581,7 @@ class ActionService:
             ok: list[Action] = []
             for act in acts:
                 if act.source_uidvalidity != uidvalidity:
-                    act.status, act.error = "failed", "Ordner wurde auf dem Server neu indiziert (UIDVALIDITY)"
+                    act.status, act.error = "failed", REINDEXED
             pending = [a for a in acts if a.status == "pending"]
             unsure: list[tuple[Action, Message]] = []
             if pending:
@@ -582,14 +590,15 @@ class ActionService:
                     msg = s.get(Message, act.message_id)
                     data = check.get(act.source_uid)
                     if data is None:
-                        act.status, act.error = "failed", "Mail nicht mehr unter dieser UID – wurde sie woanders verschoben?"
+                        act.status, act.error = "failed", GONE
                         continue
                     server_head = next((v for k, v in data.items() if k.startswith(b"BODY[HEADER")), None)
                     try:
                         local_raw = self.store.get(msg.sha256)
                     except FileNotFoundError:
                         local_raw = None
-                    if server_head is None or local_raw is None:
+                    if server_head is None or local_raw is None or (act.kind == "delete" and (
+                            msg.truncated or sha256_hex(local_raw) != msg.sha256)):
                         act.status, act.error = "failed", MISMATCH
                     elif same_headers(server_head, local_raw):
                         ok.append(act)
@@ -609,6 +618,8 @@ class ActionService:
                     by_target.setdefault(a.target_folder, []).append(a)
                 for dest, group in by_target.items():
                     self._move(s, client, folder, dest, group, result)
+            elif ok[0].kind == "delete":
+                self._delete(s, client, folder, ok, result)
             else:
                 uids = [a.source_uid for a in ok]
                 flag = ok[0].flag.encode()
@@ -697,10 +708,55 @@ class ActionService:
                         details={"action_id": a.id, "purpose": a.purpose, "by": "user"}))
             result.done.append(a.message_id)
 
+    def _delete(self, s: Session, client, folder: Folder, acts: list[Action], result: Result) -> None:
+        """Delete these mails for good (trash.py). Recorded at once, not after the grace period of
+        the sync, in the same words: "deleted" only if the user has the mail in no other folder."""
+        if b"UIDPLUS" not in {c.upper() for c in client.capabilities()}:
+            raise ActionError(NO_UIDPLUS)
+        uids = [a.source_uid for a in acts]
+        client.add_flags(uids, [b"\\Deleted"], silent=True)
+        try:
+            client.uid_expunge(uids)
+        except Exception:
+            try:      # not left marked: another program could remove them later
+                client.remove_flags(uids, [b"\\Deleted"], silent=True)
+            except Exception:
+                log.warning("[%s] could not take back \\Deleted in %r", folder.account_id, folder.name)
+            raise
+        left = set(client.fetch(uids, [b"FLAGS"])) & set(uids)
+        if left:
+            client.remove_flags(sorted(left), [b"\\Deleted"], silent=True)
+        now, owner = self.clock(), folder.account.owner_id
+        own = set(s.scalars(select(Account.id).where(Account.owner_id == owner))) | {folder.account_id}
+        for a in acts:
+            a.finished_at = now
+            if a.source_uid in left:
+                a.status, a.error = "failed", NOT_DELETED
+                result.failed.append({"message_id": a.message_id, "error": a.error})
+                continue
+            loc = s.scalar(select(Location).where(Location.folder_id == folder.id,
+                                                  Location.uidvalidity == a.source_uidvalidity,
+                                                  Location.uid == a.source_uid))
+            if loc is not None:
+                loc.removed_at, loc.missing_since, loc.announced = now, None, True
+            a.status = "done"
+            s.flush()
+            elsewhere = list(s.scalars(select(Folder).join(Location, Location.folder_id == Folder.id).where(
+                Location.message_id == a.message_id, Location.removed_at.is_(None), Folder.account_id.in_(own))))
+            details = {"action_id": a.id, "purpose": a.purpose, "by": "user"}
+            if elsewhere:
+                details["still_in"] = sorted(f.name for f in elsewhere)
+            else:
+                state_of(s, owner, a.message_id).deleted_on_server_at = now
+            s.add(Event(message_id=a.message_id, account_id=a.account_id, folder_from=folder.name,
+                        type="removed_from_folder" if elsewhere else "deleted_on_server",
+                        created_at=now, details=details))
+            result.done.append(a.message_id)
+
     # ------------------------------------------------------------------- undo
     def undo(self, batch_id: str) -> Result:
         with self.factory() as s:
-            acts = list(s.scalars(select(Action).where(Action.batch_id == batch_id,
+            acts = list(s.scalars(select(Action).where(Action.batch_id == batch_id, Action.kind != "delete",
                                                        Action.status == "done")))
         if not acts:
             raise ActionError("Nichts rückgängig zu machen")

@@ -49,6 +49,8 @@ Weitere Schalter:
 
 - **Beim Öffnen als gelesen markieren** – wie in einem normalen Mail-Programm. Nur mit „Lesen und
   aufräumen“.
+- **Papierkorb leeren erlauben** – zeigt im Papierkorb den Knopf „Papierkorb leeren …“
+  ([mehr](actions#nie-loeschen)). Nur mit „Lesen und aufräumen“.
 - **Aktiv (synchronisieren)** – aus: Das Postfach bleibt eingerichtet und seine Mails sichtbar,
   neue kommen aber nicht dazu.
 - **Im Backup sichern** – nimmt das Postfach ins [Backup](backup) auf.

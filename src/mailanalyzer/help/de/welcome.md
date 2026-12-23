@@ -34,7 +34,8 @@ deine Mails gehen an niemanden weiter.
   Kopien, setzt aber nicht einmal „gelesen“. Dein Mail-Programm und dein Handy sehen alles wie
   vorher. Erst mit „Lesen und aufräumen“ darfst du in der App Mails verschieben – und auch dann
   passiert nur, was du anklickst.
-- **Sie löscht nie endgültig.** „Papierkorb“ verschiebt in den Papierkorb-Ordner. Mails, die
+- **Sie löscht nur endgültig, wenn du den Papierkorb leerst** und die Rückfrage bestätigst
+  ([mehr](actions#nie-loeschen)). „Papierkorb“ selbst verschiebt nur in den Papierkorb-Ordner. Mails, die
   auf dem Server verschwinden, bleiben in der App lesbar.
 - **Sie öffnet keine Links und lädt keine Anhänge.** Die Prüfung arbeitet nur mit der Mail
   selbst. Bilder aus dem Internet (oft [Tracking-Pixel](tracking)) werden erst auf Klick geladen.

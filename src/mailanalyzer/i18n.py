@@ -674,6 +674,25 @@ EN: dict[str, str] = {
     "Weitere": "More", "Weiterleiten mit Anhängen": "Forward with attachments", "Als Anhang weiterleiten": "Forward as attachment",
     "Original unverändert als .eml-Anhang – mit allen Headern und Signaturen (z. B. zum Melden von Spam und Phishing)":
         "Original unchanged as .eml attachment – with all headers and signatures (e.g. to report spam and phishing)",
+    "Papierkorb leeren …": "Empty trash …", "Papierkorb wird geleert …": "Emptying the trash …",
+    "Du kannst die Seite verlassen, es läuft weiter.": "You can leave this page, it keeps running.",
+    "Der Papierkorb wurde nicht vollständig geleert:": "The trash was not emptied completely:",
+    "Endgültig vom Mailserver gelöscht:": "Deleted for good from the mail server:",
+    "Die Kopien bleiben in der App:": "The copies stay in the app:",
+    "Liegen geblieben, weil die App nur die Kopfzeilen gespeichert hat (sehr große Mails):":
+        "Left in place because the app has stored only the headers (very large messages):",
+    "Liegen geblieben, weil die Mail auf dem Server nicht genau der Kopie in der App entspricht:":
+        "Left in place because the message on the server is not exactly the copy in the app:",
+    "Vom Mailserver nicht gelöscht:": "Not deleted by the mail server:",
+    "Papierkorb leeren erlauben": "Allow emptying the trash",
+    "Zeigt im Papierkorb „Papierkorb leeren …“. Das löscht die Mails dort endgültig vom Mailserver, die App behält ihre Kopien. Nur mit „Lesen und aufräumen“.":
+        "Shows “Empty trash …” in the trash. That deletes the messages there from the mail server for good; the app keeps its copies. Only with “Read and tidy up”.",
+    "Papierkorb leeren ist für dieses Postfach nicht erlaubt": "Emptying the trash is not allowed for this mailbox",
+    "Dieser Ordner ist nicht der Papierkorb": "This folder is not the trash",
+    "Ungültige Auswahl": "Invalid selection", "Ordner nicht gefunden": "Folder not found",
+    "Ordner wurde auf dem Server neu indiziert (UIDVALIDITY)": "The folder was re-indexed on the server (UIDVALIDITY)",
+    "Der Mailserver kann einzelne Mails nicht gezielt löschen (UIDPLUS fehlt) – nichts gelöscht":
+        "The mail server can't delete individual messages selectively (UIDPLUS is missing) – nothing deleted",
     "Klartext in normaler Schrift schreiben": "Write plain text in the normal font",
     "Statt der Schrift mit gleich breiten Zeichen. Gilt nur für das Textfeld beim Schreiben, die gesendete Mail bleibt gleich.":
         "Instead of the font with characters of equal width. Only affects the text field while writing; the message sent stays the same.",
@@ -771,7 +790,7 @@ EN: dict[str, str] = {
     'Weiteren Passkey hinzufügen': 'Add another passkey',
     'Wer eine Mail in der App öffnet, markiert sie auch im Postfach als gelesen – wie in einem normalen Mail-Programm. Nur mit „Lesen und aufräumen“.': 'Opening a message in the app also marks it as read in the mailbox – like a normal mail app. Only with “read and tidy up”.',
     'Zusätzlich Fingerabdruck, Gesichtserkennung oder Geräte-PIN – sicher und bequem.': 'Plus fingerprint, face or device PIN – secure and convenient.',
-    'Zusätzlich kannst du in der App Mails archivieren, als Spam markieren, in den Papierkorb legen, verschieben und markieren. Diese Änderungen landen im Postfach und erscheinen auch in anderen Mail-Programmen. Nötig, um aus diesem Postfach zu senden. Endgültig gelöscht wird nie etwas.': 'In addition you can archive, mark as junk, move to the trash, move and flag messages in the app. These changes are made in the mailbox and show up in other mail apps too. Needed to send from this mailbox. Nothing is ever deleted permanently.',
+    'Zusätzlich kannst du in der App Mails archivieren, als Spam markieren, in den Papierkorb legen, verschieben und markieren. Diese Änderungen landen im Postfach und erscheinen auch in anderen Mail-Programmen. Nötig, um aus diesem Postfach zu senden. Endgültig gelöscht wird nur, wenn du den Papierkorb leerst.': 'In addition you can archive, mark as junk, move to the trash, move and flag messages in the app. These changes are made in the mailbox and show up in other mail apps too. Needed to send from this mailbox. Nothing is deleted for good unless you empty the trash.',
     'Zweiter Faktor eingerichtet.': 'Second factor set up.',
     'leer = Passwort von oben': 'empty = password above',
     'leer lassen = bisheriges Passwort': 'leave empty = current password',
