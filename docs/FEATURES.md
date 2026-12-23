@@ -90,7 +90,8 @@
   (UIDVALIDITY + byte-identical header block), so a message moved meanwhile by
   another client is never confused with a different one. Messages are
   deleted for good only by “Empty trash” (after a question; can be switched off per
-  mailbox); the app keeps its copies.
+  mailbox); the app keeps its copies and can put a deleted message back into the
+  mailbox.
 * **Local organisation** – tags with colours (never written to the server), a
   colour per mailbox that marks its messages in the combined inbox, saved searches,
   UI settings (layout, theme, density, visible tabs) editable in the app; account

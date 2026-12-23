@@ -108,7 +108,13 @@ class FakeIMAP:
         return {b"EXISTS": len(f.messages), b"UIDVALIDITY": f.uidvalidity, b"UIDNEXT": f.uidnext}
 
     def search(self, criteria):
-        return sorted(self.folders[self.selected].messages)
+        msgs = self.folders[self.selected].messages
+        if criteria and criteria[0] == "HEADER":        # ["HEADER", name, part of the value]
+            want = (criteria[1].lower() + ":").encode()
+            return sorted(u for u, (raw, _) in msgs.items() if any(
+                line.lower().startswith(want) and criteria[2].encode() in line
+                for line in raw.split(b"\r\n\r\n", 1)[0].split(b"\r\n")))
+        return sorted(msgs)
 
     def fetch(self, uids, items, modifiers=None):
         items = [i if isinstance(i, bytes) else i.encode() for i in items]
@@ -186,6 +192,7 @@ class FakeIMAP:
         if folder not in self.folders:
             raise Exception(f"NO [TRYCREATE] no such folder {folder}")
         self.write_log.append(("append", folder, tuple(flags)))
+        self.append_time = msg_time
         uid = self.add(folder, msg, tuple(flags))
         return f"[APPENDUID {self.folders[folder].uidvalidity} {uid}] Append done".encode()
 

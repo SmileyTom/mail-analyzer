@@ -91,6 +91,21 @@ geleert hast –, bleibt ihre Kopie in der App. Du findest sie unter **Auf Serve
 Seitenleiste und mit `is:deleted` in der [Suche](search). In der Mail steht dann „Auf dem Server
 gelöscht am … – nur noch im Archiv“.
 
+### Wiederherstellen {#wiederherstellen}
+
+**Wiederherstellen …** legt die gespeicherte Kopie wieder auf den Mailserver, mit ihrem alten Datum
+und als gelesen. Den Knopf findest du in der geöffneten Mail beim Hinweis „Auf dem Server gelöscht“;
+unter **Auf Server gelöscht** kannst du auch mehrere Mails auswählen und zusammen wiederherstellen.
+
+- **Ordner:** Vorgeschlagen ist der, in dem die Mail vor Papierkorb oder Spam lag, sonst der
+  Posteingang. In der Rückfrage kannst du einen anderen wählen.
+- **Keine Doppelten:** Die App sieht vorher nach, ob die Mail noch im Zielordner, im zuletzt
+  bekannten Ordner oder im Papierkorb liegt. Aus dem Papierkorb verschiebt sie sie nur zurück.
+- **Es geht nicht,** wenn das Postfach „Nur lesen“ hat, ausgeschaltet oder nicht mehr eingerichtet
+  ist, oder wenn die App nur die Kopfzeilen gespeichert hat. Die Mail nennt dann den Grund.
+
+Liegt eine Mail noch im Papierkorb, brauchst du das nicht: Verschiebe sie dort einfach zurück.
+
 [[details:Wie die App Verschieben und Löschen erkennt]]
 Fehlt eine Mail in einem Ordner, wartet die App eine Weile (Standard 15 Minuten). Taucht derselbe
 Inhalt in einem anderen Ordner auf, gilt die Mail als verschoben, sonst als aus dem Ordner

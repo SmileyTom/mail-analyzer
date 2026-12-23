@@ -275,7 +275,9 @@ class ActionService:
         self.pool = pool
         self.store = store
         self.clock = clock
+        from .restore import Restorer
         from .trash import TrashJobs
+        self.restorer = Restorer(self)
         self.trash = TrashJobs(self)
 
     # ---------------------------------------------------------------- helpers
@@ -756,7 +758,7 @@ class ActionService:
     # ------------------------------------------------------------------- undo
     def undo(self, batch_id: str) -> Result:
         with self.factory() as s:
-            acts = list(s.scalars(select(Action).where(Action.batch_id == batch_id, Action.kind != "delete",
+            acts = list(s.scalars(select(Action).where(Action.batch_id == batch_id, Action.kind.not_in(("delete", "append")),
                                                        Action.status == "done")))
         if not acts:
             raise ActionError("Nichts rückgängig zu machen")

@@ -1173,6 +1173,8 @@ details.pr-new > summary { cursor: pointer; margin: 8px 0; }
 .fm-dialog .fm-actions button:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fm-dialog .fm-body:empty { display: none; }
 .fm-dialog .fm-body p { margin: 0 0 10px; }
+.fm-dialog .fm-body select { width: 100%; margin: 4px 0 10px; }
+.warn .restore-mail { margin-left: 8px; }
 .fm-dialog .fm-body .go-host { font-size: 1.2857rem; }
 .fm-dialog .fm-body .go-url { max-height: 30vh; overflow-y: auto; }
 .fm-dialog .fm-error { color: var(--err); font-size: 0.9286rem; }

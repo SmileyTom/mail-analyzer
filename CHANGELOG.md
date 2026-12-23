@@ -28,6 +28,10 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - **A name of your own for the installation:** Settings → Features → “Name of the app”. It appears at
   the top left, in the browser tab and on a phone's home screen, for all users.
 
+- **Restore deleted messages:** “Restore …” in a message that is gone from the mail server, and for
+  several at once under “Deleted on server”, puts the stored copy back into the mailbox – into the
+  folder it was in before the trash, or another one you choose. It keeps its date, tags and results,
+  and nothing is created twice if the message is still there.
 - **Empty the trash:** “Empty trash …” above the list of a trash folder and in its right-click menu
   deletes the messages from the mail server for good, after a question that names the mailbox and the
   number. Copies stay in the app under “Deleted on server”. Messages of which the app has no complete

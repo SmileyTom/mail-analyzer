@@ -24,6 +24,11 @@
     "Keine Nachricht ausgewählt": "No message selected",
     "markiert": "flagged", "Markieren": "Flag", "Markierung entfernen": "Remove flag",
     "Ins Adressbuch übernommen": "Added to contacts",
+    "1 Mail": "1 message", "{n} Mails": "{n} messages", "Anzeigen": "Show", "Wiederhergestellt": "Restored",
+    "Wiederherstellen": "Restore", "Mail wiederherstellen?": "Restore this message?", "{n} Mails wiederherstellen?": "Restore {n} messages?",
+    "Wiederherstellen geht nicht:": "Can't be restored:", "Nicht wiederhergestellt:": "Not restored:", "Nicht dabei:": "Not included:",
+    "Jede Mail in ihren früheren Ordner": "Each message to its previous folder", "Wird wiederhergestellt …": "Restoring …",
+    "Die App legt die gespeicherte Kopie wieder auf den Mailserver. Sie erscheint dann auch in anderen Mail-Programmen.": "The app puts its stored copy back on the mail server. It then appears in other mail programs too.",
     "Papierkorb leeren …": "Empty trash …", "Papierkorb leeren": "Empty trash", "Der Papierkorb ist leer.": "The trash is empty.",
     "Hier liegen nur sehr große Mails, von denen die App keine vollständige Kopie hat. Sie bleiben liegen.": "Only very large messages are here, of which the app has no complete copy. They stay.",
     "Postfach": "Mailbox", "Ordner": "Folder",
@@ -1225,6 +1230,60 @@
     refreshListAndSidebar([]);
   }
 
+  // ------------------------------------------------- put deleted mails back
+  function mails(n) { return n === 1 ? T("1 Mail") : T("{n} Mails").replace("{n}", count(n)); }
+  async function restoreMails(items) {
+    if (!items.length) return;
+    const list = new URL(shownList, window.location.origin).searchParams;
+    const what = { items: items, tags: list.get("tags") || "", match: list.get("match") || "" };
+    let plan;
+    try { plan = await postJSON("/restore/plan", what); }
+    catch (e) { toast(T("Fehlgeschlagen") + ": " + e.message, { error: true }); return; }
+    const reasons = plan.blocked.map(function (b) { return b.reason + (b.count > 1 ? " (" + count(b.count) + ")" : ""); }).join(" · ");
+    if (!plan.count) { toast(T("Wiederherstellen geht nicht:") + " " + reasons, { error: true }); return; }
+    const body = document.createElement("div");
+    function line(text) { const p = document.createElement("p"); p.textContent = text; body.appendChild(p); }
+    line(T("Postfach") + ": " + plan.accounts.join(", "));
+    let select = null;
+    if (plan.folders.length) {
+      const label = document.createElement("label");
+      label.textContent = T("Ordner");
+      select = document.createElement("select");
+      if (!plan.folder_id) select.add(new Option(T("Jede Mail in ihren früheren Ordner"), ""));
+      plan.folders.forEach(function (f) { select.add(new Option(f.label, f.id, false, f.id === plan.folder_id)); });
+      label.appendChild(select);
+      body.appendChild(label);
+    } else { line(T("Jede Mail in ihren früheren Ordner")); }
+    line(T("Die App legt die gespeicherte Kopie wieder auf den Mailserver. Sie erscheint dann auch in anderen Mail-Programmen."));
+    if (reasons) line(T("Nicht dabei:") + " " + reasons);
+    const a = await window.maAsk({ title: plan.count === 1 ? T("Mail wiederherstellen?") : T("{n} Mails wiederherstellen?").replace("{n}", count(plan.count)),
+                                   body: body, ok: T("Wiederherstellen") });
+    if (!a) return;
+    let job;
+    try {
+      job = await postJSON("/restore", { items: plan.ids.map(function (id) { return { message_id: id }; }),
+                                         folder: select && select.value ? Number(select.value) : null });
+      while (job.running) {
+        toast(T("Wird wiederhergestellt …") + (job.total > 1 ? " " + T("{n} von {total}").replace("{n}", count(job.done.length)).replace("{total}", count(job.total)) : ""));
+        await new Promise(function (r) { setTimeout(r, 500); });
+        job = await requestJSON("/restore/" + job.id, { headers: { "X-Background": "1" } });
+      }
+    } catch (e) { toast(T("Fehlgeschlagen") + ": " + e.message, { error: true }); return; }
+    const done = new Set(job.done.map(String));
+    if (list.get("view") === "deleted") $$(".messages li").forEach(function (li) { if (done.has(li.dataset.id)) li.remove(); });
+    clearSel();
+    updateSelbar();
+    const inner = $(".pane-inner");
+    if (inner && done.has(inner.dataset.message)) reloadPane();
+    refreshListAndSidebar([]);
+    const bad = job.failed.map(function (f) { return f.reason + (f.count > 1 ? " (" + count(f.count) + ")" : ""); }).join(" · ");
+    if (!done.size) { toast(T("Nicht wiederhergestellt:") + " " + bad, { error: true }); return; }
+    const one = job.folders.length === 1 ? job.folders[0] : null;
+    toast(T("Wiederhergestellt") + ": " + (done.size > 1 ? mails(done.size) + (one ? " → " : "") : "") + (one ? one.label : "") +
+      (bad ? " · " + T("Nicht wiederhergestellt:") + " " + bad : ""),
+      { link: one ? { href: "/mail?folder=" + one.id + (done.size === 1 ? "&msg=" + job.done[0] : ""), text: T("Anzeigen") } : null });
+  }
+
   // ------------------------------------------------- empty the trash
   function count(n) { return n.toLocaleString(LANG); }
   async function emptyTrash(id) {
@@ -1419,6 +1478,8 @@
     }
     const paneAct = t.closest(".pane-bar [data-act]");
     if (paneAct) { if (!paneAct.disabled) act(paneAct.dataset.act, "pane"); return; }
+    const back = t.closest(".restore-mail");
+    if (back) { restoreMails([{ message_id: Number(back.dataset.message) }]); return; }
     const bulk = t.closest(".selbar [data-bulk]");
     if (bulk) {
       if (bulk.dataset.bulk === "compare") {
@@ -1436,6 +1497,10 @@
         $$(".messages .sel").forEach(function (cb) { cb.checked = false; });
         updateSelbar();
       } else {
+        if (bulk.dataset.bulk === "restore") {
+          restoreMails(selectedItems().map(function (li) { return { message_id: Number(li.dataset.id), thread: !!li.dataset.thread }; }));
+          return;
+        }
         act(bulk.dataset.bulk, "selection");
       }
       return;

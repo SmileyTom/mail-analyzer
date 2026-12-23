@@ -241,6 +241,8 @@ def _anna_unchanged(c) -> None:
     ("post", "/folders/{folder}/rename", {"name": "geklaut"}),
     ("post", "/folders/{folder}/delete", {"mode": "trash"}),
     ("post", "/folders/{folder}/empty", {"up_to": 2000000000}),
+    ("post", "/restore/plan", {"items": [{"message_id": "{message}"}]}),
+    ("post", "/restore", {"items": [{"message_id": "{message}"}]}),
     ("post", "/actions/{batch}/undo", None),
     ("post", "/actions", {"purpose": "trash", "items": [{"message_id": "{message}"}]}),
     ("post", "/messages/{message}/analyze", None),
@@ -1148,3 +1150,35 @@ def test_emptying_the_trash_runs_as_its_user(two):
     with state.factory() as s:
         assert s.get(MessageUserState, (2, anna["message"])).deleted_on_server_at is not None
         assert s.get(MessageUserState, (1, anna["message"])) is None
+
+
+def test_restoring_runs_as_its_user(two):
+    """Same mail in both users' mailboxes: only Anna's copy is put back, in her mailbox."""
+    from fake_imap import FakeIMAP
+    from mailanalyzer.actions import ActionService, ImapPool
+    from mailanalyzer.models import MessageUserState
+    state, anna, admin = two.app.state, two.ids[2], two.ids[1]
+    asked = []
+    writer = FakeIMAP(writable=True)
+    svc = ActionService(state.config, state.factory, ImapPool(lambda c: asked.append(c.id) or writer), state.store)
+    with state.factory() as s:
+        grant(s, 1, anna["message"])
+        s.add(Location(message_id=anna["message"], folder_id=admin["folder"], uidvalidity=1, uid=77, flags=""))
+        for loc in s.scalars(select(Location).where(Location.message_id == anna["message"])):
+            loc.removed_at = utcnow()
+        for uid in (1, 2):
+            s.add(MessageUserState(owner_id=uid, message_id=anna["message"], deleted_on_server_at=utcnow()))
+        s.commit()
+    with tenancy.as_user(2):
+        job = svc.restorer.start([anna["message"]])
+        for _ in range(500):
+            if not job.running:
+                break
+            time.sleep(0.01)
+        assert svc.restorer.job(job.id) is job
+    assert job.done == [anna["message"]] and set(asked) == {"box2"} and len(writer.folders["INBOX"].messages) == 1
+    with tenancy.as_user(1):
+        assert svc.restorer.job(job.id) is None
+    with state.factory() as s:
+        assert s.get(MessageUserState, (2, anna["message"])).deleted_on_server_at is None
+        assert s.get(MessageUserState, (1, anna["message"])).deleted_on_server_at is not None

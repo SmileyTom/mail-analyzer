@@ -9,7 +9,7 @@
     <button type="button" class="pane-back">‹ {{ _("Zurück") }}</button>
     {% if p.loc or not upload_only_mode() %}
     {% set off = not p.writable %}
-    {% set why = _("Postfach nur lesend") if p.loc else _("Hochgeladene Mail – liegt in keinem Postfach") %}
+    {% set why = _("Postfach nur lesend") if p.loc else _("Auf dem Server gelöscht – zuerst wiederherstellen") if m.deleted_on_server_at else _("Hochgeladene Mail – liegt in keinem Postfach") %}
     <div class="pb-group">
       <button type="button" data-act="archive" title="{{ why if off else _("Archivieren (e)") }}"{% if off %} disabled{% endif %}><svg class="ficon" aria-hidden="true"><use href="#fi-archive"/></svg><span class="lbl">{{ _("Archivieren") }}</span></button>
       <button type="button" data-act="junk" title="{{ why if off else _("Als Spam markieren (!)") }}"{% if off %} disabled{% endif %}><svg class="ficon" aria-hidden="true"><use href="#fi-junk"/></svg><span class="lbl">{{ _("Spam") }}</span></button>
@@ -114,7 +114,9 @@
         <span>{{ _("Diese Mail enthält") }} {{ p.attached_count }} {{ _("angehängte Mail(s) – z. B. eine als Anhang weitergeleitete Verdachtsmail.") }}</span>
         <button type="submit" class="primary">{{ _("Angehängte Mail analysieren") }}</button>
       </form>{% endif %}
-      {% if m.deleted_on_server_at %}<div class="warn">{{ _("Auf dem Server gelöscht am") }} {{ m.deleted_on_server_at|dt }} {{ _("– nur noch im Archiv.") }}</div>{% endif %}
+      {% if m.deleted_on_server_at %}<div class="warn">{{ _("Auf dem Server gelöscht am") }} {{ m.deleted_on_server_at|dt }} {{ _("– nur noch im Archiv.") }}
+        {% if p.restore and not p.restore.reason %}<button type="button" class="btn restore-mail" data-message="{{ m.id }}">{{ _("Wiederherstellen …") }}</button>
+        {% elif p.restore %}<div class="small">{{ _("Wiederherstellen geht nicht:") }} {{ _(p.restore.reason) }}.{% if not p.raw_missing and not m.truncated %} <a href="/messages/{{ m.id }}/raw?download=1">{{ _(".eml laden") }}</a>{% endif %}</div>{% endif %}</div>{% endif %}
     </div>
     {% if p.thread %}
     <details class="thread-strip" {% if p.thread|length <= 6 %}open{% endif %}>

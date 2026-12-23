@@ -1264,6 +1264,8 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
                  "all_tags": list(s.scalars(select(Tag).order_by(Tag.name))),
                  "compose": bool(config.sending_accounts),
                  "tabs": [(k, label) for k, label in TABS if k in ui.visible_tabs], "tab_hints": TAB_HINTS}
+    if msg.deleted_on_server_at is not None:
+        ctx["restore"] = request.app.state.actions.restorer.plan(s, msg.id)
     if loc is not None:     # "Liegt in: <mailbox> · Posteingang" instead of the internal names
         folders = list(s.scalars(select(Folder).where(Folder.account_id == loc.folder.account_id,
                                                       Folder.removed_at.is_(None))))
@@ -2474,6 +2476,95 @@ async def trash_empty(request: Request, folder_id: int, payload: dict = Body(def
 def _t(request: Request, text: str) -> str:
     with _session(request) as s:
         return translate(text, effective_ui(s, request.app.state.config).language)
+
+
+@app.post("/restore/plan")
+def restore_plan(request: Request, payload: dict = Body(...)):
+    """What can be put back on the mail server, and where to (for the question)."""
+    restorer = request.app.state.actions.restorer
+    config: AppConfig = request.app.state.config
+    with _session(request) as s:
+        plans = [restorer.plan(s, mid) for mid in _deleted_ids(s, payload)]
+        good = [p for p in plans if not p.reason]
+        accounts = {p.account_id for p in good}
+        blocked: dict[str, int] = {}
+        for p in plans:
+            if p.reason:
+                blocked[p.reason] = blocked.get(p.reason, 0) + 1
+        one = next(iter(accounts)) if len(accounts) == 1 else None
+        lang = effective_ui(s, config).language
+        same = {p.folder_id for p in good}
+        return {"count": len(good), "ids": [p.message_id for p in good],
+                "accounts": sorted(config.account(a).name or a for a in accounts),
+                "folder_id": next(iter(same)) if len(same) == 1 else None,
+                "folders": [{"id": t["id"], "label": translate(ROLE_LABELS[t["role"]], lang) if t["role"] else t["name"]}
+                            for t in restorer.targets(s, one)] if one else [],
+                "blocked": [{"reason": translate(r, lang), "count": n} for r, n in blocked.items()]}
+
+
+@app.post("/restore")
+async def restore(request: Request, payload: dict = Body(...)):
+    gate = authweb.require_fresh(request, "actions")
+    if gate is not None:
+        return gate
+    folder = payload.get("folder")
+    if folder is not None and (not isinstance(folder, int) or isinstance(folder, bool) or not 0 < folder < 2 ** 31):
+        raise HTTPException(400, "ungültiges Ziel")
+    with _session(request) as s:
+        ids = _deleted_ids(s, payload)
+    try:
+        job = request.app.state.actions.restorer.start(ids, folder)
+    except ActionError as exc:
+        return JSONResponse({"error": _t(request, str(exc))}, status_code=400)
+    return _restore_state(request, job)
+
+
+@app.get("/restore/{job_id}")
+def restore_state(request: Request, job_id: str):
+    job = request.app.state.actions.restorer.job(job_id)
+    if job is None:
+        raise HTTPException(404, "unknown job")
+    return _restore_state(request, job)
+
+
+def _restore_state(request: Request, job) -> dict:
+    out = {"id": job.id, "running": job.running, "total": job.total, "done": list(job.done)}
+    if not job.running:
+        config: AppConfig = request.app.state.config
+        with _session(request) as s:
+            lang = effective_ui(s, config).language
+            out["failed"] = [{"reason": translate(r, lang), "count": n} for r, n in job.failed.items()]
+            out["folders"] = []
+            for (account_id, folder_id), n in job.folders.items():
+                folders = list(s.scalars(select(Folder).where(Folder.account_id == account_id,
+                                                              Folder.removed_at.is_(None))))
+                acc = config.account(account_id)
+                role = folder_roles(s, account_id, folders, acc).get(folder_id)
+                name = next((f.name for f in folders if f.id == folder_id), "")
+                out["folders"].append({"id": folder_id, "count": n, "label":
+                                       f"{(acc.name if acc else None) or account_id} · "
+                                       f"{translate(ROLE_LABELS[role], lang) if role else name}"})
+    return out
+
+
+def _deleted_ids(s, payload: dict) -> list[int]:
+    """Message ids of the rows picked under "Auf Server gelöscht". A conversation row stands for
+    every deleted mail of the conversation (that matches the tag filter), not only its newest."""
+    out: list[int] = []
+    raw = payload.get("items")
+    raw = raw[:500] if isinstance(raw, list) else []
+    picked = [mid for mid, _ in _selected_items(s, {"items": [
+        {"message_id": i.get("message_id")} if isinstance(i, dict) else i for i in raw]})]
+    flt = search.TagFilter.parse(payload.get("tags"), payload.get("match"))
+    for i, mid in zip(raw, picked):
+        msg = s.get(Message, mid) if i.get("thread") else None
+        if msg is not None and msg.thread_key:
+            out += s.scalars(select(Message.id).where(
+                Message.thread_key == msg.thread_key, search.deleted_for_me(),
+                or_(flt.condition(), Message.id == mid) if flt else true()).order_by(Message.id).limit(500))
+        else:
+            out.append(mid)
+    return list(dict.fromkeys(out))[:500]
 
 
 @app.get("/accounts/{account_id}/folders")

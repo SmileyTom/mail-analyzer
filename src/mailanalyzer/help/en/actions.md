@@ -86,6 +86,21 @@ the app keeps its copy. You'll find it under **Deleted on server** in the sideba
 `is:deleted` in [search](search). The message then says “Deleted on the server on … – only kept in
 the archive.”
 
+### Restoring {#wiederherstellen}
+
+**Restore …** puts the stored copy back on the mail server, with its old date and marked as read. The
+button is in the open message, next to the note “Deleted on the server”; under **Deleted on server**
+you can also select several messages and restore them together.
+
+- **Folder:** suggested is the one the message was in before the trash or junk folder, otherwise the
+  inbox. You can choose another one in the question.
+- **No duplicates:** the app first looks whether the message is still in the target folder, in the
+  last known folder or in the trash. From the trash it only moves it back.
+- **It isn't possible** if the mailbox is “Read only”, switched off or no longer set up, or if the app
+  has stored only the headers. The message then names the reason.
+
+If a message is still in the trash you don't need this: just move it back from there.
+
 [[details:How the app notices moves and deletions]]
 When a message is missing from a folder, the app waits a while (15 minutes by default). If the same
 content shows up in another folder, the message counts as moved; otherwise as removed from the
