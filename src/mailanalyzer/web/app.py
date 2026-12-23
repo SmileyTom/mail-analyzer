@@ -25,7 +25,7 @@ from starlette.concurrency import run_in_threadpool
 from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
 from markupsafe import Markup, escape
-from sqlalchemy import String, and_, case, cast, delete, exists, func, literal, select
+from sqlalchemy import String, and_, case, cast, delete, exists, func, literal, or_, select, true
 from sqlalchemy.orm import Session
 
 from .. import __version__, appconfig, health, importing, search, tenancy
@@ -899,6 +899,7 @@ def _light_filter(ctx, m, strict=True):
 
 templates.env.filters["light"] = _light_filter
 templates.env.filters["excerpt"] = _excerpt
+templates.env.filters["tag_query"] = search.tag_query
 templates.env.filters["size"] = fmt_size
 templates.env.globals["event_label"] = lambda t: EVENT_LABELS.get(t, t)
 templates.env.globals["version"] = __version__
@@ -1057,10 +1058,10 @@ def _url(**params) -> str:
     return "/mail?" + urlencode({k: v for k, v in params.items() if v not in (None, "", 0)})
 
 
-def _message_list(s: Session, view: str, folder: Folder | None, q: str, page: int, size: int,
-                  dialect: str = "postgresql", threads: bool = False, order: str = "relevance",
-                  accounts: list[str] | None = None):
-    """Rows (message, location or None, number of messages in the conversation).
+def _list_base(s: Session, view: str, folder: Folder | None, q: str, dialect: str,
+               accounts: list[str] | None = None):
+    """What a view (or folder) with a search shows, before tag filter, order and pages:
+    statement, sort column, with location?, parsed search.
     ``accounts``: the set-up mailboxes – "All inboxes" and "Contacts" show only theirs. A mailbox
     taken out of the app keeps its mails in "All messages" and the search, but its inbox would
     show every mail a second time once the same mailbox is set up again."""
@@ -1106,6 +1107,16 @@ def _message_list(s: Session, view: str, folder: Folder | None, q: str, page: in
         policy = keystore.load_policy(s)
         stmt, pq = search.apply(stmt, q, dialect, decrypted_for=tenancy.user_id()
                                 if policy.enabled and policy.keep_plaintext else None)
+    return stmt, sort, with_loc, pq
+
+
+def _message_list(s: Session, view: str, folder: Folder | None, q: str, page: int, size: int,
+                  dialect: str = "postgresql", threads: bool = False, order: str = "relevance",
+                  accounts: list[str] | None = None, tags: search.TagFilter | None = None):
+    """Rows (message, location or None, number of messages in the conversation)."""
+    stmt, sort, with_loc, pq = _list_base(s, view, folder, q, dialect, accounts)
+    if tags:
+        stmt = stmt.where(tags.condition())
     errors = pq.errors if pq else []
     score = search.rank(pq) if pq and order == "relevance" else None
 
@@ -1390,14 +1401,17 @@ def mail(
     msg: int | None = None,
     tab: str = "message",
     loc: int | None = None,
-    scope: str = "all",
+    scope: str = "",
     order: str = "relevance",
     out: int | None = None,
     draft: int | None = None,
     saved: str = "",
     error: str = "",
+    tags: str = "",
+    match: str = "",
 ):
     config: AppConfig = request.app.state.config
+    tag_filter = search.TagFilter.parse(tags, match)
     special = view if view in ("drafts", "outbox") and not q.strip() and not folder else None
     if special and not config.sending_accounts:
         special, view = None, "inbox"
@@ -1410,7 +1424,9 @@ def mail(
         # Like Apple Mail: a search covers all messages (every account, deleted
         # and uploaded ones) unless the user narrows it to the current folder/view.
         scopable = bool(q.strip()) and (current_folder is not None or view != "all")
-        search_all = scopable and scope != "here"
+        # With a tag filter it starts in the view that is being filtered.
+        default_scope = "here" if tag_filter else "all"
+        search_all = scopable and (scope if scope in ("here", "all") else default_scope) == "all"
         if special:      # drafts and outbox: their own list in the same layout
             messages, has_more, search_errors = [], False, []
             extra = (composeweb.drafts_context(s, config, draft) if special == "drafts"
@@ -1422,7 +1438,8 @@ def mail(
             messages, has_more, search_errors = _message_list(
                 s, "all" if search_all else view, None if search_all else current_folder,
                 q.strip(), page, ui.page_size, request.app.state.dialect, threads=ui.threads,
-                order="date" if order == "date" else "relevance", accounts=[a.id for a in config.accounts])
+                order="date" if order == "date" else "relevance", accounts=[a.id for a in config.accounts],
+                tags=tag_filter)
         hl_terms = search.terms(search.parse(q.strip())) if q.strip() else []
         selected = s.get(Message, msg) if msg else None
         pane = _pane_context(request, s, selected, tab, loc, remote) if selected else None
@@ -1432,8 +1449,9 @@ def mail(
             title = {"inbox": "Alle Posteingänge", "deleted": "Auf Server gelöscht",
                      "all": "Alle Nachrichten", "uploads": "Hochgeladen", "contacts": "Kontakte",
                      "contacts_all": "Kontakte", "drafts": "Entwürfe", "outbox": "Postausgang"}.get(view, view)
-        base = {"view": None if current_folder else view, "folder": folder, "q": q,
-                "scope": "here" if scopable and not search_all else None,
+        list_scope = ("all" if search_all else "here") if scopable else None
+        base = {"view": None if current_folder else view, "folder": folder, "q": q, **tag_filter.params,
+                "scope": list_scope if list_scope != default_scope else None,
                 "order": "date" if (hl_terms and order == "date") else None}
         side_hidden = sidebar_hidden(ui, config)
         folded = _folded(request)
@@ -1446,6 +1464,12 @@ def mail(
             **extras,
             "tag_side": side_tags(extras["tag_list"], "name" if request.cookies.get(TAG_ORDER_COOKIE) == "name"
                                   else "count", folded),
+            "tag_filter": tag_filter,
+            "tag_chips": _tag_chips(extras["tag_list"], tag_filter),
+            "list_scope": list_scope,
+            # folders and views keep the filter if the user wants that (Settings → Display)
+            "side_filter": "&" + urlencode({k: v for k, v in tag_filter.params.items() if v})
+            if tag_filter and ui.tag_filter == "keep" else "",
             "list_tags": _tags_of(s, [m.id for m, _, _ in messages]),
             "dec_subjects": _decrypted_subjects(s, [m.id for m, _, _ in messages]),
             "palette": PALETTE,
@@ -1490,6 +1514,42 @@ def mail(
             "search_errors": search_errors,
             "special": special, "saved": saved, "error": error, **extra,
         })
+
+
+def _tag_chips(tag_list: list, flt: search.TagFilter) -> list[dict]:
+    """The active filter, one entry per tag. A tag deleted meanwhile stays visible as
+    such: dropping it silently would suddenly show the whole folder."""
+    known = {t.id: t for t, _ in tag_list}
+    chips = [{"name": known[i].name if i in known else None, "color": known[i].color if i in known else None,
+              "untagged": False, "rest": flt.without(i).params} for i in flt.ids]
+    if flt.untagged:
+        chips.append({"name": None, "color": None, "untagged": True, "rest": flt.without("none").params})
+    return chips
+
+
+@app.get("/mail/tags", response_class=HTMLResponse)
+def mail_tags(request: Request, view: str = "inbox", folder: int | None = None, q: str = "",
+              scope: str = "", tags: str = "", match: str = ""):
+    """The list behind "Tags ▾": every tag with its number of mails in this view (before
+    the filter). Asked for when it is opened, so the mail page does not pay for it."""
+    config: AppConfig = request.app.state.config
+    flt = search.TagFilter.parse(tags, match)
+    with _session(request) as s:
+        current = s.get(Folder, folder) if folder else None
+        if folder and current is None:
+            raise HTTPException(404, "folder not found")
+        if q.strip() and scope == "all":
+            view, current = "all", None
+        stmt, _, _, _ = _list_base(s, view, current, q.strip(), request.app.state.dialect,
+                                   [a.id for a in config.accounts])
+        ids = stmt.with_only_columns(Message.id).distinct().subquery()
+        counts = dict(s.execute(select(MessageTag.tag_id, func.count()).where(
+            MessageTag.message_id.in_(select(ids.c.id))).group_by(MessageTag.tag_id)).all())
+        tagged = select(MessageTag.message_id).join(Tag, Tag.id == MessageTag.tag_id)
+        untagged = s.scalar(select(func.count()).select_from(ids).where(ids.c.id.not_in(tagged))) or 0
+        rows = side_tags([(t, counts.get(t.id, 0)) for t in s.scalars(select(Tag))], "count", set())["rows"]
+        return templates.TemplateResponse(request, "_tagfilter.html", {
+            "rows": rows, "untagged": untagged, "flt": flt, "search_from": TAG_TOP})
 
 
 @app.get("/mail/stamp")
@@ -2143,8 +2203,9 @@ async def actions(request: Request, payload: dict = Body(...)):
         raise HTTPException(400, "keine Mails ausgewählt")
     threads = {i for i, raw in enumerate(raw_items[:500]) if isinstance(raw, dict) and raw.get("thread")}
     if threads:
+        flt = search.TagFilter.parse(payload.get("tags"), payload.get("match"))
         with _session(request) as s:
-            items = _whole_threads(s, items, threads)
+            items = _whole_threads(s, items, threads, flt)
     target = payload.get("target")
     if target is not None and not isinstance(target, (str, int)):
         raise HTTPException(400, "ungültiges Ziel")
@@ -2155,9 +2216,10 @@ async def actions(request: Request, payload: dict = Body(...)):
     return _localized(request, result.as_dict())
 
 
-def _whole_threads(s, items: list, threads: set[int]) -> list:
+def _whole_threads(s, items: list, threads: set[int], flt: search.TagFilter | None = None) -> list:
     """A conversation row in the list stands for every mail of the conversation
-    in the same folder, not only its newest (SR4 C-08)."""
+    in the same folder, not only its newest (SR4 C-08). Under a tag filter it stands
+    for the mails that match: the others are not shown and must not move unseen."""
     out: list = []
     for n, (mid, lid) in enumerate(items):
         found = []
@@ -2167,7 +2229,9 @@ def _whole_threads(s, items: list, threads: set[int]) -> list:
                 found = s.execute(select(Location.message_id, Location.id)
                                   .join(Message, Message.id == Location.message_id)
                                   .where(Location.folder_id == loc.folder_id, Location.removed_at.is_(None),
-                                         Message.thread_key == msg.thread_key)
+                                         Message.thread_key == msg.thread_key,
+                                         # the row's own mail always counts (its tag may just be gone)
+                                         or_(flt.condition(), Message.id == mid) if flt else true())
                                   .order_by(Location.id).limit(500)).all()
         for item in [tuple(r) for r in found] or [(mid, lid)]:
             if item not in out:
@@ -2475,6 +2539,8 @@ def _display_values(form) -> dict:
         "explain_expert": form.get("explain_expert") == "on",
         "help_marks": form.get("help_marks") == "on",
     }
+    if form.get("tag_filter"):
+        values["tag_filter"] = str(form.get("tag_filter"))
     if form.get("palette"):
         values["palette"] = str(form.get("palette"))
     if form.get("language"):

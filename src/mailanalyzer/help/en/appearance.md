@@ -90,6 +90,8 @@ where there's something to learn.
 ## Message list {#mail-liste}
 
 - **Group messages by conversation** – like the [Conversations](mail-list#unterhaltungen) button.
+- **Tag filter when changing folders** – whether the [tag filter](tags-searches#filtern) above the list
+  ends (“clear it”) or comes along (“keep it”).
 - **DKIM/SPF/DMARC badges in the list** – small check results next to each message (in the expert
   view).
 - **Brand logos in the message list too** – see [BIMI](bimi).

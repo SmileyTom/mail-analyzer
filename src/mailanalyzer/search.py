@@ -19,6 +19,7 @@ Filters use ``key:value``; quote values with spaces: ``subject:"Ihre Rechnung"``
 
 from __future__ import annotations
 
+import re
 import shlex
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -159,6 +160,62 @@ def _condition(key: str, value: str, pq: ParsedQuery):
         return Message.date >= d if key == "after" else Message.date < d
     pq.errors.append(f"Unbekannter Filter: {key}:{value}")
     return None
+
+
+MAX_TAGS = 50
+
+
+@dataclass(frozen=True)
+class TagFilter:
+    """The tag filter above the message list: tags by number (a renamed tag keeps
+    its filter), "none" for mails without a tag; any of them, or all of them."""
+
+    ids: tuple[int, ...] = ()
+    untagged: bool = False
+    all: bool = False
+
+    @classmethod
+    def parse(cls, tags, match="") -> TagFilter:
+        """From the address or a request: ``tags=3,7,none&match=all`` – anything else is ignored."""
+        parts = [p.strip() for p in tags[:1000].split(",")] if isinstance(tags, str) else []
+        ids = tuple(dict.fromkeys(int(p) for p in parts if re.fullmatch(r"[0-9]{1,9}", p)))[:MAX_TAGS]
+        untagged = "none" in parts
+        # "all of them" needs two tags, and no mail has a tag and none at once
+        return cls(ids, untagged, match == "all" and len(ids) > 1 and not untagged)
+
+    def __bool__(self) -> bool:
+        return bool(self.ids or self.untagged)
+
+    @property
+    def tags(self) -> str:
+        return ",".join([str(i) for i in self.ids] + (["none"] if self.untagged else []))
+
+    @property
+    def params(self) -> dict:
+        return {"tags": self.tags or None, "match": "all" if self.all else None}
+
+    def without(self, part: int | str) -> TagFilter:
+        ids = tuple(i for i in self.ids if i != part)
+        return TagFilter(ids, self.untagged and part != "none", self.all and len(ids) > 1)
+
+    def condition(self):
+        """SQL condition on Message; only the current user's own tags count."""
+        own = select(Tag.id).where(Tag.owner_id == tenancy.owner_default())
+
+        def tagged(*conds):
+            return exists(select(MessageTag.message_id).where(
+                MessageTag.message_id == Message.id, MessageTag.tag_id.in_(own), *conds))
+        if self.all:
+            return and_(*(tagged(MessageTag.tag_id == i) for i in self.ids))
+        conds = [tagged(MessageTag.tag_id.in_(self.ids))] if self.ids else []
+        if self.untagged:
+            conds.append(not_(tagged()))
+        return or_(*conds)
+
+
+def tag_query(name: str) -> str:
+    """The search for one tag; quotes and backslashes in the name are escaped for shlex."""
+    return 'tag:"' + name.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
 def terms(pq: ParsedQuery) -> list[str]:

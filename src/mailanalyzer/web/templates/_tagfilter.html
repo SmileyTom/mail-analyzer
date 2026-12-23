@@ -1,0 +1,16 @@
+{# The list behind "Tags ▾" above the mails: loaded when opened (/mail/tags), so the numbers are those of the view #}
+{% macro line(value, checked, name, n, color="", key="") -%}
+<label class="tf-row{% if not n %} unused{% endif %}" data-key="{{ key }}">
+  <input type="checkbox" value="{{ value }}"{% if checked %} checked{% endif %}>
+  {% if color %}<span class="dot" data-tag-color="{{ color }}"></span>{% else %}<span class="dot none"></span>{% endif %}<span class="tf-name">{{ name }}</span><span class="count" title="{{ _("Mails in dieser Ansicht") }}">{{ n }}</span>
+</label>
+{%- endmacro %}
+{% if rows|length > search_from %}<input type="search" class="tf-search" placeholder="{{ _("Tag suchen …") }}" aria-label="{{ _("Tags filtern") }}" autocomplete="off" spellcheck="false">{% endif %}
+<div class="tf-rows">
+  {% for t, n, key in rows %}{{ line(t.id, t.id in flt.ids, t.name, n, t.color, key) }}{% endfor %}
+</div>
+<p class="tf-none muted" hidden>{{ _("Kein Tag passt.") }}</p>
+<div class="tf-foot">
+  {{ line("none", flt.untagged, _("Ohne Tag"), untagged) }}
+  <button type="button" class="tf-close">{{ _("Schließen") }}</button>
+</div>

@@ -10,6 +10,7 @@ summary: >-
 
 The search box is at the top of the mail view; [[key:/]] jumps into it. Search covers **all**
 messages: every mailbox, every folder, including uploaded messages and those deleted on the server.
+Only with an active [tag filter](tags-searches#filtern) it starts in the filtered view.
 
 ## Free text {#freitext}
 

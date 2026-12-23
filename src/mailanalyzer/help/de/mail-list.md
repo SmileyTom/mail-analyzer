@@ -61,7 +61,7 @@ Kleine Zeichen helfen beim Überblick:
 - 👤 bei Absendern aus dem Adressbuch, rot bei einer Abweichung,
 - 📎 Anhang, ⚠ kritische Auffälligkeit, „gelöscht“ für auf dem Server gelöschte Mails,
 - ★ für markierte Mails – ein Klick auf den Stern markiert, ohne die Mail zu öffnen,
-- deine Tags unter dem Betreff.
+- deine Tags unter dem Betreff – ein Klick darauf [filtert die Ansicht](tags-searches#filtern).
 
 Neue Mails erscheinen von selbst: Die Seite schaut alle 20 Sekunden nach und behält dabei die
 geöffnete Mail, deine Auswahl und die Scroll-Position. Unten wechseln „← Neuere“ und
@@ -78,8 +78,10 @@ neben dem Absender sagt, wie viele Mails der Unterhaltung in dieser Ansicht lieg
 
 - Im Lesebereich listet „Unterhaltung“ alle Mails des Verlaufs – auch aus anderen Ordnern.
 - Wählst du eine Unterhaltungszeile aus und archivierst sie, gilt das für **alle** ihre Mails
-  in diesem Ordner.
-- Die Knöpfe in der geöffneten Mail wirken nur auf die angezeigte Mail.
+  in diesem Ordner – bei aktivem [Tag-Filter](tags-searches#filtern) nur für die passenden.
+- Dasselbe gilt für Archivieren, Spam, Papierkorb, Verschieben, Ungelesen und Markieren in der
+  geöffneten Mail, wenn sie in der Liste als Unterhaltungszeile steht. Öffnest du eine andere Mail
+  des Verlaufs über „Unterhaltung“, wirken die Knöpfe nur auf diese.
 
 ## Dichte und Spalten {#dichte}
 

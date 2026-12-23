@@ -269,6 +269,8 @@ class UIConfig(BaseModel):
     sidebar_hidden: list[str] = Field(default_factory=list)
     language: Literal["de", "en"] = "de"
     threads: bool = False             # group the message list by conversation
+    # the tag filter above the list when another folder or view is opened
+    tag_filter: Literal["clear", "keep"] = "clear"
     # Simple view for non-experts: traffic light, real sender, plain language.
     view: Literal["expert", "simple"] = "expert"
     simple_traffic_light: bool = True   # traffic light in list and message

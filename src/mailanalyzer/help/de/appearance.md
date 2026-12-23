@@ -93,6 +93,8 @@ du, wo es etwas zu erfahren gibt.
 ## Mail-Liste {#mail-liste}
 
 - **Mails nach Unterhaltung gruppieren** – wie der Knopf [Unterhaltungen](mail-list#unterhaltungen).
+- **Tag-Filter beim Ordnerwechsel** – ob der [Tag-Filter](tags-searches#filtern) über der Liste endet
+  („aufheben“) oder mitgeht („beibehalten“).
 - **DKIM/SPF/DMARC-Badges in der Liste** – kleine Prüfergebnisse neben jeder Mail (in der
   Expertenansicht).
 - **Markenlogos auch in der Mail-Liste** – siehe [BIMI](bimi).

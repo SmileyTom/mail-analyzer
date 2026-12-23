@@ -2,7 +2,7 @@
 title: Tags und gespeicherte Suchen
 section: tidy
 order: 20
-keywords: [Tag, Schlagwort, Label, Farbe, gespeicherte Suche, Suche speichern, Seitenleiste, lokal]
+keywords: [Tag, filtern, Tag-Filter, Schlagwort, Label, Farbe, gespeicherte Suche, Suche speichern, Seitenleiste, lokal]
 summary: >-
   Tags sind Schlagworte nur in der App – der Server merkt davon nichts. Gespeicherte Suchen legen
   eine Suche als Eintrag in die Seitenleiste.
@@ -22,6 +22,31 @@ in der App und werden **nie auf den Mailserver geschrieben**.
   eigene Farbe oder „Automatisch“.
 - **Umbenennen und löschen:** unter [Einstellungen → Darstellung → Tags](/settings?tab=display).
   Löschen entfernt den Tag von allen Mails; die Mails selbst bleiben.
+
+### Eine Ansicht nach Tags filtern {#filtern}
+
+Die Seitenleiste zeigt alle Mails mit einem Tag. Willst du nur **im aktuellen Ordner** oder in
+einer Ansicht wie „Alle Posteingänge“ danach filtern, nimmst du die Zeile über der Liste:
+
+- **Tags ▾** öffnet alle Tags mit der Zahl ihrer Mails in dieser Ansicht. Hake einen oder mehrere
+  an; die Liste ändert sich sofort. **Ohne Tag** zeigt Mails, die noch keinen Tag haben.
+- **Schneller:** Klick auf einen Tag in der Mail-Liste oder in der geöffneten Mail. Es gilt dann nur
+  dieser Tag; ein zweiter Klick hebt den Filter auf. Am Handy geht das in der geöffneten Mail, in
+  der Liste öffnet Antippen die Mail.
+- **Mehrere Tags:** „eins davon“ zeigt Mails mit mindestens einem der Tags, „alle“ nur solche, die
+  alle tragen.
+- **Aufheben:** × an einem Tag nimmt ihn heraus, **Zurücksetzen** hebt den ganzen Filter auf.
+
+Eine Suche wirkt zusätzlich zum Filter und beginnt dann in der gefilterten Ansicht; **Überall** ist
+einen Klick entfernt. „Suche speichern“ merkt sich nur die Suche, nicht den Filter.
+
+Öffnest du einen anderen Ordner, endet der Filter. Soll er mitgehen, stelle unter
+[Einstellungen → Darstellung → Mail-Liste](/settings?tab=display) „Tag-Filter beim Ordnerwechsel“
+auf „beibehalten“. Ein Klick auf einen Tag oder eine gespeicherte Suche in der Seitenleiste beginnt
+immer ohne Filter.
+
+Bei gruppierten [Unterhaltungen](mail-list#unterhaltungen) zählen nur die passenden Mails. Auch
+Archivieren, Verschieben oder Papierkorb treffen dann nur diese.
 
 ### Viele Tags {#viele-tags}
 

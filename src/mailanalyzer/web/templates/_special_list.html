@@ -5,7 +5,7 @@
 {% if special == "drafts" %}
   {% for d in draft_rows %}
   <li class="{% if draft_selected and d.id == draft_selected.id %}selected{% endif %}">
-    <a href="/mail?view=drafts&amp;draft={{ d.id }}">
+    <a href="/mail?view=drafts&amp;draft={{ d.id }}{{ side_filter }}">
       <div class="row1"><span class="from">{{ d.to_addrs|truncate(60) or _("(kein Empfänger)") }}</span><span class="date">{{ d.updated_at|dt }}</span></div>
       <div class="subject">{{ d.subject or _("(kein Betreff)") }}</div>
       <div class="snippet">{% if d.state == "queued" %}<span class="pill">{{ _("wird gesendet") }}</span> {% endif %}{{ (d.body or "")|truncate(160) }}</div>
@@ -18,7 +18,7 @@
   {% if not send_enabled %}<li class="empty">{{ _("Senden ist nicht eingerichtet (compose.enabled und send.enabled in config.yaml).") }}</li>{% endif %}
   {% for r in out_rows %}
   <li class="state-{{ r.state }}{% if out_selected and r.id == out_selected.id %} selected{% endif %}">
-    <a href="/mail?view=outbox&amp;out={{ r.id }}">
+    <a href="/mail?view=outbox&amp;out={{ r.id }}{{ side_filter }}">
       <div class="row1"><span class="from">{{ names.get(r.account_id, r.account_id) }}</span><span class="date">{{ r.created_at|dt }}</span></div>
       <div class="subject">{% if r.subject is hidden_subject %}<span class="hidden-subject">🔒 {{ _("Verschlüsselter Betreff") }}</span>{% else %}{{ r.subject or _("(kein Betreff)") }}{% endif %}</div>
       <div class="snippet"><span class="pill out-{{ r.state }}">{{ _(out_states.get(r.state, r.state)) }}</span>{% if r.kind == "test" %} <span class="pill">{{ _("Testmail") }}</span>{% endif %}

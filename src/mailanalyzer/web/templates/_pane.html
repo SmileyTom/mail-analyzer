@@ -132,7 +132,7 @@
     </details>
     {% endif %}
     <div class="tagbar">
-      {% for t in p.tags %}<span class="tag" data-tag-color="{{ t.color }}">{{ t.name }}<button type="button" class="tag-remove" data-tag-id="{{ t.id }}" title="{{ _("Tag entfernen") }}">×</button></span>{% endfor %}
+      {% for t in p.tags %}<span class="tag" data-tag-color="{{ t.color }}"><button type="button" class="tag-name" data-tag-id="{{ t.id }}" title="{{ _("Aktuelle Ansicht nach „{tag}“ filtern", tag=t.name) }}">{{ t.name }}</button><button type="button" class="tag-remove" data-tag-id="{{ t.id }}" title="{{ _("Tag entfernen") }}">×</button></span>{% endfor %}
       <form class="tag-add"><input name="tag" list="all-tags" placeholder="{{ _("+ Tag") }}" maxlength="64" autocomplete="off"></form>
       <datalist id="all-tags">{% for t in p.all_tags %}<option value="{{ t.name }}">{% endfor %}</datalist>
     </div>

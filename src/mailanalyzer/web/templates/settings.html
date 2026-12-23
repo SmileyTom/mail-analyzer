@@ -103,6 +103,10 @@
           {% call kit.group(_("Mail-Liste")) %}
             {% call kit.row(_("Mails pro Seite")) %}<input type="number" name="page_size" min="10" max="500" value="{{ ui.page_size }}">{% endcall %}
             {{ kit.switch("threads", ui.threads, _("Mails nach Unterhaltung gruppieren"), _("Antworten erscheinen unter der ersten Mail einer Unterhaltung.")) }}
+            {% call kit.row(_("Tag-Filter beim Ordnerwechsel"), _("Ob der Filter „Tags“ über der Liste weiter gilt, wenn du einen anderen Ordner oder eine andere Ansicht öffnest.")) %}<select name="tag_filter">
+              <option value="clear" {% if ui.tag_filter == "clear" %}selected{% endif %}>{{ _("aufheben") }}</option>
+              <option value="keep" {% if ui.tag_filter == "keep" %}selected{% endif %}>{{ _("beibehalten") }}</option>
+            </select>{% endcall %}
             {{ kit.switch("list_badges", ui.list_badges, _("DKIM/SPF/DMARC-Badges in der Liste"), _("Kleine Prüfergebnisse neben jeder Mail.")) }}
             {{ kit.switch("bimi_in_list", ui.bimi_in_list, _("Markenlogos auch in der Mail-Liste"), dep="bimi_logos=!off") }}
           {% endcall %}

@@ -2,7 +2,7 @@
 title: Tags and saved searches
 section: tidy
 order: 20
-keywords: [tag, label, keyword, colour, saved search, save search, sidebar, local]
+keywords: [tag, filter, tag filter, label, keyword, colour, saved search, save search, sidebar, local]
 summary: >-
   Tags are labels that live only in the app – the server never sees them. Saved searches put a
   search into the sidebar.
@@ -22,6 +22,30 @@ are **never written to the mail server**.
   colour or “Automatic”.
 - **Rename and delete:** under [Settings → Appearance → Tags](/settings?tab=display). Deleting
   removes the tag from all messages; the messages themselves stay.
+
+### Filtering a view by tags {#filtern}
+
+The sidebar shows every message with a tag. To filter only **the current folder** or a view such as
+“All inboxes”, use the row above the list:
+
+- **Tags ▾** opens all tags with the number of their messages in this view. Tick one or more; the
+  list changes at once. **Without a tag** shows messages that have no tag yet.
+- **Quicker:** click a tag in the message list or in the open message. Only that tag then applies; a
+  second click removes the filter. On a phone this works in the open message; in the list, tapping
+  opens the message.
+- **Several tags:** “any of them” shows messages with at least one of the tags, “all” only those that
+  carry all of them.
+- **Removing:** × on a tag takes it out, **Reset** removes the whole filter.
+
+A search applies on top of the filter and then starts in the filtered view; **Everywhere** is one
+click away. “Save search” remembers the search only, not the filter.
+
+Opening another folder ends the filter. To take it along, set “Tag filter when changing folders” to
+“keep it” under [Settings → Appearance → Message list](/settings?tab=display). A click on a tag or a
+saved search in the sidebar always starts without the filter.
+
+With grouped [conversations](mail-list#unterhaltungen), only the matching messages count. Archive,
+move and trash then act on those only.
 
 ### Many tags {#viele-tags}
 

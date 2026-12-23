@@ -9,7 +9,8 @@ summary: >-
 ---
 
 Das Suchfeld steht oben in der Mail-Ansicht; [[key:/]] springt hinein. Die Suche durchsucht
-**alle** Mails: alle Postfächer, alle Ordner, auch hochgeladene und auf dem Server gelöschte.
+**alle** Mails: alle Postfächer, alle Ordner, auch hochgeladene und auf dem Server gelöschte. Nur
+mit aktivem [Tag-Filter](tags-searches#filtern) beginnt sie in der gefilterten Ansicht.
 
 ## Freitext {#freitext}
 

@@ -218,7 +218,7 @@
   }
 
   async function liveRefresh() {
-    const list = $(".messages");
+    const list = $(".messages"), key = shownList;
     if (!list) return;
     let doc;
     try {
@@ -227,7 +227,8 @@
       doc = new DOMParser().parseFromString(await res.text(), "text/html");
     } catch (e) { return; }
     const freshList = doc.querySelector(".messages");
-    if (!freshList) return;
+    if (!freshList || key !== shownList) return;   // the filter changed meanwhile
+    swapFilterBar(doc);
     const side = $(".sidebar"), freshSide = doc.querySelector(".sidebar");
     if (side && freshSide) {
       const top = side.scrollTop; side.innerHTML = freshSide.innerHTML; side.scrollTop = top; applyTagColors(side);
@@ -272,12 +273,15 @@
   // After a change in the pane (tags): bring list row and sidebar (tag counts)
   // up to date without reloading the page or losing the selection.
   async function refreshListAndSidebar(ids) {
+    const key = shownList;
     let doc;
     try {
       const res = await fetch(window.location.href, { credentials: "same-origin" });
       if (!res.ok) return;
       doc = new DOMParser().parseFromString(await res.text(), "text/html");
     } catch (e) { return; }
+    if (key !== shownList) return;
+    swapFilterBar(doc);
     const side = $(".sidebar"), fresh = doc.querySelector(".sidebar");
     if (side && fresh) { const top = side.scrollTop; side.innerHTML = fresh.innerHTML; side.scrollTop = top; applyTagColors(side); }
     ids.forEach(function (id) {
@@ -290,6 +294,153 @@
       if (tags && snippet) { const copy = document.importNode(tags, true); snippet.after(copy); applyTagColors(copy); }
     });
   }
+
+  // ------------------------------------------------------------ tag filter
+  // The filter lives in the address (tags=3,7&match=all). Changing it replaces the list
+  // and the sidebar and keeps the open mail; back and forward go through the filters.
+  const PANE_PARAMS = ["msg", "tab", "loc"];
+  function listKey(href) {
+    const url = new URL(href, window.location.origin);
+    PANE_PARAMS.forEach(function (k) { url.searchParams.delete(k); });
+    return url.pathname + url.search;
+  }
+  let shownList = listKey(window.location.href), listToken = 0;
+
+  function swapFilterBar(doc) {
+    const bar = $(".filter-bar"), fresh = doc.querySelector(".filter-bar");
+    if (!bar || !fresh) return;
+    const copy = document.importNode(fresh, true), pop = $(".tagfilter-pop");
+    bar.replaceWith(copy);
+    applyTagColors(copy);
+    $(".filter-open", copy).setAttribute("aria-expanded", String(!!pop && !pop.hidden));
+  }
+
+  // opts.push / opts.replace: how the address changes (none when it already has: back/forward)
+  async function showList(href, opts) {
+    const key = listKey(href), token = ++listToken;
+    let doc;
+    try {
+      const res = await fetch(key, { credentials: "same-origin" });
+      if (token !== listToken) return;
+      doc = res.ok && new DOMParser().parseFromString(await res.text(), "text/html");
+    } catch (e) {
+      if (token === listToken) toast(T("Server nicht erreichbar – Verbindung prüfen"), { error: true });
+      return;
+    }
+    if (token !== listToken) return;
+    const list = $(".list"), fresh = doc && doc.querySelector(".list .messages") && doc.querySelector(".list");
+    if (!list || !fresh) { window.location.href = key; return; }     // e.g. logged out meanwhile
+    shownList = key;
+    if (opts.push || opts.replace) {
+      const url = new URL(key, window.location.origin), now = new URL(window.location.href);
+      if (mobileMq.matches) showPane(false);        // one column: show the filtered list
+      else PANE_PARAMS.forEach(function (k) { const v = now.searchParams.get(k); if (v) url.searchParams.set(k, v); });
+      history[opts.push ? "pushState" : "replaceState"]({}, "", url);
+    }
+    const inner = $(".pane-inner"), pop = $(".tagfilter-pop");
+    list.innerHTML = fresh.innerHTML;
+    list.scrollTop = 0;
+    applyTagColors(list);
+    anchorLi = cursorLi = null;
+    updateSelbar();
+    if (inner) markOpen(inner.dataset.message);
+    const open = $(".filter-open", list);
+    if (open) open.setAttribute("aria-expanded", String(!!pop && !pop.hidden));
+    const side = $(".sidebar"), freshSide = doc.querySelector(".sidebar");
+    if (side && freshSide) { const top = side.scrollTop; side.innerHTML = freshSide.innerHTML; side.scrollTop = top; applyTagColors(side); }
+    // a search from here on keeps the filter
+    const form = $("form.search"), freshForm = doc.querySelector("form.search");
+    if (form && freshForm) {
+      $$("input[type=hidden]", form).forEach(function (el) { el.remove(); });
+      $$("input[type=hidden]", freshForm).reverse().forEach(function (el) { form.prepend(document.importNode(el, true)); });
+    }
+  }
+
+  // the address of the shown list with these tags (numbers, or "none")
+  function filterHref(tags) {
+    const bar = $(".filter-bar"), url = new URL(bar.dataset.base, window.location.origin);
+    if (tags.length) url.searchParams.set("tags", tags.join(","));
+    if (tags.length > 1 && bar.dataset.match === "all") url.searchParams.set("match", "all");
+    return url.pathname + url.search;
+  }
+  // a click on a tag: only this one – a second click takes the filter away again
+  function filterByTag(id) {
+    const bar = $(".filter-bar");
+    if (bar) showList(filterHref(bar.dataset.tags === String(id) ? [] : [id]), { push: true });
+  }
+
+  let filterPushed = false, filterToken = 0;
+  function closeTagFilter(focus) {
+    const pop = $(".tagfilter-pop"), btn = $(".filter-open");
+    filterToken++;
+    if (!pop || pop.hidden) return;
+    pop.hidden = true;
+    pop.textContent = "";
+    if (btn) { btn.setAttribute("aria-expanded", "false"); if (focus) btn.focus(); }
+  }
+  async function openTagFilter(btn) {
+    const pop = $(".tagfilter-pop"), bar = $(".filter-bar");
+    if (!pop || !bar) return;
+    if (!pop.hidden) { closeTagFilter(true); return; }
+    const url = new URL(filterHref(bar.dataset.tags ? bar.dataset.tags.split(",") : []), window.location.origin);
+    const token = ++filterToken;
+    let html;
+    try {
+      const res = await fetch("/mail/tags" + url.search, { credentials: "same-origin" });
+      if (!res.ok || res.redirected) throw new Error("HTTP " + res.status);
+      html = await res.text();
+    } catch (e) { toast(T("Fehler beim Laden"), { error: true }); return; }
+    if (token !== filterToken) return;
+    pop.innerHTML = html;
+    applyTagColors(pop);
+    filterPushed = false;
+    pop.hidden = false;
+    btn = $(".filter-open") || btn;
+    btn.setAttribute("aria-expanded", "true");
+    const r = btn.getBoundingClientRect();
+    pop.style.setProperty("left", Math.max(8, Math.min(r.left, window.innerWidth - pop.offsetWidth - 8)) + "px");
+    pop.style.setProperty("top", Math.max(8, Math.min(r.bottom + 4, window.innerHeight - pop.offsetHeight - 8)) + "px");
+    const first = (!mobileMq.matches && $(".tf-search", pop)) || $("input[type=checkbox]", pop);
+    if (first) first.focus();
+  }
+  document.addEventListener("click", function (ev) {
+    const btn = ev.target.closest(".filter-open");
+    if (btn) { openTagFilter(btn); return; }
+    if (ev.target.closest(".tf-close")) { closeTagFilter(true); return; }
+    if (!ev.target.closest(".tagfilter-pop")) closeTagFilter(false);
+    const link = ev.target.closest("a.tf-link");
+    if (link && ev.button === 0 && !(ev.metaKey || ev.ctrlKey || ev.shiftKey)) {
+      ev.preventDefault();
+      showList(link.getAttribute("href"), { push: true });
+    }
+  });
+  document.addEventListener("change", function (ev) {
+    if (!ev.target.matches(".tagfilter-pop input[type=checkbox]")) return;
+    const tags = $$(".tagfilter-pop input[type=checkbox]").filter(function (c) { return c.checked; })
+      .map(function (c) { return c.value; });
+    // ticking several tags is one step back in the browser history
+    showList(filterHref(tags), filterPushed ? { replace: true } : { push: true });
+    filterPushed = true;
+  });
+  document.addEventListener("input", function (ev) {
+    if (!ev.target.matches(".tf-search")) return;
+    const pop = ev.target.closest(".tagfilter-pop"), q = tagKey(ev.target.value.trim());
+    let hits = 0;
+    $$(".tf-rows .tf-row", pop).forEach(function (r) {
+      r.hidden = !!q && r.dataset.key.indexOf(q) < 0;
+      if (!r.hidden) hits++;
+    });
+    $(".tf-none", pop).hidden = hits > 0;
+  });
+  document.addEventListener("keydown", function (ev) {
+    const pop = $(".tagfilter-pop");
+    if (!pop || pop.hidden) return;
+    if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); closeTagFilter(true); return; }
+    if (ev.key === "Enter" && ev.target.matches(".tf-search")) {      // tick the first match
+      const first = ev.target.value.trim() && $(".tf-rows .tf-row:not([hidden]) input", pop);
+      if (first) { ev.preventDefault(); first.click(); }
+    }
+  }, true);
 
   function reloadPane() {
     const inner = $(".pane-inner");
@@ -477,7 +628,10 @@
     if (!items.length) return;
     let r;
     try {
-      r = await postJSON("/actions", { purpose: purpose, items: items, target: target });
+      r = await postJSON("/actions", { purpose: purpose, items: items, target: target,
+        // a conversation row stands for its mails that match the filter
+        tags: (new URL(shownList, window.location.origin)).searchParams.get("tags") || "",
+        match: (new URL(shownList, window.location.origin)).searchParams.get("match") || "" });
     } catch (e) {
       toast(T("Fehlgeschlagen") + ": " + e.message, { error: true });
       return;
@@ -994,6 +1148,15 @@
       if (inner && inner.dataset.message === li.dataset.id) reloadPane();
       return;
     }
+    // a tag in the list or in the open mail filters the current view. Not in the list on
+    // phones (too small to hit safely) and not while selecting: there the row is meant.
+    const tagHit = t.closest(".messages .tag[data-tag-id], .tagbar .tag-name");
+    if (tagHit && ev.button === 0 && !(ev.metaKey || ev.ctrlKey || ev.shiftKey) &&
+        (tagHit.matches(".tag-name") || !(mobileMq.matches || t.closest(".messages.selecting")))) {
+      ev.preventDefault();
+      filterByTag(tagHit.dataset.tagId);
+      return;
+    }
     const remote = t.closest("button.load-remote");
     if (remote) {
       const frame = $(".body-frame");
@@ -1233,6 +1396,8 @@
   }, { passive: true });
 
   window.addEventListener("popstate", function () {
+    closeTagFilter(false);
+    if ($(".filter-bar") && listKey(window.location.href) !== shownList) showList(window.location.href, {});
     const url = new URL(window.location.href);
     const id = url.searchParams.get("msg");
     if (!id) showPane(false);

@@ -3,6 +3,29 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
+## Unreleased
+
+### Added
+
+- **Filter any view by tags:** a “Tags ▾” button above the message list narrows the current folder or
+  view (such as All inboxes) to messages with one or more tags – any of them or all of them – or to
+  messages without a tag. The choice shows how many messages carry each tag in this view. A click on
+  a tag in the list or in the open message filters by it at once, a second click removes the filter.
+  A search applies on top of the filter and starts in the filtered view. The filter ends when another
+  folder is opened; “Tag filter when changing folders” under Settings → Appearance → Message list
+  keeps it instead. Clicking a tag in the sidebar still shows all its messages.
+
+### Changed
+
+- With an active tag filter, archive, move, trash and the other actions on a grouped conversation act
+  only on its messages that match the filter, not on hidden ones.
+
+### Fixed
+
+- Clicking a tag in the sidebar found nothing when its name contained a quotation mark.
+- Help: the buttons in an open message that stands for a conversation in the list act on the whole
+  conversation in that folder; the help said they act on the message shown only.
+
 ## 1.10.0 – 2026-12-08
 
 **Before updating:** the update changes the database (migration 0035 removes the stored copies of

@@ -60,7 +60,7 @@ signs help you keep track:
 - 👤 for senders in the address book, red on a deviation,
 - 📎 attachment, ⚠ critical indicator, “deleted” for messages deleted on the server,
 - ★ for flagged messages – clicking the star flags without opening the message,
-- your tags below the subject.
+- your tags below the subject – a click on one [filters the view](tags-searches#filtern).
 
 New messages appear by themselves: the page checks every 20 seconds and keeps the open message,
 your selection and the scroll position. At the bottom, “← Newer” and “Older →” turn the page.
@@ -76,8 +76,10 @@ sender tells you how many messages of the conversation are in this view.
 
 - In the reading pane, “Conversation” lists every message of the thread – from other folders too.
 - If you select a conversation row and archive it, that applies to **all** its messages in this
-  folder.
-- The buttons in the open message act on the message shown only.
+  folder – with an active [tag filter](tags-searches#filtern) only to the matching ones.
+- The same goes for archive, junk, trash, move, unread and flag in the open message when it is a
+  conversation row in the list. If you open another message of the thread through “Conversation”,
+  the buttons act on that one only.
 
 ## Density and columns {#dichte}
 
