@@ -13,6 +13,7 @@
     <summary>{{ _("Quelltext einfügen") }}</summary>
     <textarea class="paste-source" rows="8" spellcheck="false" placeholder="{{ _("Kompletten Quelltext der Mail hier einfügen (beginnt meist mit Received: oder Return-Path:)") }}"></textarea>
     <p class="muted">{{ _("Eingefügter Text kann Zeilenumbrüche verlieren – dann schlägt die DKIM-Prüfung fehl, obwohl die Mail echt ist. Für ein sicheres Ergebnis die Mail als Datei speichern.") }}</p>
+    <p class="paste-error bad" role="alert" hidden></p>
     <button type="button" class="paste-submit primary">{{ _("Analysieren") }}</button>
   </details>
 

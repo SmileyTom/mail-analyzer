@@ -1,4 +1,4 @@
-// mail-analyzer: passkey login/registration (WebAuthn) and confirm dialogs
+// mail-analyzer: passkey login/registration (WebAuthn)
 // on the security page. No inline scripts (CSP script-src 'self').
 (function () {
   "use strict";
@@ -142,10 +142,4 @@
       }
     });
   }
-
-  // ------------------------------------------------------ confirm forms
-  document.addEventListener("submit", function (ev) {
-    const f = ev.target;
-    if (f.matches("form.confirm") && !window.confirm(f.dataset.confirm || "?")) ev.preventDefault();
-  });
 })();

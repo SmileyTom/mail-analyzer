@@ -47,7 +47,8 @@
     "Konto unbekannt – Mail im Ordner öffnen": "Unknown account – open the message from its folder",
     "Verschieben geht nur innerhalb eines Kontos": "Moving only works within one account",
     "Konto ist nur lesend (mode: read_only)": "Account is read-only (mode: read_only)",
-    "Name für die gespeicherte Suche:": "Name for the saved search:",
+    "Suche speichern": "Save search", "Unter diesem Namen steht sie in der Seitenleiste.": "It appears in the sidebar under this name.",
+    "Speichern": "Save", "Bitte einen Namen eingeben.": "Please enter a name.",
     "Gespeicherte Suche löschen?": "Delete saved search?",
     "Prüfe …": "Checking …",
     "Fehler – erneut versuchen": "Error – try again",
@@ -1069,29 +1070,6 @@
   }, true);
   document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") closeCtx(); });
 
-  // small dialog: title, text, optional name field, OK / extra / cancel
-  function fmAsk(opts) {
-    const dlg = $(".fm-dialog");
-    return new Promise(function (resolve) {
-      $(".fm-title", dlg).textContent = opts.title;
-      $(".fm-text", dlg).textContent = opts.text || "";
-      const input = $(".fm-name", dlg), err = $(".fm-error", dlg);
-      const ok = $(".fm-ok", dlg), extra = $(".fm-extra", dlg);
-      input.hidden = opts.value === undefined;
-      input.value = opts.value || "";
-      err.hidden = true;
-      ok.textContent = opts.ok; ok.className = "fm-ok " + (opts.danger ? "danger" : "primary");
-      extra.hidden = !opts.extra; extra.textContent = opts.extra || "";
-      let done = false;
-      const finish = function (v) { if (done) return; done = true; dlg.close(); resolve(v); };
-      $(".fm-form", dlg).onsubmit = function (ev) { ev.preventDefault(); finish({ ok: true, value: input.value.trim() }); };
-      extra.onclick = function () { finish({ extra: true }); };
-      $(".fm-cancel", dlg).onclick = function () { finish(null); };
-      dlg.onclose = function () { finish(null); };
-      dlg.showModal();
-      if (!input.hidden) { input.focus(); input.select(); } else ok.focus();
-    });
-  }
   async function folderCall(url, body) {
     const res = await fetch(url, { method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json", "Accept": "application/json" }, body: JSON.stringify(body) });
@@ -1102,7 +1080,7 @@
     return data;
   }
   async function folderNew(account, parentId, parentLabel) {
-    const a = await fmAsk({ title: parentId ? T("Neuer Unterordner in") + " „" + parentLabel + "“" : T("Neuer Ordner"),
+    const a = await window.maAsk({ title: parentId ? T("Neuer Unterordner in") + " „" + parentLabel + "“" : T("Neuer Ordner"),
                             text: T("Der Ordner wird auf dem Mailserver angelegt und ist auch in anderen Mail-Programmen sichtbar."),
                             value: "", ok: T("Anlegen") });
     if (!a || !a.value) return;
@@ -1113,7 +1091,7 @@
     refreshListAndSidebar([]);
   }
   async function folderRename(id, label) {
-    const a = await fmAsk({ title: T("Ordner umbenennen"), value: label, ok: T("Umbenennen"),
+    const a = await window.maAsk({ title: T("Ordner umbenennen"), value: label, ok: T("Umbenennen"),
                             text: T("Unterordner werden mit umbenannt. Andere Mail-Programme zeigen den neuen Namen nach dem nächsten Abgleich.") });
     if (!a || !a.value || a.value === label) return;
     const d = await folderCall("/folders/" + id + "/rename", { name: a.value });
@@ -1124,7 +1102,7 @@
   }
   async function folderDelete(id, label, mode) {
     if (!mode) {
-      const a = await fmAsk({ title: T("Ordner löschen") + ": „" + label + "“",
+      const a = await window.maAsk({ title: T("Ordner löschen") + ": „" + label + "“",
                               text: T("Der Ordner wird auf dem Mailserver gelöscht. Das lässt sich nicht rückgängig machen."),
                               ok: T("Löschen"), danger: true });
       if (!a) return;
@@ -1132,7 +1110,7 @@
     const d = await folderCall("/folders/" + id + "/delete", { mode: mode || "" });
     if (!d) return;
     if (!d.ok && d.code === "not_empty") {
-      const a = await fmAsk({ title: T("Ordner ist nicht leer"),
+      const a = await window.maAsk({ title: T("Ordner ist nicht leer"),
         text: d.count + " " + T("Mail(s) liegen noch darin.") + (d.gmail ? " " + T("In diesem Postfach ist der Ordner ein Label: Du kannst auch nur das Label entfernen – die Mails bleiben in „Alle Nachrichten“.") : ""),
         ok: T("In den Papierkorb verschieben und löschen"), danger: true, extra: d.gmail ? T("Nur Label entfernen") : null });
       if (!a) return;
@@ -1349,16 +1327,21 @@
     }
     const save = t.closest(".save-search");
     if (save) {
-      const name = window.prompt(T("Name für die gespeicherte Suche:"), save.dataset.query);
-      if (name) { await postJSON("/searches", { name: name, query: save.dataset.query }); window.location.reload(); }
+      const saved = await window.maAsk({ title: T("Suche speichern"), text: T("Unter diesem Namen steht sie in der Seitenleiste."),
+        value: save.dataset.query, ok: T("Speichern"),
+        check: async function (name) {
+          if (!name) return T("Bitte einen Namen eingeben.");
+          await postJSON("/searches", { name: name, query: save.dataset.query });
+        } });
+      if (saved) window.location.reload();
       return;
     }
     const del = t.closest(".del-search");
     if (del) {
-      if (window.confirm(T("Gespeicherte Suche löschen?"))) {
-        await postJSON("/searches/" + del.dataset.id + "/delete", {});
-        window.location.reload();
-      }
+      const gone = await window.maAsk({ title: T("Gespeicherte Suche löschen?"), text: "„" + del.dataset.name + "“",
+        ok: T("Löschen"), danger: true,
+        check: async function () { await postJSON("/searches/" + del.dataset.id + "/delete", {}); } });
+      if (gone) window.location.reload();
       return;
     }
     if (t.matches(".messages .sel-hit")) {   // the wide strip left of the row toggles its box
@@ -1668,7 +1651,9 @@
     if (!ev.target.matches(".paste-submit")) return;
     const ta = $(".paste-source");
     if (!ta || !ta.value.trim()) return;
-    if (!looksLikeMail(ta.value)) { window.alert(T("Das sieht nicht nach dem Quelltext einer Mail aus – er beginnt mit Kopfzeilen wie „Received:“ oder „From:“.")); return; }
+    const bad = $(".paste-error");
+    bad.hidden = looksLikeMail(ta.value);
+    if (!bad.hidden) { bad.textContent = T("Das sieht nicht nach dem Quelltext einer Mail aus – er beginnt mit Kopfzeilen wie „Received:“ oder „From:“."); return; }
     uploadText(ta.value);
   });
 
@@ -1889,11 +1874,6 @@
     }
   });
 
-  document.addEventListener("click", function (ev) {
-    const a = ev.target.closest && ev.target.closest("a[data-confirm]");
-    if (a && !window.confirm(a.dataset.confirm)) ev.preventDefault();
-  });
-
   // Export of a private key: put the suggested passphrase into both fields.
   document.addEventListener("click", function (ev) {
     const b = ev.target.closest && ev.target.closest("[data-fill-pass]");
@@ -1902,11 +1882,6 @@
     box.querySelectorAll('form input[type="password"]').forEach(function (i) { i.value = b.dataset.fillPass; });
     const first = box.querySelector('form input[type="password"]');
     if (first) first.focus();
-  });
-
-  document.addEventListener("submit", function (ev) {
-    const f = ev.target;
-    if (f.matches("form.ask-confirm") && !window.confirm(f.dataset.confirm || "?")) ev.preventDefault();
   });
 
   let dragDepth = 0;

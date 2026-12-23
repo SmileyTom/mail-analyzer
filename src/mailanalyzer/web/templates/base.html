@@ -12,6 +12,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/static/app.css">{{ theme_link(ui) }}
   <script src="/static/early.js"></script>
+  <script src="/static/dialog.js" defer></script>
   <script src="/static/app.js" defer></script>
   <script src="/static/push.js?v={{ version }}" defer></script>
   {% if ui is defined and ui and ui.explain %}<script src="/static/explain.js?v={{ version }}" defer data-terms="/help/terms.json?v={{ version }}&amp;l={{ ui.language }}" data-more="{{ _("Mehr in der Hilfe") }}"></script>{% endif %}
@@ -54,6 +55,20 @@
     <form method="post" action="/settings/security/notice" class="inline-form"><input type="hidden" name="off" value="1"><button type="submit" class="link">{{ _("Nicht mehr melden") }}</button></form></div>
   {% endif %}{% endif %}
   {% block content %}{% endblock %}
+  {# the app's one dialog, see dialog.js #}
+  <dialog class="fm-dialog" aria-labelledby="fm-title" aria-describedby="fm-text">
+    <form method="dialog" class="fm-form">
+      <h3 id="fm-title" class="fm-title"></h3>
+      <p id="fm-text" class="fm-text"></p>
+      <input type="text" class="fm-name" aria-labelledby="fm-title" maxlength="200" autocomplete="off" spellcheck="false">
+      <p class="fm-error" role="alert" hidden></p>
+      <div class="fm-actions">
+        <button type="button" class="fm-cancel">{{ _("Abbrechen") }}</button>
+        <button type="button" class="fm-extra" hidden></button>
+        <button type="submit" class="fm-ok primary"></button>
+      </div>
+    </form>
+  </dialog>
   {% include "_icons.html" %}
 </body>
 </html>

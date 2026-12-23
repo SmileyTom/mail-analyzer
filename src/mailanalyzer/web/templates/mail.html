@@ -44,7 +44,7 @@
       </button>
       <div class="folders">
       {% for ss in saved_searches %}
-      <span class="nav-row"><a class="nav {% if q == ss.query %}active{% endif %}" href="/mail?view=all&q={{ ss.query|urlencode }}" title="{{ ss.query }}">{{ ss.name }}</a><button type="button" class="del-search" data-id="{{ ss.id }}" title="{{ _("Gespeicherte Suche löschen") }}">×</button></span>
+      <span class="nav-row"><a class="nav {% if q == ss.query %}active{% endif %}" href="/mail?view=all&q={{ ss.query|urlencode }}" title="{{ ss.query }}">{{ ss.name }}</a><button type="button" class="del-search" data-id="{{ ss.id }}" data-name="{{ ss.name }}" title="{{ _("Gespeicherte Suche löschen") }}">×</button></span>
       {% endfor %}
       </div>
     </div>
@@ -229,19 +229,6 @@
 </main>
 <div class="toast" hidden></div>
 <div class="ctx-menu" role="menu" hidden></div>
-<dialog class="fm-dialog" aria-labelledby="fm-title">
-  <form method="dialog" class="fm-form">
-    <h3 id="fm-title" class="fm-title"></h3>
-    <p class="fm-text"></p>
-    <input type="text" class="fm-name" maxlength="200" autocomplete="off" spellcheck="false">
-    <p class="fm-error" role="alert" hidden></p>
-    <div class="fm-actions">
-      <button type="button" class="fm-cancel">{{ _("Abbrechen") }}</button>
-      <button type="button" class="fm-extra" hidden></button>
-      <button type="submit" class="fm-ok primary"></button>
-    </div>
-  </form>
-</dialog>
 {# folder icons: one sprite, referenced with <use> (no inline styles needed) #}
 <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
   <symbol id="fi-inbox" viewBox="0 0 16 16"><path d="M2 9.5 3.6 3.6A1 1 0 0 1 4.6 3h6.8a1 1 0 0 1 1 .6L14 9.5V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z M2 9.5h3.5l1 1.5h3l1-1.5H14"/></symbol>

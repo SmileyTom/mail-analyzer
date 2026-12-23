@@ -138,7 +138,7 @@ Header: Authorization: Bearer {{ new_token or "<" ~ _("Schlüssel") ~ ">" }}</pr
       <td>{% if c.status == "ok" %}{{ c.result_count if c.result_count is not none else "✓" }}{% else %}{{ c.error }}{% endif %}</td></tr>
     {% endfor %}
   </table>
-  <form method="post" action="/settings/ai/log/clear" class="ask-confirm" data-confirm="{{ _("Protokoll leeren?") }}"><button type="submit" class="link">{{ _("Protokoll leeren") }}</button></form>
+  <form method="post" action="/settings/ai/log/clear" class="ask-confirm" data-confirm-danger data-confirm="{{ _("Protokoll leeren?") }}"><button type="submit" class="link">{{ _("Protokoll leeren") }}</button></form>
   {% else %}<p class="muted">{{ _("Noch keine Abfragen.") }}</p>{% endif %}
   </details>
     </div>

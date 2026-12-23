@@ -22,6 +22,10 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Changed
 
+- Questions such as “Delete saved search?” now appear in the app's own dialog instead of the browser's:
+  in the chosen theme and language, with a button that says what happens. For actions that delete or
+  remove something, “Cancel” is preselected. A wrong link address in the editor no longer means
+  starting over; the dialog stays open and says what is wrong.
 - With an active tag filter, archive, move, trash and the other actions on a grouped conversation act
   only on its messages that match the filter, not on hidden ones.
 

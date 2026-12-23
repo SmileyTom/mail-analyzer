@@ -267,7 +267,7 @@
         <button type="submit" class="link">{{ _("Notfallzugang ausschalten") if r.ring.escrow != "off" else _("Notfallzugang einschalten") }}</button>
       </form>
       {% if r.ring.escrow == "on" and r.ring.mode == "strict" %}
-      <form method="post" action="/settings/encryption/escrow/{{ r.user.id }}/restore" class="ask-confirm" data-confirm="{{ _("Die Schlüssel dieses Benutzers mit dem Notfallzugang öffnen und auf Standard-Schutz zurücksetzen?") }}"><button type="submit" class="link danger">{{ _("Wiederherstellen") }}</button></form>
+      <form method="post" action="/settings/encryption/escrow/{{ r.user.id }}/restore" class="ask-confirm" data-confirm="{{ _("Schlüssel dieses Benutzers wiederherstellen? Der Notfallzugang öffnet sie und setzt sie auf Standard-Schutz zurück.") }}"><button type="submit" class="link danger">{{ _("Wiederherstellen") }}</button></form>
       {% endif %}
       {% endif %}
     {% endcall %}

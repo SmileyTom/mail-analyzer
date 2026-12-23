@@ -213,7 +213,7 @@
               <label class="swatch custom" title="{{ _("eigene Farbe") }}"><input type="radio" name="color" value="custom"{% if t.color not in palette %} checked{% endif %}><input type="color" name="custom" value="{{ t.color }}" aria-label="{{ _("eigene Farbe") }}"></label>
               <button type="submit" name="color" value="auto" class="link" data-reload="1">{{ _("Automatisch") }}</button>
             </form>
-            <form method="post" action="/tags/{{ t.id }}/delete" class="inline-form ask-confirm" data-confirm="{{ _("Tag von allen Mails entfernen und löschen?") }}"><button type="submit" class="link danger">{{ _("Löschen") }}</button></form>
+            <form method="post" action="/tags/{{ t.id }}/delete" class="inline-form ask-confirm" data-confirm="{{ _("Tag löschen? Er wird von allen Mails entfernt.") }}"><button type="submit" class="link danger">{{ _("Löschen") }}</button></form>
           </div>
           {% endfor %}
           {% if not tag_list %}<div class="setting-row"><span class="sr-help">{{ _("Noch keine Tags. Tags vergibst du im Lesebereich einer Mail.") }}</span></div>{% endif %}
@@ -221,7 +221,7 @@
 
         {% call kit.group(_("Zurücksetzen"), cls="danger") %}
           {% call kit.row(_("Auf Werte aus config.yaml zurücksetzen"), _("Darstellung, Funktionen und Backup-Einstellungen bekommen wieder die Werte aus der Konfigurationsdatei."), tag="div") %}
-            <form method="post" action="/settings" class="ask-confirm reset-form" data-confirm="{{ _("Darstellung, Funktionen und Backup-Einstellungen auf die Werte aus config.yaml zurücksetzen?") }}">
+            <form method="post" action="/settings" class="ask-confirm reset-form" data-confirm="{{ _("Einstellungen zurücksetzen? Darstellung, Funktionen und Backup-Einstellungen bekommen wieder die Werte aus config.yaml.") }}">
               <button type="submit" name="reset" value="1" class="danger">{{ _("Zurücksetzen") }}</button>
             </form>
           {% endcall %}
@@ -262,7 +262,7 @@
         {% if upload_enabled and upload_count %}
         {% call kit.group(_("Gefahrenzone"), cls="danger") %}
           {% call kit.row(_("Alle hochgeladenen Mails löschen"), _("Löscht {n} hochgeladene Mail(s) endgültig. Mails aus Postfächern bleiben.", n=upload_count), tag="div") %}
-            <form method="post" action="/uploads/delete" class="ask-confirm inline-form" data-confirm="{{ _("Alle hochgeladenen Mails endgültig löschen?") }}">
+            <form method="post" action="/uploads/delete" class="ask-confirm inline-form" data-confirm="{{ _("Alle hochgeladenen Mails löschen? Das lässt sich nicht rückgängig machen.") }}">
               <button type="submit" class="danger">{{ _("Löschen") }}</button>
             </form>
           {% endcall %}

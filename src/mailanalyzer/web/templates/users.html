@@ -47,7 +47,7 @@
           </form>
           {% if ch.ha %}<div class="user-links">
             <form method="post" action="/settings/users/{{ u.id }}/webhook/test"><button type="submit" class="link">{{ _("Test senden") }}</button></form>
-            <form method="post" action="/settings/users/{{ u.id }}/webhook" class="ask-confirm" data-confirm="{{ _("Webhook-Adresse entfernen") }}?"><input type="hidden" name="clear" value="on"><button type="submit" class="link">{{ _("Webhook-Adresse entfernen") }}</button></form>
+            <form method="post" action="/settings/users/{{ u.id }}/webhook" class="ask-confirm" data-confirm-danger data-confirm="{{ _("Webhook-Adresse entfernen") }}?"><input type="hidden" name="clear" value="on"><button type="submit" class="link">{{ _("Webhook-Adresse entfernen") }}</button></form>
           </div>{% endif %}
         </details>
       </div>
@@ -62,7 +62,7 @@
           {% if u.id != 1 %}
           <div class="user-links">
             {% if not logins[u.id] %}<form method="post" action="/settings/users/{{ u.id }}/invite"><button type="submit" class="link">{{ _("Neuen Einladungslink erzeugen") }}</button></form>{% endif %}
-            <form method="post" action="/settings/users/{{ u.id }}/reset" class="ask-confirm" data-confirm="{{ _("Passwort, Einmalcodes und Passkeys dieses Benutzers löschen und einen neuen Einladungslink erzeugen? Mails und Einstellungen bleiben. Der Benutzer sieht, wann und von wem die Anmeldung zurückgesetzt wurde.") }}"><button type="submit" class="link">{{ _("Anmeldung zurücksetzen") }}</button></form>
+            <form method="post" action="/settings/users/{{ u.id }}/reset" class="ask-confirm" data-confirm-danger data-confirm="{{ _("Anmeldung zurücksetzen? Passwort, Einmalcodes und Passkeys dieses Benutzers werden gelöscht, und ein neuer Einladungslink wird erzeugt. Mails und Einstellungen bleiben. Der Benutzer sieht, wann und von wem die Anmeldung zurückgesetzt wurde.") }}"><button type="submit" class="link">{{ _("Anmeldung zurücksetzen") }}</button></form>
             <form method="post" action="/settings/users/{{ u.id }}/disable"{% if not u.disabled_at %} class="ask-confirm" data-confirm="{{ _("Benutzer deaktivieren? Seine Sitzungen enden sofort; Mails und Einstellungen bleiben.") }}"{% endif %}><input type="hidden" name="disabled" value="{{ 0 if u.disabled_at else 1 }}"><button type="submit" class="link">{{ _("Aktivieren") if u.disabled_at else _("Deaktivieren") }}</button></form>
           </div>
           <form method="post" action="/settings/users/{{ u.id }}/delete" class="danger-zone user-form">

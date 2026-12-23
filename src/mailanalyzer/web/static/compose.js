@@ -18,7 +18,9 @@
     "Wartet auf erneuten Versuch – siehe Postausgang": "Waiting for another attempt – see outbox",
     "Anhang wird hochgeladen …": "Uploading attachment …",
     "KI schreibt …": "AI is writing …", "Fehlgeschlagen": "Failed",
-    "Formatierung entfernen und als Klartext weiterschreiben?": "Remove the formatting and continue as plain text?",
+    "Das lässt sich nicht rückgängig machen.": "This cannot be undone.", "Löschen": "Delete", "Entfernen": "Remove",
+    "Formatierung entfernen?": "Remove the formatting?", "Du schreibst dann als Klartext weiter.": "You then continue as plain text.",
+    "Link einfügen": "Insert link", "Einfügen": "Insert", "Bitte eine Adresse eingeben.": "Please enter an address.",
     "Adresse des Links (https://… oder mailto:…)": "Link address (https://… or mailto:…)",
     "Nur Links mit https://, http:// oder mailto: sind erlaubt.": "Only links with https://, http:// or mailto: are allowed.",
     "Wird verschlüsselt gesendet": "Will be sent encrypted",
@@ -303,7 +305,7 @@
 
   // ------------------------------------------------------------- discard
   $(".discard").addEventListener("click", async function () {
-    if (!window.confirm(T("Entwurf löschen?"))) return;
+    if (!await window.maAsk({ title: T("Entwurf löschen?"), text: T("Das lässt sich nicht rückgängig machen."), ok: T("Löschen"), danger: true })) return;
     const { res, data } = await post("/compose/" + draft + "/delete");
     if (res.ok) {
       dirty = false;
@@ -415,6 +417,7 @@
   $(".send-anyway").addEventListener("click", function () { send(true); });
   $(".back-to-edit").addEventListener("click", function () { warnBox.hidden = true; });
   document.addEventListener("keydown", function (ev) {
+    if (document.querySelector("dialog[open]")) return;
     if ((ev.metaKey || ev.ctrlKey) && ev.key === "Enter" && !busy) { ev.preventDefault(); send(false); }
   });
   if (page.dataset.pending) startCountdown(page.dataset.pending, 0);
@@ -586,9 +589,9 @@
     const tools = $(".fmt-tools"), toggle = $(".fmt-toggle");
     try { document.execCommand("styleWithCSS", false, false); } catch (e) { /* older browsers */ }
     try { document.execCommand("defaultParagraphSeparator", false, "p"); } catch (e) { /* idem */ }
-    toggle.addEventListener("click", function () {
+    toggle.addEventListener("click", async function () {
       if (htmlMode()) {
-        if (!window.confirm(T("Formatierung entfernen und als Klartext weiterschreiben?"))) return;
+        if (!await window.maAsk({ title: T("Formatierung entfernen?"), text: T("Du schreibst dann als Klartext weiter."), ok: T("Entfernen") })) return;
         plain.value = editor.innerText.replace(/\n{3,}/g, "\n\n");
         editor.hidden = true; tools.hidden = true; plain.hidden = false;
         toggle.setAttribute("aria-pressed", "false");
@@ -601,13 +604,18 @@
       }
       dirty = true;
     });
-    function link() {
+    async function link() {
       const sel = window.getSelection();
       const range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
-      const url = window.prompt(T("Adresse des Links (https://… oder mailto:…)"), "https://");
-      if (!url) return;
-      const href = safeHref(url);
-      if (!href) { window.alert(T("Nur Links mit https://, http:// oder mailto: sind erlaubt.")); return; }
+      const asked = await window.maAsk({ title: T("Link einfügen"), text: T("Adresse des Links (https://… oder mailto:…)"),
+        value: "https://", ok: T("Einfügen"),
+        check: function (url) {
+          if (!safeHref(url)) return T("Nur Links mit https://, http:// oder mailto: sind erlaubt.");
+          return /^(https?:\/*|mailto:)$/i.test(url) ? T("Bitte eine Adresse eingeben.") : null;
+        } });
+      if (!asked) return;
+      const href = safeHref(asked.value);
+      editor.focus();
       if (range) { sel.removeAllRanges(); sel.addRange(range); }
       if (range && !range.collapsed) document.execCommand("createLink", false, href);
       else document.execCommand("insertHTML", false, '<a href="' + href.replace(/"/g, "%22") + '">' +
