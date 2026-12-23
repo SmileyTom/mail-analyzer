@@ -95,6 +95,7 @@ def _flags(s: Session, ids: list[int]) -> dict[int, set[str]]:
     return out
 
 
+from .outbox import not_unsent  # noqa: E402
 from .verdict import known_orgs, lookalike_ids  # noqa: E402
 
 
@@ -187,7 +188,7 @@ class Tools:
         offset = _limit(offset, 0, 100_000) if offset else 0
         body = at_least(self.level, "body")      # below: the text must not decide the hits
         with self.factory() as s:
-            stmt = select(Message)
+            stmt = select(Message).where(not_unsent())
             pq = None
             if query and query.strip():
                 stmt, pq = search.apply(stmt, query.strip()[:500], s.get_bind().dialect.name, body=body,
@@ -269,7 +270,8 @@ class Tools:
         with self.factory() as s:
             m = _message(s, id)
             if m.thread_key:
-                rows = list(s.scalars(select(Message).where(Message.thread_key == m.thread_key)
+                rows = list(s.scalars(select(Message).where(Message.thread_key == m.thread_key,
+                                                             or_(Message.id == m.id, not_unsent()))
                                       .order_by(Message.date.asc().nulls_last()).limit(100)))
             else:
                 rows = [m]

@@ -44,7 +44,8 @@ from ..folderroles import folder_roles, sort_key as folder_sort_key
 from ..appconfig import Live
 from ..db import init_db, make_engine, make_session_factory, session_scope
 from ..models import AppUser, add_message, grant, state_of
-from ..models import (Account, Action, BackupState, ContactAddress, Event, Folder, Location, Message, MessageTag, MessageUserState, SavedSearch,
+from ..outbox import not_unsent
+from ..models import (Account, Action, BackupState, ContactAddress, Event, Folder, Location, Message, MessageTag, MessageUserState, Outgoing, SavedSearch,
                       Setting, SyncRun, Tag, utcnow)
 from ..worker_control import RETRY_PREFIX
 from ..backup import REQUEST_KEY as BACKUP_REQUEST, STATUS_KEY as BACKUP_STATUS, VERIFY_KEY as BACKUP_VERIFY
@@ -1117,7 +1118,7 @@ def _list_base(s: Session, view: str, folder: Folder | None, q: str, dialect: st
         ).where(MessageUserState.uploaded_at.is_not(None))
         sort = MessageUserState.uploaded_at
     else:  # all
-        stmt = select(Message)
+        stmt = select(Message).where(not_unsent())     # mail not sent (yet) is in the outbox only
         sort = Message.date
     pq = None
     if q:
@@ -1174,7 +1175,8 @@ def _thread_of(s: Session, msg: Message, limit: int = 200) -> list[dict]:
     """All archived messages of the conversation, oldest first (for the pane)."""
     if not msg.thread_key:
         return []
-    rows = list(s.scalars(select(Message).where(Message.thread_key == msg.thread_key)
+    rows = list(s.scalars(select(Message).where(Message.thread_key == msg.thread_key,
+                                               or_(Message.id == msg.id, not_unsent()))
                           .order_by(Message.date.asc().nulls_last(), Message.id).limit(limit)))
     return [{"m": m, "current": m.id == msg.id} for m in rows] if len(rows) > 1 else []
 
@@ -1584,7 +1586,9 @@ def mail_stamp(request: Request) -> dict:
                  # tags changed elsewhere (e.g. by an AI program over MCP)
                  s.scalar(select(func.count()).select_from(MessageTag)),
                  s.scalar(select(func.max(MessageTag.created_at))))
-    return {"stamp": "|".join(str(x) for x in parts)}
+        # the outbox: every change of a state has its time
+        box = f"{s.scalar(select(func.max(Outgoing.id)))}|{s.scalar(select(func.max(Outgoing.updated_at)))}"
+    return {"stamp": "|".join(str(x) for x in parts) + "|" + box, "outbox": box}
 
 
 BIMI_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox"

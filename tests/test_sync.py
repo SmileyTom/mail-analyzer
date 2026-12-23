@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 from sqlalchemy import select
 
 from mailanalyzer import tenancy
@@ -363,3 +364,35 @@ def test_own_mail_in_sent_folder_is_marked(syncer, factory):
     v = verdict(None, SimpleNamespace(**row, own_sent=True),
                 [{"level": "high", "area": "link", "title": "Link auf eine IP-Adresse statt Domain"}], pending=False)
     assert v.level == "red"
+
+
+@pytest.mark.parametrize("caps", [(b"IMAP4REV1",), (b"IMAP4REV1", b"IDLE")])
+def test_waiting_account_syncs_at_once_when_asked(account_cfg, caps):
+    """A mail just sent: its mailbox does not wait for the next interval."""
+    import threading
+    import time
+
+    class Client:
+        def capabilities(self):
+            return caps
+
+        def select_folder(self, *a, **kw):
+            pass
+
+        def idle(self):
+            pass
+
+        def idle_done(self):
+            pass
+
+        def idle_check(self, timeout):
+            time.sleep(min(timeout, 0.05))
+            return []
+    from mailanalyzer import worker
+    t = threading.Thread(target=worker.wait_for_changes, args=(Client(), account_cfg, threading.Event()), daemon=True)
+    t.start()
+    time.sleep(0.05)
+    assert t.is_alive()
+    worker.wake_account(account_cfg.id)
+    t.join(timeout=5)
+    assert not t.is_alive()

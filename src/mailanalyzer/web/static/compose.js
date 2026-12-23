@@ -10,12 +10,18 @@
   const LANG = document.documentElement.lang || "de";
   const EN = {
     "Gespeichert": "Saved", "Speichern fehlgeschlagen": "Saving failed",
-    "Wird gesendet in": "Sending in", "Sekunden": "seconds", "Gesendet ✓": "Sent ✓",
+    "Gesendet ✓": "Sent ✓", "Rückgängig": "Undo",
+    "Deine Mail wird automatisch gesendet.": "Your mail will be sent automatically.",
+    "Du kannst dieses Fenster schließen.": "You can close this window.",
+    "Das Senden hat noch nicht geklappt": "Sending has not worked yet",
+    "Die App versucht es von selbst noch einmal. Du kannst dieses Fenster schließen.":
+      "The app tries again on its own. You can close this window.",
     "Senden fehlgeschlagen": "Sending failed", "Abgebrochen – weiter bearbeiten": "Cancelled – keep editing",
     "Zu spät – die Mail ist schon unterwegs": "Too late – the mail is already on its way",
-    "Entwurf löschen?": "Delete draft?", "Wird gesendet …": "Sending …",
-    "Unklar, ob die Mail angekommen ist – siehe Postausgang": "Unclear whether the mail arrived – see outbox",
-    "Wartet auf erneuten Versuch – siehe Postausgang": "Waiting for another attempt – see outbox",
+    "Entwurf löschen?": "Delete draft?",
+    "Unklar, ob die Mail angekommen ist": "Unclear whether the mail arrived",
+    "Die Verbindung brach beim Senden ab. Der Postausgang zeigt, was du tun kannst.":
+      "The connection broke while sending. The outbox shows what you can do.",
     "Anhang wird hochgeladen …": "Uploading attachment …", "Anhang lädt …": "Uploading …",
     "Anhang entfernen": "Remove attachment", "Hochladen abbrechen": "Cancel the upload",
     "Hochladen fehlgeschlagen": "Upload failed", "Nicht angehängt": "Not attached",
@@ -475,7 +481,7 @@
   });
 
   // ---------------------------------------------------------------- send
-  const sending = $(".compose-sending");
+  const sent = $(".compose-sent"), undoBtn = $(".undo-send");
   const warnBox = $(".compose-warnings");
   const sendBtn = $(".send");
   let countdown = null, waiting = false;
@@ -531,60 +537,82 @@
     }
     if (!res.ok) { lock(false); showError(data.error || data.detail || ("HTTP " + res.status)); checkCrypto(); return; }
     dirty = false;
+    changed();
     startCountdown(data.outgoing_id, data.undo_seconds);
   }
 
+  // The mail is in the outbox and leaves on its own – also with this window closed.
+  const CLOSE_OK = "Du kannst dieses Fenster schließen.";
+  function showSent(title, note, opts) {
+    form.hidden = true; sent.hidden = false;
+    sent.querySelector(".sent-title").textContent = T(title);
+    sent.querySelector(".sent-note").textContent = T(note);
+    sent.querySelector(".sent-outbox").hidden = !(opts && opts.outbox);
+    undoBtn.hidden = !(opts && opts.undo);
+  }
+  function backToEditor(text) {
+    clearInterval(countdown);
+    sent.hidden = true; form.hidden = false;
+    lock(false);
+    status.textContent = text ? T(text) : "";
+  }
   function startCountdown(id, seconds) {
     lock(true);
-    sending.hidden = false;
-    sending.dataset.id = id;
-    const text = sending.querySelector(".sending-text");
-    const undo = sending.querySelector(".undo-send");
+    sent.dataset.id = id;
     let left = seconds;
+    showSent("Deine Mail wird automatisch gesendet.", CLOSE_OK, { undo: left > 0 });
+    sent.querySelector("a.primary").focus();
     function tick() {
       if (left > 0) {
-        text.textContent = T("Wird gesendet in") + " " + left + " " + T("Sekunden");
-        undo.hidden = false;
+        undoBtn.textContent = T("Rückgängig") + " (" + (LANG === "en" ? left + " s left)" : "noch " + left + " s)");
         left -= 1;
       } else {
-        text.textContent = T("Wird gesendet …");
-        undo.hidden = true;
         clearInterval(countdown);
+        undoBtn.hidden = true;
         poll(id);
       }
     }
-    tick();
     countdown = setInterval(tick, 1000);
+    tick();
   }
 
   async function poll(id) {
     for (let i = 0; i < 90; i++) {
       await new Promise(function (r) { setTimeout(r, 2000); });
-      const res = await fetch("/outbox/" + id, { credentials: "same-origin" });
-      if (!res.ok) continue;
-      const s = await res.json();
-      const text = sending.querySelector(".sending-text");
-      if (s.state === "sent") { changed(); text.textContent = T("Gesendet ✓"); setTimeout(function () { window.close(); }, 1500); return; }
-      if (s.state === "failed") { text.textContent = ""; sending.hidden = true; lock(false); showError(T("Senden fehlgeschlagen") + ": " + (s.error || "")); return; }
-      if (s.state === "uncertain") { text.textContent = T("Unklar, ob die Mail angekommen ist – siehe Postausgang"); return; }
-      if (s.state === "queued" && s.error) { text.textContent = T("Wartet auf erneuten Versuch – siehe Postausgang") + " (" + s.error + ")"; return; }
-      if (s.state === "cancelled") return;
+      let s;
+      try {
+        const res = await fetch("/outbox/" + id, { credentials: "same-origin" });
+        if (!res.ok) continue;
+        s = await res.json();
+      } catch (e) { continue; }       // offline: the server sends all the same
+      if (s.state === "sent") {
+        changed();
+        showSent("Gesendet ✓", CLOSE_OK);
+        setTimeout(function () { window.close(); }, 1500);
+        return;
+      }
+      if (s.state === "failed") { backToEditor(); showError(T("Senden fehlgeschlagen") + ": " + (s.error || "")); return; }
+      if (s.state === "uncertain") {
+        showSent("Unklar, ob die Mail angekommen ist", "Die Verbindung brach beim Senden ab. Der Postausgang zeigt, was du tun kannst.", { outbox: true });
+        return;
+      }
+      if (s.state === "queued" && s.error) {
+        showSent("Das Senden hat noch nicht geklappt", "Die App versucht es von selbst noch einmal. Du kannst dieses Fenster schließen.", { outbox: true });
+        return;
+      }
+      if (s.state === "cancelled") { backToEditor("Abgebrochen – weiter bearbeiten"); return; }   // undone in the outbox
     }
   }
 
-  $(".undo-send").addEventListener("click", async function () {
+  undoBtn.addEventListener("click", async function () {
     clearInterval(countdown);
-    const id = sending.dataset.id;
-    const { res, data } = await post("/outbox/" + id + "/cancel");
-    if (res.ok) {
-      sending.hidden = true;
-      lock(false);
-      status.textContent = T("Abgebrochen – weiter bearbeiten");
-    } else {
-      sending.querySelector(".sending-text").textContent = T(data.error || "Zu spät – die Mail ist schon unterwegs");
-      sending.querySelector(".undo-send").hidden = true;
-      poll(id);
-    }
+    const id = sent.dataset.id;
+    undoBtn.hidden = true;
+    let res;
+    try { ({ res } = await post("/outbox/" + id + "/cancel")); } catch (e) { poll(id); return; }
+    if (res.ok) { changed(); backToEditor("Abgebrochen – weiter bearbeiten"); return; }
+    showSent("Zu spät – die Mail ist schon unterwegs", CLOSE_OK);
+    poll(id);
   });
 
   // Enter in a field never sends: only the button or Ctrl/⌘ + Enter does
@@ -601,7 +629,7 @@
     if (document.querySelector("dialog[open]")) return;
     if ((ev.metaKey || ev.ctrlKey) && ev.key === "Enter" && !busy) { ev.preventDefault(); send(false); }
   });
-  if (page.dataset.pending) startCountdown(page.dataset.pending, 0);
+  if (page.dataset.pending) startCountdown(page.dataset.pending, parseInt(page.dataset.left, 10) || 0);
 
   // --------------------------------------------------------- suggestions
   const box = $(".suggest");

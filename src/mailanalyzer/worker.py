@@ -31,7 +31,7 @@ from .worker_control import take_retry_request
 
 log = logging.getLogger("mailanalyzer.worker")
 
-IDLE_CHECK_SECONDS = 30
+WAKE_CHECK_SECONDS = 2   # how soon a waiting account notices a request to sync or to stop
 RETRY_POLL_SECONDS = 10
 MAX_BACKOFF = 600
 
@@ -94,19 +94,40 @@ def connect(cfg: AccountConfig) -> IMAPClient:
     return client
 
 
+_wakes: dict[str, threading.Event] = {}
+
+
+def _wake_event(account_id: str) -> threading.Event:
+    return _wakes.setdefault(account_id, threading.Event())
+
+
+def wake_account(account_id: str) -> None:
+    """Sync this mailbox now, e.g. so that a mail just sent appears in its Sent folder."""
+    _wake_event(account_id).set()
+
+
 def wait_for_changes(client: IMAPClient, cfg: AccountConfig, stop: threading.Event) -> None:
     caps = {c.upper() for c in client.capabilities()}
+    wake = _wake_event(cfg.id)
     if b"IDLE" not in caps:
-        stop.wait(cfg.sync_interval)
+        end = time.monotonic() + cfg.sync_interval
+        while not stop.is_set() and (left := end - time.monotonic()) > 0:
+            if wake.wait(min(WAKE_CHECK_SECONDS, left)):
+                wake.clear()
+                return
         return
     client.select_folder("INBOX", readonly=True)  # EXAMINE – IDLE works read-only too
     client.idle()
     try:
         remaining = cfg.sync_interval
         while remaining > 0 and not stop.is_set():
-            step = min(IDLE_CHECK_SECONDS, remaining)
+            step = min(WAKE_CHECK_SECONDS, remaining)
             responses = client.idle_check(timeout=step)
             remaining -= step
+            if wake.is_set():
+                wake.clear()
+                log.debug("[%s] sync requested", cfg.id)
+                return
             if any(isinstance(r, tuple) and len(r) > 1 and r[1] in (b"EXISTS", b"EXPUNGE", b"FETCH")
                    for r in responses):
                 log.debug("[%s] IDLE: change in INBOX", cfg.id)
@@ -189,7 +210,7 @@ def outbox_loop(config_of: Callable[[], AppConfig], factory, store: RawStore, st
     from .actions import ImapPool
     from .outbox import Outbox
     pool = ImapPool(connect)
-    box = Outbox(config_of(), factory, store, pool)
+    box = Outbox(config_of(), factory, store, pool, on_sent=wake_account)
     n = box.recover()
     if n:
         log.warning("outbox: %s mail(s) were being sent when the worker stopped – marked 'uncertain'", n)

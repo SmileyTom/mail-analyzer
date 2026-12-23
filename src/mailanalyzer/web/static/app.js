@@ -244,6 +244,8 @@
     if (side && freshSide) {
       const top = side.scrollTop; side.innerHTML = freshSide.innerHTML; side.scrollTop = top; applyTagColors(side);
     }
+    const note = $(".outbox-note"), freshNote = doc.querySelector(".outbox-note");
+    if (note && freshNote) note.hidden = freshNote.hidden;
     if (listSignature(freshList) === listSignature(list)) return;
     const openRow = openLi();
     const open = openRow && openRow.dataset.id;
@@ -1065,6 +1067,20 @@
       if (!document.hidden && Date.now() - shown > 1000) reload();
       shown = Date.now();
     });
+    // mail on its way: the outbox follows it until it is sent
+    if ($(".items li.state-queued, .items li.state-sending")) {
+      let before = null;
+      setInterval(async function () {
+        if (document.hidden) return;
+        try {
+          const res = await fetch("/mail/stamp", { credentials: "same-origin", headers: { "X-Background": "1" } });
+          if (!res.ok) return;
+          const stamp = (await res.json()).outbox;
+          if (before !== null && stamp !== before) reload();
+          before = stamp;
+        } catch (e) { /* offline – try again later */ }
+      }, 3000);
+    }
   }
 
   // ------------------------------------------------ folder management

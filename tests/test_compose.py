@@ -14,7 +14,7 @@ from mailanalyzer.actions import ImapPool
 from mailanalyzer.compose import build, parse_addresses, remove_header
 from mailanalyzer.config import AccountConfig, AppConfig, ComposeConfig, Identity
 from mailanalyzer.db import session_scope
-from mailanalyzer.models import Draft, Event, Location, Message, Outgoing, utcnow
+from mailanalyzer.models import Draft, Event, Folder, Location, Message, Outgoing, utcnow
 from mailanalyzer.outbox import Outbox, SendRejected
 from mailanalyzer.smtp import SendError, submit
 from mailanalyzer.sync import AccountSyncer
@@ -618,3 +618,75 @@ def test_editor_has_no_submit_button_and_offers_the_limits(web):
     assert 'type="submit"' not in form
     assert re.search(r'<button type="button" class="primary send"', form)
     assert 'data-max-files="20"' in page and 'class="att-drop"' in page
+
+
+def _where(web, subject):
+    with web.factory() as s:
+        sent = s.scalar(select(Folder.id).where(Folder.name == "Gesendet"))
+    pages = {"all": "/mail?view=all", "search": f"/mail?view=all&q=subject:{subject}", "drafts": "/mail?view=drafts",
+             "outbox": "/mail?view=outbox", "sent": f"/mail?folder={sent}"}
+
+    def listed(url):
+        return subject in web.get(url).text.split('<section class="list">')[1].split('<ul class="')[1].split("</ul>")[0]
+    return {k for k, url in pages.items() if listed(url)}
+
+
+def _later(web, seconds=60):
+    box = web.app.state.outbox
+    now = box.clock()
+    box.clock = lambda: now + timedelta(seconds=seconds)
+    return box
+
+
+def test_mail_is_only_in_the_outbox_until_it_is_sent(web):
+    did, f = _new_draft(web, subject="WOBINICH")
+    oid = web.post(f"/compose/{did}/send", headers=ORIGIN, json=f).json()["outgoing_id"]
+    assert _where(web, "WOBINICH") == {"outbox"}
+    assert "WOBINICH" in web.get("/mail?view=outbox&out=%d" % oid).text      # with undo
+    before = web.get("/mail/stamp").json()
+    box = _later(web)
+    woken = []
+    box.on_sent = woken.append
+    assert box.run_due() == 1
+    assert woken == ["test"]                                                  # its Sent folder is read again at once
+    assert web.get("/mail/stamp").json()["outbox"] != before["outbox"]        # open pages notice
+    reader = FakeIMAP()
+    reader.folders = web.server.folders
+    AccountSyncer(web.app.state.config.accounts[0], web.factory, web.app.state.store).run(reader)
+    assert _where(web, "WOBINICH") == {"outbox", "all", "search", "sent"}
+
+
+def test_undone_mail_is_a_draft_again_and_nowhere_else(web):
+    did, f = _new_draft(web, subject="ZURUECK")
+    oid = web.post(f"/compose/{did}/send", headers=ORIGIN, json=f).json()["outgoing_id"]
+    web.post(f"/outbox/{oid}/cancel", headers=ORIGIN)
+    assert _where(web, "ZURUECK") == {"outbox", "drafts"}
+
+
+def test_failed_mail_is_announced_above_the_list_until_it_is_settled(web, monkeypatch):
+    note = re.compile(r'<div class="warn outbox-note"( hidden)?>')
+    did, f = _new_draft(web, subject="KAPUTT")
+    web.post(f"/compose/{did}/send", headers=ORIGIN, json=f)
+    assert note.search(web.get("/mail?view=inbox").text).group(1)             # nothing to say while it waits
+    box = _later(web)
+
+    def refuse(*a):
+        raise SendError("550 no", "permanent")
+    good, box.submit = box.submit, refuse
+    box.run_due()
+    assert _where(web, "KAPUTT") == {"outbox", "drafts"}
+    assert not note.search(web.get("/mail?view=inbox").text).group(1)
+    assert note.search(web.get("/mail?view=outbox").text).group(1)            # there the entry itself says it
+    # sent again from the draft: the failed attempt is settled
+    box.submit = good
+    page = web.get(f"/compose/{did}").text
+    f["version"] = re.search(r'data-version="(\d+)"', page).group(1)
+    assert web.post(f"/compose/{did}/send", headers=ORIGIN, json=f).status_code == 200
+    assert note.search(web.get("/mail?view=inbox").text).group(1)
+
+
+def test_reloaded_editor_knows_the_rest_of_the_undo_period(web):
+    did, f = _new_draft(web)
+    web.post(f"/compose/{did}/send", headers=ORIGIN, json=f)
+    left = int(re.search(r'data-pending="\d+" data-left="(\d+)"', web.get(f"/compose/{did}").text).group(1))
+    assert 7 <= left <= 10

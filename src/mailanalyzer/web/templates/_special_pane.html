@@ -37,7 +37,7 @@
   {% if r.state == "uncertain" %}<div class="notice">{{ _("„unklar“: Die Verbindung brach während der Übertragung ab. Die Mail wird nicht automatisch erneut gesendet – bitte beim Empfänger oder im Gesendet-Ordner des Webmails prüfen.") }}</div>{% endif %}
   <div class="item-actions">
     <a class="btn" href="/mail?view=all&amp;msg={{ r.message_id }}">{{ _("Mail ansehen") }}</a>
-    {% if r.state == "queued" %}<form method="post" action="/outbox/{{ r.id }}/cancel"><button type="submit" class="danger">{{ _("Abbrechen") }}</button></form>{% endif %}
+    {% if r.state == "queued" %}<form method="post" action="/outbox/{{ r.id }}/cancel"><button type="submit" class="primary">{{ _("Rückgängig") }}</button></form>{% endif %}
     {% if r.state in ("failed", "uncertain") %}<form method="post" action="/outbox/{{ r.id }}/retry"><button type="submit" class="primary">{{ _("Erneut senden") }}</button></form>{% endif %}
     {% if r.state == "uncertain" %}<form method="post" action="/outbox/{{ r.id }}/mark-sent"><button type="submit">{{ _("Ist angekommen") }}</button></form>{% endif %}
     {% if r.state == "sent" and r.append_state == "failed" %}<form method="post" action="/outbox/{{ r.id }}/append"><button type="submit">{{ _("Erneut ablegen") }}</button></form>{% endif %}

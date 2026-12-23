@@ -7,7 +7,7 @@ from datetime import timezone
 
 from fastapi import APIRouter, Body, File, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, exists, func, or_, select
 from starlette.concurrency import run_in_threadpool
 
 from .. import compose
@@ -264,13 +264,17 @@ def compose_page(request: Request, draft_id: int):
             body_html = composehtml.clean(d.body_html) if d.body_html else None
         except composehtml.HtmlTooLarge:     # older drafts: open as text instead of failing (SR4 C-05)
             body_html = None
+        left = 0
+        if pending is not None:       # reloaded within the undo period: the rest of it
+            due = pending.send_after.replace(tzinfo=pending.send_after.tzinfo or timezone.utc)
+            left = max(0, round((due - utcnow()).total_seconds()))
         return webapp.templates.TemplateResponse(request, "compose.html", {
             "ui": webapp.effective_ui(s, config), "d": d, "ref": ref, "version": draft_version(d),
             "identities": identities(config), "current_identity": f"{d.account_id}|{d.identity}",
             "body_html": body_html,
             "attachments": _attachment_list(s, d.id), "limits": compose_limits(s, config),
             "undo_seconds": config.compose.undo_seconds, "autosave": config.compose.draft_autosave_seconds,
-            "pending": pending, "crypto_on": _crypto_on(s), "smime_on": _smime_on(s),
+            "pending": pending, "pending_left": left, "crypto_on": _crypto_on(s), "smime_on": _smime_on(s),
             "may_plain": _may_plain(s),
         })
 
@@ -761,7 +765,10 @@ def outbox_context(s, config, selected: int | None = None) -> dict:
 
 
 def drafts_context(s, config, selected: int | None = None) -> dict:
-    rows = list(s.scalars(select(Draft).order_by(Draft.updated_at.desc()).limit(500)))
+    # a draft being sent is shown in the outbox only
+    waiting = exists(select(Outgoing.id).where(Outgoing.draft_id == Draft.id, Outgoing.state.in_(OPEN_STATES)))
+    rows = list(s.scalars(select(Draft).where(or_(Draft.state == "editing", ~waiting))
+                          .order_by(Draft.updated_at.desc()).limit(500)))
     return {"draft_rows": rows, "draft_selected": next((d for d in rows if d.id == selected), None),
             "send_enabled": enabled(config)}
 

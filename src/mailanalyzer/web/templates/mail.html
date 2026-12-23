@@ -154,6 +154,8 @@
         {% if tag_filter %}<a class="tf-link filter-reset" href="{{ url(**plain) }}">{{ _("Zurücksetzen") }}</a>{% endif %}
       </div>
       {% endif %}</div>
+    <div class="warn outbox-note"{% if special == "outbox" or not (compose_counts and compose_counts.outbox_problems) %} hidden{% endif %}>{{ _("Eine Mail wurde nicht gesendet, oder es ist unklar, ob sie angekommen ist.") }}
+      <a href="/mail?view=outbox">{{ _("Im Postausgang ansehen") }}</a></div>
     {% if special %}{% include "_special_list.html" %}{% else %}
     {% for e in search_errors %}<div class="notice">{{ e }}</div>{% endfor %}
     <ul class="messages">

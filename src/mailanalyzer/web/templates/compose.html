@@ -3,7 +3,17 @@
 {% block scripts %}<script src="{{ static_url('compose.js') }}" defer></script>{% endblock %}
 {% block content %}
 <main class="page compose" data-draft="{{ d.id }}" data-version="{{ version }}" data-autosave="{{ autosave }}" data-undo="{{ undo_seconds }}"
-      data-max-mb="{{ limits.max_attachment_mb }}" data-max-files="{{ limits.max_attachments }}" {% if pending %}data-pending="{{ pending.id }}"{% endif %}>
+      data-max-mb="{{ limits.max_attachment_mb }}" data-max-files="{{ limits.max_attachments }}" {% if pending %}data-pending="{{ pending.id }}" data-left="{{ pending_left }}"{% endif %}>
+  {# replaces the editor once "Send" was pressed: nothing to wait for, the server sends on its own #}
+  <section class="compose-sent" hidden aria-live="polite">
+    <h1 class="sent-title"></h1>
+    <p class="sent-note"></p>
+    <div class="item-actions">
+      <a class="btn primary" href="/mail">{{ _("Zur Mailliste") }}</a>
+      <button type="button" class="btn undo-send"></button>
+      <a class="btn sent-outbox" href="/mail?view=outbox" hidden>{{ _("Zum Postausgang") }}</a>
+    </div>
+  </section>
   <form class="compose-form" autocomplete="off">
     {% if ref %}<p class="muted ref">
       {% if d.mode in ("reply", "reply_all") %}{{ _("Antwort auf") }}{% else %}{{ _("Weiterleitung von") }}{% endif %}:
@@ -92,10 +102,6 @@
       {{ _("Entwürfe werden nur in der App gespeichert, nicht auf dem Server.") }}</p>
     {# stays in view: below the text, on a phone above it (there the keyboard covers the bottom) #}
     <div class="compose-foot">
-      <div class="compose-sending" hidden>
-        <span class="sending-text"></span>
-        <button type="button" class="undo-send">{{ _("Rückgängig") }}</button>
-      </div>
       <div class="compose-warnings warn" hidden>
         <strong>{{ _("Bitte prüfen:") }}</strong>
         <ul></ul>

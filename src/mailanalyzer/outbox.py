@@ -13,7 +13,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
-from sqlalchemy import delete, func, select, text, update
+from sqlalchemy import delete, exists, func, or_, select, text, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from . import smtp as smtp_mod
@@ -22,7 +22,7 @@ from .compose import Built, known_addresses, remove_header
 from .config import AppConfig
 from .db import session_scope
 from . import tenancy
-from .models import Draft, DraftAttachment, Event, Folder, Message, Outgoing, Setting, add_message, grant, utcnow
+from .models import Draft, DraftAttachment, Event, Folder, Location, Message, Outgoing, Setting, add_message, grant, utcnow
 from .parsing import body_text, summarize
 from .storage import RawStore
 from .threads import key_from_raw
@@ -43,11 +43,20 @@ def _aware(dt: datetime | None) -> datetime | None:
     return dt.replace(tzinfo=timezone.utc) if dt is not None and dt.tzinfo is None else dt
 
 
+def not_unsent():
+    """Condition for lists of all messages: leaves out the stored copy of a mail that was not
+    sent (waiting, failed, cancelled, unclear) – it is in the outbox only."""
+    unsent = exists(select(Outgoing.id).where(Outgoing.message_id == Message.id, Outgoing.state != "sent"))
+    in_folder = exists(select(Location.id).where(Location.message_id == Message.id))
+    return or_(Message.source != "sent", ~unsent, in_folder)
+
+
 class Outbox:
     def __init__(self, config: AppConfig, factory: sessionmaker[Session], store: RawStore,
                  pool: ImapPool, submit: Callable = smtp_mod.submit,
-                 clock: Callable[[], datetime] = utcnow):
+                 clock: Callable[[], datetime] = utcnow, on_sent: Callable[[str], None] | None = None):
         self.factory = factory
+        self.on_sent = on_sent              # called with the mailbox id once a mail has left
         self.store = store
         self.pool = pool
         self.submit = submit
@@ -128,6 +137,9 @@ class Outbox:
             d = s.get(Draft, draft_id)
             if d is None or not self._move(s, Draft, draft_id, ("editing",), state="queued"):
                 raise SendRejected("Dieser Entwurf wird bereits gesendet")
+            # sent again from the editor: the failed attempt is settled and needs no warning any more
+            s.execute(update(Outgoing).where(Outgoing.draft_id == draft_id, Outgoing.state == "failed")
+                      .values(state="discarded", updated_at=now).execution_options(synchronize_session=False))
         sha = self.store.put(built.data)
         msg = s.scalar(select(Message).where(Message.sha256 == sha).execution_options(all_users=True))
         if msg is None:
@@ -267,6 +279,8 @@ class Outbox:
                 note += " · abgelehnt: " + "; ".join(f"{k}: {v}" for k, v in result.refused.items())
             self._sent(s, row, note)
         self._after_send(outgoing_id)
+        if self.on_sent is not None:
+            self.on_sent(acc.id)
         return "sent"
 
     def _sent(self, s: Session, row: Outgoing, response: str) -> None:

@@ -674,7 +674,10 @@ EN: dict[str, str] = {
     "Weitere": "More", "Weiterleiten mit Anhängen": "Forward with attachments", "Als Anhang weiterleiten": "Forward as attachment",
     "Original unverändert als .eml-Anhang – mit allen Headern und Signaturen (z. B. zum Melden von Spam und Phishing)":
         "Original unchanged as .eml attachment – with all headers and signatures (e.g. to report spam and phishing)",
-    "Rückgängig": "Undo", "Senden": "Send", "Entwurf löschen": "Delete draft",
+    "Rückgängig": "Undo", "Senden": "Send", "Zur Mailliste": "To the message list", "Zum Postausgang": "To the outbox",
+    "Eine Mail wurde nicht gesendet, oder es ist unklar, ob sie angekommen ist.":
+        "A mail was not sent, or it is unclear whether it arrived.", "Im Postausgang ansehen": "View in the outbox",
+    "Entwurf löschen": "Delete draft",
     "Bitte prüfen:": "Please check:", "Trotzdem senden": "Send anyway", "Weiter bearbeiten": "Keep editing",
     "Antwort auf": "Reply to", "Weiterleitung von": "Forward of",
     "Das Original wird unverändert als .eml angehängt (alle Header und Signaturen bleiben erhalten).":

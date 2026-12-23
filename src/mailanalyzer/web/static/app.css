@@ -759,8 +759,13 @@ button.primary:disabled { opacity: .5; cursor: default; }
 .notice.decrypted { margin-bottom: 8px; }
 .emergency-code { font-size: 1.4rem; letter-spacing: 0.08em; padding: 14px 16px; border: 1px dashed var(--line);
   border-radius: var(--r-s); text-align: center; user-select: all; }
-.compose-sending { display: flex; gap: 12px; align-items: center; background: var(--accent-bg); padding: 8px 12px; border-radius: var(--r-s); }
-.compose-sending button, .compose-warnings button:not(.link) { font: inherit; padding: 3px 12px; border-radius: var(--r-s); border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; }
+.compose-form[hidden], .compose-sent[hidden], .compose-sent [hidden] { display: none; }
+.compose-sent { margin: 8vh auto 0; max-width: 560px; text-align: center; background: var(--accent-bg); border-radius: var(--r-l); padding: 28px 32px; }
+.compose-sent h1 { margin: 0 0 8px; font-size: var(--fs-xl); }
+.compose-sent .sent-note { margin: 0 0 20px; font-size: var(--fs-l); }
+.compose-sent .item-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.compose-sent .btn { font-size: var(--fs-base); padding: 9px 18px; border-radius: var(--r-m); }
+.compose-warnings button:not(.link) { font: inherit; padding: 3px 12px; border-radius: var(--r-s); border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; }
 .compose-warnings ul { margin: 6px 0; padding-left: 18px; }
 .compose .att-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .compose .att-list li { background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r-s); padding: 2px 8px; }
