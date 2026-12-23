@@ -13,7 +13,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
-from sqlalchemy import delete, exists, func, or_, select, text, update
+from sqlalchemy import delete, exists, func, select, text, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from . import smtp as smtp_mod
@@ -46,9 +46,9 @@ def _aware(dt: datetime | None) -> datetime | None:
 def not_unsent():
     """Condition for lists of all messages: leaves out the stored copy of a mail that was not
     sent (waiting, failed, cancelled, unclear) – it is in the outbox only."""
-    unsent = exists(select(Outgoing.id).where(Outgoing.message_id == Message.id, Outgoing.state != "sent"))
-    in_folder = exists(select(Location.id).where(Location.message_id == Message.id))
-    return or_(Message.source != "sent", ~unsent, in_folder)
+    # as a list of the few unsent ones: asking per message made PostgreSQL plan for the whole archive
+    in_folder = exists(select(Location.id).where(Location.message_id == Outgoing.message_id))
+    return Message.id.not_in(select(Outgoing.message_id).where(Outgoing.state != "sent", ~in_folder))
 
 
 class Outbox:
