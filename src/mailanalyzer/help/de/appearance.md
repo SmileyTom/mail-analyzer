@@ -118,6 +118,8 @@ hochladen“ und das Ablegen von Dateien. Mehr unter [Einträge ausblenden](mail
 
 - **Sichtbare Tabs** – welche Reiter über einer geöffneten Mail erscheinen
   ([Einfach oder Experte](views#reiter)).
+- **Links in Mails** – wann die App vor dem Öffnen nachfragt, siehe
+  [Links öffnen](views#links).
 - **Ansicht** – „Einfach“ oder „Experte“ mit den Schaltern der einfachen Ansicht, siehe
   [Einfach oder Experte](views) und [Vorsichtig-Modus](traffic-light#vorsichtig).
 - **Schreiben** – ob neue Mails und Antworten als Klartext oder formatiert beginnen

@@ -59,9 +59,8 @@ sofort. Das ist nützlich, wenn ein DNS-Server vorübergehend nicht erreichbar w
 
 ## Datenschutz bei der Prüfung {#datenschutz}
 
-- **Links werden nie aufgerufen.** Die App liest nur, was in der Mail steht. Auch die Prüfseite
-  für Links in der einfachen Ansicht zeigt nur das Ziel an; geöffnet wird es erst, wenn du
-  „Seite öffnen“ klickst.
+- **Links werden nie aufgerufen.** Die App liest nur, was in der Mail steht. Auch die
+  Abfrage vor dem [Öffnen eines Links](views#links) zeigt nur das Ziel an.
 - **Anhänge werden nicht ausgeführt** und nirgendwohin geschickt.
 - **Bilder aus dem Internet** (oft [Tracking-Pixel](tracking)) bleiben blockiert, bis du
   „Externe Inhalte laden“ klickst. Die Mail wird abgeschottet angezeigt, Skripte laufen nie.

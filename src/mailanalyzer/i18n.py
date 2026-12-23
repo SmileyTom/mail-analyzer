@@ -998,7 +998,15 @@ EN: dict[str, str] = {
         'The sender name says MusterPay – but the address belongs to musterpay-service.example, none of the known domains of MusterPay.',
     'In der einfachen Ansicht:': 'In the simple view:',
     'Link prüfen': 'Check link',
-    'Links erst nach Anzeige des echten Ziels öffnen': 'Open links only after showing the real target',
+    "Links in Mails": "Links in messages", "Vor dem Öffnen von Links nachfragen": "Ask before opening links",
+    "Die Abfrage zeigt, wohin ein Link wirklich führt. „Nur bei auffälligen“ fragt bei Warnungen, bei roter Ampel und bei Links, die die App nicht prüfen konnte. „Aus“ öffnet jeden Link sofort, auch auffällige.":
+        "The question shows where a link really leads. “Only for suspicious ones” asks when there is a warning, when the traffic light is red and for links the app could not check. “Off” opens every link at once, suspicious ones too.",
+    "Bei allen Links (empfohlen)": "For all links (recommended)", "Nur bei auffälligen": "Only for suspicious ones",
+    "Links von bestätigten Adressbuchkontakten direkt öffnen": "Open links from confirmed address book contacts directly",
+    "Nur wenn die Mail wie gewohnt bestätigt und der Link unauffällig ist.": "Only if the message is authenticated as usual and nothing is suspicious about the link.",
+    "Links in der Expertenansicht deaktivieren": "Switch off links in the expert view",
+    "Ein Klick auf einen Link öffnet dort nichts – sicherer beim Untersuchen verdächtiger Mails.":
+        "Clicking a link opens nothing there – safer when examining suspicious messages.",
     'Mehr erfahren': 'Learn more',
     'Passt die Adresse zum angeblichen Absender? Im Zweifel nicht öffnen, sondern die Seite selbst über ein Lesezeichen oder die Suche aufrufen – und nie Passwörter oder Kontodaten über Links aus Mails eingeben.': 'Does the address match the supposed sender? If in doubt, do not open it – go to the site yourself via a bookmark or a search, and never enter passwords or bank details via links from e-mails.',
     'Seite öffnen': 'Open page',

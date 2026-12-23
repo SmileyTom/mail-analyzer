@@ -100,7 +100,7 @@ def test_simple_view_in_pane_and_list(client):
     assert ("Der Absendername nennt PayPal – die Adresse gehört aber zu paypa1-service.top, keiner bekannten "
             "Domain von PayPal.") in pane
     assert "Technische Details anzeigen" in pane and 'data-tab="headers"' not in pane
-    assert "body?links=1" in pane and "allow-popups-to-escape-sandbox" in pane
+    assert f'src="/messages/{mid}/body"' in pane and "allow-popups-to-escape-sandbox" in pane
     assert "Mail hierher ziehen" in client.get("/mail?view=uploads").text
     listing = client.get("/mail?view=uploads").text
     assert 'class="light l-red"' in listing
@@ -118,7 +118,10 @@ def test_simple_view_in_pane_and_list(client):
 
 def test_link_check_page(client):
     mid = upload(client, PHISH)
-    body = client.get(f"/messages/{mid}/body?links=1").text
+    # expert view: links stay inert, no rewriting
+    assert "/go?" not in client.get(f"/messages/{mid}/body").text
+    client.post("/settings/view", headers=ORIGIN, data={"back": "/mail"})
+    body = client.get(f"/messages/{mid}/body").text
     href = re.search(r'href="(/go\?[^"]+)"', body).group(1).replace("&amp;", "&")
     assert 'target="_blank"' not in body and '<base target="_self">' in body
     page = client.get(href)
@@ -129,8 +132,6 @@ def test_link_check_page(client):
     # a link that is not in the mail is never offered (no open redirect)
     other = client.get(f"/go?m={mid}&u=" + quote("https://elsewhere.example/", safe=""))
     assert "steht nicht in der Mail" in other.text and "Seite öffnen" not in other.text
-    # expert view: links stay inert, no rewriting
-    assert "/go?" not in client.get(f"/messages/{mid}/body").text
 
 
 def test_view_settings_saved(client):
@@ -141,7 +142,7 @@ def test_view_settings_saved(client):
     with client.app.state.factory() as s:
         from mailanalyzer.settings import effective_ui
         ui = effective_ui(s, client.app.state.config)
-    assert ui.view == "simple" and ui.simple_traffic_light and not ui.simple_link_confirm
+    assert ui.view == "simple" and ui.simple_traffic_light and not ui.link_contacts_direct and not ui.expert_links_off
     assert not ui.simple_strict and ui.light_in_expert
     page = client.get("/settings").text
     assert 'name="view" value="simple" checked' in page

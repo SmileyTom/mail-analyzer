@@ -169,11 +169,17 @@
             </div>
             {{ kit.switch("simple_traffic_light", ui.simple_traffic_light, _("Ampel in Liste und Mail"), cls="sub", dep="view=simple") }}
             {{ kit.switch("simple_explanations", ui.simple_explanations, _("Begründungen in Alltagssprache"), cls="sub", dep="view=simple") }}
-            {{ kit.switch("simple_link_confirm", ui.simple_link_confirm, _("Links erst nach Anzeige des echten Ziels öffnen"), cls="sub", dep="view=simple") }}
             {{ kit.switch("simple_known_senders", ui.simple_known_senders, _("Bekannte Absender kennzeichnen, Nachahmer warnen"), cls="sub", dep="view=simple") }}
             {{ kit.switch("simple_hide_tabs", ui.simple_hide_tabs, _("Technische Reiter nur auf Wunsch zeigen"), cls="sub", dep="view=simple") }}
             {{ kit.switch("simple_strict", ui.simple_strict, _("Vorsichtig: Absender ohne Bestätigung (DMARC) gelb statt grün"), cls="sub", dep="view=simple") }}
             {{ kit.switch("light_in_expert", ui.light_in_expert, _("Ampel auch in der Expertenansicht zeigen"), dep="view=expert") }}
+          {% endcall %}
+          {% call kit.group(_("Links in Mails"), id="links") %}
+            {% call kit.row(_("Vor dem Öffnen von Links nachfragen"), _("Die Abfrage zeigt, wohin ein Link wirklich führt. „Nur bei auffälligen“ fragt bei Warnungen, bei roter Ampel und bei Links, die die App nicht prüfen konnte. „Aus“ öffnet jeden Link sofort, auch auffällige.")) %}<select name="link_confirm">
+              {% for v, l in [("all", "Bei allen Links (empfohlen)"), ("suspicious", "Nur bei auffälligen"), ("off", "Aus")] %}<option value="{{ v }}" {% if ui.link_confirm == v %}selected{% endif %}>{{ _(l) }}</option>{% endfor %}
+            </select>{% endcall %}
+            {{ kit.switch("link_contacts_direct", ui.link_contacts_direct, _("Links von bestätigten Adressbuchkontakten direkt öffnen"), _("Nur wenn die Mail wie gewohnt bestätigt und der Link unauffällig ist."), cls="sub", dep="link_confirm=all") }}
+            {{ kit.switch("expert_links_off", ui.expert_links_off, _("Links in der Expertenansicht deaktivieren"), _("Ein Klick auf einen Link öffnet dort nichts – sicherer beim Untersuchen verdächtiger Mails.")) }}
           {% endcall %}
         </form>
 

@@ -3,6 +3,8 @@
 //
 //   maAsk({ title, text, ok, danger, extra, value, check }) → null when cancelled,
 //   { extra: true } for the extra button, else { ok: true, value }.
+//   body: a DOM node shown below the text. ok may be missing: then there is only "Cancel".
+//   onExtra(): the extra button does this instead of closing; it returns the button's new text.
 //   value: shows the text field with this content. check(value): called on OK; a text it
 //   returns (also as a promise) is shown as an error and the dialog stays open.
 //
@@ -18,16 +20,19 @@
     if (!dlg || dlg.open) return Promise.resolve(null);
     const $ = function (sel) { return dlg.querySelector(sel); };
     return new Promise(function (resolve) {
-      const text = $(".fm-text"), input = $(".fm-name"), err = $(".fm-error");
+      const text = $(".fm-text"), body = $(".fm-body"), input = $(".fm-name"), err = $(".fm-error");
       const ok = $(".fm-ok"), extra = $(".fm-extra"), cancel = $(".fm-cancel");
       $(".fm-title").textContent = opts.title;
       text.textContent = opts.text || "";
       text.hidden = !opts.text;
+      body.textContent = "";
+      if (opts.body) body.appendChild(opts.body);
       input.hidden = opts.value === undefined;
       input.value = opts.value || "";
       input.oninput = function () { err.hidden = true; };
       err.hidden = true;
-      ok.textContent = opts.ok;
+      ok.hidden = !opts.ok;
+      ok.textContent = opts.ok || "";
       ok.className = "fm-ok " + (opts.danger ? "danger" : "primary");
       ok.disabled = false;
       extra.hidden = !opts.extra;
@@ -41,7 +46,7 @@
       };
       $(".fm-form").onsubmit = async function (ev) {
         ev.preventDefault();
-        if (ok.disabled) return;
+        if (ok.disabled || ok.hidden) return;
         const value = input.value.trim();
         if (opts.check) {
           ok.disabled = true;
@@ -54,13 +59,15 @@
         }
         finish({ ok: true, value: value });
       };
-      extra.onclick = function () { finish({ extra: true }); };
+      extra.onclick = async function () {
+        if (opts.onExtra) extra.textContent = await opts.onExtra(); else finish({ extra: true });
+      };
       cancel.onclick = function () { finish(null); };
       // the event comes late: by then the next question may already be open
       dlg.onclose = function () { if (!dlg.open) finish(null); };
       dlg.showModal();
       // Enter must not delete anything by accident
-      if (!input.hidden) { input.focus(); input.select(); } else (opts.danger ? cancel : ok).focus();
+      if (!input.hidden) { input.focus(); input.select(); } else (opts.danger || ok.hidden ? cancel : ok).focus();
     });
   };
 

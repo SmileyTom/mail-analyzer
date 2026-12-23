@@ -1273,7 +1273,7 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
                          else msg.auth_dmarc)
     ctx["light_help"] = (lambda level: "green-unconfirmed" if level == "green" and not dmarc_ok(
         msg.auth_dmarc, msg.auth_dmarc_delivery, msg.dmarc_via) else level)
-    ctx["link_confirm"] = simple and ui.simple_link_confirm
+    ctx["links"] = _links_usable(ui)
     from ..contacts import find_address
     from ..models import AiOpinion
     ctx["contact"] = find_address(s, msg.from_addr)
@@ -1597,30 +1597,102 @@ def message_pane(request: Request, message_id: int, tab: str = "message", loc: i
         return templates.TemplateResponse(request, "_pane.html", {"p": p, "ui": p["ui"]})
 
 
+def _links_usable(ui) -> bool:
+    return ui.view == "simple" or not ui.expert_links_off
+
+
+def _link_problems(data: dict, u: str) -> tuple[list[tuple[str, dict]], str | None]:
+    """(what is suspicious about this link, its host in xn-- form if it has special characters),
+    from the stored check of the mail's links."""
+    from ..analysis.indicators import shown_domain
+    from ..textnorm import browser_host, u_label
+    host = browser_host(u)[0] or ""   # what the browser will open, not what Python's parser reads
+    same = [l for l in data.get("links") or [] if l.get("href") == u[:500]]
+    # the same address may be linked twice, once under a misleading text
+    link = next((l for l in same if l.get("findings")), same[0] if same else {})
+    findings = link.get("findings") or []
+    levels = link.get("levels") or ["high"] * len(findings)     # stored before 1.9: no levels
+    problems = [(verdict_plain(f, lv), {}) for f, lv in zip(findings, levels)]
+    # behind a gateway's link protection the browser ends up at the original target (K38)
+    target = (browser_host(link["original"])[0] or host) if link.get("original") else host
+    if link.get("text") and link["text"].strip() and target:
+        shown = shown_domain(link["text"])
+        if shown and shown.lower() != target and not target.endswith("." + shown.lower()):
+            problems.insert(0, ("Der Link zeigt „{shown}“ an, führt aber zu {host}.",
+                                {"shown": shown, "host": u_label(target)}))
+    if link.get("original"):
+        problems.append(("Der Link läuft über den Link-Schutz eines Mail-Gateways und führt dann zu {target}.",
+                         {"target": u_label(target)}))
+    return problems, host if "xn--" in host else None
+
+
+def _direct_links(request: Request, s: Session, msg: Message, ui, encrypted: bool):
+    """Which links open without the question: a function address → yes/no (Settings → Links in mails)."""
+    from ..textnorm import browser_host
+
+    def usable(u: str) -> bool:
+        host, scheme = browser_host(u)
+        return scheme == "mailto" or (scheme in ("http", "https") and bool(host))
+
+    def never(_u: str) -> bool:
+        return False
+    if ui.link_confirm == "off":
+        return usable
+    if ui.link_confirm == "all" and not (ui.link_contacts_direct and msg.contact_check == "ok"):
+        return never
+    # only what was checked and found harmless: not in decrypted mails (their links are not
+    # analysed), not before the analysis is done, never in a mail with a red traffic light
+    ind = latest_results(s, msg.id).get("indicators")
+    data = ind.result if ind is not None and isinstance(ind.result, dict) else {}
+    if encrypted or msg.analysis_version < PIPELINE_VERSION or not data:
+        return never
+    findings = data.get("findings") or []
+    links = data.get("links") or []
+    if verdict_of(s, msg, findings, pending=False, strict=ui.simple_strict, known_senders=False).level == "red":
+        return never
+    # a finding about links that belongs to none of them (text put in by CSS): any could be meant
+    known = {f for l in links for f in l.get("findings") or []}
+    if any(f.get("area") == "link" and f.get("level") != "info" and f.get("title") not in known for f in findings):
+        return never
+    checked = {l.get("href") for l in links}
+    own = (request.url.hostname or "").lower()
+
+    def harmless(u: str) -> bool:
+        if len(u) >= 500 or u not in checked or not usable(u) or browser_host(u)[0] == own:
+            return False
+        problems, special = _link_problems(data, u)
+        return not problems and not special
+    return harmless
+
+
 @app.get("/messages/{message_id}/body", response_class=HTMLResponse)
-def message_body(request: Request, message_id: int, remote: int = 0, links: int = 0):
-    """The message body for the sandboxed iframe. ``links=1`` (simple view):
-    every link first opens a page that shows where it really leads."""
+def message_body(request: Request, message_id: int, remote: int = 0):
+    """The message body for the sandboxed iframe. Links first show where they really lead
+    (/go) or open directly, as set; in the expert view they may do nothing at all."""
     with _session(request) as s:
         msg = _message_or_404(s, message_id)
         raw = request.app.state.store.get(msg.sha256)
         raw, opened = e2eview.display_raw(s, request, msg, raw)
+        ui = effective_ui(s, request.app.state.config)
+        links = _links_usable(ui)
+        rule = {"direct": _direct_links(request, s, msg, ui, opened.state != "plain")} if links else {}
     if opened.is_open:
         remote = 0                       # decrypted content never loads anything (EFAIL)
     body = extract_body(raw)
     go = f"/go?m={message_id}&r={int(bool(remote))}&u=" if links else None
     if body.html:
-        clean, _ = sanitize_html(body.html, body.inline_images, go_prefix=go)
+        clean, _ = sanitize_html(body.html, body.inline_images, go_prefix=go, **rule)
         page = render_frame(clean, same_frame=bool(go))
     else:
-        page = render_plain(body.text or "", go_prefix=go)
-    return HTMLResponse(page, headers={"Content-Security-Policy": frame_csp(bool(remote))})
+        page = render_plain(body.text or "", go_prefix=go, **rule)
+    return HTMLResponse(page, headers={"Content-Security-Policy": frame_csp(bool(remote), links)})
 
 
 @app.get("/go", response_class=HTMLResponse)
 def go_link(request: Request, m: int, u: str, r: int = 0):
-    """Shown inside the message frame before a link is opened (simple view)."""
-    from ..textnorm import browser_host, u_label
+    """Where a link of the mail really leads. As JSON for the app's dialog; as a page inside
+    the message frame where the app cannot catch the click (WebKit) or without scripts."""
+    from ..textnorm import browser_host
     with _session(request) as s:
         msg = _message_or_404(s, m)
         raw = request.app.state.store.get(msg.sha256)
@@ -1631,32 +1703,29 @@ def go_link(request: Request, m: int, u: str, r: int = 0):
     body = extract_body(raw)
     import html as _html
     in_mail = u in _html.unescape(body.html or "") or u in (body.text or "")
-    host, scheme = browser_host(u)    # what the browser will open, not what Python's parser reads
+    host, scheme = browser_host(u)
     host = host or ""
     try:
         shown_host = host.encode("ascii").decode("idna") if "xn--" in host else host
     except UnicodeError:
         shown_host = host
-    link = next((l for l in data.get("links") or [] if l.get("href") == u[:500]), None) or {}
-    findings = link.get("findings") or []
-    levels = link.get("levels") or ["high"] * len(findings)     # stored before 1.9: no levels
-    problems = [(verdict_plain(f, lv), {}) for f, lv in zip(findings, levels)]
-    # behind a gateway's link protection the browser ends up at the original target (K38)
-    target = (browser_host(link["original"])[0] or host) if link.get("original") else host
-    if link.get("text") and link["text"].strip() and target:
-        from ..analysis.indicators import shown_domain
-        shown = shown_domain(link["text"])
-        if shown and shown.lower() != target and not target.endswith("." + shown.lower()):
-            problems.insert(0, ("Der Link zeigt „{shown}“ an, führt aber zu {host}.",
-                                {"shown": shown, "host": u_label(target)}))
-    if link.get("original"):
-        problems.append(("Der Link läuft über den Link-Schutz eines Mail-Gateways und führt dann zu {target}.",
-                         {"target": u_label(target)}))
+    problems, special = _link_problems(data, u)
     openable = in_mail and scheme in ("http", "https", "mailto")
+    if _wants_json(request):
+        def tr(text: str, **params) -> str:
+            return translate(text, ui.language, **params)
+        warnings = [tr(text, **params) for text, params in problems]
+        if special:
+            warnings.insert(0, tr("Achtung: Die Adresse enthält Sonderzeichen, die bekannten Buchstaben zum "
+                                  "Verwechseln ähnlich sehen.") + " " + special)
+        if not in_mail:
+            warnings.append(tr("Dieser Link steht nicht in der Mail – er wird nicht geöffnet."))
+        return JSONResponse({"url": u, "host": u[7:].split("?")[0] if scheme == "mailto" else shown_host or u,
+                             "mail": scheme == "mailto", "problems": warnings, "openable": openable})
     return templates.TemplateResponse(request, "go.html", {
-        "ui": ui, "url": u, "host": shown_host, "punycode": host if shown_host != host else None,
+        "ui": ui, "url": u, "host": shown_host, "punycode": special,
         "scheme": scheme, "problems": problems, "openable": openable, "in_mail": in_mail,
-        "back": f"/messages/{m}/body?links=1" + ("&remote=1" if r else ""),
+        "back": f"/messages/{m}/body" + ("?remote=1" if r else ""),
     }, headers={"Content-Security-Policy": GO_CSP})
 
 
@@ -2588,8 +2657,8 @@ def _crypto_hint_state(s) -> dict | None:
     return {"app_only": not keystore.user_prefs(s, uid)["hide_app_only"]}
 
 
-VIEW_FLAGS = ("simple_traffic_light", "simple_explanations", "simple_link_confirm", "simple_known_senders",
-              "simple_hide_tabs", "simple_strict", "light_in_expert")
+VIEW_FLAGS = ("simple_traffic_light", "simple_explanations", "simple_known_senders",
+              "simple_hide_tabs", "simple_strict", "light_in_expert", "link_contacts_direct", "expert_links_off")
 
 
 def _display_values(form) -> dict:
@@ -2629,7 +2698,10 @@ def _sidebar_values(form, current: dict, config: AppConfig) -> dict:
 
 
 def _view_values(form) -> dict:
-    return {"view": form.get("view") or "expert", **{k: form.get(k) == "on" for k in VIEW_FLAGS}}
+    values = {"view": form.get("view") or "expert", **{k: form.get(k) == "on" for k in VIEW_FLAGS}}
+    if form.get("link_confirm"):
+        values["link_confirm"] = str(form.get("link_confirm"))
+    return values
 
 
 def _short_error(exc: Exception) -> str:

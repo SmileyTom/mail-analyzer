@@ -526,6 +526,7 @@ button.link { background: none; border: none; color: var(--accent); cursor: poin
   box-shadow: 0 6px 24px rgba(0,0,0,.3); max-width: 80vw; }
 .toast[hidden] { display: none; }
 .toast.error { background: var(--bad-fill); }
+.toast a { color: var(--on-fill); text-decoration: underline; }
 .toast button { background: none; border: 1px solid rgba(255,255,255,.6); color: var(--on-fill); border-radius: var(--r-s); padding: 2px 9px; cursor: pointer; font: inherit; }
 
 .move-dialog { border: 1px solid var(--line); border-radius: var(--r-l); padding: 14px; width: min(420px, 90vw);
@@ -1117,6 +1118,10 @@ details.pr-new > summary { cursor: pointer; margin: 8px 0; }
 .fm-dialog .fm-cancel, .fm-dialog .fm-extra { font: inherit; font-size: var(--fs-m); line-height: 1.3; padding: var(--btn-pad);
   border-radius: var(--r-s); border: 1px solid var(--line); background: var(--bg2); color: var(--fg); cursor: pointer; }
 .fm-dialog .fm-actions button:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fm-dialog .fm-body:empty { display: none; }
+.fm-dialog .fm-body p { margin: 0 0 10px; }
+.fm-dialog .fm-body .go-host { font-size: 1.2857rem; }
+.fm-dialog .fm-body .go-url { max-height: 30vh; overflow-y: auto; }
 .fm-dialog .fm-error { color: var(--err); font-size: 0.9286rem; }
 
 /* ---------------------------------------------------------------- settings building blocks (_ui.html) */

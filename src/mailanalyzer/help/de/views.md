@@ -20,14 +20,42 @@ Für den schnellen, sicheren Blick:
 - die **echte Absenderadresse** unter dem Namen – und eine Warnung, wenn sich die Mail als
   bekannte Firma ausgibt,
 - Gründe in Alltagssprache,
-- **Links öffnen erst nach einer Prüfseite**, die zeigt, wohin der Link wirklich führt; Adressen
-  mit verwechselbaren Sonderzeichen werden markiert,
+- **vor dem Öffnen eines Links** zeigt die App, wohin er wirklich führt; Adressen mit
+  verwechselbaren Sonderzeichen werden markiert ([mehr](#links)),
 - gefährliche Anhänge stehen rot da und fragen vor dem Herunterladen nach,
 - bekannte Absender sind mit „✓ bekannt“ markiert, Nachahmer werden gewarnt.
 
 Jeder dieser Teile lässt sich in den Einstellungen einzeln abschalten. Die technischen Reiter
 sind zunächst versteckt; „Technische Details anzeigen ›“ unter der Mail blendet sie ein
 (Schalter „Technische Reiter nur auf Wunsch zeigen“).
+
+## Links öffnen {#links}
+
+Klickst du in einer Mail auf einen Link, zeigt ein Dialog das echte Ziel und Warnungen dazu. Erst
+**Seite öffnen** öffnet den Link in einem neuen Tab. **Adresse kopieren** legt ihn in die
+Zwischenablage.
+
+Wann die App nachfragt, stellst du unter [Einstellungen → Darstellung](/settings?tab=display#links)
+im Abschnitt „Links in Mails“ ein:
+
+| Einstellung | Wirkung |
+|---|---|
+| Bei allen Links (empfohlen) | Jeder Link fragt nach – außer bei bestätigten Kontakten, siehe unten. |
+| Nur bei auffälligen | Unauffällige Links öffnen sich sofort. Nachgefragt wird bei Warnungen zum Link, bei roter [Ampel](traffic-light) und bei Links, die die App nicht prüfen konnte, etwa in entschlüsselten Mails. |
+| Aus | Jeder Link öffnet sich sofort, auch ein auffälliger. |
+
+**Links von bestätigten Adressbuchkontakten direkt öffnen** ist zunächst an. Eine Adresse im
+Adressbuch reicht dafür nicht, denn Absender lassen sich fälschen: Die Mail muss
+[bestätigt sein wie gewohnt](contacts#bewertung), der Link unauffällig und die Ampel nicht rot.
+
+[[warn]]
+Wird das Postfach eines Kontakts gehackt, sind auch die Mails des Angreifers bestätigt. Dann schützt nur noch
+die Prüfung der einzelnen Links. Kommt dir eine Mail seltsam vor, frag auf anderem Weg nach.
+[[/warn]]
+
+**Links in der Expertenansicht deaktivieren** ist ebenfalls zunächst an: Ein Klick öffnet dort
+nichts, damit beim Untersuchen einer verdächtigen Mail nichts versehentlich aufgeht. Schaltest du
+es aus, gilt dort dasselbe wie in der einfachen Ansicht.
 
 ## Expertenansicht {#experte}
 

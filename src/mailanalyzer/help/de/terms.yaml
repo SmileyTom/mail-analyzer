@@ -318,8 +318,8 @@ ip-link:
 link-check:
   title: Link prüfen
   text: >-
-    In der einfachen Ansicht öffnet ein Klick zuerst diese Seite. Sie zeigt, wohin der Link
-    wirklich führt, und warnt vor bekannten Tricks.
+    Vor dem Öffnen eines Links zeigt die App, wohin er wirklich führt, und warnt vor bekannten
+    Tricks. Wann sie nachfragt, steht in den Einstellungen.
   diagram: links
   more: phishing-tricks#links
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
-from .config import ALL_TABS, AppConfig, ComposeLimits, UIConfig
+from .config import ALL_TABS, AppConfig, ComposeLimits, UIConfig, migrate_ui
 from . import tenancy
 from .models import Setting, UserSetting, utcnow
 
@@ -41,7 +41,7 @@ LEGACY_TABS = ["message", "auth", "route", "headers", "mime", "raw", "history"]
 
 
 def effective_ui(s: Session, config: AppConfig) -> UIConfig:
-    overrides = user_value(s, KEY)
+    overrides = migrate_ui(user_value(s, KEY))
     known = overrides.pop(KNOWN_TABS, LEGACY_TABS)
     if not isinstance(known, list):
         known = LEGACY_TABS

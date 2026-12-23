@@ -19,14 +19,42 @@ For a quick, safe look:
 - the **real sender address** below the name – and a warning when the message poses as a
   well-known company,
 - reasons in plain language,
-- **links open only after a check page** that shows where they really lead; addresses with
-  look-alike characters are flagged,
+- **before a link opens**, the app shows where it really leads; addresses with look-alike
+  characters are flagged ([more](#links)),
 - dangerous attachments are shown in red and ask before downloading,
 - known senders are marked “✓ known”, imitators are flagged.
 
 Each of these parts can be switched off separately in the settings. The technical tabs are hidden
 at first; “Show technical details ›” below the message reveals them (switch “Show technical tabs
 only on request”).
+
+## Opening links {#links}
+
+When you click a link in a message, a dialog shows its real target and any warnings. Only **Open
+page** opens the link, in a new tab. **Copy address** puts it on the clipboard.
+
+You choose when the app asks under [Settings → Appearance](/settings?tab=display#links) in the
+section “Links in messages”:
+
+| Setting | Effect |
+|---|---|
+| For all links (recommended) | Every link asks first – except for confirmed contacts, see below. |
+| Only for suspicious ones | Links with nothing suspicious open at once. The app asks when there is a warning about the link, when the [traffic light](traffic-light) is red and for links it could not check, for example in decrypted messages. |
+| Off | Every link opens at once, a suspicious one too. |
+
+**Open links from confirmed address book contacts directly** is on at first. An address in the
+address book is not enough, because senders can be forged: the message must be
+[authenticated as usual](contacts#bewertung), the link must not be suspicious and the traffic light
+must not be red.
+
+[[warn]]
+If a contact's mailbox is hacked, the attacker's messages are authenticated too. Then only the check of
+each link protects you. If a message seems odd, ask the contact in another way.
+[[/warn]]
+
+**Switch off links in the expert view** is also on at first: a click opens nothing there, so that
+nothing opens by accident while you examine a suspicious message. Switched off, the expert view
+behaves like the simple view.
 
 ## Expert view {#experte}
 

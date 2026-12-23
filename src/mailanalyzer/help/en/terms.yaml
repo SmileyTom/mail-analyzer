@@ -314,8 +314,8 @@ ip-link:
 link-check:
   title: Check link
   text: >-
-    In the simple view a click opens this page first. It shows where the link really goes and
-    warns about known tricks.
+    Before a link opens, the app shows where it really goes and warns about known tricks. When it
+    asks is up to you in the settings.
   diagram: links
   more: phishing-tricks#links
 

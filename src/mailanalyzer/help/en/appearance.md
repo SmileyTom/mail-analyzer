@@ -114,6 +114,8 @@ under [Hiding entries](mail-list#ausblenden).
 ## Visible tabs and view {#reiter}
 
 - **Visible tabs** – which tabs appear above an open message ([Simple or expert](views#reiter)).
+- **Links in messages** – when the app asks before opening one, see
+  [Opening links](views#links).
 - **View** – “Simple” or “Expert”, with the switches of the simple view; see
   [Simple or expert](views) and [cautious mode](traffic-light#vorsichtig).
 - **Writing** – whether new messages and replies start as plain text or formatted

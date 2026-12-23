@@ -57,8 +57,8 @@ fixed their records. For very old messages a new attempt won't fix the key probl
 
 ## Privacy during checks {#datenschutz}
 
-- **Links are never visited.** The app only reads what's in the message. Even the link check page in
-  the simple view only shows the target; it opens only when you click “Open page”.
+- **Links are never visited.** The app only reads what's in the message. Even the question
+  before [opening a link](views#links) only shows the target.
 - **Attachments are never run** or sent anywhere.
 - **Images from the internet** (often [tracking pixels](tracking)) stay blocked until you click
   “Load remote content”. The message is displayed sealed off; scripts never run.

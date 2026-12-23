@@ -154,7 +154,7 @@
     {% include "_decrypted.html" %}
     {% if p.remote_count and p.block_remote and not p.no_remote %}
     <div class="notice">{{ p.remote_count }} {{ _("externe Inhalte blockiert (Tracking-Schutz).") }}{{ help_link("tracking") }}
-      <button type="button" class="load-remote" data-src="/messages/{{ m.id }}/body?remote=1{% if p.link_confirm %}&amp;links=1{% endif %}">{{ _("Externe Inhalte laden") }}</button></div>
+      <button type="button" class="load-remote" data-src="/messages/{{ m.id }}/body?remote=1">{{ _("Externe Inhalte laden") }}</button></div>
     {% endif %}
     {% if p.attachments %}
     <div class="attachments">
@@ -174,12 +174,9 @@
     {% endif %}
     {% if p.raw_missing %}
     <pre class="plain">{{ m.body_text or m.snippet or "" }}</pre>
-    {% elif p.link_confirm %}
-    {# links lead to /go first; only its "open" button may open a new tab #}
-    <iframe class="body-frame" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"
-            src="/messages/{{ m.id }}/body?links=1{% if not p.block_remote %}&amp;remote=1{% endif %}"></iframe>
     {% else %}
-    <iframe class="body-frame" sandbox="allow-same-origin" referrerpolicy="no-referrer"
+    {# with links: a click asks first (app.js, /go) or opens a new tab; without: nothing may open #}
+    <iframe class="body-frame" sandbox="allow-same-origin{% if p.links %} allow-popups allow-popups-to-escape-sandbox{% endif %}" referrerpolicy="no-referrer"{% if not p.links %} data-links-off{% endif %}
             src="/messages/{{ m.id }}/body{% if not p.block_remote %}?remote=1{% endif %}"></iframe>
     {% endif %}
 

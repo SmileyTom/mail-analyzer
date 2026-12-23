@@ -42,6 +42,11 @@
     "fehlgeschlagen": "failed",
     "Nichts rückgängig zu machen": "Nothing to undo",
     "Rückgängig gemacht": "Undone",
+    "Links sind in der Expertenansicht deaktiviert.": "Links are switched off in the expert view.", "Einstellung": "Setting",
+    "Dieser Link führt zu:": "This link leads to:", "Trotzdem öffnen": "Open anyway", "Seite öffnen": "Open page",
+    "Mail schreiben": "Write mail", "Adresse kopieren": "Copy address", "Kopiert ✓": "Copied ✓", "Adresse ist markiert": "Address is selected",
+    "Passt die Adresse zum angeblichen Absender? Im Zweifel nicht öffnen, sondern die Seite selbst über ein Lesezeichen oder die Suche aufrufen.":
+      "Does the address match the supposed sender? If in doubt, do not open it – go to the site yourself via a bookmark or a search.",
     "Tag vergeben": "Tag added", "Tag entfernt": "Tag removed", "Tag war schon vergeben": "Tag was already set",
     "Rückgängig fehlgeschlagen": "Undo failed",
     "Konto unbekannt – Mail im Ordner öffnen": "Unknown account – open the message from its folder",
@@ -94,14 +99,13 @@
   window.maT = T;
 
   // ------------------------------------------------------------- helpers
-  async function postJSON(url, body) {
+  function postJSON(url, body) {
+    return requestJSON(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  }
+  async function requestJSON(url, opts) {
     let res;
     try {
-      res = await fetch(new URL(url, window.location.origin), {
-        method: "POST", credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body || {}),
-      });
+      res = await fetch(new URL(url, window.location.origin), Object.assign({ credentials: "same-origin" }, opts));
     } catch (e) {  // network error: the browser's text ("Failed to fetch") says nothing useful
       throw new Error(T("Server nicht erreichbar – Verbindung prüfen"));
     }
@@ -156,6 +160,11 @@
       b.textContent = T("Rückgängig");
       b.addEventListener("click", function () { undo(opts.undo); });
       el.appendChild(b);
+    }
+    if (opts && opts.link) {
+      const a = document.createElement("a");
+      a.href = opts.link.href; a.textContent = opts.link.text;
+      el.appendChild(a);
     }
     el.classList.toggle("error", !!(opts && opts.error));
     el.hidden = false;
@@ -585,8 +594,75 @@
         }
       } catch (e) { /* keep default height */ }
     };
-    frame.addEventListener("load", fit);
-    fit();
+    const linked = new WeakSet();
+    const ready = function () {
+      let doc = null;
+      try { doc = frame.contentDocument; } catch (e) { return; }
+      if (!doc) return;
+      if (doc.location.pathname === "/go") {
+        // WebKit reports no clicks from a frame without scripts: the check page has loaded in
+        // the frame. Same question in the dialog, and the mail back – at its height, so nothing jumps.
+        const href = doc.location.pathname + doc.location.search;
+        doc.location.replace(frame.src);
+        askLink(href);
+        return;
+      }
+      fit();
+      if (linked.has(doc)) return;
+      linked.add(doc);
+      doc.addEventListener("click", function (ev) {
+        const a = ev.target.closest && ev.target.closest("a[href]");
+        if (!a) return;
+        if (frame.dataset.linksOff !== undefined) {
+          ev.preventDefault();
+          toast(T("Links sind in der Expertenansicht deaktiviert."), { link: { text: T("Einstellung"), href: "/settings?tab=display#links" } });
+        } else if (a.getAttribute("href").startsWith("/go?")) {
+          ev.preventDefault();
+          askLink(a.getAttribute("href"));
+        }
+      });
+    };
+    frame.addEventListener("load", ready);
+    ready();
+  }
+
+  // Where does this link really lead? Asked before it opens (href: /go?m=…&u=…).
+  async function askLink(href) {
+    let info;
+    try { info = await requestJSON(href, { headers: { "Accept": "application/json" } }); }
+    catch (e) { toast(T("Fehlgeschlagen") + ": " + e.message, { error: true }); return; }
+    const box = document.createDocumentFragment(), risky = info.problems.length > 0;
+    const add = function (cls, text) {
+      const p = document.createElement("p");
+      p.className = cls; p.textContent = text;
+      box.appendChild(p);
+      return p;
+    };
+    add("go-host", (info.mail ? "✉ " : "") + info.host);
+    info.problems.forEach(function (text) { add("go-problem", "⚠ " + text); });
+    const code = document.createElement("code");
+    code.textContent = info.url;
+    add("go-url", "").appendChild(code);
+    add("muted small", T("Passt die Adresse zum angeblichen Absender? Im Zweifel nicht öffnen, sondern die Seite selbst über ein Lesezeichen oder die Suche aufrufen."));
+    const go = await window.maAsk({
+      title: T("Dieser Link führt zu:"), body: box, danger: risky,
+      ok: !info.openable ? "" : risky ? T("Trotzdem öffnen") : info.mail ? T("Mail schreiben") : T("Seite öffnen"),
+      extra: T("Adresse kopieren"),
+      onExtra: async function () {
+        try { await navigator.clipboard.writeText(info.url); return T("Kopiert ✓"); }
+        catch (e) {      // no clipboard access without https: mark the address and copy that
+          const sel = window.getSelection();
+          sel.selectAllChildren(code);
+          return document.execCommand("copy") ? T("Kopiert ✓") : T("Adresse ist markiert");
+        }
+      },
+    });
+    if (!go || !go.ok) return;
+    const a = document.createElement("a");
+    a.href = info.url;
+    a.rel = "noopener noreferrer";
+    if (!info.mail) a.target = "_blank";
+    a.click();
   }
 
   function afterPaneLoad() {

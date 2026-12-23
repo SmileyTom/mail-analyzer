@@ -49,8 +49,8 @@ or to a known newsletter service, or the link text names the sender's domain con
 it's only a [[pill:warn]] – that's usually click counting. If a mail gateway rewrote the links
 (link protection), the app compares the link text with the actual target carried in the rewritten
 link; if the target isn't in it, that's a [[pill:warn]]. Also reported: links to bare number addresses, targets hidden with "@", shortened links and forms
-asking for a password. In the simple view a click first opens the "Check link" page, which shows
-where the link really goes.
+asking for a password. Before a [suspicious link opens](views#links), the app shows where it
+really goes – unless you switched the question off.
 
 ### Dangerous attachments {#attachments}
 

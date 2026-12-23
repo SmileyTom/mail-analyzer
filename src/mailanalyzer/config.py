@@ -249,6 +249,18 @@ ALL_TABS = ["message", "indicators", "auth", "route", "crypto", "headers", "mime
 SIDEBAR_ITEMS = ["inbox", "contacts", "all", "deleted", "uploads", "drafts", "outbox", "searches", "tags"]
 
 
+def migrate_ui(data: dict) -> dict:
+    """Settings saved by an older version. The link question was on or off until 1.10; with
+    "off" links did not open at all – it becomes "only suspicious ones", never less than that."""
+    if "simple_link_confirm" not in data:
+        return data
+    data = dict(data)
+    asked = data.pop("simple_link_confirm")
+    if "link_confirm" not in data:
+        data["link_confirm"] = "suspicious" if asked in (False, "false", "off", "no", 0) else "all"
+    return data
+
+
 class UIConfig(BaseModel):
     # Defaults; changes made on the settings page are stored in the database
     # and override these values.
@@ -275,11 +287,15 @@ class UIConfig(BaseModel):
     view: Literal["expert", "simple"] = "expert"
     simple_traffic_light: bool = True   # traffic light in list and message
     simple_explanations: bool = True    # reasons in plain language
-    simple_link_confirm: bool = True    # links open only after showing the real target
     simple_known_senders: bool = True   # mark known senders / look-alikes of known ones
     simple_hide_tabs: bool = True       # technical tabs only on request
     simple_strict: bool = True          # unauthenticated sender (no DMARC pass) → yellow
     light_in_expert: bool = False       # traffic light also in the expert view
+    # Links in mails: show the real target and ask before one is opened – for all links,
+    # only for suspicious ones (and those the app could not check), or never
+    link_confirm: Literal["all", "suspicious", "off"] = "all"
+    link_contacts_direct: bool = True   # "all", but not for contacts authenticated as expected
+    expert_links_off: bool = True       # expert view: links cannot be clicked
     # Writing: plain text or formatted (HTML editor); replies like the original or fixed
     compose_format: Literal["plain", "html"] = "plain"
     reply_format: Literal["original", "plain", "html"] = "original"
@@ -292,6 +308,11 @@ class UIConfig(BaseModel):
     explain_simple: bool = True
     explain_expert: bool = False
     help_marks: bool = True
+
+    @model_validator(mode="before")
+    @classmethod
+    def _old_names(cls, data):
+        return migrate_ui(data) if isinstance(data, dict) else data
 
     @field_validator("custom_themes")
     @classmethod

@@ -7,14 +7,16 @@ Defence in depth – each layer alone should be enough:
    user explicitly allows it, any remote request (tracking pixels, CSS).
 3. The page is shown in an ``<iframe sandbox>`` without ``allow-scripts``
    and without ``allow-popups`` – links are visible (hover) but inert.
-   In the simple view every link is rewritten to ``/go`` (same frame), which
-   shows the real target before anything is opened.
+   Where links may be used they are rewritten to ``/go``, which shows the real
+   target before anything is opened; only those the caller lets through
+   (``direct``) keep their address and open in a new tab.
 """
 
 from __future__ import annotations
 
 import html as html_lib
 import re
+from collections.abc import Callable
 from urllib.parse import quote
 
 import nh3
@@ -48,9 +50,15 @@ FRAME_STYLE = (
 )
 
 
-def sanitize_html(html: str, inline_images: dict[str, str], go_prefix: str | None = None) -> tuple[str, int]:
+def _never(_url: str) -> bool:
+    return False
+
+
+def sanitize_html(html: str, inline_images: dict[str, str], go_prefix: str | None = None,
+                  direct: Callable[[str], bool] = _never) -> tuple[str, int]:
     """Return (clean_html, number_of_remote_references). With ``go_prefix``
-    every link points to the link check page instead of its target."""
+    links point to the link check page instead of their target, except those
+    ``direct`` accepts and jumps within the mail (``#…``)."""
     remote = 0
 
     def attribute_filter(tag: str, attr: str, value: str) -> str | None:
@@ -69,9 +77,9 @@ def sanitize_html(html: str, inline_images: dict[str, str], go_prefix: str | Non
         if attr == "href" and low.startswith(("data:", "cid:")):
             return None
         if attr == "href" and go_prefix:
-            return go_prefix + quote(v, safe="")
+            return v if v.startswith("#") or (_OPENABLE.match(v) and direct(v)) else go_prefix + quote(v, safe="")
         if attr == "target" and go_prefix:
-            return "_self"
+            return None                 # set below, by where the link leads
         if attr == "style" and "url(" in low:
             remote += 1  # CSP blocks it unless remote content is allowed
         return value
@@ -103,7 +111,15 @@ def sanitize_html(html: str, inline_images: dict[str, str], go_prefix: str | Non
         remote += len(_CSS_REMOTE.findall(css_unescape(css))) + imports
         return m.group(1) + css + m.group(3)
     cleaned = _STYLE_BLOCK.sub(style_block, cleaned)
+    if go_prefix:
+        cleaned = _DIRECT_LINK.sub(r'\1target="_blank" \2', cleaned)
     return cleaned, remote
+
+
+# what may open without the check page at all; relative addresses would lead into the app
+_OPENABLE = re.compile(r"https?://|mailto:", re.I)
+# <a …> in the cleaner's output (attributes always quoted) that leads out of the mail
+_DIRECT_LINK = re.compile(r'(<a(?: [^\s"=<>]+="[^"]*")*? )(href="(?:https?://|mailto:))', re.I)
 
 
 _STYLE_BLOCK = re.compile(r"(<style[^>]*>)(.*?)(</style>)", re.I | re.S)
@@ -138,26 +154,30 @@ def render_frame(body_html: str, same_frame: bool = False) -> str:
 _URL = re.compile(r"\bhttps?://[^\s<>\"'()]+", re.I)
 
 
-def render_plain(text: str, go_prefix: str | None = None) -> str:
-    escaped = html_lib.escape(text)
-    if go_prefix:
-        def link(m: re.Match) -> str:
-            url = html_lib.unescape(m.group(0)).rstrip(".,;:")
-            rest = m.group(0)[len(html_lib.escape(url)):]
-            href = html_lib.escape(go_prefix + quote(url, safe=""))
-            return f'<a href="{href}">{html_lib.escape(url)}</a>{rest}'
-        escaped = _URL.sub(link, escaped)
-    return render_frame(f"<pre class=\"plain\">{escaped}</pre>", same_frame=bool(go_prefix))
+def render_plain(text: str, go_prefix: str | None = None, direct: Callable[[str], bool] = _never) -> str:
+    if go_prefix is None:
+        return render_frame(f"<pre class=\"plain\">{html_lib.escape(text)}</pre>")
+    out, pos = [], 0
+    for m in _URL.finditer(text):       # in the text itself: escaped, "<https://…>" would end in "&gt;"
+        url = m.group(0).rstrip(".,;:")
+        shown = html_lib.escape(url)
+        attrs = (f'target="_blank" rel="noopener noreferrer" href="{shown}"' if direct(url)
+                 else f'href="{html_lib.escape(go_prefix + quote(url, safe=""))}"')
+        out += [html_lib.escape(text[pos:m.start()]), f"<a {attrs}>{shown}</a>"]
+        pos = m.start() + len(url)
+    body = "".join(out) + html_lib.escape(text[pos:])
+    return render_frame(f"<pre class=\"plain\">{body}</pre>", same_frame=True)
 
 
-def frame_csp(allow_remote: bool) -> str:
+def frame_csp(allow_remote: bool, links: bool = False) -> str:
+    """``links``: links may open a new tab (the frame itself stays without scripts)."""
     img = "data: http: https:" if allow_remote else "data:"
     style = "'unsafe-inline' http: https:" if allow_remote else "'unsafe-inline'"
     font = "data: http: https:" if allow_remote else "data:"
     return (
         f"default-src 'none'; img-src {img}; style-src {style}; font-src {font}; "
         "form-action 'none'; base-uri 'none'; frame-ancestors 'self'; "
-        "sandbox allow-same-origin"
+        "sandbox allow-same-origin" + (" allow-popups allow-popups-to-escape-sandbox" if links else "")
     )
 
 

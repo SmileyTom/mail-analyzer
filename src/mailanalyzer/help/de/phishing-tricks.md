@@ -49,8 +49,9 @@ oder zu einem bekannten Newsletter-Dienst oder nennt der Linktext die per DMARC 
 des Absenders, ist es nur ein [[pill:warn]] – das ist meist Klick-Zählung. Hat ein Mail-Gateway
 die Links umgeschrieben (Link-Schutz), vergleicht die App den Linktext mit dem eigentlichen Ziel,
 das im umgeschriebenen Link steht; steht es nicht darin, ist es ein [[pill:warn]]. Ebenso gemeldet: Links auf bloße Zahlenadressen, versteckte Ziele mit „@“,
-gekürzte Links und Formulare, die nach einem Passwort fragen. In der einfachen Ansicht öffnet
-ein Klick zuerst die Seite „Link prüfen“: Sie zeigt, wohin der Link wirklich führt.
+gekürzte Links und Formulare, die nach einem Passwort fragen. Vor dem
+[Öffnen eines auffälligen Links](views#links) zeigt die App, wohin er wirklich führt – außer du hast
+die Abfrage ausgeschaltet.
 
 ### Gefährliche Anhänge {#attachments}
 

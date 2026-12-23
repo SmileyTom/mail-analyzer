@@ -20,8 +20,15 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   `z` – leaves alone messages that had the tag before. Works in read-only mailboxes too, as tags
   stay in the app.
 
+- **Links in messages:** choose when the app asks before opening one – for all links, only for
+  suspicious ones, or never. Links from address book contacts open directly if the message is
+  authenticated as usual and nothing is suspicious about the link; this can be switched off. In the
+  expert view links stay switched off, unless you allow them.
+
 ### Changed
 
+- The question before a link opens (“This link leads to …”) is a dialog in view, instead of replacing
+  the message at its very top. The message stays where you were reading. New: “Copy address”.
 - Questions such as “Delete saved search?” now appear in the app's own dialog instead of the browser's:
   in the chosen theme and language, with a button that says what happens. For actions that delete or
   remove something, “Cancel” is preselected. A wrong link address in the editor no longer means
@@ -31,6 +38,11 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Fixed
 
+- With the question before links switched off, links in the simple view did not open at all. This
+  setting now becomes “Only for suspicious ones”.
+- Links in plain-text messages that stand in angle brackets or quotation marks no longer take the
+  closing character into the address.
+- Links that jump within a message (such as a newsletter's table of contents) work.
 - Clicking a tag in the sidebar found nothing when its name contained a quotation mark.
 - Help: the buttons in an open message that stands for a conversation in the list act on the whole
   conversation in that folder; the help said they act on the message shown only.
