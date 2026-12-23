@@ -732,12 +732,30 @@ button.primary:hover:not(:disabled), .btn.primary:hover { filter: brightness(1.0
 button.primary:disabled { opacity: .5; cursor: default; }
 .compose .fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 /* minmax(0, …): a long sender address in the select must not widen the form on a phone (SR7 D3) */
-.compose .fields label { display: grid; grid-template-columns: 80px minmax(0, 1fr); align-items: center; gap: 8px; color: var(--muted); }
+.compose .fields > label, .compose .fields .frow { display: grid; grid-template-columns: 80px minmax(0, 1fr); align-items: center; gap: 8px; color: var(--muted); }
 .compose .fields input, .compose .fields select, .compose textarea {
   font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-s); padding: 5px 8px;
   min-width: 0; max-width: 100%; box-sizing: border-box; }
 .compose .fields select { text-overflow: ellipsis; }
 .compose textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9286rem; line-height: 1.45; resize: none; }
+/* recipients: each one a small card, new ones are typed behind them */
+.rcpts { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 3px 4px; box-sizing: border-box;
+  max-height: 8.6em; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); cursor: text; }
+.rcpts:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
+.compose .fields .rcpts input.addr { flex: 1 1 5em; min-width: 5em; border: none; background: none; outline: none; padding: 2px 4px; }
+.rcpt { display: inline-flex; align-items: center; max-width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r-pill);
+  background: var(--bg2); color: var(--fg); }
+.rcpt button { font: inherit; font-size: var(--fs-m); background: none; border: none; color: inherit; cursor: pointer; padding: 2px 4px; }
+.rcpt .rcpt-text { padding-left: 10px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rcpt .rcpt-del { padding-right: 9px; color: var(--muted); }
+.rcpt .rcpt-del:hover { color: var(--err); }
+.rcpt.bad { border-color: var(--err); color: var(--err); background: color-mix(in srgb, var(--err) 10%, var(--bg)); }
+.rcpt.odd { border-color: var(--warn); color: var(--warn); background: var(--warn-bg); }
+.rcpt-notes { grid-column: 2; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-s); }
+.rcpt-notes:empty { display: none; }
+.rcpt-notes .bad { color: var(--err); }
+.rcpt-notes .odd { color: var(--warn); }
+.compose textarea.prose { font-family: inherit; font-size: 1rem; line-height: 1.5; }
 .compose .ref { margin: 0; }
 .compose .crypto-row { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 2px 0 0 88px;
   color: var(--muted); font-size: 0.9286rem; }
@@ -747,7 +765,7 @@ button.primary:disabled { opacity: .5; cursor: default; }
 .compose .crypto-keys .key-warn { color: var(--warn); }
 @media (max-width: 640px) {
   .compose .crypto-row { margin-left: 0; }
-  .compose .fields label { grid-template-columns: 64px minmax(0, 1fr); gap: 6px; }
+  .compose .fields > label, .compose .fields .frow { grid-template-columns: 64px minmax(0, 1fr); gap: 6px; }
   .compose .crypto-row select { max-width: 100%; min-width: 0; }
   .page.compose { padding-top: 0; }
   .compose-foot { order: -1; bottom: auto; top: 0; border-top: none; border-bottom: 1px solid var(--line); padding: 8px 0; }
@@ -1063,7 +1081,8 @@ button.link.danger { color: var(--err); border: none; padding: 0 4px; }
 .suggest .lbl, .cpk-list .lbl { margin-left: 6px; font-size: 0.7857rem; color: var(--muted); border: 1px solid var(--line); border-radius: var(--r-m); padding: 0 5px; }
 .addr-row { display: flex; gap: 4px; align-items: center; }
 .addr-row input { flex: 1; min-width: 0; }
-.pick-contacts { background: none; border: 1px solid var(--line); border-radius: var(--r-s); cursor: pointer; padding: 2px 6px; font-size: 0.9286rem; }
+/* the accent colour: readable on light and dark, and part of every colour theme */
+.pick-contacts { background: none; color: var(--accent); border: 1px solid var(--line); border-radius: var(--r-s); cursor: pointer; padding: 4px 8px; font-size: 1rem; line-height: 1; }
 .pick-contacts:hover { border-color: var(--accent); }
 .contact-picker { width: min(440px, 92vw); border: 1px solid var(--line); border-radius: var(--r-l); background: var(--bg); color: var(--fg); padding: 14px; }
 .contact-picker .cpk-filter { width: 100%; margin: 8px 0; box-sizing: border-box; }

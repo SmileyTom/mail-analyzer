@@ -50,7 +50,7 @@ REPLY = ("<p>Hi Anna,</p><p>thank you for the <b>wonderful photos</b>! Two of th
          "<p>Can you send them in full size? <a href=\"https://tsv-musterstadt.example/gallery\">Here</a> is "
          "the gallery.</p><p>Best wishes</p>")
 # blurred in every picture: what would be personal in a real installation
-PRIVATE = [".me", "input[type=email]", "input[name=username]", "select[name=identity]", "input[name=to]"]
+PRIVATE = [".me", "input[type=email]", "input[name=username]", "select[name=identity]", ".rcpts .rcpt"]
 # ... and every element whose own text contains one of these (own addresses, user names)
 PRIVATE_TEXT = [r"[\w.-]+@mailbox\.example", r"kasse@tsv-musterstadt\.example", r"^\s*(alex|jonas|mia)\s*(\(.*\))?\s*$"]
 MARK_JS = """pats => {

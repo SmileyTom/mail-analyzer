@@ -43,9 +43,16 @@ dem Antwort- bzw. Weiterleitungspfeil – wie andere Mail-Programme auch.
 - **Von:** die Absenderadresse; bei mehreren Postfächern wählst du hier.
 - **An, Kopie, Blindkopie:** Beim Tippen schlägt die App Adressen vor – Kontakte aus dem
   [Adressbuch](contacts) zuerst. Mit [[key:↑]] [[key:↓]] wählen, [[key:↩]] übernehmen. Der Knopf
-  👤 öffnet das Adressbuch zum Auswählen.
-- **Dateien anhängen …:** Daneben stehen die Grenzen für Größe und Anzahl.
-- **Senden:** der Knopf oder [[key:⌘]] + [[key:↩]] (Windows/Linux: [[key:Strg]] + [[key:↩]]).
+  👤 öffnet das Adressbuch zum Auswählen. Jeder Empfänger wird ein Kärtchen: × entfernt ihn, ein
+  Klick auf den Namen ändert ihn. Mehrere Adressen kannst du auf einmal einfügen. **Rot** heißt:
+  Diese Adresse ist ungültig; der Grund steht darunter. **Gelb** heißt: Die Domain sieht einer
+  bekannten zum Verwechseln ähnlich oder enthält Sonderzeichen – schau noch einmal hin.
+- **Dateien anhängen:** der Knopf unten, oder du ziehst die Dateien ins Fenster. Auch Einfügen geht
+  ([[key:Strg]] + [[key:V]], Mac: [[key:⌘]] + [[key:V]]), zum Beispiel für einen Screenshot. Unter
+  dem Text stehen die Grenzen für Größe und Anzahl. Ganze Ordner lassen sich nicht anhängen.
+- **Senden:** der Knopf unten (auf dem Handy oben) oder [[key:Strg]] + [[key:↩]] (Mac: [[key:⌘]] +
+  [[key:↩]]). Lädt noch ein Anhang, wartet die App damit, bis er fertig ist. [[key:↩]] allein
+  sendet nie.
 
 Ist eine [Signatur](mailboxes#senden) eingerichtet, steht sie schon im Text.
 
@@ -58,12 +65,12 @@ Formatiert stehen dir zur Verfügung: fett, kursiv, unterstrichen, durchgestrich
 normaler Text, Aufzählung, nummerierte Liste, Zitat, Link einfügen und entfernen sowie
 „Formatierung entfernen“.
 
-| Taste | Wirkung (nur formatiert) |
-|---|---|
-| [[key:⌘]] + [[key:B]] | fett |
-| [[key:⌘]] + [[key:I]] | kursiv |
-| [[key:⌘]] + [[key:U]] | unterstrichen |
-| [[key:⌘]] + [[key:K]] | Link einfügen |
+| Windows/Linux | Mac | Wirkung (nur formatiert) |
+|---|---|---|
+| [[key:Strg]] + [[key:B]] | [[key:⌘]] + [[key:B]] | fett |
+| [[key:Strg]] + [[key:I]] | [[key:⌘]] + [[key:I]] | kursiv |
+| [[key:Strg]] + [[key:U]] | [[key:⌘]] + [[key:U]] | unterstrichen |
+| [[key:Strg]] + [[key:K]] | [[key:⌘]] + [[key:K]] | Link einfügen |
 
 - Links sind nur mit `https://`, `http://` oder `mailto:` erlaubt. Ein Klick auf einen Link im
   Editor öffnet ihn nicht, sondern lässt dich ihn bearbeiten.
@@ -74,7 +81,8 @@ normaler Text, Aufzählung, nummerierte Liste, Zitat, Link einfügen und entfern
 Womit neue Mails und Antworten starten, legst du unter
 [Einstellungen → Darstellung → Schreiben](/settings?tab=display) fest: „Neue Mails“ als
 „Klartext“ oder „Formatiert (HTML)“, „Antworten und Weiterleiten“ „wie die Originalmail“,
-„immer Klartext“ oder „immer formatiert“.
+„immer Klartext“ oder „immer formatiert“. „Klartext in normaler Schrift schreiben“ zeigt das
+Klartextfeld in derselben Schrift wie den Rest der App; an der gesendeten Mail ändert das nichts.
 
 ## Zitieren {#zitate}
 

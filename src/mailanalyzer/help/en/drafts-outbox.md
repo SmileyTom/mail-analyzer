@@ -14,7 +14,7 @@ While you write, the app saves the draft every few seconds. Drafts live **only i
 your mailbox's Drafts folder – so your phone doesn't see them.
 
 - **Drafts** in the sidebar lists every open draft; a click opens it in the editor.
-- **Delete draft** at the top of the editor discards it.
+- **Delete draft** to the right of the buttons in the editor discards it.
 
 ### One draft, two windows {#versionen}
 
@@ -25,17 +25,21 @@ there.
 
 ## Undo after sending {#rueckgaengig}
 
-After **Send**, a short countdown runs (10 seconds by default). As long as you click **Undo**,
-nothing goes out and you can keep editing. After that the message is on its way. An admin sets the
-period under [Settings → Features](/settings?tab=features) (0 switches it off).
+After **Send**, the app sends the message on its own. **You don't have to wait**: close the window or
+go back to the message list. A short period runs first (10 seconds by default): if you click
+**Undo** in that time – in the editor or in the outbox – nothing goes out and you can keep editing.
+After that the message is on its way. An admin sets the period under [Settings → Features](/settings?tab=features) (0 switches it off).
 
 ## Outbox {#postausgang}
 
-The **Outbox** in the sidebar shows every message you sent, with its state:
+The **Outbox** in the sidebar shows every message you sent, with its state. Until it has really been
+sent it is listed only here; after that it also appears in “Sent” within seconds. If sending failed
+or is unclear, a note stands above the message list until you have sent the message again or hidden
+it.
 
 | Status | Meaning | What you can do |
 |---|---|---|
-| waiting | The message is waiting for the undo period to end or for another attempt. | Cancel |
+| waiting | The message is waiting for the undo period to end or for another attempt. | Undo |
 | being sent | The app is transferring it right now. | |
 | sent | Your provider's server accepted it. | |
 | failed | Sending didn't work, even after several attempts. The reason is shown below. | Send again, Open draft, Hide |

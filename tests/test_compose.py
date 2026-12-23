@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from mailanalyzer import compose
+from mailanalyzer import compose, i18n
 from mailanalyzer.actions import ImapPool
 from mailanalyzer.compose import build, parse_addresses, remove_header
 from mailanalyzer.config import AccountConfig, AppConfig, ComposeConfig, Identity
@@ -690,3 +690,44 @@ def test_reloaded_editor_knows_the_rest_of_the_undo_period(web):
     web.post(f"/compose/{did}/send", headers=ORIGIN, json=f)
     left = int(re.search(r'data-pending="\d+" data-left="(\d+)"', web.get(f"/compose/{did}").text).group(1))
     assert 7 <= left <= 10
+
+
+def test_address_check_while_writing(web, monkeypatch):
+    monkeypatch.setattr(compose, "known_domains", lambda s: {"sparkasse.de", "example.org"})
+    asked = ["bob@example.org", '"Muster, Max" <max@example.org>', "bob", "@example.org", "a@b@c.de", "a b@c.de",
+             "jürgen@c.de", "bob@example", "x@sparkase.de", "max@münchen.de", "b@d..de"]
+    r = web.post("/compose-check", headers=ORIGIN, json={"addresses": asked})
+    rows = r.json()["addresses"]
+    assert [x["text"] for x in rows] == asked
+    assert [x["problem"] for x in rows] == [
+        "", "", "Das @ fehlt.", "Vor dem @ fehlt der Name.", "Es darf nur ein @ vorkommen.",
+        "Eine Adresse darf keine Leerzeichen enthalten.",
+        "Umlaute und andere Sonderzeichen vor dem @ werden nicht unterstützt.",
+        "Die Endung fehlt, zum Beispiel .de oder .com.", "", "", "Diese Adresse ist ungültig."]
+    assert [i for i, x in enumerate(rows) if x["warning"]] == [8, 9]
+    assert "sparkasse.de" in rows[8]["warning"] and "münchen.de" in rows[9]["warning"]
+    # the same rules as when sending: what the check accepts is sent, the rest refused
+    for x in rows:
+        good, bad = parse_addresses(x["text"])
+        assert bool(x["problem"]) == bool(bad or not good), x["text"]
+    assert all(i18n.t(p, "en") != p for p in compose.ADDRESS_PROBLEMS)
+    for junk in ({}, {"addresses": "x"}, {"addresses": None}):
+        assert web.post("/compose-check", headers=ORIGIN, json=junk).json() == {"addresses": []}
+
+
+def test_plain_text_font_is_a_setting_and_off_by_default(web):
+    did, _ = _new_draft(web)
+    assert 'class="prose"' not in web.get(f"/compose/{did}").text
+    web.post("/settings", headers=ORIGIN, data={"group": "writing", "compose_format": "plain", "reply_format": "original",
+                                                "compose_prose": "on"})
+    assert '<textarea name="body" class="prose"' in web.get(f"/compose/{did}").text
+    web.post("/settings", headers=ORIGIN, data={"group": "writing", "compose_format": "plain", "reply_format": "original"})
+    assert 'class="prose"' not in web.get(f"/compose/{did}").text
+
+
+def test_shortcuts_are_not_written_for_one_system_only(web):
+    """compose.js adds ⌘B or Ctrl+B to the buttons, whichever keyboard is in use."""
+    did, _ = _new_draft(web)
+    page = web.get(f"/compose/{did}").text
+    assert "⌘" not in page and "Strg" not in page
+    assert [k for k in ("B", "I", "U", "K", "Enter") if f'data-key="{k}"' not in page] == []

@@ -196,6 +196,7 @@
               <option value="plain" {% if ui.reply_format == "plain" %}selected{% endif %}>{{ _("immer Klartext") }}</option>
               <option value="html" {% if ui.reply_format == "html" %}selected{% endif %}>{{ _("immer formatiert") }}</option>
             </select>{% endcall %}
+            {{ kit.switch("compose_prose", ui.compose_prose, _("Klartext in normaler Schrift schreiben"), _("Statt der Schrift mit gleich breiten Zeichen. Gilt nur für das Textfeld beim Schreiben, die gesendete Mail bleibt gleich.")) }}
           {% endcall %}
         </form>
         {% endif %}

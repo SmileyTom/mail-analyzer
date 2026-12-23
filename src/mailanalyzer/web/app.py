@@ -2774,6 +2774,7 @@ async def settings_save(request: Request):
                 save_ui(s, config, {**current, **_view_values(form)})
             elif group == "writing":
                 save_ui(s, config, {**current, "compose_format": form.get("compose_format") or "plain",
+                                    "compose_prose": form.get("compose_prose") == "on",
                                     "reply_format": form.get("reply_format") or "original"})
             elif group == "features":
                 appconfig.save_sections(s, file_cfg, {

@@ -44,9 +44,16 @@ forwarded arrow – like any other mail program.
 - **From:** the sender address; with several mailboxes you choose here.
 - **To, Cc, Bcc:** while you type, the app suggests addresses – contacts from your
   [address book](contacts) first. Choose with [[key:↑]] [[key:↓]], take with [[key:↩]]. The 👤
-  button opens the address book to pick from.
-- **Attach files …:** the limits for size and number are shown next to it.
-- **Send:** the button or [[key:⌘]] + [[key:↩]] (Windows/Linux: [[key:Ctrl]] + [[key:↩]]).
+  button opens the address book to pick from. Every recipient becomes a small card: × removes it, a
+  click on the name changes it. You can paste several addresses at once. **Red** means the address
+  isn't valid; the reason is shown below. **Yellow** means the domain looks confusingly like a known
+  one or contains special characters – look twice.
+- **Attach files:** the button at the bottom, or drag the files into the window. Pasting works too
+  ([[key:Ctrl]] + [[key:V]], Mac: [[key:⌘]] + [[key:V]]), for example for a screenshot. The limits
+  for size and number are shown below the text. Whole folders can't be attached.
+- **Send:** the button at the bottom (on a phone at the top) or [[key:Ctrl]] + [[key:↩]] (Mac:
+  [[key:⌘]] + [[key:↩]]). If an attachment is still uploading, the app waits for it. [[key:↩]] on
+  its own never sends.
 
 If a [signature](mailboxes#senden) is set up, it's already in the text.
 
@@ -58,12 +65,12 @@ The **Aa Formatting** button switches this message between plain text and format
 you have: bold, italic, underline, strikethrough, heading, normal text, bulleted list, numbered
 list, quote, insert and remove link, and “Remove formatting”.
 
-| Key | Effect (formatted only) |
-|---|---|
-| [[key:⌘]] + [[key:B]] | bold |
-| [[key:⌘]] + [[key:I]] | italic |
-| [[key:⌘]] + [[key:U]] | underline |
-| [[key:⌘]] + [[key:K]] | insert link |
+| Windows/Linux | Mac | Effect (formatted only) |
+|---|---|---|
+| [[key:Ctrl]] + [[key:B]] | [[key:⌘]] + [[key:B]] | bold |
+| [[key:Ctrl]] + [[key:I]] | [[key:⌘]] + [[key:I]] | italic |
+| [[key:Ctrl]] + [[key:U]] | [[key:⌘]] + [[key:U]] | underline |
+| [[key:Ctrl]] + [[key:K]] | [[key:⌘]] + [[key:K]] | insert link |
 
 - Links may only use `https://`, `http://` or `mailto:`. Clicking a link in the editor doesn't open
   it; it lets you edit it.
@@ -74,7 +81,8 @@ list, quote, insert and remove link, and “Remove formatting”.
 What new messages and replies start with is set under
 [Settings → Appearance → Writing](/settings?tab=display): “New messages” as “Plain text” or
 “Formatted (HTML)”, “Replies and forwards” “like the original message”, “always plain text” or
-“always formatted”.
+“always formatted”. “Write plain text in the normal font” shows the plain-text field in the same
+font as the rest of the app; the message sent stays the same.
 
 ## Quoting {#zitate}
 

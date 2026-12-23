@@ -28,8 +28,23 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - **A name of your own for the installation:** Settings → Features → “Name of the app”. It appears at
   the top left, in the browser tab and on a phone's home screen, for all users.
 
+- **Attach files by drag and drop:** drop them anywhere in the editor window, or paste a screenshot or
+  copied files. Every file shows its progress and can be cancelled; files that are too large are
+  named before the upload starts.
+- **Recipients as cards:** remove one with ×, click it to change it, paste several addresses at once.
+  An invalid address turns red with the reason; one whose domain looks like a known one turns yellow.
+- **Write plain text in the normal font:** new setting under Settings → Appearance → Writing, off by
+  default. It changes only the text field, not the message sent.
+
 ### Changed
 
+- The editor has a bar with a large “Send” button and “Attach files” that stays in view: at the bottom,
+  on a phone at the top. The text field uses the full height of the window.
+- After “Send” the app says that the message is sent on its own and the window can be closed. Undo is
+  also possible in the outbox. Until it is sent, a message is listed in the outbox only, no longer in
+  “All messages”, the search and the drafts; after that it appears in “Sent” within seconds instead of
+  minutes. A message that could not be sent is announced above the message list.
+- Shortcuts in the editor are shown as the keyboard in use names them: Ctrl+B on Windows, ⌘B on a Mac.
 - The question before a link opens (“This link leads to …”) is a dialog in view, instead of replacing
   the message at its very top. The message stays where you were reading. New: “Copy address”.
 - Questions such as “Delete saved search?” now appear in the app's own dialog instead of the browser's:
@@ -48,6 +63,11 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Fixed
 
+- A message sent while an attachment was still uploading went out without it. Sending now waits.
+- Enter in the subject or a recipient field sent the message. Now only the button or Ctrl/⌘ + Enter does.
+- “Send anyway” after a warning, and saving after “Undo”, were refused with “This draft has been saved
+  elsewhere in the meantime”.
+- The address book buttons in the editor were black on dark in the dark theme.
 - With the question before links switched off, links in the simple view did not open at all. This
   setting now becomes “Only for suspicious ones”.
 - Links in plain-text messages that stand in angle brackets or quotation marks no longer take the

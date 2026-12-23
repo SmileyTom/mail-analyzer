@@ -84,7 +84,7 @@ SHOTS: dict[str, dict] = {
     "appearance-themes": dict(url="/settings?tab=display", ui=dict(view="expert"),
                               crop=[".theme-row"], view_size=(1280, 1200)),
     "compose-editor": dict(url="compose", ui=dict(view="expert", compose_format="html", reply_format="html"),
-                           crop="page", view_size=(1000, 760)),
+                           crop=["main.compose"], view_size=(1000, 940)),
     # encryption (Review 7): Anna's encrypted mail, the keys of the demo addresses
     "encryption-ready": dict(url="/settings/encryption", ui=dict(view="simple"),
                              crop=["h2.settings-title", "#app-only"], view_size=(1100, 900)),
@@ -93,7 +93,7 @@ SHOTS: dict[str, dict] = {
     "mail-encrypted": dict(url=f"/mail?view=inbox&msg={ENCRYPTED}", ui=dict(view="simple"), crop=[".pane-inner"],
                            max_h=720, view_size=(1280, 1000)),
     "compose-encrypted": dict(url=f"compose:{ENCRYPTED}", ui=dict(view="expert", reply_format="plain"),
-                              crop=[".compose-bar", ".compose-form .fields"], view_size=(1000, 760),
+                              crop=[".compose-form .fields"], view_size=(1000, 760),
                               prepare=lambda page: page.wait_for_selector(".crypto-state:not(:empty)")),
     "tab-crypto": dict(url=f"/mail?view=inbox&msg={ENCRYPTED}&tab=crypto", ui=dict(view="expert"),
                        crop=("section", "h2", "Ende-zu-Ende"), view_size=(1280, 2400)),

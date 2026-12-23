@@ -88,7 +88,7 @@
     "Danach wird die Aktion für": "The action is then carried out for",
     "ausgeführt.": ".",
     "Bitte erneut anmelden": "Please sign in again",
-    "Tipp: Klick auf eine Zeile wählt jetzt aus, Esc beendet die Auswahl. ⌘-Klick und Shift-Klick gehen auch.": "Tip: a click on a row now selects it, Esc ends the selection. ⌘-click and Shift-click work too.",
+    "Tipp: Klick auf eine Zeile wählt jetzt aus, Esc beendet die Auswahl. {key}-Klick und Umschalt-Klick gehen auch.": "Tip: a click on a row now selects it, Esc ends the selection. {key}-click and Shift-click work too.",
     "Server nicht erreichbar – Verbindung prüfen": "Server not reachable – check the connection",
     "Unerwartete Antwort vom Server": "Unexpected answer from the server",
     "Einen Moment …": "One moment …",
@@ -771,7 +771,8 @@
     if (all) all.hidden = n === 0 || n >= listLis().length;
     if (n > 0 && !localStorage.getItem("ma.selhint")) {
       localStorage.setItem("ma.selhint", "1");
-      toast(T("Tipp: Klick auf eine Zeile wählt jetzt aus, Esc beendet die Auswahl. ⌘-Klick und Shift-Klick gehen auch."));
+      toast(T("Tipp: Klick auf eine Zeile wählt jetzt aus, Esc beendet die Auswahl. {key}-Klick und Umschalt-Klick gehen auch.")
+        .replace("{key}", /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘" : LANG === "en" ? "Ctrl" : "Strg"));
     }
   }
 

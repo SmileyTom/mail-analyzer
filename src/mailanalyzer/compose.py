@@ -503,6 +503,64 @@ _ATTACH_WORDS = re.compile(r"\b(anhang|anhänge|angehängt|anbei|beigefügt|im a
                            r"attachments|enclosed)\b", re.I)
 
 
+def domain_warning(address: str, known: set[str]) -> dict | None:
+    """Special characters or a likeness to a known domain: {code, text, detail}."""
+    d = address.rpartition("@")[2].lower()
+    if any(lbl.startswith("xn--") for lbl in d.split(".")):
+        try:
+            shown = d.encode("ascii").decode("idna")
+        except UnicodeError:
+            shown = d
+        return {"code": "punycode", "text": "Empfänger-Domain mit Sonderzeichen (Punycode)",
+                "detail": f"{address} = {shown}"}
+    similar = lookalike_of(d, known)
+    if similar:
+        return {"code": "lookalike", "text": "Empfänger-Domain ähnelt einer bekannten Domain",
+                "detail": f"{address} ↔ {similar}"}
+    return None
+
+
+def address_problem(token: str) -> str:
+    """Why an entry is not a usable address, in words the writer can act on; "" = it is one."""
+    good, bad = parse_addresses(token)
+    if len(good) == 1 and not bad:
+        return ""
+    m = re.search(r"<([^<>]*)>\s*$", token)
+    addr = (m.group(1) if m else token).strip()
+    local, at, domain = addr.rpartition("@")
+    if not at:
+        return "Das @ fehlt."
+    if not local:
+        return "Vor dem @ fehlt der Name."
+    if "@" in local:
+        return "Es darf nur ein @ vorkommen."
+    if re.search(r"\s", addr):
+        return "Eine Adresse darf keine Leerzeichen enthalten."
+    if not local.isascii():
+        return "Umlaute und andere Sonderzeichen vor dem @ werden nicht unterstützt."
+    if "." not in domain.strip("."):
+        return "Die Endung fehlt, zum Beispiel .de oder .com."
+    return "Diese Adresse ist ungültig."
+
+
+ADDRESS_PROBLEMS = ("Das @ fehlt.", "Vor dem @ fehlt der Name.", "Es darf nur ein @ vorkommen.",
+                    "Eine Adresse darf keine Leerzeichen enthalten.",
+                    "Umlaute und andere Sonderzeichen vor dem @ werden nicht unterstützt.",
+                    "Die Endung fehlt, zum Beispiel .de oder .com.", "Diese Adresse ist ungültig.")
+
+
+def check_addresses(s: Session, cfg: ComposeConfig, tokens: list[str]) -> list[dict]:
+    """While writing: is each entry a usable address, and does its domain look like a known one?"""
+    known = known_domains(s) if cfg.warnings.lookalike_domain else None
+    out = []
+    for token in tokens:
+        problem, warning = address_problem(token), None
+        if not problem and known is not None:
+            warning = domain_warning(parse_addresses(token)[0][0][1], known)
+        out.append({"text": token, "problem": problem, "warning": warning})
+    return out
+
+
 def warnings(s: Session, cfg: ComposeConfig, *, rcpts: list[str], to_cc_count: int, subject: str,
              body: str, has_attachments: bool, mode: str, ref: Message | None,
              ref_raw: bytes | None) -> list[dict]:
@@ -511,20 +569,7 @@ def warnings(s: Session, cfg: ComposeConfig, *, rcpts: list[str], to_cc_count: i
     out: list[dict] = []
     if w.lookalike_domain:
         known = known_domains(s)
-        for a in rcpts:
-            d = a.rpartition("@")[2].lower()
-            if any(lbl.startswith("xn--") for lbl in d.split(".")):
-                try:
-                    shown = d.encode("ascii").decode("idna")
-                except UnicodeError:
-                    shown = d
-                out.append({"code": "punycode", "text": "Empfänger-Domain mit Sonderzeichen (Punycode)",
-                            "detail": f"{a} = {shown}"})
-                continue
-            similar = lookalike_of(d, known)
-            if similar:
-                out.append({"code": "lookalike", "text": "Empfänger-Domain ähnelt einer bekannten Domain",
-                            "detail": f"{a} ↔ {similar}"})
+        out += [w for w in (domain_warning(a, known) for a in rcpts) if w]
     if mode in REPLY_MODES and ref_raw is not None:
         h = _headers(ref_raw)
         from_addr = next((a for _, a in getaddresses(h.get("from", [])) if "@" in a), "")

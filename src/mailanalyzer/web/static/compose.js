@@ -18,6 +18,7 @@
       "The app tries again on its own. You can close this window.",
     "Senden fehlgeschlagen": "Sending failed", "Abgebrochen – weiter bearbeiten": "Cancelled – keep editing",
     "Zu spät – die Mail ist schon unterwegs": "Too late – the mail is already on its way",
+    "anklicken zum Ändern": "click to change", "Diese Adresse stimmt nicht": "This address is not right",
     "Entwurf löschen?": "Delete draft?",
     "Unklar, ob die Mail angekommen ist": "Unclear whether the mail arrived",
     "Die Verbindung brach beim Senden ab. Der Postausgang zeigt, was du tun kannst.":
@@ -53,6 +54,12 @@
       "keys.openpgp.org cannot be reached right now – checked again later",
   };
   const T = (t) => (LANG === "en" && EN[t]) || t;
+  // shortcuts as the keyboard in use names them: ⌘B on a Mac, Strg+B (Ctrl+B) elsewhere
+  const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  page.querySelectorAll("[data-key]").forEach(function (el) {
+    const key = el.dataset.key === "Enter" ? (MAC ? "↩" : LANG === "en" ? "Enter" : "Eingabe") : el.dataset.key;
+    el.title += " (" + (MAC ? "⌘" : LANG === "en" ? "Ctrl+" : "Strg+") + key + ")";
+  });
   const status = $(".compose-status");
   const errBox = $(".compose-error");
   let dirty = false;
@@ -183,7 +190,6 @@
   }
   function cryptoSoon() { clearTimeout(cryptoTimer); cryptoTimer = setTimeout(checkCrypto, 500); }
   if (cryptoRow) {
-    form.querySelectorAll("input.addr").forEach(function (el) { el.addEventListener("input", cryptoSoon); });
     form.querySelectorAll("select[name=identity], select[name=crypto]").forEach(function (el) {
       el.addEventListener("change", checkCrypto);
     });
@@ -484,30 +490,33 @@
   const sent = $(".compose-sent"), undoBtn = $(".undo-send");
   const warnBox = $(".compose-warnings");
   const sendBtn = $(".send");
-  let countdown = null, waiting = false;
+  let countdown = null, starting = false;
 
   function lock(on) {
     busy = on;
-    form.querySelectorAll("input, select, textarea, .send, .discard, .att-add, .att-remove, .editor-bar button").forEach(function (el) { el.disabled = on; });
+    form.querySelectorAll("input, select, textarea, .send, .discard, .att-add, .att-remove, .rcpt button, .pick-contacts, .editor-bar button").forEach(function (el) { el.disabled = on; });
     if (editor) editor.contentEditable = on ? "false" : "true";
   }
 
-  async function send(confirm) {
-    if (busy) return;
+  async function send(confirm) {            // one at a time: a double click sends once
+    if (busy || starting) return;
+    starting = true;
+    try { await sendNow(confirm); } finally { starting = false; }
+  }
+  async function sendNow(confirm) {
     showError("");
     warnBox.hidden = true;
+    if (!await recipientsOk()) return;
     if (attList.querySelector("li.failed")) {   // never without a file the writer believes is attached
       showError(T("Eine Datei wurde nicht hochgeladen – bitte entfernen (×) oder neu anhängen, dann senden."));
       return;
     }
     if (uploading) {
-      if (waiting) return;
-      waiting = true;
       const label = sendBtn.querySelector("span"), text = label.textContent;
       label.textContent = T("Anhang lädt …"); sendBtn.disabled = true;
       while (uploading) await uploading;
-      waiting = false; label.textContent = text; sendBtn.disabled = false;
-      return send(confirm);
+      label.textContent = text; sendBtn.disabled = false;
+      return sendNow(confirm);
     }
     await save();
     if (stale) return;                  // an older state is never sent (SR5 C5-04); save() said why
@@ -631,38 +640,185 @@
   });
   if (page.dataset.pending) startCountdown(page.dataset.pending, parseInt(page.dataset.left, 10) || 0);
 
+  // ---------------------------------------------------------- recipients
+  // The form keeps the addresses as text, "Name <address>, …" (hidden field); here each one is a
+  // card. Whether an address is usable is decided by the server, by the same rules as when sending.
+  const checked = new Map();                 // text of a card -> { problem, warning }
+  const lists = {};                          // to / cc / bcc
+  let checkTimer = null;
+
+  function parts(text, seps) {               // split outside quotes and <…>
+    const out = []; let cur = "", quoted = false, angle = false;
+    for (const ch of text) {
+      if (ch === '"' && !angle) quoted = !quoted;
+      else if (ch === "<" && !quoted) angle = true;
+      else if (ch === ">" && !quoted) angle = false;
+      if (seps.includes(ch) && !quoted && !angle) { out.push(cur.trim()); cur = ""; } else cur += ch;
+    }
+    out.push(cur.trim());
+    return out.filter(Boolean);
+  }
+  function quoteName(entry) {                // Muster, Max <a@b> -> "Muster, Max" <a@b>
+    const m = /^([^"<>]+)<([^<>]+)>$/.exec(entry);
+    return m && /[,;]/.test(m[1]) ? '"' + m[1].trim() + '" <' + m[2].trim() + ">" : entry;
+  }
+  function entries(text) {
+    text = text.replace(/[\r\n\t]+/g, ";");
+    const out = [];
+    parts(text, ";").forEach(function (part) {
+      const list = parts(part, ",");
+      list.forEach(function (entry, i) {
+        // "Muster, Max <a@b>": a word without @ and dot before a name with an address belongs to it
+        const next = list[i + 1];
+        if (/^[\p{L}][\p{L}'’ -]*$/u.test(entry) && next && /^[^"<>@]+<[^<>]+@[^<>]+>$/.test(next)) {
+          list[i + 1] = entry + ", " + next;
+          return;
+        }
+        const words = entry.split(/\s+/);
+        if (words.length > 1 && words.every(function (w) { return /^[^\s<>"]+@[^\s<>"]+$/.test(w); })) out.push(...words);
+        else out.push(quoteName(entry));
+      });
+    });
+    return out;
+  }
+  function address(entry) { const m = /<([^<>]*)>\s*$/.exec(entry); return (m ? m[1] : entry).trim(); }
+  function shownName(entry) {
+    const m = /^(.*?)<[^<>]*>\s*$/.exec(entry);
+    return (m && m[1].trim().replace(/^"(.*)"$/, "$1").replace(/\\(.)/g, "$1").trim()) || address(entry);
+  }
+
+  form.querySelectorAll(".rcpts").forEach(function (wrap) {
+    const input = wrap.querySelector("input.addr"), store = form.elements[wrap.dataset.for];
+    const notes = document.createElement("span");
+    notes.className = "rcpt-notes"; notes.setAttribute("aria-live", "polite");
+    wrap.closest(".frow").append(notes);
+    const list = { input: input, cards: [] };
+    lists[wrap.dataset.for] = list;
+
+    function write() {                       // cards and what is being typed, as the server expects it
+      const typed = input.value.trim();
+      const text = list.cards.concat(typed ? [typed] : []).join(", ");
+      if (text === store.value) return;
+      store.value = text; dirty = true; cryptoSoon();
+    }
+    list.draw = function () {
+      wrap.querySelectorAll(".rcpt").forEach(function (el) { el.remove(); });
+      notes.textContent = "";
+      list.cards.forEach(function (entry, i) {
+        const chip = document.createElement("span"), text = document.createElement("button"), del = document.createElement("button");
+        const state = checked.get(entry) || {}, why = state.problem || state.warning || "";
+        chip.className = "rcpt" + (state.problem ? " bad" : state.warning ? " odd" : "");
+        text.type = del.type = "button";
+        text.className = "rcpt-text"; text.textContent = shownName(entry);
+        text.title = address(entry) + (why ? " – " + why : "") + " (" + T("anklicken zum Ändern") + ")";
+        del.className = "rcpt-del"; del.textContent = "×"; del.setAttribute("aria-label", T("Entfernen") + ": " + shownName(entry));
+        text.addEventListener("click", function () { list.commit(); list.take(i); input.value = entry; write(); input.focus(); });
+        del.addEventListener("click", function () { list.take(i); input.focus(); });
+        chip.append(text, del);
+        wrap.insertBefore(chip, input);
+        if (why) {
+          const note = document.createElement("span");
+          note.className = state.problem ? "bad" : "odd";
+          note.textContent = (state.problem ? shownName(entry) + ": " : "⚠ ") + why;
+          notes.append(note);
+        }
+      });
+    };
+    list.take = function (i) { list.cards.splice(i, 1); list.draw(); write(); };
+    list.add = function (text) {
+      const have = list.cards.map(function (e) { return address(e).toLowerCase(); });
+      entries(text).forEach(function (entry) {
+        if (have.includes(address(entry).toLowerCase())) return;       // once is enough
+        have.push(address(entry).toLowerCase()); list.cards.push(entry);
+      });
+      list.draw(); write(); checkSoon();
+    };
+    list.commit = function () { const text = input.value; input.value = ""; if (text.trim()) list.add(text); };
+    list.has = function (addr) { return list.cards.some(function (e) { return address(e).toLowerCase() === addr.toLowerCase(); }); };
+
+    input.addEventListener("input", write);
+    input.addEventListener("keydown", function (ev) {
+      if (ev.isComposing || ev.metaKey || ev.ctrlKey) return;
+      const typed = input.value.trim(), open = (typed.match(/"/g) || []).length % 2 === 1;
+      if (!box.hidden && active >= 0 && (ev.key === "Enter" || ev.key === "Tab")) return;   // takes the suggestion, see below
+      if (ev.key === "Enter") {
+        ev.preventDefault(); list.commit();
+      } else if (ev.key === "Tab" && typed && !ev.shiftKey) list.commit();
+      else if ((ev.key === "," || ev.key === ";") && !open && typed.includes("@")) { ev.preventDefault(); list.commit(); }
+      else if (ev.key === "Backspace" && !input.value && list.cards.length) { ev.preventDefault(); list.take(list.cards.length - 1); }
+    });
+    input.addEventListener("paste", function (ev) {
+      const text = ev.clipboardData ? ev.clipboardData.getData("text/plain") : "";
+      if (!text.includes("@")) return;                                  // a name: just typed text
+      ev.preventDefault();
+      const all = input.value.slice(0, input.selectionStart) + text + input.value.slice(input.selectionEnd);
+      input.value = ""; list.add(all);
+    });
+    input.addEventListener("blur", list.commit);
+    // a card is redrawn when the field loses the focus: keep it there until the click is through
+    wrap.addEventListener("mousedown", function (ev) { if (ev.target.closest(".rcpt")) ev.preventDefault(); });
+    wrap.addEventListener("click", function (ev) { if (ev.target === wrap) input.focus(); });
+
+    list.cards = entries(store.value);
+    list.draw();
+  });
+  function allCards() { return [].concat(...Object.values(lists).map(function (l) { return l.cards; })); }
+  async function checkCards() {
+    const open = allCards().filter(function (e) { return !checked.has(e); });
+    if (!open.length) return;
+    let res, data;
+    try { ({ res, data } = await post("/compose-check", { addresses: open })); } catch (e) { return; }
+    if (!res.ok) return;
+    data.addresses.forEach(function (a, i) { checked.set(open[i], a); });
+    Object.values(lists).forEach(function (l) { l.draw(); });
+  }
+  function checkSoon() { clearTimeout(checkTimer); checkTimer = setTimeout(checkCards, 100); }
+  checkSoon();
+  // before sending: what is still being typed counts, an unusable address is shown instead of sent
+  async function recipientsOk() {
+    Object.values(lists).forEach(function (l) { l.commit(); });
+    await checkCards();
+    for (const l of Object.values(lists)) {
+      const bad = l.cards.find(function (e) { return (checked.get(e) || {}).problem; });
+      if (bad) {
+        showError(T("Diese Adresse stimmt nicht") + ": " + address(bad) + " – " + checked.get(bad).problem);
+        l.input.focus();
+        return false;
+      }
+    }
+    return true;
+  }
+
   // --------------------------------------------------------- suggestions
   const box = $(".suggest");
   let target = null, timer = null, active = -1;
-  function lastToken(value) {
-    const i = Math.max(value.lastIndexOf(","), value.lastIndexOf(";"));
-    return { head: value.slice(0, i + 1), token: value.slice(i + 1).trim() };
-  }
   function place(input) {
-    const r = input.getBoundingClientRect();
+    const r = input.closest(".rcpts").getBoundingClientRect();
     box.style.setProperty("--x", (r.left + window.scrollX) + "px");
     box.style.setProperty("--y", (r.bottom + window.scrollY) + "px");
     box.style.setProperty("--w", r.width + "px");
   }
   function choose(li) {
-    const { head } = lastToken(target.value);
-    target.value = (head ? head + " " : "") + li.dataset.value + ", ";
-    box.hidden = true; dirty = true; target.focus(); cryptoSoon();
+    box.hidden = true;
+    target.input.value = ""; target.add(li.dataset.value); target.input.focus();
   }
-  form.querySelectorAll("input.addr").forEach(function (input) {
+  Object.values(lists).forEach(function (list) {
+    const input = list.input;
+    let asked = 0;
     input.addEventListener("input", function () {
       clearTimeout(timer);
-      const { token } = lastToken(input.value);
+      const token = input.value.trim(), mine = ++asked;
       if (token.length < 2) { box.hidden = true; return; }
       timer = setTimeout(async function () {
         const res = await fetch("/compose-contacts?q=" + encodeURIComponent(token), { credentials: "same-origin" });
         if (!res.ok) return;
         const data = await res.json();
-        box.textContent = ""; active = -1; target = input;
+        if (mine !== asked || input.value.trim() !== token) return;     // meanwhile entered or typed on
+        box.textContent = ""; active = -1; target = list;
         data.suggestions.forEach(function (s) {
           const li = document.createElement("li");
           li.setAttribute("role", "option");
-          li.dataset.value = s.name ? '"' + s.name.replace(/"/g, "") + '" <' + s.address + ">" : s.address;
+          li.dataset.value = s.name ? '"' + s.name.replace(/["\\]/g, "") + '" <' + s.address + ">" : s.address;
           if (s.contact) {   // address book entries: first, marked, name in bold
             li.className = "contact";
             const n = document.createElement("strong");
@@ -686,8 +842,8 @@
         ev.preventDefault();
         active = (active + (ev.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
         items.forEach(function (li, i) { li.classList.toggle("active", i === active); });
-      } else if (ev.key === "Enter" && active >= 0) { ev.preventDefault(); choose(items[active]); }
-      else if (ev.key === "Escape") box.hidden = true;
+      } else if ((ev.key === "Enter" || ev.key === "Tab") && active >= 0) { ev.preventDefault(); choose(items[active]); }
+      else if (["Escape", "Enter", "Tab", ",", ";"].includes(ev.key)) box.hidden = true;
     });
     input.addEventListener("blur", function () { setTimeout(function () { box.hidden = true; }, 150); });
   });
@@ -702,16 +858,15 @@
     const rows = await res.json();
     const list = $(".cpk-list", picker);
     list.textContent = "";
-    const chosen = pickFor.value.toLowerCase();
     rows.forEach(function (r) {
       const li = document.createElement("li");
       const b = document.createElement("button");
       b.type = "button";
-      b.dataset.value = r.name ? '"' + r.name.replace(/"/g, "") + '" <' + r.address + ">" : r.address;
+      b.dataset.value = r.name ? '"' + r.name.replace(/["\\]/g, "") + '" <' + r.address + ">" : r.address;
       const n = document.createElement("strong"); n.textContent = r.name || r.address;
       b.appendChild(n); b.appendChild(document.createTextNode(" " + r.address));
       if (r.label) { const l = document.createElement("span"); l.className = "lbl"; l.textContent = r.label; b.appendChild(l); }
-      if (chosen.includes(r.address)) b.classList.add("on");
+      if (pickFor.has(r.address)) b.classList.add("on");
       li.appendChild(b); list.appendChild(li);
     });
     $(".cpk-empty", picker).hidden = rows.length > 0;
@@ -721,8 +876,9 @@
       const btn = ev.target.closest(".pick-contacts");
       if (!btn) return;
       ev.preventDefault();
-      pickFor = form.elements[btn.dataset.for];
-      $(".cpk-target", picker).textContent = btn.closest("label").firstChild.textContent.trim();
+      pickFor = lists[btn.dataset.for];
+      pickFor.commit();
+      $(".cpk-target", picker).textContent = btn.closest(".frow").querySelector("label").textContent.trim();
       $(".cpk-filter", picker).value = "";
       loadPicker();
       picker.showModal();
@@ -734,11 +890,10 @@
     picker.addEventListener("click", function (ev) {
       const b = ev.target.closest(".cpk-list button");
       if (b && pickFor && !b.classList.contains("on")) {
-        const v = pickFor.value.trim().replace(/[,;]\s*$/, "");
-        pickFor.value = (v ? v + ", " : "") + b.dataset.value + ", ";
-        b.classList.add("on"); dirty = true;
+        pickFor.add(b.dataset.value);
+        b.classList.add("on");
       }
-      if (ev.target.closest(".cpk-done")) { picker.close(); cryptoSoon(); }
+      if (ev.target.closest(".cpk-done")) { picker.close(); pickFor.input.focus(); }
     });
   }
   // ------------------------------------------------------------ formatted text (HTML editor)

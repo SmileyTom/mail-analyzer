@@ -674,6 +674,16 @@ EN: dict[str, str] = {
     "Weitere": "More", "Weiterleiten mit Anhängen": "Forward with attachments", "Als Anhang weiterleiten": "Forward as attachment",
     "Original unverändert als .eml-Anhang – mit allen Headern und Signaturen (z. B. zum Melden von Spam und Phishing)":
         "Original unchanged as .eml attachment – with all headers and signatures (e.g. to report spam and phishing)",
+    "Klartext in normaler Schrift schreiben": "Write plain text in the normal font",
+    "Statt der Schrift mit gleich breiten Zeichen. Gilt nur für das Textfeld beim Schreiben, die gesendete Mail bleibt gleich.":
+        "Instead of the font with characters of equal width. Only affects the text field while writing; the message sent stays the same.",
+    "Das @ fehlt.": "The @ is missing.", "Vor dem @ fehlt der Name.": "The name before the @ is missing.",
+    "Es darf nur ein @ vorkommen.": "There may be only one @.",
+    "Eine Adresse darf keine Leerzeichen enthalten.": "An address must not contain spaces.",
+    "Umlaute und andere Sonderzeichen vor dem @ werden nicht unterstützt.":
+        "Umlauts and other special characters before the @ are not supported.",
+    "Die Endung fehlt, zum Beispiel .de oder .com.": "The ending is missing, for example .de or .com.",
+    "Diese Adresse ist ungültig.": "This address is not valid.",
     "Rückgängig": "Undo", "Senden": "Send", "Zur Mailliste": "To the message list", "Zum Postausgang": "To the outbox",
     "Eine Mail wurde nicht gesendet, oder es ist unklar, ob sie angekommen ist.":
         "A mail was not sent, or it is unclear whether it arrived.", "Im Postausgang ansehen": "View in the outbox",

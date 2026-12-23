@@ -26,9 +26,9 @@
         <select name="identity">
           {% for i in identities %}<option value="{{ i.value }}" {% if i.value == current_identity %}selected{% endif %}>{{ i.label }}{% if identities|map(attribute="account")|unique|list|length > 1 %} – {{ i.account_name }}{% endif %}</option>{% endfor %}
         </select></label>
-      <label>{{ _("An") }} <span class="addr-row"><input name="to" class="addr" value="{{ d.to_addrs }}" autofocus><button type="button" class="pick-contacts" data-for="to" title="{{ _("Aus dem Adressbuch wählen") }}" aria-label="{{ _("Aus dem Adressbuch wählen") }}">{{ icon("person") }}</button></span></label>
-      <label>{{ _("Kopie") }} <span class="addr-row"><input name="cc" class="addr" value="{{ d.cc_addrs }}"><button type="button" class="pick-contacts" data-for="cc" title="{{ _("Aus dem Adressbuch wählen") }}" aria-label="{{ _("Aus dem Adressbuch wählen") }}">{{ icon("person") }}</button></span></label>
-      <label>{{ _("Blindkopie") }} <span class="addr-row"><input name="bcc" class="addr" value="{{ d.bcc_addrs }}"><button type="button" class="pick-contacts" data-for="bcc" title="{{ _("Aus dem Adressbuch wählen") }}" aria-label="{{ _("Aus dem Adressbuch wählen") }}">{{ icon("person") }}</button></span></label>
+      <div class="frow"><label for="f-to">{{ _("An") }}</label> <span class="addr-row"><span class="rcpts" data-for="to"><input id="f-to" class="addr" autocomplete="off" spellcheck="false" autofocus></span><input type="hidden" name="to" value="{{ d.to_addrs }}"><button type="button" class="pick-contacts" data-for="to" title="{{ _("Aus dem Adressbuch wählen") }}" aria-label="{{ _("Aus dem Adressbuch wählen") }}">{{ icon("person") }}</button></span></div>
+      <div class="frow"><label for="f-cc">{{ _("Kopie") }}</label> <span class="addr-row"><span class="rcpts" data-for="cc"><input id="f-cc" class="addr" autocomplete="off" spellcheck="false"></span><input type="hidden" name="cc" value="{{ d.cc_addrs }}"><button type="button" class="pick-contacts" data-for="cc" title="{{ _("Aus dem Adressbuch wählen") }}" aria-label="{{ _("Aus dem Adressbuch wählen") }}">{{ icon("person") }}</button></span></div>
+      <div class="frow"><label for="f-bcc">{{ _("Blindkopie") }}</label> <span class="addr-row"><span class="rcpts" data-for="bcc"><input id="f-bcc" class="addr" autocomplete="off" spellcheck="false"></span><input type="hidden" name="bcc" value="{{ d.bcc_addrs }}"><button type="button" class="pick-contacts" data-for="bcc" title="{{ _("Aus dem Adressbuch wählen") }}" aria-label="{{ _("Aus dem Adressbuch wählen") }}">{{ icon("person") }}</button></span></div>
       <label>{{ _("Betreff") }} <input name="subject" value="{{ d.subject }}" maxlength="2000"></label>
       {% if crypto_on %}
       <div class="crypto-row" role="group" aria-label="{{ _("Verschlüsselung") }}">
@@ -76,9 +76,9 @@
     <div class="editor-bar" role="toolbar" aria-label="{{ _("Formatierung") }}">
       <button type="button" class="fmt-toggle" aria-pressed="{{ 'true' if body_html else 'false' }}" title="{{ _("Formatierung für diese Mail ein- oder ausschalten") }}">Aa {{ _("Formatierung") }}</button>
       <span class="fmt-tools" {% if not body_html %}hidden{% endif %}>
-        <button type="button" data-cmd="bold" title="{{ _("Fett") }} (⌘B)"><b>B</b></button>
-        <button type="button" data-cmd="italic" title="{{ _("Kursiv") }} (⌘I)"><i>I</i></button>
-        <button type="button" data-cmd="underline" title="{{ _("Unterstrichen") }} (⌘U)"><u>U</u></button>
+        <button type="button" data-cmd="bold" title="{{ _("Fett") }}" data-key="B"><b>B</b></button>
+        <button type="button" data-cmd="italic" title="{{ _("Kursiv") }}" data-key="I"><i>I</i></button>
+        <button type="button" data-cmd="underline" title="{{ _("Unterstrichen") }}" data-key="U"><u>U</u></button>
         <button type="button" data-cmd="strikeThrough" title="{{ _("Durchgestrichen") }}"><s>S</s></button>
         <span class="sep"></span>
         <button type="button" data-block="h3" title="{{ _("Überschrift") }}">H</button>
@@ -87,14 +87,14 @@
         <button type="button" data-cmd="insertOrderedList" title="{{ _("Nummerierte Liste") }}">1.</button>
         <button type="button" data-block="blockquote" title="{{ _("Zitat") }}">❝</button>
         <span class="sep"></span>
-        <button type="button" data-cmd="createLink" title="{{ _("Link einfügen") }} (⌘K)">🔗</button>
+        <button type="button" data-cmd="createLink" title="{{ _("Link einfügen") }}" data-key="K">🔗</button>
         <button type="button" data-cmd="unlink" title="{{ _("Link entfernen") }}">⛓︎̸</button>
         <button type="button" data-cmd="removeFormat" title="{{ _("Formatierung entfernen") }}">⌫</button>
       </span>
     </div>
     <div class="html-editor" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true"
          aria-label="{{ _("Text") }}" {% if not body_html %}hidden{% endif %}>{{ (body_html or "")|safe }}</div>
-    <textarea name="body" rows="10" spellcheck="true" {% if body_html %}hidden{% endif %}>{{ d.body }}</textarea>
+    <textarea name="body"{% if ui.compose_prose %} class="prose"{% endif %} rows="10" spellcheck="true" {% if body_html %}hidden{% endif %}>{{ d.body }}</textarea>
     <ul class="att-list" aria-label="{{ _("Anhänge") }}">
       {% for a in attachments %}<li data-id="{{ a.id }}" data-size="{{ a.size }}"><span class="att-name">{{ a.filename }}</span> <span class="muted">{{ a.size_label }}</span> <button type="button" class="link att-remove" title="{{ _("Anhang entfernen") }}" aria-label="{{ _("Anhang entfernen") }}: {{ a.filename }}">×</button></li>{% endfor %}
     </ul>
@@ -110,7 +110,7 @@
       </div>
       <div class="compose-error warn" role="alert" hidden></div>
       <div class="compose-bar">
-        <button type="button" class="primary send">{{ icon("send") }} <span>{{ _("Senden") }}</span></button>
+        <button type="button" class="primary send" title="{{ _("Senden") }}" data-key="Enter">{{ icon("send") }} <span>{{ _("Senden") }}</span></button>
         <button type="button" class="btn att-add">{{ icon("clip") }} <span>{{ _("Dateien anhängen") }}</span></button>
         <input type="file" class="att-input" multiple hidden>
         <span class="compose-status muted" aria-live="polite"></span>

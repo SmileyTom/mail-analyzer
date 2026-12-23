@@ -415,6 +415,21 @@ def compose_contacts(request: Request, q: str = ""):
         return {"suggestions": compose.suggestions(s, q[:100])}
 
 
+@router.post("/compose-check")
+def compose_check(request: Request, payload: dict = Body(...)):
+    """The recipients entered so far: which are unusable, which look like a known one?"""
+    config = _require(request)
+    given = payload.get("addresses")
+    tokens = [str(a)[:1000] for a in given[:200]] if isinstance(given, list) else []
+    with request.app.state.factory() as s:
+        lang = _lang(request, s)
+        rows = compose.check_addresses(s, config.compose, tokens)
+    return {"addresses": [{
+        "text": r["text"], "problem": translate(r["problem"], lang) if r["problem"] else "",
+        "warning": f"{translate(r['warning']['text'], lang)}: {r['warning']['detail']}" if r["warning"] else ""}
+        for r in rows]}
+
+
 # --------------------------------------------------------------------- send
 def _send(request: Request, draft_id: int, payload: dict):
     config = _config(request)

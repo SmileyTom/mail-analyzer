@@ -15,7 +15,7 @@ der App**, nicht im Entwürfe-Ordner deines Postfachs – dein Handy sieht sie a
 
 - **Entwürfe** in der Seitenleiste listet alle offenen Entwürfe; ein Klick öffnet einen im
   Editor.
-- **Entwurf löschen** oben im Editor verwirft ihn.
+- **Entwurf löschen** rechts neben den Knöpfen im Editor verwirft ihn.
 
 ### Ein Entwurf, zwei Fenster {#versionen}
 
@@ -26,18 +26,22 @@ Stand. Lade die Seite neu und schreib dort weiter.
 
 ## Rückgängig nach dem Senden {#rueckgaengig}
 
-Nach **Senden** läuft eine kurze Frist herunter (Standard 10 Sekunden). Solange du
-**Rückgängig** klickst, geht nichts hinaus, und du kannst weiter bearbeiten. Danach ist die Mail
-unterwegs. Die Frist stellt ein Admin unter
+Nach **Senden** verschickt die App die Mail von selbst. **Du musst nicht warten** und kannst das
+Fenster schließen oder zurück zur Mailliste gehen. Vorher läuft eine kurze Frist (Standard 10
+Sekunden): Klickst du darin auf **Rückgängig** – im Editor oder im Postausgang –, geht nichts
+hinaus, und du kannst weiter bearbeiten. Danach ist die Mail unterwegs. Die Frist stellt ein Admin unter
 [Einstellungen → Funktionen](/settings?tab=features) ein (0 schaltet sie ab).
 
 ## Postausgang {#postausgang}
 
-Der **Postausgang** in der Seitenleiste zeigt jede gesendete Mail mit ihrem Zustand:
+Der **Postausgang** in der Seitenleiste zeigt jede gesendete Mail mit ihrem Zustand. Bis sie
+wirklich gesendet ist, steht sie nur hier; danach erscheint sie nach wenigen Sekunden auch in
+„Gesendet“. Ging ein Versand schief oder ist er unklar, steht über der Mailliste ein Hinweis, bis du
+die Mail erneut gesendet oder ausgeblendet hast.
 
 | Status | Bedeutung | Was du tun kannst |
 |---|---|---|
-| wartet | Die Mail wartet auf das Ende der Rückgängig-Frist oder auf einen neuen Versuch. | Abbrechen |
+| wartet | Die Mail wartet auf das Ende der Rückgängig-Frist oder auf einen neuen Versuch. | Rückgängig |
 | wird gesendet | Die App überträgt sie gerade. | |
 | gesendet | Der Server deines Anbieters hat sie angenommen. | |
 | fehlgeschlagen | Der Versand ging nicht, auch nach mehreren Versuchen. Der Grund steht darunter. | Erneut senden, Entwurf öffnen, Ausblenden |

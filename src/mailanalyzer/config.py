@@ -298,6 +298,7 @@ class UIConfig(BaseModel):
     expert_links_off: bool = True       # expert view: links cannot be clicked
     # Writing: plain text or formatted (HTML editor); replies like the original or fixed
     compose_format: Literal["plain", "html"] = "plain"
+    compose_prose: bool = False          # plain text in the normal font while writing (not in the mail)
     reply_format: Literal["original", "plain", "html"] = "original"
     # Look: colour theme (themes.py), calmer colours, larger text
     custom_themes: list[dict] = Field(default_factory=list)     # before palette: it is checked against them
