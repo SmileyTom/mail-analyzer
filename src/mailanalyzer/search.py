@@ -203,8 +203,10 @@ class TagFilter:
         own = select(Tag.id).where(Tag.owner_id == tenancy.owner_default())
 
         def tagged(*conds):
-            return exists(select(MessageTag.message_id).where(
-                MessageTag.message_id == Message.id, MessageTag.tag_id.in_(own), *conds))
+            # "IN (…) IS TRUE" instead of EXISTS: Postgres then looks the ids up in a hash. An
+            # EXISTS it turned into a join that took 3 s for an inbox on an archive of 90,000 mails.
+            return Message.id.in_(select(MessageTag.message_id).where(
+                MessageTag.tag_id.in_(own), *conds)).is_(True)
         if self.all:
             return and_(*(tagged(MessageTag.tag_id == i) for i in self.ids))
         conds = [tagged(MessageTag.tag_id.in_(self.ids))] if self.ids else []
