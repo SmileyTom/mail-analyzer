@@ -674,14 +674,17 @@ EN: dict[str, str] = {
     "Weitere": "More", "Weiterleiten mit Anhängen": "Forward with attachments", "Als Anhang weiterleiten": "Forward as attachment",
     "Original unverändert als .eml-Anhang – mit allen Headern und Signaturen (z. B. zum Melden von Spam und Phishing)":
         "Original unchanged as .eml attachment – with all headers and signatures (e.g. to report spam and phishing)",
-    "Rückgängig": "Undo", "Senden": "Send", "Senden (⌘↩ / Strg+↩)": "Send (⌘↩ / Ctrl+↩)", "Entwurf löschen": "Delete draft",
+    "Rückgängig": "Undo", "Senden": "Send", "Entwurf löschen": "Delete draft",
     "Bitte prüfen:": "Please check:", "Trotzdem senden": "Send anyway", "Weiter bearbeiten": "Keep editing",
     "Antwort auf": "Reply to", "Weiterleitung von": "Forward of",
     "Das Original wird unverändert als .eml angehängt (alle Header und Signaturen bleiben erhalten).":
         "The original is attached unchanged as .eml (all headers and signatures are kept).",
     "Von": "From", "An": "To", "Kopie": "Cc", "Blindkopie": "Bcc", "Betreff": "Subject",
-    "Anhang entfernen": "Remove attachment", "Dateien anhängen …": "Attach files …", "höchstens": "at most",
-    "Dateien": "files", "Entwürfe werden nur in der App gespeichert, nicht auf dem Server.": "Drafts are only stored in the app, not on the server.",
+    "Anhang entfernen": "Remove attachment", "Dateien anhängen": "Attach files",
+    "Dateien hier ablegen zum Anhängen": "Drop files here to attach them",
+    "Dateien kannst du auch ins Fenster ziehen oder einfügen – höchstens {mb} MB, {n} Dateien.":
+        "You can also drag files into the window or paste them – at most {mb} MB, {n} files.",
+    "Entwürfe werden nur in der App gespeichert, nicht auf dem Server.": "Drafts are only stored in the app, not on the server.",
     "Entwürfe": "Drafts", "Entwürfe – mail-analyzer": "Drafts – mail-analyzer",
     "Entwürfe liegen nur in der App, nicht im Entwürfe-Ordner des Servers.": "Drafts only live in the app, not in the server's drafts folder.",
     "Geändert": "Changed", "wird gesendet": "being sent", "Keine Entwürfe.": "No drafts.",

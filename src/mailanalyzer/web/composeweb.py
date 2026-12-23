@@ -423,7 +423,11 @@ def _send(request: Request, draft_id: int, payload: dict):
     with session_scope(request.app.state.factory) as s:
         lang = _lang(request, s)
 
+        applied = False      # what was typed is stored: the editor needs the new version to go on
+
         def err(text: str, status: int = 400, **extra):
+            if applied:
+                extra["version"] = draft_version(d)
             return JSONResponse({"error": translate(text, lang), **extra}, status_code=status)
 
         d = _draft_or_404(s, draft_id)
@@ -436,6 +440,7 @@ def _send(request: Request, draft_id: int, payload: dict):
             _apply(d, payload, config)
         except ValueError as exc:
             return err(str(exc))
+        applied = True
         acc, ident = _resolve_identity(config, f"{d.account_id}|{d.identity}")
         if ident is None:
             return err(BAD_IDENTITY)
@@ -474,7 +479,7 @@ def _send(request: Request, draft_id: int, payload: dict):
             if warns:
                 for w in warns:
                     w["text"] = translate(w["text"], lang)
-                return JSONResponse({"warnings": warns}, status_code=409)
+                return JSONResponse({"warnings": warns, "version": draft_version(d)}, status_code=409)
         try:
             box.check_limits(s, acc.id, rcpts, [a.size for a in atts])
             built = compose.build(
@@ -489,7 +494,7 @@ def _send(request: Request, draft_id: int, payload: dict):
         except CryptoError as exc:
             kind = exc.args[1] if len(exc.args) > 1 else ""
             text = translate(exc.args[0], lang) + (": " + exc.args[2] if len(exc.args) > 2 else "")
-            return JSONResponse({"error": text, **({"unlock": "/settings/encryption#unlock"} if kind == "locked" else {})},
+            return JSONResponse({"error": text, "version": draft_version(d), **({"unlock": "/settings/encryption#unlock"} if kind == "locked" else {})},
                                 status_code=409 if kind == "locked" else 400)
         flag = ("answered" if d.mode in compose.REPLY_MODES else
                 "forwarded" if d.mode in compose.FORWARD_MODES else None)
@@ -500,7 +505,7 @@ def _send(request: Request, draft_id: int, payload: dict):
             return err(str(exc), 409)
         s.flush()
         wait = (row.send_after.replace(tzinfo=row.send_after.tzinfo or timezone.utc) - box.clock()).total_seconds()
-        return {"outgoing_id": row.id, "undo_seconds": max(0, round(wait)),     # what was stored
+        return {"outgoing_id": row.id, "version": draft_version(d), "undo_seconds": max(0, round(wait)),     # what was stored
                 "send_after": row.send_after.astimezone(timezone.utc).isoformat()}
 
 

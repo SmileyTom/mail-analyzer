@@ -16,7 +16,15 @@
     "Entwurf löschen?": "Delete draft?", "Wird gesendet …": "Sending …",
     "Unklar, ob die Mail angekommen ist – siehe Postausgang": "Unclear whether the mail arrived – see outbox",
     "Wartet auf erneuten Versuch – siehe Postausgang": "Waiting for another attempt – see outbox",
-    "Anhang wird hochgeladen …": "Uploading attachment …",
+    "Anhang wird hochgeladen …": "Uploading attachment …", "Anhang lädt …": "Uploading …",
+    "Anhang entfernen": "Remove attachment", "Hochladen abbrechen": "Cancel the upload",
+    "Hochladen fehlgeschlagen": "Upload failed", "Nicht angehängt": "Not attached",
+    "höchstens so viele Dateien": "at most this many files",
+    "Alle Anhänge zusammen dürfen höchstens so groß sein": "All attachments together may be at most",
+    "Eine Datei wurde nicht hochgeladen – bitte entfernen (×) oder neu anhängen, dann senden.":
+      "One file was not uploaded – please remove it (×) or attach it again, then send.",
+    "Ordner lassen sich nicht anhängen – bitte die Dateien darin auswählen":
+      "Folders cannot be attached – please choose the files in them",
     "KI schreibt …": "AI is writing …", "Fehlgeschlagen": "Failed",
     "Das lässt sich nicht rückgängig machen.": "This cannot be undone.", "Löschen": "Delete", "Entfernen": "Remove",
     "Formatierung entfernen?": "Remove the formatting?", "Du schreibst dann als Klartext weiter.": "You then continue as plain text.",
@@ -43,6 +51,7 @@
   const errBox = $(".compose-error");
   let dirty = false;
   let busy = false;
+  let leaving = false;                // on the way to the login: no question about running uploads
   let version = page.dataset.version || "";
   let stale = false;
 
@@ -68,6 +77,7 @@
     let data = {};
     try { data = await res.json(); } catch (e) { /* not JSON */ }
     if (res.status === 401 && (data.reauth || data.login)) {
+      leaving = true;
       window.location.href = data.reauth || data.login;
       throw new Error("reauth");
     }
@@ -260,43 +270,191 @@
   });
 
   // ---------------------------------------------------------- attachments
-  function renderAttachments(list) {
-    const ul = $(".att-list");
-    ul.textContent = "";
+  // Files from the button, dropped on the window or pasted. They go up one after the other
+  // (the server counts size and number per draft); sending waits until all are there.
+  const attList = $(".att-list"), attInput = $(".att-input"), dropArea = $(".att-drop");
+  const MAX_BYTES = (parseFloat(page.dataset.maxMb) || 25) * 1024 * 1024;
+  const MAX_FILES = parseInt(page.dataset.maxFiles, 10);
+  const uploads = [];                 // waiting and running: { file, li, xhr, done }
+  let uploading = null;               // promise of the running queue
+  function fileSize(n) {
+    if (n < 1024) return n + " B";
+    if (n < 1024 * 1024) return (n / 1024).toFixed(0) + " KB";
+    return (n / 1024 / 1024).toFixed(1) + " MB";
+  }
+  function attRow(name, sizeLabel) {
+    const li = document.createElement("li");
+    const label = document.createElement("span");
+    label.className = "att-name"; label.textContent = name; label.title = name;
+    const size = document.createElement("span");
+    size.className = "muted"; size.textContent = sizeLabel;
+    const rm = document.createElement("button");
+    rm.type = "button"; rm.className = "link att-remove"; rm.textContent = "×";
+    rm.title = T("Anhang entfernen"); rm.setAttribute("aria-label", T("Anhang entfernen") + ": " + name);
+    li.append(label, size, rm);
+    return li;
+  }
+  function renderAttachments(list) {          // the stored ones; waiting and failed rows stay
+    attList.querySelectorAll("li[data-id]").forEach(function (li) { li.remove(); });
+    const first = attList.firstChild;
     list.forEach(function (a) {
-      const li = document.createElement("li");
-      li.dataset.id = a.id;
-      li.append(a.filename + " ");
-      const size = document.createElement("span");
-      size.className = "muted"; size.textContent = a.size_label;
-      const rm = document.createElement("button");
-      rm.type = "button"; rm.className = "link att-remove"; rm.textContent = "×";
-      li.append(size, " ", rm);
-      ul.append(li);
+      const li = attRow(a.filename, a.size_label);
+      li.dataset.id = a.id; li.dataset.size = a.size;
+      attList.insertBefore(li, first);
     });
   }
-  $(".att-add input").addEventListener("change", async function (ev) {
-    const files = Array.from(ev.target.files);
-    if (!files.length) return;
-    const fd = new FormData();
-    files.forEach(function (f) { fd.append("files", f, f.name); });
-    status.textContent = T("Anhang wird hochgeladen …");
-    try {
-      const { res, data } = await post("/compose/" + draft + "/attachments", fd, true);
-      if (!res.ok) throw new Error(data.error || data.detail || res.status);
-      renderAttachments(data.attachments);
-      status.textContent = "";
-      showError("");
-    } catch (e) { if (e.message !== "reauth") showError(e.message); }
-    ev.target.value = "";
-  });
-  $(".att-list").addEventListener("click", async function (ev) {
+  function rowFailed(up, why) {
+    up.li.classList.add("failed");
+    const bar = up.li.querySelector("progress");
+    const note = document.createElement("span");
+    note.className = "att-why"; note.textContent = why;
+    if (bar) bar.replaceWith(note); else up.li.insertBefore(note, up.li.lastChild);
+    up.li.querySelector(".att-remove").disabled = false;
+  }
+  function uploadOne(up) {
+    return new Promise(function (resolve) {
+      const xhr = new XMLHttpRequest(), fd = new FormData();
+      const bar = up.li.querySelector("progress"), rm = up.li.querySelector(".att-remove");
+      up.xhr = xhr;
+      fd.append("files", up.file, up.file.name);
+      xhr.open("POST", "/compose/" + draft + "/attachments");
+      xhr.setRequestHeader("Accept", "application/json");
+      xhr.upload.addEventListener("progress", function (ev) {
+        if (!ev.lengthComputable) return;
+        bar.max = ev.total; bar.value = ev.loaded;
+        // once everything is out the server may already have stored it: then it is removed, not cancelled
+        if (ev.loaded >= ev.total) rm.disabled = true;
+      });
+      xhr.addEventListener("load", function () {
+        let data = {};
+        try { data = JSON.parse(xhr.responseText); } catch (e) { /* not JSON */ }
+        if (xhr.status === 401 && (data.reauth || data.login)) { leaving = true; window.location.href = data.reauth || data.login; return; }
+        if (xhr.status >= 200 && xhr.status < 300 && data.attachments) { up.li.remove(); renderAttachments(data.attachments); resolve(true); return; }
+        rowFailed(up, data.error || (T("Hochladen fehlgeschlagen") + " (" + xhr.status + ")"));
+        resolve(false);
+      });
+      xhr.addEventListener("error", function () { rowFailed(up, T("Hochladen fehlgeschlagen")); resolve(false); });
+      xhr.addEventListener("abort", function () { up.li.remove(); resolve(true); });
+      xhr.send(fd);
+    });
+  }
+  async function runUploads() {               // true: every file is stored (or was taken back)
+    while (uploads.length) {
+      const up = uploads[0];
+      status.textContent = T("Anhang wird hochgeladen …");
+      await uploadOne(up);
+      uploads.shift();
+    }
+    status.textContent = "";
+    uploading = null;
+  }
+  function addFiles(files) {
+    if (busy) return;
+    const problems = [];
+    let count = attList.querySelectorAll("li[data-id]").length + uploads.length;
+    let used = uploads.reduce(function (n, up) { return n + up.file.size; }, 0);
+    attList.querySelectorAll("li[data-id]").forEach(function (li) { used += Number(li.dataset.size) || 0; });
+    files.forEach(function (file) {
+      if (count >= MAX_FILES) { problems.push(file.name + ": " + T("höchstens so viele Dateien") + ": " + MAX_FILES); return; }
+      if (used + file.size > MAX_BYTES) {
+        problems.push(file.name + " (" + fileSize(file.size) + "): " + T("Alle Anhänge zusammen dürfen höchstens so groß sein") +
+          ": " + (MAX_BYTES / 1024 / 1024).toFixed(1).replace(/\.0$/, "") + " MB");
+        return;
+      }
+      count += 1; used += file.size;
+      const li = attRow(file.name, fileSize(file.size));
+      const bar = document.createElement("progress");
+      bar.max = file.size || 1; bar.value = 0; bar.setAttribute("aria-label", T("Anhang wird hochgeladen …") + " " + file.name);
+      li.insertBefore(bar, li.lastChild);
+      li.querySelector(".att-remove").title = T("Hochladen abbrechen");
+      attList.append(li);
+      uploads.push({ file: file, li: li });
+    });
+    showError(problems.length ? T("Nicht angehängt") + " – " + problems.join("; ") : "");
+    if (uploads.length && !uploading) uploading = runUploads();
+  }
+  $(".att-add").addEventListener("click", function () { attInput.click(); });
+  attInput.addEventListener("change", function () { addFiles(Array.from(attInput.files)); attInput.value = ""; });
+  attList.addEventListener("click", async function (ev) {
     const btn = ev.target.closest(".att-remove");
     if (!btn) return;
-    const id = btn.closest("li").dataset.id;
-    const { res, data } = await post("/compose/" + draft + "/attachments/" + id + "/delete");
+    const li = btn.closest("li");
+    if (!li.dataset.id) {                     // not stored: waiting, running or failed
+      const i = uploads.findIndex(function (up) { return up.li === li; });
+      if (i === 0 && uploads[0].xhr) uploads[0].xhr.abort();
+      else { if (i > 0) uploads.splice(i, 1); li.remove(); }
+      return;
+    }
+    let res, data;
+    try { ({ res, data } = await post("/compose/" + draft + "/attachments/" + li.dataset.id + "/delete")); }
+    catch (e) { if (e.message !== "reauth") showError(T("Fehlgeschlagen")); return; }
     if (res.ok) renderAttachments(data.attachments); else showError(data.error || res.status);
   });
+  window.addEventListener("beforeunload", function (ev) { if (uploads.length && !leaving) ev.preventDefault(); });
+
+  // ---- drop anywhere in the window. Moving text inside the editor carries no files and works as before.
+  function hasFiles(ev) { return !!ev.dataTransfer && Array.from(ev.dataTransfer.types).includes("Files"); }
+  let dropTimer = null;
+  function dropEnd() { clearTimeout(dropTimer); dropArea.hidden = true; }
+  ["dragenter", "dragover"].forEach(function (type) {
+    document.addEventListener(type, function (ev) {
+      if (!hasFiles(ev)) return;
+      ev.preventDefault();                    // else the browser would leave the page and open the file
+      const can = !busy && !document.querySelector("dialog[open]");
+      ev.dataTransfer.dropEffect = can ? "copy" : "none";
+      dropArea.hidden = !can;
+      clearTimeout(dropTimer);                // dragover repeats while the file is over the window
+      dropTimer = setTimeout(dropEnd, 600);
+    }, true);
+  });
+  document.addEventListener("drop", function (ev) {
+    if (!hasFiles(ev)) return;
+    ev.preventDefault(); ev.stopPropagation();
+    dropEnd();
+    if (document.querySelector("dialog[open]")) return;
+    const files = [], folders = [];
+    Array.from(ev.dataTransfer.items).forEach(function (item) {
+      if (item.kind !== "file") return;
+      const entry = item.webkitGetAsEntry && item.webkitGetAsEntry();
+      const file = item.getAsFile();
+      if (entry && entry.isDirectory) folders.push(entry.name);
+      else if (file) files.push(file);
+    });
+    addFiles(files);
+    if (folders.length) {
+      showError((errBox.textContent ? errBox.textContent + " " : "") +
+        T("Ordner lassen sich nicht anhängen – bitte die Dateien darin auswählen") + ": " + folders.join(", "));
+    }
+  }, true);
+
+  // ---- paste screenshots and copied files. Text in the clipboard wins (word processors add a picture of it).
+  function pastedFiles(data) {
+    const files = Array.from(data.files || []);
+    if (!files.length) return [];
+    const names = files.map(function (f) { return f.name; });
+    const lines = data.getData("text/plain").split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+    if (lines.some(function (l) { return !names.includes(l.split(/[\\/]/).pop()); })) return [];
+    const html = data.getData("text/html");
+    if (html && !lines.length && new DOMParser().parseFromString(html, "text/html").body.textContent.trim()) return [];
+    const now = new Date(), two = function (n) { return String(n).padStart(2, "0"); };
+    const stamp = now.getFullYear() + "-" + two(now.getMonth() + 1) + "-" + two(now.getDate()) + " " + two(now.getHours()) + "." + two(now.getMinutes());
+    const taken = Array.from(attList.querySelectorAll(".att-name")).map(function (el) { return el.textContent; });
+    return files.map(function (f) {
+      const m = /^image\.(png|jpe?g|gif|webp|bmp|tiff?)$/i.exec(f.name);      // what browsers call a picture without a name
+      if (!m) return f;
+      let name = "Screenshot " + stamp + "." + m[1], n = 2;
+      while (taken.includes(name)) name = "Screenshot " + stamp + " (" + n++ + ")." + m[1];
+      taken.push(name);
+      return new File([f], name, { type: f.type });
+    });
+  }
+  document.addEventListener("paste", function (ev) {
+    if (!ev.clipboardData || busy || document.querySelector("dialog[open]")) return;
+    const files = pastedFiles(ev.clipboardData);
+    if (!files.length) return;
+    ev.preventDefault(); ev.stopPropagation();
+    addFiles(files);
+  }, true);
 
   // tell open draft/outbox lists in other tabs to refresh
   function changed() {
@@ -319,17 +477,32 @@
   // ---------------------------------------------------------------- send
   const sending = $(".compose-sending");
   const warnBox = $(".compose-warnings");
-  let countdown = null;
+  const sendBtn = $(".send");
+  let countdown = null, waiting = false;
 
   function lock(on) {
     busy = on;
-    form.querySelectorAll("input, select, textarea, .send, .discard, .editor-bar button").forEach(function (el) { el.disabled = on; });
+    form.querySelectorAll("input, select, textarea, .send, .discard, .att-add, .att-remove, .editor-bar button").forEach(function (el) { el.disabled = on; });
     if (editor) editor.contentEditable = on ? "false" : "true";
   }
 
   async function send(confirm) {
+    if (busy) return;
     showError("");
     warnBox.hidden = true;
+    if (attList.querySelector("li.failed")) {   // never without a file the writer believes is attached
+      showError(T("Eine Datei wurde nicht hochgeladen – bitte entfernen (×) oder neu anhängen, dann senden."));
+      return;
+    }
+    if (uploading) {
+      if (waiting) return;
+      waiting = true;
+      const label = sendBtn.querySelector("span"), text = label.textContent;
+      label.textContent = T("Anhang lädt …"); sendBtn.disabled = true;
+      while (uploading) await uploading;
+      waiting = false; label.textContent = text; sendBtn.disabled = false;
+      return send(confirm);
+    }
     await save();
     if (stale) return;                  // an older state is never sent (SR5 C5-04); save() said why
     const payload = Object.assign(fields(), { confirm: !!confirm });
@@ -342,6 +515,7 @@
       if (e.message !== "reauth") showError(T("Senden fehlgeschlagen") + ": " + e.message);
       return;
     }
+    if (data.version) version = data.version;       // sending stored the text: "send anyway" and undo go on from there
     if (res.status === 409 && data.warnings) {
       lock(false);
       const ul = warnBox.querySelector("ul");
@@ -413,7 +587,14 @@
     }
   });
 
-  form.addEventListener("submit", function (ev) { ev.preventDefault(); if (!busy) send(false); });
+  // Enter in a field never sends: only the button or Ctrl/⌘ + Enter does
+  form.addEventListener("submit", function (ev) { ev.preventDefault(); });
+  sendBtn.addEventListener("click", function () { send(false); });
+  form.elements.subject.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Enter" || ev.metaKey || ev.ctrlKey || ev.isComposing) return;
+    ev.preventDefault();
+    (htmlMode() ? editor : plain).focus();
+  });
   $(".send-anyway").addEventListener("click", function () { send(true); });
   $(".back-to-edit").addEventListener("click", function () { warnBox.hidden = true; });
   document.addEventListener("keydown", function (ev) {
@@ -654,7 +835,6 @@
       }
       dirty = true;
     });
-    editor.addEventListener("drop", function (ev) { if (ev.dataTransfer && ev.dataTransfer.files.length) ev.preventDefault(); });
     editor.addEventListener("click", function (ev) {   // links in the editor are edited, not opened
       if (ev.target.closest("a")) ev.preventDefault();
     });

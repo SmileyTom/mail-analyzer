@@ -581,3 +581,40 @@ def test_outbox_actions_return_to_the_selected_entry(web):
     assert r.status_code in (303, 404)
     if r.status_code == 303:
         assert r.headers["location"].startswith("/mail?view=outbox&out=99999")
+
+
+def _new_draft(web, **over):
+    r = web.get(compose_url(web), headers={"sec-fetch-site": "same-origin"})
+    did = str(r.url).rsplit("/", 1)[1]
+    version = re.search(r'data-version="(\d+)"', r.text).group(1)
+    return did, {"identity": "test|me@web.de", "to": "bob@example.org", "cc": "", "bcc": "", "subject": "Hallo",
+                 "body": "Text", "body_html": "", "version": version, **over}
+
+
+def test_send_anyway_and_undo_go_on_with_the_stored_version(web):
+    """Sending stores the text and with it a new version. The editor has to learn it: without it,
+    "send anyway" after a warning and saving after undo were refused as an older state."""
+    did, f = _new_draft(web, subject="")
+    r = web.post(f"/compose/{did}/send", headers=ORIGIN, json=f)
+    assert r.status_code == 409 and r.json()["warnings"]
+    f["version"] = r.json()["version"]
+    r = web.post(f"/compose/{did}/send", headers=ORIGIN, json={**f, "confirm": True})
+    assert r.status_code == 200
+    f["version"] = r.json()["version"]
+    assert web.post(f"/outbox/{r.json()['outgoing_id']}/cancel", headers=ORIGIN).status_code == 200
+    r = web.post(f"/compose/{did}/save", headers=ORIGIN, json={**f, "subject": "Neu"})
+    assert r.status_code == 200
+    # also after an error that came later than storing the text
+    r = web.post(f"/compose/{did}/send", headers=ORIGIN, json={**f, "to": "kaputt", "version": r.json()["version"]})
+    assert r.status_code == 400 and r.json()["version"]
+    assert web.post(f"/compose/{did}/save", headers=ORIGIN, json={**f, "version": r.json()["version"]}).status_code == 200
+
+
+def test_editor_has_no_submit_button_and_offers_the_limits(web):
+    """Enter in a field must not send: a form without a submit button has no implicit submission."""
+    did, _ = _new_draft(web)
+    page = web.get(f"/compose/{did}").text
+    form = page.split('<form class="compose-form"')[1].split("</form>")[0]
+    assert 'type="submit"' not in form
+    assert re.search(r'<button type="button" class="primary send"', form)
+    assert 'data-max-files="20"' in page and 'class="att-drop"' in page
