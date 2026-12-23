@@ -1549,7 +1549,7 @@ def mail_tags(request: Request, view: str = "inbox", folder: int | None = None, 
         untagged = s.scalar(select(func.count()).select_from(ids).where(ids.c.id.not_in(tagged))) or 0
         rows = side_tags([(t, counts.get(t.id, 0)) for t in s.scalars(select(Tag))], "count", set())["rows"]
         return templates.TemplateResponse(request, "_tagfilter.html", {
-            "rows": rows, "untagged": untagged, "flt": flt, "search_from": TAG_TOP})
+            "ui": effective_ui(s, config), "rows": rows, "untagged": untagged, "flt": flt, "search_from": TAG_TOP})
 
 
 @app.get("/mail/stamp")
@@ -2193,6 +2193,20 @@ async def actions(request: Request, payload: dict = Body(...)):
     if gate is not None:
         return gate
     purpose = str(payload.get("purpose", ""))
+    with _session(request) as s:
+        items = _selected_items(s, payload)
+    target = payload.get("target")
+    if target is not None and not isinstance(target, (str, int)):
+        raise HTTPException(400, "ungültiges Ziel")
+    try:
+        result = await run_in_threadpool(request.app.state.actions.perform, purpose, items, target)
+    except ActionError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return _localized(request, result.as_dict())
+
+
+def _selected_items(s, payload: dict) -> list:
+    """(message, location or None) of the rows picked in the list, conversation rows in full."""
     raw_items = payload.get("items")
     try:
         items = [(int(i["message_id"]), int(i["location_id"]) if i.get("location_id") else None)
@@ -2203,17 +2217,8 @@ async def actions(request: Request, payload: dict = Body(...)):
         raise HTTPException(400, "keine Mails ausgewählt")
     threads = {i for i, raw in enumerate(raw_items[:500]) if isinstance(raw, dict) and raw.get("thread")}
     if threads:
-        flt = search.TagFilter.parse(payload.get("tags"), payload.get("match"))
-        with _session(request) as s:
-            items = _whole_threads(s, items, threads, flt)
-    target = payload.get("target")
-    if target is not None and not isinstance(target, (str, int)):
-        raise HTTPException(400, "ungültiges Ziel")
-    try:
-        result = await run_in_threadpool(request.app.state.actions.perform, purpose, items, target)
-    except ActionError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
-    return _localized(request, result.as_dict())
+        items = _whole_threads(s, items, threads, search.TagFilter.parse(payload.get("tags"), payload.get("match")))
+    return items
 
 
 def _whole_threads(s, items: list, threads: set[int], flt: search.TagFilter | None = None) -> list:
@@ -2363,20 +2368,87 @@ def account_folders(request: Request, account_id: str):
 TAG_COLORS = TAG_AUTO
 
 
-@app.post("/messages/{message_id}/tags")
-def add_tag(request: Request, message_id: int, payload: dict = Body(...)):
-    raw_name = payload.get("name")
+def _named_tag(s: Session, raw_name, color=None) -> Tag:
+    """The user's tag with this name, made if there is none yet."""
     name = " ".join(raw_name.split())[:64] if isinstance(raw_name, str) else ""
     if not name:
         raise HTTPException(400, "Tag-Name fehlt")
+    tag = s.scalar(select(Tag).where(func.lower(Tag.name) == name.lower()))
+    if tag is None:
+        count = s.scalar(select(func.count()).select_from(Tag)) or 0
+        try:
+            color = norm_color(color) if isinstance(color, str) else None
+        except ValueError:
+            color = None
+        tag = Tag(name=name, color=color or TAG_COLORS[count % len(TAG_COLORS)])
+        s.add(tag)
+        s.flush()
+    return tag
+
+
+def _drop_unused_tag(s: Session, tag: Tag) -> None:
+    """Unused tags disappear."""
+    s.flush()
+    if not s.scalar(select(MessageTag.message_id).where(MessageTag.tag_id == tag.id).limit(1)):
+        s.delete(tag)
+
+
+def _tag_targets(s: Session, payload: dict) -> list[int]:
+    """The picked mails the user can see (tags are local: read-only mailboxes and uploads too)."""
+    ids = {mid for mid, _ in _selected_items(s, payload)}
+    found = sorted(s.scalars(select(Message.id).where(Message.id.in_(ids))))
+    if not found:
+        raise HTTPException(404, "message not found")
+    return found
+
+
+@app.post("/mail/tags/choice")
+def tag_choice(request: Request, payload: dict = Body(...)) -> dict:
+    """The list behind "Tag …": every tag and how many of the picked mails have it."""
+    with _session(request) as s:
+        ids = _tag_targets(s, payload)
+        used = dict(s.execute(select(MessageTag.tag_id, func.count()).group_by(MessageTag.tag_id)).all())
+        here = dict(s.execute(select(MessageTag.tag_id, func.count()).where(MessageTag.message_id.in_(ids))
+                              .group_by(MessageTag.tag_id)).all())
+        rows = side_tags([(t, used.get(t.id, 0)) for t in s.scalars(select(Tag))], "count", set())["rows"]
+        page = templates.TemplateResponse(request, "_tagassign.html", {
+            "ui": effective_ui(s, request.app.state.config), "total": len(ids),
+            "rows": [(t, here.get(t.id, 0), key) for t, _, key in rows]})
+        # the mails are fixed now: under a filter, the first new tag would change what a
+        # conversation row stands for
+        return {"html": page.body.decode(), "ids": ids}
+
+
+@app.post("/mail/tags/set")
+def tag_set(request: Request, payload: dict = Body(...)) -> dict:
+    """One tag on (``on``) or off all picked mails. ``changed`` lists the mails it really
+    changed, so that undo leaves alone those that had the tag before."""
+    with session_scope(request.app.state.factory) as s:
+        ids = _tag_targets(s, payload)
+        on = payload.get("on") is not False
+        if isinstance(payload.get("tag_id"), int):
+            tag = s.get(Tag, payload["tag_id"])
+            if tag is None:
+                raise HTTPException(404, "Tag unbekannt")
+        else:
+            tag = _named_tag(s, payload.get("name"), payload.get("color"))
+        have = set(s.scalars(select(MessageTag.message_id).where(MessageTag.tag_id == tag.id,
+                                                                 MessageTag.message_id.in_(ids))))
+        out = {"id": tag.id, "name": tag.name, "color": tag.color, "on": on,
+               "changed": [i for i in ids if (i in have) != on]}
+        if on:
+            s.add_all(MessageTag(message_id=i, tag_id=tag.id) for i in out["changed"])
+        else:
+            s.execute(delete(MessageTag).where(MessageTag.tag_id == tag.id, MessageTag.message_id.in_(ids)))
+            _drop_unused_tag(s, tag)
+        return out
+
+
+@app.post("/messages/{message_id}/tags")
+def add_tag(request: Request, message_id: int, payload: dict = Body(...)):
     with session_scope(request.app.state.factory) as s:
         _message_or_404(s, message_id)
-        tag = s.scalar(select(Tag).where(func.lower(Tag.name) == name.lower()))
-        if tag is None:
-            count = s.scalar(select(func.count()).select_from(Tag)) or 0
-            tag = Tag(name=name, color=TAG_COLORS[count % len(TAG_COLORS)])
-            s.add(tag)
-            s.flush()
+        tag = _named_tag(s, payload.get("name"))
         if s.get(MessageTag, (message_id, tag.id)) is None:
             s.add(MessageTag(message_id=message_id, tag_id=tag.id))
         return {"id": tag.id, "name": tag.name, "color": tag.color}
@@ -2388,9 +2460,7 @@ def remove_tag(request: Request, message_id: int, tag_id: int):
         link = s.get(MessageTag, (message_id, tag_id))
         if link is not None:
             s.delete(link)
-            s.flush()
-            if not s.scalar(select(MessageTag.message_id).where(MessageTag.tag_id == tag_id).limit(1)):
-                s.delete(s.get(Tag, tag_id))  # unused tags disappear
+            _drop_unused_tag(s, s.get(Tag, tag_id))
     return {"ok": True}
 
 

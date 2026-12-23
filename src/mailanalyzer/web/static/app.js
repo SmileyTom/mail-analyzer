@@ -42,6 +42,7 @@
     "fehlgeschlagen": "failed",
     "Nichts rückgängig zu machen": "Nothing to undo",
     "Rückgängig gemacht": "Undone",
+    "Tag vergeben": "Tag added", "Tag entfernt": "Tag removed", "Tag war schon vergeben": "Tag was already set",
     "Rückgängig fehlgeschlagen": "Undo failed",
     "Konto unbekannt – Mail im Ordner öffnen": "Unknown account – open the message from its folder",
     "Verschieben geht nur innerhalb eines Kontos": "Moving only works within one account",
@@ -424,13 +425,19 @@
   });
   document.addEventListener("input", function (ev) {
     if (!ev.target.matches(".tf-search")) return;
-    const pop = ev.target.closest(".tagfilter-pop"), q = tagKey(ev.target.value.trim());
+    const pop = ev.target.closest(".tag-pop"), q = tagKey(ev.target.value.trim());
     let hits = 0;
     $$(".tf-rows .tf-row", pop).forEach(function (r) {
       r.hidden = !!q && r.dataset.key.indexOf(q) < 0;
       if (!r.hidden) hits++;
     });
-    $(".tf-none", pop).hidden = hits > 0;
+    const none = $(".tf-none", pop), fresh = $(".ta-new", pop);
+    if (none) none.hidden = hits > 0;
+    if (fresh) {      // "Tag …": a name that does not exist yet can be made here
+      const name = ev.target.value.trim().replace(/\s+/g, " ");
+      fresh.hidden = !name || !!assignRow(pop, name);
+      $("strong", fresh).textContent = name;
+    }
   });
   document.addEventListener("keydown", function (ev) {
     const pop = $(".tagfilter-pop");
@@ -440,6 +447,122 @@
       const first = ev.target.value.trim() && $(".tf-rows .tf-row:not([hidden]) input", pop);
       if (first) { ev.preventDefault(); first.click(); }
     }
+  }, true);
+
+  // ------------------------------------------- tag several mails, or the open one (t)
+  let assign = null, assignToken = 0;      // { items, rows: list rows to refresh, changed }
+  function assignRow(pop, name) {
+    const want = name.toLowerCase();
+    return $$(".tf-row", pop).find(function (r) { return r.dataset.name === want; });
+  }
+  function tagFiltered() { const bar = $(".filter-bar"); return !!(bar && bar.dataset.tags); }
+  function closeAssign() {
+    const pop = $(".tagassign-pop");
+    assignToken++;
+    if (!pop || pop.hidden) return;
+    const done = assign;
+    pop.hidden = true;
+    pop.textContent = "";
+    assign = null;
+    // under a filter some rows may no longer belong to the list
+    if (done && done.changed && tagFiltered()) liveRefresh();
+  }
+  async function openAssign(anchor) {
+    const pop = $(".tagassign-pop");
+    if (!pop) return;
+    if (!pop.hidden) { closeAssign(); return; }
+    const lis = selectedItems(), one = paneItem();
+    if (!lis.length && !one) return;
+    const where = new URL(shownList, window.location.origin).searchParams;
+    const token = ++assignToken;
+    let r;
+    try {
+      r = await postJSON("/mail/tags/choice", { items: lis.length ? itemsFromLis(lis, true) : [one],
+        tags: where.get("tags") || "", match: where.get("match") || "" });
+    } catch (e) { toast(T("Fehlgeschlagen") + ": " + e.message, { error: true }); return; }
+    if (token !== assignToken) return;
+    assign = { changed: false, items: r.ids.map(function (id) { return { message_id: id }; }),
+      rows: lis.length ? lis.map(function (li) { return li.dataset.id; }) : [String(one.message_id)] };
+    pop.innerHTML = r.html;
+    applyTagColors(pop);
+    $$("input[data-state=some]", pop).forEach(function (c) { c.indeterminate = true; });
+    pop.hidden = false;
+    const box = anchor && anchor.isConnected && anchor.getBoundingClientRect();
+    const at = box && box.width ? box : { left: window.innerWidth / 2 - 130, top: 120, bottom: 120 };
+    const below = at.bottom + 4 + pop.offsetHeight <= window.innerHeight - 8;
+    pop.style.setProperty("left", Math.max(8, Math.min(at.left, window.innerWidth - pop.offsetWidth - 8)) + "px");
+    pop.style.setProperty("top", Math.max(8, below ? at.bottom + 4 : at.top - pop.offsetHeight - 4) + "px");
+    if (!mobileMq.matches) $(".tf-search", pop).focus();
+  }
+  function tagShown(rows) {      // list rows, sidebar and the open mail
+    refreshListAndSidebar(rows);
+    if ($(".pane-inner")) reloadPane();
+  }
+  // one tag on or off all picked mails; resolves to the server's answer or null
+  async function setTag(name, color, on) {
+    const job = assign;
+    if (!job) return null;
+    let r;
+    try { r = await postJSON("/mail/tags/set", { items: job.items, name: name, color: color, on: on }); }
+    catch (e) { toast(T("Fehlgeschlagen") + ": " + e.message, { error: true }); return null; }
+    if (!r.changed.length) {
+      if (on) toast(T("Tag war schon vergeben") + ": " + r.name);
+      return r;
+    }
+    job.changed = true;
+    lastBatch = { changed: r.changed, name: r.name, color: r.color, on: r.on, rows: job.rows };
+    toast(T(r.on ? "Tag vergeben" : "Tag entfernt") + ": " + r.name + (r.changed.length > 1 ? " (" + r.changed.length + ")" : ""),
+          { undo: lastBatch });
+    tagShown(job.rows);
+    return r;
+  }
+  async function undoTag(done) {
+    try {
+      await postJSON("/mail/tags/set", { items: done.changed.map(function (id) { return { message_id: id }; }),
+        name: done.name, color: done.color, on: !done.on });
+    } catch (e) { toast(T("Rückgängig fehlgeschlagen") + ": " + e.message, { error: true }); return; }
+    if (lastBatch === done) lastBatch = null;
+    closeAssign();
+    toast(T("Rückgängig gemacht"));
+    // under a filter, rows that had left the list come back
+    if (tagFiltered()) { liveRefresh(); if ($(".pane-inner")) reloadPane(); }
+    else tagShown(done.rows);
+  }
+  document.addEventListener("click", async function (ev) {
+    const pop = $(".tagassign-pop");
+    if (!pop || pop.hidden) return;
+    if (ev.target.closest(".tagassign-pop .tf-close")) { closeAssign(); return; }
+    const fresh = ev.target.closest(".ta-new");
+    if (fresh) {
+      if (await setTag($("strong", fresh).textContent, null, true)) closeAssign();
+      return;
+    }
+    if (!ev.target.closest(".tagassign-pop, [data-bulk=tag], .toast")) closeAssign();
+  });
+  document.addEventListener("change", async function (ev) {
+    const box = ev.target;
+    if (!box.matches(".tagassign-pop input[type=checkbox]")) return;
+    const on = box.checked, before = box.dataset.state, row = box.closest(".tf-row");
+    box.disabled = true;
+    // by name: a tag whose last mail lost it is gone and is made again with its colour
+    const ok = await setTag($(".tf-name", row).textContent, $(".dot", row).dataset.tagColor, on);
+    box.disabled = false;
+    if (!ok) { box.checked = before === "all"; box.indeterminate = before === "some"; return; }
+    box.dataset.state = on ? "all" : "none";
+    const some = $(".count", row);
+    if (some) some.remove();
+  });
+  document.addEventListener("keydown", function (ev) {
+    const pop = $(".tagassign-pop");
+    if (!pop || pop.hidden) return;
+    if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); closeAssign(); return; }
+    if (ev.key !== "Enter" || !ev.target.matches(".tf-search")) return;
+    ev.preventDefault();
+    const name = ev.target.value.trim().replace(/\s+/g, " ");
+    if (!name) return;
+    // the tag of that name, else the first match, else a new one; Enter only ever adds
+    const row = assignRow(pop, name) || $(".tf-row:not([hidden])", pop);
+    setTag(row ? $(".tf-name", row).textContent : name, null, true).then(function (r) { if (r) closeAssign(); });
   }, true);
 
   function reloadPane() {
@@ -774,6 +897,7 @@
   }
 
   async function undo(batchId) {
+    if (batchId && batchId.changed) { undoTag(batchId); return; }
     if (!batchId) { toast(T("Nichts rückgängig zu machen")); return; }
     try {
       const r = await postJSON("/actions/" + batchId + "/undo", {});
@@ -1173,6 +1297,7 @@
         if (ids.length === 2) window.location.href = "/compare?a=" + ids[0] + "&b=" + ids[1];
         return;
       }
+      if (bulk.dataset.bulk === "tag") { openAssign(bulk); return; }
       if (bulk.dataset.bulk === "all") {
         listLis().forEach(function (li) { setSel(li, true); });
         updateSelbar(); showMultiSummary();
@@ -1459,6 +1584,11 @@
     if (map[k]) { ev.preventDefault(); act(map[k], scope); return; }
     if (k === "u" && inner) { ev.preventDefault(); act(inner.dataset.seen === "1" ? "unseen" : "seen", scope); return; }
     if (k === "s" && inner) { ev.preventDefault(); act(inner.dataset.flagged === "1" ? "unflag" : "flag", scope); return; }
+    if (k === "t") {
+      ev.preventDefault();
+      openAssign(selectedItems().length ? $(".selbar [data-bulk=tag]") : $(".tagbar"));
+      return;
+    }
     if (k === "z") { ev.preventDefault(); undo(lastBatch); return; }
     if (k === "x" && cur >= 0) {
       const cb = $(".sel", items[cur].closest("li"));

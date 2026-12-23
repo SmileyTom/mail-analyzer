@@ -46,6 +46,7 @@ keine Zeile dauerhaft, und die Liste springt nicht, wenn sie erscheint.
 | Vergleichen | nur bei genau zwei Mails – siehe [unten](#vergleichen) |
 | Archivieren, Spam, Papierkorb, Verschieben … | siehe [Aktionen](actions) |
 | Gelesen, Ungelesen, Markieren | Status auf dem Server ändern |
+| Tag … | [Tags vergeben oder entfernen](tags-searches#mehrere) – auch in Postfächern „Nur lesen“ |
 | Auswahl aufheben | alles abwählen |
 
 Die Knöpfe zum Aufräumen erscheinen nur, wenn mindestens ein Postfach „Lesen und aufräumen“

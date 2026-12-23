@@ -34,7 +34,7 @@ Mit der Maus und am Handy: siehe [Mehrere Mails auswählen](selection).
 
 ## Aufräumen {#aktionen}
 
-Nur in Postfächern mit „Lesen und aufräumen“. Sind Mails ausgewählt, wirken die Tasten auf die
+Nur in Postfächern mit „Lesen und aufräumen“, [[key:t]] in allen. Sind Mails ausgewählt, wirken die Tasten auf die
 Auswahl, sonst auf die geöffnete Mail.
 
 | Taste | Wirkung |
@@ -45,6 +45,7 @@ Auswahl, sonst auf die geöffnete Mail.
 | [[key:v]] | verschieben … (tippen filtert die Ordnerliste) |
 | [[key:u]] | gelesen / ungelesen umschalten |
 | [[key:s]] | markieren (Stern) umschalten |
+| [[key:t]] | [Tags vergeben oder entfernen](tags-searches#mehrere) |
 | [[key:z]] | letzte Aktion rückgängig machen |
 
 Mehr unter [Aufräumen](actions).

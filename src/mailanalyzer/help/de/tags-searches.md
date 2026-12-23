@@ -23,6 +23,24 @@ in der App und werden **nie auf den Mailserver geschrieben**.
 - **Umbenennen und löschen:** unter [Einstellungen → Darstellung → Tags](/settings?tab=display).
   Löschen entfernt den Tag von allen Mails; die Mails selbst bleiben.
 
+### Mehrere Mails auf einmal taggen {#mehrere}
+
+Wähle Mails [aus](selection) und klicke unten in der Leiste auf **Tag …** oder drücke [[key:t]].
+Ohne Auswahl gilt [[key:t]] für die geöffnete Mail.
+
+- **Haken** heißt: alle ausgewählten Mails tragen den Tag. Ein **Strich** heißt: nur einige. Ein Klick
+  auf den Strich gibt den Tag allen, ein weiterer nimmt ihn allen weg.
+- **Mit der Tastatur:** die ersten Buchstaben tippen und [[key:↩]] drücken. Das vergibt den Tag mit
+  diesem Namen, sonst den ersten passenden, und schließt die Auswahl. Passt keiner, entsteht ein
+  neuer Tag.
+- **Neuer Tag:** Namen eintippen und auf **Neuer Tag:** klicken.
+- **Vertan?** **Rückgängig** in der Meldung oder [[key:z]] stellt den vorigen Stand her: Mails, die
+  den Tag schon vorher hatten, behalten ihn.
+
+Das geht auch in Postfächern, die auf „Nur lesen“ stehen, denn Tags bleiben in der App. Eine
+[Unterhaltungszeile](mail-list#unterhaltungen) steht für ihre Mails in diesem Ordner; oben in der
+Tag-Auswahl siehst du, um wie viele Mails es geht.
+
 ### Eine Ansicht nach Tags filtern {#filtern}
 
 Die Seitenleiste zeigt alle Mails mit einem Tag. Willst du nur **im aktuellen Ordner** oder in

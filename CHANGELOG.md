@@ -14,6 +14,11 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   A search applies on top of the filter and starts in the filtered view. The filter ends when another
   folder is opened; “Tag filter when changing folders” under Settings → Appearance → Message list
   keeps it instead. Clicking a tag in the sidebar still shows all its messages.
+- **Tag several messages at once:** “Tag …” in the selection bar, or the key `t` (for the selection,
+  otherwise the open message). Ticks show which tags all selected messages carry, a dash those only
+  some carry; typing finds a tag or creates a new one, Enter adds it. Undo – in the notice or with
+  `z` – leaves alone messages that had the tag before. Works in read-only mailboxes too, as tags
+  stay in the app.
 
 ### Changed
 

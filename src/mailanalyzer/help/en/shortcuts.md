@@ -33,7 +33,7 @@ With the mouse and on a phone: see [Selecting several messages](selection).
 
 ## Tidying up {#aktionen}
 
-Only in mailboxes with “Read and tidy up”. When messages are selected, the keys act on the
+Only in mailboxes with “Read and tidy up”, [[key:t]] in all of them. When messages are selected, the keys act on the
 selection, otherwise on the open message.
 
 | Key | Effect |
@@ -44,6 +44,7 @@ selection, otherwise on the open message.
 | [[key:v]] | move … (typing filters the folder list) |
 | [[key:u]] | toggle read / unread |
 | [[key:s]] | toggle flag (star) |
+| [[key:t]] | [add or remove tags](tags-searches#mehrere) |
 | [[key:z]] | undo the last action |
 
 More under [Tidying up](actions).

@@ -46,6 +46,7 @@ row for good, and the list doesn't jump when it appears.
 | Compare | only with exactly two messages – see [below](#vergleichen) |
 | Archive, Junk, Trash, Move … | see [Tidying up](actions) |
 | Read, Unread, Flag | change the status on the server |
+| Tag … | [add or remove tags](tags-searches#mehrere) – in “Read only” mailboxes too |
 | Clear selection | deselect everything |
 
 The tidy-up buttons only appear when at least one mailbox allows “Read and tidy up”. Moving only

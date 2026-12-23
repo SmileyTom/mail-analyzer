@@ -54,6 +54,10 @@ EN: dict[str, str] = {
     "Ob der Filter „Tags“ über der Liste weiter gilt, wenn du einen anderen Ordner oder eine andere Ansicht öffnest.":
         "Whether the “Tags” filter above the list stays active when you open another folder or view.",
     "aufheben": "clear it", "beibehalten": "keep it",
+    "Tag …": "Tag …", "Tags vergeben": "Add tags", "Tags vergeben oder entfernen (t)": "Add or remove tags (t)",
+    "Tags dieser Mail": "Tags of this message", "Tags für {n} Mails": "Tags for {n} messages",
+    "Tag suchen oder neu anlegen …": "Find or create a tag …", "Neuer Tag:": "New tag:",
+    "{n} von {total}": "{n} of {total}", "Fertig": "Done",
     "Weniger anzeigen": "Show fewer", "Kein Tag passt.": "No tag matches.",
     "Was links über deinen Postfächern steht. Ausgeblendete Ansichten bleiben über die Suche und Links erreichbar; deine Postfächer klappst du mit einem Klick auf ihren Namen ein.":
         "What is listed on the left above your mailboxes. Hidden views can still be reached through search and links; fold your mailboxes with a click on their name.",

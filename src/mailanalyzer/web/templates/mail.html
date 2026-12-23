@@ -212,6 +212,7 @@
       <button type="button" data-bulk="unseen">{{ _("Ungelesen") }}</button>
       <button type="button" data-bulk="flag">{{ _("Markieren") }}</button>
       {% endif %}
+      <button type="button" data-bulk="tag" aria-haspopup="dialog" title="{{ _("Tags vergeben oder entfernen (t)") }}">{{ _("Tag …") }}</button>
       <button type="button" data-bulk="clear" class="link">{{ _("Auswahl aufheben") }}</button>
     </div>
     {% endif %}
@@ -267,7 +268,8 @@
     <button type="button" class="link cp-auto">{{ _("Automatisch") }}</button>
   </div>
 </div>
-<div class="tagfilter-pop" hidden role="dialog" aria-label="{{ _("Diese Ansicht nach Tags filtern") }}"></div>
+<div class="tag-pop tagassign-pop" hidden role="dialog" aria-label="{{ _("Tags vergeben") }}"></div>
+<div class="tag-pop tagfilter-pop" hidden role="dialog" aria-label="{{ _("Diese Ansicht nach Tags filtern") }}"></div>
 <dialog class="move-dialog">
   <form method="dialog">
     <h3>{{ _("Verschieben nach …") }}</h3>

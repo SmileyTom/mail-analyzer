@@ -1,0 +1,13 @@
+{# "Tag …" for the selected mails or the open one (key t): ticked = all of them have the tag, a dash = some #}
+<p class="ta-title">{% if total == 1 %}{{ _("Tags dieser Mail") }}{% else %}{{ _("Tags für {n} Mails", n=total) }}{% endif %}</p>
+<input type="search" class="tf-search" placeholder="{{ _("Tag suchen oder neu anlegen …") }}" aria-label="{{ _("Tag suchen oder neu anlegen …") }}" maxlength="64" autocomplete="off" spellcheck="false">
+<div class="tf-rows">
+  {% for t, n, key in rows %}
+  <label class="tf-row" data-key="{{ key }}" data-name="{{ t.name|lower }}">
+    <input type="checkbox" value="{{ t.id }}" data-state="{{ 'all' if n == total else ('some' if n else 'none') }}"{% if n == total %} checked{% endif %}>
+    <span class="dot" data-tag-color="{{ t.color }}"></span><span class="tf-name">{{ t.name }}</span>{% if n and n < total %}<span class="count">{{ _("{n} von {total}", n=n, total=total) }}</span>{% endif %}
+  </label>
+  {% endfor %}
+</div>
+<button type="button" class="ta-new" hidden>{{ _("Neuer Tag:") }} <strong class="tf-name"></strong></button>
+<div class="tf-foot ta-foot"><button type="button" class="tf-close">{{ _("Fertig") }}</button></div>

@@ -23,6 +23,23 @@ are **never written to the mail server**.
 - **Rename and delete:** under [Settings → Appearance → Tags](/settings?tab=display). Deleting
   removes the tag from all messages; the messages themselves stay.
 
+### Tagging several messages at once {#mehrere}
+
+[Select](selection) messages and click **Tag …** in the bar at the bottom, or press [[key:t]]. Without
+a selection, [[key:t]] applies to the open message.
+
+- A **tick** means all selected messages carry the tag, a **dash** only some of them. A click on the
+  dash gives the tag to all, another click takes it off all.
+- **With the keyboard:** type the first letters and press [[key:↩]]. That adds the tag with this name,
+  otherwise the first match, and closes the choice. If none matches, a new tag is created.
+- **New tag:** type its name and click **New tag:**.
+- **Made a mistake?** **Undo** in the message at the bottom, or [[key:z]], restores what was there
+  before: messages that already had the tag keep it.
+
+This also works in “Read only” mailboxes, because tags stay in the app. A
+[conversation row](mail-list#unterhaltungen) stands for its messages in that folder; the top of the
+tag choice says how many messages it is about.
+
 ### Filtering a view by tags {#filtern}
 
 The sidebar shows every message with a tag. To filter only **the current folder** or a view such as
