@@ -72,6 +72,8 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Fixed
 
+- Messages just archived, deleted or moved could come back in the list for up to 20 seconds, when the
+  list was being updated in the background at that moment. On the mail server they had been moved.
 - The numbers next to “Deleted on server” and “Uploaded” in the sidebar were always 1.
 - A message sent while an attachment was still uploading went out without it. Sending now waits.
 - Enter in the subject or a recipient field sent the message. Now only the button or Ctrl/⌘ + Enter does.

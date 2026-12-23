@@ -233,6 +233,16 @@
   // scroll position. Nothing happens while the tab is hidden.
   const LIVE_SECONDS = 20;
   let liveStamp = null, liveBusy = false;
+  // A list asked for before an action finished may still show the mails as they
+  // were: moved ones would come back until the next check. Every finished action
+  // raises listEpoch; an answer from before that is dropped and asked for again.
+  const LIVE_SOON_MS = 1000;
+  let listEpoch = 0, liveSoonTimer = null;
+
+  function liveSoon() {      // several actions in a row: one request, after the last
+    clearTimeout(liveSoonTimer);
+    liveSoonTimer = setTimeout(liveCheck, LIVE_SOON_MS);
+  }
 
   function listSignature(root) {
     return $$("li.msg", root).map(function (li) {
@@ -241,8 +251,9 @@
     }).join(",");
   }
 
+  // false: the answer was out of date and not used
   async function liveRefresh() {
-    const list = $(".messages"), key = shownList;
+    const list = $(".messages"), key = shownList, epoch = listEpoch;
     if (!list) return;
     let doc;
     try {
@@ -252,6 +263,7 @@
     } catch (e) { return; }
     const freshList = doc.querySelector(".messages");
     if (!freshList || key !== shownList) return;   // the filter changed meanwhile
+    if (epoch !== listEpoch) { liveSoon(); return false; }
     swapFilterBar(doc);
     const side = $(".sidebar"), freshSide = doc.querySelector(".sidebar");
     if (side && freshSide) {
@@ -265,7 +277,11 @@
     const picked = new Set($$(".messages li").filter(isSel).map(function (li) { return li.dataset.id; }));
     const scroller = list.closest(".list") || list;
     const top = scroller.scrollTop;
+    const anchorId = anchorLi && anchorLi.dataset.id, cursorId = cursorLi && cursorLi.dataset.id;
     list.innerHTML = freshList.innerHTML;
+    // Shift ranges go on from the same mails
+    const rowOf = function (id) { return (id && $$("li.msg", list).find(function (li) { return li.dataset.id === id; })) || null; };
+    anchorLi = rowOf(anchorId); cursorLi = rowOf(cursorId);
     applyTagColors(list);
     const pager = $(".pager"), freshPager = doc.querySelector(".pager");
     if (pager && freshPager) pager.innerHTML = freshPager.innerHTML;
@@ -284,7 +300,7 @@
       const res = await fetch("/mail/stamp", { credentials: "same-origin", headers: { "X-Background": "1" } });
       if (!res.ok) return;
       const stamp = (await res.json()).stamp;
-      if (liveStamp !== null && stamp !== liveStamp) await liveRefresh();
+      if (liveStamp !== null && stamp !== liveStamp && await liveRefresh() === false) return;
       liveStamp = stamp;
     } catch (e) { /* offline – try again later */ }
     finally { liveBusy = false; }
@@ -343,7 +359,7 @@
 
   // opts.push / opts.replace: how the address changes (none when it already has: back/forward)
   async function showList(href, opts) {
-    const key = listKey(href), token = ++listToken;
+    const key = listKey(href), token = ++listToken, epoch = listEpoch;
     let doc;
     try {
       const res = await fetch(key, { credentials: "same-origin" });
@@ -354,6 +370,7 @@
       return;
     }
     if (token !== listToken) return;
+    if (doc && epoch !== listEpoch) return showList(href, opts);     // an action finished meanwhile
     const list = $(".list"), fresh = doc && doc.querySelector(".list .messages") && doc.querySelector(".list");
     if (!list || !fresh) { window.location.href = key; return; }     // e.g. logged out meanwhile
     shownList = key;
@@ -853,6 +870,10 @@
       return;
     }
     const done = new Set(r.done.map(String));
+    if (done.size) {
+      listEpoch++;
+      if (MOVES.includes(purpose)) liveSoon();     // counts in the sidebar, rows from the next page
+    }
     const panelInner = $(".pane-inner");
     const paneId = panelInner && panelInner.dataset.message;
     if (MOVES.includes(purpose)) {
@@ -1270,6 +1291,7 @@
       }
     } catch (e) { toast(T("Fehlgeschlagen") + ": " + e.message, { error: true }); return; }
     const done = new Set(job.done.map(String));
+    if (done.size) listEpoch++;
     if (list.get("view") === "deleted") $$(".messages li").forEach(function (li) { if (done.has(li.dataset.id)) li.remove(); });
     clearSel();
     updateSelbar();
