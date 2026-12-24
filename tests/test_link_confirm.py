@@ -11,7 +11,7 @@ import pytest
 from mailanalyzer import tenancy
 from mailanalyzer.config import UIConfig
 from mailanalyzer.db import session_scope
-from mailanalyzer.models import Message
+from mailanalyzer.models import Contact, ContactAddress, Message
 from mailanalyzer.settings import KEY, effective_ui, save_ui, set_user_value
 from mailanalyzer.web.sanitize import render_plain, sanitize_html
 
@@ -62,9 +62,18 @@ def _direct(c, mid) -> set[str]:
     return out
 
 
+def _contact(c, **values):
+    """The sender is in the address book."""
+    with session_scope(c.app.state.factory) as s:
+        k = Contact(name="Shop", source="manual")
+        k.addresses.append(ContactAddress(address="news@shop.example", expect_mode="learn", deviation_count=0, **values))
+        s.add(k)
+
+
 @pytest.fixture
 def mid(client):  # noqa: F811
     i = upload(client, MAIL)
+    _contact(client)
     _msg(client, i, auth_dmarc="pass", contact_check="ok")
     return i
 
@@ -78,6 +87,14 @@ def test_asks_for_all_links_but_not_for_confirmed_contacts(client, mid):  # noqa
     _msg(client, mid, contact_check="ok")
     _ui(client, link_contacts_direct=False)
     assert _direct(client, mid) == set()
+
+
+def test_an_address_that_joined_by_itself_has_to_be_looked_at_first(client):  # noqa: F811
+    i = upload(client, MAIL)
+    _contact(client, auto_added=True)
+    _msg(client, i, auth_dmarc="pass", contact_check="ok")
+    _ui(client)
+    assert _direct(client, i) == set()
 
 
 def test_only_suspicious(client, mid):  # noqa: F811

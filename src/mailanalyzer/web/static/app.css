@@ -1369,7 +1369,7 @@ h3.s-section { font-size: 1.1429rem; margin: 28px 0 6px; max-width: 760px; }
 
 /* ---------------------------------------------------------------- address book */
 .contacts { --ab-w: 820px; }
-.contacts .s-intro, .contacts .s-group, .contacts .s-panel, .contacts .ab-head, .contacts .ab-list { max-width: var(--ab-w); }
+.contacts .notice, .contacts .s-intro, .contacts .s-group, .contacts .s-panel, .contacts .ab-head, .contacts .ab-list { max-width: var(--ab-w); }
 .ab-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
 .ab-head h1 { margin: 0; }
 .ab-total { font-size: 1.0714rem; font-weight: normal; }
@@ -1403,6 +1403,23 @@ h3.s-section { font-size: 1.1429rem; margin: 28px 0 6px; max-width: 760px; }
 .ab-expect.ok { color: var(--good-text); }
 .ab-count { position: relative; z-index: 1; margin-left: auto; font-size: 0.8571rem; white-space: nowrap; }
 .ab-none { padding: 12px 16px; }
+.ab-tags { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ab-inherited { opacity: .6; }
+.ab-tag-x { background: none; border: none; color: inherit; cursor: pointer; font-size: 0.9286rem; padding: 0 0 0 4px; }
+.contacts .ab-tags .ab-tag-in { width: 110px; font-size: 0.8571rem; padding: 2px 8px; border-radius: var(--r-pill); border: 1px dashed var(--muted); background: none; }
+.ab-addr { flex-wrap: wrap; }
+.ab-addr-tags, .ab-found { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.ab-found { display: block; font-size: 0.9286rem; }
+.ab-found summary { cursor: pointer; }
+.ab-found label { display: block; margin: 3px 0; overflow-wrap: anywhere; }
+.contacts .sr-control.ab-domain-fields { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.ab-new { font-size: 0.7857rem; font-weight: 600; padding: 0 7px; border-radius: var(--r-pill); background: var(--accent-bg); color: var(--fg); }
+.ab-apply { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.ab-tagnav { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.ab-tagnav .tag.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--accent); }
+.ab-review .ab-row { cursor: pointer; }
+.ab-review-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 8px; }
+.ab-review-pair { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .ab-back { margin: 0 0 8px; }
 .ab-title { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 .ab-title h1 { margin: 0; }

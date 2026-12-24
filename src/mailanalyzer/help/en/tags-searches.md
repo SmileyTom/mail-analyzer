@@ -15,6 +15,8 @@ are **never written to the mail server**.
 
 - **Add:** type into the **+ Tag** field in the open message and press [[key:↩]]. Existing tags are
   suggested; a new name creates a new tag.
+- **Automatically:** tags on a [contact or a domain](contacts#tags) are given to new messages from there
+  if they are confirmed.
 - **Remove:** click the × on the tag in the message.
 - **Find:** the sidebar lists the tags of the [current view](#seitenleiste). For every message with a
   tag, open “All messages” and click the tag there, or search for `tag:"name"`
@@ -22,7 +24,7 @@ are **never written to the mail server**.
 - **Colour:** click the coloured dot before the tag in the sidebar. Choose a colour, your own
   colour or “Automatic”.
 - **Rename and delete:** under [Settings → Appearance → Tags](/settings?tab=display). Deleting
-  removes the tag from all messages; the messages themselves stay.
+  removes the tag from all messages and from the address book; the messages themselves stay.
 
 ### Tagging several messages at once {#mehrere}
 

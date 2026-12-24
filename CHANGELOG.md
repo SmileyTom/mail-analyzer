@@ -21,6 +21,15 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - **First contact:** the open message says when the app has no earlier message from the sender's address,
   and whether confirmed messages from the same domain came in before. It is a neutral note; the traffic
   light stays as it is.
+- **Tags from the address book:** tags on a contact, a domain or an address are added to new messages from
+  there – only if the message is authenticated as usual, so a forged one does not get them. A tag you
+  take off a message stays off. Existing messages get the tags on request, with undo. The address book
+  can be filtered by tag; export and import include tags and domains.
+- **Whole domains in the address book:** “+ Whole domain” in a confirmed message, or in the contact. New
+  addresses from there join the address book by themselves when their message is confirmed, up to 250 per
+  domain, and are marked “new” until you keep, tag, move or remove them under “Review”. Until then
+  external content, direct links and notifications for contacts do not apply to them. For free mail
+  domains this is off at first.
 - **Tag several messages at once:** “Tag …” in the selection bar, or the key `t` (for the selection,
   otherwise the open message). Ticks show which tags all selected messages carry, a dash those only
   some carry; typing finds a tag or creates a new one, Enter adds it. Undo – in the notice or with

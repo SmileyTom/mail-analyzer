@@ -30,6 +30,7 @@ from sqlalchemy import (
     UniqueConstraint,
     false,
     text,
+    true,
 )
 from sqlalchemy import and_, insert, or_, select
 from sqlalchemy.ext.hybrid import hybrid_property
@@ -545,6 +546,48 @@ class Contact(Base):
 
     addresses: Mapped[list["ContactAddress"]] = relationship(
         back_populates="contact", cascade="all, delete-orphan", order_by="ContactAddress.id")
+    domains: Mapped[list["ContactDomain"]] = relationship(
+        back_populates="contact", cascade="all, delete-orphan", order_by="ContactDomain.domain")
+    tags: Mapped[list["ContactTag"]] = relationship(cascade="all, delete-orphan", order_by="ContactTag.id")
+
+
+class ContactDomain(Base):
+    """A domain of a contact: confirmed mail from any address there gets the tags of
+    the contact, and new addresses may join the address book on their own."""
+
+    __tablename__ = "contact_domain"
+    __table_args__ = (UniqueConstraint("owner_id", "domain", name="uq_contact_domain_owner_domain"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    contact_id: Mapped[int] = mapped_column(ForeignKey("contact.id", ondelete="CASCADE"), index=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
+    domain: Mapped[str] = mapped_column(String(255))                 # lower case, punycode
+    include_sub: Mapped[bool] = mapped_column(Boolean, default=True)
+    auto_add: Mapped[bool] = mapped_column(Boolean, default=False)   # new addresses join the address book
+    skipped: Mapped[list | None] = mapped_column(JSON)               # removed by the user: never added again
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    contact: Mapped[Contact] = relationship(back_populates="domains")
+    tags: Mapped[list["ContactTag"]] = relationship(cascade="all, delete-orphan", order_by="ContactTag.id")
+
+
+class ContactTag(Base):
+    """A tag that confirmed mail gets by itself: of a contact, one of its domains or
+    one of its addresses (exactly one of the three is set)."""
+
+    __tablename__ = "contact_tag"
+    __table_args__ = (UniqueConstraint("tag_id", "contact_id"), UniqueConstraint("tag_id", "domain_id"),
+                      UniqueConstraint("tag_id", "address_id"))
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
+    tag_id: Mapped[int] = mapped_column(ForeignKey("tag.id", ondelete="CASCADE"), index=True)
+    contact_id: Mapped[int | None] = mapped_column(ForeignKey("contact.id", ondelete="CASCADE"), index=True)
+    domain_id: Mapped[int | None] = mapped_column(ForeignKey("contact_domain.id", ondelete="CASCADE"), index=True)
+    address_id: Mapped[int | None] = mapped_column(ForeignKey("contact_address.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    tag: Mapped[Tag] = relationship(lazy="joined", innerjoin=True)
 
 
 class ContactAddress(Base):
@@ -569,7 +612,20 @@ class ContactAddress(Base):
     last_result: Mapped[str | None] = mapped_column(String(16))      # ok | changed | mismatch
     deviation_count: Mapped[int] = mapped_column(Integer, default=0)
 
+    created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # joined the address book by itself (ContactDomain.auto_add); until the user has looked at
+    # it, mail from it has none of the privileges of contacts (contacts.trusted)
+    auto_added: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # mail also gets the tags of the contact and of the domain, not only its own
+    inherit_tags: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+
     contact: Mapped[Contact] = relationship(back_populates="addresses")
+    tags: Mapped[list["ContactTag"]] = relationship(cascade="all, delete-orphan", order_by="ContactTag.id")
+
+    @property
+    def is_new(self) -> bool:
+        return bool(self.auto_added) and self.reviewed_at is None
 
 
 class ApiToken(Base):
@@ -747,6 +803,8 @@ class MessageUserState(Base):
     message_id: Mapped[int] = mapped_column(ForeignKey("message.id"), primary_key=True, index=True)
     contact_check: Mapped[str | None] = mapped_column(String(16), index=True)
     ai_verdict: Mapped[str | None] = mapped_column(String(16))
+    # the tags of the sender's contact were decided: a tag the user takes off stays off
+    tags_done: Mapped[bool | None] = mapped_column(Boolean)
     # this user uploaded the mail (and as which file) – the content is shared, the upload is not
     uploaded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     upload_name: Mapped[str | None] = mapped_column(String(512))
@@ -900,6 +958,7 @@ class DecryptedText(Base):
 
 # Models whose rows belong to a user directly (column owner_id).
 OWNED = (Account, AccountRecord, Tag, SavedSearch, AuthCredential, AuthSession, Contact, ContactAddress,
+         ContactDomain, ContactTag,
          ApiToken, McpCall, AiOpinion, AiUsage, MessageAccess, MessageUserState, UserSetting, Keyring, UserKey,
          DecryptedText)
 # Rows reached through an account the user owns.

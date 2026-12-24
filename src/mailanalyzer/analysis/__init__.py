@@ -251,7 +251,7 @@ class AnalysisRunner:
             store_results(s, msg, results, dns_log, now, earlier_dns)
             s.flush()
             from ..contacts import check_message
-            check_message(s, msg)   # sender in the address book: learn / compare
+            check_message(s, msg, config=self.config)   # sender in the address book: learn / compare
 
     def pending(self, limit: int = 50) -> list[int]:
         with self.factory() as s:

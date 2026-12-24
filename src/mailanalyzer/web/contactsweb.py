@@ -7,13 +7,13 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Body, File, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload, selectinload
 from starlette.concurrency import run_in_threadpool
 
 from .. import contacts as cs
 from .. import vcard
 from ..db import session_scope
-from ..models import Contact, ContactAddress, Message, utcnow
+from ..models import Contact, ContactAddress, ContactDomain, Message, Tag, utcnow
 from ..search import ESC, contains_pattern
 from ..settings import effective_ui
 
@@ -52,43 +52,163 @@ def _sort_key(name: str | None) -> tuple:
     return (_letter(name) != "#", _base(name), (name or "").casefold())
 
 
+def _with_all():
+    """Contacts with their addresses, domains and tags, in a handful of queries."""
+    return [selectinload(Contact.addresses).selectinload(ContactAddress.tags), selectinload(Contact.tags),
+            selectinload(Contact.domains).selectinload(ContactDomain.tags)]
+
+
+def _mail_counts(s, addresses: list[str]) -> dict[str, int]:
+    out: dict[str, int] = {}
+    low = func.lower(Message.from_addr)
+    for i in range(0, len(addresses), 5000):
+        out.update(s.execute(select(low, func.count()).where(low.in_(addresses[i:i + 5000])).group_by(low)).all())
+    return out
+
+
 @router.get("/contacts")
-def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = "", imported: int | None = None):
+def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = "", imported: int | None = None,
+                  tag: str = "", new: int = 0):
     with request.app.state.factory() as s:
-        stmt = select(Contact).options(selectinload(Contact.addresses)).order_by(func.lower(Contact.name))
+        fresh = cs.new_addresses(s)
+        base = {"q": q, "saved": saved, "error": error, "imported": imported, "choices": EXPECT_CHOICES,
+                "edit": None, "fresh": fresh, "ui": effective_ui(s, request.app.state.config)}
+        if new:
+            rows = list(s.scalars(select(ContactAddress).options(
+                joinedload(ContactAddress.contact).selectinload(Contact.tags), selectinload(ContactAddress.tags))
+                .where(ContactAddress.auto_added.is_(True), ContactAddress.reviewed_at.is_(None))
+                .order_by(ContactAddress.id.desc()).limit(REVIEW_PAGE)))
+            return _templates().TemplateResponse(request, "contacts.html", {
+                **base, "review": rows, "rows": [], "counts": _mail_counts(s, [a.address for a in rows]),
+                "inherited": {a.id: [t for t in cs.rule_tags(a, cs.find_domain(s, a.address)) if t not in a.tags]
+                              for a in rows},
+                "contact_names": list(s.scalars(select(Contact.name).order_by(func.lower(Contact.name)).limit(1000))),
+                "all_tags": list(s.scalars(select(Tag).order_by(func.lower(Tag.name))))})
+        stmt = select(Contact).options(*_with_all()).order_by(func.lower(Contact.name))
         if q.strip():
             like = contains_pattern(q.strip().lower())
             stmt = stmt.where(or_(func.lower(Contact.name).like(like, escape=ESC),
+                                  Contact.id.in_(select(ContactDomain.contact_id)
+                                                 .where(ContactDomain.domain.like(like, escape=ESC))),
                                   Contact.id.in_(select(ContactAddress.contact_id)
                                                  .where(ContactAddress.address.like(like, escape=ESC)))))
         rows = sorted(s.scalars(stmt), key=lambda c: _sort_key(c.name))
-        counts = dict(s.execute(
-            select(func.lower(Message.from_addr), func.count())
-            .where(func.lower(Message.from_addr).in_([a.address for c in rows for a in c.addresses]))
-            .group_by(func.lower(Message.from_addr))).all()) if rows else {}
+        used = {tid for c in rows for tid in cs.tag_ids_of(c)}
+        chosen = int(tag) if tag.isdigit() and len(tag) < 10 else None
+        if chosen is not None:
+            rows = [c for c in rows if chosen in cs.tag_ids_of(c)]
         return _templates().TemplateResponse(request, "contacts.html", {
-            "rows": rows, "q": q, "counts": counts, "saved": saved, "error": error, "imported": imported,
-            "choices": EXPECT_CHOICES, "edit": None, "letters": {c.id: _letter(c.name) for c in rows},
-            "ui": effective_ui(s, request.app.state.config),
+            **base, "rows": rows, "counts": _mail_counts(s, [a.address for c in rows for a in c.addresses]),
+            "letters": {c.id: _letter(c.name) for c in rows}, "tag": chosen,
+            "book_tags": [t for t in s.scalars(select(Tag).order_by(func.lower(Tag.name))) if t.id in used],
         })
+
+
+REVIEW_PAGE = 300       # new addresses shown at once
+FOUND_MAX = 100         # addresses offered for a domain
 
 
 @router.get("/contacts/{contact_id:int}")
-def contact_edit(request: Request, contact_id: int, saved: int = 0, error: str = ""):
+def contact_edit(request: Request, contact_id: int, saved: int = 0, error: str = "", applied: int | None = None,
+                 mark: str = "", undone: int = 0):
+    from ..brands import freemail
+    from ..verdict import org_domain, similar_domain
     with request.app.state.factory() as s:
-        c = s.get(Contact, contact_id)
+        c = s.scalar(select(Contact).options(*_with_all()).where(Contact.id == contact_id))
         if c is None:
             raise HTTPException(404, "Kontakt unbekannt")
-        counts = dict(s.execute(
-            select(func.lower(Message.from_addr), func.count())
-            .where(func.lower(Message.from_addr).in_([a.address for a in c.addresses]))
-            .group_by(func.lower(Message.from_addr))).all()) if c.addresses else {}
+        addrs = [a.address for a in c.addresses]
+        covered = {a: cs.find_domain(s, a) for a in addrs}
+        orgs = {org_domain(a.rpartition("@")[2]) for a in addrs}
+        taken = set(s.scalars(select(ContactDomain.domain).where(ContactDomain.domain.in_(orgs))))
         return _templates().TemplateResponse(request, "contacts.html", {
-            "edit": c, "addresses": list(c.addresses), "counts": counts, "saved": saved, "error": error,
-            "key_trust": _key_trust(request, s, [a.address for a in c.addresses]),
+            "edit": c, "addresses": list(c.addresses), "counts": _mail_counts(s, addrs), "saved": saved, "error": error,
+            "key_trust": _key_trust(request, s, addrs),
             "choices": EXPECT_CHOICES, "rows": [], "q": "", "imported": None,
+            "domains": [{"d": d, "freemail": freemail(d.domain), "similar": similar_domain(s, d.domain),
+                         "auto": cs.auto_added(s, d), "found": _found(s, d)} for d in c.domains],
+            "max_auto": cs.MAX_AUTO, "suggest": sorted(d for d in orgs - taken
+                                                       if not freemail(d) and not cs.public_suffix(d)),
+            "own_domain": {a: d for a, d in covered.items() if d is not None and d.contact_id == c.id},
+            "all_tags": list(s.scalars(select(Tag).order_by(func.lower(Tag.name)))),
+            "untagged": cs.untagged_mail(s, c), "applied": applied, "mark": mark, "undone": undone,
             "ui": effective_ui(s, request.app.state.config),
         })
+
+
+def _found(s, dom: ContactDomain) -> list[tuple[str, str, int]]:
+    """Senders of confirmed mail from the domain that are not in the address book yet."""
+    from ..verdict import dmarc_ok_sql
+    low = func.lower(Message.from_addr)
+    skipped = set(dom.skipped or ())
+    rows = s.execute(select(low, func.max(Message.from_name), func.count())
+                     .where(*cs.unknown_senders(s, dom), Message.source == "imap", Message.own_sent.is_(False),
+                            dmarc_ok_sql())
+                     .group_by(low).order_by(func.count().desc(), low).limit(FOUND_MAX + len(skipped)))
+    return [(a, n or "", k) for a, n, k in rows if a not in skipped and cs.norm_address(a)][:FOUND_MAX]
+
+
+@router.post("/contacts/{contact_id:int}/tag-existing")
+async def contact_tag_existing(request: Request, contact_id: int):
+    """The tags for confirmed mail that is already there; ``undo`` takes exactly those back."""
+    form = await request.form()
+    undo = str(form.get("undo") or "")
+
+    def work() -> dict:
+        with session_scope(request.app.state.factory) as s:
+            c = s.get(Contact, contact_id)
+            if c is None:
+                raise HTTPException(404, "Kontakt unbekannt")
+            if undo:
+                try:
+                    cs.untag_existing(s, c, undo)
+                except ValueError:
+                    raise HTTPException(400, "Ungültige Angabe") from None
+                return {"undone": 1}
+            n, mark = cs.tag_existing(s, c)
+            return {"applied": n, "mark": mark}
+    return _back(contact_id, **await run_in_threadpool(work))
+
+
+@router.post("/contacts/review")
+async def contacts_review(request: Request):
+    """New addresses that joined by themselves: keep, tag, give to another contact or remove."""
+    form = await request.form()
+    ids = {int(x) for x in form.getlist("id") if str(x).isdigit() and len(str(x)) < 12}
+    action = str(form.get("action") or "")
+    if action not in ("keep", "remove", "move", "tag"):
+        raise HTTPException(400, "Ungültige Angabe")
+    names = [str(v) for v in form.getlist("tags") if str(v).strip()]
+    target = " ".join(str(form.get("target") or "").split())[:256]
+    error = ("Bitte zuerst Adressen auswählen" if not ids else "Tag-Name fehlt" if action == "tag" and not names
+             else "Bitte den Namen des Kontakts angeben" if action == "move" and not target else "")
+    if error:
+        return RedirectResponse("/contacts?" + urlencode({"new": 1, "error": error}), status_code=303)
+    with session_scope(request.app.state.factory) as s:
+        rows = list(s.scalars(select(ContactAddress).where(
+            ContactAddress.id.in_(ids), ContactAddress.auto_added.is_(True), ContactAddress.reviewed_at.is_(None))))
+        other = None
+        if action == "move" and rows:
+            other = s.scalar(select(Contact).where(func.lower(Contact.name) == target.lower()).order_by(Contact.id).limit(1))
+            if other is None:
+                other = Contact(name=target, source="manual")
+                s.add(other)
+        for ca in rows:
+            if action == "remove":
+                gone = {t.tag_id for t in ca.tags}
+                cs.skip_address(s, ca.address)
+                ca.contact.addresses.remove(ca)
+                s.flush()
+                cs.clear_address(s, ca.address)
+                cs.drop_unused(s, gone)
+                continue
+            if action == "move" and other is not ca.contact:
+                other.addresses.append(ca)
+            if action == "tag":
+                cs.set_tags(s, ca, [t.tag.name for t in ca.tags] + names)
+            ca.reviewed_at = utcnow()
+        left = cs.new_addresses(s)
+    return RedirectResponse("/contacts?" + urlencode({"new": 1, "saved": 1} if left else {"saved": 1}), status_code=303)
 
 
 def _key_trust(request: Request, s, addresses: list[str]) -> dict[str, str]:
@@ -111,7 +231,7 @@ def _back(contact_id: int | None, **q) -> RedirectResponse:
 async def contact_save(request: Request):
     """Create (no id) or update a contact: name, notes, addresses with label
     and expectation. Addresses that are left out are removed."""
-    form = await request.form()
+    form = await request.form(max_fields=MAX_FORM)
     raw_id = str(form.get("id") or "0")
     if not raw_id.isdigit() or len(raw_id) > 12:
         raise HTTPException(400, "Kontakt unbekannt")
@@ -126,6 +246,7 @@ async def contact_save(request: Request):
         return _back(cid, error=str(exc))
 
 
+MAX_FORM = 50_000        # a contact can have several hundred addresses with half a dozen fields each
 EXPECT_MODES = ("learn", "manual", "off", "learned")
 
 
@@ -139,23 +260,55 @@ def _save_contact(request: Request, form, cid: int | None, name: str):
         if cid and c is None:
             raise HTTPException(404, "Kontakt unbekannt")
         new_addrs = cs.parse_addresses(str(form.get("new_address") or ""))
+        new_domains = [str(d) for d in form.getlist("new_domain") if str(d).strip()][:cs.MAX_DOMAINS]
         if c is None:
-            if not new_addrs:
-                raise _Refused("Bitte mindestens eine gültige E-Mail-Adresse angeben")
-            c = Contact(name=name or new_addrs[0], source="manual")
+            # one field for both: "anna@example.org" or a whole domain, "example.org"
+            new_domains += [w for w in str(form.get("new_address") or "").replace(",", " ").replace(";", " ").split()
+                            if cs.norm_domain(w)]
+            if not new_addrs and not new_domains:
+                raise _Refused("Bitte mindestens eine gültige E-Mail-Adresse oder Domain angeben")
+            c = Contact(name=name or (new_addrs or [cs.norm_domain(new_domains[0]) or new_domains[0]])[0], source="manual")
             s.add(c)
+            s.flush()
         else:
             c.name = name or c.name
         c.notes = str(form.get("notes") or "").strip()[:4000] or None
         c.updated_at = utcnow()
         touched: set[str] = set()
+        old_tags = cs.tag_ids_of(c)
+        tagged = form.get("with_tags") == "1"      # the form shows tags and domains
+
+        def names(field: str) -> list[str]:
+            return [str(v) for v in form.getlist(field) if str(v).strip()]
+        dropped = {int(x) for x in form.getlist("drop_domain") if str(x).isdigit()}
+        for d in list(c.domains) if tagged else ():
+            if d.id in dropped:
+                c.domains.remove(d)
+            elif form.get(f"domain_{d.id}") == "1":     # shown in this form (another tab may have added one)
+                d.include_sub = form.get(f"sub_{d.id}") == "on"
+                d.auto_add = form.get(f"auto_{d.id}") == "on"
+                again = {str(a) for a in form.getlist(f"again_{d.id}")}
+                d.skipped = [a for a in d.skipped or [] if a not in again] or None
+                cs.set_tags(s, d, names(f"tag_d{d.id}"))
+        if tagged:
+            cs.set_tags(s, c, names("tag_c"))
+        s.flush()
+        for d in new_domains:
+            try:
+                cs.add_domain(s, c, d)
+            except ValueError as exc:
+                raise _Refused(str(exc)) from None
         keep = ({int(x) for x in form.getlist("addr_id") if str(x).isdigit()}
                 - {int(x) for x in form.getlist("drop") if str(x).isdigit()})
         for ca in list(c.addresses):
             if ca.id not in keep:
                 touched.add(ca.address)
+                cs.skip_address(s, ca.address)
                 c.addresses.remove(ca)
                 continue
+            if tagged:
+                ca.inherit_tags = form.get(f"inherit_{ca.id}") == "on"
+                cs.set_tags(s, ca, names(f"tag_a{ca.id}"))
             ca.label = str(form.get(f"label_{ca.id}") or "").strip()[:64] or None
             mode = str(form.get(f"mode_{ca.id}") or ca.expect_mode)
             if mode != ca.expect_mode or (mode == "learn" and ca.expect_mode == "learn"):
@@ -164,9 +317,12 @@ def _save_contact(request: Request, form, cid: int | None, name: str):
                 except ValueError as exc:
                     raise _Refused(str(exc)) from None
                 touched.add(ca.address)
-        for a in new_addrs:
+        found = [n for n in (cs.norm_address(str(a)) for a in form.getlist("found")) if n]
+        for a in dict.fromkeys([*new_addrs, *found]):
             other = s.scalar(select(ContactAddress).where(ContactAddress.address == a))
             if other is not None:
+                if other.contact_id != c.id and a not in new_addrs:
+                    continue
                 if other.contact_id != c.id:
                     raise _Refused(f"Adresse gehört schon zu einem anderen Kontakt: {a}")
                 continue
@@ -179,13 +335,16 @@ def _save_contact(request: Request, form, cid: int | None, name: str):
                 raise _Refused(str(exc)) from None
             touched.add(a)
         s.flush()
-        if not c.addresses:
+        if not c.addresses and not c.domains:
             s.delete(c)
+            s.flush()
             for a in touched:
                 cs.clear_address(s, a)
+            cs.drop_unused(s, old_tags)
             return _back(None, saved=1)
         for a in touched:
             cs.recheck_address(s, a)
+        cs.drop_unused(s, old_tags - cs.tag_ids_of(c))
         cid = c.id
     return _back(cid, saved=1)
 
@@ -195,11 +354,12 @@ def contact_delete(request: Request, contact_id: int):
     with session_scope(request.app.state.factory) as s:
         c = s.get(Contact, contact_id)
         if c is not None:
-            addrs = [a.address for a in c.addresses]
+            addrs, tags = [a.address for a in c.addresses], cs.tag_ids_of(c)
             s.delete(c)
             s.flush()
             for a in addrs:
                 cs.clear_address(s, a)
+            cs.drop_unused(s, tags)
     return _back(None, saved=1)
 
 
@@ -217,7 +377,11 @@ def contact_from_message(request: Request, message_id: int, payload: dict = Body
         try:
             ca = cs.add_from_message(s, m, name if isinstance(name, str) else None,
                                      int(target) if target else None)
+            if payload.get("domain") is True:       # "whole domain": everybody who writes from there
+                from ..verdict import org_domain
+                cs.add_domain(s, ca.contact, org_domain(ca.address.rpartition("@")[2]))
         except ValueError as exc:
+            s.rollback()
             return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
         return {"ok": True, "contact_id": ca.contact_id, "mode": ca.expect_mode,
                 "expectation": cs.describe(ca)}
@@ -242,7 +406,7 @@ def contacts_export(request: Request):
     with request.app.state.factory() as s:
         rows = list(s.scalars(select(Contact).options(selectinload(Contact.addresses))
                               .order_by(func.lower(Contact.name))))
-        body = vcard.dump([(c.name, c.notes, [(a.address, a.label) for a in c.addresses]) for c in rows])
+        body = vcard.dump([(c.name, c.notes, [(a.address, a.label) for a in c.addresses]) for c in rows if c.addresses])
     return Response(body, media_type="text/vcard; charset=utf-8",
                     headers={"Content-Disposition": 'attachment; filename="mail-analyzer-kontakte.vcf"'})
 

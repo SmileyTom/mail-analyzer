@@ -496,7 +496,9 @@ def mail_matches(s: Session, config, m: Message, p: Prefs, account_id: str, now:
         addr = norm_address(m.from_addr)
         if addr is None:
             return False, light
-        if find_address(s, addr) is None and not (p.circle == "known" and sent_to(s, addr)):
+        ca = find_address(s, addr)
+        # an address that joined the address book by itself counts once the user has looked at it
+        if (ca is None or ca.is_new) and not (p.circle == "known" and sent_to(s, addr)):
             return False, light
     if in_quiet_hours(p, now):
         return False, light

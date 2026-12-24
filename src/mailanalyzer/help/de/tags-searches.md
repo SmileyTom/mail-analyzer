@@ -15,6 +15,8 @@ in der App und werden **nie auf den Mailserver geschrieben**.
 
 - **Vergeben:** In der geöffneten Mail ins Feld **+ Tag** tippen und [[key:↩]] drücken.
   Vorhandene Tags werden vorgeschlagen; ein neuer Name legt einen neuen Tag an.
+- **Automatisch:** Tags an einem [Kontakt oder einer Domain](contacts#tags) bekommen neue Mails von dort
+  von selbst, wenn sie bestätigt sind.
 - **Entfernen:** auf das × am Tag in der Mail klicken.
 - **Finden:** Die Seitenleiste zeigt die Tags der [aktuellen Ansicht](#seitenleiste). Für alle Mails
   mit einem Tag öffnest du „Alle Nachrichten“ und klickst ihn dort an, oder du suchst nach
@@ -22,7 +24,7 @@ in der App und werden **nie auf den Mailserver geschrieben**.
 - **Farbe:** Klick auf den Farbpunkt vor dem Tag in der Seitenleiste. Du wählst eine Farbe, eine
   eigene Farbe oder „Automatisch“.
 - **Umbenennen und löschen:** unter [Einstellungen → Darstellung → Tags](/settings?tab=display).
-  Löschen entfernt den Tag von allen Mails; die Mails selbst bleiben.
+  Löschen entfernt den Tag von allen Mails und aus dem Adressbuch; die Mails selbst bleiben.
 
 ### Mehrere Mails auf einmal taggen {#mehrere}
 

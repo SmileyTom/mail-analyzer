@@ -44,6 +44,12 @@
   any more turns red. Contacts come first when writing; vCard import/export; a
   "Contacts" view shows only mail from your contacts. The address book lists
   contacts by initial letter and narrows the list while you type.
+* **Tags from the address book** – tags on a contact, one of its domains or a
+  single address are added to new mail from there, but only if it is authenticated
+  as usual: a forged message does not get them. A whole domain can be entered; new
+  addresses from it join the address book by themselves after a confirmed message
+  (can be switched off, at most 250 per domain) and wait there for review. Until
+  then they have none of the privileges of contacts.
 * **Compare** – select two messages and compare headers (only differences by
   default), header order, DKIM signatures, route and MIME structure side by side.
 * **Statistics** – a dashboard: traffic light per month, most common tricks,

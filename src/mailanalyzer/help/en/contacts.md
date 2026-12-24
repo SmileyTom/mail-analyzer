@@ -2,7 +2,7 @@
 title: Address book and contacts
 section: contacts
 order: 10
-keywords: [address book, contact, contacts, known, expectation, learn, DMARC must pass, vCard, vcf, import, export, mismatch]
+keywords: [automatic tags, whole domain, new addresses, review, address book, contact, contacts, known, expectation, learn, DMARC must pass, vCard, vcf, import, export, mismatch]
 summary: >-
   Contacts remember how their mail is normally authenticated. If someone later poses as your
   contact without being authenticated that way, the message turns red.
@@ -19,8 +19,8 @@ The **Address book** is in the top bar. Contacts live only in the app, not on th
   this from the next confirmed message from that address.
 - **By hand:** in the address book via **Add contact**.
 
-A contact can have several addresses, each with a label (“home, work …”), plus a note. The list is
-sorted by initial letter; the search field narrows it down as you type. “Messages from” shows all
+A contact can have several addresses, each with a label (“home, work …”), plus a note and [tags](#tags).
+You can also enter a [whole domain](#domains). The list is sorted by initial letter; the search field narrows it down as you type. “Messages from” shows all
 messages from a contact.
 
 ## Expected authentication {#erwartung}
@@ -57,6 +57,59 @@ Uploaded messages and messages checked long after delivery are neither compared 
 with old mail, a key change at the sender can cause a “fail” without anything being forged. For
 very large messages stored with headers only, a missing DKIM result doesn't count as a deviation.
 [[/details]]
+
+## Tagging messages automatically {#tags}
+
+Give a contact [tags](tags-searches#tags) and every new message from it gets them by itself – but only if
+it is **authenticated as usual**. A message that merely poses as your contact doesn't get the tag. Nor
+does one that is signed differently than usual.
+
+You can set tags at three levels; a message gets all of them together:
+
+| Level | Applies to |
+|---|---|
+| Contact | all addresses and domains of the contact |
+| Domain | all addresses of this domain |
+| Address | this address only |
+
+If an address should give only its own tags, untick “Take over the tags of contact and domain” there.
+
+- **Existing messages** stay as they are. **Add them there too** on the contact's page catches up;
+  **Undo** takes exactly these tags away again.
+- **If you take the tag off a message,** it stays off.
+- With “No expectation” the app adds no tags. With “Learn automatically” it starts as soon as it has
+  learned how the address is authenticated.
+- A click on a tag at the top of the address book shows only the contacts with this tag.
+
+The tag says that the message really comes from this sender. It doesn't say that the content is
+harmless: keep an eye on the [traffic light](traffic-light).
+
+## Whole domains {#domains}
+
+A company often writes from many addresses. In that case, enter the whole domain under **Domains** in the
+contact, or click **+ Whole domain** in a confirmed message. Messages from addresses of the domain that
+aren't known yet get the tags only if they pass [DMARC](dmarc).
+
+- **with subdomains:** `example.org` also covers `news.example.org`. If `news.example.org` is in the
+  address book itself, that more exact entry applies.
+- An address listed with another contact belongs to that one only.
+- **Free mail domains** can be entered too, for example to collect mail from there under a tag. But
+  anybody can get an address there: the tag then only says where the message comes from, not that you
+  know the sender.
+
+### New addresses join by themselves {#neue-adressen}
+
+If **add new addresses automatically** is on for the domain, an address not known yet joins as soon as you
+receive a confirmed message from it. This doesn't apply to messages with a red traffic light, nor to
+messages that are only in the junk folder or the trash. For free mail domains it is off at first. After
+250 addresses of a domain the app adds no more; the tags of the domain still apply.
+
+Such addresses are marked **new**. Under **Review** in the address book you can keep them, tag them,
+assign them to another contact or remove them. Until then their messages do get tags, but no
+privileges: external content doesn't load by itself, links don't open directly, and for
+[notifications](notifications#regel) the address doesn't count as a contact.
+
+The app doesn't add a removed address again until you allow it again at the domain.
 
 ## More benefits {#vorteile}
 

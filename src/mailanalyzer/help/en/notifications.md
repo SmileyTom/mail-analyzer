@@ -29,7 +29,7 @@ First you choose the circle of senders:
 
 | Choice | Mail is announced from |
 |---|---|
-| Only contacts from the address book | addresses in your [address book](contacts) |
+| Only contacts from the address book | addresses in your [address book](contacts); those added automatically only once you have [reviewed](contacts#neue-adressen) them |
 | Contacts and everybody I have written to (default) | in addition every address you have sent a message to from this app |
 | Everyone | every sender |
 | Nobody | nobody – only the security notifications remain |

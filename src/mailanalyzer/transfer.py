@@ -16,7 +16,8 @@ from sqlalchemy.orm import Session, selectinload
 
 from . import __version__
 from . import contacts as cs
-from .models import Contact, ContactAddress, Message, MessageTag, SavedSearch, Tag
+from . import tags as tagging
+from .models import Contact, ContactAddress, ContactDomain, Message, MessageTag, SavedSearch, Tag
 from pydantic import ValidationError
 
 from .colors import norm_color
@@ -48,12 +49,19 @@ def export_data(s: Session) -> dict:
                 for x in s.scalars(select(SavedSearch).order_by(SavedSearch.position, SavedSearch.id))]
     people = []
     for c in s.scalars(select(Contact).options(selectinload(Contact.addresses)).order_by(func.lower(Contact.name))):
-        people.append({"name": c.name, "notes": c.notes, "addresses": [
+        people.append({"name": c.name, "notes": c.notes, "tags": _names(c), "domains": [
+            {"domain": d.domain, "include_sub": d.include_sub, "auto_add": d.auto_add, "tags": _names(d),
+             "skipped": d.skipped or []} for d in c.domains], "addresses": [
             {"address": a.address, "label": a.label, "expect_mode": a.expect_mode, "expect_dmarc": a.expect_dmarc,
-             "expect_dkim": a.expect_dkim, "expect_spf": a.expect_spf} for a in c.addresses]})
+             "expect_dkim": a.expect_dkim, "expect_spf": a.expect_spf,
+             "tags": _names(a), "inherit_tags": a.inherit_tags, "new": a.is_new} for a in c.addresses]})
     return {"format": FORMAT, "version": VERSION, "app_version": __version__,
             "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "tags": tags, "searches": searches, "contacts": people, "display": user_value(s, UI_KEY)}
+
+
+def _names(owner) -> list[str]:
+    return [t.tag.name for t in owner.tags]
 
 
 def _list(data: dict, key: str) -> list[dict]:
@@ -130,6 +138,7 @@ def import_data(s: Session, data: dict, display: bool = False) -> dict:
         stats["searches"] += 1
 
     known = set(s.scalars(select(ContactAddress.address)))
+    known_domains = set(s.scalars(select(ContactDomain.domain)))
     touched: list[str] = []
     for item in _list(data, "contacts"):
         fresh = []
@@ -143,24 +152,57 @@ def import_data(s: Session, data: dict, display: bool = False) -> dict:
                 continue
             known.add(addr)
             fresh.append((addr, a))
-        if not fresh:
+        domains = []
+        for d in _seq(item.get("domains"))[:cs.MAX_DOMAINS]:
+            name = cs.norm_domain(d["domain"]) if isinstance(d, dict) and isinstance(d.get("domain"), str) else None
+            if name is None or cs.public_suffix(name):
+                continue
+            if name in known_domains:
+                stats["skipped"] += 1
+                continue
+            known_domains.add(name)
+            domains.append((name, d))
+        if not fresh and not domains:
             continue
         notes = item.get("notes")
-        c = Contact(name=_text(item.get("name"), 256) or fresh[0][0],
+        c = Contact(name=_text(item.get("name"), 256) or (fresh or domains)[0][0],
                     notes=str(notes)[:10_000] if isinstance(notes, (str, int, float)) and notes else None,
                     source="import")
         s.add(c)
+        s.flush()
+        levels = [(c, item)]
+        for name, d in domains:
+            row = ContactDomain(domain=name, include_sub=d.get("include_sub") is not False,
+                                auto_add=d.get("auto_add") is True,
+                                skipped=[x for x in (cs.norm_address(a) for a in _seq(d.get("skipped"))
+                                                     if isinstance(a, str)) if x][:1000] or None)
+            c.domains.append(row)
+            levels.append((row, d))
         for addr, a in fresh:
             mode = a.get("expect_mode") if isinstance(a.get("expect_mode"), str) and a["expect_mode"] in MODES \
                 else "learn"
             dkim = a.get("expect_dkim")
             dkim = [str(d)[:255] for d in dkim if isinstance(d, str)][:20] if isinstance(dkim, list) else None
-            c.addresses.append(ContactAddress(
+            ca = ContactAddress(
                 address=addr, label=_text(a.get("label"), 64) or None, expect_mode=mode,
                 expect_dmarc="pass" if a.get("expect_dmarc") == "pass" else None, expect_dkim=dkim,
-                expect_spf=_text(a.get("expect_spf"), 255) or None, deviation_count=0))
+                expect_spf=_text(a.get("expect_spf"), 255) or None, deviation_count=0,
+                inherit_tags=a.get("inherit_tags") is not False, auto_added=a.get("new") is True)
+            c.addresses.append(ca)
+            levels.append((ca, a))
             touched.append(addr)
             stats["addresses"] += 1
+        s.flush()
+        for owner, src in levels:
+            names = [n for n in _seq(src.get("tags")) if isinstance(n, str) and tagging.clean_name(n)][:cs.MAX_TAGS]
+            fresh_names = {tagging.clean_name(n).lower() for n in names} - set(existing)
+            if stats["tags"] + len(fresh_names) > MAX_NEW_TAGS:
+                stats["skipped"] += 1
+                continue
+            if names:
+                cs.set_tags(s, owner, names)
+                existing.update({r.tag.name.lower(): r.tag for r in owner.tags})
+                stats["tags"] += len(fresh_names)
         stats["contacts"] += 1
     s.commit()       # the new entries first; then the checks in batches (each releases the lock)
     for i, addr in enumerate(touched, 1):

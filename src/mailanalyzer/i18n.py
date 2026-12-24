@@ -237,6 +237,61 @@ EN: dict[str, str] = {
     "Import und Export": "Import and export",
     "Importieren": "Import",
     "Ins Adressbuch": "Add to contacts",
+    "Ganze Domain": "Whole domain", "Domain von": "Domain of", "Sichten": "Review", "neu": "new", "Aufnehmen": "Add",
+    "Absender und seine ganze Domain ins Adressbuch übernehmen": "Add the sender and their whole domain to the address book",
+    "Ganze Domain aufnehmen:": "Add the whole domain:",
+    "Hier kann sich jeder eine Adresse holen. Tags sagen dann nur, woher eine Mail kommt, nicht, dass du den Absender kennst. Neue Adressen kommen nicht von selbst ins Adressbuch.":
+        "Anybody can get an address here. Tags then only say where a message comes from, not that you know the sender. New addresses do not join the address book by themselves.",
+    "Neue Adressen von dort kommen von selbst ins Adressbuch, wenn ihre Mail bestätigt ist. Das kannst du beim Kontakt abschalten.":
+        "New addresses from there join the address book by themselves when their message is confirmed. You can switch this off in the contact.",
+    "Neue Adresse von {contact}, automatisch ins Adressbuch aufgenommen.": "New address of {contact}, added to the address book automatically.",
+    "Vom Kontakt oder von der Domain übernommen": "Taken over from the contact or the domain",
+    "Tag hinzufügen": "Add tag", "Tag für {address}": "Tag for {address}",
+    "Tags an vorhandene Mails vergeben: {n}": "Existing messages that got the tags: {n}",
+    "Rückgängig gemacht": "Undone",
+    "Neue Mails bekommen die Tags von selbst. Vorhandene, bestätigte Mails, denen Tags fehlen: {n}":
+        "New messages get the tags by themselves. Existing confirmed messages that lack tags: {n}",
+    "Auch dort vergeben": "Add them there too",
+    "Neue Mails dieses Kontakts bekommen sie automatisch, wenn sie wie gewohnt bestätigt sind. Eine gefälschte Mail bekommt sie nicht.":
+        "New messages from this contact get them automatically if they are authenticated as usual. A forged message does not.",
+    "Automatisch aufgenommen, noch nicht gesichtet": "Added automatically, not reviewed yet",
+    "Tags von Kontakt und Domain übernehmen": "Take over the tags of contact and domain",
+    "Tags werden erst vergeben, wenn die App gelernt hat, wie Mails von hier bestätigt sind.":
+        "Tags are added once the app has learned how messages from here are authenticated.",
+    "Ohne erwartete Bestätigung werden keine Tags vergeben.": "Without an expected authentication no tags are added.",
+    "Domains": "Domains", "Domain hinzufügen": "Add domain", "ganze Domain": "whole domain",
+    "Bestätigte Mails von allen Adressen einer Domain bekommen die Tags des Kontakts und der Domain. Eine Adresse, die bei einem anderen Kontakt steht, gehört nur zu diesem.":
+        "Confirmed messages from every address of a domain get the tags of the contact and the domain. An address listed with another contact belongs to that one only.",
+    "Sieht {domain} zum Verwechseln ähnlich, von dort hast du früher Mails bekommen. Bitte genau prüfen.":
+        "Easily mistaken for {domain}, from which you received messages earlier. Please check closely.",
+    "Bei {domain} kann sich jeder eine Adresse holen. Der Tag sagt hier nur, woher eine Mail kommt, nicht, dass du den Absender kennst.":
+        "Anybody can get an address at {domain}. The tag only says where a message comes from, not that you know the sender.",
+    "{n} Adressen sind automatisch dazugekommen, das ist die Grenze. Weitere nimmt die App nicht mehr auf; die Tags der Domain gelten weiter.":
+        "{n} addresses joined automatically, which is the limit. The app adds no more; the tags of the domain still apply.",
+    "Automatisch dazugekommen: {n}": "Joined automatically: {n}",
+    "mit Unterdomains": "with subdomains", "neue Adressen automatisch ins Adressbuch": "add new addresses automatically",
+    "Weitere Adressen aus vorhandenen Mails: {n}": "More addresses from existing messages: {n}",
+    "Ausgewählte kommen beim Speichern ins Adressbuch.": "The selected ones join the address book when you save.",
+    "Entfernt, wird nicht wieder aufgenommen: {n}": "Removed, not added again: {n}",
+    "wieder zulassen": "allow again",
+    "Neue Adressen kommen dann von selbst ins Adressbuch, wenn ihre Mail bestätigt ist. Du siehst sie dort als „neu“ und kannst es danach abschalten. Bei Freemail-Domains ist es von Anfang an aus.":
+        "New addresses then join the address book by themselves when their message is confirmed. They are marked “new” there, and you can switch this off afterwards. For free mail domains it is off from the start.",
+    "Neue Adressen sichten": "Review new addresses", "Alle auswählen": "Select all", "Behalten": "Keep",
+    "Diese Adressen gehören zu einer Domain in deinem Adressbuch und kamen mit einer bestätigten Mail dazu. Sie stehen schon unter „Kontakte“ und bekommen Tags. Externe Inhalte, direkte Links und Benachrichtigungen für Kontakte gelten erst, wenn du sie hier gesichtet hast.":
+        "These addresses belong to a domain in your address book and joined with a confirmed message. They already appear under “Contacts” and get tags. External content, direct links and notifications for contacts apply only once you have reviewed them here.",
+    "Taggen und behalten": "Tag and keep", "Name des Kontakts": "Name of the contact", "Diesem Kontakt zuordnen": "Assign to this contact",
+    "Entfernte Adressen nimmt die App nicht wieder auf. Beim Kontakt kannst du sie wieder zulassen. Gibt es den genannten Kontakt noch nicht, wird er angelegt.":
+        "The app does not add removed addresses again. You can allow them again in the contact. If the named contact does not exist yet, it is created.",
+    "Nichts zu sichten.": "Nothing to review.", "Automatisch dazugekommene neue Adressen: {n}": "New addresses that joined automatically: {n}",
+    "Nach Tag filtern": "Filter by tag", "E-Mail-Adresse oder Domain": "Email address or domain",
+    "und {n} weitere Adressen": "and {n} more addresses",
+    "Im Adressbuch tragen ihn: {names}.": "In the address book it is used by: {names}.",
+    "Bitte zuerst Adressen auswählen": "Please select addresses first",
+    "Bitte den Namen des Kontakts angeben": "Please enter the name of the contact",
+    "Bitte mindestens eine gültige E-Mail-Adresse oder Domain angeben": "Please enter at least one valid email address or domain",
+    "Das ist keine gültige Domain": "This is not a valid domain", "Ungültige Angabe": "Invalid value",
+    "Das ist eine öffentliche Endung, unter der sich jeder eine Domain holen kann": "This is a public suffix: anybody can register a domain below it",
+    "Zu viele Domains an diesem Kontakt": "Too many domains for this contact",
     "Erster Kontakt: In der App liegt keine frühere Mail von dieser Adresse.":
         "First contact: the app has no earlier message from this address.",
     "Neue Adresse. Von {domain} hast du aber schon bestätigte Mails bekommen.":
@@ -1838,6 +1893,7 @@ EN_PREFIX: dict[str, str] = {
     "Ausführbarer Dateityp ": "Executable file type ",
     "Ungültige Adresse: ": "Invalid address: ",
     "Adresse gehört schon zu einem anderen Kontakt: ": "Address already belongs to another contact: ",
+    "Domain gehört schon zu einem anderen Kontakt: ": "Domain already belongs to another contact: ",
     "Zuerst einrichten: ": "Set up first: ",
     "Passkey nicht registriert: ": "Passkey not registered: ",
     "Limit erreicht: ": "Limit reached: ",

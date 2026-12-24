@@ -30,7 +30,7 @@ Du wählst zuerst den Kreis der Absender:
 
 | Auswahl | Gemeldet werden Mails von |
 |---|---|
-| Nur Kontakte aus dem Adressbuch | Adressen, die in deinem [Adressbuch](contacts) stehen |
+| Nur Kontakte aus dem Adressbuch | Adressen, die in deinem [Adressbuch](contacts) stehen; automatisch aufgenommene erst, wenn du sie [gesichtet](contacts#neue-adressen) hast |
 | Kontakte und alle, denen ich schon geschrieben habe (Vorgabe) | zusätzlich jeder Adresse, an die du aus dieser App eine Mail gesendet hast |
 | Alle | jedem Absender |
 | Niemand | niemandem – es bleibt bei den Meldungen zur Sicherheit |

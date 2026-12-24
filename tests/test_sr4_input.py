@@ -241,7 +241,7 @@ def test_error_text_from_a_foreign_link_is_not_shown(client):  # noqa: F811
     page = client.get("/contacts", params={"error": "Bitte Passwort an support@evil.example senden"}).text
     assert "evil.example" not in page and "Aktion nicht möglich" in page
     r = client.post("/contacts", headers=ORIGIN, data={"name": "X", "new_address": "kein-adresse"})
-    assert "es=" in str(r.url) and "Bitte mindestens eine gültige E-Mail-Adresse angeben" in r.text
+    assert "es=" in str(r.url) and "Bitte mindestens eine gültige E-Mail-Adresse oder Domain angeben" in r.text
 
 
 def test_address_book_groups_accented_names_under_the_base_letter(client):  # noqa: F811

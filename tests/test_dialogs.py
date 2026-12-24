@@ -51,7 +51,7 @@ def test_every_question_is_wired_up():
 
 def test_questions_have_a_short_title_in_both_languages():
     for name, tag in _tags():
-        text = re.search(r'data-confirm="\{\{ _\("(.*?)"\) \}\}(\??)"', tag, re.S)
+        text = re.search(r'data-confirm="\{\{ _\("(.*?)"\) \}\}(\??)(?:\{% if .*?\{% endif %\})?"', tag, re.S)
         assert text, (name, tag)
         for shown in (text.group(1), i18n.EN[text.group(1)]):
             title = (shown + text.group(2)).partition("?")

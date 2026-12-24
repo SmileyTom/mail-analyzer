@@ -1546,9 +1546,15 @@
     }
     const addContact = t.closest(".add-contact");
     if (addContact) {
+      const domain = addContact.dataset.domain;
+      if (domain && !await window.maAsk({ title: T("Ganze Domain aufnehmen:") + " " + domain,
+        text: addContact.dataset.freemail !== undefined
+          ? T("Hier kann sich jeder eine Adresse holen. Tags sagen dann nur, woher eine Mail kommt, nicht, dass du den Absender kennst. Neue Adressen kommen nicht von selbst ins Adressbuch.")
+          : T("Neue Adressen von dort kommen von selbst ins Adressbuch, wenn ihre Mail bestätigt ist. Das kannst du beim Kontakt abschalten."),
+        ok: T("Aufnehmen") })) return;
       addContact.disabled = true;
       try {
-        const r = await postJSON("/messages/" + addContact.dataset.message + "/contact", {});
+        const r = await postJSON("/messages/" + addContact.dataset.message + "/contact", domain ? { domain: true } : {});
         toast(T("Ins Adressbuch übernommen") + (r.mode === "learn" ? " · " + T("Erwartung wird bei der nächsten bestätigten Mail gelernt") : ""));
       } catch (e) { toast(T("Fehlgeschlagen") + ": " + e.message, { error: true }); addContact.disabled = false; return; }
       reloadPane();
@@ -2312,6 +2318,38 @@
     $$(".stackbar [data-w]").forEach(function (el) { el.style.width = el.dataset.w + "%"; });
     if ($(".pane-inner")) afterPaneLoad();
     addressBookFilter();
+  });
+
+  // Address book: tags as cards; every card carries its name in a hidden field of the form
+  function addBookTag(input) {
+    const name = input.value.replace(/\s+/g, " ").trim();
+    if (!name) return;
+    input.value = "";
+    const box = input.closest(".ab-tags");
+    if ($$("input[type=hidden]", box).some(function (h) { return h.value.toLowerCase() === name.toLowerCase(); })) return;
+    const chip = document.createElement("span"), text = document.createElement("span");
+    const hidden = document.createElement("input"), x = document.createElement("button");
+    chip.className = "tag";
+    text.textContent = name;
+    hidden.type = "hidden"; hidden.name = input.name; hidden.value = name;
+    x.type = "button"; x.className = "ab-tag-x"; x.textContent = "×"; x.title = T("Tag entfernen");
+    x.setAttribute("aria-label", T("Tag entfernen") + ": " + name);
+    chip.append(text, hidden, x);
+    box.insertBefore(chip, input);
+  }
+  document.addEventListener("keydown", function (ev) {
+    if (!ev.target.matches || !ev.target.matches(".ab-tag-in")) return;
+    if (ev.key === "Enter" && ev.target.value.trim() && !ev.isComposing) { ev.preventDefault(); addBookTag(ev.target); }
+  });
+  document.addEventListener("change", function (ev) {
+    if (ev.target.matches(".ab-tag-in")) addBookTag(ev.target);
+    if (ev.target.matches("[data-ab-all]")) {
+      $$("input[name=id]", ev.target.closest("form")).forEach(function (c) { c.checked = ev.target.checked; });
+    }
+  });
+  document.addEventListener("click", function (ev) {
+    const x = ev.target.closest(".ab-tag-x");
+    if (x) { const input = $(".ab-tag-in", x.closest(".ab-tags")); x.closest(".tag").remove(); if (input) input.focus(); }
   });
 
   // Address book: the search field narrows the list while typing (Enter still searches on the server).

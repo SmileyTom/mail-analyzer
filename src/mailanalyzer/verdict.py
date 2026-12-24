@@ -588,14 +588,18 @@ def first_contact(s: Session, m: Message, own: set[str] = frozenset()) -> str | 
         return "new"
     from .compose import known_domains
     if org in known_domains(s) and s.scalar(select(Message.id).where(
-            or_(low.like(f"%@{_like(org)}", escape="\\"), low.like(f"%.{_like(org)}", escape="\\")),
-            Message.source == "imap", dmarc_ok_sql(), earlier).limit(1)):
+            from_domain(org), Message.source == "imap", dmarc_ok_sql(), earlier).limit(1)):
         return "domain"
     return "new"
 
 
-def _like(value: str) -> str:
-    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+def from_domain(domain: str, sub: bool = True, column=None):
+    """WHERE: the sender's address is at ``domain`` (or, with ``sub``, below it)."""
+    from .search import ESC
+    low = func.lower(Message.from_addr) if column is None else column
+    d = domain.replace(ESC, ESC + ESC).replace("%", ESC + "%").replace("_", ESC + "_")
+    at = low.like(f"%@{d}", escape=ESC)
+    return or_(at, low.like(f"%.{d}", escape=ESC)) if sub else at
 
 
 def sent_to(s: Session, low: str) -> bool:
@@ -618,6 +622,14 @@ def lookalike_sender(s: Session, m: Message, facts: SenderFacts | None = None) -
         return None
     same_name_ok = org in facts.known or facts.known_sender(sender, m.id)
     return next((k for k in facts.lookalikes(domain, same_name_ok)
+                 if not same_brand(org, k) and facts.older(k, org)), None)
+
+
+def similar_domain(s: Session, domain: str) -> str | None:
+    """An older known domain that ``domain`` can be mistaken for (when it is entered
+    in the address book)."""
+    facts, org = SenderFacts(s, ()), org_domain(domain)
+    return next((k for k in facts.lookalikes(domain, org in facts.known)
                  if not same_brand(org, k) and facts.older(k, org)), None)
 
 

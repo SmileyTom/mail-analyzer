@@ -2,7 +2,7 @@
 title: Adressbuch und Kontakte
 section: contacts
 order: 10
-keywords: [Adressbuch, Kontakt, Kontakte, bekannt, Erwartung, lernen, DMARC muss bestehen, vCard, vcf, Import, Export, abweichend]
+keywords: [Tags automatisch, ganze Domain, neue Adressen, sichten, Adressbuch, Kontakt, Kontakte, bekannt, Erwartung, lernen, DMARC muss bestehen, vCard, vcf, Import, Export, abweichend]
 summary: >-
   Kontakte merken sich, wie ihre Mails normalerweise bestätigt sind. Gibt sich später jemand als
   dein Kontakt aus, ohne so bestätigt zu sein, wird die Mail rot.
@@ -21,7 +21,7 @@ Mailserver.
 - **Von Hand:** im Adressbuch über **Kontakt hinzufügen**.
 
 Ein Kontakt kann mehrere Adressen haben, jede mit einer Bezeichnung („privat, Arbeit …“), dazu
-eine Notiz. Die Liste ist nach Anfangsbuchstaben sortiert; das Suchfeld grenzt sie beim Tippen
+eine Notiz und [Tags](#tags). Auch eine [ganze Domain](#domains) kannst du eintragen. Die Liste ist nach Anfangsbuchstaben sortiert; das Suchfeld grenzt sie beim Tippen
 ein. „Mails von“ zeigt alle Mails eines Kontakts.
 
 ## Erwartete Bestätigung {#erwartung}
@@ -60,6 +60,60 @@ App nicht und lernt auch nicht aus ihnen: Bei alten Mails kann ein Schlüsselwec
 zu „fail“ führen, ohne dass etwas gefälscht ist. Von sehr großen Mails, von denen nur die
 Kopfzeilen gespeichert sind, wird ein fehlendes DKIM nicht als Abweichung gewertet.
 [[/details]]
+
+## Mails automatisch taggen {#tags}
+
+Gib einem Kontakt [Tags](tags-searches#tags), und jede neue Mail von ihm bekommt sie von selbst – aber
+nur, wenn sie **bestätigt ist wie gewohnt**. Eine Mail, die sich nur als dein Kontakt ausgibt, bekommt
+den Tag nicht. Auch eine Mail, die anders signiert ist als sonst, bleibt ohne Tag.
+
+Tags kannst du auf drei Ebenen vergeben; eine Mail bekommt alle zusammen:
+
+| Ebene | Gilt für |
+|---|---|
+| Kontakt | alle Adressen und Domains des Kontakts |
+| Domain | alle Adressen dieser Domain |
+| Adresse | nur diese Adresse |
+
+Soll eine Adresse nur ihre eigenen Tags vergeben, nimm bei ihr den Haken „Tags von Kontakt und Domain
+übernehmen“ heraus.
+
+- **Vorhandene Mails** bleiben, wie sie sind. Mit **Auch dort vergeben** auf der Seite des Kontakts holst
+  du es nach; **Rückgängig** nimmt genau diese Tags wieder weg.
+- **Nimmst du einer Mail den Tag ab,** bleibt er weg.
+- Bei „Keine Erwartung“ vergibt die App keine Tags. Bei „Automatisch lernen“ beginnt sie damit, sobald
+  sie gelernt hat, wie die Adresse bestätigt ist.
+- Ein Klick auf einen Tag oben im Adressbuch zeigt nur die Kontakte mit diesem Tag.
+
+Der Tag sagt, dass die Mail wirklich von diesem Absender kommt. Er sagt nicht, dass ihr Inhalt
+harmlos ist: Achte weiter auf die [Ampel](traffic-light).
+
+## Ganze Domains {#domains}
+
+Eine Firma schreibt oft von vielen Adressen. Trage dann beim Kontakt unter **Domains** die ganze Domain
+ein, oder klicke in einer bestätigten Mail auf **+ Ganze Domain**. Für Mails von noch unbekannten
+Adressen der Domain gilt: Sie bekommen die Tags nur, wenn sie [DMARC](dmarc) bestehen.
+
+- **mit Unterdomains:** `example.org` gilt auch für `news.example.org`. Steht `news.example.org` selbst
+  im Adressbuch, gilt dieser genauere Eintrag.
+- Steht eine Adresse bei einem anderen Kontakt, gehört sie nur zu diesem.
+- **Freemail-Domains** kannst du auch eintragen, etwa um Mails von dort mit einem Tag zu sammeln. Dort
+  kann sich aber jeder eine Adresse holen: Der Tag sagt dann nur, woher die Mail kommt, nicht, dass du
+  den Absender kennst.
+
+### Neue Adressen kommen von selbst dazu {#neue-adressen}
+
+Ist bei der Domain **neue Adressen automatisch ins Adressbuch** an, kommt eine noch unbekannte Adresse
+dazu, sobald du von ihr eine bestätigte Mail bekommst. Das gilt nicht für Mails mit roter Ampel und
+nicht für Mails, die nur im Spam-Ordner oder im Papierkorb liegen. Bei Freemail-Domains ist es
+zunächst aus. Nach 250 Adressen einer Domain nimmt die App keine weiteren auf; die Tags der Domain gelten weiter.
+
+Solche Adressen sind als **neu** markiert. Unter **Sichten** im Adressbuch kannst du sie behalten,
+taggen, einem anderen Kontakt zuordnen oder entfernen. Bis dahin bekommen ihre Mails zwar Tags, aber
+keine Vorrechte: Externe Inhalte laden nicht von selbst, Links öffnen nicht direkt, und für
+[Benachrichtigungen](notifications#regel) zählt die Adresse nicht als Kontakt.
+
+Eine entfernte Adresse nimmt die App nicht wieder auf, bis du sie bei der Domain wieder zulässt.
 
 ## Weitere Vorteile {#vorteile}
 

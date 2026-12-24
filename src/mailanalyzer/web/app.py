@@ -25,7 +25,7 @@ from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
 from markupsafe import Markup, escape
 from sqlalchemy import String, and_, case, cast, delete, exists, func, literal, or_, select, true
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from .. import __version__, appconfig, health, importing, search, tenancy
 from . import proxy
@@ -38,14 +38,15 @@ from ..analysis import PIPELINE_VERSION, AnalysisRunner, latest_results
 from ..colors import PALETTE, TAG_AUTO, account_colors, norm_color
 from ..bimilogo import logos_for
 from . import cryptoweb, e2eview
-from ..contacts import contact_addresses
+from .. import tags as tagging
+from ..contacts import contact_addresses, trusted
 from ..config import ALL_TABS, APP_NAME, SIDEBAR_ITEMS, AppConfig, get_config
 from ..folderroles import folder_roles, sort_key as folder_sort_key
 from ..appconfig import Live
 from ..db import init_db, make_engine, make_session_factory, session_scope
 from ..models import AppUser, add_message, grant, state_of
 from ..outbox import not_unsent
-from ..models import (Account, Action, BackupState, ContactAddress, Event, Folder, Location, Message, MessageTag, MessageUserState, Outgoing, SavedSearch,
+from ..models import (Account, Action, BackupState, Contact, ContactAddress, ContactDomain, ContactTag, Event, Folder, Location, Message, MessageTag, MessageUserState, Outgoing, SavedSearch,
                       Setting, SyncRun, Tag, utcnow)
 from ..worker_control import RETRY_PREFIX
 from ..backup import REQUEST_KEY as BACKUP_REQUEST, STATUS_KEY as BACKUP_STATUS, VERIFY_KEY as BACKUP_VERIFY
@@ -1012,11 +1013,26 @@ ROLE_LABELS = {"inbox": "Posteingang", "drafts": "Entwürfe", "sent": "Gesendet"
                "junk": "Spam", "trash": "Papierkorb"}
 
 
+def _tag_contacts(s: Session) -> dict[int, str]:
+    """{tag: names of the contacts that have it at any level} – for the question before deleting it"""
+    of_domain, of_address = aliased(ContactDomain), aliased(ContactAddress)
+    names: dict[int, set[str]] = {}
+    for tid, name in s.execute(
+            select(ContactTag.tag_id, Contact.name)
+            .outerjoin(of_domain, of_domain.id == ContactTag.domain_id)
+            .outerjoin(of_address, of_address.id == ContactTag.address_id)
+            .join(Contact, Contact.id == func.coalesce(ContactTag.contact_id, of_domain.contact_id,
+                                                       of_address.contact_id))):
+        names.setdefault(tid, set()).add(name)
+    return {tid: ", ".join(sorted(n, key=str.lower)[:5]) + (" …" if len(n) > 5 else "") for tid, n in names.items()}
+
+
 def _sidebar_extras(s: Session) -> dict:
     tag_counts = dict(s.execute(select(MessageTag.tag_id, func.count()).group_by(MessageTag.tag_id)).all())
     return {"role_labels": ROLE_LABELS,
             "saved_searches": list(s.scalars(select(SavedSearch).order_by(SavedSearch.position,
                                                                           SavedSearch.name))),
+            "tag_contacts": _tag_contacts(s),
             "tag_list": [(t, tag_counts.get(t.id, 0)) for t in s.scalars(select(Tag).order_by(Tag.name))]}
 
 
@@ -1306,13 +1322,19 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
     ctx["light_help"] = (lambda level: "green-unconfirmed" if level == "green" and not dmarc_ok(
         msg.auth_dmarc, msg.auth_dmarc_delivery, msg.dmarc_via) else level)
     ctx["links"] = _links_usable(ui)
-    from ..contacts import find_address
+    from .. import brands
+    from ..contacts import find_address, find_domain
     from ..models import AiOpinion
     ctx["contact"] = find_address(s, msg.from_addr)
     if ctx["contact"] is None:
         from ..compose import own_addresses
         from ..verdict import first_contact, org_domain
         ctx["first_contact"] = first_contact(s, msg, own_addresses(config))
+        ctx["contact_domain"] = find_domain(s, msg.from_addr)
+        ctx["whole_domain"] = ctx["contact_domain"] is None and dmarc_ok(
+            msg.auth_dmarc, msg.auth_dmarc_delivery, msg.dmarc_via) and (
+            "verdict" not in ctx or ctx["verdict"].level != "red")
+        ctx["sender_freemail"] = brands.freemail((msg.from_addr or "").rpartition("@")[2])
         ctx["sender_org"] = org_domain((msg.from_addr or "").rpartition("@")[2])
     ctx["ai_opinion"] = s.scalar(select(AiOpinion).where(AiOpinion.message_id == msg.id)
                                  .order_by(AiOpinion.id.desc()).limit(1))
@@ -1347,7 +1369,7 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
         ctx["attachments"] = body.attachments
         # confirmed contacts (authenticated as expected) may load images right away
         ctx["block_remote"] = ui.block_remote_content and not (
-            ui.contact_remote_content and msg.contact_check == "ok")
+            ui.contact_remote_content and trusted(s, msg))
         if opened.is_open:
             # decrypted: never load anything from outside (EFAIL), parts come from the decrypted mail
             ctx["block_remote"], ctx["no_remote"], ctx["part_prefix"] = True, True, "e"
@@ -1690,7 +1712,7 @@ def _direct_links(request: Request, s: Session, msg: Message, ui, encrypted: boo
         return False
     if ui.link_confirm == "off":
         return usable
-    if ui.link_confirm == "all" and not (ui.link_contacts_direct and msg.contact_check == "ok"):
+    if ui.link_confirm == "all" and not (ui.link_contacts_direct and trusted(s, msg)):
         return never
     # only what was checked and found harmless: not in decrypted mails (their links are not
     # analysed), not before the analysis is done, never in a mail with a red traffic light
@@ -2608,28 +2630,10 @@ TAG_COLORS = TAG_AUTO
 
 
 def _named_tag(s: Session, raw_name, color=None) -> Tag:
-    """The user's tag with this name, made if there is none yet."""
-    name = " ".join(raw_name.split())[:64] if isinstance(raw_name, str) else ""
-    if not name:
-        raise HTTPException(400, "Tag-Name fehlt")
-    tag = s.scalar(select(Tag).where(func.lower(Tag.name) == name.lower()))
+    tag = tagging.named(s, raw_name, color)
     if tag is None:
-        count = s.scalar(select(func.count()).select_from(Tag)) or 0
-        try:
-            color = norm_color(color) if isinstance(color, str) else None
-        except ValueError:
-            color = None
-        tag = Tag(name=name, color=color or TAG_COLORS[count % len(TAG_COLORS)])
-        s.add(tag)
-        s.flush()
+        raise HTTPException(400, "Tag-Name fehlt")
     return tag
-
-
-def _drop_unused_tag(s: Session, tag: Tag) -> None:
-    """Unused tags disappear."""
-    s.flush()
-    if not s.scalar(select(MessageTag.message_id).where(MessageTag.tag_id == tag.id).limit(1)):
-        s.delete(tag)
 
 
 def _tag_targets(s: Session, payload: dict) -> list[int]:
@@ -2679,7 +2683,7 @@ def tag_set(request: Request, payload: dict = Body(...)) -> dict:
             s.add_all(MessageTag(message_id=i, tag_id=tag.id) for i in out["changed"])
         else:
             s.execute(delete(MessageTag).where(MessageTag.tag_id == tag.id, MessageTag.message_id.in_(ids)))
-            _drop_unused_tag(s, tag)
+            tagging.drop_if_unused(s, tag)
         return out
 
 
@@ -2699,7 +2703,7 @@ def remove_tag(request: Request, message_id: int, tag_id: int):
         link = s.get(MessageTag, (message_id, tag_id))
         if link is not None:
             s.delete(link)
-            _drop_unused_tag(s, s.get(Tag, tag_id))
+            tagging.drop_if_unused(s, s.get(Tag, tag_id))
     return {"ok": True}
 
 
@@ -2744,6 +2748,7 @@ def delete_tag(request: Request, tag_id: int):
         tag = s.get(Tag, tag_id)
         if tag is not None:
             s.execute(delete(MessageTag).where(MessageTag.tag_id == tag_id))
+            s.execute(delete(ContactTag).where(ContactTag.tag_id == tag_id))
             s.delete(tag)
     if "application/json" in request.headers.get("accept", ""):
         return {"ok": True}

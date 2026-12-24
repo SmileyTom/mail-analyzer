@@ -354,7 +354,7 @@ class Tools:
             return {"mailboxes": out}
 
     def list_contacts(self, query: str = "", limit: int = 50) -> dict:
-        from .contacts import describe
+        from .contacts import describe, rule_tags
         from .models import Contact, ContactAddress
         from .search import ESC, contains_pattern
         limit = _limit(limit, 50, 500)
@@ -364,6 +364,7 @@ class Tools:
                                   .where(or_(func.lower(Contact.name).like(like, escape=ESC), ContactAddress.address.like(like, escape=ESC)))
                                   .order_by(func.lower(Contact.name)).limit(limit)))
             return {"contacts": [{"name": ca.contact.name, "address": ca.address, "label": ca.label,
+                                  "tags": [x.tag.name for x in rule_tags(ca, None)], "new": ca.is_new,
                                   "expected_authentication": describe(ca), "last_result": ca.last_result,
                                   "deviations": ca.deviation_count} for ca in rows]}
 
@@ -376,22 +377,17 @@ class Tools:
                              for t in s.scalars(select(Tag).order_by(func.lower(Tag.name)))]}
 
     def add_tag(self, id, tag: str) -> dict:
-        from .colors import TAG_AUTO
+        from . import tags
         from .db import session_scope
-        from .models import MessageTag, Tag
-        name = " ".join(str(tag or "").split())[:64]
+        from .models import MessageTag
+        name = tags.clean_name(str(tag or ""))
         if not name:
             raise ToolError("tag name missing")
         ids = _ids(id)
         with session_scope(self.factory) as s:
             for mid in ids:
                 _message(s, mid)
-            t = s.scalar(select(Tag).where(func.lower(Tag.name) == name.lower()))
-            if t is None:
-                count = s.scalar(select(func.count()).select_from(Tag)) or 0
-                t = Tag(name=name, color=TAG_AUTO[count % len(TAG_AUTO)])
-                s.add(t)
-                s.flush()
+            t = tags.named(s, name)
             added = 0
             for mid in ids:
                 if s.get(MessageTag, (mid, t.id)) is None:
@@ -400,6 +396,7 @@ class Tools:
             return {"tag": t.name, "messages": ids, "added": added}
 
     def remove_tag(self, id, tag: str) -> dict:
+        from . import tags
         from .db import session_scope
         from .models import MessageTag, Tag
         name = " ".join(str(tag or "").split())[:64]
@@ -414,9 +411,7 @@ class Tools:
                 if link is not None:
                     s.delete(link)
                     removed += 1
-            s.flush()
-            if not s.scalar(select(MessageTag.message_id).where(MessageTag.tag_id == t.id).limit(1)):
-                s.delete(t)                      # unused tags disappear, as in the app
+            tags.drop_if_unused(s, t)            # as in the app
             return {"tag": name, "messages": ids, "removed": removed}
 
     # ------------------------------------------------------------- internal

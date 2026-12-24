@@ -231,7 +231,7 @@
               <label class="swatch custom" title="{{ _("eigene Farbe") }}"><input type="radio" name="color" value="custom"{% if t.color not in palette %} checked{% endif %}><input type="color" name="custom" value="{{ t.color }}" aria-label="{{ _("eigene Farbe") }}"></label>
               <button type="submit" name="color" value="auto" class="link" data-reload="1">{{ _("Automatisch") }}</button>
             </form>
-            <form method="post" action="/tags/{{ t.id }}/delete" class="inline-form ask-confirm" data-confirm="{{ _("Tag löschen? Er wird von allen Mails entfernt.") }}"><button type="submit" class="link danger">{{ _("Löschen") }}</button></form>
+            <form method="post" action="/tags/{{ t.id }}/delete" class="inline-form ask-confirm" data-confirm="{{ _("Tag löschen? Er wird von allen Mails entfernt.") }}{% if tag_contacts.get(t.id) %} {{ _("Im Adressbuch tragen ihn: {names}.", names=tag_contacts[t.id]) }}{% endif %}"><button type="submit" class="link danger">{{ _("Löschen") }}</button></form>
           </div>
           {% endfor %}
           {% if not tag_list %}<div class="setting-row"><span class="sr-help">{{ _("Noch keine Tags. Tags vergibst du im Lesebereich einer Mail.") }}</span></div>{% endif %}
