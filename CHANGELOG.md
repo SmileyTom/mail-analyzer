@@ -18,6 +18,9 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   folder, view or search, with their number there, and a click filters it. “All messages” lists every
   tag. To see every tag everywhere and jump to all its messages as before, switch off “Show only the
   tags of the current view” under Settings → Appearance → Sidebar.
+- **First contact:** the open message says when the app has no earlier message from the sender's address,
+  and whether confirmed messages from the same domain came in before. It is a neutral note; the traffic
+  light stays as it is.
 - **Tag several messages at once:** “Tag …” in the selection bar, or the key `t` (for the selection,
   otherwise the open message). Ticks show which tags all selected messages carry, a dash those only
   some carry; typing finds a tag or creates a new one, Enter adds it. Undo – in the notice or with

@@ -29,6 +29,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     false,
+    text,
 )
 from sqlalchemy import and_, insert, or_, select
 from sqlalchemy.ext.hybrid import hybrid_property
@@ -105,6 +106,8 @@ class Folder(Base):
 
 class Message(Base):
     __tablename__ = "message"
+    # every question "mail from this address" compares lower case (0036)
+    __table_args__ = (Index("ix_message_from_addr_lower", text("lower(from_addr)")),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     sha256: Mapped[str] = mapped_column(String(64), unique=True)

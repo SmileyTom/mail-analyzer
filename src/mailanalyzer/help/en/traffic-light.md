@@ -100,6 +100,13 @@ book, and whether you've written to this address before or received confirmed ma
 at least two different days (“✓ known”). Below the name you always see the **sender address** – the address behind the
 display name. Whether it is genuine is what the sender confirmation tells you.
 
+**First contact:** a line below the sender says when the app has no earlier message from this address.
+New does not mean suspicious, so the note does not change the traffic light. It helps you look more
+closely when a message acts as if you knew each other. If you have received confirmed messages from the
+same domain before, and this one is confirmed too, the note says so – except for the big free mail
+domains, where anybody can get an address. It does not appear for contacts and for addresses you have
+written to.
+
 ## Cautious mode {#vorsichtig}
 
 The switch “Cautious: senders without confirmation (DMARC) yellow instead of green” is on by

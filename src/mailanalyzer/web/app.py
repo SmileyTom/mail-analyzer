@@ -1309,6 +1309,11 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
     from ..contacts import find_address
     from ..models import AiOpinion
     ctx["contact"] = find_address(s, msg.from_addr)
+    if ctx["contact"] is None:
+        from ..compose import own_addresses
+        from ..verdict import first_contact, org_domain
+        ctx["first_contact"] = first_contact(s, msg, own_addresses(config))
+        ctx["sender_org"] = org_domain((msg.from_addr or "").rpartition("@")[2])
     ctx["ai_opinion"] = s.scalar(select(AiOpinion).where(AiOpinion.message_id == msg.id)
                                  .order_by(AiOpinion.id.desc()).limit(1))
     red = None if "verdict" not in ctx else {msg.id} if ctx["verdict"].lookalike else set()

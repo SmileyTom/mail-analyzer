@@ -237,6 +237,10 @@ EN: dict[str, str] = {
     "Import und Export": "Import and export",
     "Importieren": "Import",
     "Ins Adressbuch": "Add to contacts",
+    "Erster Kontakt: In der App liegt keine frühere Mail von dieser Adresse.":
+        "First contact: the app has no earlier message from this address.",
+    "Neue Adresse. Von {domain} hast du aber schon bestätigte Mails bekommen.":
+        "New address. You have received confirmed messages from {domain} before, though.",
     "Keine Erwartung": "No expectation",
     "Keine Kontakte gefunden.": "No contacts found.",
     "Keine Treffer.": "No matches.",

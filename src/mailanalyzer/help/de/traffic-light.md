@@ -110,6 +110,13 @@ Adressbuch steht und ob du dieser Adresse schon geschrieben oder an mindestens z
 bestätigte Mails von ihr bekommen hast („✓ bekannt“). Unter dem Namen steht immer die **Absenderadresse** – die Adresse hinter
 dem angezeigten Namen. Ob sie echt ist, sagt die Bestätigung des Absenders.
 
+**Erster Kontakt:** Unter dem Absender steht, wenn in der App keine frühere Mail von dieser Adresse
+liegt. Neu heißt nicht verdächtig, deshalb ändert der Hinweis die Ampel nicht. Er hilft aber, genauer
+hinzusehen, wenn die Mail so tut, als würdet ihr euch kennen. Hast du von derselben Domain schon
+bestätigte Mails bekommen und ist auch diese bestätigt, steht das dabei – außer bei den großen
+Freemail-Domains, bei denen sich jeder eine Adresse holen kann. Bei Kontakten und bei Adressen, denen
+du schon geschrieben hast, erscheint der Hinweis nicht.
+
 ## Vorsichtig-Modus {#vorsichtig}
 
 Der Schalter „Vorsichtig: Absender ohne Bestätigung (DMARC) gelb statt grün“ ist

@@ -1105,6 +1105,8 @@ button.link.danger { color: var(--err); border: none; padding: 0 4px; }
 .contact-mark { font-size: 0.7857rem; margin-right: 4px; opacity: .8; }
 .contact-mark.bad { filter: none; opacity: 1; outline: 1.5px solid var(--err); border-radius: 50%; }
 .contact-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin: 2px 0; font-size: 0.9286rem; }
+.first-contact { display: flex; align-items: baseline; gap: 6px; margin: 2px 0; font-size: 0.9286rem; }
+.first-contact .icon { align-self: center; flex: none; }
 .contact-line.c-mismatch { color: var(--err); }
 .contact-line.c-mismatch a { color: var(--err); font-weight: 600; }
 .contact-line.c-changed { color: var(--warn); }

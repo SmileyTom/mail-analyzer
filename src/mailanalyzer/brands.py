@@ -197,6 +197,14 @@ def load(s, config=None) -> Tables:
     return tables
 
 
+def freemail(domain: str) -> bool:
+    """Anybody can get an address there: the domain says nothing about who writes."""
+    from .analysis.dmarccheck import org_domain
+    from .analysis.indicators import FREEMAIL
+    domain = domain.lower().rstrip(".")
+    return bool({domain, org_domain(domain)} & (USER_DOMAINS | FREEMAIL))
+
+
 def in_domains(domain: str, domains) -> bool:
     """``domain`` is one of ``domains`` or a subdomain of one."""
     return any(domain == d or domain.endswith("." + d) for d in domains)

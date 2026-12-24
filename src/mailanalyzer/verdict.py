@@ -20,7 +20,7 @@ from functools import cached_property, lru_cache
 from datetime import datetime, timezone
 from dataclasses import dataclass, field
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from .analysis.dmarccheck import org_domain
@@ -559,6 +559,43 @@ def is_known_sender(s: Session, addr: str | None, before_id: int | None = None) 
     provider contradicting it, and older than the mail being judged – so a second
     mail of a look-alike campaign does not vouch for the first (SR6 B6-02)."""
     return bool(addr) and SenderFacts(s, [addr], known=set()).known_sender(addr, before_id)
+
+
+def first_contact(s: Session, m: Message, own: set[str] = frozenset()) -> str | None:
+    """A neutral note for the open mail – it never changes the traffic light:
+
+    * ``new``    – the app has no earlier mail from this address,
+    * ``domain`` – the same, but earlier confirmed mail from the sender's domain.
+
+    None for contacts, addresses I wrote to, own and uploaded mail. "Earlier" goes
+    by the delivery, not by the number: the first import runs newest first. In
+    user context only the user's own mail counts."""
+    addr = (m.from_addr or "").lower()
+    domain = _domain(addr)
+    if not domain or m.source != "imap" or m.own_sent or addr in own:
+        return None
+    from .contacts import find_address
+    low, at, mine = func.lower(Message.from_addr), func.coalesce(Message.delivered_at, Message.first_seen_at), _arrived(m)
+    earlier = and_(Message.id != m.id, or_(at < mine, and_(at == mine, Message.id < m.id)))
+    if s.scalar(select(Message.id).where(low == addr, earlier).limit(1)):
+        return None
+    if find_address(s, addr) is not None or sent_to(s, addr):
+        return None
+    # the domain vouches for nothing on a forged mail, nor where anybody can have an address
+    org = org_domain(domain)
+    if brands.freemail(domain) or not dmarc_ok(
+            m.auth_dmarc, m.auth_dmarc_delivery, m.dmarc_via):
+        return "new"
+    from .compose import known_domains
+    if org in known_domains(s) and s.scalar(select(Message.id).where(
+            or_(low.like(f"%@{_like(org)}", escape="\\"), low.like(f"%.{_like(org)}", escape="\\")),
+            Message.source == "imap", dmarc_ok_sql(), earlier).limit(1)):
+        return "domain"
+    return "new"
+
+
+def _like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 def sent_to(s: Session, low: str) -> bool:
