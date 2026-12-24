@@ -39,6 +39,7 @@ HEADERS_ONLY = "Die App hat von dieser Mail nur die Kopfzeilen gespeichert"
 NO_ORIGINAL = "Das Original dieser Mail fehlt in der App oder ist beschädigt"
 NO_INBOX = "Kein passender Ordner im Postfach gefunden"
 BUSY = "Diese Mail wird gerade wiederhergestellt"
+RESTORE_ERRORS = (BUSY,)       # what start() may answer; later failures are part of the job
 
 KEEP_FLAGS = {"\\Flagged", "\\Answered"}
 VIRTUAL = {"\\All", "\\Flagged", "\\Important"}      # show mail that also lies in a real folder

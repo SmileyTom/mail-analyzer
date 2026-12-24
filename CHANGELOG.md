@@ -80,6 +80,8 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Changed
 
+- **Buttons of the open message:** all with text or all as icons, depending on the width of the reading pane –
+  like the menu, and no longer depending on the density.
 - The menu at the top has icons and marks the open page more clearly. When the window gets too narrow
   for the texts, it shows the icons only, with the name on hover; the search field keeps its room.
 - The editor has a bar with a large “Send” button and “Attach files” that stays in view: at the bottom,
@@ -107,6 +109,8 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Fixed
 
+- Address book in the dark theme: text in the fields was black on dark or white. Fields now take the colours
+  of the theme on every page.
 - Messages just archived, deleted or moved could come back in the list for up to 20 seconds, when the
   list was being updated in the background at that moment. On the mail server they had been moved.
 - The numbers next to “Deleted on server” and “Uploaded” in the sidebar were always 1.

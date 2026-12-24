@@ -31,6 +31,11 @@ log = logging.getLogger(__name__)
 
 BATCH = 200
 SHOWN_FOR = timedelta(minutes=10)     # how long the result stays above the list
+NOT_FOUND = "Ordner nicht gefunden"
+NOT_ALLOWED = "Papierkorb leeren ist für dieses Postfach nicht erlaubt"
+NOT_TRASH = "Dieser Ordner ist nicht der Papierkorb"
+BAD_CHOICE = "Ungültige Auswahl"
+TRASH_ERRORS = (NOT_FOUND, NOT_ALLOWED, NOT_TRASH, BAD_CHOICE)      # what info() and start() may answer
 NEVER = {"INBOX", "\\All", "\\Archive", "\\Sent", "\\Drafts"}
 
 
@@ -65,14 +70,14 @@ class TrashJobs:
         from .folderroles import folder_roles
         folder = s.get(Folder, folder_id)
         if folder is None or folder.removed_at is not None:
-            raise ActionError("Ordner nicht gefunden")
+            raise ActionError(NOT_FOUND)
         if not self.allowed(folder.account_id):
-            raise ActionError("Papierkorb leeren ist für dieses Postfach nicht erlaubt")
+            raise ActionError(NOT_ALLOWED)
         siblings = list(s.scalars(select(Folder).where(Folder.account_id == folder.account_id,
                                                        Folder.removed_at.is_(None))))
         roles = folder_roles(s, folder.account_id, siblings, self.service.config.account(folder.account_id))
         if roles.get(folder.id) != "trash" or folder.special_use in NEVER or folder.name.upper() == "INBOX":
-            raise ActionError("Dieser Ordner ist nicht der Papierkorb")
+            raise ActionError(NOT_TRASH)
         return folder
 
     def info(self, folder_id: int) -> dict:
@@ -100,7 +105,7 @@ class TrashJobs:
 
     def start(self, folder_id: int, up_to: int) -> Job:
         if not isinstance(up_to, int) or isinstance(up_to, bool) or not 0 < up_to < 2 ** 31:
-            raise ActionError("Ungültige Auswahl")
+            raise ActionError(BAD_CHOICE)
         with self.service.factory() as s:
             self._check(s, folder_id)
             rows = s.execute(select(Location.id, Message.truncated)

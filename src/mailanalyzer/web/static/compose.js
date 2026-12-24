@@ -440,6 +440,12 @@
   }, true);
 
   // ---- paste screenshots and copied files. Text in the clipboard wins (word processors add a picture of it).
+  // Is there text between the tags of the copied piece? Only read as a string, never built.
+  function hasText(html) {
+    const start = html.lastIndexOf("<!--StartFragment-->"), end = html.lastIndexOf("<!--EndFragment-->");
+    const piece = start >= 0 ? html.slice(start, end > start ? end : undefined) : html.slice(Math.max(0, html.search(/<body/i)));
+    return piece.split("<").some(function (part) { return part.slice(part.indexOf(">") + 1).split("&nbsp;").join(" ").trim() !== ""; });
+  }
   function pastedFiles(data) {
     const files = Array.from(data.files || []);
     if (!files.length) return [];
@@ -447,7 +453,7 @@
     const lines = data.getData("text/plain").split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
     if (lines.some(function (l) { return !names.includes(l.split(/[\\/]/).pop()); })) return [];
     const html = data.getData("text/html");
-    if (html && !lines.length && new DOMParser().parseFromString(html, "text/html").body.textContent.trim()) return [];
+    if (html && !lines.length && hasText(html)) return [];
     const now = new Date(), two = function (n) { return String(n).padStart(2, "0"); };
     const stamp = now.getFullYear() + "-" + two(now.getMonth() + 1) + "-" + two(now.getDate()) + " " + two(now.getHours()) + "." + two(now.getMinutes());
     const taken = Array.from(attList.querySelectorAll(".att-name")).map(function (el) { return el.textContent; });

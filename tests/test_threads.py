@@ -70,6 +70,10 @@ def test_list_grouping_is_optional(web):
     r = web.post("/settings/threads", headers=ORIGIN, data={"back": "https://evil.example/"},
                  follow_redirects=False)
     assert r.headers["location"] == "/mail"
+    for bad in ("//evil.example/mail?x", "/mail.evil.example?x", "/mail@evil.example"):
+        for form in ("threads", "view"):
+            r = web.post(f"/settings/{form}", headers=ORIGIN, data={"back": bad}, follow_redirects=False)
+            assert r.headers["location"] == "/mail", bad
 
 
 def ids(factory) -> dict[str, int]:

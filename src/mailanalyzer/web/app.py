@@ -59,6 +59,8 @@ from ..storage import RawStore
 from ..verdict import known_orgs as verdict_known_orgs, level_for_list, lookalike_ids, verdict as verdict_of, \
     _plain as verdict_plain
 from ..threads import key_from_raw
+from ..restore import RESTORE_ERRORS
+from ..trash import TRASH_ERRORS
 from .assets import STATIC, Assets, static_url
 from .sanitize import content_disposition, frame_csp, render_frame, render_plain, sanitize_html
 from ..i18n import t as translate
@@ -1791,7 +1793,7 @@ def message_body(request: Request, message_id: int, remote: int = 0):
     return HTMLResponse(page, headers={"Content-Security-Policy": frame_csp(bool(remote), links)})
 
 
-@app.get("/go", response_class=HTMLResponse)
+@app.get("/go")       # no response_class: the JSON answer is never a page
 def go_link(request: Request, m: int, u: str, r: int = 0):
     """Where a link of the mail really leads. As JSON for the app's dialog; as a page inside
     the message frame where the app cannot catch the click (WebKit) or without scripts."""
@@ -1832,13 +1834,17 @@ def go_link(request: Request, m: int, u: str, r: int = 0):
     }, headers={"Content-Security-Policy": GO_CSP})
 
 
+def _mail_back(value) -> str:
+    """Back to the mail page a form came from: only its parameters are taken over."""
+    path, _, query = str(value or "").partition("?")
+    return f"/mail?{query}" if path == "/mail" and query else "/mail"
+
+
 @app.post("/settings/view")
 async def toggle_view(request: Request):
     """Quick switch: simple ↔ expert view."""
     form = await request.form()
-    back = str(form.get("back") or "/mail")
-    if not back.startswith("/mail"):
-        back = "/mail"
+    back = _mail_back(form.get("back"))
     config: AppConfig = request.app.state.config
     with session_scope(request.app.state.factory) as s:
         ui = effective_ui(s, config)
@@ -2046,9 +2052,7 @@ def in_cloud_folder(host_dir: str) -> bool:
 async def toggle_threads(request: Request):
     """Quick switch in the list header: conversations on/off."""
     form = await request.form()
-    back = str(form.get("back") or "/mail")
-    if not back.startswith("/mail"):
-        back = "/mail"
+    back = _mail_back(form.get("back"))
     config: AppConfig = request.app.state.config
     with session_scope(request.app.state.factory) as s:
         ui = effective_ui(s, config)
@@ -2530,7 +2534,7 @@ def trash_info(request: Request, folder_id: int):
     try:
         info = trash.info(folder_id)
     except ActionError as exc:
-        return JSONResponse({"ok": False, "error": _t(request, str(exc))}, status_code=400)
+        return JSONResponse({"ok": False, "error": _t(request, _fixed(exc, TRASH_ERRORS))}, status_code=400)
     job = trash.job(folder_id)
     return {"ok": True, **info, "job": job.as_dict() if job else None}
 
@@ -2543,8 +2547,13 @@ async def trash_empty(request: Request, folder_id: int, payload: dict = Body(def
     try:
         job = await run_in_threadpool(request.app.state.actions.trash.start, folder_id, payload.get("up_to"))
     except ActionError as exc:
-        return JSONResponse({"ok": False, "error": _t(request, str(exc))}, status_code=400)
+        return JSONResponse({"ok": False, "error": _t(request, _fixed(exc, TRASH_ERRORS))}, status_code=400)
     return {"ok": True, "job": job.as_dict()}
+
+
+def _fixed(exc: ActionError, texts: tuple[str, ...]) -> str:
+    """The one of the known texts this error stands for; nothing else of it reaches the page."""
+    return next((t for t in texts if t == str(exc)), "Mailserver-Aktion fehlgeschlagen")
 
 
 def _t(request: Request, text: str) -> str:
@@ -2589,7 +2598,7 @@ async def restore(request: Request, payload: dict = Body(...)):
     try:
         job = request.app.state.actions.restorer.start(ids, folder)
     except ActionError as exc:
-        return JSONResponse({"error": _t(request, str(exc))}, status_code=400)
+        return JSONResponse({"error": _t(request, _fixed(exc, RESTORE_ERRORS))}, status_code=400)
     return _restore_state(request, job)
 
 
