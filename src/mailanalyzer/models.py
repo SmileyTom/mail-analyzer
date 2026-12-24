@@ -133,6 +133,8 @@ class Message(Base):
     body_text: Mapped[str | None] = mapped_column(Text)
     # List-Unsubscribe / List-Id present (newsletter, mailing list); filled in the background
     is_list: Mapped[bool | None] = mapped_column(Boolean)
+    # which newsletter or list (unsubscribe.list_key); filled together with is_list
+    list_key: Mapped[str | None] = mapped_column(String(255), index=True)
     # Summary of the latest analysis – for list badges and search filters.
     # Values: pass | fail | none | neutral | softfail | temperror | permerror | error
     auth_dkim: Mapped[str | None] = mapped_column(String(16), index=True)
@@ -628,6 +630,23 @@ class ContactAddress(Base):
         return bool(self.auto_added) and self.reviewed_at is None
 
 
+class ListUnsubscribe(Base):
+    """The user asked to be taken off a newsletter: the last request per newsletter and
+    mailbox. The app knows that it asked, never that the sender complied."""
+
+    __tablename__ = "list_unsubscribe"
+    __table_args__ = (UniqueConstraint("owner_id", "account_id", "list_key", name="uq_list_unsubscribe"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
+    account_id: Mapped[str] = mapped_column(String(64), index=True)
+    list_key: Mapped[str] = mapped_column(String(255))
+    method: Mapped[str] = mapped_column(String(16))              # one_click | mail | web
+    target: Mapped[str | None] = mapped_column(String(255))      # host or address it went to
+    draft_id: Mapped[int | None] = mapped_column(Integer)        # mail: counts once the draft was sent
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class ApiToken(Base):
     """Access key for the MCP endpoint. Only a hash is stored; the key itself
     is shown once when it is created."""
@@ -958,7 +977,7 @@ class DecryptedText(Base):
 
 # Models whose rows belong to a user directly (column owner_id).
 OWNED = (Account, AccountRecord, Tag, SavedSearch, AuthCredential, AuthSession, Contact, ContactAddress,
-         ContactDomain, ContactTag,
+         ContactDomain, ContactTag, ListUnsubscribe,
          ApiToken, McpCall, AiOpinion, AiUsage, MessageAccess, MessageUserState, UserSetting, Keyring, UserKey,
          DecryptedText)
 # Rows reached through an account the user owns.

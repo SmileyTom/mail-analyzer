@@ -207,6 +207,13 @@ class Prefill:
     body_html: str | None = None     # set when the draft starts formatted (HTML editor)
 
 
+def own_recipient(raw: bytes, own: set[str]) -> str | None:
+    """Which of the user's own addresses the mail was sent to."""
+    h = _headers(raw)
+    return next((a.lower() for name in ("delivered-to", "x-original-to", "to", "cc")
+                 for _, a in getaddresses(h.get(name, [])) if a.lower() in own), None)
+
+
 def reply_prefill(raw: bytes, mode: str, own: set[str], lang: str) -> Prefill:
     h = _headers(raw)
 
@@ -234,14 +241,7 @@ def reply_prefill(raw: bytes, mode: str, own: set[str], lang: str) -> Prefill:
     refs = _message_ids(" ".join(h.get("references", []))) or _message_ids(" ".join(h.get("in-reply-to", [])))
     if msgid and msgid not in refs:
         refs.append(msgid)
-    hint = None
-    for name in ("delivered-to", "x-original-to", "to", "cc"):
-        for _, a in addrs(name):
-            if a.lower() in own:
-                hint = a.lower()
-                break
-        if hint:
-            break
+    hint = own_recipient(raw, own)
     if from_me:
         hint = sender[0][1].lower()
     return Prefill(to=format_addresses(to), cc=format_addresses(cc_clean),

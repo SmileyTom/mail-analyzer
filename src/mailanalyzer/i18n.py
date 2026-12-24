@@ -237,6 +237,37 @@ EN: dict[str, str] = {
     "Import und Export": "Import and export",
     "Importieren": "Import",
     "Ins Adressbuch": "Add to contacts",
+    # newsletters
+    "Newsletter": "Newsletters", "Newsletter – mail-analyzer": "Newsletters – mail-analyzer", "Übersicht": "Overview",
+    "Newsletter oder Verteiler.": "Newsletter or mailing list.", "Abmelden …": "Unsubscribe …", "Erneut abmelden …": "Unsubscribe again …",
+    "Newsletter von unbekanntem Absender: lieber als Spam markieren statt abmelden. Eine Abmeldung kann bestätigen, dass deine Adresse benutzt wird.":
+        "Newsletter from an unknown sender: better mark it as spam than unsubscribe. Unsubscribing can confirm that your address is in use.",
+    "Abmelden bietet die App nur an, wenn der Absender bestätigt und die Ampel grün ist.":
+        "The app offers to unsubscribe only if the sender is confirmed and the traffic light is green.",
+    "Diese Mail nennt keinen Weg zum Abmelden, den die App anbieten kann.": "This message names no way to unsubscribe that the app can offer.",
+    "Diese Mail liegt im Spam-Ordner. Dort bietet die App kein Abmelden an.": "This message is in the junk folder. The app does not offer to unsubscribe there.",
+    "Abmelden geht nur bei Mails, die in einem deiner Postfächer liegen.": "You can unsubscribe only from messages that are in one of your mailboxes.",
+    "Die Abmelde-Adresse ist ungültig.": "The unsubscribe address is not valid.",
+    "Die Abmelde-Adresse ist nicht öffentlich erreichbar.": "The unsubscribe address is not publicly reachable.",
+    "Der Server für die Abmeldung antwortet nicht.": "The server for unsubscribing does not answer.",
+    "Der Server hat die Abmeldung nicht angenommen.": "The server did not accept the request to unsubscribe.",
+    "Dieser Weg zum Abmelden steht hier nicht zur Verfügung": "This way to unsubscribe is not available here",
+    "Abmeldung vorbereitet, aber noch nicht gesendet:": "Request to unsubscribe prepared but not sent yet:",
+    "Die Abmeldung wird gerade per Mail gesendet.": "The request to unsubscribe is being sent by email.",
+    "Abmeldeseite geöffnet am {date}.": "Unsubscribe page opened on {date}.", "Es kommt weiter Post.": "Messages keep coming.",
+    "Abmeldung angefragt am {date}.": "Asked to unsubscribe on {date}.",
+    "Es kommt weiter Post – du kannst sie als Spam markieren.": "Messages keep coming – you can mark them as spam.",
+    "Newsletter und Verteiler in deinen Postfächern, die mit den meisten Mails zuerst. Mails im Spam-Ordner und im Papierkorb zählen nicht mit.":
+        "Newsletters and mailing lists in your mailboxes, those with the most messages first. Messages in the junk folder and the trash do not count.",
+    "Letzte Mail": "Latest message", "Gezeigt sind {n} von {total}.": "Showing {n} of {total}.",
+    "Keine Newsletter gefunden. Neue Mails ordnet die App im Hintergrund zu; das dauert nach einem Update etwas.":
+        "No newsletters found. The app sorts new messages in the background; after an update this takes a while.",
+    "Abmeldung": "Unsubscribe", "Abmeldung senden": "Send request",
+    "Newsletter abmelden:": "Unsubscribe from newsletter:", "Abmeldung angefragt": "Asked to unsubscribe",
+    "Die App bereitet eine Mail an {address} vor. Gesendet wird sie erst, wenn du auf „Senden“ klickst.":
+        "The app prepares a message to {address}. It is sent only when you click “Send”.",
+    "Die App sendet deine Abmeldung an {host}. Der Absender hat diese Adresse in der Mail angegeben.":
+        "The app sends your request to unsubscribe to {host}. The sender named this address in the message.",
     "Ganze Domain": "Whole domain", "Domain von": "Domain of", "Sichten": "Review", "neu": "new", "Aufnehmen": "Add",
     "Absender und seine ganze Domain ins Adressbuch übernehmen": "Add the sender and their whole domain to the address book",
     "Ganze Domain aufnehmen:": "Add the whole domain:",

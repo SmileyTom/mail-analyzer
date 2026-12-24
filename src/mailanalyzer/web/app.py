@@ -1355,6 +1355,23 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
     ctx["received_count"] = len(by_name.get("received", []))
     ctx["attached_count"] = importing.count_attached(raw) if config.upload.enabled else 0
     ctx["dkim_count"] = len(by_name.get("dkim-signature", []))
+    if not raw_missing and ("list-unsubscribe" in by_name or "list-id" in by_name):
+        from .. import unsubscribe
+        if "verdict" in ctx and ctx["verdict"].level in ("red", "grey"):
+            ctx["newsletter"] = None        # the light says enough, or the check is still to come
+        else:
+            v = ctx.get("verdict")
+            if v is None:
+                ind = latest_results(s, msg.id).get("indicators")
+                data = ind.result if ind is not None and isinstance(ind.result, dict) else {}
+                v = verdict_of(s, msg, data.get("findings") or [], pending=msg.analysis_version < PIPELINE_VERSION,
+                               strict=ui.simple_strict)
+            offer = unsubscribe.offer(s, msg, raw, config, v, loc.folder.account_id if loc else None)
+            if v.level not in ("red", "grey") and offer.info.is_list and (
+                    offer.methods or offer.reason in (unsubscribe.UNKNOWN, unsubscribe.UNSURE) and (
+                        offer.info.page or offer.info.mailto)):
+                ctx["newsletter"] = offer
+                ctx["unsubscribed"] = unsubscribe.status_of(s, offer.account_id, offer.info.key)
     if tab == "message":
         shown, opened = (raw, e2eview.Opened("plain")) if raw_missing else e2eview.display_raw(s, request, msg, raw, True)
         ctx["opened"] = opened
@@ -3059,7 +3076,7 @@ def _backup_password_set(config: AppConfig) -> bool:
 
 
 # --------------------------------------------------------------- login routes
-from . import aboutweb, accountsweb, assistantweb, authweb, composeweb, contactsweb, mcpweb, setupweb  # noqa: E402  (need templates & helpers defined above)
+from . import aboutweb, accountsweb, assistantweb, authweb, composeweb, contactsweb, listsweb, mcpweb, setupweb  # noqa: E402  (need templates & helpers defined above)
 from . import brandsweb, usersweb  # noqa: E402
 from . import helpweb, keysweb, themeweb  # noqa: E402
 
@@ -3069,6 +3086,7 @@ app.include_router(authweb.router)
 app.include_router(composeweb.router)
 app.include_router(accountsweb.router)
 app.include_router(contactsweb.router)
+app.include_router(listsweb.router)
 app.include_router(mcpweb.router)
 app.include_router(assistantweb.router)
 app.include_router(usersweb.router)

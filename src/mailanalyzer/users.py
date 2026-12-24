@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from . import auth, tenancy
 from .models import (Account, AccountRecord, Action, AiOpinion, AiProvider, AiUsage, ApiToken, AppUser,
-                     AuthCredential, AuthSession, BackupState, DecryptedText, Contact, ContactAddress, ContactDomain, ContactTag, Draft, DraftAttachment,
+                     AuthCredential, AuthSession, BackupState, DecryptedText, Contact, ContactAddress, ContactDomain, ContactTag, Draft, DraftAttachment, ListUnsubscribe,
                      Event, Folder, HaLink, Location, LoginDaily, LoginEvent, McpCall, Message, MessageAccess,
                      MessageTag, MessageUserState, Outgoing, SavedSearch, SecurityAlert, Setting, SyncRun, Tag,
                      UserSetting, utcnow)
@@ -210,7 +210,7 @@ def delete_user(s: Session, user: AppUser) -> None:
         delete_account_data(s, account_ids)
         s.execute(delete(Event).where((Event.account_id.is_(None)) & (Event.owner_id == uid)))
         s.execute(delete(MessageTag).where(MessageTag.tag_id.in_(select(Tag.id).where(Tag.owner_id == uid))))
-        for model in (ContactTag, ContactDomain, ContactAddress):
+        for model in (ContactTag, ContactDomain, ContactAddress, ListUnsubscribe):
             s.execute(delete(model).where(model.owner_id == uid))
         for model in (Tag, SavedSearch, Contact, ApiToken, McpCall, AiOpinion, AiUsage, MessageUserState,
                       MessageAccess, UserSetting, AuthCredential, AuthSession, AccountRecord, DecryptedText):
@@ -250,7 +250,7 @@ def delete_account_data(s: Session, account_ids: list[str]) -> None:
     folder_ids = select(Folder.id).where(Folder.account_id.in_(account_ids))
     drafts = select(Draft.id).where(Draft.account_id.in_(account_ids))
     s.execute(delete(DraftAttachment).where(DraftAttachment.draft_id.in_(drafts)))
-    for model in (Draft, Outgoing, SyncRun, Action, BackupState):
+    for model in (Draft, Outgoing, SyncRun, Action, BackupState, ListUnsubscribe):
         s.execute(delete(model).where(model.account_id.in_(account_ids)))
     s.execute(delete(Location).where(Location.folder_id.in_(folder_ids)))
     s.execute(delete(Folder).where(Folder.account_id.in_(account_ids)))

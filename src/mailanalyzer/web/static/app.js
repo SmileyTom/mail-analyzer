@@ -663,6 +663,11 @@
     let info;
     try { info = await requestJSON(href, { headers: { "Accept": "application/json" } }); }
     catch (e) { toast(T("Fehlgeschlagen") + ": " + e.message, { error: true }); return; }
+    await askOpen(info);
+  }
+
+  // The question itself. True once the address was opened.
+  async function askOpen(info) {
     const box = document.createDocumentFragment(), risky = info.problems.length > 0;
     const add = function (cls, text) {
       const p = document.createElement("p");
@@ -689,12 +694,55 @@
         }
       },
     });
-    if (!go || !go.ok) return;
+    if (!go || !go.ok) return false;
     const a = document.createElement("a");
     a.href = info.url;
     a.rel = "noopener noreferrer";
     if (!info.mail) a.target = "_blank";
     a.click();
+    return true;
+  }
+
+  // Unsubscribe from a newsletter: always with a question that says where the request goes.
+  // If one way fails, the next one is offered. True once something was asked for.
+  async function unsubscribe(btn) {
+    const url = "/messages/" + btn.dataset.message + "/unsubscribe";
+    let info;
+    try { info = await requestJSON(url + "?account=" + encodeURIComponent(btn.dataset.account), { headers: { "Accept": "application/json" } }); }
+    catch (e) { toast(T("Fehlgeschlagen") + ": " + e.message, { error: true }); return false; }
+    if (!info.ways.length) {
+      await window.maAsk({ title: info.name, text: info.reason });
+      return false;
+    }
+    for (const way of info.ways) {
+      const body = { method: way.method, account: info.account };
+      if (way.method === "web") {
+        const problems = way.punycode ? [T("Achtung: Die Adresse enthält Sonderzeichen, die bekannten Buchstaben zum Verwechseln ähnlich sehen.") + " " + way.punycode] : [];
+        if (!await askOpen({ url: way.url, host: way.host, mail: false, problems: problems, openable: true })) return false;
+        try { await postJSON(url, body); }
+        catch (e) { toast(T("Fehlgeschlagen") + ": " + e.message, { error: true }); return false; }
+        return true;
+      }
+      const mail = way.method === "mail";
+      const go = await window.maAsk({
+        title: T("Newsletter abmelden:") + " " + info.name,
+        text: mail
+          ? T("Die App bereitet eine Mail an {address} vor. Gesendet wird sie erst, wenn du auf „Senden“ klickst.").replace("{address}", way.host)
+          : T("Die App sendet deine Abmeldung an {host}. Der Absender hat diese Adresse in der Mail angegeben.").replace("{host}", way.host + (way.punycode ? " (" + way.punycode + ")" : "")),
+        ok: mail ? T("Entwurf öffnen") : T("Abmeldung senden"),
+      });
+      if (!go || !go.ok) return false;
+      btn.disabled = true;
+      try {
+        const r = await postJSON(url, body);
+        if (r.draft) { if (!window.open(r.draft, "_blank")) location.assign(r.draft); }
+        else toast(T("Abmeldung angefragt"));
+        return true;
+      } catch (e) {
+        toast(e.message, { error: true });
+      } finally { btn.disabled = false; }
+    }
+    return false;
   }
 
   function afterPaneLoad() {
@@ -1559,6 +1607,11 @@
       } catch (e) { toast(T("Fehlgeschlagen") + ": " + e.message, { error: true }); addContact.disabled = false; return; }
       reloadPane();
       refreshListAndSidebar([addContact.dataset.message]);
+      return;
+    }
+    const unsub = t.closest(".unsubscribe");
+    if (unsub) {
+      if (await unsubscribe(unsub)) { if ($(".newsletters")) location.reload(); else reloadPane(); }
       return;
     }
     const tagRemove = t.closest(".tag-remove");

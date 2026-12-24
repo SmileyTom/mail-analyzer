@@ -491,3 +491,10 @@ login-protection:
     The app compares every sign-in with your earlier ones: country, network and device. It fends off
     wrong passwords quietly; for unusual sign-ins with the right password it asks for more.
   more: login-protection
+
+newsletters:
+  title: Unsubscribe from newsletters
+  text: >-
+    You can unsubscribe from newsletters of known, confirmed senders in the app. With unknown senders,
+    spam is the better choice.
+  more: newsletters

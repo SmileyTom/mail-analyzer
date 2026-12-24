@@ -14,15 +14,13 @@ import time
 from collections import Counter, OrderedDict, defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from email.parser import BytesHeaderParser
-from email.policy import compat32
 from statistics import median
 
-from sqlalchemy import case, exists, func, or_, select
+from sqlalchemy import and_, case, exists, func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from .analysis.dmarccheck import org_domain
-from . import tenancy
+from . import tenancy, unsubscribe
 from .db import session_scope
 from .models import AnalysisResult, Folder, Location, Message
 from .storage import RawStore
@@ -435,37 +433,29 @@ def cached(factory: sessionmaker[Session], days: int, account: str) -> Dashboard
 
 
 # ------------------------------------------------------- newsletter flag
-def is_list_raw(raw: bytes) -> bool:
-    end = raw.find(b"\r\n\r\n")
-    if end < 0:
-        end = raw.find(b"\n\n")
-    head = raw if end < 0 else raw[:end + 2]
-    try:
-        msg = BytesHeaderParser(policy=compat32).parsebytes(head)
-    except Exception:
-        return False
-    return bool(msg.get("List-Unsubscribe") or msg.get("List-Id"))
-
-
 def backfill_lists(factory: sessionmaker[Session], store: RawStore, stop: threading.Event | None = None,
                    batch: int = 500) -> int:
     done = 0
     while not (stop and stop.is_set()):
         with session_scope(factory) as s:
-            msgs = list(s.scalars(select(Message).where(Message.is_list.is_(None)).order_by(Message.id).limit(batch)))
+            msgs = list(s.scalars(select(Message).where(or_(
+                Message.is_list.is_(None), and_(Message.is_list.is_(True), Message.list_key.is_(None))))
+                .order_by(Message.id).limit(batch)))
             if not msgs:
                 break
             for m in msgs:
                 try:
-                    m.is_list = is_list_raw(store.get(m.sha256)[:200_000])
+                    info = unsubscribe.parse(store.get(m.sha256), m.from_addr)
+                    m.is_list, m.list_key = info.is_list, info.key if info.is_list else None
                 except Exception:
-                    m.is_list = False
+                    # a newsletter whose file is gone keeps its mark, without a name
+                    m.is_list, m.list_key = bool(m.is_list), ""
             done += len(msgs)
     return done
 
 
 def lists_loop(factory: sessionmaker[Session], store: RawStore, stop: threading.Event) -> None:
-    """Fill ``is_list`` for new and old messages – cheap, runs every few minutes."""
+    """Fill ``is_list`` and ``list_key`` for new and old messages – cheap, runs every few minutes."""
     while True:
         try:
             n = backfill_lists(factory, store, stop)

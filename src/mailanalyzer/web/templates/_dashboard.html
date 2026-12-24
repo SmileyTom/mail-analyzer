@@ -140,7 +140,7 @@
     <h3>{{ _("Größte Absender") }}</h3>
     {% if d.top_senders %}
     {{ bars(sender_rows) }}
-    {% if d.newsletter_share is not none %}<p class="muted small">{{ "%.0f"|format(d.newsletter_share) }} % {{ _("aller Mails sind Newsletter oder Verteiler (mit Abmelde-Link oder List-Id).") }}</p>{% endif %}
+    {% if d.newsletter_share is not none %}<p class="muted small">{{ "%.0f"|format(d.newsletter_share) }} % {{ _("aller Mails sind Newsletter oder Verteiler (mit Abmelde-Link oder List-Id).") }} <a href="/newsletters">{{ _("Übersicht") }}</a></p>{% endif %}
     {% else %}<p class="muted">{{ _("Keine Daten im gewählten Zeitraum.") }}</p>{% endif %}
   </section>
 

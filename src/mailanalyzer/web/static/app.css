@@ -1532,3 +1532,17 @@ table.grid.alerts tr.sev-warn td:first-child { border-left: 4px solid var(--caut
 .notify-settings details.notify-more > summary { cursor: pointer; padding: 6px 0 12px; color: var(--muted); }
 .notify-settings .quiet-range { white-space: nowrap; }
 .notify-settings .quiet-range input { width: auto; }
+
+/* newsletters */
+.newsletters .s-intro { max-width: 76ch; }
+.nl td { vertical-align: middle; }
+.nl td:first-child { overflow-wrap: anywhere; min-width: 11em; }
+.nl .nl-last { white-space: nowrap; }
+@media (max-width: 700px) {
+  table.grid.nl, .nl tbody { display: block; }
+  .nl thead { display: none; }
+  .nl tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .page > table.grid.nl td { border: 0; padding: 0 10px; }
+  .nl td:first-child, .nl td:last-child { flex: 1 0 calc(100% - 20px); }
+  .nl .num::after { content: " " attr(data-l); color: var(--muted); }
+}

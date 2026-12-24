@@ -496,3 +496,10 @@ login-protection:
     Die App vergleicht jede Anmeldung mit deinen bisherigen: Land, Netz und Gerät. Falsche Passwörter
     wehrt sie still ab; bei ungewöhnlichen Anmeldungen mit richtigem Passwort fragt sie nach.
   more: login-protection
+
+newsletters:
+  title: Newsletter abmelden
+  text: >-
+    Newsletter von bekannten, bestätigten Absendern kannst du aus der App abmelden. Bei unbekannten
+    Absendern ist Spam die bessere Wahl.
+  more: newsletters

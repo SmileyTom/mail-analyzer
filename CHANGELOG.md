@@ -30,6 +30,11 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   domain, and are marked “new” until you keep, tag, move or remove them under “Review”. Until then
   external content, direct links and notifications for contacts do not apply to them. For free mail
   domains this is off at first.
+- **Unsubscribe from newsletters:** “Unsubscribe …” in the open message, for confirmed senders you know. The
+  app asks first and shows where the request goes: one click (RFC 8058, only if a DKIM signature covers the
+  header fields), a prepared message you send yourself, or the web page. With unknown senders it advises
+  marking the message as spam instead. Statistics → Newsletters lists all newsletters with their number of
+  messages, and whether messages keep coming after you unsubscribed.
 - **Tag several messages at once:** “Tag …” in the selection bar, or the key `t` (for the selection,
   otherwise the open message). Ticks show which tags all selected messages carry, a dash those only
   some carry; typing finds a tag or creates a new one, Enter adds it. Undo – in the notice or with

@@ -44,6 +44,11 @@
   any more turns red. Contacts come first when writing; vCard import/export; a
   "Contacts" view shows only mail from your contacts. The address book lists
   contacts by initial letter and narrows the list while you type.
+* **Unsubscribe from newsletters** – only for confirmed senders you know, always
+  after a question that shows where the request goes: one click (RFC 8058, only with
+  a DKIM signature over the header fields; HTTPS to public addresses, no redirects),
+  a prepared message, or the web page. An overview lists all newsletters and
+  whether messages keep coming.
 * **Tags from the address book** – tags on a contact, one of its domains or a
   single address are added to new mail from there, but only if it is authenticated
   as usual: a forged message does not get them. A whole domain can be entered; new

@@ -50,7 +50,8 @@ DMARC pass, fail und ohne DMARC.
 - **Wann kommen Mails?** – Wochentag mal Uhrzeit.
 - **Zustelldauer** – typisch und bei 9 von 10 Mails höchstens, laut den Stationen der
   [Route](tab-route).
-- **Größte Absender** – mit dem Anteil an Newslettern und Verteilern.
+- **Größte Absender** – mit dem Anteil an Newslettern und Verteilern; die
+  [Übersicht](newsletters#uebersicht) zeigt sie einzeln, mit dem Knopf zum Abmelden.
 - **Speicher** – Platz pro Postfach, unabhängig vom Zeitraum.
 
 [[tip]]

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_unsub.html" import unsub_status with context %}
+{% block title %}{{ _("Newsletter – mail-analyzer") }}{% endblock %}
+{% block content %}
+<main class="page stats-page newsletters">
+  <h1>{{ _("Statistik") }}</h1>
+  <nav class="sub-tabs" aria-label="{{ _("Bereiche") }}"><a href="/stats">{{ _("Mails") }}</a><a href="/newsletters" class="active" aria-current="page">{{ _("Newsletter") }}</a><a href="/stats/logins">{{ _("Anmeldungen") }}</a></nav>
+  <p class="s-intro">{{ _("Newsletter und Verteiler in deinen Postfächern, die mit den meisten Mails zuerst. Mails im Spam-Ordner und im Papierkorb zählen nicht mit.") }} {{ help_link("newsletters") }}</p>
+  {% if rows %}
+  <table class="grid nl">
+    <thead><tr><th>{{ _("Absender") }}</th>{% if many %}<th>{{ _("Postfach") }}</th>{% endif %}<th class="num">{{ _("Spalte::Mails") }}</th><th class="num">{{ _("Ungelesen") }}</th><th>{{ _("Letzte Mail") }}</th><th>{{ _("Abmeldung") }}</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr>
+      <td><strong>{{ r.message.from_name or r.message.from_addr or "?" }}</strong><div class="muted small">{{ r.message.from_addr or "" }}</div></td>
+      {% if many %}<td class="nl-acc">{{ names.get(r.account_id, r.account_id) }}</td>{% endif %}
+      <td class="num" data-l="{{ _("Mails") }}"><a href="/mail?view=all&amp;q={{ ('from:' ~ (r.message.from_addr or ''))|urlencode }}">{{ r.count }}</a></td>
+      <td class="num" data-l="{{ _("ungelesen") }}">{{ r.unread }}</td>
+      <td class="nl-last">{{ r.last|dt }}</td>
+      <td>{% if r.status %}<span class="small{% if not r.status.still %} muted{% endif %}">{{ unsub_status(r.status) }}</span> {% endif %}<button type="button" class="{{ 'link' if r.status else 'btn' }} unsubscribe" data-message="{{ r.message.id }}" data-account="{{ r.account_id }}">{{ _("Erneut abmelden …") if r.status else _("Abmelden …") }}</button></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if total > rows|length %}<p class="muted small">{{ _("Gezeigt sind {n} von {total}.", n=rows|length, total=total) }}</p>{% endif %}
+  {% else %}<p class="muted">{{ _("Keine Newsletter gefunden. Neue Mails ordnet die App im Hintergrund zu; das dauert nach einem Update etwas.") }}</p>{% endif %}
+</main>
+{% endblock %}

@@ -50,7 +50,8 @@ fail and without DMARC.
 - **When does mail arrive?** – weekday × time of day.
 - **Delivery time** – typical, and the maximum for 9 out of 10 messages, according to the stations
   of the [route](tab-route).
-- **Top senders** – with the share of newsletters and mailing lists.
+- **Top senders** – with the share of newsletters and mailing lists; the
+  [overview](newsletters#uebersicht) shows them one by one, with the button to unsubscribe.
 - **Storage** – space per mailbox, independent of the period.
 
 [[tip]]

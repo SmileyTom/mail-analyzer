@@ -1,0 +1,8 @@
+{# What became of a request to unsubscribe. The app knows that it asked, not that the sender complied. #}
+{% macro unsub_status(un) -%}
+{%- if un.state == "draft" %}{{ _("Abmeldung vorbereitet, aber noch nicht gesendet:") }} <a href="/compose/{{ un.draft_id }}" target="_blank" rel="noopener">{{ _("Entwurf öffnen") }}</a>
+{%- elif un.state == "queued" %}{{ _("Die Abmeldung wird gerade per Mail gesendet.") }}
+{%- elif un.state == "opened" %}{{ _("Abmeldeseite geöffnet am {date}.", date=un.at|dt) }}{% if un.still %} <strong>{{ _("Es kommt weiter Post.") }}</strong>{% endif %}
+{%- else %}{{ _("Abmeldung angefragt am {date}.", date=un.at|dt) }}{% if un.still %} <strong>{{ _("Es kommt weiter Post – du kannst sie als Spam markieren.") }}</strong>{% endif %}
+{%- endif %}
+{%- endmacro %}
