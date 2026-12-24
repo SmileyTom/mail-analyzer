@@ -154,7 +154,7 @@ def test_the_frame_is_locked_in(client):       # noqa: F811
     assert csp["default-src"] == csp["connect-src"] == csp["form-action"] == csp["base-uri"] == "'none'"
     assert csp["sandbox"] == "allow-scripts" and csp["frame-ancestors"] == "'self'"
     assert "'unsafe-eval'" not in csp["script-src"] and "'unsafe-inline'" not in csp["script-src"]
-    script = re.search(r"<script>(.*)</script>", r.text, re.S)[1]
+    script = r.text.partition("<script>")[2].rpartition("</script>")[0]
     assert f"'sha256-{base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()}'" in csp["script-src"]
     assert "</script" not in (STATIC / "preview-frame.js").read_text()
     app = (STATIC / "app.js").read_text()
