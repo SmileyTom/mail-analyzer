@@ -33,6 +33,7 @@ from mailanalyzer.tenancy import ADMIN_ID
 from mailanalyzer.parsing import body_text, summarize
 from mailanalyzer.storage import RawStore
 from mailanalyzer.threads import key_from_raw
+from mailanalyzer.unsubscribe import list_key
 
 random.seed(7)
 NOW = datetime.now(timezone.utc).replace(second=0, microsecond=0)
@@ -325,7 +326,8 @@ def main(url: str, data_dir: str) -> None:
                           subject=sm.subject, from_name=sm.from_name, from_addr=sm.from_addr, to_addrs=sm.to_addrs,
                           date=sm.date, has_attachments=sm.has_attachments, snippet=sm.snippet,
                           body_text=body_text(raw), thread_key=key_from_raw(raw), first_seen_at=sm.date or NOW,
-                          is_list=b"List-Unsubscribe" in raw))
+                          is_list=b"List-Unsubscribe" in raw,
+                          list_key=list_key("", sm.from_addr) if b"List-Unsubscribe" in raw else None))
             s.flush()
             grant(s, ADMIN_ID, mid)
             s.add(Location(message_id=mid, folder_id=folders[(acc, folder)], uidvalidity=1, uid=uid,

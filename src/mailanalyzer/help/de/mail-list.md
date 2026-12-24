@@ -16,6 +16,7 @@ Ganz oben stehen Sammelansichten, darunter deine Postfächer mit ihren Ordnern.
 |---|---|
 | Alle Posteingänge | die Posteingänge aller Postfächer zusammen |
 | 👤 Kontakte | nur Mails von Absendern aus deinem [Adressbuch](contacts); oben wählst du „Posteingänge“ oder „auch archivierte“ |
+| Newsletter | öffnet die [Übersicht deiner Newsletter](newsletters#uebersicht) |
 | Alle Nachrichten | alles, aus allen Ordnern |
 | Auf Server gelöscht | Mails, die es auf dem Server nicht mehr gibt – die App behält eine Kopie ([mehr](actions#geloescht)) |
 | Hochgeladen | Mails, die du zur Prüfung [hochgeladen](upload) hast |

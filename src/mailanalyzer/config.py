@@ -248,7 +248,7 @@ def _secret(account_id: str, env: str | None, file: str | None) -> str:
 ALL_TABS = ["message", "indicators", "auth", "route", "crypto", "headers", "mime", "raw", "history"]
 # entries of the left sidebar a user may hide (Settings → Display → Sidebar); the
 # mailboxes themselves only fold
-SIDEBAR_ITEMS = ["inbox", "contacts", "all", "deleted", "uploads", "drafts", "outbox", "searches", "tags"]
+SIDEBAR_ITEMS = ["inbox", "contacts", "newsletters", "all", "deleted", "uploads", "drafts", "outbox", "searches", "tags"]
 
 
 def migrate_ui(data: dict) -> dict:

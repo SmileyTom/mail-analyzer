@@ -101,7 +101,7 @@ du, wo es etwas zu erfahren gibt.
 
 ## Seitenleiste {#seitenleiste}
 
-Welche Einträge links über deinen Postfächern stehen: Alle Posteingänge, Kontakte, Alle
+Welche Einträge links über deinen Postfächern stehen: Alle Posteingänge, Kontakte, Newsletter, Alle
 Nachrichten, Auf Server gelöscht, Hochgeladen, Entwürfe, Postausgang, Gespeicherte Suchen und Tags
 – soweit es sie in deiner Installation gibt. Ohne „Hochgeladen“ verschwinden auch der Knopf „Mail
 hochladen“ und das Ablegen von Dateien. Mehr unter [Einträge ausblenden](mail-list#ausblenden).

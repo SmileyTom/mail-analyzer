@@ -46,6 +46,7 @@ Filter haben die Form `schlüssel:wert`. Werte mit Leerzeichen setzt du in Anfü
 | `tag:phishing` | mit diesem [Tag](tags-searches) (ganzer Name) |
 | `is:contact` | Absender steht im [Adressbuch](contacts) |
 | `contact:"Anna Berg"` | Mails eines Kontakts – Name oder Adresse enthält den Wert |
+| `list:news.example.org` | ein [Newsletter](newsletters#uebersicht) oder Verteiler, nach seiner Kennung (`List-Id`) oder, wenn sie fehlt, nach der Absenderadresse |
 | `contact:mismatch` · `contact:changed` · `contact:ok` | Kontakt anders bestätigt als sonst · anders signiert · wie gewohnt ([mehr](contacts#bewertung)) |
 | `account:anna-example-org` | aus diesem Postfach – die Kennung steht in der Adresszeile, wenn du das Postfach unter [Postfächer](mailboxes#bearbeiten) bearbeitest |
 | `after:2025-01-01` | Datum am oder nach diesem Tag |

@@ -98,7 +98,7 @@ where there's something to learn.
 
 ## Sidebar {#seitenleiste}
 
-Which entries are listed on the left above your mailboxes: All inboxes, Contacts, All messages,
+Which entries are listed on the left above your mailboxes: All inboxes, Contacts, Newsletters, All messages,
 Deleted on server, Uploaded, Drafts, Outbox, Saved searches and Tags – as far as your installation
 has them. Without “Uploaded”, the “Upload message” button and dropping files go away too. More
 under [Hiding entries](mail-list#ausblenden).

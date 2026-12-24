@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import html
 import http.client
+import re
 import socket
 import threading
 from datetime import timedelta
@@ -10,7 +12,7 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import func, select
 
-from mailanalyzer import dashboard, netguard, unsubscribe as un
+from mailanalyzer import dashboard, netguard, search, unsubscribe as un
 from mailanalyzer.models import (AnalysisResult, Contact, ContactAddress, Draft, ListUnsubscribe, Location, Message,
                                  Outgoing, grant, utcnow)
 from test_compose import web  # noqa: F401  (a mailbox that can send)
@@ -298,6 +300,50 @@ def test_overview_and_mail_that_keeps_coming(web):  # noqa: F811
     page = web.get("/newsletters").text
     assert "Es kommt weiter Post" in page and page.count('class="btn unsubscribe"') == 1
     assert 'href="/newsletters"' in web.get("/stats").text
+
+
+def test_overview_order_search_and_links(web):  # noqa: F811
+    from urllib.parse import parse_qs, urlsplit
+    many = [add(web, n) for n in range(3)]
+    add(web, 8, content=raw(**{"List-Id": '<d"a|i.daily.example>', "X-N": "8"}), from_name="Zeitung 100%", from_addr="post@daily.example")
+    add(web, 9, content=raw(**{"List-Id": None, "X-N": "9"}), from_name="Verein", from_addr="info@club.example")
+    dashboard.backfill_lists(web.app.state.factory, web.app.state.store)
+    config = web.app.state.config
+    with web.app.state.factory() as s:
+        for m in s.scalars(select(Message)):
+            m.delivered_at = utcnow() - timedelta(days=1 if m.from_addr == "info@club.example" else 5 + m.id)
+        s.commit()
+
+        def names(**kw):
+            return [r.message.from_name for r in un.overview(s, config, **kw)[0]]
+
+        def find(q):
+            return s.scalars(search.apply(select(Message.id), q, "sqlite")[0]).all()
+        assert names()[0] == "Shop" and names(sort="last")[0] == "Verein"
+        assert names(q="0%") == ["Zeitung 100%"] and names(q="CLUB.example") == ["Verein"] and names(q="_") == []
+        assert names(q="news.shop") == ["Shop"]
+        rows, total = un.overview(s, config, limit=1)
+        assert len(rows) == 1 and total == 3
+        for r in un.overview(s, config)[0]:         # each link finds exactly the mail of its row
+            hits = find(un.search_query(r.key, r.account_id))
+            assert len(hits) == r.count and r.message.id in hits, r.key
+        assert sorted(find("list:News.shop.example")) == sorted(many)
+        assert len(find("-list:news.shop.example")) == 2
+    page = web.get("/newsletters?sort=last&q=e").text
+    assert page.index("Verein") < page.index("Zeitung") and 'aria-sort="descending"' in page and "Weitere anzeigen" not in page
+    assert "Keine Treffer" in web.get("/newsletters?q=nirgends").text and web.get("/newsletters?n=99999999&sort=x").status_code == 200
+    href = html.unescape(re.search(r'class="nl-name" href="([^"]+)"', web.get("/newsletters?q=daily").text)[1])
+    assert parse_qs(urlsplit(href).query)["q"][0].startswith("list:") and "Zeitung 100%" in web.get(href).text
+
+
+def test_more_newsletters_than_one_page(web, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(un, "PAGE", 2)
+    for n in range(3):
+        add(web, n, content=raw(**{"List-Id": None, "X-N": str(n)}), from_addr=f"l{n}@l{n}.example")
+    dashboard.backfill_lists(web.app.state.factory, web.app.state.store)
+    page = web.get("/newsletters?n=2").text
+    assert "Gezeigt sind 2 von 3" in page and 'href="/newsletters?n=4#nl-3"' in page
+    assert "Weitere anzeigen" not in web.get("/newsletters?n=4").text
 
 
 def test_backfill_names_lists_found_earlier(factory, store):

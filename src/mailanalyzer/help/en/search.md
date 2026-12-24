@@ -46,6 +46,7 @@ Upper and lower case don't matter.
 | `tag:phishing` | with this [tag](tags-searches) (full name) |
 | `is:contact` | sender is in the [address book](contacts) |
 | `contact:"Anna Berg"` | messages from a contact – name or address contains the value |
+| `list:news.example.org` | a [newsletter](newsletters#uebersicht) or mailing list, by its identifier (`List-Id`) or, without one, by the sender address |
 | `contact:mismatch` · `contact:changed` · `contact:ok` | contact authenticated differently than usual · signed differently · as usual ([more](contacts#bewertung)) |
 | `account:anna-example-org` | from this mailbox – its ID is in the address bar when you edit the mailbox under [Mailboxes](mailboxes#bearbeiten) |
 | `after:2025-01-01` | dated on or after this day |

@@ -12,6 +12,7 @@ Filters use ``key:value``; quote values with spaces: ``subject:"Ihre Rechnung"``
     tag:phishing         local tag
     is:contact           sender is in the address book
     contact:"Anna Berg"  mail from this contact (name or address)
+    list:news.example.org  newsletter, by its List-Id or, without one, the sender address
     contact:mismatch     contact, but authenticated differently than usual (also: changed, ok)
     account:gmx  after:2025-01-01  before:2025-02-01
     -dkim:pass           negate any filter with a leading "-"
@@ -46,7 +47,7 @@ class ParsedQuery:
     errors: list[str] = field(default_factory=list)
 
 
-KNOWN = {"from", "to", "subject", "d", "has", "is", "account", "after", "before", "tag", "risk", "contact",
+KNOWN = {"from", "to", "subject", "d", "has", "is", "account", "after", "before", "tag", "risk", "contact", "list",
          *AUTH_FIELDS}
 
 
@@ -149,6 +150,8 @@ def _condition(key: str, value: str, pq: ParsedQuery):
     if key == "tag":
         return exists(select(MessageTag.message_id).join(Tag, Tag.id == MessageTag.tag_id)
                       .where(MessageTag.message_id == Message.id, func.lower(Tag.name) == v))
+    if key == "list":       # the List-Id alone, or the whole key as the newsletter overview links it
+        return or_(Message.list_key == v, Message.list_key.startswith(v + "|", autoescape=True))
     if key == "account":
         return exists(select(Location.id).join(Folder, Location.folder_id == Folder.id)
                       .where(Location.message_id == Message.id, Folder.account_id == v))

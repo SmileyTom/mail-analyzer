@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from urllib.parse import urlencode
+
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
@@ -83,12 +85,23 @@ def unsubscribe_do(request: Request, message_id: int, payload: dict = Body(...))
 
 
 @router.get("/newsletters", response_class=HTMLResponse)
-def newsletters_page(request: Request):
+def newsletters_page(request: Request, sort: str = "count", q: str = "", n: int = un.PAGE):
     webapp = _webapp()
     config = request.app.state.config
+    sort = "last" if sort == "last" else "count"
+    n = min(max(n, un.PAGE), un.MAX_ROWS)
+    q = q.replace("\x00", "").strip()[:200]
+
+    def link(**change) -> str:
+        """This page with another order or more rows; what is the default stays out of the address."""
+        now = {"q": q, "sort": sort, "n": n, **change}
+        args = {k: v for k, v in now.items() if v and v != {"sort": "count", "n": un.PAGE}.get(k)}
+        return "/newsletters" + ("?" + urlencode(args) if args else "")
     with request.app.state.factory() as s:
-        rows, total = un.overview(s, config)
+        rows, total = un.overview(s, config, n, sort, q)
         names = {a.id: a.display_name for a in config.accounts}
         return webapp.templates.TemplateResponse(request, "newsletters.html", {
-            "ui": webapp.effective_ui(s, config), "rows": rows, "total": total, "names": names,
-            "many": len({r.account_id for r in rows}) > 1})
+            "ui": webapp.effective_ui(s, config), "rows": rows, "total": total, "names": names, "sort": sort, "q": q,
+            "link": link, "more": link(n=n + un.PAGE) if total > n and n < un.MAX_ROWS else "", "shown": n,
+            "mails": lambda r: "/mail?" + urlencode({"view": "all", "q": un.search_query(r.key, r.account_id)}),
+            "many": len(config.accounts) > 1})

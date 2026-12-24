@@ -5,16 +5,26 @@
 <main class="page stats-page newsletters">
   <h1>{{ _("Statistik") }}</h1>
   <nav class="sub-tabs" aria-label="{{ _("Bereiche") }}"><a href="/stats">{{ _("Mails") }}</a><a href="/newsletters" class="active" aria-current="page">{{ _("Newsletter") }}</a><a href="/stats/logins">{{ _("Anmeldungen") }}</a></nav>
-  <p class="s-intro">{{ _("Newsletter und Verteiler in deinen Postfächern, die mit den meisten Mails zuerst. Mails im Spam-Ordner und im Papierkorb zählen nicht mit.") }} {{ help_link("newsletters") }}</p>
+  <p class="s-intro">{{ _("Newsletter und Verteiler in deinen Postfächern. Ein Klick auf den Absender zeigt seine Mails. Mails im Spam-Ordner und im Papierkorb zählen nicht mit.") }} {{ help_link("newsletters") }}</p>
+  {% if rows or q %}
+  <div class="nl-tools">
+    <form method="get" action="/newsletters" role="search">
+      <input type="search" name="q" value="{{ q }}" maxlength="200" placeholder="{{ _("Name oder Adresse suchen") }}" aria-label="{{ _("Name oder Adresse suchen") }}">
+      {% if sort != "count" %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
+      <button type="submit">{{ _("Knopf::Suchen") }}</button>{% if q %} <a href="{{ link(q="", n=0) }}">{{ _("Alle anzeigen") }}</a>{% endif %}
+    </form>
+    <span class="nl-sort">{{ _("Sortieren:") }} {% for k, l in [("count", _("Spalte::Mails")), ("last", _("Letzte Mail"))] %}<a href="{{ link(sort=k, n=0) }}"{% if sort == k %} class="on" aria-current="true"{% endif %}>{{ l }}</a>{% endfor %}</span>
+  </div>
+  {% endif %}
   {% if rows %}
   <table class="grid nl">
-    <thead><tr><th>{{ _("Absender") }}</th>{% if many %}<th>{{ _("Postfach") }}</th>{% endif %}<th class="num">{{ _("Spalte::Mails") }}</th><th class="num">{{ _("Ungelesen") }}</th><th>{{ _("Letzte Mail") }}</th><th>{{ _("Abmeldung") }}</th></tr></thead>
+    <thead><tr><th>{{ _("Absender") }}</th>{% if many %}<th>{{ _("Postfach") }}</th>{% endif %}<th class="num"{% if sort == "count" %} aria-sort="descending"{% endif %}><a href="{{ link(sort="count", n=0) }}" title="{{ _("Die meisten Mails zuerst") }}">{{ _("Spalte::Mails") }}{% if sort == "count" %} <span aria-hidden="true">↓</span>{% endif %}</a></th><th class="num">{{ _("Ungelesen") }}</th><th{% if sort == "last" %} aria-sort="descending"{% endif %}><a href="{{ link(sort="last", n=0) }}" title="{{ _("Die neueste Mail zuerst") }}">{{ _("Letzte Mail") }}{% if sort == "last" %} <span aria-hidden="true">↓</span>{% endif %}</a></th><th>{{ _("Abmeldung") }}</th></tr></thead>
     <tbody>
     {% for r in rows %}
-    <tr>
-      <td><strong>{{ r.message.from_name or r.message.from_addr or "?" }}</strong><div class="muted small">{{ r.message.from_addr or "" }}</div></td>
+    <tr id="nl-{{ loop.index }}">
+      <td><a class="nl-name" href="{{ mails(r) }}" title="{{ _("Mails dieses Newsletters zeigen") }}">{{ r.message.from_name or r.message.from_addr or "?" }}</a><div class="muted small">{{ r.message.from_addr or "" }}</div></td>
       {% if many %}<td class="nl-acc">{{ names.get(r.account_id, r.account_id) }}</td>{% endif %}
-      <td class="num" data-l="{{ _("Spalte::Mails") }}"><a href="/mail?view=all&amp;q={{ ('from:' ~ (r.message.from_addr or ''))|urlencode }}">{{ r.count }}</a></td>
+      <td class="num" data-l="{{ _("Spalte::Mails") }}"><a href="{{ mails(r) }}">{{ r.count }}</a></td>
       <td class="num" data-l="{{ _("Ungelesen")|lower }}">{{ r.unread }}</td>
       <td class="nl-last">{{ r.last|dt }}</td>
       <td>{% if r.status %}<span class="small{% if not r.status.still %} muted{% endif %}">{{ unsub_status(r.status) }}</span> {% endif %}<button type="button" class="{{ 'link' if r.status else 'btn' }} unsubscribe" data-message="{{ r.message.id }}" data-account="{{ r.account_id }}">{{ _("Erneut abmelden …") if r.status else _("Abmelden …") }}</button></td>
@@ -22,7 +32,8 @@
     {% endfor %}
     </tbody>
   </table>
-  {% if total > rows|length %}<p class="muted small">{{ _("Gezeigt sind {n} von {total}.", n=rows|length, total=total) }}</p>{% endif %}
+  {% if total > rows|length %}<p class="nl-more"><span class="muted small">{{ _("Gezeigt sind {n} von {total}.", n=rows|length, total=total) }}</span>{% if more %} <a class="btn" href="{{ more }}#nl-{{ shown + 1 }}">{{ _("Weitere anzeigen") }}</a>{% endif %}</p>{% endif %}
+  {% elif q %}<p class="muted">{{ _("Keine Treffer.") }}</p>
   {% else %}<p class="muted">{{ _("Keine Newsletter gefunden. Neue Mails ordnet die App im Hintergrund zu; das dauert nach einem Update etwas.") }}</p>{% endif %}
 </main>
 {% endblock %}

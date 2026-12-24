@@ -43,7 +43,8 @@ def _display(web, shown: list[str], **extra):
 
 def test_everything_is_shown_by_default(web):
     page = web.get("/mail").text
-    for key in ("inbox", "all", "deleted", "uploads", "searches", "tags"):
+    assert page.index('data-side="newsletters"') < page.index('data-side="all"')
+    for key in ("inbox", "newsletters", "all", "deleted", "uploads", "searches", "tags"):
         assert f'data-side="{key}"' in page, key
     assert 'class="upload"' in page and 'data-upload="1"' in page
     settings = web.get("/settings?tab=display").text

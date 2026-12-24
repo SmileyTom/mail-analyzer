@@ -57,6 +57,13 @@ App nicht.
 ## Alle Newsletter auf einen Blick {#uebersicht}
 
 Unter [Statistik → Newsletter](/newsletters) steht jeder Newsletter und Verteiler mit der Zahl seiner
-Mails, den ungelesenen und dem Stand der Abmeldung. Die mit den meisten Mails stehen oben. Ein Klick auf
-die Zahl zeigt die Mails dieser Absenderadresse. Hast du denselben Newsletter in zwei Postfächern, steht
+Mails, den ungelesenen und dem Stand der Abmeldung. Schneller kommst du über **Newsletter** in der
+Seitenleiste dorthin. Den Eintrag kannst du [ausblenden](mail-list#ausblenden).
+
+- **Sortieren:** Ein Klick auf „Mails“ oder „Letzte Mail“ stellt die meisten oder die neuesten nach oben.
+- **Suchen:** Das Suchfeld findet Name und Adresse in allen Newslettern, nicht nur in den gezeigten.
+- **Mails ansehen:** Ein Klick auf den Absender oder die Zahl zeigt die Mails genau dieses Newsletters. Dort
+  stehen auch die aus Spam-Ordner und Papierkorb, die in der Übersicht nicht mitzählen.
+
+Hast du denselben Newsletter in zwei Postfächern, steht
 er zweimal da, denn jede Adresse muss einzeln abgemeldet werden.

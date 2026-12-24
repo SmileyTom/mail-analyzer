@@ -29,8 +29,8 @@ from email.parser import BytesHeaderParser
 from email.policy import compat32
 from urllib.parse import unquote, urlsplit
 
-from sqlalchemy import case, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import case, func, or_, select
+from sqlalchemy.orm import Session, aliased
 
 from . import netguard
 from .models import Draft, Folder, ListUnsubscribe, Location, Message, Outgoing, utcnow
@@ -325,24 +325,44 @@ class Row:
     status: Status | None
 
 
-def overview(s: Session, config, limit: int = 200) -> tuple[list[Row], int]:
-    """The user's newsletters per mailbox, most mail first; without junk and trash."""
+PAGE, MAX_ROWS = 200, 20_000
+
+
+def overview(s: Session, config, limit: int = PAGE, sort: str = "count", q: str = "") -> tuple[list[Row], int]:
+    """The user's newsletters per mailbox, without junk and trash: most mail first, or
+    (``sort="last"``) newest mail first. ``q``: part of the name, the address or the List-Id."""
     from .folderroles import folder_roles
+    from .search import ESC, contains_pattern
     by_account: dict[str, list[Folder]] = {}
     for f in s.scalars(select(Folder).where(Folder.removed_at.is_(None))):
         by_account.setdefault(f.account_id, []).append(f)
     skip = [fid for acc, folders in by_account.items()
             for fid, role in folder_roles(s, acc, folders, config.account(acc)).items()
             if role in ("junk", "trash", "sent", "drafts")]
-    n = func.count(func.distinct(Message.id))
-    stmt = (select(Message.list_key, Folder.account_id, n, func.max(_arrival()), func.max(Message.id),
+    n, last = func.count(func.distinct(Message.id)), func.max(_arrival())
+    stmt = (select(Message.list_key, Folder.account_id, n, last, func.max(Message.id),
                    func.count(func.distinct(case((~Location.flags.contains("\\Seen"), Message.id)))))
             .join(Location, Location.message_id == Message.id).join(Folder, Folder.id == Location.folder_id)
             .where(Message.is_list.is_(True), Message.list_key != "", Message.own_sent.is_(False),
                    Location.removed_at.is_(None), Location.folder_id.not_in(skip))
-            .group_by(Message.list_key, Folder.account_id).order_by(n.desc(), Message.list_key))
+            .group_by(Message.list_key, Folder.account_id)
+            .order_by(*((last.desc(),) if sort == "last" else (n.desc(), last.desc())), Message.list_key, Folder.account_id))
+    q = " ".join(q.replace("\x00", "").split())[:200]
+    if q:       # any mail of the newsletter may match, all of them are counted
+        like, other = contains_pattern(q), aliased(Message)
+        stmt = stmt.where(Message.list_key.in_(select(other.list_key).where(
+            other.is_list.is_(True), or_(other.from_name.ilike(like, escape=ESC), other.from_addr.ilike(like, escape=ESC),
+                                         other.list_key.ilike(like, escape=ESC)))))
     found = s.execute(stmt).all()
-    newest = {m.id: m for m in s.scalars(select(Message).where(Message.id.in_([r[4] for r in found[:limit]])))}
+    shown = found[:limit]
+    newest = {m.id: m for m in s.scalars(select(Message).where(Message.id.in_([r[4] for r in shown])))}
     asked = {(r.account_id, r.list_key): r for r in s.scalars(select(ListUnsubscribe))}
-    return [Row(key, acc, newest[mid], count, unread, last, status(s, asked.get((acc, key)), last))
-            for key, acc, count, last, mid, unread in found[:limit] if mid in newest], len(found)
+    return [Row(key, acc, newest[mid], count, unread, at, status(s, asked.get((acc, key)), at))
+            for key, acc, count, at, mid, unread in shown if mid in newest], len(found)
+
+
+def search_query(key: str, account_id: str) -> str:
+    """The search that finds the mail of a newsletter in one mailbox."""
+    def quoted(v: str) -> str:
+        return '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"' if re.search(r"[^\w.@|+=-]", v, re.A) else v
+    return f"list:{quoted(key)} account:{quoted(account_id)}"

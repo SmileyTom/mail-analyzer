@@ -913,6 +913,7 @@
   }
 
   function afterPaneLoad() {
+    fitPaneBar();
     initFrame();
     initPreviews();
     applyTagColors($("#pane"));
@@ -2345,6 +2346,26 @@
   }
   fitNav();
   window.addEventListener("resize", fitNav);
+
+  // The buttons of the open mail, by the same rule: all with text or all as icons. Measured on
+  // the reading pane, which also changes with the layout.
+  function fitPaneBar() {
+    const pane = $("#pane"), bar = $(".pane-bar", pane || document);
+    if (!pane || !bar) return;
+    pane.classList.remove("bar-icons");
+    bar.style.flexWrap = "nowrap";
+    const tight = mobileMq.matches || bar.scrollWidth > bar.clientWidth;
+    bar.style.flexWrap = "";
+    pane.classList.toggle("bar-icons", tight);
+  }
+  fitPaneBar();
+  if ($("#pane") && window.ResizeObserver) {
+    let last = 0;
+    new ResizeObserver(function (all) {
+      const w = Math.round(all[0].contentRect.width);
+      if (w !== last) { last = w; fitPaneBar(); }
+    }).observe($("#pane"));
+  }
 
   // Phone header: the links behind "⋯"
   document.addEventListener("click", function (ev) {

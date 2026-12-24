@@ -270,8 +270,11 @@ EN: dict[str, str] = {
     "Abmeldeseite geöffnet am {date}.": "Unsubscribe page opened on {date}.", "Es kommt weiter Post.": "Messages keep coming.",
     "Abmeldung angefragt am {date}.": "Asked to unsubscribe on {date}.",
     "Es kommt weiter Post – du kannst sie als Spam markieren.": "Messages keep coming – you can mark them as spam.",
-    "Newsletter und Verteiler in deinen Postfächern, die mit den meisten Mails zuerst. Mails im Spam-Ordner und im Papierkorb zählen nicht mit.":
-        "Newsletters and mailing lists in your mailboxes, those with the most messages first. Messages in the junk folder and the trash do not count.",
+    "Newsletter und Verteiler in deinen Postfächern. Ein Klick auf den Absender zeigt seine Mails. Mails im Spam-Ordner und im Papierkorb zählen nicht mit.":
+        "Newsletters and mailing lists in your mailboxes. A click on the sender shows its messages. Messages in the junk folder and the trash do not count.",
+    "Knopf::Suchen": "Search", "Alle anzeigen": "Show all", "Weitere anzeigen": "Show more",
+    "Die meisten Mails zuerst": "Most messages first", "Die neueste Mail zuerst": "Latest message first",
+    "Mails dieses Newsletters zeigen": "Show the messages of this newsletter",
     "Letzte Mail": "Latest message", "Gezeigt sind {n} von {total}.": "Showing {n} of {total}.",
     "Keine Newsletter gefunden. Neue Mails ordnet die App im Hintergrund zu; das dauert nach einem Update etwas.":
         "No newsletters found. The app sorts new messages in the background; after an update this takes a while.",

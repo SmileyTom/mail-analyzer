@@ -444,7 +444,7 @@ SEARCH_HELP = ("Search syntax of mail-analyzer. Free text searches subject, send
                "message text. Filters: "
                "from: to: subject: dkim: spf: dmarc: arc: (pass, fail, none, softfail, temperror, permerror), "
                "d:<dkim domain>, has:attachment, is:unread, is:flagged, is:deleted, is:upload, is:contact, "
-               "is:suspicious, risk:high|warn|ok, tag:<name>, contact:<name>, contact:mismatch, account:<id>, "
+               "is:suspicious, risk:high|warn|ok, tag:<name>, contact:<name>, contact:mismatch, list:<List-Id>, account:<id>, "
                "after:YYYY-MM-DD, before:YYYY-MM-DD. Prefix a filter with - to negate it; quote values with "
                "spaces, e.g. subject:\"Ihre Rechnung\".")
 

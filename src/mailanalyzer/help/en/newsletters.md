@@ -57,6 +57,13 @@ there.
 ## All newsletters at a glance {#uebersicht}
 
 [Statistics → Newsletters](/newsletters) lists every newsletter and mailing list with the number of its
-messages, the unread ones and the state of your request. Those with the most messages come first. A click
-on the number shows the messages from this sender address. If you get the same newsletter in two mailboxes,
+messages, the unread ones and the state of your request. **Newsletters** in the sidebar takes you there
+faster. You can [hide](mail-list#ausblenden) that entry.
+
+- **Sort:** a click on “Messages” or “Latest message” puts the most or the newest on top.
+- **Search:** the search field finds names and addresses in all newsletters, not only in those shown.
+- **See the messages:** a click on the sender or the number shows the messages of exactly this newsletter.
+  Those in the junk folder and the trash are listed there too, although the overview does not count them.
+
+If you get the same newsletter in two mailboxes,
 it's listed twice, because each address has to be unsubscribed separately.

@@ -98,6 +98,10 @@ a { color: var(--accent); text-decoration: none; }
 :where(button:not([class]), button.secondary):hover:not(:disabled), .btn:hover { border-color: var(--accent); }
 :where(a.btn) { display: inline-block; text-decoration: none; }
 :where(button, .btn):disabled { opacity: .5; cursor: default; }
+/* Fields take the colours of the theme everywhere, also on pages that do not style them */
+:where(input:not([type=checkbox], [type=radio], [type=color], [type=range], [type=file], [type=hidden]), select, textarea) {
+  font: inherit; padding: 4px 8px; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+:where(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
 :where(button, .btn, a, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px; }
 .muted { color: var(--muted); font-weight: normal; }
@@ -403,7 +407,7 @@ table.route td.n { color: var(--muted); }
 /* ------------------------------------------- reading pane: one fixed action bar
    At the top of the pane and sticky: archive, junk, trash … stay at the same place for
    every mail, whatever the height of the verdict. Toggle labels keep the width of the
-   longer text; labels give way to the icons when the pane is narrow. */
+   longer text. */
 .pane { container-type: inline-size; }
 .pane-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
   padding: 7px 14px; background: var(--bg); border-bottom: 1px solid var(--line); }
@@ -434,11 +438,9 @@ table.route td.n { color: var(--muted); }
 .pb-menu.pb-left .pb-pop { left: 0; right: auto; }
 .pb-pop a { padding: 7px 14px; color: var(--fg); white-space: nowrap; }
 .pb-pop a:hover, .pb-pop a:focus-visible { background: var(--accent-bg); text-decoration: none; }
-.mail.density-compact .pane-bar .lbl { display: none; }
-@container (max-width: 1080px) { .pane-bar .pb-gap ~ .pb-group .lbl { display: none; } }
-@container (max-width: 860px) { .pane-bar .tg { display: none; } }
-@container (max-width: 760px) { .pane-bar [data-act="move"] .lbl { display: none; } }
-@container (max-width: 640px) { .pane-bar .lbl { display: none; } .pane-bar { padding: 6px 10px; } }
+/* like the menu: all texts, or icons only when they do not fit (app.js fitPaneBar) – the texts stay for screen readers */
+.pane.bar-icons .pane-bar .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@container (max-width: 640px) { .pane-bar { padding: 6px 10px; } }
 
 /* icons only – the texts stay readable for screen readers */
 @media (min-width: 761px) {
@@ -1561,3 +1563,17 @@ table.grid.alerts tr.sev-warn td:first-child { border-left: 4px solid var(--caut
 .att-preview iframe { display: block; width: 100%; height: 0; border: 1px solid var(--line); border-radius: var(--r-s); background: #fff; box-sizing: border-box; }
 .pdf-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 0.9286rem; }
 .pdf-bar[hidden] { display: none; }
+
+/* newsletters: search, order, more */
+.nl-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 10px; }
+.nl-tools form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 0 1 420px; }
+.nl-tools input[type=search] { flex: 1 1 200px; min-width: 0; }
+.nl-sort { display: none; font-size: 0.9286rem; color: var(--muted); }
+.nl-sort a { margin-left: 8px; padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--r-pill); }
+.nl-sort a.on { background: var(--accent-bg); color: var(--fg); font-weight: 600; }
+.nl th a { color: inherit; white-space: nowrap; }
+.nl th a:hover, .nl th[aria-sort] a { color: var(--accent); }
+.nl .nl-name { font-weight: 600; }
+.nl tr:target { scroll-margin-top: 40px; }
+.nl-more { display: flex; align-items: center; gap: 12px; }
+@media (max-width: 760px) { .nl-sort { display: inline; } .nl-tools form { flex-basis: 100%; } }

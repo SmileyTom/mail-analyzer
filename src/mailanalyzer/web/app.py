@@ -1044,7 +1044,7 @@ def _sidebar_extras(s: Session) -> dict:
             "tag_list": [(t, tag_counts.get(t.id, 0)) for t in s.scalars(select(Tag).order_by(Tag.name))]}
 
 
-SIDEBAR_LABELS = {"inbox": "Alle Posteingänge", "contacts": "Kontakte", "all": "Alle Nachrichten",
+SIDEBAR_LABELS = {"inbox": "Alle Posteingänge", "contacts": "Kontakte", "newsletters": "Newsletter", "all": "Alle Nachrichten",
                   "deleted": "Auf Server gelöscht", "uploads": "Hochgeladen", "drafts": "Entwürfe",
                   "outbox": "Postausgang", "searches": "Gespeicherte Suchen", "tags": "Tags"}
 
@@ -1053,7 +1053,7 @@ def sidebar_offered(config: AppConfig) -> list[str]:
     """Sidebar entries this installation can show at all – the ones the settings offer
     to hide. In upload-only mode "Hochgeladen" is the main view and stays."""
     only = upload_only(config)
-    on = {"inbox": not only, "contacts": not only, "all": not only, "deleted": not only,
+    on = {"inbox": not only, "contacts": not only, "newsletters": not only, "all": not only, "deleted": not only,
           "uploads": config.upload.enabled and not only,
           "drafts": bool(config.sending_accounts), "outbox": bool(config.sending_accounts)}
     return [k for k in SIDEBAR_ITEMS if on.get(k, True)]

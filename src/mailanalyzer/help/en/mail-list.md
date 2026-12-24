@@ -16,6 +16,7 @@ At the top are combined views, below them your mailboxes with their folders.
 |---|---|
 | All inboxes | the inboxes of all mailboxes together |
 | 👤 Contacts | only mail from senders in your [address book](contacts); at the top you choose “Inboxes” or “archived too” |
+| Newsletters | opens the [overview of your newsletters](newsletters#uebersicht) |
 | All messages | everything, from every folder |
 | Deleted on server | messages that no longer exist on the server – the app keeps a copy ([more](actions#geloescht)) |
 | Uploaded | messages you [uploaded](upload) for checking |

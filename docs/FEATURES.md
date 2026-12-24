@@ -188,7 +188,7 @@ Free text searches subject, sender, recipients and body. Filters:
 `from:` `to:` `subject:` `dkim:` `spf:` `dmarc:` `arc:` (pass, fail, none, softfail,
 temperror, permerror …), `d:<dkim domain>`, `has:attachment`, `is:deleted`,
 `is:upload`, `is:unread`, `is:flagged`, `risk:high|warn|ok` (`is:suspicious` =
-`risk:high`), `tag:<name>`, `is:contact`, `contact:<name>`, `contact:mismatch`, `account:<id>`, `after:YYYY-MM-DD`, `before:YYYY-MM-DD`. Prefix a
+`risk:high`), `tag:<name>`, `is:contact`, `contact:<name>`, `contact:mismatch`, `list:<List-Id>`, `account:<id>`, `after:YYYY-MM-DD`, `before:YYYY-MM-DD`. Prefix a
 filter with `-` to negate it; quote values containing spaces.
 
 ## How deletions and moves are detected
