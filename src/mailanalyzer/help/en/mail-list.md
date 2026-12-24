@@ -64,7 +64,8 @@ signs help you keep track:
 - your tags below the subject – a click on one [filters the view](tags-searches#filtern).
 
 New messages appear by themselves: the page checks every 20 seconds and keeps the open message,
-your selection and the scroll position. At the bottom, “← Newer” and “Older →” turn the page.
+your selection and the scroll position. At the bottom, “← Newer” and “Older →” turn the page,
+in a search by relevance “← Back” and “Next →”.
 
 Opening a message does not mark it as read – unless you switch that on for the mailbox (“Mark as
 read when opened”, see [Mailboxes](mailboxes#zugriff)).

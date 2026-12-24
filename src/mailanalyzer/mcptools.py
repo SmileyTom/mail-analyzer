@@ -195,7 +195,7 @@ class Tools:
                                         decrypted_for=_ai_decrypted_for(s) if body else None)
             if pq and pq.errors:
                 raise ToolError("; ".join(pq.errors))
-            score = search.rank(pq, body=body) if pq and order == "relevance" and pq.text else None
+            score = search.rank(pq) if pq and order == "relevance" and pq.text else None
             stmt = (stmt.order_by(score.desc(), Message.date.desc().nulls_last()) if score is not None
                     else stmt.order_by(Message.date.desc().nulls_last(), Message.id.desc()))
             total = s.scalar(select(func.count()).select_from(stmt.order_by(None).subquery()))
@@ -203,7 +203,9 @@ class Tools:
             ids = [m.id for m in rows]
             locs, flags, contacts = _locations(s, ids), _flags(s, ids), contact_addresses(s)
             red, known = lookalike_ids(s, rows), known_orgs(s)
-            return {"query": query, "total": total, "offset": offset,
+            hint = {"hint": "Unknown filter searched as text. Did you mean " + " ".join(h for h, _ in pq.hints) + " ?"
+                    } if pq and pq.hints else {}
+            return {"query": query, "total": total, "offset": offset, **hint,
                     "messages": [_summary(m, locs, flags, contacts, self.base_url, red, known) for m in rows]}
 
     # --------------------------------------------------------------- message
@@ -441,7 +443,9 @@ def _fill(text: str, params: dict) -> str:
 
 # --------------------------------------------------------- tool catalogue
 SEARCH_HELP = ("Search syntax of mail-analyzer. Free text searches subject, sender, recipients and – from access level \"body\" on – the "
-               "message text. Filters: "
+               "message text. Words match by their beginning (from 3 characters on) and must all appear; "
+               "\"exact phrase\" in quotes, -word excludes, OR (upper case) between words means one of them. A domain or "
+               "address also finds mail sent from there. Filters: "
                "from: to: subject: dkim: spf: dmarc: arc: (pass, fail, none, softfail, temperror, permerror), "
                "d:<dkim domain>, has:attachment, is:unread, is:flagged, is:deleted, is:upload, is:contact, "
                "is:suspicious, risk:high|warn|ok, tag:<name>, contact:<name>, contact:mismatch, list:<List-Id>, account:<id>, "

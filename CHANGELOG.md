@@ -85,6 +85,15 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Changed
 
+- **The search finds more, and exactly what you ask for:** a word also finds longer ones that begin with it (from three
+  characters on). Quotes search for exactly these words in this order. `-word` and `-"a phrase"` exclude, `OR` (now
+  only in capitals) means one of the words – everywhere the same, also in decrypted messages and for the AI. A domain or an address also finds the
+  messages sent from there. Saved searches keep working; their free text can find more than before.
+- **Faster search by relevance:** the message text is no longer read a second time for sorting. Whole words come before
+  beginnings of words, newer messages slightly before older ones. The page links then say “Back” and “Next”.
+- **Search filters:** `von:`, `an:`, `betreff:`, `nach:` and `vor:` work as well, dates also as `01.02.2025`. For a
+  typing error such as `form:anna` the app suggests the right filter. `is:unread` no longer counts messages that
+  are in no folder any more.
 - **The page of a contact** saves every change at once and says so; errors stay at the field. Removed
   addresses and domains come back with “Undo”. Tags are suggested in their colours, rarely needed settings
   are folded, and a “?” explains every term.

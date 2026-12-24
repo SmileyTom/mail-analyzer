@@ -876,12 +876,12 @@ def ha_app(request) -> bool:
 templates.env.globals["ha_app"] = ha_app
 
 
-def _highlight(text: str | None, words: list[str]) -> Markup:
+def _highlight(text: str | None, words: list[search.Term]) -> Markup:
     """Escape text and wrap search words in <mark>."""
     text = text or ""
-    if not words:
+    pat = search.highlight_pattern(words)
+    if pat is None:
         return Markup.escape(text)
-    pat = re.compile("|".join(re.escape(w) for w in sorted(words, key=len, reverse=True)), re.I)
     out, pos = [], 0
     for m in pat.finditer(text):
         out.append(Markup.escape(text[pos:m.start()]))
@@ -891,18 +891,17 @@ def _highlight(text: str | None, words: list[str]) -> Markup:
     return Markup("").join(out)
 
 
-def _excerpt(msg, words: list[str], width: int = 70) -> Markup:
+def _excerpt(msg, words: list[search.Term], width: int = 70) -> Markup:
     """Snippet for the list; while searching, the passage of the body that
     contains a search word when the normal snippet does not."""
     snippet = msg.snippet or ""
-    if words and not any(w in snippet.lower() for w in words) and msg.body_text:
+    pat = search.highlight_pattern(words)
+    if pat is not None and not pat.search(snippet) and msg.body_text:
         body = " ".join(msg.body_text.split())
-        low = body.lower()
-        hits = [i for i in (low.find(w) for w in words) if i >= 0]
-        if hits:
-            i = min(hits)
-            start = max(0, i - width)
-            snippet = ("… " if start else "") + body[start:i + width * 2] + " …"
+        hit = pat.search(body)
+        if hit:
+            start = max(0, hit.start() - width)
+            snippet = ("… " if start else "") + body[start:hit.start() + width * 2] + " …"
     return _highlight(snippet, words)
 
 
@@ -1531,7 +1530,8 @@ def mail(
                 q.strip(), page, ui.page_size, request.app.state.dialect, threads=ui.threads,
                 order="date" if order == "date" else "relevance", accounts=[a.id for a in config.accounts],
                 tags=tag_filter)
-        hl_terms = search.terms(search.parse(q.strip())) if q.strip() else []
+        parsed = search.parse(q.strip())
+        hl_terms = search.terms(parsed)
         selected = s.get(Message, msg) if msg else None
         pane = _pane_context(request, s, selected, tab, loc, remote) if selected else None
         if current_folder:
@@ -1616,6 +1616,7 @@ def mail(
             "upload_retention": upload_retention(s, config),
             "compose_counts": composeweb.counts(s) if config.sending_accounts else None,
             "search_errors": search_errors,
+            "search_hints": [] if special else parsed.hints,
             "special": special, "saved": saved, "error": error, **extra,
         })
 

@@ -142,7 +142,7 @@ def test_odd_input_gets_400_not_500(web):  # noqa: F811
 def test_long_search_is_cut():
     from mailanalyzer import search
     pq = search.parse("a\x00b " + "x" * 50_000)
-    assert pq.text[0] == "ab" and sum(len(t) for t in pq.text) < search.MAX_QUERY
+    assert pq.text[0].text == "ab" and sum(len(t.text) for t in pq.text) < search.MAX_QUERY
 
 
 def test_header_text_stays_on_one_line():

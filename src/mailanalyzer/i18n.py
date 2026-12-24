@@ -539,6 +539,8 @@ EN: dict[str, str] = {
     "(kein Betreff)": "(no subject)", "gelöscht": "deleted", "markiert": "flagged", "Anhang": "Attachment", "Aufbau": "Structure",
     "Auffälligkeiten: kritisch (Links/Anhänge/Absender)": "Indicators: critical (links/attachments/sender)",
     "Keine Nachrichten.": "No messages.", "← Neuere": "← Newer", "Ältere →": "Older →",
+    "← Zurück": "← Back", "Weiter →": "Next →", "Meintest du": "Did you mean",
+    "OR verbindet nur Suchwörter, keine Filter.": "OR only joins search words, not filters.",
     "Keine Nachricht ausgewählt": "No message selected", "Verschieben nach …": "Move to …",
     "Ordner filtern": "Filter folders", "Abbrechen": "Cancel",
     "Name des neuen Ordners": "Name of the new folder",
@@ -921,8 +923,8 @@ EN: dict[str, str] = {
         "Sender not allowed – only addresses of the configured mailboxes", "Kein Empfänger angegeben": "No recipient given",
     "Zu spät – die Mail ist schon unterwegs": "Too late – the mail is already on its way",
     "Aktion nicht möglich": "Action not possible",
-    "Freitext sucht in Betreff, Absender, Empfänger und Text. Filter: from: to: subject: dkim: spf: dmarc: d: has:attachment is:unread is:flagged is:suspicious tag: contact: account: after:JJJJ-MM-TT before:JJJJ-MM-TT – mit - davor ausschließen. Alle Filter unter Hilfe (?).":
-        "Free text searches subject, sender, recipients and text. Filters: from: to: subject: dkim: spf: dmarc: d: has:attachment is:unread is:flagged is:suspicious tag: contact: account: after:YYYY-MM-DD before:YYYY-MM-DD – prefix with - to exclude. All filters under Help (?).",
+    "Freitext sucht Wortanfänge in Betreff, Absender, Empfänger und Text, mit Anführungszeichen genau diese Wörter. Filter: from: to: subject: dkim: spf: dmarc: d: has:attachment is:unread is:flagged is:suspicious tag: contact: account: after:JJJJ-MM-TT before:JJJJ-MM-TT – mit - davor ausschließen. Alle Filter unter Hilfe (?).":
+        "Free text finds beginnings of words in subject, sender, recipients and text, with quotes exactly these words. Filters: from: to: subject: dkim: spf: dmarc: d: has:attachment is:unread is:flagged is:suspicious tag: contact: account: after:YYYY-MM-DD before:YYYY-MM-DD – prefix with - to exclude. All filters under Help (?).",
     "Von dieser Mail ist nur der Kopf gespeichert (sie war zu groß) – weiterleiten mit Anhängen geht nicht. "
     "Bitte im Mailprogramm weiterleiten.":
         "Only the header section of this mail is stored (it was too large) – it cannot be forwarded with "

@@ -1,6 +1,13 @@
 """Search query parsing.
 
-Free text is matched with Postgres full-text search (SQLite: LIKE).
+Free text finds words by their beginning, from three characters on: ``rechn``
+finds "Rechnung". All words must appear.
+
+    "ihre rechnung"      exactly these words in this order
+    -wort  -"foo bar"    without this word or phrase
+    rechnung OR mahnung  one of them (upper case; words side by side bind closer than OR)
+    example.org          also finds mail sent from this domain or address
+
 Filters use ``key:value``; quote values with spaces: ``subject:"Ihre Rechnung"``.
 
     from:paypal.com  to:me@x.de  subject:rechnung
@@ -14,21 +21,24 @@ Filters use ``key:value``; quote values with spaces: ``subject:"Ihre Rechnung"``
     contact:"Anna Berg"  mail from this contact (name or address)
     list:news.example.org  newsletter, by its List-Id or, without one, the sender address
     contact:mismatch     contact, but authenticated differently than usual (also: changed, ok)
-    account:gmx  after:2025-01-01  before:2025-02-01
+    account:gmx  after:2025-01-01  before:2025-02-01     (also 01.02.2025)
+    von: an: betreff: nach: vor:     German names of from: to: subject: after: before:
     -dkim:pass           negate any filter with a leading "-"
 """
 
 from __future__ import annotations
 
+import difflib
 import re
-import shlex
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import Select, and_, case, exists, func, literal, not_, or_, select
+from sqlalchemy import Select, Text, and_, case, cast, exists, func, literal, not_, or_, select, union
+from sqlalchemy.dialects.postgresql import ARRAY
 
 from . import tenancy
-from .models import Contact, ContactAddress, Folder, Location, Message, MessageTag, MessageUserState, Tag
+from .models import (Contact, ContactAddress, DecryptedText, Folder, Location, Message, MessageTag, MessageUserState,
+                     Tag, utcnow)
 
 FTS_DOCUMENT = (
     "coalesce(message.subject, '') || ' ' || coalesce(message.from_name, '') || ' ' || "
@@ -40,40 +50,160 @@ AUTH_FIELDS = {"dkim": Message.auth_dkim, "spf": Message.auth_spf, "dmarc": Mess
 HELP = __doc__
 
 
+# Where a word begins and ends in a text – written so that Python (SQLite) and Postgres read it
+# the same way, and as the Postgres parser splits words: an address or a domain is one word,
+# so "firma" does not begin inside "info@firma.de".
+_BEGIN = r"(?:^|_|[^\w.@]|(?:^|\W|_)\.)"
+_END = r"(?=$|_|[^\w.@]|\.(?:$|\W|_))"
+_BETWEEN = r"(?:\W|_)+"
+PREFIX_FROM = 3       # characters from which a word also finds longer ones
+MAX_TERM = 500        # characters; Postgres refuses words over 2047 bytes
+
+
+@dataclass(frozen=True)
+class Term:
+    """A word or a phrase of the free text."""
+
+    text: str
+    exact: bool = False       # in quotes: exactly these words
+    negated: bool = False
+
+    @property
+    def pieces(self) -> list[str]:
+        return re.findall(r"[^\W_]+", self.text)
+
+    @property
+    def prefix(self) -> bool:
+        return not self.exact and len(self.text) >= PREFIX_FROM
+
+    @property
+    def address(self) -> bool:
+        """Looks like a domain or an address: also searched in the senders."""
+        return bool(re.fullmatch(r"[^\s@]*@[^\s@]+|[\w-]+(\.[\w-]+)*\.[^\W\d_]{2,}", self.text))
+
+    @property
+    def begun_address(self) -> bool:
+        return self.address and len(self.pieces) > 1 and "@" in self.text[1:] and "." not in self.text.split("@")[-1]
+
+    def pattern(self, whole: bool | None = None) -> str:
+        """Regular expression for a hit; ``whole``: whole words only."""
+        whole = not self.prefix if whole is None else whole
+        return "(?i)" + _BEGIN + _BETWEEN.join(map(re.escape, self.pieces)) + (_END if whole else "")
+
+    @property
+    def tsquery(self) -> str:
+        """Operand for to_tsquery; in quotes Postgres splits it like the mail."""
+        return "'" + self.text.replace("\\", "\\\\").replace("'", "''") + "'" + (":*" if self.prefix else "")
+
+
 @dataclass
 class ParsedQuery:
-    text: list[str] = field(default_factory=list)
+    # free text: one of the alternatives (OR), all terms of it
+    alternatives: list[list[Term]] = field(default_factory=list)
     filters: list[tuple[str, str, bool]] = field(default_factory=list)  # key, value, negated
     errors: list[str] = field(default_factory=list)
+    hints: list[tuple[str, str]] = field(default_factory=list)  # probably meant: filter, whole search
+
+    @property
+    def text(self) -> list[Term]:
+        return [t for alt in self.alternatives for t in alt]
 
 
 KNOWN = {"from", "to", "subject", "d", "has", "is", "account", "after", "before", "tag", "risk", "contact", "list",
          *AUTH_FIELDS}
+ALIASES = {"von": "from", "an": "to", "betreff": "subject", "nach": "after", "vor": "before"}
+# not filters, but what somebody may try
+MEANT = {"absender": "from", "sender": "from", "empfänger": "to", "recipient": "to", "kontakt": "contact",
+         "konto": "account", "postfach": "account", "mailbox": "account", "risiko": "risk"}
 
 
 MAX_QUERY = 1000      # characters of a search; NUL cannot be stored or compared in Postgres
+
+_KEY = re.compile(r"([^\W\d_]+):(?=\S)")
+
+
+def _quoted(q: str, i: int, single: bool = False) -> tuple[str, int] | None:
+    """The quoted text that begins at ``i`` and the position after it, or None
+    when no quote opens there or it is never closed."""
+    m = None
+    if q[i:i + 1] == '"':
+        m = re.compile(r'"((?:[^"\\]|\\.)*)"', re.S).match(q, i)
+        if m:
+            return re.sub(r'\\(["\\])', r"\1", m.group(1)), m.end()
+    elif q[i:i + 1] in ("„", "“", "”"):
+        m = re.compile(r'.([^“”"]*)[“”"]', re.S).match(q, i)
+    elif single and q[i:i + 1] == "'":
+        m = re.compile(r"'([^']*)'(?=\s|$)").match(q, i)
+    return (m.group(1), m.end()) if m else None
+
+
+def _meant(key: str, value: str) -> str | None:
+    """The filter somebody probably meant by an unknown one."""
+    key = key.lower()
+    if len(key) < 3 or value.startswith("//"):       # "re:", "https://…"
+        return None
+    names = [k for k in (*KNOWN, *ALIASES) if len(k) >= 3]
+    return MEANT.get(key) or next(iter(difflib.get_close_matches(key, sorted(names), 1, 0.75)), None)
 
 
 def parse(q: str) -> ParsedQuery:
     out = ParsedQuery()
     q = (q or "").replace("\x00", "")[:MAX_QUERY]
-    try:
-        tokens = shlex.split(q)
-    except ValueError:
-        tokens = q.split()
-    for tok in tokens:
-        neg = tok.startswith("-") and ":" in tok
-        body = tok[1:] if neg else tok
-        key, sep, value = body.partition(":")
-        if sep and key.lower() in KNOWN and value:
-            out.filters.append((key.lower(), value, neg))
+    alts: list[list[Term]] = [[]]
+    i, last, or_after_filter = 0, "", False
+    while i < len(q):
+        if q[i].isspace():
+            i += 1
+            continue
+        start = i
+        neg = q[i] == "-" and i + 1 < len(q) and not q[i + 1].isspace()
+        i += neg
+        phrase = _quoted(q, i)
+        if phrase:
+            text, i = phrase
+            key = None
         else:
-            out.text.append(tok)
+            key = _KEY.match(q, i)
+            value = _quoted(q, key.end(), single=True) if key else None
+            if value is None:
+                end = re.compile(r"\S+").match(q, i).end()
+                value = (q[key.end():end] if key else "", end)
+            text = (key.group(0) + value[0]) if key else q[i:value[1]]
+            i = value[1]
+        name = key.group(1).lower() if key else ""
+        name = ALIASES.get(name, name)
+        if name in KNOWN and value[0]:
+            out.filters.append((name, value[0], neg))
+            or_after_filter = or_after_filter or last == "or"
+            last = "filter"
+            continue
+        if not phrase and not neg and text in ("OR", "AND"):
+            if text == "OR":
+                or_after_filter = or_after_filter or last == "filter"
+                alts.append([])
+                last = "or"
+            continue
+        meant = _meant(name, value[0]) if key else None
+        if meant:
+            new = q[start:key.start()] + meant + q[key.end(1):i]
+            out.hints.append((new, q[:start] + new + q[i:]))
+        alts[-1].append(Term(text.strip()[:MAX_TERM], exact=bool(phrase), negated=neg))
+        last = "word"
+    # punctuation alone ("Müller - Angebot") is no word; it counts only when nothing else was typed
+    words = [[t for t in alt if t.pieces] for alt in alts]
+    if not any(words):
+        words = [[t for t in alt if t.text and not t.negated] for alt in alts] if not out.filters else []
+    out.alternatives = [alt for alt in words if alt]
+    if or_after_filter:
+        out.errors.append("OR verbindet nur Suchwörter, keine Filter.")
     return out
 
 
 def _date(value: str) -> datetime | None:
+    german = re.fullmatch(r"(\d{1,2})\.(\d{1,2})\.(\d{4})", value, re.ASCII)
     try:
+        if german:
+            return datetime(int(german[3]), int(german[2]), int(german[1]), tzinfo=timezone.utc)
         return datetime.fromisoformat(value).replace(tzinfo=timezone.utc)
     except ValueError:
         return None
@@ -137,7 +267,11 @@ def _condition(key: str, value: str, pq: ParsedQuery):
             has = exists(select(Location.id).where(Location.message_id == Message.id,
                                                    Location.removed_at.is_(None),
                                                    Location.flags.contains(flag)))
-            return not_(has) if v in ("unread", "ungelesen") else has
+            if v not in ("unread", "ungelesen"):
+                return has
+            # a mail that is in no folder any more (deleted, uploaded) is not waiting to be read
+            return and_(not_(has), exists(select(Location.id).where(Location.message_id == Message.id,
+                                                                     Location.removed_at.is_(None))))
     if key == "contact":
         if v in ("mismatch", "abweichend", "changed", "ok"):
             return Message.contact_check == {"abweichend": "mismatch"}.get(v, v)
@@ -219,44 +353,113 @@ class TagFilter:
 
 
 def tag_query(name: str) -> str:
-    """The search for one tag; quotes and backslashes in the name are escaped for shlex."""
+    """The search for one tag; quotes and backslashes in the name are escaped."""
     return 'tag:"' + name.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def terms(pq: ParsedQuery) -> list[str]:
-    """Free-text words to rank and highlight (negated words excluded)."""
-    out = []
-    for t in pq.text:
-        t = t.strip()
-        if t and not t.startswith("-") and t.upper() not in ("OR", "AND") and len(t) >= 2:
-            out.append(t.lower())
-    return out[:10]
+def terms(pq: ParsedQuery) -> list[Term]:
+    """Free-text terms to rank and highlight (negated ones excluded)."""
+    return [t for t in dict.fromkeys(pq.text) if not t.negated and len(t.text) >= 2 and t.pieces][:10]
 
 
-# Where a word is found matters: subject and sender count more than the body.
-RANK_WEIGHTS = ((Message.subject, 8), (Message.from_name, 5), (Message.from_addr, 5),
-                (Message.to_addrs, 2), (Message.body_text, 1))
+def highlight_pattern(words: list[Term]) -> re.Pattern | None:
+    """Finds the terms in a text for display; unlike the search also inside addresses."""
+    parts = [r"(?<![^\W_])" + _BETWEEN.join(map(re.escape, t.pieces)) + ("" if t.prefix else r"(?![^\W_])")
+             for t in sorted(words, key=lambda t: len(t.text), reverse=True)]
+    return re.compile("|".join(parts), re.I) if parts else None
 
 
-def rank(pq: ParsedQuery, body: bool = True):
-    """Relevance score (higher = better) or None without free text. Works the
-    same on Postgres and SQLite; only evaluated for rows that already match."""
+def rank(pq: ParsedQuery):
+    """Relevance score (higher = better) or None without free text. Subject and
+    sender decide, whole words before beginnings; the message text is not read
+    again (that took most of the time), newer mail wins a little."""
     words = terms(pq)
     if not words:
         return None
     score = literal(0)
-    for w in words:
-        pat = contains_pattern(w)
-        for col, weight in RANK_WEIGHTS:
-            if col is Message.body_text and not body:
-                continue
+    for t in words:
+        pat = contains_pattern(t.text)
+        for col, whole, begins in ((Message.subject, 8, 6), (Message.from_name, 5, 4)):
+            # the cheap comparison first: the regular expressions only run on its hits
+            score = score + case((col.ilike(pat, escape=ESC), case(
+                (col.regexp_match(t.pattern(whole=True)), whole),
+                (col.regexp_match(t.pattern()), begins), else_=0)), else_=0)
+        for col, weight in ((Message.from_addr, 5), (Message.to_addrs, 2)):
             score = score + case((col.ilike(pat, escape=ESC), weight), else_=0)
         # whole subject equals the search: best hit
-        score = score + case((func.lower(Message.subject) == w, 10), else_=0)
-    return score
+        score = score + case((func.lower(Message.subject) == t.text.lower(), 10), else_=0)
+    now = utcnow()
+    return score + case((Message.date >= now - timedelta(days=30), 2),
+                        (Message.date >= now - timedelta(days=365), 1), else_=0)
 
 
-HEADER_COLUMNS = (Message.subject, Message.from_addr, Message.from_name, Message.to_addrs)
+HEADER_COLUMNS = (Message.subject, Message.from_name, Message.from_addr, Message.to_addrs)
+
+
+def _document(*columns):
+    doc = func.coalesce(columns[0], "")
+    for col in columns[1:]:
+        doc = doc + " " + func.coalesce(col, "")
+    return doc
+
+
+def _from_address(value: str):
+    """Mail from this address or domain (or one below it)."""
+    addr, v = func.lower(func.coalesce(Message.from_addr, "")), value.lower()
+    inside = contains_pattern(v)
+    pats = [inside] if v.startswith("@") else [inside[1:], "%@" + inside[1:], "%." + inside[1:]]
+    return or_(*(addr.like(p, escape=ESC) for p in pats))
+
+
+def _any_of(pq: ParsedQuery, one) -> object:
+    """The free text as a condition; ``one(term)`` is the condition of a term."""
+    return or_(*(and_(*(not_(one(t)) if t.negated else one(t) for t in alt)) for alt in pq.alternatives))
+
+
+def _in_text(doc):
+    """Condition of a term by looking at the text itself (without the index)."""
+    def one(t: Term):
+        if not t.pieces:
+            return or_(*(func.coalesce(c, "").ilike(contains_pattern(t.text), escape=ESC) for c in HEADER_COLUMNS))
+        hit = doc.regexp_match(t.pattern())
+        return or_(hit, _from_address(t.text)) if t.address else hit
+    return one
+
+
+def _in_index(pq: ParsedQuery):
+    """The free text as a condition for the database function ma_search
+    (migration 0039): under row-level security the index could not be used
+    directly; the ids are filtered as usual."""
+    def found(query: str, patterns: list[str] = ()):
+        return select(func.ma_search(query, cast(list(patterns) or None, ARRAY(Text))))
+
+    def one(t: Term):
+        if not t.pieces:
+            return _in_text(None)(t)
+        phrase = len(t.pieces) > 1 and (t.exact or t.negated) and not t.address
+        if t.begun_address:       # "info@firm": no word of its own yet, but the beginning of one
+            hits = found(f"'{t.pieces[0]}':*", [t.pattern()])
+        else:
+            hits = found(t.tsquery, [t.pattern()] if phrase else [])
+        if t.address:
+            hits = union(hits, select(Message.id).where(_from_address(t.text)).correlate(None))
+        return Message.id.in_(hits)
+
+    def simple(t: Term) -> bool:
+        return bool(t.pieces) and not t.address and (len(t.pieces) == 1 or not (t.exact or t.negated))
+
+    if all(all(map(simple, alt)) and any(not t.negated for t in alt) for alt in pq.alternatives):
+        return Message.id.in_(found(" | ".join(
+            "(" + " & ".join(("!" if t.negated else "") + t.tsquery for t in alt) + ")" for alt in pq.alternatives)))
+    conds = []
+    for alt in pq.alternatives:
+        together = [t for t in alt if t.pieces and not t.address and not t.negated]
+        parts = [Message.id.in_(found(" & ".join(t.tsquery for t in together),
+                                      [t.pattern() for t in together if t.exact and len(t.pieces) > 1]))
+                 ] if together else []
+        parts += [not_(one(t)) if t.negated else one(t) for t in alt if t not in together]
+        conds.append(and_(*parts))
+    return or_(*conds)
 
 
 def apply(stmt: Select, q: str, dialect: str, body: bool = True,
@@ -272,27 +475,18 @@ def apply(stmt: Select, q: str, dialect: str, body: bool = True,
         c = _condition(key, value, pq)
         if c is not None:
             conds.append(not_(c) if neg else c)
-    if pq.text:
-        text = " ".join(pq.text)
-        text_conds = []
-        if dialect == "postgresql" and body:
-            # index search in the database function ma_fts (migration 0016): under row-level
-            # security the index could not be used directly; the ids are filtered as usual
-            text_conds.append(Message.id.in_(select(func.ma_fts(text))))
-        else:
-            for word in pq.text:
-                w = contains_pattern(word)
-                cols = HEADER_COLUMNS + ((Message.body_text,) if body else ())
-                text_conds.append(or_(*(col.ilike(w, escape=ESC) for col in cols)))
-        words = [w for w in pq.text if w.strip() and not w.startswith("-") and w.upper() not in ("OR", "AND")]
-        if decrypted_for and words:
-            from .models import DecryptedText
-            dec = select(DecryptedText.message_id).where(DecryptedText.owner_id == decrypted_for, *(
-                or_(DecryptedText.subject.ilike(contains_pattern(w), escape=ESC),
-                    DecryptedText.body_text.ilike(contains_pattern(w), escape=ESC)) for w in words))
-            conds.append(or_(and_(*text_conds), Message.id.in_(dec)))
-        else:
-            conds.extend(text_conds)
+    if pq.alternatives:
+        columns = HEADER_COLUMNS + ((Message.body_text,) if body else ())
+        text = _in_index(pq) if dialect == "postgresql" and body else _any_of(pq, _in_text(_document(*columns)))
+        if decrypted_for:
+            # an encrypted mail is judged by all of its text, so that an excluded word counts there too
+            mine = DecryptedText.owner_id == decrypted_for
+            doc = _document(*columns, DecryptedText.subject, DecryptedText.body_text)
+            hits = (select(DecryptedText.message_id).join(Message, Message.id == DecryptedText.message_id)
+                    .where(mine, _any_of(pq, _in_text(doc))).correlate(None))
+            text = or_(and_(text, Message.id.not_in(select(DecryptedText.message_id).where(mine))),
+                       Message.id.in_(hits))
+        conds.append(text)
     if conds:
         stmt = stmt.where(and_(*conds))
     return stmt, pq

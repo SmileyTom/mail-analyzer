@@ -18,9 +18,18 @@ Just type words. The app finds what appears in the subject, sender name, sender 
 recipients or body; with several words, all of them must appear. Search terms are highlighted in the
 list, and for hits in the body the matching passage is shown.
 
+| Input | Finds |
+|---|---|
+| `invoi` | words that begin like this: “invoice”, “invoices” (from three characters on, shorter ones only as a whole word) |
+| `"invoice"` | exactly this word |
+| `"your invoice"` | exactly these words in a row |
+| `invoice -reminder` | without words beginning with “reminder”; also with a phrase: `-"your invoice"` |
+| `invoice OR reminder` | one of the two (`OR` in capitals, only between search words) |
+| `example.com` | the domain in the text, and messages sent from there or from a subdomain |
+
 [[tip]]
-Free text looks for whole words. For part of a word use a filter: `subject:invoi` also finds
-“invoice” and “invoices”.
+Part of a word in the middle does not count in free text: `port` does not find “airport”. For that
+there is the filter `subject:port`.
 [[/tip]]
 
 ## Filters {#filter}
@@ -38,7 +47,7 @@ Upper and lower case don't matter.
 | `risk:high` · `risk:warn` · `risk:ok` | level of the [indicators](tab-indicators): critical, hint, clean |
 | `is:suspicious` | same as `risk:high` |
 | `has:attachment` | with an attachment |
-| `is:unread` · `is:read` | unread or read |
+| `is:unread` · `is:read` | unread or read – unread only while the message is in a folder |
 | `is:flagged` | flagged (star) |
 | `is:deleted` | deleted on the server |
 | `is:upload` | uploaded by you |
@@ -55,7 +64,11 @@ Upper and lower case don't matter.
 A leading `-` negates a filter: `-from:newsletter` excludes everything whose sender contains
 “newsletter”.
 
-An unknown value (such as `is:whatever`) or an invalid date shows up as a notice above the list.
+Five filters also have German names: `von:`, `an:`, `betreff:`, `nach:` (dated on or after) and `vor:`.
+A date may also be written `01.02.2025` (day first).
+
+An unknown value (such as `is:whatever`) or an invalid date shows up as a notice above the list. For
+a typing error in the name, such as `form:anna`, the app suggests the right filter.
 
 ## Combining {#kombinieren}
 
@@ -79,7 +92,8 @@ in:** appears above the list – choose “Everywhere” or just the current fol
 ## Sorting {#sortierung}
 
 With free text the app sorts by **Relevance**: hits in the subject count most, then the sender, then
-recipients, and finally the body. **Sort:** switches to **Date**. Without free text the list is
+recipients, and finally the body. Whole words come before
+beginnings of words, newer messages slightly before older ones. **Sort:** switches to **Date**. Without free text the list is
 always sorted by date.
 
 ## Saving a search {#speichern}

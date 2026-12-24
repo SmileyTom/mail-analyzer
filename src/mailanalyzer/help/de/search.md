@@ -18,9 +18,18 @@ Tippe einfach Wörter ein. Gefunden wird, was in Betreff, Absendername, Absender
 Empfängern oder im Text vorkommt; mehrere Wörter müssen alle vorkommen. Die Suchbegriffe werden
 in der Liste hervorgehoben, und bei Treffern im Text erscheint die passende Textstelle.
 
+| Eingabe | Findet |
+|---|---|
+| `rechn` | Wörter, die so beginnen: „Rechnung“, „Rechnungen“ (ab drei Zeichen, kürzere nur als ganzes Wort) |
+| `"rechnung"` | genau dieses Wort |
+| `"ihre rechnung"` | genau diese Wörter hintereinander |
+| `rechnung -mahnung` | ohne Wörter, die mit „mahnung“ beginnen; auch mit Wortgruppe: `-"ihre rechnung"` |
+| `rechnung OR mahnung` | eins von beiden (`OR` groß geschrieben, nur zwischen Suchwörtern) |
+| `example.com` | die Domain im Text und Mails, die von dort oder einer Subdomain kommen |
+
 [[tip]]
-Der Freitext sucht nach ganzen Wörtern. Für einen Wortteil nimm einen Filter:
-`subject:rechn` findet auch „Rechnung“ und „Rechnungen“.
+Ein Wortteil in der Mitte zählt im Freitext nicht: `rechnung` findet „Jahresabrechnung“ nicht.
+Dafür gibt es den Filter `subject:rechnung`.
 [[/tip]]
 
 ## Filter {#filter}
@@ -38,7 +47,7 @@ Filter haben die Form `schlüssel:wert`. Werte mit Leerzeichen setzt du in Anfü
 | `risk:high` · `risk:warn` · `risk:ok` | Stufe der [Auffälligkeiten](tab-indicators): kritisch, Hinweis, unauffällig |
 | `is:suspicious` | dasselbe wie `risk:high` |
 | `has:attachment` | mit Anhang |
-| `is:unread` · `is:read` | ungelesen bzw. gelesen |
+| `is:unread` · `is:read` | ungelesen bzw. gelesen – ungelesen nur, solange die Mail in einem Ordner liegt |
 | `is:flagged` | markiert (Stern) |
 | `is:deleted` | auf dem Server gelöscht |
 | `is:upload` | von dir hochgeladen |
@@ -56,10 +65,11 @@ Ein vorangestelltes `-` verneint einen Filter: `-from:newsletter` schließt alle
 Absender „newsletter“ enthält.
 
 Einige Werte gehen auch auf Deutsch: `has:anhang`, `is:ungelesen`, `is:gelesen`, `is:markiert`,
-`is:gelöscht`, `is:kontakt`, `is:verdächtig`, `contact:abweichend`.
+`is:gelöscht`, `is:kontakt`, `is:verdächtig`, `contact:abweichend`. Fünf Filter haben auch deutsche
+Namen: `von:`, `an:`, `betreff:`, `nach:` (Datum ab) und `vor:`. Ein Datum darf auch `01.02.2025` heißen.
 
 Ein unbekannter Wert (etwa `is:irgendwas`) oder ein ungültiges Datum erscheint als Hinweis über
-der Liste.
+der Liste. Bei einem Tippfehler im Namen wie `form:anna` schlägt die App den passenden Filter vor.
 
 ## Kombinieren {#kombinieren}
 
@@ -83,7 +93,8 @@ Standardmäßig sucht die App **überall**. Bist du in einem Ordner oder einer S
 ## Sortierung {#sortierung}
 
 Mit Freitext sortiert die App nach **Relevanz**: Treffer im Betreff zählen am meisten, dann
-Absender, dann Empfänger, zuletzt der Text. Über **Sortieren:** schaltest du auf **Datum** um.
+Absender, dann Empfänger, zuletzt der Text. Ganze Wörter stehen vor Wortanfängen, neuere Mails
+leicht vor älteren. Über **Sortieren:** schaltest du auf **Datum** um.
 Ohne Freitext ist die Liste immer nach Datum sortiert.
 
 ## Suche speichern {#speichern}

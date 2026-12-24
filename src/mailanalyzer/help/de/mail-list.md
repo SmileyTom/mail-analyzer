@@ -66,7 +66,7 @@ Kleine Zeichen helfen beim Überblick:
 
 Neue Mails erscheinen von selbst: Die Seite schaut alle 20 Sekunden nach und behält dabei die
 geöffnete Mail, deine Auswahl und die Scroll-Position. Unten wechseln „← Neuere“ und
-„Ältere →“ die Seite.
+„Ältere →“ die Seite, bei einer Suche nach Relevanz „← Zurück“ und „Weiter →“.
 
 Eine Mail zu öffnen markiert sie nicht als gelesen – außer du schaltest das im Postfach ein
 („Beim Öffnen als gelesen markieren“, siehe [Postfächer](mailboxes#zugriff)).
