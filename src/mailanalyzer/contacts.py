@@ -20,7 +20,6 @@ stays off. Mail from before the tag was set is left alone.
 
 from __future__ import annotations
 
-import re
 from datetime import datetime, timezone
 from email.utils import getaddresses
 from types import SimpleNamespace
@@ -37,12 +36,14 @@ MODES = ("learn", "learned", "manual", "off")
 MAX_AUTO = 250      # addresses per domain that join by themselves
 MAX_TAGS = 20       # per contact, domain or address
 MAX_DOMAINS = 50    # per contact
-_ADDR = re.compile(r"[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+")
 
 
 def norm_address(addr: str | None) -> str | None:
     a = (addr or "").strip().strip("<>").lower()
-    return a if _ADDR.fullmatch(a) else None
+    local, at, domain = a.partition("@")
+    # by hand, not with a pattern: that took long for very long input that is not an address
+    ok = local and at and "." in domain[1:-1] and not any(ch in "@<>" or ch.isspace() for ch in local + domain)
+    return a if ok else None
 
 
 def contact_addresses(s: Session) -> dict[str, int]:

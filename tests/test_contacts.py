@@ -189,3 +189,15 @@ def test_remote_content_for_confirmed_contacts(client):
     assert f'src="/messages/{kid}/body"' in client.get(f"/messages/{kid}/pane").text
     page = client.get("/contacts").text
     assert '<a href="/mail?view=all&q=from%3Abild%40example.org"' in page
+
+
+def test_addresses_are_checked_quickly():
+    import time
+    from mailanalyzer.contacts import norm_address
+    assert norm_address(" <Anna@Example.org> ") == "anna@example.org"
+    for bad in ("", "anna", "@example.org", "anna@", "anna@org", "anna@.org", "anna@org.", "a@b@c.org", "a b@c.org", "a<b@c.org", "a@c .org"):
+        assert norm_address(bad) is None, bad
+    start = time.monotonic()
+    for bad in ("!" * 200_000, "a@" + "." * 200_000 + "@", "a@" + "b." * 100_000 + "@"):
+        assert norm_address(bad) is None
+    assert time.monotonic() - start < 2
