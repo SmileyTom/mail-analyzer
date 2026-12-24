@@ -13,7 +13,11 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   a tag in the list or in the open message filters by it at once, a second click removes the filter.
   A search applies on top of the filter and starts in the filtered view. The filter ends when another
   folder is opened; “Tag filter when changing folders” under Settings → Appearance → Message list
-  keeps it instead. Clicking a tag in the sidebar still shows all its messages.
+  keeps it instead.
+- **Tags of the current view in the sidebar:** the sidebar lists only the tags that occur in the open
+  folder, view or search, with their number there, and a click filters it. “All messages” lists every
+  tag. To see every tag everywhere and jump to all its messages as before, switch off “Show only the
+  tags of the current view” under Settings → Appearance → Sidebar.
 - **Tag several messages at once:** “Tag …” in the selection bar, or the key `t` (for the selection,
   otherwise the open message). Ticks show which tags all selected messages carry, a dash those only
   some carry; typing finds a tag or creates a new one, Enter adds it. Undo – in the notice or with
@@ -51,6 +55,8 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Changed
 
+- The menu at the top has icons and marks the open page more clearly. When the window gets too narrow
+  for the texts, it shows the icons only, with the name on hover; the search field keeps its room.
 - The editor has a bar with a large “Send” button and “Attach files” that stays in view: at the bottom,
   on a phone at the top. The text field uses the full height of the window.
 - After “Send” the app says that the message is sent on its own and the window can be closed. Undo is

@@ -1052,14 +1052,22 @@ def tag_sort_key(name: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFKD", name.lower()) if not unicodedata.combining(c))
 
 
-def side_tags(tag_list: list, order: str, folded: set[str]) -> dict:
-    """The tag group of the sidebar: used tags by count (or name), unused ones last."""
+def view_tag_counts(s: Session, stmt) -> dict[int, int]:
+    """{tag: number of mails with it} for what a view shows (``_list_base``)."""
+    ids = stmt.with_only_columns(Message.id)
+    return dict(s.execute(select(MessageTag.tag_id, func.count()).where(MessageTag.message_id.in_(ids))
+                          .group_by(MessageTag.tag_id)).all())
+
+
+def side_tags(tag_list: list, order: str, folded: set[str], in_view: bool = False) -> dict:
+    """The tag group of the sidebar: used tags by count (or name), unused ones last.
+    ``in_view``: the numbers are those of the open view, a click filters it."""
     rows = [(t, n, tag_sort_key(t.name)) for t, n in tag_list]
     used = sorted((r for r in rows if r[1]), key=(lambda r: (-r[1], r[2])) if order == "count" else (lambda r: r[2]))
     unused = sorted((r for r in rows if not r[1]), key=lambda r: r[2])
     return {"rows": used + unused, "order": order, "top": TAG_TOP, "limited": len(rows) >= TAG_LIMIT_FROM,
             "show_all": ":tags-all" in folded, "filter": len(rows) >= TAG_FILTER_FROM,
-            "folded": ":tags" in folded}
+            "folded": ":tags" in folded, "in_view": in_view}
 
 
 def _contacts_unseen(s: Session, accounts: list[str]) -> int | None:
@@ -1481,6 +1489,17 @@ def mail(
         side_hidden = sidebar_hidden(ui, config)
         folded = _folded(request)
         extras = _sidebar_extras(s)
+        tag_rows, tags_in_view = extras["tag_list"], ui.sidebar_tags_view
+        if tags_in_view and "tags" not in side_hidden and tag_rows:
+            shown_view = "all" if search_all else view
+            if special:                  # drafts and outbox carry no tags
+                tag_rows = []
+            elif shown_view != "all" or (current_folder and not search_all) or q.strip():
+                stmt, _, _, _ = _list_base(s, shown_view, None if search_all else current_folder, q.strip(),
+                                           request.app.state.dialect, [a.id for a in config.accounts])
+                here = view_tag_counts(s, stmt)
+                # a tag being filtered by stays, even when nothing here has it
+                tag_rows = [(t, here.get(t.id, 0)) for t, _ in tag_rows if t.id in here or t.id in tag_filter.ids]
         red = lookalike_ids(s, [m for m, _, _ in messages])
         return templates.TemplateResponse(request, "mail.html", {
             "ui": ui,
@@ -1488,8 +1507,8 @@ def mail(
             "folded": folded,
             "sidebar": _sidebar(s, config, folded, current_folder),
             **extras,
-            "tag_side": side_tags(extras["tag_list"], "name" if request.cookies.get(TAG_ORDER_COOKIE) == "name"
-                                  else "count", folded),
+            "tag_side": side_tags(tag_rows, "name" if request.cookies.get(TAG_ORDER_COOKIE) == "name"
+                                  else "count", folded, tags_in_view),
             "tag_filter": tag_filter,
             "tag_chips": _tag_chips(extras["tag_list"], tag_filter),
             "list_scope": list_scope,
@@ -1570,8 +1589,7 @@ def mail_tags(request: Request, view: str = "inbox", folder: int | None = None, 
         stmt, _, _, _ = _list_base(s, view, current, q.strip(), request.app.state.dialect,
                                    [a.id for a in config.accounts])
         ids = stmt.with_only_columns(Message.id).distinct().subquery()
-        counts = dict(s.execute(select(MessageTag.tag_id, func.count()).where(
-            MessageTag.message_id.in_(select(ids.c.id))).group_by(MessageTag.tag_id)).all())
+        counts = view_tag_counts(s, stmt)
         tagged = select(MessageTag.message_id).join(Tag, Tag.id == MessageTag.tag_id)
         untagged = s.scalar(select(func.count()).select_from(ids).where(ids.c.id.not_in(tagged))) or 0
         rows = side_tags([(t, counts.get(t.id, 0)) for t in s.scalars(select(Tag))], "count", set())["rows"]
@@ -2841,7 +2859,8 @@ def _sidebar_values(form, current: dict, config: AppConfig) -> dict:
         return {}
     offered, shown = sidebar_offered(config), set(form.getlist("sidebar_show"))
     keep = [k for k in current.get("sidebar_hidden") or [] if k not in offered]
-    return {"sidebar_hidden": keep + [k for k in offered if k not in shown]}
+    return {"sidebar_hidden": keep + [k for k in offered if k not in shown],
+            "sidebar_tags_view": form.get("sidebar_tags_view") == "on"}
 
 
 def _view_values(form) -> dict:

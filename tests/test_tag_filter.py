@@ -1,5 +1,5 @@
 """Tag filter above the message list: narrows the current folder or view to mails with
-one of the tags, all of them, or none; the sidebar still shows every mail with a tag."""
+one of the tags, all of them, or none; the sidebar lists the tags of the view."""
 
 from __future__ import annotations
 
@@ -153,14 +153,14 @@ def test_folder_change_clears_or_keeps(web):
     a = _tag(web, "Rechnung", 1)
     web.post("/searches", headers=ORIGIN, json={"name": "Neu", "query": "is:unread"})
     side = _side(web.get("/mail", params={"tags": a}).text)
-    assert "tags=" not in side
+    assert "tags=" not in side           # the tag itself links to the view without the filter
     _set(web, tag_filter="keep")
     side = _side(web.get("/mail", params={"tags": a}).text)
     assert f'/mail?folder={web.folder["Projekte"]}&tags={a}"' in side
     assert f'/mail?view=all&tags={a}"' in side
-    # tags and saved searches in the sidebar start without it
+    # saved searches in the sidebar start without it
     assert len(re.findall(r'href="/mail\?view=all&q=[^"]*tags=', side)) == 0
-    assert "tags=" not in _side(web.get("/mail").text)
+    assert re.findall(r'href="([^"]*tags=[^"]*)"', _side(web.get("/mail").text)) == [f"/mail?view=inbox&tags={a}"]
     # a form without the field (older page still open) changes nothing
     _set(web)
     assert 'value="keep" selected' in web.get("/settings?tab=display").text
@@ -218,6 +218,7 @@ def test_tags_are_clickable_in_list_and_mail(web):
 def test_sidebar_link_finds_any_tag_name(web, name):
     assert parse(tag_query(name)).filters == [("tag", name, False)]
     _tag(web, name, 1)
+    _set(web, sidebar_form="1", sidebar_show=["tags"])           # every tag, whatever the view
     side = _side(web.get("/mail").text)
     href = re.search(r'class="nav" href="(/mail\?view=all&q=tag[^"]*)"', side).group(1)
     assert len(re.findall('<li class="msg', web.get(href).text)) == 1

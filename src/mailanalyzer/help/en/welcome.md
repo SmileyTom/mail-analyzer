@@ -65,10 +65,11 @@ Press [[key:?]] in the mail view to come back here any time. All keys are listed
 |---|---|
 | Mail | mailboxes, message list and reading pane |
 | Address book | your [contacts](contacts) and how their mail is expected to be authenticated |
-| ✦ Ask | [questions about your mail](ai-mcp#fragen) – only when an AI provider is set up |
+| Ask | [questions about your mail](ai-mcp#fragen) – only when an AI provider is set up |
 | Statistics | an [overview](statistics) of all messages |
 | Status | [sync, backup and errors](status) |
 | Help | these pages |
 | Settings | everything else, grouped on the left |
 
-On a phone these items sit behind **⋯** at the top right.
+In a narrower window the bar shows only the icons; hover over one to see its name. On a phone these
+items sit behind **⋯** at the top right.

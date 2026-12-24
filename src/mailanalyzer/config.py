@@ -281,6 +281,9 @@ class UIConfig(BaseModel):
     # sidebar entries the user hid – stored as the hidden ones, so that entries a later
     # version brings are shown until the user hides them
     sidebar_hidden: list[str] = Field(default_factory=list)
+    # tags in the sidebar: those of the open folder or view, with their number there ("All
+    # messages": every tag); off: always every tag with its total
+    sidebar_tags_view: bool = True
     language: Literal["de", "en"] = "de"
     threads: bool = False             # group the message list by conversation
     # the tag filter above the list when another folder or view is opened

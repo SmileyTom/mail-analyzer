@@ -122,7 +122,20 @@ tr.total td { font-weight: 600; }
 .search { flex: 1; max-width: 520px; }
 .search input { width: 100%; padding: 5px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--fg); }
 .topright { margin-left: auto; display: flex; align-items: center; gap: 14px; }
-.topnav { display: flex; gap: 14px; }
+/* icon and text; when the bar gets too narrow all texts go at once (.nav-icons, app.js fitNav) */
+.topnav { display: flex; align-items: center; gap: 2px; }
+.topnav > a, .topnav .logout button, .compose-link { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px;
+  border-radius: var(--r-s); white-space: nowrap; line-height: 1.35; }
+.topnav > a, .topnav .logout button { color: var(--muted); }
+.topnav .logout button { font: inherit; line-height: 1.35; border: none; background: none; cursor: pointer; }
+.topnav > a:hover, .topnav .logout button:hover, .compose-link:hover { background: var(--bg3); color: var(--fg); text-decoration: none; }
+.topnav > a:focus-visible, .topnav .logout button:focus-visible, .compose-link:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.topnav > a.on { background: var(--accent-bg); }
+.topnav .ic, .compose-link .ic, .upload-btn .ic { width: 1.2em; height: 1.2em; vertical-align: -.22em; }
+.nav-gap { width: 1px; height: 1.3em; margin: 0 7px; background: var(--line); }
+.upload-btn { white-space: nowrap; }
+.upload-btn .ic { margin-right: 5px; }
+.topbar .search { min-width: 0; }
 .more-toggle { display: none; }
 
 /* three-column mail layout */
@@ -173,7 +186,7 @@ body.resizing iframe { pointer-events: none; }
 .sidebar .tag-all { display: block; margin: 2px 0 0 8px; padding: 2px 8px; font-size: var(--fs-s); }
 .sidebar .tag-group.limited .tag-all .less-lbl, .sidebar .tag-group:not(.limited) .tag-all .more-lbl { display: none; }
 .sidebar .tag-group.filtering .tag-all { display: none; }
-.sidebar .tag-none { margin: 2px 0 0 16px; font-size: var(--fs-s); }
+.sidebar .tag-none, .sidebar .tag-empty { margin: 2px 0 0 16px; font-size: var(--fs-s); }
 .sidebar .nav { display: flex; justify-content: space-between; align-items: center; padding: 3px 8px; border-radius: var(--r-s); color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sidebar .nav:hover { background: var(--bg3); }
 .sidebar .nav.active { background: var(--accent-bg); }
@@ -427,6 +440,14 @@ table.route td.n { color: var(--muted); }
 @container (max-width: 760px) { .pane-bar [data-act="move"] .lbl { display: none; } }
 @container (max-width: 640px) { .pane-bar .lbl { display: none; } .pane-bar { padding: 6px 10px; } }
 
+/* icons only – the texts stay readable for screen readers */
+@media (min-width: 761px) {
+  .nav-icons .topbar .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .nav-icons .topnav .me { display: none; }
+  .nav-icons .upload-btn .ic { margin-right: 0; }
+  .nav-icons .topbar .ic { width: 1.35em; height: 1.35em; }
+}
+
 /* ------------------------------------------------ narrow screens / phones
    One column: list, or the open message (with a back button). The sidebar
    becomes a drawer (☰, swipe from the left edge). */
@@ -449,9 +470,11 @@ table.route td.n { color: var(--muted); }
   .topnav { display: none; position: absolute; top: calc(100% + 4px); right: 8px; z-index: 60;
     flex-direction: column; gap: 0; min-width: 180px; padding: 6px 0; font-size: 1.1429rem;
     background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-l); box-shadow: 0 8px 24px rgba(0,0,0,.2); }
-  .topnav.open { display: flex; }
-  .topnav > a, .topnav .logout button { display: block; padding: 10px 16px; text-align: left; width: 100%; }
-  .topnav .logout { display: block; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+  .topnav.open { display: flex; align-items: stretch; }
+  .topnav > a, .topnav .logout button { display: flex; gap: 10px; padding: 10px 16px; border-radius: 0; color: var(--fg); text-align: left; width: 100%; }
+  .nav-gap { width: auto; height: 1px; margin: 4px 0; align-self: stretch; }
+  .topnav .logout .me.muted { display: block; max-width: 60vw; padding: 8px 16px 0; }
+  .topnav .logout { display: block; border-top: 1px solid var(--line); margin: 4px 0 0; padding-top: 4px; }
   .mail, .layout-preview_below .mail { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr); }
   .resizer { display: none; }
   .list, .pane, .layout-preview_below .list, .layout-preview_below .pane { grid-column: 1 !important; grid-row: 1 !important; }
@@ -687,8 +710,8 @@ kbd { font-family: var(--mono); font-size: 0.8571rem; display: inline-block; min
 .multi-count { font-size: 1.2857rem; font-weight: 600; color: var(--fg); }
 
 /* login, security */
-.topnav .logout { display: inline; margin: 0; }
-.topnav .logout button { padding: 0; }
+@media (min-width: 761px) { .topnav .logout { display: inline-flex; align-items: center; margin: 0; } }
+.topnav .logout .me { padding: 0 4px 0 6px; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page.login { max-width: 420px; margin: 40px auto; }
 .login-step form, .recovery form { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 14px; }
 .login-step label, .recovery label { display: flex; flex-direction: column; gap: 4px; }

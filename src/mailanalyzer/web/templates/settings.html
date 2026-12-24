@@ -126,6 +126,7 @@
             {% for key, label in sidebar_items %}
             {{ kit.switch("sidebar_show", key not in ui.sidebar_hidden, _(label), _("Dazu gehören der Knopf „Mail hochladen“ und das Ablegen von Dateien auf dem Fenster.") if key == "uploads" else "", value=key) }}
             {% endfor %}
+            {{ kit.switch("sidebar_tags_view", ui.sidebar_tags_view, _("Tags nur für die aktuelle Ansicht zeigen"), _("Die Seitenleiste zeigt dann die Tags des geöffneten Ordners mit ihrer Anzahl dort; ein Klick filtert ihn. Unter „Alle Nachrichten“ stehen alle Tags. Ausgeschaltet: immer alle Tags, ein Klick zeigt alle Mails damit.")) }}
           {% endcall %}
 
           {% call kit.group(_("Datenschutz beim Lesen")) %}

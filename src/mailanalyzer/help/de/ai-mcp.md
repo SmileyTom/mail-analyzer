@@ -69,7 +69,7 @@ war. Senden musst du immer selbst.
 
 ## Fragen an deine Mails {#fragen}
 
-**✦ Fragen** oben in der Leiste öffnet „Frage an deine Mails“. Stell eine Frage in normaler
+**Fragen** oben in der Leiste öffnet „Frage an deine Mails“. Stell eine Frage in normaler
 Sprache, etwa „Welche Mails der letzten Woche gaben sich als meine Bank aus?“ oder „Welche meiner
 Absender haben keine DMARC-Regel?“. Die KI durchsucht dein Archiv mit denselben nur lesenden
 Werkzeugen wie MCP, antwortet und listet die genannten Mails zum Anklicken. Darunter steht, welche

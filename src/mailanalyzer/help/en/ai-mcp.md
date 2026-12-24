@@ -67,7 +67,7 @@ only **Apply** changes anything, **Discard** leaves everything as it was. You al
 
 ## Asking your mail {#fragen}
 
-**✦ Ask** in the top bar opens “Ask your mail”. Ask a question in plain language, such as “Which
+**Ask** in the top bar opens “Ask your mail”. Ask a question in plain language, such as “Which
 messages last week pretended to be my bank?” or “Which of my senders have no DMARC policy?”. The AI
 searches your archive with the same read-only tools as MCP, answers and lists the messages it
 mentions so you can click them. Below, you see which queries it made.

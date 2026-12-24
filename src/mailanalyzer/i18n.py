@@ -40,6 +40,11 @@ EN: dict[str, str] = {
     "Klicken zum Auf-/Zuklappen": "Click to fold or unfold", "Tag suchen …": "Find tag …",
     "Tags filtern": "Filter tags", "Tags sortieren": "Sort tags", "Meistbenutzte zuerst": "Most used first",
     "Nach Name sortieren": "Sort by name", "Häufigkeit": "Most used", "A–Z": "A–Z",
+    "Keine Mail in dieser Ansicht trägt diesen Tag": "No message in this view has this tag",
+    "Keine Tags in dieser Ansicht.": "No tags in this view.",
+    "Tags nur für die aktuelle Ansicht zeigen": "Show only the tags of the current view",
+    "Die Seitenleiste zeigt dann die Tags des geöffneten Ordners mit ihrer Anzahl dort; ein Klick filtert ihn. Unter „Alle Nachrichten“ stehen alle Tags. Ausgeschaltet: immer alle Tags, ein Klick zeigt alle Mails damit.":
+        "The sidebar then shows the tags of the open folder with their number there; a click filters it. “All messages” lists every tag. Off: always every tag, a click shows all messages with it.",
     "Keine Mail trägt diesen Tag": "No message has this tag", "Alle {n} anzeigen": "Show all {n}",
     "Tag-Filter": "Tag filter", "Schließen": "Close", "Diese Ansicht nach Tags filtern": "Filter this view by tags",
     "Ohne Tag": "Without a tag", "gelöschter Tag": "deleted tag", "Aus dem Filter nehmen": "Remove from the filter",

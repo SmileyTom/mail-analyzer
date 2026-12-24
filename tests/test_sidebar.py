@@ -183,7 +183,8 @@ def test_unused_tags_come_last_and_dimmed(many):
         alt = s.query(Tag).filter_by(name="Alt").one()
         s.execute(delete(MessageTag).where(MessageTag.tag_id == alt.id))
         s.commit()
-    g = _group(many.get("/mail").text)
+    assert _names(_group(many.get("/mail").text)) == ["Neu"]        # not in this view
+    g = _group(many.get("/mail?view=all").text)
     assert _names(g) == ["Neu", "Alt"]
     assert 'tag-row unused" data-key="alt" data-count="0"' in g
 

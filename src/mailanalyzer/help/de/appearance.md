@@ -106,6 +106,10 @@ Nachrichten, Auf Server gelöscht, Hochgeladen, Entwürfe, Postausgang, Gespeich
 – soweit es sie in deiner Installation gibt. Ohne „Hochgeladen“ verschwinden auch der Knopf „Mail
 hochladen“ und das Ablegen von Dateien. Mehr unter [Einträge ausblenden](mail-list#ausblenden).
 
+**Tags nur für die aktuelle Ansicht zeigen** – die Seitenleiste nennt nur Tags, die im geöffneten
+Ordner vorkommen, und ein Klick filtert ihn. Ausgeschaltet stehen dort immer alle Tags
+([mehr](tags-searches#seitenleiste)).
+
 ## Datenschutz beim Lesen {#datenschutz}
 
 - **Externe Inhalte (Tracking-Pixel) standardmäßig blockieren** – Bilder und Schriften aus dem

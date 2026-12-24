@@ -103,6 +103,9 @@ Deleted on server, Uploaded, Drafts, Outbox, Saved searches and Tags – as far 
 has them. Without “Uploaded”, the “Upload message” button and dropping files go away too. More
 under [Hiding entries](mail-list#ausblenden).
 
+**Show only the tags of the current view** – the sidebar lists only tags that occur in the open
+folder, and a click filters it. Off, it always lists every tag ([more](tags-searches#seitenleiste)).
+
 ## Privacy while reading {#datenschutz}
 
 - **Block remote content (tracking pixels) by default** – the app only loads images and fonts from

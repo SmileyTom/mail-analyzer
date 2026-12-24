@@ -154,7 +154,8 @@ LIST_PAGES = ["/", "/mail", "/mail?view=all", "/mail?q=Betreff", "/mail?q=ANNA",
 
 
 def test_own_data_is_visible(two):
-    page = two.get("/mail").text
+    assert "Betreff-ADMIN-" in two.get("/mail").text
+    page = two.get("/mail?view=all").text            # the sidebar lists every tag here
     assert "Betreff-ADMIN-" in page and "Tag-ADMIN-" in page
 
 

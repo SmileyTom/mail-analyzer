@@ -68,10 +68,11 @@ Drücke [[key:?]] in der Mail-Ansicht, um jederzeit hierher zu kommen. Alle Tast
 |---|---|
 | Mail | Postfächer, Mail-Liste und Lesebereich |
 | Adressbuch | deine [Kontakte](contacts) mit ihrer erwarteten Bestätigung |
-| ✦ Fragen | [Fragen an deine Mails](ai-mcp#fragen) – nur, wenn ein KI-Anbieter eingerichtet ist |
+| Fragen | [Fragen an deine Mails](ai-mcp#fragen) – nur, wenn ein KI-Anbieter eingerichtet ist |
 | Statistik | [Auswertung](statistics) über alle Mails |
 | Status | [Synchronisation, Backup und Fehler](status) |
 | Hilfe | diese Seiten |
 | Einstellungen | alles Weitere, links nach Bereichen sortiert |
 
-Auf dem Handy liegen diese Punkte hinter **⋯** oben rechts.
+Wird das Fenster schmaler, zeigt die Leiste nur noch die Symbole; fährst du darüber, erscheint der
+Name. Auf dem Handy liegen diese Punkte hinter **⋯** oben rechts.

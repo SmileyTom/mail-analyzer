@@ -16,8 +16,9 @@ in der App und werden **nie auf den Mailserver geschrieben**.
 - **Vergeben:** In der geöffneten Mail ins Feld **+ Tag** tippen und [[key:↩]] drücken.
   Vorhandene Tags werden vorgeschlagen; ein neuer Name legt einen neuen Tag an.
 - **Entfernen:** auf das × am Tag in der Mail klicken.
-- **Finden:** Tags stehen mit der Zahl ihrer Mails in der Seitenleiste. Ein Klick zeigt alle Mails
-  mit diesem Tag – das ist die Suche `tag:"Name"` (siehe [Suche](search#filter)).
+- **Finden:** Die Seitenleiste zeigt die Tags der [aktuellen Ansicht](#seitenleiste). Für alle Mails
+  mit einem Tag öffnest du „Alle Nachrichten“ und klickst ihn dort an, oder du suchst nach
+  `tag:"Name"` (siehe [Suche](search#filter)).
 - **Farbe:** Klick auf den Farbpunkt vor dem Tag in der Seitenleiste. Du wählst eine Farbe, eine
   eigene Farbe oder „Automatisch“.
 - **Umbenennen und löschen:** unter [Einstellungen → Darstellung → Tags](/settings?tab=display).
@@ -41,10 +42,21 @@ Das geht auch in Postfächern, die auf „Nur lesen“ stehen, denn Tags bleiben
 [Unterhaltungszeile](mail-list#unterhaltungen) steht für ihre Mails in diesem Ordner; oben in der
 Tag-Auswahl siehst du, um wie viele Mails es geht.
 
+### Tags in der Seitenleiste {#seitenleiste}
+
+Die Seitenleiste zeigt nur Tags, die im geöffneten Ordner oder in der Ansicht vorkommen, mit der Zahl
+ihrer Mails dort. Ein Klick filtert die Ansicht, ein zweiter hebt den Filter auf. Unter „Alle
+Nachrichten“ stehen alle Tags; bei einer Suche die Tags der Treffer.
+
+Willst du überall alle Tags sehen, schalte unter
+[Einstellungen → Darstellung → Seitenleiste](/settings?tab=display#seitenleiste) „Tags nur für die
+aktuelle Ansicht zeigen“ aus. Die Zahlen gelten dann für alle Mails, und ein Klick zeigt alle Mails
+mit dem Tag.
+
 ### Eine Ansicht nach Tags filtern {#filtern}
 
-Die Seitenleiste zeigt alle Mails mit einem Tag. Willst du nur **im aktuellen Ordner** oder in
-einer Ansicht wie „Alle Posteingänge“ danach filtern, nimmst du die Zeile über der Liste:
+Mehrere Tags zugleich, oder Mails ohne Tag, wählst du in der Zeile über der Liste. Der Filter gilt für
+den aktuellen Ordner oder eine Ansicht wie „Alle Posteingänge“:
 
 - **Tags ▾** öffnet alle Tags mit der Zahl ihrer Mails in dieser Ansicht. Hake einen oder mehrere
   an; die Liste ändert sich sofort. **Ohne Tag** zeigt Mails, die noch keinen Tag haben.
@@ -60,8 +72,7 @@ einen Klick entfernt. „Suche speichern“ merkt sich nur die Suche, nicht den 
 
 Öffnest du einen anderen Ordner, endet der Filter. Soll er mitgehen, stelle unter
 [Einstellungen → Darstellung → Mail-Liste](/settings?tab=display) „Tag-Filter beim Ordnerwechsel“
-auf „beibehalten“. Ein Klick auf einen Tag oder eine gespeicherte Suche in der Seitenleiste beginnt
-immer ohne Filter.
+auf „beibehalten“. Eine gespeicherte Suche in der Seitenleiste beginnt immer ohne Filter.
 
 Bei gruppierten [Unterhaltungen](mail-list#unterhaltungen) zählen nur die passenden Mails. Auch
 Archivieren, Verschieben oder Papierkorb treffen dann nur diese.
@@ -77,7 +88,7 @@ Damit die Seitenleiste übersichtlich bleibt:
 - Ab 12 Tags steht darüber ein Feld **Tag suchen …**: Tippen filtert die Liste (Groß- und
   Kleinschreibung und Akzente zählen nicht), [[key:↩]] öffnet den ersten Treffer, [[key:Esc]] leert
   das Feld.
-- Ein Tag, den keine Mail mehr trägt, steht blass am Ende.
+- Ein Tag, den keine Mail mehr trägt, steht unter „Alle Nachrichten“ blass am Ende.
 - Ein Klick auf die Überschrift **Tags** klappt die ganze Gruppe ein.
 
 Sortierung, „alle anzeigen“ und Eingeklapptes merkt sich der Browser.

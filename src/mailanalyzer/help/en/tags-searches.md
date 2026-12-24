@@ -16,8 +16,9 @@ are **never written to the mail server**.
 - **Add:** type into the **+ Tag** field in the open message and press [[key:↩]]. Existing tags are
   suggested; a new name creates a new tag.
 - **Remove:** click the × on the tag in the message.
-- **Find:** tags are listed in the sidebar with the number of their messages. A click shows every
-  message with that tag – that's the search `tag:"name"` (see [Search](search#filter)).
+- **Find:** the sidebar lists the tags of the [current view](#seitenleiste). For every message with a
+  tag, open “All messages” and click the tag there, or search for `tag:"name"`
+  (see [Search](search#filter)).
 - **Colour:** click the coloured dot before the tag in the sidebar. Choose a colour, your own
   colour or “Automatic”.
 - **Rename and delete:** under [Settings → Appearance → Tags](/settings?tab=display). Deleting
@@ -40,10 +41,20 @@ This also works in “Read only” mailboxes, because tags stay in the app. A
 [conversation row](mail-list#unterhaltungen) stands for its messages in that folder; the top of the
 tag choice says how many messages it is about.
 
+### Tags in the sidebar {#seitenleiste}
+
+The sidebar lists only tags that occur in the open folder or view, with the number of their messages
+there. A click filters the view, a second one removes the filter. “All messages” lists every tag; a
+search lists the tags of its results.
+
+To see every tag everywhere, switch off “Show only the tags of the current view” under
+[Settings → Appearance → Sidebar](/settings?tab=display#seitenleiste). The numbers then count all
+messages, and a click shows every message with the tag.
+
 ### Filtering a view by tags {#filtern}
 
-The sidebar shows every message with a tag. To filter only **the current folder** or a view such as
-“All inboxes”, use the row above the list:
+Use the row above the list to choose several tags at once, or messages without a tag. The filter
+applies to the current folder or a view such as “All inboxes”:
 
 - **Tags ▾** opens all tags with the number of their messages in this view. Tick one or more; the
   list changes at once. **Without a tag** shows messages that have no tag yet.
@@ -58,8 +69,8 @@ A search applies on top of the filter and then starts in the filtered view; **Ev
 click away. “Save search” remembers the search only, not the filter.
 
 Opening another folder ends the filter. To take it along, set “Tag filter when changing folders” to
-“keep it” under [Settings → Appearance → Message list](/settings?tab=display). A click on a tag or a
-saved search in the sidebar always starts without the filter.
+“keep it” under [Settings → Appearance → Message list](/settings?tab=display). A saved search in the
+sidebar always starts without the filter.
 
 With grouped [conversations](mail-list#unterhaltungen), only the matching messages count. Archive,
 move and trash then act on those only.
@@ -73,7 +84,7 @@ To keep the sidebar tidy:
   folds it again. Above them, **A–Z** sorts by name and **Most used** by number of messages again.
 - From 12 tags on, a **Find tag …** field sits above them: typing filters the list (case and
   accents don't matter), [[key:↩]] opens the first match, [[key:Esc]] clears the field.
-- A tag no message carries any more stands pale at the end.
+- Under “All messages”, a tag no message carries any more stands pale at the end.
 - A click on the heading **Tags** folds the whole group.
 
 The browser remembers the order, “show all” and what is folded.

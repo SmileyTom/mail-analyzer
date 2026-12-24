@@ -376,7 +376,7 @@
     shownList = key;
     if (opts.push || opts.replace) {
       const url = new URL(key, window.location.origin), now = new URL(window.location.href);
-      if (mobileMq.matches) showPane(false);        // one column: show the filtered list
+      if (mobileMq.matches) { showPane(false); setNav(false); }        // one column: show the filtered list
       else PANE_PARAMS.forEach(function (k) { const v = now.searchParams.get(k); if (v) url.searchParams.set(k, v); });
       history[opts.push ? "pushState" : "replaceState"]({}, "", url);
     }
@@ -2100,6 +2100,23 @@
   }
   accountForm();
 
+  // Top bar: icons with text as long as everything fits and the search keeps some width,
+  // otherwise icons only – all of them, never some.
+  const SEARCH_MIN = 190;
+  function fitNav() {
+    const bar = $(".topbar"), root = document.documentElement;
+    if (!bar || !$(".topnav", bar)) return;
+    const search = $(".search", bar);
+    root.classList.remove("nav-icons");
+    const tight = !mobileMq.matches &&
+      (bar.scrollWidth > bar.clientWidth || !!search && search.offsetWidth < SEARCH_MIN);
+    root.classList.toggle("nav-icons", tight);
+    try { if (tight) sessionStorage.setItem("ma.navicons", window.innerWidth); else sessionStorage.removeItem("ma.navicons"); }
+    catch (e) { /* storage disabled */ }
+  }
+  fitNav();
+  window.addEventListener("resize", fitNav);
+
   // Phone header: the links behind "⋯"
   document.addEventListener("click", function (ev) {
     const nav = $("#topnav");
@@ -2230,7 +2247,7 @@
     if (!ev.target.matches || !ev.target.matches(".sidebar .tag-filter")) return;
     if (ev.key === "Enter" && ev.target.value.trim()) {     // open the first matching tag
       const first = $(".tag-row:not(.nomatch) a.nav", ev.target.closest(".tag-group"));
-      if (first) { ev.preventDefault(); window.location.href = first.href; }
+      if (first) { ev.preventDefault(); first.click(); }
     } else if (ev.key === "Escape" && ev.target.value) {
       ev.preventDefault();
       ev.target.value = "";

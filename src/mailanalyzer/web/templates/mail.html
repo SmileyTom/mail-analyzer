@@ -12,7 +12,7 @@
 </form>
 {% if upload_enabled %}
 <form class="upload" method="post" action="/upload" enctype="multipart/form-data">
-  <label class="upload-btn" title="{{ _("Mails zur Analyse hochladen: .eml, .mbox, .zip (oder auf das Fenster ziehen)") }}">{{ _("Mail hochladen") }}
+  <label class="upload-btn" title="{{ _("Mails zur Analyse hochladen: .eml, .mbox, .zip (oder auf das Fenster ziehen)") }}">{{ icon("upload") }}<span class="label">{{ _("Mail hochladen") }}</span>
     <input type="file" name="files" accept=".eml,.mbox,.zip,.msg,.txt,message/rfc822" multiple hidden>
   </label>
 </form>
@@ -50,6 +50,8 @@
     </div>
     {% endif %}
     {% if tag_list and 'tags' not in side_hidden %}{% set ts = tag_side %}
+    {# in the view: a click filters it; otherwise: all messages with the tag #}
+    {% set here = dict(view=base.view, folder=base.folder, q=q, scope=list_scope, order=base.order) %}
     <div class="group fold-group tag-group{% if ts.folded %} folded{% endif %}{% if ts.limited and not ts.show_all %} limited{% endif %}" data-side="tags" data-fold=":tags" data-top="{{ ts.top }}"{% if ts.limited %} data-limit="1"{% endif %}>
       <button type="button" class="account fold" aria-expanded="{{ 'false' if ts.folded else 'true' }}" title="{{ _("Klicken zum Auf-/Zuklappen") }}">
         <span class="chev" aria-hidden="true">▾</span><span>{{ _("Tags") }}</span><span class="count fold-count">{{ ts.rows|length }}</span>
@@ -63,10 +65,11 @@
       {% endif %}
       <div class="tag-rows">
       {% for t, n, key in ts.rows %}
-      <span class="nav-row tag-row{% if ts.limited and loop.index > ts.top %} more{% endif %}{% if not n %} unused{% endif %}" data-key="{{ key }}" data-count="{{ n }}"><button type="button" class="tag-color" data-tag-id="{{ t.id }}" data-color="{{ t.color }}" title="{{ _("Farbe ändern") }}" aria-label="{{ _("Farbe ändern") }} – {{ t.name }}"><span class="dot" data-tag-color="{{ t.color }}"></span></button><a class="nav" href="/mail?view=all&q={{ t.name|tag_query|urlencode }}"{% if not n %} title="{{ _("Keine Mail trägt diesen Tag") }}"{% endif %}><span>{{ t.name }}</span><span class="count">{{ n }}</span></a></span>
+      <span class="nav-row tag-row{% if ts.limited and loop.index > ts.top %} more{% endif %}{% if not n %} unused{% endif %}" data-key="{{ key }}" data-count="{{ n }}">{% set on = ts.in_view and t.id in tag_filter.ids %}<button type="button" class="tag-color" data-tag-id="{{ t.id }}" data-color="{{ t.color }}" title="{{ _("Farbe ändern") }}" aria-label="{{ _("Farbe ändern") }} – {{ t.name }}"><span class="dot" data-tag-color="{{ t.color }}"></span></button><a class="nav{% if ts.in_view %} tf-link{% endif %}{% if on %} active{% endif %}"{% if on %} aria-current="true"{% endif %} href="{% if not ts.in_view %}/mail?view=all&q={{ t.name|tag_query|urlencode }}{% elif on and tag_filter.ids|length == 1 and not tag_filter.untagged %}{{ url(**here) }}{% else %}{{ url(**dict(here, tags=t.id)) }}{% endif %}"{% if not n %} title="{{ _("Keine Mail in dieser Ansicht trägt diesen Tag") if ts.in_view else _("Keine Mail trägt diesen Tag") }}"{% endif %}><span>{{ t.name }}</span><span class="count">{{ n }}</span></a></span>
       {% endfor %}
       </div>
       {% if ts.limited %}<button type="button" class="tag-all link"><span class="more-lbl">{{ _("Alle {n} anzeigen", n=ts.rows|length) }}</span><span class="less-lbl">{{ _("Weniger anzeigen") }}</span></button>{% endif %}
+      {% if not ts.rows %}<p class="tag-empty muted">{{ _("Keine Tags in dieser Ansicht.") }}</p>{% endif %}
       <p class="tag-none muted" hidden>{{ _("Kein Tag passt.") }}</p>
       </div>
     </div>
