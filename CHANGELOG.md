@@ -38,6 +38,11 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - **Overview of newsletters:** also in the sidebar, below “Contacts” (hide it with a right click or in the settings).
   Sort by number or latest message, search, show more than the first 200. A click on the sender shows the
   messages of exactly this newsletter; the new search filter `list:` does the same.
+- **Letters in the address book:** a bar from A to Z jumps to the contacts; on the phone it is at the right
+  edge and follows the finger. Letters without contacts are grey.
+- **Merge contacts of the same domain:** a preview shows all contacts that come together, each can be left
+  out. Addresses, notes and tags are kept, and no address gets tags it did not have before. The last merge
+  can be undone. For free mail domains nothing is selected at first.
 - **Preview of attachments:** “Preview” next to pictures (PNG, JPEG, GIF, WebP) and PDF files shows them in the
   app; the download stays next to it. PDF files are drawn as pictures in a frame of their own, without access to the
   app or the network: links, scripts and forms in them do nothing. For confirmed contacts in the address book
@@ -80,6 +85,9 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Changed
 
+- **The page of a contact** saves every change at once and says so; errors stay at the field. Removed
+  addresses and domains come back with “Undo”. Tags are suggested in their colours, rarely needed settings
+  are folded, and a “?” explains every term.
 - **Buttons of the open message:** all with text or all as icons, depending on the width of the reading pane –
   like the menu, and no longer depending on the density.
 - The menu at the top has icons and marks the open page more clearly. When the window gets too narrow

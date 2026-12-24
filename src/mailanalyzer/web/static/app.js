@@ -126,6 +126,13 @@
     "Seite {n} von {total}": "Page {n} of {total}",
     "Tag entfernen": "Remove tag",
     "Vorige Seite": "Previous page",
+    "Entfernt": "Removed",
+    "Rückgängig gemacht": "Undone",
+    "Nicht gespeichert": "Not saved",
+    "Kontakt löschen": "Delete contact",
+    "Kontakt löschen?": "Delete contact?",
+    "Das ist der letzte Eintrag dieses Kontakts. Ohne ihn wird der Kontakt gelöscht. Die Mails bleiben erhalten.": "This is the last entry of this contact. Without it the contact is deleted. The messages are kept.",
+    "Weitere anzeigen": "Show more",
     "Vorschau": "Preview",
     "Vorschau nicht möglich. Du kannst den Anhang herunterladen.": "No preview possible. You can download the attachment.",
     "Vorschau schließen": "Close preview",
@@ -200,6 +207,12 @@
       b.addEventListener("click", function () { undo(opts.undo); });
       el.appendChild(b);
     }
+    if (opts && opts.action) {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = opts.action.text;
+      b.addEventListener("click", function () { el.hidden = true; opts.action.run(); });
+      el.appendChild(b);
+    }
     if (opts && opts.link) {
       const a = document.createElement("a");
       a.href = opts.link.href; a.textContent = opts.link.text;
@@ -208,7 +221,7 @@
     el.classList.toggle("error", !!(opts && opts.error));
     el.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.hidden = true; }, (opts && opts.undo) ? 10000 : 6000);
+    toastTimer = setTimeout(function () { el.hidden = true; }, (opts && (opts.undo || opts.action)) ? 10000 : 6000);
   }
 
   // ---------------------------------------------------------------- pane
@@ -2580,6 +2593,7 @@
     x.setAttribute("aria-label", T("Tag entfernen") + ": " + name);
     chip.append(text, hidden, x);
     box.insertBefore(chip, input);
+    box.dispatchEvent(new CustomEvent("ab-tag", { bubbles: true, detail: { op: "tag_add", value: name } }));
   }
   document.addEventListener("keydown", function (ev) {
     if (!ev.target.matches || !ev.target.matches(".ab-tag-in")) return;
@@ -2593,8 +2607,302 @@
   });
   document.addEventListener("click", function (ev) {
     const x = ev.target.closest(".ab-tag-x");
-    if (x) { const input = $(".ab-tag-in", x.closest(".ab-tags")); x.closest(".tag").remove(); if (input) input.focus(); }
+    if (!x) return;
+    const box = x.closest(".ab-tags"), input = $(".ab-tag-in", box), chip = x.closest(".tag");
+    const name = $("input[type=hidden]", chip).value;
+    chip.remove();
+    if (input) input.focus();
+    box.dispatchEvent(new CustomEvent("ab-tag", { bubbles: true, detail: { op: "tag_remove", value: name } }));
   });
+
+  // Suggestions for a tag, in the colours of the tags (the names stand in the datalist of the page).
+  function tagSuggestions() {
+    const list = $("#ab-all-tags");
+    if (!list) return;
+    const all = Array.from(list.options).map(function (o) { return { name: o.value, color: o.dataset.color || "" }; });
+    const pop = document.createElement("div");
+    let input = null, at = -1;
+    pop.className = "ab-suggest"; pop.id = "ab-suggest"; pop.hidden = true;
+    pop.setAttribute("role", "listbox");
+    document.body.appendChild(pop);
+    const close = function () {
+      pop.hidden = true; at = -1;
+      if (input) { input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); }
+    };
+    const mark = function (n) {
+      const rows = $$("[role=option]", pop);
+      if (!rows.length) return;
+      at = (n + rows.length) % rows.length;
+      rows.forEach(function (r, i) { r.setAttribute("aria-selected", String(i === at)); });
+      rows[at].scrollIntoView({ block: "nearest" });
+      input.setAttribute("aria-activedescendant", rows[at].id);
+    };
+    const open = function (el) {
+      input = el;
+      input.removeAttribute("list");      // this list instead of the browser's own
+      input.setAttribute("role", "combobox"); input.setAttribute("aria-controls", "ab-suggest"); input.setAttribute("aria-autocomplete", "list");
+      const typed = input.value.trim().toLowerCase();
+      const have = $$("input[type=hidden]", input.closest(".ab-tags")).map(function (h) { return h.value.toLowerCase(); });
+      const hits = all.filter(function (t) { const n = t.name.toLowerCase(); return n.indexOf(typed) !== -1 && have.indexOf(n) === -1; }).slice(0, 8);
+      pop.textContent = ""; at = -1;
+      hits.forEach(function (t, i) {
+        const row = document.createElement("div"), chip = document.createElement("span");
+        row.setAttribute("role", "option"); row.id = "ab-suggest-" + i; row.dataset.name = t.name; row.setAttribute("aria-selected", "false");
+        chip.className = "tag"; chip.dataset.tagColor = t.color; chip.textContent = t.name;
+        row.appendChild(chip);
+        pop.appendChild(row);
+      });
+      applyTagColors(pop);
+      if (!hits.length) { close(); return; }
+      const r = input.getBoundingClientRect();
+      pop.hidden = false;
+      const below = r.bottom + pop.offsetHeight + 8 < window.innerHeight;
+      pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - pop.offsetWidth - 8)) + "px";
+      pop.style.top = (below ? r.bottom + 4 : r.top - pop.offsetHeight - 4) + "px";
+      input.setAttribute("aria-expanded", "true");
+    };
+    document.addEventListener("focusin", function (ev) { if (ev.target.matches(".ab-tag-in") && !ev.target.closest("[data-quiet]")) open(ev.target); else close(); });
+    document.addEventListener("input", function (ev) { if (ev.target.matches(".ab-tag-in")) open(ev.target); });
+    document.addEventListener("scroll", close, true);
+    document.addEventListener("keydown", function (ev) {
+      if (!ev.target.matches || !ev.target.matches(".ab-tag-in")) return;
+      if (ev.key === "Escape" && !pop.hidden) { close(); ev.stopPropagation(); return; }
+      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        ev.preventDefault();
+        if (pop.hidden) open(ev.target);
+        if (!pop.hidden) mark(ev.key === "ArrowDown" ? at + 1 : at < 0 ? -1 : at - 1);
+      } else if (ev.key === "Enter" && !pop.hidden && at >= 0 && !ev.isComposing) {
+        ev.preventDefault(); ev.stopImmediatePropagation();
+        ev.target.value = pop.children[at].dataset.name;
+        addBookTag(ev.target);
+        close();
+      }
+    }, true);
+    pop.addEventListener("mousedown", function (ev) {
+      const row = ev.target.closest("[role=option]");
+      ev.preventDefault();                 // the field keeps the focus
+      if (!row) return;
+      input.value = row.dataset.name;
+      addBookTag(input);
+      close();
+    });
+  }
+  tagSuggestions();
+
+  // The page of one contact: every change is saved at once, one field at a time.
+  function contactPage() {
+    const page = $(".contact-page");
+    if (!page) return;
+    const id = page.dataset.contact, state = $(".save-state", page);
+    const timers = new Map();              // field -> timer: typed, not saved yet
+    let queue = Promise.resolve(), waiting = 0;
+    page.classList.add("live");
+    const say = function (text, cls) { state.textContent = text; state.className = "save-state " + (cls || "muted"); };
+    const field = function (key) { return key ? $('[data-k="' + CSS.escape(key) + '"]', page) : null; };
+
+    function complain(key, text) {
+      const el = field(key);
+      if (!el) return;
+      const row = el.closest(".cf-field, .cf-add") || el.parentElement;
+      $$(".cf-error", row).forEach(function (p) { p.remove(); });
+      el.classList.toggle("invalid", !!text);
+      if (!text) { el.removeAttribute("aria-invalid"); el.removeAttribute("aria-describedby"); return; }
+      const p = document.createElement("p");
+      p.className = "cf-error"; p.id = "cf-error-" + key; p.textContent = text; p.setAttribute("role", "alert");
+      row.appendChild(p);
+      el.setAttribute("aria-invalid", "true"); el.setAttribute("aria-describedby", p.id);
+    }
+
+    // The page as the server sees it now; what is being typed, open and focused stays.
+    async function refresh() {
+      const res = await fetch("/contacts/" + id, { credentials: "same-origin", headers: { "Accept": "text/html" } });
+      if (!res.ok) return;
+      const next = new DOMParser().parseFromString(await res.text(), "text/html").getElementById("contact-live");
+      const live = $("#contact-live");
+      if (!next || !live) return;
+      const typed = new Map(), active = document.activeElement, activeKey = active && active.dataset ? active.dataset.k : "";
+      const stops = "a[href], button, summary, input:not([type=hidden]), select, textarea", place = live.contains(active) ? $$(stops, live).indexOf(active) : -1;
+      const range = active && active.matches("input[type=text], textarea") ? [active.selectionStart, active.selectionEnd] : null;
+      $$("input[type=text], input[type=email], input[type=search], textarea", live).forEach(function (el) {
+        if (el.dataset.k && (el.value !== el.defaultValue || timers.has(el.dataset.k))) typed.set(el.dataset.k, el.value);
+      });
+      const open = new Map($$("details[data-k]", live).map(function (d) { return [d.dataset.k, d.open]; }));
+      const all = page.dataset.all, y = page.scrollTop;
+      live.replaceWith(next);
+      typed.forEach(function (v, k) { const el = field(k); if (el) el.value = v; });
+      open.forEach(function (v, k) { const d = field(k); if (d) d.open = v; });
+      if (all) page.dataset.all = all;
+      applyTagColors(next);
+      limit();
+      page.scrollTop = y;
+      let el = field(activeKey);
+      if (!el && place >= 0) {               // a link or button: the one in the same place, else its card
+        el = $$(stops, next)[place];
+        if (!el || el.tagName !== active.tagName) { el = $(".cf-card", next); el.tabIndex = -1; }
+      }
+      if (el) {
+        page.dataset.quiet = "1";            // the focus comes back, the list of suggestions does not open again
+        el.focus({ preventScroll: true });
+        delete page.dataset.quiet;
+        if (range && el.setSelectionRange) try { el.setSelectionRange(range[0], range[1]); } catch (e) { /* not a text field */ }
+      }
+    }
+
+    // One after the other: the answer of an older change never overtakes a newer one.
+    function send(data, key, quiet) {
+      waiting++;
+      say(T("Speichere …"));
+      queue = queue.then(async function () {
+        let ok = false;
+        try {
+          const res = await fetch("/contacts/" + id + "/edit", { method: "POST", credentials: "same-origin", keepalive: true,
+            headers: { "Content-Type": "application/json", "Accept": "application/json" }, body: JSON.stringify(data) });
+          let answer = {};
+          try { answer = await res.json(); } catch (e) { /* not JSON */ }
+          if (res.status === 401 && (answer.reauth || answer.login)) { window.location.href = "/login?next=" + encodeURIComponent("/contacts/" + id); return false; }
+          if (!res.ok || !answer.ok) {
+            say(T("Nicht gespeichert"), "bad");
+            if (answer.last) { removeContact(); return false; }
+            const text = answer.error || T("Fehlgeschlagen") + " (" + res.status + ")";
+            if (field(key)) complain(key, text); else toast(text, { error: true });
+            return false;
+          }
+          ok = true;
+          complain(key, "");
+          if (answer.undo) toast(T("Entfernt"), { action: { text: T("Rückgängig"), run: function () { takeBack(answer.undo); } } });
+          if (!quiet) await refresh();
+        } catch (e) {
+          say(T("Nicht gespeichert:") + " " + T("Verbindung fehlgeschlagen"), "bad");
+          if (field(key)) complain(key, T("Verbindung fehlgeschlagen"));
+        } finally {
+          waiting--;
+          if (ok && !waiting && !$(".invalid", page)) say(T("Gespeichert") + " ✓", "ok");
+        }
+        return ok;
+      });
+      return queue;
+    }
+    async function takeBack(mark) {
+      try { await postJSON("/contacts/undo", { mark: mark }); toast(T("Rückgängig gemacht")); await refresh(); say(T("Gespeichert") + " ✓", "ok"); }
+      catch (e) { toast(e.message, { error: true }); }
+    }
+    async function removeContact() {
+      const a = await window.maAsk({ title: T("Kontakt löschen?"), danger: true, ok: T("Kontakt löschen"),
+        text: T("Das ist der letzte Eintrag dieses Kontakts. Ohne ihn wird der Kontakt gelöscht. Die Mails bleiben erhalten.") });
+      if (a && a.ok) HTMLFormElement.prototype.submit.call($(".cf-delete", page));
+      else say("");
+    }
+
+    function saveField(el) {
+      const key = el.dataset.k, op = el.dataset.op;
+      clearTimeout(timers.get(key)); timers.delete(key);
+      const value = el.type === "checkbox" ? el.checked : el.value;
+      if (el.type !== "checkbox" && el.tagName !== "SELECT") {
+        if (el.value === el.defaultValue) {            // typed back: nothing to save, nothing wrong
+          complain(key, "");
+          if (!waiting && !$(".invalid", page) && state.classList.contains("bad")) say("");
+          return;
+        }
+      }
+      const quiet = op === "notes" || op === "label";       // nothing else on the page depends on them
+      const data = { op: op, value: value };
+      if (el.dataset.id) data.id = +el.dataset.id;
+      send(data, key, quiet).then(function (ok) {
+        const now = field(key);
+        if (!ok) { if (now && now.type === "checkbox") now.checked = !value; return; }
+        if (!quiet || !now) return;
+        now.defaultValue = value;
+      });
+    }
+    page.addEventListener("input", function (ev) {
+      const el = ev.target;
+      if (el.matches("[data-cf-filter]")) { limit(); return; }
+      if (!el.dataset.op || el.type === "checkbox" || el.tagName === "SELECT") return;
+      clearTimeout(timers.get(el.dataset.k));
+      timers.set(el.dataset.k, setTimeout(function () { const now = field(el.dataset.k); if (now) saveField(now); }, 900));
+    });
+    page.addEventListener("change", function (ev) { if (ev.target.dataset.op) saveField(ev.target); });
+    page.addEventListener("focusout", function (ev) { if (timers.has(ev.target.dataset.k)) saveField(ev.target); });
+    window.addEventListener("pagehide", function () {
+      Array.from(timers.keys()).forEach(function (k) { const el = field(k); if (el) saveField(el); });
+    });
+    page.addEventListener("ab-tag", function (ev) {
+      const box = ev.target, data = Object.assign({ level: box.dataset.tags }, ev.detail);
+      if (!data.level) return;
+      if (box.dataset.id) data.id = +box.dataset.id;
+      const input = $(".ab-tag-in", box);
+      send(data, input && input.dataset.k).then(function (ok) { if (!ok) refresh(); });
+    });
+    page.addEventListener("submit", function (ev) { if (ev.target.matches(".contact-form")) ev.preventDefault(); });
+    page.addEventListener("keydown", function (ev) {
+      if (ev.key !== "Enter" || ev.isComposing || !ev.target.matches(".contact-form input")) return;
+      const add = ev.target.closest(".cf-add");
+      if (add) { ev.preventDefault(); addEntry(add); }
+      else if (ev.target.dataset.op && ev.target.type !== "checkbox") saveField(ev.target);
+    });
+    function addEntry(box, value) {
+      const input = $("input", box), text = value || input.value.trim();
+      if (!text) { input.focus(); return; }
+      send({ op: box.dataset.add, value: text }, input.dataset.k, true).then(async function (ok) {
+        if (!ok) return;
+        const now = field(input.dataset.k);
+        if (now && !value) now.value = "";
+        if (box.dataset.add === "add_address") page.dataset.all = "1";
+        await refresh();
+      });
+    }
+    page.addEventListener("click", function (ev) {
+      const b = ev.target.closest("button");
+      if (!b || !b.closest(".contact-form")) return;
+      const box = b.closest(".cf-add");
+      if (box) { addEntry(box, b.dataset.value); return; }
+      if (b.dataset.drop) { send({ op: "drop_" + b.dataset.drop, id: +b.dataset.id }); return; }
+      if (b.dataset.again) { send({ op: "again", id: +b.dataset.again, value: b.dataset.value }); return; }
+      if (b.dataset.found) {
+        const chosen = $$("input[name=found]:checked", b.closest("details")).map(function (c) { return c.value; });
+        if (chosen.length) { page.dataset.all = "1"; send({ op: "found", value: chosen }); }
+        return;
+      }
+      if (b.matches("[data-cf-rest]")) { page.dataset.all = "1"; limit(); }
+    });
+
+    // Many addresses: the first 20, all of them on request, and a field to find one.
+    function limit() {
+      const items = $$("#adressen .cf-item", page), rest = $(".cf-rest", page), filter = $("[data-cf-filter]", page);
+      const words = filter ? filter.value.toLowerCase().split(/\s+/).filter(Boolean) : [];
+      let left = 0;
+      items.forEach(function (el, i) {
+        const hit = words.every(function (w) { return el.dataset.item.indexOf(w) !== -1; });
+        const late = !words.length && !page.dataset.all && i >= 20 && !el.classList.contains("bad");
+        el.hidden = !hit || late;
+        if (late) left++;
+      });
+      if (rest) { rest.hidden = !left; $("button", rest).textContent = T("Weitere anzeigen") + " (" + left + ")"; }
+    }
+    limit();
+  }
+  contactPage();
+
+  // The letters beside the list: a click jumps, sliding over them does too (phone).
+  function letterBar(list) {
+    const bar = $(".ab-bar"), page = list.closest(".page");
+    if (!bar || !page) return;
+    const go = function (a) {
+      const head = a && a.hasAttribute("href") && $$(".ab-letter", list).find(function (h) { return h.dataset.letter === a.dataset.letter; });
+      if (!head) return;
+      const above = getComputedStyle(bar).position === "sticky" ? bar.offsetHeight : 0;
+      page.scrollTop += head.nextElementSibling.getBoundingClientRect().top - head.offsetHeight - above - page.getBoundingClientRect().top;
+    };
+    bar.addEventListener("click", function (ev) {
+      const a = ev.target.closest("a");
+      if (a) { ev.preventDefault(); go(a); }
+    });
+    bar.addEventListener("touchmove", function (ev) {
+      const t = ev.touches[0], el = document.elementFromPoint(bar.getBoundingClientRect().left + bar.offsetWidth / 2, t.clientY);
+      ev.preventDefault();
+      go(el && el.closest(".ab-bar a"));
+    }, { passive: false });
+  }
 
   // Address book: the search field narrows the list while typing (Enter still searches on the server).
   function addressBookFilter() {
@@ -2615,7 +2923,15 @@
       });
       close();
       if (none) none.hidden = shown > 0 || !rows.length;
+      $$(".ab-bar a", document).forEach(function (a) {      // only letters that lead somewhere
+        const head = $$(".ab-letter", list).find(function (h) { return h.dataset.letter === a.dataset.letter; });
+        const on = !!head && !head.hidden;
+        a.toggleAttribute("aria-disabled", !on);
+        if (on) { a.removeAttribute("aria-disabled"); a.href = "#" + head.id; }
+        else { a.setAttribute("aria-disabled", "true"); a.removeAttribute("href"); }
+      });
     }
+    letterBar(list);
     input.addEventListener("input", apply);
     input.addEventListener("keydown", function (ev) {
       if (ev.key === "Escape" && input.value) { input.value = ""; apply(); ev.stopPropagation(); }

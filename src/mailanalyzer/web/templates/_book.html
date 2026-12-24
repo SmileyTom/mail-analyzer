@@ -1,0 +1,19 @@
+{# Address book: pieces shared by its pages. Import "with context" (needs counts). #}
+{% macro initials(name) -%}
+{%- set parts = (name or "?").split() -%}
+{{ (parts[0][:1] ~ (parts[-1][:1] if parts|length > 1 else ""))|upper }}
+{%- endmacro %}
+{% macro mails(a) -%}
+{% if counts.get(a.address) %}<a href="/mail?view=all&q={{ ('from:' ~ a.address)|urlencode }}" class="ab-count" title="{{ _("Mails von") }} {{ a.address }}">{{ counts[a.address] }} ✉</a>{% else %}<span class="ab-count muted">0 ✉</span>{% endif %}
+{%- endmacro %}
+{# level c, d or a (contact, domain, address) and id: the contact page saves each tag at once #}
+{% macro tagfield(name, tags, inherited=(), label="", level="", id="") -%}
+<span class="ab-tags"{% if level %} data-tags="{{ level }}" data-id="{{ id }}"{% endif %}>
+  {% for t in inherited %}<span class="tag small ab-inherited" data-tag-color="{{ t.tag.color }}" title="{{ _("Vom Kontakt oder von der Domain übernommen") }}">{{ t.tag.name }}</span>{% endfor %}
+  {% for t in tags %}<span class="tag" data-tag-color="{{ t.tag.color }}"><span>{{ t.tag.name }}</span><input type="hidden" name="{{ name }}" value="{{ t.tag.name }}"><button type="button" class="ab-tag-x" aria-label="{{ _("Tag entfernen") }}: {{ t.tag.name }}" title="{{ _("Tag entfernen") }}">×</button></span>{% endfor %}
+  <input type="text" class="ab-tag-in" name="{{ name }}"{% if level %} data-k="tag-{{ level }}{{ id }}"{% endif %} list="ab-all-tags" placeholder="{{ _("+ Tag") }}" maxlength="64" autocomplete="off" aria-label="{{ label or _("Tag hinzufügen") }}">
+</span>
+{%- endmacro %}
+{% macro tagshow(tags) -%}
+{% for t in tags %}<span class="tag small" data-tag-color="{{ t.tag.color }}">{{ t.tag.name }}</span>{% endfor %}
+{%- endmacro %}

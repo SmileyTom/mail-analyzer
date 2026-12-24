@@ -498,3 +498,82 @@ newsletters:
     You can unsubscribe from newsletters of known, confirmed senders in the app. With unknown senders,
     spam is the better choice.
   more: newsletters
+
+# --- contact page ---
+
+contact-tags:
+  title: Tags of the contact
+  text: >-
+    New messages from this contact get these tags by themselves if they are authenticated as
+    usual. A message that only pretends to be your contact does not.
+  more: contacts#tags
+
+contact-tags-address:
+  title: Tags of the address
+  text: >-
+    Its own tags apply only to this address. Pale tags come from the contact or the domain.
+  more: contacts#tags
+
+contact-tags-domain:
+  title: Tags of the domain
+  text: >-
+    Confirmed messages from every address of this domain get these tags. Pale tags come from the
+    contact. An address listed with another contact belongs only to that one.
+  more: contacts#domains
+
+contact-inherit:
+  title: Use shared tags
+  text: >-
+    On, messages from this address also get the tags of the contact and the domain. Off, only
+    the address's own tags.
+  more: contacts#tags
+
+contact-expect:
+  title: Expected authentication
+  text: >-
+    The app remembers how messages from this address are normally authenticated. A later message that fails DMARC turns red. If only another domain signed it, it turns
+    yellow.
+  more: contacts#erwartung
+
+contact-key:
+  title: OpenPGP key
+  text: >-
+    The app encrypts messages to this address with this key. “Unconfirmed” means it is not
+    certain yet that it really belongs to this person. Compare the fingerprint, for example on
+    the phone.
+  more: encryption#bestaetigen
+
+contact-domain:
+  title: Whole domain
+  text: >-
+    All addresses of a domain then belong to this contact. Confirmed messages from there get its
+    tags, also from addresses that are not in the address book yet.
+  more: contacts#domains
+
+contact-sub:
+  title: Subdomains
+  text: >-
+    On, the entry for example.org also applies to news.example.org. If news.example.org is in
+    the address book itself, that more exact entry applies.
+  more: contacts#domains
+
+contact-new:
+  title: New addresses
+  text: >-
+    An unknown address of the domain joins the address book as soon as you get a confirmed
+    message from it. It is marked “new” and has no privileges until you have reviewed it.
+  more: contacts#neue-adressen
+
+contact-freemail:
+  title: Free mail domain
+  text: >-
+    Anybody can get an address at a free mail provider. That a message from there is confirmed
+    says nothing about who wrote it.
+  more: contacts#domains
+
+contact-merge:
+  title: Merge contacts
+  text: >-
+    Several contacts of the same domain become one. Addresses, notes and tags are kept. You can
+    undo the last merge as long as you have not changed anything about it afterwards.
+  more: contacts#zusammenfassen

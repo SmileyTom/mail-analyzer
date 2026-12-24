@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% from "_book.html" import initials, mails, tagfield, tagshow with context %}
+{% block title %}{{ c.name }} – {{ _("Adressbuch") }}{% endblock %}
+{# one line of the form: name (with "?") left, field right; stacked on the phone #}
+{% macro field(title, help="", id="") -%}
+<div class="cf-row"><span class="cf-label">{% if id %}<label for="{{ id }}">{{ title }}</label>{% else %}{{ title }}{% endif %}{% if help %} {{ help_link(help) }}{% endif %}</span><div class="cf-field">{{ caller() }}</div></div>
+{%- endmacro %}
+{% block content %}
+{# Every change is saved at once (app.js contactPage); without scripts the form has its button. #}
+<main class="page contacts contact-page" data-contact="{{ c.id }}">
+  <div class="cp-top"><a href="/contacts">← {{ _("Adressbuch") }}</a><span class="save-state muted" role="status" aria-live="polite">{% if saved %}{{ _("Gespeichert") }} ✓{% endif %}</span></div>
+  {% if error %}<p class="notice bad" role="alert">{{ _(error) }}</p>{% endif %}
+  <datalist id="ab-all-tags">{% for t in all_tags %}<option value="{{ t.name }}" data-color="{{ t.color }}">{% endfor %}</datalist>
+
+  <div id="contact-live">
+  <div class="ab-title"><span class="ab-avatar big">{{ initials(c.name) }}</span>
+    <div class="cp-who"><h1>{{ c.name }}</h1>
+      <span class="cp-links">{% if addresses %}<a href="/mail?view=all&q={{ ('from:' ~ addresses[0].address if addresses|length == 1 and not domains else 'contact:"' ~ c.name|replace('"', '') ~ '"')|urlencode }}">{{ _("Mails: {n}", n=total) }}</a>{% endif %}
+        {% if compose_on() and addresses %}<a href="/compose?to={{ addresses[0].address|urlencode }}&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener">{{ icon("compose") }} {{ _("Neue E-Mail") }}</a>{% endif %}</span></div></div>
+
+  {% if merged %}<form method="post" action="/contacts/undo" class="notice ok ab-apply"><input type="hidden" name="mark" value="{{ merged.mark }}">
+    <span>{{ _("Die Kontakte sind zusammengefasst.") }} ✓</span><button type="submit">{{ _("Rückgängig") }}</button></form>{% endif %}
+  {% if applied is not none %}<form method="post" action="/contacts/{{ c.id }}/tag-existing" class="notice ok ab-apply">
+    <span>{{ _("Tags an vorhandene Mails vergeben: {n}", n=applied) }}</span>
+    {% if applied and mark %}<input type="hidden" name="undo" value="{{ mark }}"><button type="submit">{{ _("Rückgängig") }}</button>{% endif %}
+  </form>
+  {% elif undone %}<p class="notice ok">{{ _("Rückgängig gemacht") }} ✓</p>{% endif %}
+  {% if untagged %}<form method="post" action="/contacts/{{ c.id }}/tag-existing" class="notice ab-apply">
+    <span>{{ _("Neue Mails bekommen die Tags von selbst. Vorhandene, bestätigte Mails, denen Tags fehlen: {n}", n=untagged) }}</span>
+    <button type="submit">{{ _("Auch dort vergeben") }}</button>
+  </form>{% endif %}
+  {% for g in same %}<p class="notice ab-apply"><span>{{ _("Weitere Kontakte mit @{domain}: {n}", domain=g.domain, n=g.ids|length - 1) }}</span> <a class="btn" href="/contacts/merge?domain={{ g.domain|urlencode }}">{{ _("Zusammenfassen …") }}</a> {{ help_link("contact-merge") }}</p>{% endfor %}
+
+  <form method="post" action="/contacts" class="contact-form" autocomplete="off">
+    <input type="hidden" name="id" value="{{ c.id }}">
+    <input type="hidden" name="with_tags" value="1">
+
+    <section class="cf-card">
+      <h2>{{ _("Kontakt") }}</h2>
+      {% call field(_("Name"), id="cf-name") %}<input type="text" id="cf-name" name="name" value="{{ c.name }}" maxlength="256" required data-op="name" data-k="name">{% endcall %}
+      {% call field(_("Tags"), "contact-tags") %}{{ tagfield("tag_c", c.tags, level="c") }}{% endcall %}
+      {% call field(_("Notiz"), id="cf-notes") %}<textarea id="cf-notes" name="notes" rows="{{ [3, [(c.notes or '').count('\n') + 1, 12]|min]|max }}" maxlength="{{ max_notes }}" data-op="notes" data-k="notes">
+{{ c.notes or '' }}</textarea>{% endcall %}
+    </section>
+
+    <section class="cf-card" id="adressen">
+      <h2>{{ _("Adressen") }}{% if addresses|length > 1 %} <span class="muted">{{ addresses|length }}</span>{% endif %}</h2>
+      {% if addresses|length > 20 %}<input type="search" class="cf-filter" data-cf-filter data-k="filter" placeholder="{{ _("Adresse suchen") }}" aria-label="{{ _("Adresse suchen") }}">{% endif %}
+      {% for a in addresses %}
+      {% set bad = a.last_result == "mismatch" %}{% set dom = own_domain.get(a.address) %}{% set above = c.tags|list + (dom.tags|list if dom else []) %}
+      <div class="cf-item{% if bad %} bad{% endif %}" data-item="{{ (a.address ~ ' ' ~ (a.label or ''))|lower }}">
+        <input type="hidden" name="addr_id" value="{{ a.id }}">
+        <div class="cf-head">
+          <span class="cf-what">{{ a.address }}</span>
+          {% if counts.get(a.address) %}{{ mails(a) }}{% endif %}
+          {% if a.is_new %}<a class="ab-new" href="/contacts?new=1" title="{{ _("Automatisch aufgenommen, noch nicht gesichtet") }}">{{ _("neu") }}</a>{{ help_link("contact-new") }}{% endif %}
+          <button type="button" class="cf-drop" data-drop="address" data-id="{{ a.id }}" title="{{ _("Entfernen") }}" aria-label="{{ _("Entfernen") }}: {{ a.address }}">{{ icon("trash") }}</button>
+          <noscript><label class="check small"><input type="checkbox" name="drop" value="{{ a.id }}"> {{ _("entfernen") }}</label></noscript>
+        </div>
+        <p class="cf-state {% if bad %}bad{% elif a.last_result == 'changed' %}warn-text{% elif a.expect_mode in ('learned', 'manual') %}ok{% else %}muted{% endif %}">
+          {%- if bad %}⚠ {{ _("Zuletzt anders bestätigt als sonst") }}{% elif a.last_result == "changed" %}⚠ {{ _("Zuletzt anders signiert als sonst") }}{% elif a.last_result == "ok" and a.expect_mode in ("learned", "manual") %}✓ {{ _("Zuletzt bestätigt wie gewohnt") }}{% else %}{{ describe_contact(a) }}{% endif %} {{ help_link("contact-check") }}</p>
+        {% call field(_("Bezeichnung"), id="cf-l" ~ a.id) %}<input type="text" id="cf-l{{ a.id }}" name="label_{{ a.id }}" value="{{ a.label or '' }}" maxlength="64" placeholder="{{ _("privat, Arbeit …") }}" data-op="label" data-id="{{ a.id }}" data-k="label-{{ a.id }}">{% endcall %}
+        {% call field(_("Tags"), "contact-tags-address") %}{{ tagfield("tag_a" ~ a.id, a.tags, above if a.inherit_tags else (), _("Tag für {address}", address=a.address), "a", a.id) }}
+          {% if a.expect_mode in ("learn", "off") and (a.tags or (above and a.inherit_tags)) %}<p class="cf-hint">{{ _("Tags werden erst vergeben, wenn die App gelernt hat, wie Mails von hier bestätigt sind.") if a.expect_mode == "learn" else _("Ohne erwartete Bestätigung werden keine Tags vergeben.") }}</p>{% endif %}{% endcall %}
+        <details class="cf-more" data-k="more-{{ a.id }}"{% if bad %} open{% endif %}>
+          <summary>{{ _("Bestätigung und mehr") }}</summary>
+          {% call field(_("Erwartete Bestätigung"), "contact-expect", "cf-m" ~ a.id) %}<select id="cf-m{{ a.id }}" name="mode_{{ a.id }}" data-op="mode" data-id="{{ a.id }}" data-k="mode-{{ a.id }}">
+              {% if a.expect_mode == "learned" %}<option value="learned" selected>{{ _("Gelernt:") }} {{ describe_contact(a) }}</option>{% endif %}
+              {% for v, l in choices %}<option value="{{ v }}" {% if a.expect_mode == v %}selected{% endif %}>{{ _("Neu lernen") if v == "learn" and a.expect_mode == "learned" else _(l) }}</option>{% endfor %}
+            </select>
+            {% if a.learned_at %}<p class="cf-hint">{{ _("gelernt am") }} {{ a.learned_at|dt }}{% if a.learned_from_message_id %} · <a href="/mail?msg={{ a.learned_from_message_id }}&view=all">{{ _("aus dieser Mail") }}</a>{% endif %}</p>{% endif %}
+            {% if a.deviation_count %}<p class="cf-hint{% if bad %} bad{% endif %}">{{ _("Bisher abweichend: {n}", n=a.deviation_count) }}</p>{% endif %}{% endcall %}
+          {% call field(_("Tags übernehmen"), "contact-inherit", "cf-i" ~ a.id) %}<label class="cf-switch"><input type="checkbox" class="switch" role="switch" id="cf-i{{ a.id }}" name="inherit_{{ a.id }}"{% if a.inherit_tags %} checked{% endif %} data-op="inherit" data-id="{{ a.id }}" data-k="inherit-{{ a.id }}"> <span>{{ _("vom Kontakt und der Domain") }}</span></label>{% endcall %}
+          {% if key_trust.get(a.address) %}{% set kt = key_trust[a.address] %}
+          {% call field(_("OpenPGP-Schlüssel"), "contact-key") %}<span class="cf-value{% if kt == 'changed' %} warn-text{% endif %}">{{ {"app": _("automatisch bestätigt"), "domain": _("von der Domain bestätigt"), "confirmed": _("von dir bestätigt"), "unconfirmed": _("unbestätigt"), "changed": "⚠ " ~ _("anderer Schlüssel als der bestätigte")}.get(kt, kt) }}
+            · <a href="/settings/encryption/peer?address={{ a.address|urlencode }}">{{ _("Fingerabdruck prüfen") }}</a></span>{% endcall %}{% endif %}
+        </details>
+      </div>
+      {% endfor %}
+      <p class="cf-rest" hidden><button type="button" data-cf-rest>{{ _("Weitere anzeigen") }}</button></p>
+      <div class="cf-add" data-add="add_address">
+        <input type="email" name="new_address" placeholder="name@example.org" maxlength="512" multiple aria-label="{{ _("weitere Adresse") }}" data-k="add-address">
+        <button type="button">{{ _("Adresse hinzufügen") }}</button>
+      </div>
+    </section>
+
+    <section class="cf-card" id="domains">
+      <h2>{{ _("Ganze Domains") }} {{ help_link("contact-domain") }}</h2>
+      {% if not domains %}<p class="cf-hint">{{ _("Schreibt eine Firma von vielen Adressen, nimmst du hier ihre ganze Domain auf.") }}</p>{% endif %}
+      {% for x in domains %}{% set d = x.d %}
+      <div class="cf-item">
+        <input type="hidden" name="domain_{{ d.id }}" value="1">
+        <div class="cf-head">
+          <span class="cf-what">@{{ d.domain }}</span> <a class="ab-count" href="/mail?view=all&q={{ ('from:@' ~ d.domain)|urlencode }}">{{ _("Mails anzeigen") }}</a>
+          <button type="button" class="cf-drop" data-drop="domain" data-id="{{ d.id }}" title="{{ _("Entfernen") }}" aria-label="{{ _("Entfernen") }}: {{ d.domain }}">{{ icon("trash") }}</button>
+          <noscript><label class="check small"><input type="checkbox" name="drop_domain" value="{{ d.id }}"> {{ _("entfernen") }}</label></noscript>
+        </div>
+        {% if x.similar %}<p class="cf-state bad">⚠ {{ _("Sieht {domain} zum Verwechseln ähnlich, von dort hast du früher Mails bekommen. Bitte genau prüfen.", domain=x.similar) }}</p>{% endif %}
+        {% if x.freemail %}<p class="cf-hint">{{ _("Bei {domain} kann sich jeder eine Adresse holen. Der Tag sagt hier nur, woher eine Mail kommt, nicht, dass du den Absender kennst.", domain=d.domain) }} {{ help_link("contact-freemail") }}</p>{% endif %}
+        {% call field(_("Tags"), "contact-tags-domain") %}{{ tagfield("tag_d" ~ d.id, d.tags, c.tags, _("Tag für {address}", address=d.domain), "d", d.id) }}{% endcall %}
+        {% call field(_("Unterdomains"), "contact-sub", "cf-s" ~ d.id) %}<label class="cf-switch"><input type="checkbox" class="switch" role="switch" id="cf-s{{ d.id }}" name="sub_{{ d.id }}"{% if d.include_sub %} checked{% endif %} data-op="sub" data-id="{{ d.id }}" data-k="sub-{{ d.id }}"> <span>{{ _("einschließen") }}</span></label>{% endcall %}
+        {% call field(_("Neue Adressen"), "contact-new", "cf-u" ~ d.id) %}<label class="cf-switch"><input type="checkbox" class="switch" role="switch" id="cf-u{{ d.id }}" name="auto_{{ d.id }}"{% if d.auto_add %} checked{% endif %} data-op="auto" data-id="{{ d.id }}" data-k="auto-{{ d.id }}"> <span>{{ _("automatisch aufnehmen") }}</span></label>
+          {% if d.auto_add and x.auto >= max_auto %}<p class="cf-hint bad">{{ _("{n} Adressen sind automatisch dazugekommen, das ist die Grenze. Weitere nimmt die App nicht mehr auf; die Tags der Domain gelten weiter.", n=x.auto) }}</p>
+          {% elif x.auto %}<p class="cf-hint">{{ _("Automatisch dazugekommen: {n}", n=x.auto) }}</p>{% endif %}{% endcall %}
+        {% if x.found %}<details class="cf-more" data-k="found-{{ d.id }}"><summary>{{ _("Weitere Adressen aus vorhandenen Mails: {n}", n=x.found|length ~ ("+" if x.found|length >= 100 else "")) }}</summary>
+          <div class="cf-list">{% for a, name, n in x.found %}<label class="check"><input type="checkbox" name="found" value="{{ a }}"> <span>{{ a }}{% if name %} <span class="muted">{{ name }}</span>{% endif %} <span class="muted">{{ n }} ✉</span></span></label>{% endfor %}</div>
+          <button type="button" data-found="{{ d.id }}">{{ _("Ausgewählte aufnehmen") }}</button>
+        </details>{% endif %}
+        {% if d.skipped %}<details class="cf-more" data-k="skip-{{ d.id }}"><summary>{{ _("Entfernt, wird nicht wieder aufgenommen: {n}", n=d.skipped|length) }}</summary>
+          <div class="cf-list">{% for a in d.skipped %}<span class="cf-skipped">{{ a }} <button type="button" class="link" data-again="{{ d.id }}" data-value="{{ a }}">{{ _("wieder zulassen") }}</button><noscript><input type="checkbox" name="again_{{ d.id }}" value="{{ a }}" aria-label="{{ _("wieder zulassen") }}"></noscript></span>{% endfor %}</div>
+        </details>{% endif %}
+      </div>
+      {% endfor %}
+      <div class="cf-add" data-add="add_domain">
+        <input type="text" name="new_domain" placeholder="example.org" maxlength="255" autocapitalize="none" spellcheck="false" aria-label="{{ _("Domain hinzufügen") }}" data-k="add-domain">
+        <button type="button">{{ _("Domain hinzufügen") }}</button>
+        {% for d in suggest %}<button type="button" class="cf-suggest" data-value="{{ d }}">+ {{ d }}</button>{% endfor %}
+      </div>
+    </section>
+    <noscript><div class="s-actions"><button type="submit" class="primary">{{ _("Speichern") }}</button></div></noscript>
+  </form>
+  </div>
+
+  <form method="post" action="/contacts/{{ c.id }}/delete" class="cf-delete ask-confirm" data-confirm="{{ _("Kontakt löschen? Die Mails bleiben erhalten.") }}">
+    <button type="submit" class="danger">{{ icon("trash") }} {{ _("Kontakt löschen") }}</button> <span class="muted">{{ _("Die Mails bleiben erhalten.") }}</span>
+  </form>
+</main>
+<div class="toast" role="status" aria-live="polite" hidden></div>
+{% endblock %}

@@ -21,8 +21,36 @@ Mailserver.
 - **Von Hand:** im Adressbuch über **Kontakt hinzufügen**.
 
 Ein Kontakt kann mehrere Adressen haben, jede mit einer Bezeichnung („privat, Arbeit …“), dazu
-eine Notiz und [Tags](#tags). Auch eine [ganze Domain](#domains) kannst du eintragen. Die Liste ist nach Anfangsbuchstaben sortiert; das Suchfeld grenzt sie beim Tippen
-ein. „Mails von“ zeigt alle Mails eines Kontakts.
+eine Notiz und [Tags](#tags). Auch eine [ganze Domain](#domains) kannst du eintragen.
+
+Die Liste ist nach Anfangsbuchstaben sortiert. Die Buchstabenleiste springt zu einem Buchstaben, am
+Handy steht sie am rechten Rand. Das Suchfeld grenzt die Liste beim Tippen ein.
+
+## Einen Kontakt bearbeiten {#bearbeiten}
+
+Klicke im Adressbuch auf den Kontakt. **Jede Änderung wird sofort gespeichert**, oben steht dann
+„Gespeichert ✓“. Neue Adressen und Domains kommen dazu, wenn du die Eingabetaste drückst oder auf
+**Adresse hinzufügen** oder **Domain hinzufügen** klickst.
+
+Eine Adresse oder Domain entfernst du mit dem Papierkorb. Den letzten Schritt kannst du mit
+**Rückgängig** in der Meldung zurücknehmen. Unter **Bestätigung und mehr** stehen die Einstellungen,
+die du selten brauchst.
+
+## Kontakte zusammenfassen {#zusammenfassen}
+
+Stehen mehrere Kontakte mit derselben Domain im Adressbuch, machst du daraus einen: im Adressbuch über
+**Kontakte zusammenfassen …** oder beim Kontakt selbst. Die App zeigt vorher alle Kontakte, die zusammenkommen.
+Du kannst einzelne abwählen und den Namen festlegen. Unterdomains zählen zur Hauptdomain.
+
+- **Adressen** behalten ihre erwartete Bestätigung. Der bisherige Name des Kontakts steht danach als
+  Bezeichnung bei der Adresse.
+- **Notizen** stehen untereinander.
+- **Tags**, die alle Kontakte hatten, bleiben am Kontakt. Die übrigen gehen an die Adressen und Domains,
+  für die sie bisher galten. So bekommt keine Adresse Tags, die sie vorher nicht hatte.
+- **Rückgängig** geht für das letzte Zusammenfassen, solange du danach nichts daran geändert und keine
+  andere Adresse oder Domain entfernt hast.
+
+Bei Freemail-Domains wählt die App nichts vor: Dort gehören die Adressen meist verschiedenen Leuten.
 
 ## Erwartete Bestätigung {#erwartung}
 
@@ -75,8 +103,8 @@ Tags kannst du auf drei Ebenen vergeben; eine Mail bekommt alle zusammen:
 | Domain | alle Adressen dieser Domain |
 | Adresse | nur diese Adresse |
 
-Soll eine Adresse nur ihre eigenen Tags vergeben, nimm bei ihr den Haken „Tags von Kontakt und Domain
-übernehmen“ heraus.
+Soll eine Adresse nur ihre eigenen Tags vergeben, schalte bei ihr unter **Bestätigung und
+mehr** „Tags übernehmen“ aus.
 
 - **Vorhandene Mails** bleiben, wie sie sind. Mit **Auch dort vergeben** auf der Seite des Kontakts holst
   du es nach; **Rückgängig** nimmt genau diese Tags wieder weg.
@@ -90,11 +118,11 @@ harmlos ist: Achte weiter auf die [Ampel](traffic-light).
 
 ## Ganze Domains {#domains}
 
-Eine Firma schreibt oft von vielen Adressen. Trage dann beim Kontakt unter **Domains** die ganze Domain
+Eine Firma schreibt oft von vielen Adressen. Trage dann beim Kontakt unter **Ganze Domains** die ganze Domain
 ein, oder klicke in einer bestätigten Mail auf **+ Ganze Domain**. Für Mails von noch unbekannten
 Adressen der Domain gilt: Sie bekommen die Tags nur, wenn sie [DMARC](dmarc) bestehen.
 
-- **mit Unterdomains:** `example.org` gilt auch für `news.example.org`. Steht `news.example.org` selbst
+- **Unterdomains einschließen:** `example.org` gilt auch für `news.example.org`. Steht `news.example.org` selbst
   im Adressbuch, gilt dieser genauere Eintrag.
 - Steht eine Adresse bei einem anderen Kontakt, gehört sie nur zu diesem.
 - **Freemail-Domains** kannst du auch eintragen, etwa um Mails von dort mit einem Tag zu sammeln. Dort
@@ -103,7 +131,7 @@ Adressen der Domain gilt: Sie bekommen die Tags nur, wenn sie [DMARC](dmarc) bes
 
 ### Neue Adressen kommen von selbst dazu {#neue-adressen}
 
-Ist bei der Domain **neue Adressen automatisch ins Adressbuch** an, kommt eine noch unbekannte Adresse
+Ist bei der Domain **Neue Adressen: automatisch aufnehmen** an, kommt eine noch unbekannte Adresse
 dazu, sobald du von ihr eine bestätigte Mail bekommst. Das gilt nicht für Mails mit roter Ampel und
 nicht für Mails, die nur im Spam-Ordner oder im Papierkorb liegen. Bei Freemail-Domains ist es
 zunächst aus. Nach 250 Adressen einer Domain nimmt die App keine weiteren auf; die Tags der Domain gelten weiter.

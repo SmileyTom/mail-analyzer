@@ -1,23 +1,6 @@
 {% extends "base.html" %}
-{% import "_ui.html" as kit with context %}
 {% block title %}{{ _("Adressbuch – mail-analyzer") }}{% endblock %}
-{% macro initials(name) -%}
-{%- set parts = (name or "?").split() -%}
-{{ (parts[0][:1] ~ (parts[-1][:1] if parts|length > 1 else ""))|upper }}
-{%- endmacro %}
-{% macro mails(a) -%}
-{% if counts.get(a.address) %}<a href="/mail?view=all&q={{ ('from:' ~ a.address)|urlencode }}" class="ab-count" title="{{ _("Mails von") }} {{ a.address }}">{{ counts[a.address] }} ✉</a>{% else %}<span class="ab-count muted">0 ✉</span>{% endif %}
-{%- endmacro %}
-{% macro tagfield(name, tags, inherited=(), label="") -%}
-<span class="ab-tags">
-  {% for t in inherited %}<span class="tag small ab-inherited" data-tag-color="{{ t.tag.color }}" title="{{ _("Vom Kontakt oder von der Domain übernommen") }}">{{ t.tag.name }}</span>{% endfor %}
-  {% for t in tags %}<span class="tag" data-tag-color="{{ t.tag.color }}"><span>{{ t.tag.name }}</span><input type="hidden" name="{{ name }}" value="{{ t.tag.name }}"><button type="button" class="ab-tag-x" aria-label="{{ _("Tag entfernen") }}: {{ t.tag.name }}" title="{{ _("Tag entfernen") }}">×</button></span>{% endfor %}
-  <input type="text" class="ab-tag-in" name="{{ name }}" list="ab-all-tags" placeholder="{{ _("+ Tag") }}" maxlength="64" autocomplete="off" aria-label="{{ label or _("Tag hinzufügen") }}">
-</span>
-{%- endmacro %}
-{% macro tagshow(tags) -%}
-{% for t in tags %}<span class="tag small" data-tag-color="{{ t.tag.color }}">{{ t.tag.name }}</span>{% endfor %}
-{%- endmacro %}
+{% from "_book.html" import initials, mails, tagfield, tagshow with context %}
 {% block content %}
 <main class="page contacts">
   {% if saved %}<p class="notice ok">{{ _("Gespeichert") }} ✓</p>{% endif %}
@@ -25,123 +8,7 @@
   {% if imported is not none %}<p class="notice ok">{{ imported }} {{ _("Kontakte importiert") }}</p>{% endif %}
 
   {% if all_tags is defined %}<datalist id="ab-all-tags">{% for t in all_tags %}<option value="{{ t.name }}">{% endfor %}</datalist>{% endif %}
-  {% if edit %}
-  {# ---------------------------------------------------------------- one contact #}
-  {% set c = edit %}
-  <p class="ab-back"><a href="/contacts">← {{ _("Adressbuch") }}</a></p>
-  <div class="ab-title"><span class="ab-avatar big">{{ initials(c.name) }}</span><h1>{{ c.name }}</h1></div>
-
-  {% if applied is not none %}<form method="post" action="/contacts/{{ c.id }}/tag-existing" class="notice ok ab-apply">
-    <span>{{ _("Tags an vorhandene Mails vergeben: {n}", n=applied) }}</span>
-    {% if applied and mark %}<input type="hidden" name="undo" value="{{ mark }}"><button type="submit">{{ _("Rückgängig") }}</button>{% endif %}
-  </form>
-  {% elif undone %}<p class="notice ok">{{ _("Rückgängig gemacht") }} ✓</p>{% endif %}
-  {% if untagged %}<form method="post" action="/contacts/{{ c.id }}/tag-existing" class="notice ab-apply">
-    <span>{{ _("Neue Mails bekommen die Tags von selbst. Vorhandene, bestätigte Mails, denen Tags fehlen: {n}", n=untagged) }}</span>
-    <button type="submit">{{ _("Auch dort vergeben") }}</button>
-  </form>{% endif %}
-
-  <form method="post" action="/contacts" class="contact-form">
-    <input type="hidden" name="id" value="{{ c.id }}">
-    <input type="hidden" name="with_tags" value="1">
-    {% call kit.group(_("Kontakt")) %}
-      {% call kit.row(_("Name")) %}<input type="text" name="name" value="{{ c.name }}" maxlength="256" required>{% endcall %}
-      <label class="setting-row stack">
-        <span class="sr-text"><span class="sr-title">{{ _("Notiz") }}</span></span>
-        <textarea name="notes" rows="3" maxlength="4000">{{ c.notes or '' }}</textarea>
-      </label>
-      <div class="setting-row ab-tagrow">
-        <span class="sr-text"><span class="sr-title">{{ _("Tags") }}</span>
-          <span class="sr-help">{{ _("Neue Mails dieses Kontakts bekommen sie automatisch, wenn sie wie gewohnt bestätigt sind. Eine gefälschte Mail bekommt sie nicht.") }}</span></span>
-        <span class="sr-control">{{ tagfield("tag_c", c.tags) }}</span>
-      </div>
-    {% endcall %}
-
-    {% call kit.group(_("Adressen"), note=_("„Automatisch lernen“: Die App merkt sich, wie Mails dieser Adresse normalerweise bestätigt sind (DMARC, DKIM-Signatur). Weicht eine neue Mail davon ab, wird sie rot markiert.")) %}
-      {% for a in addresses %}
-      <div class="setting-row ab-addr{% if a.last_result == 'mismatch' %} bad{% endif %}">
-        <input type="hidden" name="addr_id" value="{{ a.id }}">
-        <span class="sr-text">
-          <span class="sr-title"><a href="/mail?view=all&q={{ ('from:' ~ a.address)|urlencode }}">{{ a.address }}</a> {{ mails(a) }}{% if a.is_new %} <a class="ab-new" href="/contacts?new=1" title="{{ _("Automatisch aufgenommen, noch nicht gesichtet") }}">{{ _("neu") }}</a>{% endif %}</span>
-          {% if a.expect_mode == "learn" %}<span class="sr-help">{{ _("Wird bei der nächsten bestätigten Mail gelernt") }}</span>{% endif %}
-          {% if a.learned_at %}<span class="sr-help">{{ _("gelernt am") }} {{ a.learned_at|dt }}{% if a.learned_from_message_id %} · <a href="/mail?msg={{ a.learned_from_message_id }}&view=all">{{ _("aus dieser Mail") }}</a>{% endif %}</span>{% endif %}
-          {% if a.deviation_count %}<span class="sr-help {% if a.last_result == 'mismatch' %}bad{% endif %}">⚠ {{ a.deviation_count }} × {{ _("abweichend") }}</span>{% endif %}
-          {% if key_trust and key_trust.get(a.address) %}{% set kt = key_trust[a.address] %}
-          <span class="sr-help{% if kt == 'changed' %} warn-text{% endif %}">{{ _("OpenPGP-Schlüssel") }}: {{ {"app": _("automatisch bestätigt"), "domain": _("von der Domain bestätigt"), "confirmed": _("von dir bestätigt"), "unconfirmed": _("unbestätigt"), "changed": "⚠ " ~ _("anderer Schlüssel als der bestätigte")}.get(kt, kt) }}
-            · <a href="/settings/encryption/peer?address={{ a.address|urlencode }}">{{ _("Fingerabdruck prüfen") }}</a></span>{% endif %}
-        </span>
-        <span class="sr-control ab-addr-fields">
-          <input type="text" name="label_{{ a.id }}" value="{{ a.label or '' }}" maxlength="64" placeholder="{{ _("privat, Arbeit …") }}" aria-label="{{ _("Bezeichnung") }}">
-          <select name="mode_{{ a.id }}" aria-label="{{ _("Erwartete Bestätigung") }}">
-            {% if a.expect_mode == "learned" %}<option value="learned" selected>{{ _("Gelernt:") }} {{ describe_contact(a) }}</option>{% endif %}
-            {% for v, l in choices %}<option value="{{ v }}" {% if a.expect_mode == v %}selected{% endif %}>{{ _(l) }}</option>{% endfor %}
-          </select>
-          <label class="check small"><input type="checkbox" name="drop" value="{{ a.id }}"> {{ _("entfernen") }}</label>
-        </span>
-        {% set dom = own_domain.get(a.address) %}{% set above = c.tags|list + (dom.tags|list if dom else []) %}
-        <div class="ab-addr-tags">
-          {{ tagfield("tag_a" ~ a.id, a.tags, above if a.inherit_tags else (), _("Tag für {address}", address=a.address)) }}
-          <label class="check small"><input type="checkbox" name="inherit_{{ a.id }}"{% if a.inherit_tags %} checked{% endif %}> {{ _("Tags von Kontakt und Domain übernehmen") }}</label>
-          {% if a.expect_mode == "learn" or a.expect_mode == "off" %}{% if a.tags or (above and a.inherit_tags) %}<span class="sr-help">{{ _("Tags werden erst vergeben, wenn die App gelernt hat, wie Mails von hier bestätigt sind.") if a.expect_mode == "learn" else _("Ohne erwartete Bestätigung werden keine Tags vergeben.") }}</span>{% endif %}{% endif %}
-        </div>
-      </div>
-      {% endfor %}
-      <div class="setting-row ab-addr ab-addr-new">
-        <span class="sr-text"><span class="sr-title">{{ _("weitere Adresse") }}</span></span>
-        <span class="sr-control ab-addr-fields">
-          <input type="email" name="new_address" placeholder="name@example.org" maxlength="512" aria-label="{{ _("weitere Adresse") }}">
-          <select name="new_mode" aria-label="{{ _("Erwartete Bestätigung") }}">{% for v, l in choices %}<option value="{{ v }}">{{ _(l) }}</option>{% endfor %}</select>
-        </span>
-      </div>
-    {% endcall %}
-
-    {% call kit.group(_("Domains"), id="domains", note=_("Bestätigte Mails von allen Adressen einer Domain bekommen die Tags des Kontakts und der Domain. Eine Adresse, die bei einem anderen Kontakt steht, gehört nur zu diesem.")) %}
-      {% for x in domains %}{% set d = x.d %}
-      <div class="setting-row ab-addr ab-domain">
-        <input type="hidden" name="domain_{{ d.id }}" value="1">
-        <span class="sr-text">
-          <span class="sr-title"><a href="/mail?view=all&q={{ ('from:@' ~ d.domain)|urlencode }}">{{ d.domain }}</a></span>
-          {% if x.similar %}<span class="sr-help bad">⚠ {{ _("Sieht {domain} zum Verwechseln ähnlich, von dort hast du früher Mails bekommen. Bitte genau prüfen.", domain=x.similar) }}</span>{% endif %}
-          {% if x.freemail %}<span class="sr-help">{{ _("Bei {domain} kann sich jeder eine Adresse holen. Der Tag sagt hier nur, woher eine Mail kommt, nicht, dass du den Absender kennst.", domain=d.domain) }}</span>{% endif %}
-          {% if d.auto_add and x.auto >= max_auto %}<span class="sr-help bad">{{ _("{n} Adressen sind automatisch dazugekommen, das ist die Grenze. Weitere nimmt die App nicht mehr auf; die Tags der Domain gelten weiter.", n=x.auto) }}</span>
-          {% elif x.auto %}<span class="sr-help">{{ _("Automatisch dazugekommen: {n}", n=x.auto) }}</span>{% endif %}
-        </span>
-        <span class="sr-control ab-domain-fields">
-          <label class="check small"><input type="checkbox" name="sub_{{ d.id }}"{% if d.include_sub %} checked{% endif %}> {{ _("mit Unterdomains") }}</label>
-          <label class="check small"><input type="checkbox" name="auto_{{ d.id }}"{% if d.auto_add %} checked{% endif %}> {{ _("neue Adressen automatisch ins Adressbuch") }}</label>
-          <label class="check small"><input type="checkbox" name="drop_domain" value="{{ d.id }}"> {{ _("entfernen") }}</label>
-        </span>
-        <div class="ab-addr-tags">{{ tagfield("tag_d" ~ d.id, d.tags, c.tags, _("Tag für {address}", address=d.domain)) }}</div>
-        {% if x.found %}<details class="ab-found"><summary>{{ _("Weitere Adressen aus vorhandenen Mails: {n}", n=x.found|length ~ ("+" if x.found|length >= 100 else "")) }}</summary>
-          <p class="sr-help">{{ _("Ausgewählte kommen beim Speichern ins Adressbuch.") }}</p>
-          {% for a, name, n in x.found %}<label class="check small"><input type="checkbox" name="found" value="{{ a }}"> {{ a }}{% if name %} <span class="muted">{{ name }}</span>{% endif %} <span class="muted">{{ n }} ✉</span></label>{% endfor %}
-        </details>{% endif %}
-        {% if d.skipped %}<details class="ab-found"><summary>{{ _("Entfernt, wird nicht wieder aufgenommen: {n}", n=d.skipped|length) }}</summary>
-          {% for a in d.skipped %}<label class="check small"><input type="checkbox" name="again_{{ d.id }}" value="{{ a }}"> {{ a }} <span class="muted">{{ _("wieder zulassen") }}</span></label>{% endfor %}
-        </details>{% endif %}
-      </div>
-      {% endfor %}
-      <div class="setting-row ab-addr ab-addr-new">
-        <span class="sr-text"><span class="sr-title">{{ _("Domain hinzufügen") }}</span>
-          <span class="sr-help">{{ _("Neue Adressen kommen dann von selbst ins Adressbuch, wenn ihre Mail bestätigt ist. Du siehst sie dort als „neu“ und kannst es danach abschalten. Bei Freemail-Domains ist es von Anfang an aus.") }}</span></span>
-        <span class="sr-control ab-domain-fields">
-          {% for d in suggest %}<label class="check small"><input type="checkbox" name="new_domain" value="{{ d }}"> {{ d }}</label>{% endfor %}
-          <input type="text" name="new_domain" placeholder="example.org" maxlength="255" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="{{ _("Domain hinzufügen") }}">
-        </span>
-      </div>
-      <div class="s-actions"><button type="submit" class="primary">{{ _("Speichern") }}</button></div>
-    {% endcall %}
-  </form>
-
-  {% call kit.group(_("Löschen"), cls="danger") %}
-    {% call kit.row(_("Kontakt löschen"), _("Die Mails bleiben erhalten."), tag="div") %}
-      <form method="post" action="/contacts/{{ c.id }}/delete" class="ask-confirm" data-confirm="{{ _("Kontakt löschen? Die Mails bleiben erhalten.") }}">
-        <button type="submit" class="danger">{{ _("Kontakt löschen") }}</button>
-      </form>
-    {% endcall %}
-  {% endcall %}
-
-  {% elif review is defined %}
+  {% if review is defined %}
   {# ---------------------------------------------------------------- new addresses #}
   <p class="ab-back"><a href="/contacts">← {{ _("Adressbuch") }}</a></p>
   <h1>{{ _("Neue Adressen sichten") }}{% if fresh %} <span class="muted ab-total">{{ fresh }}</span>{% endif %}</h1>
@@ -190,12 +57,14 @@
     </form>
   </details>
 
+  {% if same %}<p class="ab-merge"><a href="/contacts/merge">{{ icon("merge") }} {{ _("Kontakte zusammenfassen …") }}</a> <span class="muted">{{ _("Domains mit mehreren Kontakten: {n}", n=same) }}</span> {{ help_link("contact-merge") }}</p>{% endif %}
   {% if rows %}
-  <div class="s-box ab-list">
+  {% if bar %}<nav class="ab-bar" aria-label="{{ _("Zu einem Buchstaben springen") }}">{% for l, on in bar %}{% if on %}<a href="#letter-{{ l|replace('#', '0') }}" data-letter="{{ l }}">{{ l }}</a>{% else %}<a data-letter="{{ l }}" aria-disabled="true">{{ l }}</a>{% endif %}{% endfor %}</nav>{% endif %}
+  <div class="s-box ab-list{% if bar %} with-bar{% endif %}">
     {% set ns = namespace(letter="") %}
     {% for c in rows %}
     {% set first = letters[c.id] %}
-    {% if first != ns.letter %}{% set ns.letter = first %}<div class="ab-letter">{{ first }}</div>{% endif %}
+    {% if first != ns.letter %}{% set ns.letter = first %}<div class="ab-letter" data-letter="{{ first }}" id="letter-{{ first|replace('#', '0') }}">{{ first }}</div>{% endif %}
     {% set bad = c.addresses|selectattr("last_result", "equalto", "mismatch")|list %}
     <div class="ab-row{% if bad %} bad{% endif %}" data-ab-text="{{ (c.name ~ ' ' ~ c.addresses|map(attribute='address')|join(' ') ~ ' ' ~ c.addresses|map(attribute='label')|select|join(' ') ~ ' ' ~ c.domains|map(attribute='domain')|join(' '))|lower }}">
       <span class="ab-avatar">{{ initials(c.name) }}</span>

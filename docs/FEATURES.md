@@ -46,7 +46,10 @@
   signer). A later message that claims to be that contact but is not confirmed
   any more turns red. Contacts come first when writing; vCard import/export; a
   "Contacts" view shows only mail from your contacts. The address book lists
-  contacts by initial letter and narrows the list while you type.
+  contacts by initial letter, with a bar to jump to a letter, and narrows the
+  list while you type. The page of a contact saves every change at once, with
+  undo for removed entries. Contacts of the same domain can be merged into one
+  (preview first, undo afterwards); no address gets tags it did not have.
 * **Unsubscribe from newsletters** – only for confirmed senders you know, always
   after a question that shows where the request goes: one click (RFC 8058, only with
   a DKIM signature over the header fields; HTTPS to public addresses, no redirects),

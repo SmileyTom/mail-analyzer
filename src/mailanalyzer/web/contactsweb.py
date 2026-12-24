@@ -10,6 +10,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import joinedload, selectinload
 from starlette.concurrency import run_in_threadpool
 
+from .. import contactedit as ce
 from .. import contacts as cs
 from .. import vcard
 from ..db import session_scope
@@ -48,6 +49,15 @@ def _letter(name: str | None) -> str:
     return first if first.isalpha() else "#"
 
 
+BAR_FROM = 12       # contacts: fewer fit on the screen anyway
+
+
+def _letter_bar(have: set[str]) -> list[tuple[str, bool]]:
+    """"#", A to Z and what else there is, each with whether contacts begin with it."""
+    latin = [chr(c) for c in range(ord("A"), ord("Z") + 1)]
+    return [(x, x in have) for x in ["#", *latin, *sorted(have - {"#", *latin})]]
+
+
 def _sort_key(name: str | None) -> tuple:
     return (_letter(name) != "#", _base(name), (name or "").casefold())
 
@@ -72,7 +82,7 @@ def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = ""
     with request.app.state.factory() as s:
         fresh = cs.new_addresses(s)
         base = {"q": q, "saved": saved, "error": error, "imported": imported, "choices": EXPECT_CHOICES,
-                "edit": None, "fresh": fresh, "ui": effective_ui(s, request.app.state.config)}
+                "fresh": fresh, "ui": effective_ui(s, request.app.state.config)}
         if new:
             rows = list(s.scalars(select(ContactAddress).options(
                 joinedload(ContactAddress.contact).selectinload(Contact.tags), selectinload(ContactAddress.tags))
@@ -100,6 +110,8 @@ def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = ""
         return _templates().TemplateResponse(request, "contacts.html", {
             **base, "rows": rows, "counts": _mail_counts(s, [a.address for c in rows for a in c.addresses]),
             "letters": {c.id: _letter(c.name) for c in rows}, "tag": chosen,
+            "bar": _letter_bar({_letter(c.name) for c in rows}) if len(rows) >= BAR_FROM else [],
+            "same": len(ce.same_domain(s)),
             "book_tags": [t for t in s.scalars(select(Tag).order_by(func.lower(Tag.name))) if t.id in used],
         })
 
@@ -110,7 +122,7 @@ FOUND_MAX = 100         # addresses offered for a domain
 
 @router.get("/contacts/{contact_id:int}")
 def contact_edit(request: Request, contact_id: int, saved: int = 0, error: str = "", applied: int | None = None,
-                 mark: str = "", undone: int = 0):
+                 mark: str = "", undone: int = 0, merged: int = 0):
     from ..brands import freemail
     from ..verdict import org_domain, similar_domain
     with request.app.state.factory() as s:
@@ -121,10 +133,14 @@ def contact_edit(request: Request, contact_id: int, saved: int = 0, error: str =
         covered = {a: cs.find_domain(s, a) for a in addrs}
         orgs = {org_domain(a.rpartition("@")[2]) for a in addrs}
         taken = set(s.scalars(select(ContactDomain.domain).where(ContactDomain.domain.in_(orgs))))
-        return _templates().TemplateResponse(request, "contacts.html", {
-            "edit": c, "addresses": list(c.addresses), "counts": _mail_counts(s, addrs), "saved": saved, "error": error,
+        orgs |= {org_domain(d.domain) for d in c.domains}
+        counts = _mail_counts(s, addrs)
+        return _templates().TemplateResponse(request, "contact.html", {
+            "same": [g for g in ce.same_domain(s) if c.id in g["ids"] and not g["freemail"]],
+            "merged": ce.last_merge(s) if merged else None, "total": sum(counts.values()), "max_notes": ce.MAX_NOTES,
+            "c": c, "addresses": list(c.addresses), "counts": counts, "saved": saved, "error": error,
             "key_trust": _key_trust(request, s, addrs),
-            "choices": EXPECT_CHOICES, "rows": [], "q": "", "imported": None,
+            "choices": EXPECT_CHOICES,
             "domains": [{"d": d, "freemail": freemail(d.domain), "similar": similar_domain(s, d.domain),
                          "auto": cs.auto_added(s, d), "found": _found(s, d)} for d in c.domains],
             "max_auto": cs.MAX_AUTO, "suggest": sorted(d for d in orgs - taken
@@ -272,7 +288,7 @@ def _save_contact(request: Request, form, cid: int | None, name: str):
             s.flush()
         else:
             c.name = name or c.name
-        c.notes = str(form.get("notes") or "").strip()[:4000] or None
+        c.notes = str(form.get("notes") or "").strip()[:ce.MAX_NOTES] or None
         c.updated_at = utcnow()
         touched: set[str] = set()
         old_tags = cs.tag_ids_of(c)
@@ -360,7 +376,72 @@ def contact_delete(request: Request, contact_id: int):
             for a in addrs:
                 cs.clear_address(s, a)
             cs.drop_unused(s, tags)
+            ce.forget(s)
     return _back(None, saved=1)
+
+
+def _refusal(request: Request, s, key: str) -> JSONResponse:
+    from ..i18n import t as translate
+    text = translate(ce.ERRORS.get(key, ce.ERRORS["bad"]), effective_ui(s, request.app.state.config).language)
+    return JSONResponse({"ok": False, "error": text, "last": key == "last"}, status_code=400)
+
+
+@router.post("/contacts/{contact_id:int}/edit")
+def contact_field(request: Request, contact_id: int, payload: dict = Body(...)):
+    """One change of the contact page, saved at once."""
+    with session_scope(request.app.state.factory) as s:
+        c = s.get(Contact, contact_id)
+        if c is None:
+            raise HTTPException(404, "Kontakt unbekannt")
+        try:
+            return {"ok": True, "undo": ce.apply(s, c, payload)}
+        except ce.EditError as exc:
+            s.rollback()
+            return _refusal(request, s, exc.key)
+
+
+@router.post("/contacts/undo")
+async def contact_undo(request: Request):
+    """Back: the last address or domain removed, or the last contacts put together."""
+    as_json = "json" in request.headers.get("content-type", "")
+    data = await request.json() if as_json else await request.form()
+    mark = str(data.get("mark") or "") if hasattr(data, "get") else ""
+    with session_scope(request.app.state.factory) as s:
+        try:
+            cid = ce.undo(s, mark)
+        except ce.EditError as exc:
+            s.rollback()
+            return _refusal(request, s, exc.key) if as_json else _back(None, error=ce.ERRORS["undo"])
+    return {"ok": True, "contact": cid} if as_json else _back(None, saved=1)
+
+
+@router.get("/contacts/merge")
+def merge_page(request: Request, domain: str = "", error: str = ""):
+    """Contacts of one domain become one: first the domains, then what belongs to the chosen one."""
+    with request.app.state.factory() as s:
+        groups = ce.same_domain(s)
+        group = next((g for g in groups if g["domain"] == domain), None)
+        rows = ce.load(s, group["ids"]) if group else []
+        return _templates().TemplateResponse(request, "contacts_merge.html", {
+            "groups": groups, "group": group, "rows": rows, "error": error, "last": ce.last_merge(s),
+            "has_domain": group is not None and s.scalar(select(ContactDomain.id).where(
+                ContactDomain.domain == group["domain"])) is not None,
+            "counts": _mail_counts(s, [a.address for c in rows for a in c.addresses]),
+            "ui": effective_ui(s, request.app.state.config)})
+
+
+@router.post("/contacts/merge")
+async def merge_save(request: Request):
+    form = await request.form()
+    ids = [int(x) for x in form.getlist("id") if str(x).isdigit() and len(str(x)) < 10]
+    domain = str(form.get("domain") or "")[:255]
+    with session_scope(request.app.state.factory) as s:
+        try:
+            cid, _ = ce.merge(s, ids, str(form.get("name") or ""), domain if form.get("whole") else "")
+        except ce.EditError as exc:
+            s.rollback()
+            return RedirectResponse("/contacts/merge?" + urlencode({"domain": domain, "error": ce.ERRORS[exc.key]}), status_code=303)
+    return _back(cid, merged=1)
 
 
 @router.post("/messages/{message_id}/contact")

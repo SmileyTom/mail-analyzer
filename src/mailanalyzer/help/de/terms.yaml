@@ -503,3 +503,85 @@ newsletters:
     Newsletter von bekannten, bestätigten Absendern kannst du aus der App abmelden. Bei unbekannten
     Absendern ist Spam die bessere Wahl.
   more: newsletters
+
+# --- contact page ---
+
+contact-tags:
+  title: Tags des Kontakts
+  text: >-
+    Neue Mails dieses Kontakts bekommen diese Tags von selbst, wenn sie wie gewohnt bestätigt
+    sind. Eine Mail, die sich nur als dein Kontakt ausgibt, bekommt sie nicht.
+  more: contacts#tags
+
+contact-tags-address:
+  title: Tags der Adresse
+  text: >-
+    Eigene Tags gelten nur für diese Adresse. Blasse Tags kommen vom Kontakt oder von der
+    Domain.
+  more: contacts#tags
+
+contact-tags-domain:
+  title: Tags der Domain
+  text: >-
+    Bestätigte Mails von allen Adressen dieser Domain bekommen diese Tags. Blasse Tags kommen
+    vom Kontakt. Eine Adresse, die bei einem anderen Kontakt steht, gehört nur zu diesem.
+  more: contacts#domains
+
+contact-inherit:
+  title: Tags übernehmen
+  text: >-
+    Eingeschaltet bekommen Mails dieser Adresse auch die Tags des Kontakts und der Domain.
+    Ausgeschaltet nur die eigenen Tags der Adresse.
+  more: contacts#tags
+
+contact-expect:
+  title: Erwartete Bestätigung
+  text: >-
+    Die App merkt sich, wie Mails dieser Adresse normalerweise bestätigt sind. Fällt eine spätere Mail bei DMARC durch, wird sie rot. Hat nur eine andere Domain signiert,
+    wird sie gelb.
+  more: contacts#erwartung
+
+contact-key:
+  title: OpenPGP-Schlüssel
+  text: >-
+    Mit diesem Schlüssel verschlüsselt die App Mails an die Adresse. „Unbestätigt“ heißt: Noch
+    steht nicht fest, dass er wirklich dieser Person gehört. Vergleiche dazu den Fingerabdruck,
+    zum Beispiel am Telefon.
+  more: encryption#bestaetigen
+
+contact-domain:
+  title: Ganze Domain
+  text: >-
+    Alle Adressen einer Domain gehören dann zu diesem Kontakt. Bestätigte Mails von dort
+    bekommen seine Tags, auch von Adressen, die noch nicht im Adressbuch stehen.
+  more: contacts#domains
+
+contact-sub:
+  title: Unterdomains
+  text: >-
+    Eingeschaltet gilt der Eintrag für example.org auch für news.example.org. Steht
+    news.example.org selbst im Adressbuch, gilt dieser genauere Eintrag.
+  more: contacts#domains
+
+contact-new:
+  title: Neue Adressen
+  text: >-
+    Eine unbekannte Adresse der Domain kommt ins Adressbuch, sobald du eine bestätigte Mail von
+    ihr bekommst. Sie ist als „neu“ markiert und hat noch keine Vorrechte, bis du sie gesichtet
+    hast.
+  more: contacts#neue-adressen
+
+contact-freemail:
+  title: Freemail-Domain
+  text: >-
+    Bei einem Freemail-Anbieter kann sich jeder eine Adresse holen. Dass eine Mail von dort
+    bestätigt ist, sagt nichts darüber, wer sie geschrieben hat.
+  more: contacts#domains
+
+contact-merge:
+  title: Kontakte zusammenfassen
+  text: >-
+    Aus mehreren Kontakten derselben Domain wird einer. Adressen, Notizen und Tags bleiben
+    erhalten. Das letzte Zusammenfassen kannst du rückgängig machen, solange du danach nichts
+    daran geändert hast.
+  more: contacts#zusammenfassen

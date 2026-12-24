@@ -249,7 +249,7 @@ def test_address_book_groups_accented_names_under_the_base_letter(client):  # no
     for name, addr in (("ärmel", "a1"), ("Émile Zola", "e1"), ("Anna Berg", "a2"), ("Zoe", "z1"), ("Ölaf", "o1")):
         client.post("/contacts", headers=ORIGIN, data={"name": name, "new_address": f"{addr}@example.org"})
     page = client.get("/contacts").text
-    assert re.findall(r'class="ab-letter">(\w)<', page) == ["A", "E", "O", "Z"]
+    assert re.findall(r'class="ab-letter"[^>]*>(\w)<', page) == ["A", "E", "O", "Z"]
 
 
 # ---------------------------------------------------------------- C-10, R4-24

@@ -20,8 +20,35 @@ The **Address book** is in the top bar. Contacts live only in the app, not on th
 - **By hand:** in the address book via **Add contact**.
 
 A contact can have several addresses, each with a label (“home, work …”), plus a note and [tags](#tags).
-You can also enter a [whole domain](#domains). The list is sorted by initial letter; the search field narrows it down as you type. “Messages from” shows all
-messages from a contact.
+You can also enter a [whole domain](#domains).
+
+The list is sorted by initial letter. The bar of letters jumps to a letter; on the phone it is at the right
+edge. The search field narrows the list down as you type.
+
+## Editing a contact {#bearbeiten}
+
+Click the contact in the address book. **Every change is saved at once**; the top of the page then says
+“Saved ✓”. New addresses and domains are added when you press Enter or click **Add address** or
+**Add domain**.
+
+Remove an address or domain with the trash icon. **Undo** in the notice takes the last step back. **Authentication
+and more** holds the settings you rarely need.
+
+## Merging contacts {#zusammenfassen}
+
+If several contacts share a domain, you can make one of them: in the address book with **Merge contacts …**, or
+on the page of a contact. The app first shows all contacts that come together. You can untick some and
+choose the name. Subdomains count to the main domain.
+
+- **Addresses** keep their expected authentication. The former name of the contact becomes the label of the
+  address.
+- **Notes** are put below each other.
+- **Tags** that all contacts had stay on the contact. The others go to the addresses and domains they applied
+  to so far, so no address gets tags it did not have before.
+- **Undo** works for the last merge, as long as you have not changed anything about it since and have not removed
+  another address or domain.
+
+For free mail domains the app ticks nothing: the addresses there mostly belong to different people.
 
 ## Expected authentication {#erwartung}
 
@@ -72,7 +99,8 @@ You can set tags at three levels; a message gets all of them together:
 | Domain | all addresses of this domain |
 | Address | this address only |
 
-If an address should give only its own tags, untick “Take over the tags of contact and domain” there.
+If an address should give only its own tags, switch off “Use shared tags” there
+under **Authentication and more**.
 
 - **Existing messages** stay as they are. **Add them there too** on the contact's page catches up;
   **Undo** takes exactly these tags away again.
@@ -86,11 +114,11 @@ harmless: keep an eye on the [traffic light](traffic-light).
 
 ## Whole domains {#domains}
 
-A company often writes from many addresses. In that case, enter the whole domain under **Domains** in the
+A company often writes from many addresses. In that case, enter it under **Whole domains** in the
 contact, or click **+ Whole domain** in a confirmed message. Messages from addresses of the domain that
 aren't known yet get the tags only if they pass [DMARC](dmarc).
 
-- **with subdomains:** `example.org` also covers `news.example.org`. If `news.example.org` is in the
+- **Include subdomains:** `example.org` also covers `news.example.org`. If `news.example.org` is in the
   address book itself, that more exact entry applies.
 - An address listed with another contact belongs to that one only.
 - **Free mail domains** can be entered too, for example to collect mail from there under a tag. But
@@ -99,7 +127,7 @@ aren't known yet get the tags only if they pass [DMARC](dmarc).
 
 ### New addresses join by themselves {#neue-adressen}
 
-If **add new addresses automatically** is on for the domain, an address not known yet joins as soon as you
+If **New addresses: add automatically** is on for the domain, an address not known yet joins as soon as you
 receive a confirmed message from it. This doesn't apply to messages with a red traffic light, nor to
 messages that are only in the junk folder or the trash. For free mail domains it is off at first. After
 250 addresses of a domain the app adds no more; the tags of the domain still apply.
