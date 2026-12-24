@@ -28,7 +28,9 @@ from . import brands, secretbox, tenancy
 from .config import (PROVIDER_PRESETS, AccountConfig, AppConfig, BackupConfig, ComposeConfig, ConfigError,
                      UploadConfig)
 from .db import session_scope
-from .models import Account, AccountRecord, AppUser, Setting, utcnow
+from .models import Account, AccountRecord, AppUser, Setting, UserSetting, utcnow
+from .settings import set_user_value
+from .textnorm import natural_key
 
 log = logging.getLogger("mailanalyzer.appconfig")
 
@@ -238,6 +240,41 @@ def reset_sections(s: Session) -> None:
     bump(s)
 
 
+# ------------------------------------------------------ order of the mailboxes
+ACCOUNT_ORDER = "account_order"  # UserSetting: {"ids": [account_id, …]} – the user's own order
+
+
+def in_order(s: Session, accounts: list[AccountConfig]) -> list[AccountConfig]:
+    """The mailboxes in the order their users chose; those without a place (new ones, or
+    nothing chosen at all) follow as before: config.yaml first, then by age. Everything
+    that lists mailboxes reads ``config.accounts`` and so shows the same order."""
+    place: dict[tuple[int, str], int] = {}
+    for row in s.scalars(select(UserSetting).where(UserSetting.key == ACCOUNT_ORDER)):
+        ids = row.value.get("ids") if isinstance(row.value, dict) else None
+        for i, aid in enumerate(ids if isinstance(ids, list) else []):
+            place[(row.owner_id, str(aid))] = i
+    return sorted(accounts, key=lambda a: place.get((a.owner_id, a.id), len(place)))
+
+
+def _save_order(s: Session, ids: list[str]) -> None:
+    set_user_value(s, ACCOUNT_ORDER, {"ids": ids})
+    bump(s)
+
+
+def move_account(s: Session, config: AppConfig, account_id: str, step: int) -> None:
+    """One place up (-1) or down (1) among the current user's mailboxes; no-op at the ends."""
+    ids = [a.id for a in in_order(s, config.accounts)]
+    i = ids.index(account_id)
+    j = i + step
+    if 0 <= j < len(ids):
+        ids[i], ids[j] = ids[j], ids[i]
+        _save_order(s, ids)
+
+
+def sort_accounts_by_name(s: Session, config: AppConfig) -> None:
+    _save_order(s, [a.id for a in sorted(config.accounts, key=lambda a: (natural_key(a.display_name), a.id))])
+
+
 # ----------------------------------------------------------- merge & live
 def needs_key(s: Session) -> bool:
     return bool(s.scalar(select(AccountRecord.id).limit(1))) or BACKUP_SECRET in overlay(s)
@@ -270,7 +307,7 @@ def _effective(file_cfg: AppConfig, s: Session) -> AppConfig:
         except (ValidationError, ConfigError) as exc:
             log.error("[%s] stored account is invalid: %s", rec.id, exc)
     data = overlay(s)
-    update: dict[str, Any] = {"all_accounts": accounts}
+    update: dict[str, Any] = {"all_accounts": in_order(s, accounts)}
     for section, model in SECTION_MODELS.items():
         if section not in data:
             continue

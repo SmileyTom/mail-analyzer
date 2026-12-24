@@ -139,6 +139,13 @@ def skeleton(text: str | None, lower: bool = True) -> str:
     return text.translate(_CONFUSABLES).lower() if lower else text.translate(_CONFUSABLES_CASED)
 
 
+def natural_key(text: str) -> list:
+    """Sort key for names as people read them: "2 Work" before "10 Shop", upper and lower
+    case and accents alike. Text and numbers alternate, so any two keys can be compared."""
+    plain = "".join(c for c in unicodedata.normalize("NFKD", text.casefold()) if not unicodedata.combining(c))
+    return [int(p) if i % 2 else p for i, p in enumerate(re.split(r"([0-9]{1,18})", plain.strip()))]
+
+
 def _script(ch: str) -> str:
     word = unicodedata.name(ch, "").split(" ", 1)[0]
     return "HAN" if word == "CJK" else word

@@ -946,6 +946,12 @@ button.danger:not(.link):hover:not(:disabled), .btn.danger:hover { background: v
 .account-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 .account-card { border: 1px solid var(--line); border-radius: var(--r-l); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; background: var(--bg); }
 .account-card.off { opacity: .6; }
+.account-card .ac-title { display: flex; align-items: flex-start; gap: 6px; }
+.account-card .ac-title strong { overflow-wrap: anywhere; min-width: 0; }
+.acc-move { display: flex; gap: 4px; margin-left: auto; flex: none; }
+.acc-move button { min-width: 32px; min-height: 32px; padding: 0; line-height: 1; }
+.acc-move button[aria-disabled=true] { opacity: .35; cursor: default; }
+.acc-sort { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
 .account-card .ac-user { font-size: 0.9286rem; overflow-wrap: anywhere; }
 .account-card .ac-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .tag-pill { font-size: 0.7857rem; padding: 2px 8px; border-radius: var(--r-pill); background: var(--bg2); border: 1px solid var(--line); }

@@ -28,6 +28,10 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - **A name of your own for the installation:** Settings → Features → “Name of the app”. It appears at
   the top left, in the browser tab and on a phone's home screen, for all users.
 
+- **Order of the mailboxes:** arrows on the cards under Settings → Mailboxes move a mailbox up or down,
+  “Sort by name” sorts them all (2 before 10). The order applies wherever mailboxes are listed, such as
+  the sidebar, status, statistics and senders, and every user has their own. New mailboxes are added at
+  the end. For a new message, the first mailbox that can send is preselected as the sender.
 - **Restore deleted messages:** “Restore …” in a message that is gone from the mail server, and for
   several at once under “Deleted on server”, puts the stored copy back into the mailbox – into the
   folder it was in before the trash, or another one you choose. It keeps its date, tags and results,

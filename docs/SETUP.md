@@ -17,7 +17,8 @@ can be changed later under **Settings**, where the wizard can also be run again.
 
 Under **Settings → Mailboxes** each mailbox is a card with its access level and an optional
 colour (none by default); the colour marks its messages in the combined inbox. It can also be set
-in `config.yaml` (`color: "#34c759"`).
+in `config.yaml` (`color: "#34c759"`). The arrows on the cards set the order of the mailboxes, in the
+sidebar and everywhere else; “Sort by name” sorts them all at once. Every user has their own order.
 
 <img src="screenshots/settings-mailboxes.png" alt="Settings → Mailboxes: one card per mailbox with access level, sending and a colour">
 

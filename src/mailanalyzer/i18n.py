@@ -1173,6 +1173,9 @@ EN: dict[str, str] = {
     'Anderer Anbieter': 'Other provider',
     'Anmeldung': 'Login',
     'Anzeigename in der Seitenleiste': 'Name in the sidebar',
+    'Nach Namen sortieren': 'Sort by name', 'Nach oben': 'Move up', 'Nach unten': 'Move down',
+    'Reihenfolge wie in der Seitenleiste – mit den Pfeilen auf den Karten ändern. Für neue Mails ist das erste Postfach, das senden kann, als Absender vorausgewählt.':
+        'Order as in the sidebar – change it with the arrows on the cards. For new messages the first mailbox that can send is preselected as the sender.',
     'App': 'App',
     'App-Passwort nötig (Google-Konto → Sicherheit → Bestätigung in zwei Schritten → App-Passwörter).': 'App password required (Google account → Security → 2-Step Verification → App passwords).',
     'App-spezifisches Passwort von account.apple.com nötig.': 'App-specific password from account.apple.com required.',

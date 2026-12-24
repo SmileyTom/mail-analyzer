@@ -93,7 +93,9 @@ def page(request: Request, saved: str = "", error: str = ""):
     with request.app.state.factory() as s:
         ui = webapp.effective_ui(s, request.app.state.config)
         p = notify.prefs(s)
-        accounts = [(a.id, a.name) for a in s.scalars(select(Account).order_by(Account.name))]
+        order = {a.id: i for i, a in enumerate(request.app.state.config.accounts)}     # as in the sidebar
+        accounts = sorted(((a.id, a.name) for a in s.scalars(select(Account).order_by(Account.name))),
+                          key=lambda x: order.get(x[0], len(order)))
         devs = notify.devices(s, uid)
         ha = bool(notify.ha_url(s, data_dir, uid))
         events = notify.policy(s).user_events           # an installation value, readable by everybody

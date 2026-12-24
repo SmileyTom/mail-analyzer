@@ -504,6 +504,26 @@ async def account_colors_all(request: Request):
     return _color_reply(request, True, tab="display")
 
 
+@router.post("/settings/accounts/order")
+async def account_order(request: Request):
+    """The user's own order of the mailboxes: one a place up or down, or all by name."""
+    gate = _gate(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+    config: AppConfig = request.app.state.config
+    step, account_id = (-1, form.get("up")) if form.get("up") else (1, form.get("down"))
+    if form.get("sort") != "name" and config.account(str(account_id or "")) is None:
+        raise HTTPException(404, "unknown account")
+    with session_scope(request.app.state.factory) as s:
+        if form.get("sort") == "name":
+            appconfig.sort_accounts_by_name(s, config)
+        else:
+            appconfig.move_account(s, config, str(account_id), step)
+    _webapp().reload_config(request, force=True)
+    return _color_reply(request, True)
+
+
 def list_accounts(request: Request) -> list[dict]:
     """Rows for the settings page: effective accounts plus shadowed app copies."""
     config: AppConfig = request.app.state.config

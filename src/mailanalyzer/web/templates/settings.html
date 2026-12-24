@@ -23,10 +23,20 @@
           <p><strong>{{ _("Noch kein Postfach verbunden.") }}</strong> {{ _("Die App läuft bisher nur zum Hochladen und Analysieren. Verbinde ein Postfach, damit neue Mails automatisch geprüft werden – nur lesend, dein Mailprogramm und dein Handy bleiben unberührt.") }}</p>
         </div>
         {% endif %}
+        {% if account_rows|length > 1 %}
+        <form method="post" action="/settings/accounts/order" class="autosave acc-sort">
+          <span class="muted small">{{ _("Reihenfolge wie in der Seitenleiste – mit den Pfeilen auf den Karten ändern. Für neue Mails ist das erste Postfach, das senden kann, als Absender vorausgewählt.") }}</span>
+          <button type="submit" name="sort" value="name" data-reload="1">{{ _("Nach Namen sortieren") }}</button>
+        </form>
+        {% endif %}
         <div class="account-cards">
           {% for row in account_rows %}{% set a = row.acc %}
           <div class="account-card{% if not a.enabled %} off{% endif %}">
-            <div class="ac-title"><strong>{{ a.display_name }}</strong>{% if not a.enabled %} <span class="muted">· {{ _("inaktiv") }}</span>{% endif %}</div>
+            <div class="ac-title"><strong>{{ a.display_name }}</strong>{% if not a.enabled %} <span class="muted">· {{ _("inaktiv") }}</span>{% endif %}
+              {% if account_rows|length > 1 %}<form method="post" action="/settings/accounts/order" class="autosave acc-move">
+                <button type="submit" name="up" value="{{ a.id }}" data-reload="1"{% if loop.first %} aria-disabled="true"{% endif %} title="{{ _("Nach oben") }}" aria-label="{{ _("Nach oben") }}: {{ a.display_name }}">↑</button>
+                <button type="submit" name="down" value="{{ a.id }}" data-reload="1"{% if loop.last %} aria-disabled="true"{% endif %} title="{{ _("Nach unten") }}" aria-label="{{ _("Nach unten") }}: {{ a.display_name }}">↓</button>
+              </form>{% endif %}</div>
             <div class="muted ac-user">{{ a.username }}</div>
             <div class="ac-tags">
               <span class="tag-pill">{{ _("lesen + aufräumen") if a.mode == "read_write" else _("nur lesen") }}</span>
