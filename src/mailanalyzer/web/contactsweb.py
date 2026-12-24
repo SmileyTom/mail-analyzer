@@ -164,10 +164,10 @@ async def contact_tag_existing(request: Request, contact_id: int):
                     cs.untag_existing(s, c, undo)
                 except ValueError:
                     raise HTTPException(400, "Ungültige Angabe") from None
-                return {"undone": 1}
+                return {"contact_id": c.id, "undone": 1}
             n, mark = cs.tag_existing(s, c)
-            return {"applied": n, "mark": mark}
-    return _back(contact_id, **await run_in_threadpool(work))
+            return {"contact_id": c.id, "applied": n, "mark": mark}
+    return _back(**await run_in_threadpool(work))
 
 
 @router.post("/contacts/review")

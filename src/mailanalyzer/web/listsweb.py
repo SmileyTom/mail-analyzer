@@ -68,10 +68,11 @@ def unsubscribe_do(request: Request, message_id: int, payload: dict = Body(...))
     info, aid = offer.info, offer.account_id
     way = _way(method, info)
     if method == "one_click":
-        try:
-            un.post(info.https)         # no database session open meanwhile
-        except un.UnsubscribeError as exc:
-            return JSONResponse({"ok": False, "error": str(exc)}, status_code=502)
+        error = un.post(info.https)     # no database session open meanwhile
+        if error:
+            with factory() as s:
+                lang = _webapp().effective_ui(s, request.app.state.config).language
+            return JSONResponse({"ok": False, "error": _webapp().translate(error, lang)}, status_code=502)
     draft_id = None
     with session_scope(factory) as s:
         if method == "mail":

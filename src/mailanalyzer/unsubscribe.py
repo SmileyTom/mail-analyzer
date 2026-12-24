@@ -44,10 +44,6 @@ MAX_URL = 4000
 ONE_CLICK = "List-Unsubscribe=One-Click"
 
 
-class UnsubscribeError(Exception):
-    pass
-
-
 # --------------------------------------------------------------------- headers
 @dataclass
 class ListInfo:
@@ -220,19 +216,20 @@ def _connect(host: str, port: int) -> http.client.HTTPSConnection:
     return conn
 
 
-def post(url: str) -> None:
-    """The request of RFC 8058: no cookies, no redirects, the answer is not read."""
+def post(url: str) -> str:
+    """The request of RFC 8058: no cookies, no redirects, the answer is not read.
+    Returns why it failed, "" if the server accepted it."""
     if not _usable(url) or urlsplit(url).scheme.lower() != "https":
-        raise UnsubscribeError("Die Abmelde-Adresse ist ungültig.")
+        return "Die Abmelde-Adresse ist ungültig."
     u = urlsplit(url)
     if (u.port or 443) != 443:
-        raise UnsubscribeError("Die Abmelde-Adresse ist ungültig.")
+        return "Die Abmelde-Adresse ist ungültig."
     try:
         conn = _connect(u.hostname.rstrip("."), 443)
     except netguard.PrivateTarget:
-        raise UnsubscribeError("Die Abmelde-Adresse ist nicht öffentlich erreichbar.") from None
-    except (OSError, ValueError) as exc:
-        raise UnsubscribeError("Der Server für die Abmeldung antwortet nicht.") from exc
+        return "Die Abmelde-Adresse ist nicht öffentlich erreichbar."
+    except (OSError, ValueError):
+        return "Der Server für die Abmeldung antwortet nicht."
     sock = conn.sock
 
     def cut() -> None:          # a server that answers one byte at a time
@@ -249,14 +246,15 @@ def post(url: str) -> None:
             "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "mail-analyzer", "Accept": "*/*",
             "Connection": "close"})
         status = conn.getresponse().status
-    except (OSError, http.client.HTTPException, ValueError) as exc:
-        raise UnsubscribeError("Der Server für die Abmeldung antwortet nicht.") from exc
+    except (OSError, http.client.HTTPException, ValueError):
+        return "Der Server für die Abmeldung antwortet nicht."
     finally:
         timer.cancel()
         conn.close()
     if not 200 <= status < 300:
         log.info("one-click unsubscribe refused: HTTP %s", status)
-        raise UnsubscribeError("Der Server hat die Abmeldung nicht angenommen.")
+        return "Der Server hat die Abmeldung nicht angenommen."
+    return ""
 
 
 # ------------------------------------------------------------------ what was asked

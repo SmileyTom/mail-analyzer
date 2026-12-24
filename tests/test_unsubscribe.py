@@ -110,7 +110,7 @@ def _serve(monkeypatch, answer):
 
 def test_request_as_the_rfc_says(monkeypatch):
     srv = _serve(monkeypatch, b"HTTP/1.1 202 Accepted\r\nSet-Cookie: a=b\r\nContent-Length: 0\r\n\r\n")
-    un.post("https://news.shop.example/u?id=1&k=2")
+    assert un.post("https://news.shop.example/u?id=1&k=2") == ""
     head, _, body = srv.got.partition(b"\r\n\r\n")
     assert head.startswith(b"POST /u?id=1&k=2 HTTP/1.1\r\n") and b"Host: news.shop.example" in head
     assert body == b"List-Unsubscribe=One-Click" and b"application/x-www-form-urlencoded" in head
@@ -120,15 +120,13 @@ def test_request_as_the_rfc_says(monkeypatch):
 @pytest.mark.parametrize("status", [b"302 Found\r\nLocation: http://127.0.0.1/", b"404 Not Found", b"500 Oops"])
 def test_redirects_and_errors_are_no_success(monkeypatch, status):
     _serve(monkeypatch, b"HTTP/1.1 " + status + b"\r\nContent-Length: 0\r\n\r\n")
-    with pytest.raises(un.UnsubscribeError, match="nicht angenommen"):
-        un.post("https://a.example/x")
+    assert "nicht angenommen" in un.post("https://a.example/x")
 
 
 def test_a_server_that_never_finishes_is_cut_off(monkeypatch):
     monkeypatch.setattr(un, "DEADLINE", .4)
     _serve(monkeypatch, None)
-    with pytest.raises(un.UnsubscribeError, match="antwortet nicht"):
-        un.post("https://a.example/x")
+    assert "antwortet nicht" in un.post("https://a.example/x")
 
 
 @pytest.mark.parametrize("url", ["https://127.0.0.1/x", "https://localhost/x", "https://192.168.1.1/x", "https://[::1]/x",
@@ -137,8 +135,7 @@ def test_a_server_that_never_finishes_is_cut_off(monkeypatch):
 def test_internal_addresses_are_never_called(monkeypatch, url):
     monkeypatch.setenv("MA_ALLOW_PRIVATE_HOSTS", "1")       # admins and this switch included
     monkeypatch.setattr(socket, "create_connection", lambda *a, **k: pytest.fail("connected"))
-    with pytest.raises(un.UnsubscribeError):
-        un.post(url)
+    assert un.post(url)
 
 
 def test_the_checked_address_is_the_one_connected_to(monkeypatch):
@@ -149,8 +146,7 @@ def test_the_checked_address_is_the_one_connected_to(monkeypatch):
         seen.append(addr)
         raise OSError
     monkeypatch.setattr(socket, "create_connection", connect)
-    with pytest.raises(un.UnsubscribeError):
-        un.post("https://a.example/x")
+    assert un.post("https://a.example/x")
     assert seen == [("203.0.113.7", 443)]
 
 
@@ -236,7 +232,7 @@ def test_an_address_that_joined_by_itself_is_not_known_yet(web):  # noqa: F811
 
 def test_one_click(web, monkeypatch):  # noqa: F811
     mid, called = add(web), []
-    monkeypatch.setattr(un, "post", called.append)
+    monkeypatch.setattr(un, "post", lambda u: called.append(u) or "")
     web.get(f"/messages/{mid}/pane")
     web.get(f"/messages/{mid}/unsubscribe")
     assert called == []                                      # opening and asking sends nothing
@@ -246,9 +242,7 @@ def test_one_click(web, monkeypatch):  # noqa: F811
     assert called == ["https://news.shop.example/u?id=1&k=2"]
     assert "Abmeldung angefragt am" in web.get(f"/messages/{mid}/pane").text
 
-    def fail(url):
-        raise un.UnsubscribeError("Der Server hat die Abmeldung nicht angenommen.")
-    monkeypatch.setattr(un, "post", fail)
+    monkeypatch.setattr(un, "post", lambda u: "Der Server hat die Abmeldung nicht angenommen.")
     with web.app.state.factory() as s:
         s.delete(s.scalar(select(ListUnsubscribe)))
         s.commit()

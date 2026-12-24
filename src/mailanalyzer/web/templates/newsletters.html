@@ -14,8 +14,8 @@
     <tr>
       <td><strong>{{ r.message.from_name or r.message.from_addr or "?" }}</strong><div class="muted small">{{ r.message.from_addr or "" }}</div></td>
       {% if many %}<td class="nl-acc">{{ names.get(r.account_id, r.account_id) }}</td>{% endif %}
-      <td class="num" data-l="{{ _("Mails") }}"><a href="/mail?view=all&amp;q={{ ('from:' ~ (r.message.from_addr or ''))|urlencode }}">{{ r.count }}</a></td>
-      <td class="num" data-l="{{ _("ungelesen") }}">{{ r.unread }}</td>
+      <td class="num" data-l="{{ _("Spalte::Mails") }}"><a href="/mail?view=all&amp;q={{ ('from:' ~ (r.message.from_addr or ''))|urlencode }}">{{ r.count }}</a></td>
+      <td class="num" data-l="{{ _("Ungelesen")|lower }}">{{ r.unread }}</td>
       <td class="nl-last">{{ r.last|dt }}</td>
       <td>{% if r.status %}<span class="small{% if not r.status.still %} muted{% endif %}">{{ unsub_status(r.status) }}</span> {% endif %}<button type="button" class="{{ 'link' if r.status else 'btn' }} unsubscribe" data-message="{{ r.message.id }}" data-account="{{ r.account_id }}">{{ _("Erneut abmelden …") if r.status else _("Abmelden …") }}</button></td>
     </tr>
