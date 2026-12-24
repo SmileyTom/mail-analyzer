@@ -37,7 +37,7 @@ from ..actions import ActionError, ActionService, ImapPool
 from ..analysis import PIPELINE_VERSION, AnalysisRunner, latest_results
 from ..colors import PALETTE, TAG_AUTO, account_colors, norm_color
 from ..bimilogo import logos_for
-from . import cryptoweb, e2eview
+from . import cryptoweb, e2eview, searchweb
 from .. import tags as tagging
 from ..contacts import contact_addresses, trusted
 from ..config import ALL_TABS, APP_NAME, SIDEBAR_ITEMS, AppConfig, get_config
@@ -675,6 +675,11 @@ def fmt_dt(dt: datetime | None, short: bool = False, with_time: bool = False) ->
     return local.strftime("%d.%m.%Y %H:%M:%S %Z")
 
 
+def fmt_num(n: int, lang: str = "de") -> str:
+    """5836 as 5.836 (German) or 5,836 (English)."""
+    return f"{n:,}".replace(",", "." if lang == "de" else ",")
+
+
 def fmt_size(n: int | None) -> str:
     n = n or 0
     for unit in ("B", "KB", "MB", "GB"):
@@ -927,8 +932,18 @@ def _light_filter(ctx, m, strict=True):
 
 templates.env.filters["light"] = _light_filter
 templates.env.filters["excerpt"] = _excerpt
+
+
+def _from_hit(m, words: list[search.Term]) -> str:
+    """Sender for the list of a search; with the address when only that contains a search word."""
+    pat, name, addr = search.highlight_pattern(words), m.from_name or "", m.from_addr or ""
+    return f"{name} <{addr}>" if name and addr and pat and pat.search(addr) and not pat.search(name) else name or addr
+
+
+templates.env.filters["from_hit"] = _from_hit
 templates.env.filters["tag_query"] = search.tag_query
 templates.env.filters["size"] = fmt_size
+templates.env.filters["num"] = fmt_num
 templates.env.globals["event_label"] = lambda t: EVENT_LABELS.get(t, t)
 templates.env.globals["version"] = __version__
 templates.env.globals["static_url"] = static_url
@@ -1167,7 +1182,8 @@ def _list_base(s: Session, view: str, folder: Folder | None, q: str, dialect: st
 def _message_list(s: Session, view: str, folder: Folder | None, q: str, page: int, size: int,
                   dialect: str = "postgresql", threads: bool = False, order: str = "relevance",
                   accounts: list[str] | None = None, tags: search.TagFilter | None = None):
-    """Rows (message, location or None, number of messages in the conversation)."""
+    """Rows (message, location or None, number of messages in the conversation), whether there
+    are more, errors of the search and – with a search or a tag filter – the number of mails."""
     stmt, sort, with_loc, pq = _list_base(s, view, folder, q, dialect, accounts)
     if tags:
         stmt = stmt.where(tags.condition())
@@ -1180,7 +1196,11 @@ def _message_list(s: Session, view: str, folder: Folder | None, q: str, page: in
         else:
             stmt = stmt.order_by(sort.desc().nulls_last(), Message.id.desc())
         rows = s.execute(stmt.offset(page * size).limit(size + 1)).all()
-        return ([(r[0], r[1] if with_loc else None, 1) for r in rows[:size]], len(rows) > size, errors)
+        total = None
+        if q or tags:
+            total = len(rows) if not page and len(rows) <= size else s.scalar(
+                select(func.count()).select_from(stmt.order_by(None).with_only_columns(Message.id).subquery()))
+        return ([(r[0], r[1] if with_loc else None, 1) for r in rows[:size]], len(rows) > size, errors, total)
 
     # Conversations: one row per thread – its newest message in this view –
     # plus the number of the thread's messages in this view.
@@ -1195,15 +1215,17 @@ def _message_list(s: Session, view: str, folder: Folder | None, q: str, page: in
         func.count().over(partition_by=key).label("n"),
         # a conversation ranks by its best-matching message
         (func.max(score).over(partition_by=key) if score is not None else literal(0)).label("score"),
+        (func.count().over() if q or tags else literal(None)).label("total"),
     ).subquery()
-    top = s.execute(select(sub.c.mid, sub.c.lid, sub.c.n).where(sub.c.rn == 1)
+    top = s.execute(select(sub.c.mid, sub.c.lid, sub.c.n, sub.c.total).where(sub.c.rn == 1)
                     .order_by(sub.c.score.desc(), sub.c.sortdate.desc().nulls_last(), sub.c.mid.desc())
                     .offset(page * size).limit(size + 1)).all()
     msgs = {m.id: m for m in s.scalars(select(Message).where(Message.id.in_([t.mid for t in top])))}
     locs = ({l.id: l for l in s.scalars(select(Location).where(Location.id.in_([t.lid for t in top])))}
             if with_loc else {})
     out = [(msgs[t.mid], locs.get(t.lid), t.n) for t in top[:size] if t.mid in msgs]
-    return out, len(top) > size, errors
+    total = (top[0].total if top else 0) if q or tags else None
+    return out, len(top) > size, errors, total
 
 
 def _thread_of(s: Session, msg: Message, limit: int = 200) -> list[dict]:
@@ -1518,20 +1540,32 @@ def mail(
         default_scope = "here" if tag_filter else "all"
         search_all = scopable and (scope if scope in ("here", "all") else default_scope) == "all"
         if special:      # drafts and outbox: their own list in the same layout
-            messages, has_more, search_errors = [], False, []
+            messages, has_more, search_errors, total = [], False, [], None
             extra = (composeweb.drafts_context(s, config, draft) if special == "drafts"
                      else composeweb.outbox_context(s, config, out))
         else:
             if view in ("drafts", "outbox"):
                 view = "all"
             extra = {}
-            messages, has_more, search_errors = _message_list(
+            messages, has_more, search_errors, total = _message_list(
                 s, "all" if search_all else view, None if search_all else current_folder,
                 q.strip(), page, ui.page_size, request.app.state.dialect, threads=ui.threads,
                 order="date" if order == "date" else "relevance", accounts=[a.id for a in config.accounts],
                 tags=tag_filter)
         parsed = search.parse(q.strip())
         hl_terms = search.terms(parsed)
+        acc_names = {a.id.lower(): a.name for a in config.accounts}
+
+        def count_hits(query: str, everywhere: bool, with_tags: bool) -> int:
+            wide = search_all or everywhere
+            hits = _list_base(s, "all" if wide else view, None if wide else current_folder, query,
+                              request.app.state.dialect, [a.id for a in config.accounts])[0]
+            if tag_filter and with_tags:
+                hits = hits.where(tag_filter.condition())
+            return s.scalar(select(func.count()).select_from(
+                hits.with_only_columns(Message.id).limit(searchweb.COUNT_MAX + 1).subquery())) or 0
+        ways_out = (searchweb.ways_out(q.strip(), acc_names, count_hits, scopable and not search_all, bool(tag_filter))
+                    if q.strip() and not messages and not page and not special else [])
         selected = s.get(Message, msg) if msg else None
         pane = _pane_context(request, s, selected, tab, loc, remote) if selected else None
         if current_folder:
@@ -1617,6 +1651,10 @@ def mail(
             "compose_counts": composeweb.counts(s) if config.sending_accounts else None,
             "search_errors": search_errors,
             "search_hints": [] if special else parsed.hints,
+            "search_chips": [] if special else searchweb.chips(q.strip(), acc_names),
+            "search_words": searchweb.words(q.strip()),
+            "ways_out": ways_out, "count_max": searchweb.COUNT_MAX,
+            "total": total,
             "special": special, "saved": saved, "error": error, **extra,
         })
 
@@ -1654,6 +1692,37 @@ def mail_tags(request: Request, view: str = "inbox", folder: int | None = None, 
         rows = side_tags([(t, counts.get(t.id, 0)) for t in s.scalars(select(Tag))], "count", set())["rows"]
         return templates.TemplateResponse(request, "_tagfilter.html", {
             "ui": effective_ui(s, config), "rows": rows, "untagged": untagged, "flt": flt, "search_from": TAG_TOP})
+
+
+@app.get("/mail/suggest")
+def mail_suggest(request: Request, t: str = "", longer: str = ""):
+    """Suggestions for the word being typed into the search."""
+    config: AppConfig = request.app.state.config
+    with _session(request) as s:
+        ui = effective_ui(s, config)
+        rows = searchweb.suggest(s, t, longer[:100].strip(), ui.view != "simple",
+                                 {a.id.lower(): a.name for a in config.accounts}, datetime.now().date())
+        for r in rows:       # names and addresses are not translated
+            if not r.pop("plain", False):
+                r["detail"] = translate(r["detail"], ui.language)
+        return {"suggestions": rows}
+
+
+@app.get("/mail/filter", response_class=HTMLResponse)
+def mail_filter(request: Request, q: str = ""):
+    """The form behind the filter button, filled with what the search already says."""
+    config: AppConfig = request.app.state.config
+    with _session(request) as s:
+        ui = effective_ui(s, config)
+        return templates.TemplateResponse(request, "_searchfilter.html", {
+            "ui": ui, "v": searchweb.form_values(q), "accounts": config.accounts,
+            "tags": s.scalars(select(Tag.name).order_by(func.lower(Tag.name))).all(), "results": searchweb.RESULTS})
+
+
+@app.get("/mail/query")
+def mail_query(request: Request, q: str = "") -> dict:
+    """The search with the fields of the filter form written into it."""
+    return {"q": searchweb.form_query(q, dict(request.query_params))}
 
 
 @app.get("/mail/stamp")

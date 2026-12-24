@@ -12,6 +12,26 @@ The search box is at the top of the mail view; [[key:/]] jumps into it. Search c
 messages: every mailbox, every folder, including uploaded messages and those deleted on the server.
 Only with an active [tag filter](tags-searches#filtern) it starts in the filtered view.
 
+The app only reloads the list; an open message stays open, and the browser's back button leads to the
+previous search.
+
+## Suggestions {#vorschlaege}
+
+While you type, the app suggests contacts, senders, [tags](tags-searches) and filters. [[key:↓]] and
+[[key:↑]] choose, [[key:Enter]] accepts. With nothing chosen, Enter searches for what is in the field.
+
+The empty field shows your recent searches. They stay in this browser only; the list is not sent to the
+app. **Clear recent searches** removes them, **Stop remembering** switches this off.
+
+## Filtering without typing {#filterfenster}
+
+The button next to the search field opens a window with sender, recipients, subject, period, mailbox, tag
+and ticks for attachment, unread and flagged. The expert view adds indicators, DKIM, SPF and DMARC.
+**Apply** writes the matching filters into the search field.
+
+Active filters appear as labels above the list; a click on **×** removes one. When a search finds
+nothing, the app shows which change would bring how many messages.
+
 ## Free text {#freitext}
 
 Just type words. The app finds what appears in the subject, sender name, sender address,
@@ -84,16 +104,16 @@ Everything you enter must match. A few examples:
 
 ## Where to search {#bereich}
 
-By default the app searches **everywhere**. When you're in a folder or a combined view, **Search
-in:** appears above the list – choose “Everywhere” or just the current folder.
+By default the app searches **everywhere**. When you're in a folder or a combined view, **Everywhere ▾**
+appears above the list – choose just the current folder there instead.
 
-[[shot:search-scope|Search results with “Search in:”, “Sort:” and highlighted hits]]
+[[shot:search-scope|Search results with the number of hits and an active filter]]
 
 ## Sorting {#sortierung}
 
 With free text the app sorts by **Relevance**: hits in the subject count most, then the sender, then
 recipients, and finally the body. Whole words come before
-beginnings of words, newer messages slightly before older ones. **Sort:** switches to **Date**. Without free text the list is
+beginnings of words, newer messages slightly before older ones. **Relevance ▾** switches to **Date**. Without free text the list is
 always sorted by date.
 
 ## Saving a search {#speichern}

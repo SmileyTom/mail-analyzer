@@ -96,6 +96,17 @@ class Term:
         return "'" + self.text.replace("\\", "\\\\").replace("'", "''") + "'" + (":*" if self.prefix else "")
 
 
+@dataclass(frozen=True)
+class Part:
+    """A filter or a term and where it stands in the search."""
+
+    start: int
+    end: int
+    key: str = ""             # empty: free text
+    value: str = ""
+    negated: bool = False
+
+
 @dataclass
 class ParsedQuery:
     # free text: one of the alternatives (OR), all terms of it
@@ -103,6 +114,7 @@ class ParsedQuery:
     filters: list[tuple[str, str, bool]] = field(default_factory=list)  # key, value, negated
     errors: list[str] = field(default_factory=list)
     hints: list[tuple[str, str]] = field(default_factory=list)  # probably meant: filter, whole search
+    parts: list[Part] = field(default_factory=list)
 
     @property
     def text(self) -> list[Term]:
@@ -174,6 +186,7 @@ def parse(q: str) -> ParsedQuery:
         name = ALIASES.get(name, name)
         if name in KNOWN and value[0]:
             out.filters.append((name, value[0], neg))
+            out.parts.append(Part(start, i, name, value[0], neg))
             or_after_filter = or_after_filter or last == "or"
             last = "filter"
             continue
@@ -187,6 +200,7 @@ def parse(q: str) -> ParsedQuery:
         if meant:
             new = q[start:key.start()] + meant + q[key.end(1):i]
             out.hints.append((new, q[:start] + new + q[i:]))
+        out.parts.append(Part(start, i, "", text.strip(), neg))
         alts[-1].append(Term(text.strip()[:MAX_TERM], exact=bool(phrase), negated=neg))
         last = "word"
     # punctuation alone ("Müller - Angebot") is no word; it counts only when nothing else was typed
@@ -350,6 +364,63 @@ class TagFilter:
         if self.untagged:
             conds.append(not_(tagged()))
         return or_(*conds)
+
+
+# German values of has: and is:, and spellings that mean the same
+VALUES = {"anhang": "attachment", "gelöscht": "deleted", "kontakt": "contact", "verdächtig": "suspicious",
+          "verdaechtig": "suspicious", "ungelesen": "unread", "gelesen": "read", "markiert": "flagged",
+          "abweichend": "mismatch"}
+
+
+def canonical(value: str) -> str:
+    return VALUES.get(value.lower(), value.lower())
+
+
+def filter_text(key: str, value: str) -> str:
+    """``key:value`` as it is typed, in quotes where needed."""
+    if re.search(r"[\s\"'\\„“”]", value):
+        value = '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    return f"{key}:{value}"
+
+
+def without(q: str, part: Part) -> str:
+    """The search without one of its parts; an OR left alone goes too."""
+    before, after = q[:part.start].rstrip(), q[part.end:].lstrip()
+    before = re.sub(r"(^|\s+)OR$", "", before) if not after or after.startswith("OR ") else before
+    after = re.sub(r"^OR\s+", "", after) if not before else after
+    return f"{before} {after}".strip()
+
+
+def _first(parts: list[Part], name: str) -> Part | None:
+    """The first filter of that name; "is:unread" names one with its value."""
+    key, _, value = name.partition(":")
+    return next((p for p in parts if p.key == key and not p.negated and (not value or canonical(p.value) == value)),
+                None)
+
+
+def filter_values(q: str, names) -> dict[str, str]:
+    """What the search says for these filters, for the filter form."""
+    parts = parse(q).parts
+    return {n: p.value if (p := _first(parts, n)) else "" for n in names}
+
+
+def with_filters(q: str, wanted: dict[str, str]) -> str:
+    """The search with these filters set or (empty value) taken out. Everything
+    else stays as it was typed; of several filters of a kind the first counts."""
+    q = (q or "").replace("\x00", "")[:MAX_QUERY]
+    parts, edits, added = parse(q).parts, [], []
+    for name, value in wanted.items():
+        key, _, fixed = name.partition(":")
+        old = _first(parts, name)
+        value = " ".join(value.replace("\x00", "").split())
+        text = filter_text(key, fixed or value) if value else ""
+        if old is None:
+            added += [text] if text else []
+        elif not text or not (fixed or old.value == value):
+            edits.append((old, text))
+    for old, text in sorted(edits, key=lambda e: -e[0].start):
+        q = q[:old.start] + text + q[old.end:] if text else without(q, old)
+    return " ".join([q.strip(), *added]).strip()
 
 
 def tag_query(name: str) -> str:

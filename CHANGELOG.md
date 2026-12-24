@@ -83,8 +83,16 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - **Write plain text in the normal font:** new setting under Settings → Appearance → Writing, off by
   default. It changes only the text field, not the message sent.
 
+- **Searching made easier:** suggestions while you type – contacts, senders, tags, filters and your recent
+  searches, which stay in the browser and can be cleared or switched off. A button next to the field opens a window
+  with sender, period, mailbox, tag and more, so no filter has to be known by heart. Active filters are labels above the list that
+  can be removed with ×, and the number of hits is shown. When nothing is found, the app says which change would help.
+
 ### Changed
 
+- **Searching without reloading the page:** the search, its place, its order and turning pages only replace the list;
+  the open message stays, and the back button leads through the searches. The header of the list is more compact, and on the phone
+  the field takes the whole width while you type.
 - **The search finds more, and exactly what you ask for:** a word also finds longer ones that begin with it (from three
   characters on). Quotes search for exactly these words in this order. `-word` and `-"a phrase"` exclude, `OR` (now
   only in capitals) means one of the words – everywhere the same, also in decrypted messages and for the AI. A domain or an address also finds the

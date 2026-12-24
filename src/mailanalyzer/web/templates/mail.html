@@ -8,7 +8,10 @@
   {% if tag_filter %}<input type="hidden" name="tags" value="{{ tag_filter.tags }}">{% if tag_filter.all %}<input type="hidden" name="match" value="all">{% endif %}{% endif %}
   {% if base.scope %}<input type="hidden" name="scope" value="{{ base.scope }}">{% endif %}
   {% if base.order %}<input type="hidden" name="order" value="{{ base.order }}">{% endif %}
-  <input type="search" name="q" value="{{ q }}" placeholder="{{ _("Suchen … z. B. dmarc:fail d:example.com has:attachment") }}" title="{{ _("Freitext sucht Wortanfänge in Betreff, Absender, Empfänger und Text, mit Anführungszeichen genau diese Wörter. Filter: from: to: subject: dkim: spf: dmarc: d: has:attachment is:unread is:flagged is:suspicious tag: contact: account: after:JJJJ-MM-TT before:JJJJ-MM-TT – mit - davor ausschließen. Alle Filter unter Hilfe (?).") }}">
+  <span class="search-box">
+    <input type="search" name="q" value="{{ q }}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="{{ _("Mails durchsuchen") }}" aria-label="{{ _("Mails durchsuchen") }}" title="{{ _("Wörter, Namen, Adressen oder Filter wie from: – Vorschläge erscheinen beim Tippen (/)") }}" data-recent="{{ me.id if me else 0 }}">
+    <button type="button" class="search-filter" aria-haspopup="dialog" aria-expanded="false" title="{{ _("Suche filtern") }}" aria-label="{{ _("Suche filtern") }}">{{ icon("filter") }}<span class="label">{{ _("Filter") }}</span></button>
+  </span>
 </form>
 {% if upload_enabled %}
 <form class="upload" method="post" action="/upload" enctype="multipart/form-data">
@@ -19,6 +22,7 @@
 {% endif %}
 {% endblock %}
 {% block content %}
+{% macro part_label(c) %}{% if c.negated %}{{ _("Nicht") }}: {% endif %}{{ _(c.text) if c.text }}{% if c.value %}{% if c.text %}: {% endif %}{{ c.day.strftime("%d.%m.%Y" if ui.language == "de" else "%Y-%m-%d") if c.day else c.value }}{% endif %}{% endmacro %}
 <main class="mail density-{{ ui.density }}{% if pane or out_selected or draft_selected %} show-pane{% endif %}" {% if upload_enabled %}data-upload="1"{% endif %}{% if special %} data-special="{{ special }}"{% endif %}>
   <div class="dropzone" hidden>{{ _("Mails hier ablegen zur Analyse (.eml, .mbox, .zip)") }}</div>
   <div class="nav-backdrop" hidden></div>
@@ -117,7 +121,8 @@
         <input type="hidden" name="back" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
         <button type="submit" class="{% if ui.view == 'simple' %}on{% endif %}" aria-pressed="{{ 'true' if ui.view == 'simple' else 'false' }}"
                 title="{{ _("Einfache Ansicht mit Ampel und Erklärungen – ein/aus") }}">{{ _("Einfach") }}</button>
-      </form>{% if search_all %}{{ _("Alle Nachrichten") }}{% else %}{{ _(title) }}{% endif %}{% if q %} · „{{ q }}“
+      </form>{% if search_words %}„{{ search_words }}“{% elif search_all %}{{ _("Alle Nachrichten") }}{% else %}{{ _(title) }}{% endif %}{% if total is not none %}
+      <span class="hits muted">· {{ _("1 Mail") if total == 1 else _("{n} Mails", n=total|num(ui.language)) }}</span>{% endif %}{% if q %}
       <button type="button" class="link save-search" data-query="{{ q }}" title="{{ _("Diese Suche in der Seitenleiste speichern") }}">{{ _("Suche speichern") }}</button>{% endif %}
       {% for entry in sidebar if entry.can_empty and active_folder_id %}{% for item in entry.folders if item.role == "trash" and item.count and item.folder.id == active_folder_id and not q %}
       <button type="button" class="link danger empty-trash" data-folder="{{ item.folder.id }}"{% if trash_job and trash_job.running %} hidden{% endif %}>{{ _("Papierkorb leeren …") }}</button>
@@ -128,28 +133,23 @@
         <a class="scope {% if view == 'contacts_all' %}on{% endif %}" href="{{ url(view="contacts_all", **tag_filter.params) }}">{{ _("auch archivierte") }}</a>
       </nav>
       {% endif %}
-      {% if scopable or hl_terms %}
-      <div class="scope-rows">
-      {% if scopable %}
-      <nav class="scope-bar" aria-label="{{ _("Suchen in") }}">
-        <span class="muted">{{ _("Suchen in:") }}</span>
-        <a class="scope {% if search_all %}on{% endif %}" href="{{ url(view=base.view, folder=base.folder, q=q, scope="all", order=base.order, **tag_filter.params) }}">{{ _("Überall") }}</a>
-        <a class="scope {% if not search_all %}on{% endif %}" href="{{ url(view=base.view, folder=base.folder, q=q, scope='here', order=base.order, **tag_filter.params) }}">{{ _(title) }}</a>
-      </nav>
-      {% endif %}
-      {% if hl_terms %}
-      <nav class="scope-bar" aria-label="{{ _("Sortierung") }}">
-        <span class="muted">{{ _("Sortieren:") }}</span>
-        <a class="scope {% if not base.order %}on{% endif %}" href="{{ url(view=base.view, folder=base.folder, q=q, scope=base.scope, **tag_filter.params) }}">{{ _("Relevanz") }}</a>
-        <a class="scope {% if base.order %}on{% endif %}" href="{{ url(view=base.view, folder=base.folder, q=q, scope=base.scope, order='date', **tag_filter.params) }}">{{ _("Datum") }}</a>
-      </nav>
-      {% endif %}
-      </div>
-      {% endif %}
       {# the tag filter narrows what this list shows; every link names the place searched, as its default depends on the filter #}
       {% set plain = dict(view=base.view, folder=base.folder, q=q, scope=list_scope, order=base.order) %}
-      <div class="filter-bar" role="group" aria-label="{{ _("Tag-Filter") }}" data-base="{{ url(**plain) }}" data-tags="{{ tag_filter.tags }}" data-match="{{ 'all' if tag_filter.all else '' }}"{% if not tag_list and not tag_filter %} hidden{% endif %}>
-        <button type="button" class="filter-open{% if tag_filter %} on{% endif %}" aria-haspopup="dialog" aria-expanded="false" title="{{ _("Diese Ansicht nach Tags filtern") }}">{{ _("Tags") }} <span aria-hidden="true">▾</span></button>
+      <div class="filter-bar" role="group" aria-label="{{ _("Tag-Filter") }}" data-base="{{ url(**plain) }}" data-tags="{{ tag_filter.tags }}" data-match="{{ 'all' if tag_filter.all else '' }}"{% if not (tag_list or tag_filter or scopable or hl_terms or search_chips) %} hidden{% endif %}>
+        {% if scopable %}{% set where = _("Überall") if search_all else _(title) %}
+        <details class="pick"><summary aria-label="{{ _("Suchen in") }}: {{ where }}">{{ where }} <span aria-hidden="true">▾</span></summary>
+          <div class="pick-menu"><span class="muted">{{ _("Suchen in") }}</span>
+          <a class="tf-link"{% if search_all %} aria-current="true"{% endif %} href="{{ url(**dict(plain, scope="all", **tag_filter.params)) }}">{{ _("Überall") }}</a>
+          <a class="tf-link"{% if not search_all %} aria-current="true"{% endif %} href="{{ url(**dict(plain, scope="here", **tag_filter.params)) }}">{{ _(title) }}</a></div></details>{% endif %}
+        {% if hl_terms %}{% set by = _("Datum") if base.order else _("Relevanz") %}
+        <details class="pick"><summary aria-label="{{ _("Sortieren nach") }}: {{ by }}">{{ by }} <span aria-hidden="true">▾</span></summary>
+          <div class="pick-menu"><span class="muted">{{ _("Sortieren nach") }}</span>
+          <a class="tf-link"{% if not base.order %} aria-current="true"{% endif %} href="{{ url(**dict(plain, order=None, **tag_filter.params)) }}">{{ _("Relevanz") }}</a>
+          <a class="tf-link"{% if base.order %} aria-current="true"{% endif %} href="{{ url(**dict(plain, order="date", **tag_filter.params)) }}">{{ _("Datum") }}</a></div></details>{% endif %}
+        <button type="button" class="filter-open{% if tag_filter %} on{% endif %}" aria-haspopup="dialog" aria-expanded="false"{% if not tag_list and not tag_filter %} hidden{% endif %} title="{{ _("Diese Ansicht nach Tags filtern") }}">{{ _("Tags") }} <span aria-hidden="true">▾</span></button>
+        {% for c in search_chips %}{% set label = part_label(c) %}
+        <a class="filter-chip tf-link" href="{{ url(**dict(plain, q=c.rest, scope=list_scope if c.rest else None, **tag_filter.params)) }}" title="{{ _("Aus der Suche nehmen") }}" aria-label="{{ label }} – {{ _("Aus der Suche nehmen") }}"><span class="tf-name">{{ label }}</span> <span aria-hidden="true">×</span></a>
+        {% endfor %}
         {% for c in tag_chips %}{% set label = _("Ohne Tag") if c.untagged else (c.name or _("gelöschter Tag")) %}
         <a class="filter-chip tf-link" href="{{ url(**dict(plain, **c.rest)) }}" title="{{ _("Aus dem Filter nehmen") }}" aria-label="{{ label }} – {{ _("Aus dem Filter nehmen") }}">{% if c.color %}<span class="dot" data-tag-color="{{ c.color }}"></span>{% endif %}<span class="tf-name">{{ label }}</span> <span aria-hidden="true">×</span></a>
         {% endfor %}
@@ -177,7 +177,7 @@
     </div>{% endif %}
     {% if special %}{% include "_special_list.html" %}{% else %}
     {% for e in search_errors %}<div class="notice">{{ _(e) }}</div>{% endfor %}
-    {% for filter, meant in search_hints %}<div class="notice">{{ _("Meintest du") }} <a href="{{ url(**dict(base, q=meant, **tag_filter.params)) }}">{{ filter }}</a>?</div>{% endfor %}
+    {% for filter, meant in search_hints %}<div class="notice">{{ _("Meintest du") }} <a class="tf-link" href="{{ url(**dict(base, q=meant)) }}">{{ filter }}</a>?</div>{% endfor %}
     <ul class="messages">
       {% for m, loc, n in messages %}
       {% set lq = ("?loc=" ~ loc.id) if loc else "" %}
@@ -190,7 +190,7 @@
           <div class="row1">
             {% set is_contact = (m.from_addr or "")|lower in contact_addrs %}
             {% set logo = bimi.get(m.id) %}
-            <span class="from">{% if logo %}<img class="bimi-mini" src="/bimi/{{ logo.sha256 }}.svg" alt="" title="{{ _("Markenlogo (BIMI)") }}{% if logo.source == 'vmc' %} · {{ _("geprüftes Markenzertifikat") }}{% endif %}" loading="lazy">{% elif is_contact %}<span class="contact-mark{% if m.contact_check == 'mismatch' %} bad{% endif %}" title="{{ _("Absender passt nicht zum Kontakt") if m.contact_check == 'mismatch' else _("Kontakt") }}">{{ icon("person") }}</span>{% endif %}{% if light %}{% set lt = _({"red": "Wahrscheinlich Betrug", "yellow": "Vorsicht", "green": "Unauffällig", "grey": "Wird noch geprüft", "own": "Von dir gesendet"}[m|light(ui.simple_strict)]) %}<span class="light l-{{ m|light(ui.simple_strict) }}" role="img" aria-label="{{ lt }}" title="{{ lt }}"></span>{% endif %}{% if hl_terms and (m.from_name or m.from_addr) %}{{ (m.from_name or m.from_addr)|hl(hl_terms) }}{% else %}{{ m.from_name or m.from_addr or _("(kein Absender)") }}{% endif %}{% if n > 1 %} <span class="thread-count" title="{{ _("Mails in dieser Unterhaltung") }}">{{ n }}</span>{% endif %}</span>
+            <span class="from">{% if logo %}<img class="bimi-mini" src="/bimi/{{ logo.sha256 }}.svg" alt="" title="{{ _("Markenlogo (BIMI)") }}{% if logo.source == 'vmc' %} · {{ _("geprüftes Markenzertifikat") }}{% endif %}" loading="lazy">{% elif is_contact %}<span class="contact-mark{% if m.contact_check == 'mismatch' %} bad{% endif %}" title="{{ _("Absender passt nicht zum Kontakt") if m.contact_check == 'mismatch' else _("Kontakt") }}">{{ icon("person") }}</span>{% endif %}{% if light %}{% set lt = _({"red": "Wahrscheinlich Betrug", "yellow": "Vorsicht", "green": "Unauffällig", "grey": "Wird noch geprüft", "own": "Von dir gesendet"}[m|light(ui.simple_strict)]) %}<span class="light l-{{ m|light(ui.simple_strict) }}" role="img" aria-label="{{ lt }}" title="{{ lt }}"></span>{% endif %}{% if hl_terms and (m.from_name or m.from_addr) %}{{ m|from_hit(hl_terms)|hl(hl_terms) }}{% else %}{{ m.from_name or m.from_addr or _("(kein Absender)") }}{% endif %}{% if n > 1 %} <span class="thread-count" title="{{ _("Mails in dieser Unterhaltung") }}">{{ n }}</span>{% endif %}</span>
             {% set flagged = loc and "\\Flagged" in loc.flags %}
             <span class="when">{% if loc and loc.folder.account_id in writable_ids %}<span class="star{% if flagged %} on{% endif %}" role="button" tabindex="-1" aria-pressed="{{ 'true' if flagged else 'false' }}" title="{{ _("Markierung entfernen") if flagged else _("Markieren") }}">★</span>{% elif flagged %}<span class="star on static" title="{{ _("markiert") }}">★</span>{% endif %}<span class="date">{{ (loc.internaldate if loc and loc.internaldate else m.date)|dt(true) }}</span></span>
           </div>
@@ -207,7 +207,13 @@
         </a>
       </li>
       {% else %}
-      {% if tag_filter %}
+      {% if q %}
+      <li class="empty">{{ _("Keine Mail passt zu dieser Suche.") }}
+        {% if ways_out %}<ul class="ways">{% for w in ways_out %}
+          <li><a class="tf-link" href="{{ url(view=base.view, folder=base.folder, q=w.q, scope=("all" if w.everywhere else list_scope) if w.q else None, order=base.order, **(tag_filter.params if w.tags else {})) }}">{{ _(w.text, part=part_label(w.part)) if w.part else _(w.text) }}</a> <span class="muted">{{ _("mehr als {n} Mails", n=count_max|num(ui.language)) if w.n > count_max else _("1 Mail") if w.n == 1 else _("{n} Mails", n=w.n|num(ui.language)) }}</span></li>{% endfor %}
+        </ul>{% else %}<p>{{ _("Prüfe die Schreibweise, oder suche nach weniger oder kürzeren Wörtern.") }} <a href="/help/search">{{ _("Hilfe zur Suche") }}</a></p>{% endif %}
+        {% if tag_filter %}<span class="empty-links"><a class="tf-link" href="{{ url(**plain) }}">{{ _("Filter zurücksetzen") }}</a></span>{% endif %}</li>
+      {% elif tag_filter %}
       <li class="empty">{{ _("Keine Mail passt hier zum Tag-Filter.") }}
         <span class="empty-links">{% if list_scope == "here" or (not q and (current_folder or view != "all")) %}<a href="{{ url(view="all", q=q, **tag_filter.params) }}">{{ _("Überall suchen") }}</a>{% endif %}
         <a class="tf-link" href="{{ url(view=base.view, folder=base.folder, q=q, scope=list_scope, order=base.order) }}">{{ _("Filter zurücksetzen") }}</a></span></li>
@@ -218,8 +224,8 @@
     </ul>
     {% set by_relevance = hl_terms and not base.order %}
     <div class="pager">
-      {% if page > 0 %}<a href="{{ url(page=page - 1, **base) }}">{{ _("← Zurück") if by_relevance else _("← Neuere") }}</a>{% endif %}
-      {% if has_more %}<a href="{{ url(page=page + 1, **base) }}">{{ _("Weiter →") if by_relevance else _("Ältere →") }}</a>{% endif %}
+      {% if page > 0 %}<a class="tf-link" href="{{ url(page=page - 1, **base) }}">{{ _("← Zurück") if by_relevance else _("← Neuere") }}</a>{% endif %}
+      {% if has_more %}<a class="tf-link" href="{{ url(page=page + 1, **base) }}">{{ _("Weiter →") if by_relevance else _("Ältere →") }}</a>{% endif %}
     </div>
     {# floats at the bottom of the list: the rows do not move when it appears and none is covered for good (SR4 E4-04) #}
     <div class="selbar" hidden>
@@ -282,6 +288,7 @@
 </div>
 <div class="tag-pop tagassign-pop" hidden role="dialog" aria-label="{{ _("Tags vergeben") }}"></div>
 <div class="tag-pop tagfilter-pop" hidden role="dialog" aria-label="{{ _("Diese Ansicht nach Tags filtern") }}"></div>
+<div class="tag-pop searchfilter-pop" hidden role="dialog" aria-label="{{ _("Suche filtern") }}"></div>
 <dialog class="move-dialog">
   <form method="dialog">
     <h3>{{ _("Verschieben nach …") }}</h3>

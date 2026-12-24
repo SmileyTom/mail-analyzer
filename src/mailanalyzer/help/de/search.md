@@ -12,6 +12,26 @@ Das Suchfeld steht oben in der Mail-Ansicht; [[key:/]] springt hinein. Die Suche
 **alle** Mails: alle Postfächer, alle Ordner, auch hochgeladene und auf dem Server gelöschte. Nur
 mit aktivem [Tag-Filter](tags-searches#filtern) beginnt sie in der gefilterten Ansicht.
 
+Die App lädt dabei nur die Liste neu; eine geöffnete Mail bleibt offen, und die Zurück-Taste des
+Browsers führt zur vorigen Suche.
+
+## Vorschläge {#vorschlaege}
+
+Beim Tippen schlägt die App Kontakte, Absender, [Tags](tags-searches) und Filter vor. [[key:↓]] und
+[[key:↑]] wählen aus, [[key:Enter]] übernimmt. Ohne Auswahl sucht Enter nach dem, was im Feld steht.
+
+Im leeren Feld stehen deine letzten Suchen. Sie bleiben nur in diesem Browser; die Liste wird nicht an die
+App übertragen. **Letzte Suchen löschen** entfernt sie, **Nicht mehr merken** schaltet das ab.
+
+## Filtern ohne Tippen {#filterfenster}
+
+Der Knopf neben dem Suchfeld öffnet ein Fenster mit Absender, Empfänger, Betreff, Zeitraum, Postfach,
+Tag und Häkchen für Anhang, ungelesen und markiert. In der Expertenansicht kommen Auffälligkeiten, DKIM,
+SPF und DMARC dazu. **Anwenden** schreibt die passenden Filter ins Suchfeld.
+
+Aktive Filter stehen als Schildchen über der Liste; ein Klick auf **×** nimmt einen heraus. Findet eine
+Suche nichts, zeigt die App, welche Lockerung wie viele Mails bringt.
+
 ## Freitext {#freitext}
 
 Tippe einfach Wörter ein. Gefunden wird, was in Betreff, Absendername, Absenderadresse,
@@ -86,15 +106,15 @@ Alles, was du eingibst, muss zutreffen. Ein paar Beispiele:
 ## Wo gesucht wird {#bereich}
 
 Standardmäßig sucht die App **überall**. Bist du in einem Ordner oder einer Sammelansicht, steht
-über der Liste **Suchen in:** – dort wählst du „Überall“ oder nur den aktuellen Ordner.
+über der Liste **Überall ▾** – dort wählst du stattdessen nur den aktuellen Ordner.
 
-[[shot:search-scope|Suchergebnis mit „Suchen in:“, „Sortieren:“ und hervorgehobenen Treffern]]
+[[shot:search-scope|Suchergebnis mit Trefferzahl und aktivem Filter]]
 
 ## Sortierung {#sortierung}
 
 Mit Freitext sortiert die App nach **Relevanz**: Treffer im Betreff zählen am meisten, dann
 Absender, dann Empfänger, zuletzt der Text. Ganze Wörter stehen vor Wortanfängen, neuere Mails
-leicht vor älteren. Über **Sortieren:** schaltest du auf **Datum** um.
+leicht vor älteren. Über **Relevanz ▾** schaltest du auf **Datum** um.
 Ohne Freitext ist die Liste immer nach Datum sortiert.
 
 ## Suche speichern {#speichern}

@@ -17,6 +17,8 @@
   const LANG = document.documentElement.lang || "de";
   const EN = {
     "Rückgängig": "Undo",
+    "Vorschläge": "Suggestions", "letzte Suche": "recent search", "Letzte Suchen löschen": "Clear recent searches",
+    "Letzte Suchen merken": "Remember recent searches", "Nicht mehr merken": "Stop remembering",
     "ausgewählt": "selected",
     "Nachrichten ausgewählt": "messages selected",
     "Fehler beim Laden": "Error while loading",
@@ -397,15 +399,21 @@
   }
 
   // opts.push / opts.replace: how the address changes (none when it already has: back/forward)
+  function listBusy(on) {
+    const list = $(".list");
+    if (list) { list.classList.toggle("loading", on); list.setAttribute("aria-busy", String(on)); }
+  }
   async function showList(href, opts) {
     const key = listKey(href), token = ++listToken, epoch = listEpoch;
+    const field = $("form.search input[name=q]"), typed = field && field.value;
+    listBusy(true);
     let doc;
     try {
       const res = await fetch(key, { credentials: "same-origin" });
       if (token !== listToken) return;
       doc = res.ok && new DOMParser().parseFromString(await res.text(), "text/html");
     } catch (e) {
-      if (token === listToken) toast(T("Server nicht erreichbar – Verbindung prüfen"), { error: true });
+      if (token === listToken) { listBusy(false); toast(T("Server nicht erreichbar – Verbindung prüfen"), { error: true }); }
       return;
     }
     if (token !== listToken) return;
@@ -423,6 +431,8 @@
     list.innerHTML = fresh.innerHTML;
     list.scrollTop = 0;
     applyTagColors(list);
+    listBusy(false);
+    document.title = doc.title;
     anchorLi = cursorLi = null;
     updateSelbar();
     if (inner) markOpen(inner.dataset.message);
@@ -435,7 +445,229 @@
     if (form && freshForm) {
       $$("input[type=hidden]", form).forEach(function (el) { el.remove(); });
       $$("input[type=hidden]", freshForm).reverse().forEach(function (el) { form.prepend(document.importNode(el, true)); });
+      // the field shows this search, unless somebody typed on meanwhile
+      if (field && field.value === typed) field.value = $("input[name=q]", freshForm).value;
     }
+  }
+
+  // the lists behind "Everywhere ▾" and "Relevance ▾": one at a time, a click elsewhere closes them
+  document.addEventListener("click", function (ev) {
+    $$("details.pick[open]").forEach(function (d) { if (!d.contains(ev.target) || ev.target.closest("a")) d.open = false; });
+  });
+  document.addEventListener("keydown", function (ev) {
+    const open = ev.key === "Escape" && $("details.pick[open]");
+    if (open) { ev.preventDefault(); ev.stopPropagation(); open.open = false; $("summary", open).focus(); }
+  }, true);
+
+  // ---------------------------------------------------------------- search
+  // Suggestions while typing, the filter form, and results without loading the page again.
+  // Recent searches stay in this browser, separately for every user of the app.
+  function searchField() {
+    const form = $("form.search"), input = form && $("input[name=q]", form);
+    if (!input) return;
+    const KEEP = 8, store = "ma.searches." + input.dataset.recent, off = store + ".off";
+    const read = function () { try { const l = JSON.parse(localStorage.getItem(store) || "[]"); return Array.isArray(l) ? l.filter(function (x) { return typeof x === "string"; }) : []; } catch (e) { return []; } };
+    const isOff = function () { try { return localStorage.getItem(off) === "1"; } catch (e) { return true; } };
+    const write = function (list) { try { if (list.length) localStorage.setItem(store, JSON.stringify(list)); else localStorage.removeItem(store); } catch (e) { /* storage disabled */ } };
+    const remember = function (q) {
+      if (q && !isOff()) write([q].concat(read().filter(function (x) { return x !== q; })).slice(0, KEEP));
+    };
+
+    const pop = document.createElement("div");
+    pop.className = "search-suggest"; pop.hidden = true;
+    const rows = document.createElement("div"), foot = document.createElement("div");
+    rows.id = "search-suggest"; rows.setAttribute("role", "listbox"); rows.setAttribute("aria-label", T("Vorschläge"));
+    foot.className = "ss-foot";
+    pop.append(rows, foot);
+    form.appendChild(pop);
+    input.setAttribute("role", "combobox"); input.setAttribute("aria-controls", "search-suggest");
+    input.setAttribute("aria-autocomplete", "list"); input.setAttribute("aria-expanded", "false");
+    let items = [], at = -1, token = 0, timer = 0, ask = null;
+
+    const close = function () {
+      clearTimeout(timer); token++; if (ask) ask.abort();
+      pop.hidden = true; at = -1;
+      input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant");
+    };
+    const mark = function (n) {
+      const all = $$("[role=option]", rows);
+      if (!all.length) return;
+      at = n >= all.length ? -1 : n < -1 ? all.length - 1 : n;      // past the ends: back to the field
+      all.forEach(function (r, i) { r.setAttribute("aria-selected", String(i === at)); });
+      if (at < 0) { input.removeAttribute("aria-activedescendant"); return; }
+      all[at].scrollIntoView({ block: "nearest" });
+      input.setAttribute("aria-activedescendant", all[at].id);
+    };
+
+    // the word at the cursor: where it stands, and the plain word before it
+    const word = function () {
+      const pos = input.selectionStart === null ? input.value.length : input.selectionStart, before = input.value.slice(0, pos);
+      const m = /(^|\s)(-?(?:[^\s":]+:)?(?:"[^"]*|[^\s"]*))$/.exec(before);
+      if (!m) return null;                                            // behind a closed quote
+      const start = pos - m[2].length, prev = /(^|\s)([^\s":-][^\s":]*)\s+$/.exec(before.slice(0, start));
+      const rest = m[2].indexOf('"') < 0 ? /^\S*/.exec(input.value.slice(pos))[0].length : 0;
+      return { text: input.value.slice(start, pos + rest), start: start, end: pos + rest,
+        both: prev && !/^(OR|AND)$/.test(prev[2]) ? prev[2] : "", bothStart: prev ? start - prev[0].length + prev[1].length : start };
+    };
+
+    const draw = function (list) {
+      items = list; at = -1;
+      rows.textContent = ""; foot.textContent = "";
+      list.forEach(function (s, i) {
+        const row = document.createElement("div"), text = document.createElement("span"), detail = document.createElement("span");
+        row.setAttribute("role", "option"); row.id = "search-suggest-" + i; row.setAttribute("aria-selected", "false");
+        row.className = "ss-" + s.kind;
+        text.className = "ss-text"; text.textContent = s.text;
+        detail.className = "ss-detail muted"; detail.textContent = s.detail || "";
+        row.append(text, detail);
+        rows.appendChild(row);
+      });
+      const recent = list.some(function (s) { return s.kind === "recent"; });
+      if (!input.value.trim()) {
+        const link = function (label, run) {
+          const b = document.createElement("button");
+          b.type = "button"; b.className = "link"; b.textContent = label;
+          b.addEventListener("click", function () { run(); input.focus(); suggest(); });
+          foot.appendChild(b);
+        };
+        if (recent) link(T("Letzte Suchen löschen"), function () { write([]); });
+        if (isOff()) link(T("Letzte Suchen merken"), function () { try { localStorage.removeItem(off); } catch (e) { /* storage disabled */ } });
+        else link(T("Nicht mehr merken"), function () { write([]); try { localStorage.setItem(off, "1"); } catch (e) { /* storage disabled */ } });
+      }
+      pop.hidden = !list.length && !foot.childNodes.length;
+      input.setAttribute("aria-expanded", String(!pop.hidden));
+    };
+
+    const suggest = async function () {
+      clearTimeout(timer);
+      const w = word(), all = input.value.trim(), mine = ++token;
+      if (!w || (!w.text && all)) { close(); return; }
+      const recent = all ? read().filter(function (q) { return q !== all && q.toLowerCase().indexOf(all.toLowerCase()) === 0; }).slice(0, 2) : read();
+      const old = recent.map(function (q) { return { kind: "recent", text: q, detail: T("letzte Suche"), whole: q }; });
+      if (!all && old.length) draw(old);
+      if (ask) ask.abort();
+      ask = new AbortController();
+      let got = [];
+      try {
+        const p = new URLSearchParams({ t: w.text });
+        if (w.both && w.text) p.set("longer", w.both + " " + w.text);
+        const res = await fetch("/mail/suggest?" + p, { credentials: "same-origin", signal: ask.signal });
+        if (res.ok && !res.redirected) got = (await res.json()).suggestions;
+      } catch (e) { if (e.name === "AbortError") return; }
+      if (mine !== token || document.activeElement !== input) return;
+      const kept = at;                       // a row picked while the answer was on its way stays picked
+      draw(old.concat(got));
+      if (kept >= 0 && kept < old.length) mark(kept);
+    };
+
+    const run = function (q) {
+      q = q.trim();
+      close(); closeForm(false);
+      input.value = q;
+      remember(q);
+      const main = mailEl();
+      if (!$(".list .messages") || !main || main.dataset.special) { form.submit(); return; }
+      if (mobileMq.matches) input.blur();
+      const p = new URLSearchParams();
+      new FormData(form).forEach(function (v, k) { if (v && k !== "q") p.set(k, v); });
+      if (q) p.set("q", q); else p.delete("scope");
+      showList("/mail?" + p, { push: true });
+    };
+    const take = function (s) {
+      if (s.whole) { run(s.whole); return; }
+      const w = word();
+      if (!w) return;
+      const start = s.both ? w.bothStart : w.start, left = input.value.slice(0, start), right = input.value.slice(w.end);
+      input.value = left + s.insert + right;
+      if (!s.open) { run(input.value); return; }
+      const pos = (left + s.insert).length;
+      input.setSelectionRange(pos, pos);
+      suggest();
+    };
+
+    form.addEventListener("submit", function (ev) { ev.preventDefault(); run(input.value); });
+    input.addEventListener("focus", function () { if (!input.value.trim()) suggest(); });
+    input.addEventListener("click", function () { if (pop.hidden && !input.value.trim()) suggest(); });
+    input.addEventListener("input", function (ev) {
+      if (ev.isComposing) return;
+      clearTimeout(timer); token++;
+      if (at >= 0) mark(-1);                 // the marked row belongs to the text before
+      if (!input.value.trim()) suggest(); else timer = setTimeout(suggest, 160);
+    });
+    input.addEventListener("blur", function () { setTimeout(function () { if (!pop.contains(document.activeElement) && document.activeElement !== input) close(); }, 0); });
+    input.addEventListener("keydown", function (ev) {
+      if (ev.isComposing) return;
+      if (ev.key === "Escape" && !pop.hidden) { ev.preventDefault(); ev.stopPropagation(); close(); }
+      else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        ev.preventDefault();
+        if (pop.hidden) suggest(); else mark(ev.key === "ArrowDown" ? at + 1 : at - 1);
+      } else if (ev.key === "Enter" && !pop.hidden && at >= 0) { ev.preventDefault(); take(items[at]); }
+    });
+    pop.addEventListener("mousedown", function (ev) { ev.preventDefault(); });      // the field keeps the focus
+    rows.addEventListener("click", function (ev) {
+      const row = ev.target.closest("[role=option]");
+      if (row) take(items[Array.prototype.indexOf.call(rows.children, row)]);
+    });
+
+    // the filter form
+    const box = $(".searchfilter-pop"), open = $(".search-filter", form);
+    let formToken = 0;
+    function closeForm(focus) {
+      formToken++;
+      if (!box || box.hidden) return;
+      box.hidden = true; box.textContent = "";
+      open.setAttribute("aria-expanded", "false");
+      if (focus) open.focus();
+    }
+    const day = function (d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+    if (!box || !open) return;
+    open.addEventListener("click", async function () {
+      if (!box.hidden) { closeForm(true); return; }
+      close();
+      const mine = ++formToken;
+      let html;
+      try {
+        const res = await fetch("/mail/filter?" + new URLSearchParams({ q: input.value }), { credentials: "same-origin" });
+        if (!res.ok || res.redirected) throw new Error("HTTP " + res.status);
+        html = await res.text();
+      } catch (e) { toast(T("Fehler beim Laden"), { error: true }); return; }
+      if (mine !== formToken) return;
+      box.innerHTML = html;
+      box.hidden = false;
+      open.setAttribute("aria-expanded", "true");
+      const r = form.getBoundingClientRect();
+      box.style.setProperty("left", Math.max(8, Math.min(r.right - box.offsetWidth, window.innerWidth - box.offsetWidth - 8)) + "px");
+      box.style.setProperty("top", r.bottom + 4 + "px");
+      if (mobileMq.matches) $("form", box).setAttribute("tabindex", "-1");
+      (mobileMq.matches ? $("form", box) : $("input[name=from]", box)).focus();
+    });
+    box.addEventListener("click", function (ev) {
+      const range = ev.target.closest("[data-range]"), f = $("form", box);
+      if (ev.target.closest(".sf-cancel")) closeForm(true);
+      else if (ev.target.closest(".sf-clear")) {
+        $$("input, select", f).forEach(function (el) { if (el.type === "checkbox") el.checked = false; else el.value = ""; });
+      } else if (range) {
+        const now = new Date(), kind = range.dataset.range, year = now.getFullYear();
+        f.elements.until.value = kind === "last" ? year - 1 + "-12-31" : "";
+        f.elements.since.value = kind === "year" ? year + "-01-01" : kind === "last" ? year - 1 + "-01-01"
+          : day(new Date(year, now.getMonth(), now.getDate() - Number(kind)));
+      }
+    });
+    box.addEventListener("submit", async function (ev) {
+      ev.preventDefault();
+      const p = new URLSearchParams({ q: input.value }), mine = ++formToken;
+      $$("input[name], select[name]", box).forEach(function (el) { p.set(el.name, el.type === "checkbox" ? (el.checked ? "1" : "") : el.value); });
+      try {
+        const res = await fetch("/mail/query?" + p, { credentials: "same-origin" });
+        if (!res.ok || res.redirected) throw new Error("HTTP " + res.status);
+        const q = (await res.json()).q;
+        if (mine === formToken) run(q);
+      } catch (e) { toast(T("Fehlgeschlagen"), { error: true }); }
+    });
+    box.addEventListener("keydown", function (ev) { if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); closeForm(true); } });
+    document.addEventListener("click", function (ev) {
+      if (ev.target.isConnected && !ev.target.closest(".searchfilter-pop, .search-filter")) closeForm(false);
+    });
   }
 
   // the address of the shown list with these tags (numbers, or "none")
@@ -1983,6 +2215,8 @@
     if (dx > 0 && start.inPane && m.classList.contains("show-pane")) backToList();
     else if (dx > 0 && start.x < 30 && !m.classList.contains("show-pane")) setNav(true);
   }, { passive: true });
+
+  searchField();
 
   window.addEventListener("popstate", function () {
     closeTagFilter(false);

@@ -69,7 +69,7 @@ def test_search_covers_uploads_unless_narrowed(web, factory):  # noqa: F811
         s.commit()
     # default view is "Alle Posteingänge": the search still covers everything
     page = web.get("/mail", params={"q": "Rechnung"}).text
-    assert "Hochgeladene <mark>Rechnung</mark>" in page and "scope-bar" in page
+    assert "Hochgeladene <mark>Rechnung</mark>" in page and "Suchen in: Überall" in page
     # narrowed to the inbox view: uploads are not in any inbox
     page = web.get("/mail", params={"q": "Rechnung", "scope": "here"}).text
     assert "Hochgeladene" not in page
@@ -79,8 +79,8 @@ def test_search_covers_uploads_unless_narrowed(web, factory):  # noqa: F811
     assert 'nav active" href="/mail?view=all"' in page and 'nav active" href="/mail?view=inbox"' not in page
     page = web.get("/mail", params={"q": "Rechnung", "scope": "here"}).text
     assert 'nav active" href="/mail?view=inbox"' in page
-    # no scope bar where the view already is "all"
-    assert "Suchen in:" not in web.get("/mail", params={"q": "Rechnung", "view": "all"}).text
+    # no choice where the view already is "all"
+    assert "Suchen in" not in web.get("/mail", params={"q": "Rechnung", "view": "all"}).text
 
 
 def test_backup_section_warnings_and_requests(web, factory, monkeypatch):  # noqa: F811

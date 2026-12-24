@@ -1,0 +1,28 @@
+{# The form behind the filter button of the search: loaded when opened (/mail/filter); app.js writes the result into the search #}
+{% macro pick(name, label, options) -%}
+<label><span>{{ label }}</span><select name="{{ name }}"><option value=""></option>
+  {%- set now = v[name] %}{% for value, text in options %}<option value="{{ value }}"{% if value|lower == now|lower %} selected{% endif %}>{{ text }}</option>{% endfor %}
+  {%- if now and now|lower not in options|map("first")|map("lower")|list %}<option value="{{ now }}" selected>{{ now }}</option>{% endif %}</select></label>
+{%- endmacro %}
+<form class="sf-form" autocomplete="off">
+  <div class="sf-scroll">
+  <label><span>{{ _("Von") }}</span><input type="text" name="from" value="{{ v.from }}" placeholder="{{ _("Name, Adresse oder Domain") }}"></label>
+  <label><span>{{ _("An") }}</span><input type="text" name="to" value="{{ v.to }}"></label>
+  <label><span>{{ _("Betreff") }}</span><input type="text" name="subject" value="{{ v.subject }}"></label>
+  <div class="sf-dates"><label><span>{{ _("Zeitraum von") }}</span><input type="date" name="since" value="{{ v.since }}"></label>
+    <label><span>{{ _("bis") }}</span><input type="date" name="until" value="{{ v.until }}"></label></div>
+  <div class="sf-quick" role="group" aria-label="{{ _("Zeitraum") }}"><button type="button" data-range="7">{{ _("7 Tage") }}</button><button type="button" data-range="30">{{ _("30 Tage") }}</button><button type="button" data-range="year">{{ _("Dieses Jahr") }}</button><button type="button" data-range="last">{{ _("Letztes Jahr") }}</button></div>
+  {% if accounts|length > 1 or v.account %}{% set options = [] %}{% for a in accounts %}{% set _ignore = options.append((a.id, a.name)) %}{% endfor %}{{ pick("account", _("Postfach"), options) }}{% endif %}
+  {% if tags or v.tag %}{% set options = [] %}{% for t in tags %}{% set _ignore = options.append((t, t)) %}{% endfor %}{{ pick("tag", _("Tag"), options) }}{% endif %}
+  <div class="sf-checks">
+    <label><input type="checkbox" name="attachment" value="1"{% if v.attachment %} checked{% endif %}> {{ _("Mit Anhang") }}</label>
+    <label><input type="checkbox" name="unread" value="1"{% if v.unread %} checked{% endif %}> {{ _("Ungelesen") }}</label>
+    <label><input type="checkbox" name="flagged" value="1"{% if v.flagged %} checked{% endif %}> {{ _("Markiert") }}</label>
+  </div>
+  {% if ui.view != "simple" %}
+  {{ pick("risk", _("Auffälligkeiten"), [("high", _("kritisch")), ("warn", _("Hinweis")), ("ok", _("keine"))]) }}
+  <div class="sf-auth">{% set options = [] %}{% for r in results %}{% set _ignore = options.append((r, r)) %}{% endfor %}{% for k, name in (("dkim", "DKIM"), ("spf", "SPF"), ("dmarc", "DMARC")) %}{{ pick(k, name, options) }}{% endfor %}</div>
+  {% endif %}
+  </div>
+  <div class="sf-foot"><button type="button" class="link sf-clear">{{ _("Leeren") }}</button><button type="button" class="secondary sf-cancel">{{ _("Abbrechen") }}</button><button type="submit" class="primary">{{ _("Anwenden") }}</button></div>
+</form>
