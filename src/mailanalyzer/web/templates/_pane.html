@@ -176,10 +176,13 @@
       <a class="att-risky" href="/messages/{{ m.id }}/parts/{{ p.part_prefix or "" }}{{ a.path }}" title="{{ a.content_type }}"
          data-confirm="{{ _("Anhang wirklich herunterladen? Hier ist Vorsicht geboten: Nur öffnen, wenn du ihn erwartet hast.") }}" data-confirm-ok="{{ _("Trotzdem herunterladen") }}" data-confirm-danger>⚠ {{ a.filename or a.content_type }} <span class="muted">({{ a.size|size }}) · {{ _("Vorsicht – nur öffnen, wenn erwartet") }}</span></a>
       {% else %}
-      <a href="/messages/{{ m.id }}/parts/{{ p.part_prefix or "" }}{{ a.path }}" title="{{ a.content_type }}">📎 {{ a.filename or a.content_type }} <span class="muted">({{ a.size|size }})</span></a>
+      {% set kind = (p.previews or {}).get(a.path) %}
+      <span class="att{% if kind %} att-both{% endif %}"><a href="/messages/{{ m.id }}/parts/{{ p.part_prefix or "" }}{{ a.path }}" title="{{ a.content_type }}">📎 {{ a.filename or a.content_type }} <span class="muted">({{ a.size|size }})</span></a>
+        {%- if kind %}<button type="button" class="att-show" data-kind="{{ kind }}" data-src="/messages/{{ m.id }}/preview/{{ p.part_prefix or "" }}{{ a.path }}" data-name="{{ a.filename or a.content_type }}" aria-expanded="false"{% if p.preview_auto %} data-auto{% endif %}>{{ _("Vorschau") }}</button>{% endif %}</span>
       {% endif %}
       {% endfor %}
     </div>
+    {% if p.previews %}<div class="att-previews"{% if "pdf" in p.previews.values() %} data-lib="{{ static_url("pdfjs/pdf.min.mjs") }}" data-worker="{{ static_url("pdfjs/pdf.worker.min.mjs") }}"{% endif %}></div>{% endif %}
     {% endif %}
     {% if p.raw_missing %}
     <pre class="plain">{{ m.body_text or m.snippet or "" }}</pre>

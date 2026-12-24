@@ -132,6 +132,7 @@
           {% call kit.group(_("Datenschutz beim Lesen")) %}
             {{ kit.switch("block_remote_content", ui.block_remote_content, _("Externe Inhalte (Tracking-Pixel) standardmäßig blockieren"), _("Bilder und Schriften aus dem Internet werden erst auf Klick geladen – der Absender erfährt sonst, wann du die Mail öffnest.")) }}
             {{ kit.switch("contact_remote_content", ui.contact_remote_content, _("Externe Inhalte von bestätigten Adressbuchkontakten immer laden"), cls="sub", dep="block_remote_content") }}
+            {{ kit.switch("contact_preview", ui.contact_preview, _("Anhänge von bestätigten Adressbuchkontakten gleich anzeigen"), _("Bilder und die erste Seite von PDF-Dateien. Bei allen anderen Mails genügt ein Klick auf „Vorschau“. Der Absender erfährt davon nichts: Der Anhang liegt schon in der App.")) }}
             {% call kit.row(_("Markenlogos (BIMI)"), _("Logos erscheinen nur bei bestätigten, unauffälligen Mails. Die App lädt sie selbst, einmal pro Absender-Domain – der Absender erfährt nicht, ob du eine Mail öffnest. Jedes Logo wird von Skripten und externen Verweisen bereinigt.")) %}<select name="bimi_logos">
               {% for v, l in [("vmc", "Nur mit geprüftem Markenzertifikat (empfohlen)"), ("any", "Auch ohne Zertifikat bei strenger DMARC-Regel"), ("off", "Aus")] %}<option value="{{ v }}" {% if ui.bimi_logos == v %}selected{% endif %}>{{ _(l) }}</option>{% endfor %}
             </select>{% endcall %}

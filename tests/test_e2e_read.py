@@ -120,6 +120,7 @@ def test_locked_strict_ring_shows_unlock(setup):
     assert "Entsperre deine Schlüssel" in pane and "Geheimer" not in pane
     assert "Geheimer" not in c.get(f"/messages/{c.mid}/body").text
     assert c.get(f"/messages/{c.mid}/parts/e1.2").status_code == 404
+    assert c.get(f"/messages/{c.mid}/preview/e1.2").status_code == 404
     _post(c, "/unlock", {"secret": PASSWORD[2]})
     assert "Geheimer Betreff" in c.get(f"/messages/{c.mid}/pane").text
 
@@ -134,6 +135,7 @@ def test_other_user_without_the_key(setup):
     pane = c.get(f"/messages/{c.mid}/pane").text
     assert "den du hier nicht hast" in pane and "Geheimer" not in pane
     assert c.get(f"/messages/{c.mid}/parts/e1.2").status_code == 404
+    assert c.get(f"/messages/{c.mid}/preview/e1.2").status_code == 404
 
 
 def test_tampered_or_unknown_signer(setup):

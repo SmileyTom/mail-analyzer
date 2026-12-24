@@ -107,6 +107,32 @@
     "Einen Moment …": "One moment …",
     "In der Seitenleiste ausblenden": "Hide in the sidebar",
     "Ausgeblendet – wieder einblenden unter Einstellungen → Darstellung → Seitenleiste": "Hidden – show it again under Settings → Appearance → Sidebar",
+    "Abmeldung angefragt": "Asked to unsubscribe",
+    "Abmeldung senden": "Send request",
+    "Achtung: Die Adresse enthält Sonderzeichen, die bekannten Buchstaben zum Verwechseln ähnlich sehen.": "Caution: the address contains special characters that look confusingly like well-known letters.",
+    "Aufnehmen": "Add",
+    "Das PDF braucht zu lange. Du kannst es herunterladen.": "The PDF takes too long. You can download it.",
+    "Das PDF ist mit einem Passwort geschützt. Bitte herunterladen und dort öffnen.": "The PDF is protected by a password. Please download it and open it there.",
+    "Das PDF lässt sich nicht anzeigen. Du kannst es herunterladen.": "The PDF cannot be shown. You can download it.",
+    "Die App bereitet eine Mail an {address} vor. Gesendet wird sie erst, wenn du auf „Senden“ klickst.": "The app prepares a message to {address}. It is sent only when you click “Send”.",
+    "Die App sendet deine Abmeldung an {host}. Der Absender hat diese Adresse in der Mail angegeben.": "The app sends your request to unsubscribe to {host}. The sender named this address in the message.",
+    "Entwurf öffnen": "Open draft",
+    "Ganze Domain aufnehmen:": "Add the whole domain:",
+    "Hier kann sich jeder eine Adresse holen. Tags sagen dann nur, woher eine Mail kommt, nicht, dass du den Absender kennst. Neue Adressen kommen nicht von selbst ins Adressbuch.": "Anybody can get an address here. Tags then only say where a message comes from, not that you know the sender. New addresses do not join the address book by themselves.",
+    "Neue Adressen von dort kommen von selbst ins Adressbuch, wenn ihre Mail bestätigt ist. Das kannst du beim Kontakt abschalten.": "New addresses from there join the address book by themselves when their message is confirmed. You can switch this off in the contact.",
+    "Newsletter abmelden:": "Unsubscribe from newsletter:",
+    "Nächste Seite": "Next page",
+    "PDF-Vorschau": "PDF preview",
+    "Seite {n} von {total}": "Page {n} of {total}",
+    "Tag entfernen": "Remove tag",
+    "Vorige Seite": "Previous page",
+    "Vorschau": "Preview",
+    "Vorschau nicht möglich. Du kannst den Anhang herunterladen.": "No preview possible. You can download the attachment.",
+    "Vorschau schließen": "Close preview",
+    "Vorschau wird geladen …": "Loading preview …",
+    "Bei dieser Mail zeigt die App keine Vorschau": "The app shows no preview for this message",
+    "Bei diesem Anhang zeigt die App keine Vorschau": "The app shows no preview for this attachment",
+    "Diesen Anhang kann die App nicht anzeigen": "The app cannot show this attachment",
   };
   function T(text) { return (LANG === "en" && EN[text]) || text; }
   window.maT = T;
@@ -745,8 +771,150 @@
     return false;
   }
 
+  // ------------------------------------------------------------- previews of attachments
+  // Pictures as they are. A PDF is drawn in a frame without origin and without network
+  // (previewweb.py): it gets the library and the file as messages and answers with numbers.
+  const AUTO_PREVIEWS = 5,       // pictures, and as many PDF files with their first page
+    PDF_PATIENCE = 30000;
+  const PDF_DATA = { cMapUrl: ["cmaps/", /^[\w-]+\.bcmap$/], standardFontDataUrl: ["fonts/", /^[\w-]+\.pfb$/], wasmUrl: ["wasm/", /^[\w-]+\.wasm$/] };
+  let pdfViews = [];
+
+  async function bytesOf(url) {
+    const res = await fetch(url, { credentials: "same-origin" });
+    if (!res.ok) {
+      let msg = "";
+      try { msg = (await res.json()).detail; } catch (e) { /* no text */ }
+      throw new Error(typeof msg === "string" && msg ? T(msg) : T("Vorschau nicht möglich. Du kannst den Anhang herunterladen."));
+    }
+    return res;
+  }
+
+  function showPdf(box, src, host) {
+    const frame = document.createElement("iframe"), bar = document.createElement("div");
+    const make = function (label, text) {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = text; b.title = label; b.setAttribute("aria-label", label);
+      return b;
+    };
+    const prev = make(T("Vorige Seite"), "‹"), next = make(T("Nächste Seite"), "›"), pos = document.createElement("span");
+    let page = 1, pages = 0, timer = 0, sent = false;
+    frame.setAttribute("sandbox", "allow-scripts");
+    frame.setAttribute("loading", "lazy");
+    frame.title = T("PDF-Vorschau");
+    bar.className = "pdf-bar"; bar.hidden = true;
+    pos.setAttribute("aria-live", "polite");
+    bar.append(prev, pos, next);
+    const note = document.createElement("p");
+    note.className = "muted small"; note.textContent = T("Vorschau wird geladen …");
+    const stop = function (text) {
+      clearTimeout(timer);
+      window.removeEventListener("message", onMessage);
+      frame.remove(); bar.remove();       // the worker of the frame ends with it
+      note.textContent = text;
+      if (!note.isConnected) box.appendChild(note);
+    };
+    const wait = function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () { stop(T("Das PDF braucht zu lange. Du kannst es herunterladen.")); }, PDF_PATIENCE);
+    };
+    const go = function (n) {
+      if (n < 1 || n > pages || n === page) return;
+      prev.disabled = next.disabled = true;
+      wait();
+      frame.contentWindow.postMessage({ type: "show", page: n }, "*");
+    };
+    prev.addEventListener("click", function () { go(page - 1); });
+    next.addEventListener("click", function () { go(page + 1); });
+    async function onMessage(ev) {
+      if (!frame.isConnected || ev.source !== frame.contentWindow || !ev.data) return;
+      const msg = ev.data;
+      if (msg.type === "ready" && !sent) {
+        sent = true;
+        wait();
+        try {
+          const got = await Promise.all([bytesOf(host.dataset.lib), bytesOf(host.dataset.worker), bytesOf(src)]);
+          const pdf = await got[2].arrayBuffer();
+          const data = { type: "open", lib: await got[0].text(), worker: await got[1].text(), pdf: pdf, width: Math.max(200, box.clientWidth) };
+          // the frame has no origin that could be named here; frame-src keeps it on a page of the app
+          if (frame.isConnected) frame.contentWindow.postMessage(data, "*", [pdf]);
+        } catch (e) { stop(e.message); }
+      } else if (msg.type === "need") {
+        const place = Object.prototype.hasOwnProperty.call(PDF_DATA, msg.kind) ? PDF_DATA[msg.kind] : null;
+        let data = null;
+        if (place && place[1].test(String(msg.file))) {
+          try { data = await (await bytesOf("/static/pdfjs/" + place[0] + msg.file)).arrayBuffer(); } catch (e) { /* drawn without it */ }
+        }
+        if (frame.isConnected) frame.contentWindow.postMessage({ type: "data", id: Number(msg.id), data: data }, "*");
+      } else if (msg.type === "page") {
+        clearTimeout(timer);
+        page = Number(msg.page) || 1; pages = Number(msg.pages) || 1;
+        const ratio = Math.min(Math.max(Number(msg.ratio) || 1, 0.05), 5);
+        frame.style.height = Math.ceil(frame.clientWidth * ratio) + "px";
+        frame.dataset.ratio = ratio;
+        note.remove();
+        bar.hidden = pages < 2;
+        prev.disabled = page <= 1; next.disabled = page >= pages;
+        pos.textContent = T("Seite {n} von {total}").replace("{n}", page).replace("{total}", pages);
+      } else if (msg.type === "error") {
+        stop(msg.reason === "password" ? T("Das PDF ist mit einem Passwort geschützt. Bitte herunterladen und dort öffnen.")
+          : T("Das PDF lässt sich nicht anzeigen. Du kannst es herunterladen."));
+      }
+    }
+    window.addEventListener("message", onMessage);
+    pdfViews.push({ frame: frame, stop: function () { clearTimeout(timer); window.removeEventListener("message", onMessage); } });
+    box.append(note, bar, frame);
+    frame.src = "/preview/frame";
+  }
+  window.addEventListener("resize", function () {
+    pdfViews.forEach(function (v) {
+      if (v.frame.isConnected && v.frame.dataset.ratio) v.frame.style.height = Math.ceil(v.frame.clientWidth * v.frame.dataset.ratio) + "px";
+    });
+  });
+
+  function togglePreview(btn) {
+    const host = $(".att-previews");
+    if (!host) return;
+    if (btn.previewBox) {
+      btn.previewBox.remove();
+      btn.previewBox = null;
+      btn.setAttribute("aria-expanded", "false");
+      btn.textContent = T("Vorschau");
+      return;
+    }
+    const box = document.createElement("figure"), cap = document.createElement("figcaption");
+    box.className = "att-preview";
+    cap.className = "muted small"; cap.textContent = btn.dataset.name;
+    box.appendChild(cap);
+    // in the order of the attachments, whatever was opened first
+    const later = $$(".att-show").slice($$(".att-show").indexOf(btn) + 1).find(function (b) { return b.previewBox; });
+    host.insertBefore(box, later ? later.previewBox : null);
+    btn.previewBox = box;
+    btn.setAttribute("aria-expanded", "true");
+    btn.textContent = T("Vorschau schließen");
+    if (btn.dataset.kind === "pdf") { showPdf(box, btn.dataset.src, host); return; }
+    const img = document.createElement("img");
+    img.alt = btn.dataset.name;
+    img.addEventListener("error", function () {
+      const p = document.createElement("p");
+      p.className = "muted small"; p.textContent = T("Vorschau nicht möglich. Du kannst den Anhang herunterladen.");
+      img.replaceWith(p);
+    });
+    img.loading = "lazy";
+    img.src = btn.dataset.src;
+    box.appendChild(img);
+  }
+
+  function initPreviews() {
+    pdfViews.forEach(function (v) { v.stop(); });
+    pdfViews = [];
+    ["image", "pdf"].forEach(function (kind) {      // each is loaded when it scrolls into view
+      $$('.att-show[data-auto][data-kind="' + kind + '"]').slice(0, AUTO_PREVIEWS).forEach(togglePreview);
+    });
+  }
+
   function afterPaneLoad() {
     initFrame();
+    initPreviews();
     applyTagColors($("#pane"));
     const inner = $(".pane-inner");
     if (inner && inner.dataset.markRead === "1") {
@@ -1609,6 +1777,8 @@
       refreshListAndSidebar([addContact.dataset.message]);
       return;
     }
+    const show = t.closest(".att-show");
+    if (show) { togglePreview(show); return; }
     const unsub = t.closest(".unsubscribe");
     if (unsub) {
       if (await unsubscribe(unsub)) { if ($(".newsletters")) location.reload(); else reloadPane(); }

@@ -6,10 +6,8 @@ from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
 from .. import unsubscribe as un
-from ..analysis import PIPELINE_VERSION, latest_results
 from ..db import session_scope
 from ..models import Draft, Message
-from ..verdict import verdict
 
 router = APIRouter()
 
@@ -26,10 +24,7 @@ def _offer(request: Request, s, message_id: int, account: str | None) -> tuple[M
         raw = request.app.state.store.get(m.sha256)
     except FileNotFoundError:
         raise HTTPException(404, "Mail nicht gefunden") from None
-    ind = latest_results(s, m.id).get("indicators")
-    data = ind.result if ind is not None and isinstance(ind.result, dict) else {}
-    v = verdict(s, m, data.get("findings") or [], pending=m.analysis_version < PIPELINE_VERSION,
-                strict=_webapp().effective_ui(s, config).simple_strict)
+    v, _ = _webapp().light_of(s, m, _webapp().effective_ui(s, config))
     return m, un.offer(s, m, raw, config, v, account), raw
 
 

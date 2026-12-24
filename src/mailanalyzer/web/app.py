@@ -724,6 +724,14 @@ def _decrypted_risks(raw: bytes) -> dict[str, str]:
     return out
 
 
+def light_of(s: Session, msg: Message, ui, known_senders: bool = True):
+    """(the traffic light of the open mail, the stored findings it is based on)"""
+    ind = latest_results(s, msg.id).get("indicators")
+    data = ind.result if ind is not None and isinstance(ind.result, dict) else {}
+    return verdict_of(s, msg, data.get("findings") or [], pending=msg.analysis_version < PIPELINE_VERSION,
+                      strict=ui.simple_strict, known_senders=known_senders), data
+
+
 def _risky_attachments(items: list) -> dict[str, str]:
     """"path:<part>" (or "name:<file>" for older results) → "high" | "warn": the
     wording follows the level, and a harmless attachment with the same name as
@@ -1301,12 +1309,14 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
     ctx["simple"] = simple
     if simple and ui.simple_hide_tabs and tab == "message":
         ctx["tabs_hidden"] = True
+    found: list = []
+
+    def light():            # the traffic light and its findings, worked out once and only if needed
+        if not found:
+            found.append(light_of(s, msg, ui, known_senders=simple and ui.simple_known_senders))
+        return found[0]
     if (simple and (ui.simple_traffic_light or ui.simple_explanations)) or ui.light_in_expert:
-        ind = latest_results(s, msg.id).get("indicators")
-        data = ind.result if ind is not None and isinstance(ind.result, dict) else {}
-        ctx["verdict"] = verdict_of(s, msg, data.get("findings") or [],
-                                    pending=msg.analysis_version < PIPELINE_VERSION, strict=ui.simple_strict,
-                                    known_senders=simple and ui.simple_known_senders)
+        ctx["verdict"], data = light()
         ctx["risky_attachments"] = _risky_attachments(data.get("attachments") or [])
     # what the explanations say follows the effective state, not the own check
     # alone (SR5 B5-08): own DMARC pass that the provider contradicts, green without
@@ -1360,12 +1370,7 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
         if "verdict" in ctx and ctx["verdict"].level in ("red", "grey"):
             ctx["newsletter"] = None        # the light says enough, or the check is still to come
         else:
-            v = ctx.get("verdict")
-            if v is None:
-                ind = latest_results(s, msg.id).get("indicators")
-                data = ind.result if ind is not None and isinstance(ind.result, dict) else {}
-                v = verdict_of(s, msg, data.get("findings") or [], pending=msg.analysis_version < PIPELINE_VERSION,
-                               strict=ui.simple_strict)
+            v = light()[0]
             offer = unsubscribe.offer(s, msg, raw, config, v, loc.folder.account_id if loc else None)
             if v.level not in ("red", "grey") and offer.info.is_list and (
                     offer.methods or offer.reason in (unsubscribe.UNKNOWN, unsubscribe.UNSURE) and (
@@ -1384,6 +1389,13 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
             remote = sanitize_html(body.html, body.inline_images)[1] if body.html else 0
         ctx["remote_count"] = remote
         ctx["attachments"] = body.attachments
+        if body.attachments and not raw_missing:
+            from .previewweb import previews, risks
+            v, data = light()
+            if v.level != "red":
+                ctx["previews"] = previews(body.attachments, risks(shown, msg, data, opened.is_open))
+                ctx["preview_auto"] = (ui.contact_preview and msg.analysis_version >= PIPELINE_VERSION
+                                       and trusted(s, msg))
         # confirmed contacts (authenticated as expected) may load images right away
         ctx["block_remote"] = ui.block_remote_content and not (
             ui.contact_remote_content and trusted(s, msg))
@@ -2859,6 +2871,7 @@ def _display_values(form) -> dict:
         "page_size": form.get("page_size"),
         "block_remote_content": form.get("block_remote_content") == "on",
         "contact_remote_content": form.get("contact_remote_content") == "on",
+        "contact_preview": form.get("contact_preview") == "on",
         "bimi_logos": form.get("bimi_logos") or "vmc",
         "bimi_in_list": form.get("bimi_in_list") == "on",
         "list_badges": form.get("list_badges") == "on",
@@ -3076,7 +3089,7 @@ def _backup_password_set(config: AppConfig) -> bool:
 
 
 # --------------------------------------------------------------- login routes
-from . import aboutweb, accountsweb, assistantweb, authweb, composeweb, contactsweb, listsweb, mcpweb, setupweb  # noqa: E402  (need templates & helpers defined above)
+from . import aboutweb, accountsweb, assistantweb, authweb, composeweb, contactsweb, listsweb, mcpweb, previewweb, setupweb  # noqa: E402  (need templates & helpers defined above)
 from . import brandsweb, usersweb  # noqa: E402
 from . import helpweb, keysweb, themeweb  # noqa: E402
 
@@ -3087,6 +3100,7 @@ app.include_router(composeweb.router)
 app.include_router(accountsweb.router)
 app.include_router(contactsweb.router)
 app.include_router(listsweb.router)
+app.include_router(previewweb.router)
 app.include_router(mcpweb.router)
 app.include_router(assistantweb.router)
 app.include_router(usersweb.router)

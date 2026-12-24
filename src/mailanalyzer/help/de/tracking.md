@@ -2,7 +2,7 @@
 title: Tracking und externe Inhalte
 section: knowledge
 order: 110
-keywords: [Tracking, Pixel, Zählpixel, externe Inhalte, Bilder, Datenschutz, Newsletter, Klick-Tracking]
+keywords: [Tracking, Pixel, Zählpixel, externe Inhalte, Bilder, Datenschutz, Newsletter, Klick-Tracking, Vorschau, Anhang, PDF]
 summary: >-
   Viele Mails laden beim Öffnen Bilder aus dem Internet nach und verraten dem Absender so, dass
   und wann du gelesen hast. Die App blockiert das standardmäßig.
@@ -51,6 +51,18 @@ Newslettern üblich.
 
 [[shot:remote-blocked|Hinweis über der Mail: externe Inhalte blockiert]]
 
+## Vorschau von Anhängen {#vorschau}
+
+Neben Bildern (PNG, JPEG, GIF, WebP) und PDF-Dateien steht **Vorschau**. Ein Klick zeigt die Datei unter den
+Anhängen, der Download bleibt daneben. Bei PDFs blätterst du mit den Pfeilen.
+
+- **Der Absender erfährt davon nichts:** Der Anhang steckt in der Mail und liegt schon in der App.
+- Bei Kontakten, deren Mail bestätigt ist wie gewohnt, öffnet sich die Vorschau von selbst. Unter
+  [Darstellung](/settings?tab=display) kannst du das abschalten.
+- Links, Skripte und Formulare in einem PDF haben in der Vorschau keine Funktion.
+- Keine Vorschau gibt es bei roter Ampel, bei auffälligen Anhängen und bei sehr großen Dateien.
+- Eine Vorschau ist keine Prüfung: Auch ein harmlos angezeigtes PDF kann eine gefälschte Rechnung sein.
+
 ## Was du tun solltest {#tun}
 
 Lade externe Inhalte nur bei Absendern, denen du vertraust. Bei verdächtigen Mails nie – schon
@@ -65,5 +77,8 @@ das Laden verrät dem Betrüger, dass deine Adresse gelesen wird.
 - Gezählt werden `src`/`background` mit `http(s)://`, `url(…)` in `style`-Attributen und in
   `<style>`-Blöcken (auch mit CSS-Escapes); `@import` wird entfernt. `cid:`- und
   `data:image/`-Bilder bleiben erlaubt, sie stecken in der Mail selbst.
-- Die App ruft beim Analysieren weder Links noch Anhänge auf.
+- Die App ruft beim Analysieren keine Links auf und führt keine Anhänge aus.
+- Vorschau: Die ersten Bytes entscheiden, nicht Name oder angegebener Typ; SVG nie. Bilder bis 20 MB und
+  50 Megapixel, PDF bis 25 MB. PDFs liest PDF.js im Browser, in einem `iframe sandbox="allow-scripts"` ohne
+  eigene Herkunft und mit einer CSP ohne Netzzugriff und ohne `eval`.
 [[/details]]

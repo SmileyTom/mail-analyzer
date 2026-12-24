@@ -237,6 +237,19 @@ EN: dict[str, str] = {
     "Import und Export": "Import and export",
     "Importieren": "Import",
     "Ins Adressbuch": "Add to contacts",
+    # previews of attachments
+    "Vorschau": "Preview", "Vorschau schließen": "Close preview", "Vorschau wird geladen …": "Loading preview …",
+    "Vorige Seite": "Previous page", "Nächste Seite": "Next page", "PDF-Vorschau": "PDF preview", "Seite {n} von {total}": "Page {n} of {total}",
+    "Vorschau nicht möglich. Du kannst den Anhang herunterladen.": "No preview possible. You can download the attachment.",
+    "Das PDF braucht zu lange. Du kannst es herunterladen.": "The PDF takes too long. You can download it.",
+    "Das PDF ist mit einem Passwort geschützt. Bitte herunterladen und dort öffnen.": "The PDF is protected by a password. Please download it and open it there.",
+    "Das PDF lässt sich nicht anzeigen. Du kannst es herunterladen.": "The PDF cannot be shown. You can download it.",
+    "Bei dieser Mail zeigt die App keine Vorschau": "The app shows no preview for this message",
+    "Bei diesem Anhang zeigt die App keine Vorschau": "The app shows no preview for this attachment",
+    "Diesen Anhang kann die App nicht anzeigen": "The app cannot show this attachment",
+    "Anhänge von bestätigten Adressbuchkontakten gleich anzeigen": "Show attachments from confirmed contacts right away",
+    "Bilder und die erste Seite von PDF-Dateien. Bei allen anderen Mails genügt ein Klick auf „Vorschau“. Der Absender erfährt davon nichts: Der Anhang liegt schon in der App.":
+        "Pictures and the first page of PDF files. For all other messages, one click on “Preview” is enough. The sender learns nothing about it: the attachment is already in the app.",
     # newsletters
     "Newsletter": "Newsletters", "Newsletter – mail-analyzer": "Newsletters – mail-analyzer", "Übersicht": "Overview",
     "Newsletter oder Verteiler.": "Newsletter or mailing list.", "Abmelden …": "Unsubscribe …", "Erneut abmelden …": "Unsubscribe again …",

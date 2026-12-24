@@ -19,7 +19,14 @@ released as a new version and mentioned in the CHANGELOG.
 * *Malicious message content*: HTML is sanitised (nh3), rendered in a sandboxed iframe
   without scripts, with a CSP that blocks scripts and – unless the user allows it – any
   remote content (tracking pixels). Links are inert in the expert view and go through a check
-  page in the simple view. Attachments are always downloads, never rendered.
+  page in the simple view.
+* *Malicious attachments*: executed or opened never. A preview exists only for pictures (PNG, JPEG,
+  GIF, WebP – recognised by their first bytes, never SVG, with limits for file size and pixels) and
+  PDF files, not for red messages or suspicious attachments; everything else is a download. PDF
+  files are read in the browser, not on the server, by a bundled PDF.js in a sandboxed iframe
+  without an origin (`allow-scripts` only): no cookies, no access to the app, a CSP without any
+  network access and without `eval`. Pages are drawn as pictures – links, scripts and forms in the
+  file do nothing. By default previews open by themselves for confirmed contacts (can be switched off).
 * *Other people on the network / other websites*: the quick start publishes the port on
   `127.0.0.1` only. CSRF protection via `Sec-Fetch-Site`/Origin, `SameSite=Lax` session
   cookies, strict CSP and `X-Frame-Options`. A fresh, not yet set-up instance only accepts

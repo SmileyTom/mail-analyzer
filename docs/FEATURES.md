@@ -14,6 +14,9 @@
 * **Safe rendering** – HTML is sanitised (nh3), shown in a sandboxed iframe with
   a CSP that blocks scripts and all remote content (tracking pixels) unless you
   click "load remote content".
+- **Preview of attachments** – pictures and PDF files next to the download, opened by a click or, for
+  confirmed contacts, right away (setting). PDF files are drawn as pictures by a bundled PDF.js in an
+  isolated frame without network; none for red messages or suspicious attachments.
 * **Authentication analysis** – the provider's `Authentication-Results` side by
   side with an independent re-verification: DKIM (per signature: key size, signed
   and over-signed headers, `l=`, body-hash mismatch, DNS key snapshot), ARC, SPF

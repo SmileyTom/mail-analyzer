@@ -2,7 +2,7 @@
 title: Tracking and remote content
 section: knowledge
 order: 110
-keywords: [tracking, pixel, web beacon, remote content, images, privacy, newsletter, click tracking]
+keywords: [tracking, pixel, web beacon, remote content, images, privacy, newsletter, click tracking, preview, attachment, PDF]
 summary: >-
   Many messages load images from the internet when opened, telling the sender that and when you
   read them. The app blocks this by default.
@@ -49,6 +49,18 @@ newsletters.
 
 [[shot:remote-blocked|Notice above the message: remote content blocked]]
 
+## Preview of attachments {#vorschau}
+
+Next to pictures (PNG, JPEG, GIF, WebP) and PDF files there is **Preview**. One click shows the file below the
+attachments; the download stays next to it. In PDFs you turn the pages with the arrows.
+
+- **The sender learns nothing about it:** the attachment is part of the message and already in the app.
+- For contacts whose mail is authenticated as usual, the preview opens by itself. You can switch that off
+  under [Appearance](/settings?tab=display).
+- Links, scripts and forms in a PDF do nothing in the preview.
+- There is no preview with a red light, for suspicious attachments and for very large files.
+- A preview is not a check: a PDF that looks harmless can still be a forged invoice.
+
 ## What you should do {#tun}
 
 Load remote content only for senders you trust. Never for suspicious messages – loading it
@@ -63,5 +75,8 @@ alone tells the fraudster that your address is being read.
 - Counted: `src`/`background` with `http(s)://`, `url(…)` in `style` attributes and `<style>`
   blocks (CSS escapes included); `@import` is removed. `cid:` and `data:image/` images stay
   allowed – they are part of the message.
-- The analysis never fetches links or opens attachments.
+- The analysis never fetches links and never runs attachments.
+- Preview: the first bytes decide, not the name or the declared type; never SVG. Pictures up to 20 MB and
+  50 megapixels, PDF up to 25 MB. PDFs are read by PDF.js in the browser, in an
+  `iframe sandbox="allow-scripts"` without an origin and with a CSP without network access and without `eval`.
 [[/details]]

@@ -35,6 +35,11 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   header fields), a prepared message you send yourself, or the web page. With unknown senders it advises
   marking the message as spam instead. Statistics → Newsletters lists all newsletters with their number of
   messages, and whether messages keep coming after you unsubscribed.
+- **Preview of attachments:** “Preview” next to pictures (PNG, JPEG, GIF, WebP) and PDF files shows them in the
+  app; the download stays next to it. PDF files are drawn as pictures in a frame of their own, without access to the
+  app or the network: links, scripts and forms in them do nothing. For confirmed contacts in the address book
+  previews open by themselves – on by default, also after the update; switch it off under Settings → Appearance →
+  “Show attachments from confirmed contacts right away”. No preview for red messages and suspicious attachments.
 - **Tag several messages at once:** “Tag …” in the selection bar, or the key `t` (for the selection,
   otherwise the open message). Ticks show which tags all selected messages carry, a dash those only
   some carry; typing finds a tag or creates a new one, Enter adds it. Undo – in the notice or with
