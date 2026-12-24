@@ -15,7 +15,7 @@ import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import unquote, urlencode
+from urllib.parse import parse_qsl, unquote, urlencode
 
 from fastapi import Body, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import (HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse,
@@ -1837,7 +1837,8 @@ def go_link(request: Request, m: int, u: str, r: int = 0):
 def _mail_back(value) -> str:
     """Back to the mail page a form came from: only its parameters are taken over."""
     path, _, query = str(value or "").partition("?")
-    return f"/mail?{query}" if path == "/mail" and query else "/mail"
+    args = parse_qsl(query, keep_blank_values=True) if path == "/mail" else []
+    return "/mail?" + urlencode(args) if args else "/mail"
 
 
 @app.post("/settings/view")
