@@ -253,7 +253,7 @@ def test_red_in_the_view_is_quoted_as_text(web, monkeypatch):  # noqa: F811
     assert seen == [True, False]
 
 
-def test_outbox_follows_a_changed_configuration(web):  # noqa: F811
+def test_outbox_follows_a_changed_configuration(web, monkeypatch):  # noqa: F811
     """Undo period and flagging of the original use the current settings (SR4 C-02)."""
     from mailanalyzer.web.app import apply_config
     box = web.app.state.outbox
@@ -263,5 +263,7 @@ def test_outbox_follows_a_changed_configuration(web):  # noqa: F811
     assert box.config is new and box.actions.config is new
     draft_id = _new_draft(web)
     fields = {"identity": "test|me@web.de", "to": "a@example.org", "subject": "x", "body": "y", "confirm": True}
+    now = utcnow()
+    monkeypatch.setattr(box, "clock", lambda: now)      # a slow machine must not eat into the 3 seconds
     r = web.post(f"/compose/{draft_id}/send", headers=ORIGIN, json=fields)
     assert r.status_code == 200 and r.json()["undo_seconds"] == 3

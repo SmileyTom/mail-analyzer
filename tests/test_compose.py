@@ -441,7 +441,7 @@ def test_pane_bar_of_an_uploaded_mail_names_the_reason(web):
     assert "Postfach nur lesend" not in strip and "Liegt in:" not in pane
 
 
-def test_reply_compose_send_flow(web):
+def test_reply_compose_send_flow(web, monkeypatch):
     r = web.get(compose_url(web, "reply_all=1"), follow_redirects=False)
     assert r.status_code == 303
     url = r.headers["location"]
@@ -458,7 +458,10 @@ def test_reply_compose_send_flow(web):
     r = web.post(f"/compose/{draft_id}/send", headers=ORIGIN,
                  json={**fields, "identity": "test|me@web.de", "body": "Anbei der Anhang.\n"})
     assert r.status_code == 409 and r.json()["warnings"][0]["code"] == "attachment"
-    r = web.post(f"/compose/{draft_id}/send", headers=ORIGIN, json={**fields, "confirm": True})
+    with monkeypatch.context() as m:         # the remaining time is exact only while the clock stands still
+        now = utcnow()
+        m.setattr(web.app.state.outbox, "clock", lambda: now)
+        r = web.post(f"/compose/{draft_id}/send", headers=ORIGIN, json={**fields, "confirm": True})
     assert r.status_code == 200
     data = r.json()
     assert data["undo_seconds"] == 10
