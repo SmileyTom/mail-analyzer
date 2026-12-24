@@ -35,7 +35,7 @@ nothing, the app shows which change would bring how many messages.
 ## Free text {#freitext}
 
 Just type words. The app finds what appears in the subject, sender name, sender address,
-recipients or body; with several words, all of them must appear. Search terms are highlighted in the
+recipients, names of attachments or body; with several words, all of them must appear. Search terms are highlighted in the
 list, and for hits in the body the matching passage is shown.
 
 | Input | Finds |
@@ -45,11 +45,13 @@ list, and for hits in the body the matching passage is shown.
 | `"your invoice"` | exactly these words in a row |
 | `invoice -reminder` | without words beginning with “reminder”; also with a phrase: `-"your invoice"` |
 | `invoice OR reminder` | one of the two (`OR` in capitals, only between search words) |
-| `example.com` | the domain in the text, and messages sent from there or from a subdomain |
+| `müller` | also “Mueller” and the other way round; likewise `cafe` and “Café”, `strasse` and “Straße” |
+| `example.com` | the domain in the text, and messages sent from or to there or a subdomain |
 
 [[tip]]
-Part of a word in the middle does not count in free text: `port` does not find “airport”. For that
-there is the filter `subject:port`.
+In subject and sender, a word of four letters or more also finds longer ones that contain it: `port`
+finds “airport”. In the body only the beginning of a word counts. For exactly this word, put it
+in quotes.
 [[/tip]]
 
 ## Filters {#filter}
@@ -67,6 +69,7 @@ Upper and lower case don't matter.
 | `risk:high` · `risk:warn` · `risk:ok` | level of the [indicators](tab-indicators): critical, hint, clean |
 | `is:suspicious` | same as `risk:high` |
 | `has:attachment` | with an attachment |
+| `filename:invoice` | name of an attachment contains the value |
 | `is:unread` · `is:read` | unread or read – unread only while the message is in a folder |
 | `is:flagged` | flagged (star) |
 | `is:deleted` | deleted on the server |
@@ -84,7 +87,7 @@ Upper and lower case don't matter.
 A leading `-` negates a filter: `-from:newsletter` excludes everything whose sender contains
 “newsletter”.
 
-Five filters also have German names: `von:`, `an:`, `betreff:`, `nach:` (dated on or after) and `vor:`.
+Six filters also have German names: `von:`, `an:`, `betreff:`, `datei:` (file name), `nach:` (dated on or after) and `vor:`.
 A date may also be written `01.02.2025` (day first).
 
 An unknown value (such as `is:whatever`) or an invalid date shows up as a notice above the list. For

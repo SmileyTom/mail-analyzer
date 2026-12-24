@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from email import message_from_bytes, policy
@@ -191,12 +192,21 @@ class Summary:
     message_id: str = ""
     date: datetime | None = None
     has_attachments: bool = False
+    attachment_names: str = ""
     snippet: str = ""
 
 
 def clean_text(value: str) -> str:
     """Remove NUL bytes – Postgres text columns cannot store them."""
     return value.replace("\x00", "") if value and "\x00" in value else value
+
+
+def attachment_names(parts: list) -> str:
+    """The file names of the attachments, one per line."""
+    names = (_WS.sub(" ", clean_text(p.filename)).strip()[:300] for p in parts
+             if p.is_attachment and p.filename and not is_signature_part(p))
+    # macOS writes "ü" as two characters
+    return "\n".join(unicodedata.normalize("NFC", n) for n in names if n)[:4000]
 
 
 def summarize(raw: bytes) -> Summary:
@@ -211,6 +221,7 @@ def summarize(raw: bytes) -> Summary:
     s.date = _parse_date(_header(msg, "Date"))
     parts = mime_parts(msg, raw)
     s.has_attachments = any(p.is_attachment and not is_signature_part(p) for p in parts)
+    s.attachment_names = attachment_names(parts)
     text = next((p for p in parts if p.content_type == "text/plain" and not p.is_attachment), None)
     if text is not None:
         s.snippet = _WS.sub(" ", text.text())[:300]

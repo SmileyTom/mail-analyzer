@@ -362,6 +362,7 @@ body.resizing iframe { pointer-events: none; }
 .items .date { color: var(--muted); font-size: var(--fs-s); white-space: nowrap; }
 .items .subject { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hidden-subject { font-style: italic; color: var(--muted); }
+.file-hit { color: var(--muted); font-size: 0.8571rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .items .snippet { color: var(--muted); font-size: var(--fs-s); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .items .empty { padding: 20px; color: var(--muted); }
 .list > .notice, .list > .warn { margin: 8px 12px; }

@@ -266,6 +266,8 @@ class Supervisor:
             self.threads.append(self._spawn(threads_backfill, (self.factory, self.store, self.stop), "threads"))
             from .dashboard import lists_loop
             self.threads.append(self._spawn(lists_loop, (self.factory, self.store, self.stop), "lists"))
+            from .searchindex import loop as search_index_loop
+            self.threads.append(self._spawn(search_index_loop, (self.factory, self.store, self.stop), "searchindex"))
             from .bimilogo import refresh_loop as bimi_loop
             self.threads.append(self._spawn(bimi_loop, (self.live, self.factory, self.stop), "bimi"))
             from .netchecks import refresh_loop as checks_loop

@@ -93,6 +93,12 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - **Searching without reloading the page:** the search, its place, its order and turning pages only replace the list;
   the open message stays, and the back button leads through the searches. The header of the list is more compact, and on the phone
   the field takes the whole width while you type.
+- **New search index:** umlauts and their spelling are the same (“müller” finds “Mueller”), as are accented and
+  plain letters. Names of attachments are searched, also with the new filter `filename:`, and shown in the list. In subject and
+  sender a word of four letters or more also finds longer ones (“rechnung” finds “Jahresabrechnung”), and a domain also finds
+  messages sent to it. After the update the index of an existing archive is built in the background; until
+  it is ready the search works as before. This can take some minutes and briefly needs free space
+  for a second index.
 - **The search finds more, and exactly what you ask for:** a word also finds longer ones that begin with it (from three
   characters on). Quotes search for exactly these words in this order. `-word` and `-"a phrase"` exclude, `OR` (now
   only in capitals) means one of the words – everywhere the same, also in decrypted messages and for the AI. A domain or an address also finds the

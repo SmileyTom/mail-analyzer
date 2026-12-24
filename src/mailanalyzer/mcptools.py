@@ -191,7 +191,7 @@ class Tools:
             stmt = select(Message).where(not_unsent())
             pq = None
             if query and query.strip():
-                stmt, pq = search.apply(stmt, query.strip()[:500], s.get_bind().dialect.name, body=body,
+                stmt, pq = search.apply(stmt, query.strip()[:500], search.backend(s), body=body,
                                         decrypted_for=_ai_decrypted_for(s) if body else None)
             if pq and pq.errors:
                 raise ToolError("; ".join(pq.errors))

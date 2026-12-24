@@ -107,6 +107,7 @@ def test_full_text_search_uses_the_index_and_stays_per_user(factory):
         s.commit()
     for uid, subject in ((1, "admin"), (2, "nur-anna")):
         with tenancy.as_user(uid), factory() as s:
+            assert search.backend(s) == "postgresql"
             stmt, _ = search.apply(select(Message.subject), "rechnung", "postgresql")
             assert s.scalars(stmt).all() == [subject]
     with factory() as s:       # the function itself is not open to everybody

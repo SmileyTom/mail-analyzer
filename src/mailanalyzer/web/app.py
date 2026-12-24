@@ -881,10 +881,10 @@ def ha_app(request) -> bool:
 templates.env.globals["ha_app"] = ha_app
 
 
-def _highlight(text: str | None, words: list[search.Term]) -> Markup:
-    """Escape text and wrap search words in <mark>."""
+def _highlight(text: str | None, words: list[search.Term], inside: bool = False) -> Markup:
+    """Escape text and wrap search words in <mark>; ``inside``: also inside of words."""
     text = text or ""
-    pat = search.highlight_pattern(words)
+    pat = search.highlight_pattern(words, inside)
     if pat is None:
         return Markup.escape(text)
     out, pos = [], 0
@@ -936,10 +936,19 @@ templates.env.filters["excerpt"] = _excerpt
 
 def _from_hit(m, words: list[search.Term]) -> str:
     """Sender for the list of a search; with the address when only that contains a search word."""
-    pat, name, addr = search.highlight_pattern(words), m.from_name or "", m.from_addr or ""
+    pat, name, addr = search.highlight_pattern(words, True), m.from_name or "", m.from_addr or ""
     return f"{name} <{addr}>" if name and addr and pat and pat.search(addr) and not pat.search(name) else name or addr
 
 
+def _file_hits(m, words: list[search.Term], q: str = "") -> list[str]:
+    """Names of attachments that contain a search word or what "filename:" asks for."""
+    names = (m.attachment_names or "").split("\n")
+    wanted = [search.fold(p.value) for p in search.parse(q).parts if p.key == "filename" and not p.negated]
+    pat = search.highlight_pattern(words)
+    return [n for n in names if n and (pat and pat.search(n) or any(w in search.fold(n) for w in wanted))][:3]
+
+
+templates.env.filters["file_hits"] = _file_hits
 templates.env.filters["from_hit"] = _from_hit
 templates.env.filters["tag_query"] = search.tag_query
 templates.env.filters["size"] = fmt_size
@@ -1095,7 +1104,8 @@ def tag_sort_key(name: str) -> str:
 def view_tag_counts(s: Session, stmt) -> dict[int, int]:
     """{tag: number of mails with it} for what a view shows (``_list_base``)."""
     ids = stmt.with_only_columns(Message.id)
-    return dict(s.execute(select(MessageTag.tag_id, func.count()).where(MessageTag.message_id.in_(ids))
+    # "IS TRUE": looked up in a hash, as in TagFilter.condition; as a join Postgres compared every pair
+    return dict(s.execute(select(MessageTag.tag_id, func.count()).where(MessageTag.message_id.in_(ids).is_(True))
                           .group_by(MessageTag.tag_id)).all())
 
 
@@ -1174,7 +1184,7 @@ def _list_base(s: Session, view: str, folder: Folder | None, q: str, dialect: st
     if q:
         from .. import keystore
         policy = keystore.load_policy(s)
-        stmt, pq = search.apply(stmt, q, dialect, decrypted_for=tenancy.user_id()
+        stmt, pq = search.apply(stmt, q, search.backend(s), decrypted_for=tenancy.user_id()
                                 if policy.enabled and policy.keep_plaintext else None)
     return stmt, sort, with_loc, pq
 
@@ -2310,7 +2320,8 @@ def _store_upload_once(request: Request, raw: bytes, filename: str | None) -> in
                           message_id=sm.message_id or None, subject=sm.subject or None,
                           from_name=sm.from_name or None, from_addr=sm.from_addr or None,
                           to_addrs=sm.to_addrs or None, date=sm.date,
-                          has_attachments=sm.has_attachments, snippet=sm.snippet or None,
+                          has_attachments=sm.has_attachments, attachment_names=sm.attachment_names,
+                          snippet=sm.snippet or None,
                           body_text=body_text(raw), thread_key=key_from_raw(raw),
                           first_seen_at=now)
             add_message(s, msg, tenancy.owner_default())

@@ -121,6 +121,8 @@ class Message(Base):
     to_addrs: Mapped[str | None] = mapped_column(Text)
     date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     has_attachments: Mapped[bool] = mapped_column(Boolean, default=False)
+    # file names, one per line, for the search (None: stored before 0040 and not read yet, see searchindex)
+    attachment_names: Mapped[str | None] = mapped_column(Text)
     # too large: only the headers are stored (sync max_message_mb), the full mail stays on the server
     truncated: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # a copy of the user's own sent mail (stored when sending, or in a Sent folder from

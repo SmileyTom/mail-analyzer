@@ -951,7 +951,7 @@ EN: dict[str, str] = {
     "Signiert von": "Signed by",
     "Hat": "Has",
     "Ist": "Is",
-    "Mit Anhang": "With attachment",
+    "Mit Anhang": "With attachment", "Dateiname": "File name", "Name eines Anhangs": "Name of an attachment",
     "Noch nicht geprüft": "Not checked yet",
     "Aus dem Adressbuch": "From the address book",
     "Kritische Auffälligkeiten": "Critical indicators",

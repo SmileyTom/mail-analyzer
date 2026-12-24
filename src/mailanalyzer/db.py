@@ -60,7 +60,10 @@ def make_engine(url: str | URL | None = None) -> Engine:
     if engine.dialect.name == "sqlite":
         @event.listens_for(engine, "connect")
         def _unicode_lower(dbapi_connection, record):
+            from .search import fold
             dbapi_connection.create_function("lower", 1, _lower, deterministic=True)
+            # in Postgres a function of migration 0040
+            dbapi_connection.create_function("ma_fold", 1, lambda v: None if v is None else fold(str(v)), deterministic=True)
 
         # enforce foreign keys like Postgres does (SQLite leaves them off by default) – at every
         # checkout: a migration switches them off for its batch steps (see migrations/env.py)

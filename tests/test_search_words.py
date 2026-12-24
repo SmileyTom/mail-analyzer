@@ -28,8 +28,9 @@ MAILS = {   # name: subject, sender name, sender, body
 }
 
 CASES = {
-    "rechnung": "bill bills reminder",
-    "RECHN": "bill bills reminder",
+    "rechnung": "bill bills yearly reminder",       # "Jahresabrechnung": part of a word of the subject
+    "RECHN": "bill bills yearly reminder",
+    "stadtwerke": "bill reminder other",
     "rechnungen": "bills",
     '"rechnung"': "bill bills reminder",
     '"rechnunge"': "",
@@ -38,10 +39,10 @@ CASES = {
     '"rechnung ihre"': "",
     "ihre rechnung": "bill bills reminder",
     "re": "",                                       # under three characters: whole words
-    "rechnung -mahnung": "bill bills",
+    "rechnung -mahnung": "bill bills yearly",
     '-"ihre rechnung"': "bills yearly other",
-    "-rechnung": "yearly other",
-    'rechnung -"ihre rechnung"': "bills",
+    "-rechnung": "other",
+    'rechnung -"ihre rechnung"': "bills yearly",
     "mahnung OR einladung": "reminder other",
     "ihre anna OR feier": "bills other",            # side by side binds closer than OR
     "OR mahnung OR": "reminder",
@@ -64,7 +65,7 @@ CASES = {
     "\\ ' feier\\": "other",
     "from:stadtwerke rechnung": "bill reminder",
     "von:stadtwerke betreff:mahnung": "reminder",
-    '-von:"anna berg" rechnung': "bill reminder",
+    '-von:"anna berg" rechnung': "bill yearly reminder",
     "subject:'ihre rechnung'": "bill",
 }
 
@@ -106,8 +107,8 @@ def test_the_same_hits_on_every_database(db):
 @pytest.mark.real_access
 def test_without_the_text_it_does_not_decide(db):
     """MCP below level "body": neither hits nor exclusions may tell what the text contains."""
-    assert _found(db, "rechnung", body=False) == "bill bills"
-    assert _found(db, "stadtwerke -rechnung", body=False) == "reminder"
+    assert _found(db, "rechnung", body=False) == "bill bills yearly"
+    assert _found(db, "stadtwerke -rechnung", body=False) == "reminder other"
     assert _found(db, "feier OR mahnung", body=False) == "reminder"
     assert _found(db, "stadtwerke.example", body=False) == "bill reminder"
 
@@ -130,7 +131,7 @@ def test_decrypted_text_follows_the_same_rules(db):
 def test_relevance_whole_words_before_beginnings_and_text(db):
     with tenancy.as_user(1), db() as s:
         stmt, pq = search.apply(select(Message.message_id), "rechnung", s.get_bind().dialect.name)
-        assert s.scalars(stmt.order_by(search.rank(pq).desc())).all() == ["bill", "bills", "reminder"]
+        assert s.scalars(stmt.order_by(search.rank(pq).desc())).all() == ["bill", "bills", "yearly", "reminder"]
         # newer mail wins between equal hits only
         for name, days in (("bill", 900), ("bills", 1)):
             s.execute(text("UPDATE message SET date = :d WHERE message_id = :n").execution_options(all_users=True),
@@ -144,13 +145,14 @@ def test_relevance_whole_words_before_beginnings_and_text(db):
 @pytest.mark.skipif(not PG_URL, reason="needs MA_TEST_PG_URL")
 @pytest.mark.real_access
 @pytest.mark.parametrize("db", ["postgres"], indirect=True)
-def test_the_function_is_limited_to_the_caller(db):
-    call = text("SELECT count(*) FROM ma_search('''rechnung'':*')")
+@pytest.mark.parametrize("function,signature", [("ma_search", "text, text[]"), ("ma_find", "tsquery, text[]")])
+def test_the_function_is_limited_to_the_caller(db, function, signature):
+    call = text(f"SELECT count(*) FROM {function}('''rechnung'':*')")
     with db() as s:
         assert s.execute(call).scalar() == 3                       # system: all
-        assert s.execute(text("SELECT has_function_privilege('ma_rls', 'ma_search(text, text[])', 'EXECUTE')")).scalar()
+        assert s.execute(text("SELECT has_function_privilege('ma_rls', '%s(%s)', 'EXECUTE')" % (function, signature))).scalar()
         assert not s.execute(
-            text("SELECT has_function_privilege('public', 'ma_search(text, text[])', 'EXECUTE')")).scalar()
+            text("SELECT has_function_privilege('public', '%s(%s)', 'EXECUTE')" % (function, signature))).scalar()
     for user, n in ((1, 3), (2, 0)):
         with tenancy.as_user(user), db() as s:
             assert s.execute(call).scalar() == n
@@ -210,6 +212,11 @@ def test_marks_hits_only():
     assert mark("Ihre\n Rechnung <b>", '"ihre rechnung"') == "<mark>Ihre\n Rechnung</mark> &lt;b&gt;"
     assert mark("info@firma.example", "firma.example") == "info@<mark>firma.example</mark>"
     assert mark("nichts", "-nichts") == "nichts"
+    assert mark("Müller, Mueller, Mu\u0308ller", "mueller") == "<mark>Müller</mark>, <mark>Mueller</mark>, <mark>Mu\u0308ller</mark>"
+    assert mark("Café Straße", "cafe strasse") == "<mark>Café</mark> <mark>Straße</mark>"
+    inside = search.terms(search.parse("rechnung"))
+    assert str(_highlight("Jahresabrechnung", inside, True)) == "Jahresab<mark>rechnung</mark>"
+    assert str(_highlight("Jahresabrechnung", inside)) == "Jahresabrechnung"
 
 
 def test_page_offers_the_filter_and_names_the_pages_by_order(web, factory):  # noqa: F811
@@ -224,3 +231,98 @@ def test_page_offers_the_filter_and_names_the_pages_by_order(web, factory):  # n
     assert "← Zurück" in page and "Neuere" not in page and "<mark>Rechn</mark>ung" in page
     page = web.get("/mail", params={"q": "rechn", "view": "all", "page": 1, "order": "date"}).text
     assert "← Neuere" in page and "← Zurück" not in page
+
+
+# ---------------------------------------------------------------- index of migration 0040
+SPELLED = {   # name: subject, sender name, sender, recipients, attachments, body
+    "umlaut": ("Größe für Herrn Müller", "Jörg", "joerg@laden.example", "info@ziel.example, chef@sub.ziel.example",
+               "Angebot_März-2025.pdf\nfoto.jpg", "Grüne Äpfel aus dem Café, Hauptstraße 5"),
+    "written": ("Groesse fuer Mueller", "Joerg", "x@anders.example", "ich@example.org", "", "Gruene Aepfel im Cafe, Hauptstrasse"),
+    "apart": ("Mu\u0308ller", "Zoe\u0308", "y@anders.example", "ich@example.org", None, "nichts, a.ziel.example@post.example"),
+}
+SPELLED_CASES = {
+    "müller": "umlaut written apart", "MUELLER": "umlaut written apart", "größe": "umlaut written", "groesse": "umlaut written",
+    '"grüne äpfel"': "umlaut written", '"gruene aepfel"': "umlaut written", "gru": "umlaut written", "cafe": "umlaut written",
+    "café": "umlaut written", "hauptstrasse": "umlaut written", "hauptstraße": "umlaut written", "zoe": "apart",
+    '-"grüne äpfel"': "apart", "straße": "",                                       # inside a word of the text only
+    "märz": "umlaut", "angebot": "umlaut", "Angebot_März-2025.pdf": "umlaut", "foto.jpg": "umlaut",
+    "filename:maerz": "umlaut", "datei:foto": "umlaut", "-filename:foto": "written apart", "filename:laden": "",
+    "betreff:mueller": "umlaut written apart", "von:joerg": "umlaut written",
+    "ziel.example": "umlaut", "sub.ziel.example": "umlaut", "chef@sub.ziel.example": "umlaut", "@ziel.example": "umlaut",
+    "chef": "umlaut", "laden": "umlaut",
+}
+
+
+@pytest.mark.real_access
+def test_spellings_names_of_attachments_and_recipients(db):
+    with db() as s:
+        for i, (name, (subject, who, addr, to, files, body)) in enumerate(SPELLED.items()):
+            m = Message(sha256=f"{i + 10:064d}", size=1, source="imap", message_id=name, subject=subject, from_name=who,
+                        from_addr=addr, to_addrs=to, attachment_names=files, has_attachments=bool(files), body_text=body,
+                        first_seen_at=utcnow())
+            s.add(m)
+            s.flush()
+            grant(s, 1, m.id)
+        s.commit()
+    with tenancy.as_user(1), db() as s:
+        got = {}
+        for q in SPELLED_CASES:
+            hits = set(s.scalars(search.apply(select(Message.message_id), q, search.backend(s))[0]).all())
+            got[q] = " ".join(n for n in SPELLED if n in hits)
+        assert got == SPELLED_CASES
+
+
+@pytest.mark.skipif(not PG_URL, reason="needs MA_TEST_PG_URL")
+@pytest.mark.real_access
+@pytest.mark.parametrize("db", ["postgres"], indirect=True)
+def test_an_archive_moves_to_the_new_index(db, tmp_path):
+    """Until the new index is built the old one answers; an interrupted attempt is repeated."""
+    from mailanalyzer import searchindex
+    from mailanalyzer.migrations.versions import __path__ as versions
+    from mailanalyzer.storage import RawStore
+    import importlib.util
+    import threading
+    spec = importlib.util.spec_from_file_location("m0040", f"{list(versions)[0]}/0040_search_index.py")
+    m0040 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m0040)
+    engine = db.kw["bind"]
+
+    def indexes():
+        with engine.connect() as c:
+            return set(c.execute(text("SELECT indexname FROM pg_indexes WHERE indexname IN "
+                                      "('ix_message_fts', 'ix_message_words')")).scalars())
+    assert indexes() == {"ix_message_words"}                 # a new database has it at once
+    store = RawStore(tmp_path / "raw")
+    raw = (b"Subject: x\r\nContent-Type: application/pdf\r\n"
+           b"Content-Disposition: attachment; filename*=utf-8''Pru%CC%88fung.pdf\r\n\r\nx")
+    with db() as s:
+        s.execute(text("DROP INDEX ix_message_words"))
+        s.execute(text(m0040.OLD_INDEX))
+        first, second = s.scalars(select(Message).order_by(Message.id).limit(2)).all()
+        first.sha256, first.has_attachments, second.has_attachments = store.put(raw), True, True    # the second file is gone
+        s.commit()
+    search._ready.discard(engine)
+    with tenancy.as_user(1), db() as s:
+        assert search.backend(s) == "postgresql-old"
+        for q in ("rechnung", '"ihre rechnung"', "stadtwerke.example", "-rechnung", "service@stadt"):
+            assert s.scalars(search.apply(select(Message.id), q, "postgresql-old")[0]).all(), q
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as c:      # as after an interruption
+        c.execute(text(m0040.NEW_INDEX))
+        c.execute(text("UPDATE pg_index SET indisvalid = false WHERE indexrelid = 'ix_message_words'::regclass"))
+    with db() as s:
+        assert search.backend(s) == "postgresql-old"
+    searchindex.loop(db, store, threading.Event())
+    assert indexes() == {"ix_message_words"}
+    with tenancy.as_user(1), db() as s:
+        assert search.backend(s) == "postgresql"
+        assert s.scalars(search.apply(select(Message.attachment_names), "prüfung", "postgresql")[0]).all() == ["Prüfung.pdf"]
+        assert s.scalar(select(Message.attachment_names).where(Message.has_attachments, Message.attachment_names == "")) == ""
+
+
+@pytest.mark.skipif(not PG_URL, reason="needs MA_TEST_PG_URL")
+@pytest.mark.parametrize("db", ["postgres"], indirect=True)
+def test_app_and_database_fold_alike(db):
+    words = ["Müller", "MÜLLER", "Mu\u0308ller", "Straße", "GRÖSSE", "Café", "Cafe\u0301", "ÇÑ", "Zoë", "naïve", "Ærø", "Привет", "ẞ"]
+    with db() as s:
+        for w in words:
+            assert s.scalar(text("SELECT lower(ma_fold(:w))"), {"w": w}) == search.fold(w), w

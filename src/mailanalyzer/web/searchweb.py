@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from .. import search
 from ..models import Contact, ContactAddress, Message, Tag
 
-LABELS = {"from": "Von", "to": "An", "subject": "Betreff", "after": "Ab", "before": "Vor", "account": "Postfach",
+LABELS = {"from": "Von", "to": "An", "subject": "Betreff", "filename": "Dateiname", "after": "Ab", "before": "Vor", "account": "Postfach",
           "tag": "Tag", "contact": "Kontakt", "list": "Newsletter", "d": "Signiert von", "risk": "Auffälligkeiten",
           "has": "Hat", "is": "Ist", "dkim": "DKIM", "spf": "SPF", "dmarc": "DMARC", "arc": "ARC"}
 # filters that a text of their own describes
@@ -30,7 +30,7 @@ RESULTS = ("pass", "fail", "softfail", "neutral", "none", "temperror", "permerro
 OFFERS = [("from:", "Absender", False), ("to:", "Empfänger", False), ("subject:", "Betreff", False),
           ("has:attachment", "Mit Anhang", False), ("is:unread", "Ungelesen", False), ("is:flagged", "Markiert", False),
           ("after:", "Datum ab", False), ("before:", "Datum vor", False), ("tag:", "Tag", False),
-          ("contact:", "Kontakt", False), ("account:", "Postfach", False), ("is:read", "Gelesen", False),
+          ("contact:", "Kontakt", False), ("filename:", "Name eines Anhangs", False), ("account:", "Postfach", False), ("is:read", "Gelesen", False),
           ("is:contact", "Aus dem Adressbuch", False), ("is:deleted", "Auf Server gelöscht", False),
           ("is:upload", "Hochgeladen", False), ("risk:high", "Kritische Auffälligkeiten", False),
           ("risk:warn", "Auffälligkeiten mit Hinweis", True), ("risk:ok", "Ohne Auffälligkeiten", True),
@@ -42,7 +42,7 @@ OFFERS_MAX = 5
 DATES = ("Letzte 7 Tage", "Letzte 30 Tage", "Dieses Jahr", "Letztes Jahr")
 
 # fields of the filter form: name, filter
-FORM = {"from": "from", "to": "to", "subject": "subject", "since": "after", "until": "before", "account": "account",
+FORM = {"from": "from", "to": "to", "subject": "subject", "filename": "filename", "since": "after", "until": "before", "account": "account",
         "tag": "tag", "attachment": "has:attachment", "unread": "is:unread", "flagged": "is:flagged"}
 FORM_EXPERT = {"risk": "risk", "dkim": "dkim", "spf": "spf", "dmarc": "dmarc"}
 COUNT_MAX = 1000       # hits counted for a way out

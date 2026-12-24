@@ -9,6 +9,7 @@
   <label><span>{{ _("Von") }}</span><input type="text" name="from" value="{{ v.from }}" placeholder="{{ _("Name, Adresse oder Domain") }}"></label>
   <label><span>{{ _("An") }}</span><input type="text" name="to" value="{{ v.to }}"></label>
   <label><span>{{ _("Betreff") }}</span><input type="text" name="subject" value="{{ v.subject }}"></label>
+  <label><span>{{ _("Name eines Anhangs") }}</span><input type="text" name="filename" value="{{ v.filename }}"></label>
   <div class="sf-dates"><label><span>{{ _("Zeitraum von") }}</span><input type="date" name="since" value="{{ v.since }}"></label>
     <label><span>{{ _("bis") }}</span><input type="date" name="until" value="{{ v.until }}"></label></div>
   <div class="sf-quick" role="group" aria-label="{{ _("Zeitraum") }}"><button type="button" data-range="7">{{ _("7 Tage") }}</button><button type="button" data-range="30">{{ _("30 Tage") }}</button><button type="button" data-range="year">{{ _("Dieses Jahr") }}</button><button type="button" data-range="last">{{ _("Letztes Jahr") }}</button></div>
