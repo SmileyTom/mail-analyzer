@@ -658,6 +658,22 @@ class ContactImport(Base):
     undone_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class ContactTrash(Base):
+    """A deleted contact with everything it had. It left the tables of the address book
+    when it was deleted; from here it comes back as it was, or is gone after 30 days."""
+
+    __tablename__ = "contact_trash"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
+    uid: Mapped[str] = mapped_column(String(64))
+    name: Mapped[str] = mapped_column(String(256), default="")
+    summary: Mapped[str | None] = mapped_column(String(512))          # first address and number, for the list
+    source: Mapped[str] = mapped_column(String(16), default="app")    # app | device | share
+    deleted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    data: Mapped[dict] = mapped_column(JSON, deferred=True)           # contacttrash.dump
+
+
 class ContactDomain(Base):
     """A domain of a contact: confirmed mail from any address there gets the tags of
     the contact, and new addresses may join the address book on their own."""
@@ -1082,7 +1098,7 @@ class DecryptedText(Base):
 
 # Models whose rows belong to a user directly (column owner_id).
 OWNED = (Account, AccountRecord, Tag, SavedSearch, AuthCredential, AuthSession, Contact, ContactAddress,
-         ContactDomain, ContactTag, ContactPhone, ContactPostal, ContactUrl, ContactPhoto, ContactImport,
+         ContactDomain, ContactTag, ContactPhone, ContactPostal, ContactUrl, ContactPhoto, ContactImport, ContactTrash,
          ListUnsubscribe,
          ApiToken, McpCall, AiOpinion, AiUsage, MessageAccess, MessageUserState, UserSetting, Keyring, UserKey,
          DecryptedText)

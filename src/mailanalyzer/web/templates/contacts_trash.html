@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Zuletzt gelöscht") }} – {{ _("Adressbuch") }}{% endblock %}
+{% block content %}
+<main class="page contacts">
+  <p class="ab-back"><a href="/contacts">← {{ _("Adressbuch") }}</a></p>
+  <h1>{{ _("Zuletzt gelöscht") }}{% if rows %} <span class="muted ab-total">{{ rows|length }}</span>{% endif %}</h1>
+  {% if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
+  {% if restored %}<p class="notice ok">{{ _("Wiederhergestellt: {n}", n=restored) }} ✓</p>{% endif %}
+  {% if left %}<p class="notice">{{ _("Gehört inzwischen zu einem anderen Kontakt und blieb dort:") }} {{ left }}</p>{% endif %}
+  {% if emptied %}<p class="notice ok">{{ _("Endgültig gelöscht: {n}", n=emptied) }}</p>{% endif %}
+  <p class="s-intro">{{ _("Gelöschte Kontakte liegen hier {n} Tage und kommen mit allem zurück, was sie hatten. Danach entfernt die App sie endgültig.", n=keep) }} {{ help_link("contact-trash") }}</p>
+  {% if rows %}
+  <form method="post" action="/contacts/trash" class="ab-review ask-confirm" data-confirm="{{ _("Die ausgewählten Kontakte endgültig löschen? Das lässt sich nicht rückgängig machen.") }}">
+    <div class="s-box ab-list">
+      <label class="ab-row ab-all"><input type="checkbox" data-ab-all> <span class="muted">{{ _("Alle auswählen") }}</span></label>
+      {% for r in rows %}
+      <label class="ab-row"><input type="checkbox" name="id" value="{{ r.id }}">
+        <span class="ab-main"><span class="ab-name-plain">{{ r.name }}</span>
+          {% if r.source == "device" %}<span class="ab-label">{{ _("über ein Gerät gelöscht") }}</span>{% elif r.source == "share" %}<span class="ab-label">{{ _("von einem anderen Benutzer gelöscht") }}</span>{% endif %}
+          {% if r.summary %}<span class="ab-line muted">{{ r.summary }}</span>{% endif %}
+          <span class="ab-line muted"><span>{{ _("gelöscht am") }} {{ r.deleted_at|dt }}</span><span>{{ _("Tage übrig: {n}", n=days[r.id]) }}</span></span></span></label>
+      {% endfor %}
+    </div>
+    <div class="ab-review-bar">
+      <button type="submit" name="action" value="restore" class="primary" data-no-confirm>{{ _("Wiederherstellen") }}</button>
+      <button type="submit" name="action" value="delete" class="danger">{{ _("Endgültig löschen") }}</button>
+    </div>
+  </form>
+  <form method="post" action="/contacts/trash" class="ab-review-bar tr-all ask-confirm" data-confirm="{{ _("Papierkorb leeren? Alle Kontakte darin werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.") }}">
+    <button type="submit" name="action" value="empty" class="danger">{{ _("Papierkorb leeren") }}</button>
+  </form>
+  {% else %}<p class="muted">{{ _("Der Papierkorb ist leer.") }}</p>{% endif %}
+</main>
+{% endblock %}

@@ -666,7 +666,8 @@ def test_backup_per_user_folder_and_password(two, tmp_path, monkeypatch):
     runner = lambda: backup.BackupRunner(cfg, two.app.state.factory, two.app.state.store)  # noqa: E731
     runner().run()
     assert all(pw == "installation-passwort-1" for _, pw in written)
-    assert {p.rsplit("/", 1)[0] for p, _ in written} == {"box1", "users/anna/box2"}
+    # the mailboxes, and the address book of each user who has one
+    assert {p.rsplit("/", 1)[0] for p, _ in written} - {"_contacts", "users/anna/_contacts"} == {"box1", "users/anna/box2"}
 
     _login(two, 2, two.secrets[2])
     r = two.post("/settings", headers=ORIGIN, follow_redirects=False,
@@ -675,7 +676,8 @@ def test_backup_per_user_folder_and_password(two, tmp_path, monkeypatch):
     assert "error" not in r.headers["location"]
     written.clear()
     runner().run()
-    assert written and {p.rsplit("/", 1)[0] for p, _ in written} == {"users/anna/box2"}   # only anna's rewritten
+    # only anna's rewritten: her mailbox, and her address book
+    assert written and {p.rsplit("/", 1)[0] for p, _ in written} == {"users/anna/box2", "users/anna/_contacts"}
     assert all(pw == "annas-eigenes-passwort" for _, pw in written)
     # anna cannot change the installation's backup
     r = two.post("/settings", headers=ORIGIN, follow_redirects=False,

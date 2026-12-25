@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from . import auth, tenancy
 from .models import (Account, AccountRecord, Action, AiOpinion, AiProvider, AiUsage, ApiToken, AppUser,
-                     AuthCredential, AuthSession, BackupState, DecryptedText, Contact, ContactAddress, ContactDomain, ContactImport, ContactTag, Draft, DraftAttachment, ListUnsubscribe,
+                     AuthCredential, AuthSession, BackupState, DecryptedText, Contact, ContactAddress, ContactDomain, ContactImport, ContactTag, ContactTrash, Draft, DraftAttachment, ListUnsubscribe,
                      Event, Folder, HaLink, Location, LoginDaily, LoginEvent, McpCall, Message, MessageAccess,
                      MessageTag, MessageUserState, Outgoing, SavedSearch, SecurityAlert, Setting, SyncRun, Tag,
                      UserSetting, utcnow)
@@ -210,12 +210,13 @@ def delete_user(s: Session, user: AppUser) -> None:
         delete_account_data(s, account_ids)
         s.execute(delete(Event).where((Event.account_id.is_(None)) & (Event.owner_id == uid)))
         s.execute(delete(MessageTag).where(MessageTag.tag_id.in_(select(Tag.id).where(Tag.owner_id == uid))))
-        for model in (ContactTag, ContactDomain, ContactAddress, ContactImport, ListUnsubscribe):
+        for model in (ContactTag, ContactDomain, ContactAddress, ContactImport, ContactTrash, ListUnsubscribe):
             s.execute(delete(model).where(model.owner_id == uid))
         for model in (Tag, SavedSearch, Contact, ApiToken, McpCall, AiOpinion, AiUsage, MessageUserState,
                       MessageAccess, UserSetting, AuthCredential, AuthSession, AccountRecord, DecryptedText):
             s.execute(delete(model).where(model.owner_id == uid))
         s.execute(delete(AiProvider).where(AiProvider.owner_id == uid))
+        s.execute(delete(Setting).where(Setting.key == f"backup:contacts:{uid}"))     # what the address book backup last wrote
         s.execute(delete(HaLink).where(HaLink.user_id == uid))
         # sign-in history (with addresses), its warnings and trips: SQLite may hand the id to the
         # next new user, who must not inherit the questions or the "known" places

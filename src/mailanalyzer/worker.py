@@ -278,6 +278,8 @@ class Supervisor:
             self.threads.append(self._spawn(self.runner.run_forever, (self.stop,), "analysis"))
             self.threads.append(self._spawn(outbox_loop, (self.live.get, self.factory, self.store, self.stop),
                                             "outbox"))
+            from .contacttrash import loop as trash_loop
+            self.threads.append(self._spawn(trash_loop, (self.factory, self.stop), "contact-trash"))
             from .notify import loop as notify_loop
             self.threads.append(self._spawn(notify_loop, (self.live, self.factory, self.stop), "notify"))
         self.apply(config)

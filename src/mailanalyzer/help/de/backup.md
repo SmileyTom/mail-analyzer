@@ -19,8 +19,26 @@ summary: >-
   oder gelöschte Mails. Das spart Zeit und Platz in der Cloud.
 - Jede `.eml` ist byte-genau so, wie sie vom Server kam; auch Signaturen bleiben prüfbar.
 - Mails, die auf dem Server gelöscht wurden, bleiben im Backup, im Unterordner `_deleted`.
+- Auch das [Adressbuch](#adressbuch) jedes Benutzers wird gesichert.
 - [Hochgeladene](upload) Mails kommen nicht ins Backup. Ein Postfach lässt sich mit „Im Backup
   sichern“ ausnehmen ([Postfächer](mailboxes#zugriff)).
+
+## Das Adressbuch im Backup {#adressbuch}
+
+Neben den Postfächern liegt je Benutzer ein Ordner `_contacts`. An jedem Tag, an dem sich am
+[Adressbuch](contacts), an den Tags der Mails oder an den gespeicherten Suchen etwas geändert hat, kommt
+ein Archiv `JJJJ-MM-TT.7z` dazu. Die Archive der letzten 30 Tage bleiben, davor ein Jahr lang das letzte
+je Monat; die beiden neuesten bleiben immer.
+
+| Datei im Archiv | Inhalt |
+|---|---|
+| `contacts.vcf` | alle Kontakte als vCard mit Fotos, für jedes Adressbuch-Programm |
+| `contacts.json` | die Datei von [Einstellungen → Export & Import](/settings?tab=transfer): Kontakte mit Tags, erwarteter Bestätigung und Domains, dazu die Tags der Mails und gespeicherte Suchen |
+| `trash.json` | der [Papierkorb](contacts#papierkorb) des Adressbuchs, zum Nachschlagen |
+
+Zurückholen: `contacts.json` unter Einstellungen → Export & Import einspielen, danach `contacts.vcf` im
+Adressbuch [importieren](contacts#import); das bringt die Fotos. Der Wiederherstellungstest prüft die
+Archive der Postfächer, nicht die des Adressbuchs.
 
 ## Einschalten {#einschalten}
 
@@ -48,7 +66,9 @@ sind sichtbar. Bewahre es im Passwortmanager auf.
   („Neues Backup-Passwort“ und „Passwort wiederholen“), dann **Backup-Passwort ändern**. Zuerst im
   Passwortmanager speichern, dann eintragen. Gespeichert wird erst nach Bestätigung – so wird kein
   Tippfehler zum Passwort aller Archive.
-- Nach einer Änderung schreibt der nächste Lauf alle Archive mit dem neuen Passwort neu.
+- Nach einer Änderung schreibt der nächste Lauf alle Archive der Postfächer mit dem neuen Passwort neu.
+  Vom [Adressbuch](#adressbuch) bekommt das neueste Archiv das neue Passwort; die älteren behalten das,
+  mit dem sie geschrieben wurden.
 
 ### Eigenes Passwort bei mehreren Benutzern {#eigenes-passwort}
 

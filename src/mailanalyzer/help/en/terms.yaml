@@ -619,3 +619,10 @@ contact-duplicates:
     Contacts with the same name or a telephone number in common. If you merge them, the contact
     that stays takes what it lacks. Undo works for the last merge.
   more: contacts#dubletten
+
+contact-trash:
+  title: Recently deleted
+  text: >-
+    Deleted contacts stay in the trash of the address book for 30 days and come back from there
+    with everything they had. After that the app removes them for good.
+  more: contacts#papierkorb

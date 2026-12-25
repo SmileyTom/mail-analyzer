@@ -186,8 +186,8 @@
   </form>
   </div>
 
-  <form method="post" action="/contacts/{{ c.id }}/delete" class="cf-delete ask-confirm" data-confirm="{{ _("Kontakt löschen? Die Mails bleiben erhalten.") }}">
-    <button type="submit" class="danger">{{ icon("trash") }} {{ _("Kontakt löschen") }}</button> <span class="muted">{{ _("Die Mails bleiben erhalten.") }}</span>
+  <form method="post" action="/contacts/{{ c.id }}/delete" class="cf-delete ask-confirm" data-confirm="{{ _("Kontakt löschen? Er liegt danach 30 Tage unter „Zuletzt gelöscht“. Die Mails bleiben erhalten.") }}">
+    <button type="submit" class="danger">{{ icon("trash") }} {{ _("Kontakt löschen") }}</button> <span class="muted">{{ _("Er liegt danach 30 Tage unter „Zuletzt gelöscht“. Die Mails bleiben erhalten.") }}</span>
   </form>
 </main>
 <div class="toast" role="status" aria-live="polite" hidden></div>

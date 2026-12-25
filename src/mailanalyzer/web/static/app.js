@@ -135,7 +135,8 @@
     "Kontakt löschen?": "Delete contact?",
     "Das ist der letzte Eintrag dieses Kontakts. Ohne ihn wird der Kontakt gelöscht. Die Mails bleiben erhalten.": "This is the last entry of this contact. Without it the contact is deleted. The messages are kept.",
     "Weitere anzeigen": "Show more",
-    "Kopiert": "Copied", "Kopieren nicht möglich": "Copying is not possible",
+    "Kopiert": "Copied", "Kopieren nicht möglich": "Copying is not possible", "Fertig": "Done", "Auswählen": "Select",
+    "Das ist der letzte Eintrag dieses Kontakts. Ohne ihn wird der Kontakt gelöscht. Er liegt danach 30 Tage unter „Zuletzt gelöscht“.": "This is the last entry of this contact. Without it the contact is deleted. It then stays under “Recently deleted” for 30 days.",
     "Vorschau": "Preview",
     "Vorschau nicht möglich. Du kannst den Anhang herunterladen.": "No preview possible. You can download the attachment.",
     "Vorschau schließen": "Close preview",
@@ -2836,7 +2837,7 @@
   });
   document.addEventListener("change", function (ev) {
     if (ev.target.matches(".ab-tag-in")) addBookTag(ev.target);
-    if (ev.target.matches("[data-ab-all]")) {
+    if (ev.target.matches("[data-ab-all]") && !ev.target.closest(".ab-bulk")) {     // the address book list has its own
       $$("input[name=id]", ev.target.closest("form")).forEach(function (c) { c.checked = ev.target.checked; });
     }
   });
@@ -3025,7 +3026,7 @@
     }
     async function removeContact() {
       const a = await window.maAsk({ title: T("Kontakt löschen?"), danger: true, ok: T("Kontakt löschen"),
-        text: T("Das ist der letzte Eintrag dieses Kontakts. Ohne ihn wird der Kontakt gelöscht. Die Mails bleiben erhalten.") });
+        text: T("Das ist der letzte Eintrag dieses Kontakts. Ohne ihn wird der Kontakt gelöscht. Er liegt danach 30 Tage unter „Zuletzt gelöscht“.") });
       if (a && a.ok) HTMLFormElement.prototype.submit.call($(".cf-delete", page));
       else say("");
     }
@@ -3190,7 +3191,7 @@
     const rows = $$(".ab-row", list), none = $(".ab-none", list);
     function apply() {
       const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
-      let shown = 0, letter = null, letterHas = false;
+      let shown = 0, letter = null, letterHas = false, changed = false;
       const close = function () { if (letter) letter.hidden = !letterHas; };
       Array.prototype.forEach.call(list.children, function (el) {
         if (el.classList.contains("ab-letter")) { close(); letter = el; letterHas = false; return; }
@@ -3202,10 +3203,12 @@
           return /^\+?\d{3,}$/.test(d) && digits.indexOf(d.replace(/^(\+|00|0)/, "")) !== -1;
         });
         el.hidden = !hit;
+        if (!hit) { const box = el.querySelector(".ab-check"); if (box && box.checked) { box.checked = false; changed = true; } }
         if (hit) { shown++; letterHas = true; }
       });
       close();
       if (none) none.hidden = shown > 0 || !rows.length;
+      if (changed) list.dispatchEvent(new Event("change", { bubbles: true }));     // what is not shown is not selected
       $$(".ab-bar a", document).forEach(function (a) {      // only letters that lead somewhere
         const head = $$(".ab-letter", list).find(function (h) { return h.dataset.letter === a.dataset.letter; });
         const on = !!head && !head.hidden;
@@ -3215,6 +3218,31 @@
       });
     }
     letterBar(list);
+    // several contacts at once: the boxes show only while somebody selects
+    const pick = $("[data-ab-select]"), bulk = $(".ab-bulk"), bar = $(".ab-bulk-bar");
+    if (pick && bulk && bar) {
+      const boxes = $$(".ab-check", bulk), counter = $("[data-ab-count]", bar);
+      const count = function () {
+        const n = boxes.filter(function (b) { return b.checked; }).length;
+        counter.textContent = n + " " + T("ausgewählt");
+        $$("button[type=submit]", bar).forEach(function (b) { b.disabled = !n; });
+      };
+      pick.addEventListener("click", function () {
+        const on = pick.getAttribute("aria-pressed") !== "true";
+        pick.setAttribute("aria-pressed", String(on));
+        pick.textContent = on ? T("Fertig") : T("Auswählen");
+        bar.hidden = !on;
+        boxes.forEach(function (b) { b.hidden = !on; if (!on) b.checked = false; });
+        $("[data-ab-all]", bar).checked = false;
+        count();
+      });
+      bulk.addEventListener("change", function (ev) {
+        if (ev.target.matches("[data-ab-all]")) {      // only the rows the search field leaves
+          boxes.forEach(function (b) { b.checked = ev.target.checked && !b.closest(".ab-row").hidden; });
+        }
+        count();
+      });
+    }
     $$("[data-ab-view]").forEach(function (sel) {
       sel.addEventListener("change", async function () {
         const data = {};

@@ -7,6 +7,15 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Added
 
+- **Address book: a trash for deleted contacts.** A deleted contact stays under “Recently deleted” for
+  30 days and comes back with everything it had – addresses with their expected authentication, tags,
+  domains, numbers, postal addresses and photo. After that the app removes it for good.
+- **Address book: several contacts at once.** “Select” above the list lets you tag, export or delete
+  several contacts in one go.
+- **Backup of the address book.** With the backup switched on, every user's address book is saved as well:
+  an encrypted archive for each day on which something changed (the last 30 days, before that the last
+  one of each month for a year), with the contacts as a vCard file with photos and in the app's own
+  format with tags, expected authentication, domains and the trash.
 - **Address book: import with a preview, from vCard and CSV.** The import reads vCard 2.1, 3.0 and 4.0
   (also older files in the Windows encoding) and CSV files as address book programs, mail services and
   phones export them, with German or English headings: names, e-mail addresses, telephone numbers, postal

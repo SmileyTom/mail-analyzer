@@ -259,4 +259,23 @@ Erwartungen, Tags und Domains nimmt die vCard nicht mit. Dafür gibt es
 [Einstellungen → Export & Import](/settings?tab=transfer), das Kontakte samt Erwartungen in eine
 andere Installation bringt.
 
-Einen Kontakt zu löschen entfernt nur den Eintrag – die Mails bleiben.
+## Mehrere Kontakte auf einmal {#auswahl}
+
+**Auswählen** über der Liste blendet Kästchen ein. Für die ausgewählten Kontakte kannst du einen Tag
+vergeben, sie als vCard-Datei exportieren oder löschen, höchstens 5 000 auf einmal. **Alle** wählt die
+Kontakte, die das Suchfeld gerade zeigt; was du danach wegfilterst, ist nicht mehr ausgewählt.
+
+## Löschen und der Papierkorb {#papierkorb}
+
+Einen Kontakt zu löschen entfernt nur den Eintrag – die Mails bleiben. Der Kontakt verschwindet sofort
+aus dem Adressbuch, aus den Vorschlägen beim Schreiben und aus der Bewertung neuer Mails.
+
+Er liegt dann 30 Tage unter **Zuletzt gelöscht** unten im Adressbuch. Von dort holst du ihn mit
+**Wiederherstellen** zurück, mit allem, was er hatte: Adressen mit ihrer erwarteten Bestätigung, Tags,
+Domains, Nummern, Anschriften und Foto. Steht eine seiner Adressen oder Domains inzwischen bei einem
+anderen Kontakt, bleibt sie dort; die App nennt sie dir.
+
+Nach 30 Tagen entfernt die App den Kontakt endgültig. Vorher geht das mit **Endgültig löschen** oder
+**Papierkorb leeren**; beides lässt sich nicht rückgängig machen.
+
+Ist das [Backup](backup#adressbuch) eingeschaltet, sichert es auch das Adressbuch samt Papierkorb.

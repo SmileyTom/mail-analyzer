@@ -19,8 +19,26 @@ summary: >-
   saves time and cloud space.
 - Every `.eml` is byte for byte as it came from the server; signatures stay verifiable.
 - Messages deleted on the server stay in the backup, in the `_deleted` subfolder.
+- Every user's [address book](#adressbuch) is saved as well.
 - [Uploaded](upload) messages are not backed up. A mailbox can be left out with “Include in backup”
   ([Mailboxes](mailboxes#zugriff)).
+
+## The address book in the backup {#adressbuch}
+
+Next to the mailboxes each user has a folder `_contacts`. On every day on which something changed in the
+[address book](contacts), in the tags of messages or in the saved searches, an archive `YYYY-MM-DD.7z` is
+added. The archives of the last 30 days stay, before that the last one of each month for a year; the two
+newest always stay.
+
+| File in the archive | Content |
+|---|---|
+| `contacts.vcf` | all contacts as vCard with photos, for any address book program |
+| `contacts.json` | the file of [Settings → Export & import](/settings?tab=transfer): contacts with tags, expected authentication and domains, plus the tags of messages and saved searches |
+| `trash.json` | the [trash](contacts#papierkorb) of the address book, to look things up |
+
+To bring it back: load `contacts.json` under Settings → Export & import, then
+[import](contacts#import) `contacts.vcf` in the address book; that brings the photos. The restore test
+checks the archives of the mailboxes, not those of the address book.
 
 ## Switching it on {#einschalten}
 
@@ -48,7 +66,9 @@ Keep it in your password manager.
   password” and “Repeat password”), then **Change backup password**. Save it in your password
   manager first, then enter it. It is only stored after confirmation – so no typo becomes the
   password of every archive.
-- After a change, the next run rewrites all archives with the new password.
+- After a change, the next run rewrites all archives of the mailboxes with the new password. Of the
+  [address book](#adressbuch) the newest archive gets the new password; the older ones keep the one
+  they were written with.
 
 ### Your own password with several users {#eigenes-passwort}
 

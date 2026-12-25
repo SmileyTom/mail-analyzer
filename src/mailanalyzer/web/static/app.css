@@ -1582,6 +1582,13 @@ h3.s-section { font-size: 1.1429rem; margin: 28px 0 6px; max-width: 760px; }
   .cf-drop { padding: 9px 10px; }
   .contacts :is(.cf-field, .cf-add) > :is(input, select, textarea), .contacts .cf-field .ab-tag-in, .contacts .cf-filter { font-size: 16px; }   /* no zoom-in on iOS */
 }
+/* several contacts at once */
+.ab-select { margin-left: auto; }
+.ab-check { margin: 9px 0 0; flex: 0 0 auto; position: relative; z-index: 1; }   /* above the link that covers the row */
+.ab-check[hidden] { display: none; }
+.ab-bulk-bar { position: sticky; top: -16px; z-index: 3; background: var(--bg); padding: 8px 0; margin-bottom: 4px; }
+.ab-bulk-bar[hidden] { display: none; }
+.tr-all { margin-top: 14px; }
 /* photos, and the preview of an import */
 .ab-avatar.has-photo { padding: 0; overflow: hidden; background: var(--bg2); }
 .ab-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -1598,6 +1605,7 @@ h3.s-section { font-size: 1.1429rem; margin: 28px 0 6px; max-width: 760px; }
 /* telephone, postal address, web page: the same cards, with two fields in one line */
 .cp-org { margin: 2px 0 0; font-size: 0.9286rem; }
 .cp-links a, .ab-phone { display: inline-flex; align-items: center; gap: 5px; }
+.ab-phone { position: relative; z-index: 1; }      /* above the link that covers the row: the number can be tapped */
 .cf-pair { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto auto; gap: 8px; align-items: center; }
 .cf-add.cf-pair { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto; margin-top: 10px; }
 .contacts .cf-pair > input { width: 100%; box-sizing: border-box; padding: 7px 10px; border-radius: var(--r-m); background: var(--bg2); min-width: 0; }

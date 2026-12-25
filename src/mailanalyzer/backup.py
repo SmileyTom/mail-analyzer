@@ -34,6 +34,7 @@ import argparse
 import csv
 import errno
 import hashlib
+import json
 import io
 import logging
 import os
@@ -66,6 +67,9 @@ STATUS_KEY = "backup:status"     # heartbeat, last run, next run (written by the
 VERIFY_KEY = "backup:verify"     # result of the last verification
 CLOUD_HINT_KEY = "backup:cloud_hint"   # {"seen": true} once an admin has read the hint in the settings
 REQUEST_KEY = "backup:request"   # {"kind": "run"|"verify"} (written by the web UI)
+CONTACTS_DIR = "_contacts"          # in the folder of each user: their address book, one archive per day of change
+CONTACTS_STATE = "backup:contacts:"  # + owner id, {"hash": …}: what the newest archive holds
+CONTACTS_DAYS = 30
 PURGE_PREFIX = "backup:purge:"   # + account id, {"owner_id": n}: remove a removed mailbox's archives
 USER_KEY = "backup"              # UserSetting: {"password": encrypted} – the user's own password
 USERS_DIR = "users"
@@ -100,6 +104,19 @@ manifest.csv listet Datum, Absender, Empfänger, Betreff und Status.
 Ausnahme: headers_only=yes im Manifest – die Mail war zu groß, im Archiv
 stehen nur ihre Kopfzeilen. Vollständig liegt sie nur auf dem Mailserver.
 
+Der Ordner _contacts enthält das Adressbuch: je Tag, an dem sich etwas geändert
+hat, ein Archiv JJJJ-MM-TT.7z (die letzten 30 Tage, davor ein Jahr lang das
+letzte je Monat). Darin:
+
+  contacts.vcf   alle Kontakte als vCard, mit Fotos – für jedes Adressbuch-Programm
+  contacts.json  die Exportdatei der App: Kontakte mit Tags, erwarteter Bestätigung
+                 und Domains, dazu die Tags der Mails und gespeicherte Suchen
+  trash.json     der Papierkorb des Adressbuchs (zum Nachschlagen)
+
+Zurückholen in der App: contacts.json unter Einstellungen → Export & Import
+einspielen, danach contacts.vcf im Adressbuch importieren (bringt die Fotos).
+Ältere Archive des Adressbuchs behalten das Passwort, mit dem sie geschrieben wurden.
+
 
 ENGLISH
 -------
@@ -119,6 +136,19 @@ _deleted/. Every .eml is byte for byte what the server delivered (DKIM can be
 checked). manifest.csv lists date, sender, recipients, subject and status.
 Exception: headers_only=yes in the manifest – the message was too large, the
 archive only holds its headers. The full message is only on the mail server.
+
+The folder _contacts holds the address book: one archive YYYY-MM-DD.7z for each
+day on which something changed (the last 30 days, before that the last one of
+each month for a year). Inside:
+
+  contacts.vcf   all contacts as vCard, with photos – for any address book program
+  contacts.json  the app's export file: contacts with tags, expected authentication
+                 and domains, plus the tags of messages and saved searches
+  trash.json     the trash of the address book (to look things up)
+
+To bring it back in the app: load contacts.json under Settings → Export & import,
+then import contacts.vcf in the address book (it brings the photos).
+Older archives of the address book keep the password they were written with.
 """
 
 # A file a sync client keeps only in the cloud (a placeholder on this machine): it has a
@@ -354,6 +384,36 @@ def write_archive(files: dict[str, bytes | Path], target: Path, password: str, l
             raise RuntimeError(f"7z test of {target.name} failed: {test.stderr.strip()[:500]}")
         os.replace(tmp_archive, target)
     return target.stat().st_size
+
+
+def thin_out(folder: Path, today) -> int:
+    """Of the daily archives of an address book the last 30 days stay, of older months the
+    last one each, for a year. Returns how many went."""
+    from datetime import date
+    dated = []
+    for path in folder.glob("*.7z"):
+        try:
+            dated.append((date.fromisoformat(path.stem), path))
+        except ValueError:
+            continue                    # not one of ours: left alone
+    # the two newest always stay, however old: the state before the last change must not go
+    keep, months = {path for _, path in sorted(dated)[-2:]}, {}
+    for day, path in sorted(dated):
+        age = (today - day).days
+        if age < CONTACTS_DAYS:
+            keep.add(path)
+        elif age < 366:
+            months[(day.year, day.month)] = path        # the last of its month wins
+    keep |= set(months.values())
+    gone = 0
+    for _, path in dated:
+        if path not in keep:
+            try:
+                path.unlink()
+                gone += 1
+            except OSError as exc:
+                log.warning("could not remove %s: %s", path, exc)
+    return gone
 
 
 def get_setting(factory: sessionmaker[Session], key: str) -> dict | None:
@@ -654,9 +714,71 @@ class BackupRunner:
             except Exception as exc:
                 log.exception("[%s] backup failed", acc.id)
                 stats["failed"][acc.id] = describe(exc)[:300]
+        try:
+            self._run_contacts(default, now, stats, readmes)
+        except Exception as exc:
+            log.exception("backup of the address books failed")
+            stats["failed"][CONTACTS_DIR] = describe(exc)[:300]
         stats["warnings"] = sorted({w for w in readmes.values() if w})
         log.info("backup done: %s", stats)
         return stats
+
+    def _run_contacts(self, default: str, now: datetime, stats: dict, readmes: dict) -> None:
+        """The address book of every user: one archive per day on which something changed,
+        with the contacts as a vCard file (for any program) and in the app's own format
+        (with tags, expected authentication, domains and the trash)."""
+        from .models import Contact, ContactTrash
+        stats.setdefault("contacts", 0)
+        with tenancy.system(), self.factory() as s:
+            owners = sorted(set(s.scalars(select(Contact.owner_id).distinct()))
+                            | set(s.scalars(select(ContactTrash.owner_id).distinct())))
+        for owner in owners:
+            try:        # one user's trouble (own password, folder) does not stop the others
+                self._run_contacts_of(owner, default, now, stats, readmes)
+            except Exception as exc:
+                log.exception("backup of the address book of user %s failed", owner)
+                stats["failed"][f"{CONTACTS_DIR} ({self.owner_root(owner).name})"] = describe(exc)[:300]
+
+    def _run_contacts_of(self, owner: int, default: str, now: datetime, stats: dict, readmes: dict) -> None:
+        from . import contactimport, transfer, vcard
+        from .models import Contact, ContactPhoto, ContactTrash
+        if True:
+            with tenancy.as_user(owner), self.factory() as s:
+                rows = list(s.scalars(select(Contact).order_by(Contact.id)))
+                pictures = dict(s.execute(select(ContactPhoto.contact_id, ContactPhoto.data)).all())
+                for c in rows:
+                    c.extra        # noqa: B018  (deferred: loaded while the session is open)
+                cards = vcard.dump([contactimport.as_card(c, ("image/jpeg", pictures[c.id]) if c.id in pictures else None)
+                                    for c in rows]).encode("utf-8")
+                own = transfer.export_data(s)
+                own.pop("exported_at", None)            # the same book gives the same file
+                gone = [{"name": t.name, "uid": t.uid, "deleted_at": t.deleted_at.isoformat(), "source": t.source,
+                         "data": t.data} for t in s.scalars(select(ContactTrash).order_by(ContactTrash.id))]
+            data = json.dumps(own, ensure_ascii=False, sort_keys=True, indent=1).encode("utf-8")
+            trash_data = json.dumps({"format": "mail-analyzer-contact-trash", "version": 1, "trash": gone},
+                                    ensure_ascii=False, sort_keys=True, indent=1).encode("utf-8")
+            password, tag = self.password_for(owner, default)
+            # an update of the app alone is no change of the address book
+            same = json.dumps({k: v for k, v in own.items() if k != "app_version"}, ensure_ascii=False, sort_keys=True)
+            digest = hashlib.sha256(cards + b"\0" + same.encode("utf-8") + b"\0" + trash_data + tag.encode()).hexdigest()
+            key = f"{CONTACTS_STATE}{owner}"
+            root = self.owner_root(owner)
+            if root not in readmes:
+                root.mkdir(parents=True, exist_ok=True)
+                readmes[root] = write_readme(root)
+            folder = root / CONTACTS_DIR
+            target = folder / f"{now.astimezone().date().isoformat()}.7z"
+            if (get_setting(self.factory, key) or {}).get("hash") == digest and any(folder.glob("*.7z")):
+                stats["unchanged"] += 1
+                return
+            if not rows and not gone and not folder.exists():
+                return
+            write_archive({"contacts.vcf": cards, "contacts.json": data, "trash.json": trash_data}, target, password,
+                          self.bcfg.compression_level)
+            update_setting(self.factory, key, hash=digest, at=now.isoformat())
+            stats["written"] += 1
+            stats["contacts"] += len(rows)
+            stats["removed"] += thin_out(folder, now.astimezone().date())
 
     def _run_account(self, account_id: str, password: str, now: datetime, stats: dict,
                      acc_dir: Path | None = None, tag: str = "") -> None:

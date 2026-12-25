@@ -3253,3 +3253,31 @@ EN.update({
     "Das Bild hat zu viele Bildpunkte": "The picture has too many pixels",
     "Das ist kein Bild, das die App lesen kann (JPEG, PNG, WebP oder GIF)": "This is not a picture the app can read (JPEG, PNG, WebP or GIF)",
 })
+
+# ------------------------------------------------------------- address book: trash, several contacts at once
+EN.update({
+    "Alle": "All", "Als vCard exportieren": "Export as vCard", "Ansehen": "Show", "Auswählen": "Select",
+    "Der Papierkorb ist leer.": "The trash is empty.",
+    "Die ausgewählten Kontakte endgültig löschen? Das lässt sich nicht rückgängig machen.":
+        "Delete the selected contacts for good? This cannot be undone.",
+    "Die ausgewählten Kontakte löschen? Sie liegen danach 30 Tage unter „Zuletzt gelöscht“. Die Mails bleiben erhalten.":
+        "Delete the selected contacts? They then stay under “Recently deleted” for 30 days. The messages are kept.",
+    "Endgültig gelöscht: {n}": "Deleted for good: {n}", "Endgültig löschen": "Delete for good",
+    "Er liegt danach 30 Tage unter „Zuletzt gelöscht“. Die Mails bleiben erhalten.":
+        "It then stays under “Recently deleted” for 30 days. The messages are kept.",
+    "Gehört inzwischen zu einem anderen Kontakt und blieb dort:": "Belongs to another contact by now and stayed there:",
+    "Gelöscht: {n}. Die Kontakte liegen 30 Tage unter „Zuletzt gelöscht“.":
+        "Deleted: {n}. The contacts stay under “Recently deleted” for 30 days.",
+    "Gelöschte Kontakte liegen hier {n} Tage und kommen mit allem zurück, was sie hatten. Danach entfernt die App sie endgültig.":
+        "Deleted contacts stay here for {n} days and come back with everything they had. After that the app removes them for good.",
+    "Kontakt löschen? Er liegt danach 30 Tage unter „Zuletzt gelöscht“. Die Mails bleiben erhalten.":
+        "Delete contact? It then stays under “Recently deleted” for 30 days. The messages are kept.",
+    "Papierkorb leeren": "Empty trash",
+    "Papierkorb leeren? Alle Kontakte darin werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.":
+        "Empty the trash? All contacts in it are deleted for good. This cannot be undone.",
+    "Taggen": "Tag", "Wiederhergestellt: {n}": "Restored: {n}", "Zuletzt gelöscht": "Recently deleted",
+    "gelöscht am": "deleted on", "Tage übrig: {n}": "days left: {n}",
+    "von einem anderen Benutzer gelöscht": "deleted by another user", "über ein Gerät gelöscht": "deleted through a device",
+    "Bitte zuerst Kontakte auswählen": "Please select contacts first",
+    "Bitte höchstens 5 000 Kontakte auf einmal auswählen": "Please select at most 5,000 contacts at once",
+})

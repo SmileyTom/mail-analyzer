@@ -85,6 +85,8 @@
     const form = ev.target;
     if (ev.defaultPrevented || !form.matches("form.ask-confirm")) return;
     if (form.dataset.confirmed) { delete form.dataset.confirmed; return; }
+    // a form with several buttons: the harmless ones say so and act at once
+    if (ev.submitter && ev.submitter.dataset.noConfirm !== undefined) return;
     ev.preventDefault();
     const button = ev.submitter || form.querySelector("button[type=submit]");
     if (!await askFor(form, button)) return;

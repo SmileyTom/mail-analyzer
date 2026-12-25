@@ -250,4 +250,23 @@ The vCard does not carry expectations, tags and domains. For that there is
 [Settings → Export & import](/settings?tab=transfer), which moves contacts together with their expectations
 to another installation.
 
-Deleting a contact only removes the entry – the messages stay.
+## Several contacts at once {#auswahl}
+
+**Select** above the list shows boxes. For the selected contacts you can set a tag, export them as a vCard
+file or delete them, at most 5,000 at once. **All** selects the contacts the search field currently shows;
+what you filter away afterwards is no longer selected.
+
+## Deleting and the trash {#papierkorb}
+
+Deleting a contact only removes the entry – the messages stay. The contact disappears at once from the
+address book, from the suggestions when writing and from the rating of new mail.
+
+It then stays under **Recently deleted** at the bottom of the address book for 30 days. From there
+**Restore** brings it back with everything it had: addresses with their expected authentication, tags,
+domains, numbers, postal addresses and photo. If one of its addresses or domains belongs to another
+contact by now, it stays there; the app tells you which.
+
+After 30 days the app removes the contact for good. Before that, **Delete for good** or **Empty trash**
+do the same; neither can be undone.
+
+If the [backup](backup#adressbuch) is switched on, it also saves the address book with its trash.

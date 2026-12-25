@@ -626,3 +626,10 @@ contact-duplicates:
     Kontakte mit demselben Namen oder einer gemeinsamen Telefonnummer. Fasst du sie zusammen,
     übernimmt der Kontakt, der bleibt, was ihm fehlt. Rückgängig geht für das letzte Zusammenfassen.
   more: contacts#dubletten
+
+contact-trash:
+  title: Zuletzt gelöscht
+  text: >-
+    Gelöschte Kontakte liegen 30 Tage im Papierkorb des Adressbuchs und kommen von dort mit allem
+    zurück, was sie hatten. Danach entfernt die App sie endgültig.
+  more: contacts#papierkorb

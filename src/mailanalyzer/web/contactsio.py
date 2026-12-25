@@ -181,20 +181,27 @@ def import_undo(request: Request, import_id: int):
 # -------------------------------------------------------------------- export
 @router.get("/contacts/export.vcf")
 def contacts_export(request: Request, tag: str = "", photos: int = 1):
+    return export_response(request, None, tag, bool(photos))
+
+
+def export_response(request: Request, ids: list[int] | None, tag: str = "", photos: bool = True) -> Response:
+    """A vCard file with all contacts, those of one tag or the chosen ones."""
     with request.app.state.factory() as s:
         stmt = select(Contact).options(
             selectinload(Contact.addresses), selectinload(Contact.phones), selectinload(Contact.postals),
             selectinload(Contact.urls), selectinload(Contact.tags),
             selectinload(Contact.addresses).selectinload(ContactAddress.tags),
             selectinload(Contact.domains).selectinload(ContactDomain.tags)).order_by(func.lower(Contact.name))
+        if ids is not None:
+            stmt = stmt.where(Contact.id.in_(ids))
         rows = list(s.scalars(stmt))
         if tag.isdigit() and len(tag) < 10:       # as the list filters: tags of the contact, its addresses and domains
             rows = [c for c in rows if int(tag) in cs.tag_ids_of(c)]
         pictures = {}
-        ids = [c.id for c in rows if c.photo_sha] if photos else []
-        for i in range(0, len(ids), 500):
+        with_photo = [c.id for c in rows if c.photo_sha] if photos else []
+        for i in range(0, len(with_photo), 500):
             pictures.update(s.execute(select(ContactPhoto.contact_id, ContactPhoto.data)
-                                      .where(ContactPhoto.contact_id.in_(ids[i:i + 500]))).all())
+                                      .where(ContactPhoto.contact_id.in_(with_photo[i:i + 500]))).all())
         for c in rows:
             c.extra        # noqa: B018  (deferred: loaded while the session is open)
         body = vcard.dump([ci.as_card(c, ("image/jpeg", pictures[c.id]) if c.id in pictures else None) for c in rows])

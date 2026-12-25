@@ -60,6 +60,9 @@
   address book programs, mail services and phones, with a preview before anything
   is saved, undo for a whole import, photos (drawn anew, small), possible
   duplicates to merge and a full vCard export.
+* **Trash and backup for the address book** – deleted contacts wait 30 days and
+  come back as they were; the encrypted backup also saves every user's address
+  book with dated archives.
 * **Unsubscribe from newsletters** – only for confirmed senders you know, always
   after a question that shows where the request goes: one click (RFC 8058, only with
   a DKIM signature over the header fields; HTTPS to public addresses, no redirects),

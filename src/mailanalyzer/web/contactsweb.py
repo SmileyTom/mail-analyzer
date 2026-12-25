@@ -14,6 +14,7 @@ from .. import contactedit as ce
 from .. import contactfields as cf
 from .. import contactimport as ci
 from .. import contacts as cs
+from .. import contacttrash as trash
 from ..db import session_scope
 from ..models import Contact, ContactAddress, ContactDomain, ContactPhone, ContactPostal, Message, Tag, utcnow
 from ..search import ESC, contains_pattern
@@ -115,7 +116,8 @@ def _mail_counts(s, addresses: list[str]) -> dict[str, int]:
 
 @router.get("/contacts")
 def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = "", imported: int | None = None,
-                  tag: str = "", new: int = 0, added: int = 0, imp: int = 0, undone: int = 0, kept: int = 0):
+                  tag: str = "", new: int = 0, added: int = 0, imp: int = 0, undone: int = 0, kept: int = 0,
+                  deleted: int = 0, trashed: int = 0):
     with request.app.state.factory() as s:
         fresh = cs.new_addresses(s)
         from . import contactsio
@@ -164,6 +166,8 @@ def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = ""
             "shown": {c.id: _shown(c, view) for c in rows},
             "bar": _letter_bar({_letter(_sorted_by(c, view)) for c in rows}) if len(rows) >= BAR_FROM else [],
             "same": len(ce.same_domain(s)), "added": added, "imp": imp, "undone": undone, "kept": kept,
+            "deleted": deleted, "trashed": trashed, "in_trash": trash.count(s),
+            "all_tags": list(s.scalars(select(Tag).order_by(func.lower(Tag.name)))),
             "imports": ci.recent(s), "doubles": len(ci.duplicates(s)), "nameless": len(ci.name_suggestions(s)),
             "book_tags": [t for t in s.scalars(select(Tag).order_by(func.lower(Tag.name))) if t.id in used],
         })
@@ -461,13 +465,10 @@ def _save_contact(request: Request, form, cid: int | None, name: str):
                 raise _Refused(str(exc)) from None
             touched.add(a)
         s.flush()
-        if cid and had and not ce.entries(c):     # the form took the last entry away
-            s.delete(c)
-            s.flush()
-            for a in touched:
-                cs.clear_address(s, a)
-            cs.drop_unused(s, old_tags)
-            return _back(None, saved=1)
+        if cid and had and not ce.entries(c):
+            # the form took the last entry away: nothing of it is saved. A contact is deleted
+            # with its own button, and then it waits in the trash
+            raise _Refused(ce.ERRORS["last"])
         for a in touched:
             cs.recheck_address(s, a)
         cs.drop_unused(s, old_tags - cs.tag_ids_of(c))
@@ -479,15 +480,99 @@ def _save_contact(request: Request, form, cid: int | None, name: str):
 def contact_delete(request: Request, contact_id: int):
     with session_scope(request.app.state.factory) as s:
         c = s.get(Contact, contact_id)
-        if c is not None:
-            addrs, tags = [a.address for a in c.addresses], cs.tag_ids_of(c)
-            s.delete(c)
-            s.flush()
-            for a in addrs:
-                cs.clear_address(s, a)
-            cs.drop_unused(s, tags)
-            ce.forget(s)
-    return _back(None, saved=1)
+        if c is None:
+            return _back(None, saved=1)
+        row = trash.put(s, c)
+        s.flush()
+        return _back(None, deleted=1, trashed=row.id)
+
+
+MAX_BULK = 5_000         # contacts in one go
+MAX_BULK_FIELDS = 30_000  # more boxes than that is no selection of this page
+TOO_MANY = "Bitte höchstens 5 000 Kontakte auf einmal auswählen"
+
+
+@router.post("/contacts/bulk")
+async def contacts_bulk(request: Request):
+    """Several contacts of the list at once: into the trash, a tag for all, or as a vCard file."""
+    form = await request.form(max_fields=MAX_BULK_FIELDS)
+    ids = list(dict.fromkeys(int(x) for x in form.getlist("id") if str(x).isdigit() and len(str(x)) < 12))
+    action = str(form.get("action") or "")
+    if not ids:
+        return _back(None, error="Bitte zuerst Kontakte auswählen")
+    if len(ids) > MAX_BULK:
+        return _back(None, error=TOO_MANY)
+    if action == "export":
+        from . import contactsio
+        return contactsio.export_response(request, ids)
+    with session_scope(request.app.state.factory) as s:
+        rows = list(s.scalars(select(Contact).options(*_with_all()).where(Contact.id.in_(ids))))
+        if action == "delete":
+            for c in rows:
+                trash.put(s, c, tidy=False)
+            trash.tidy(s)
+            return _back(None, deleted=len(rows))
+        if action == "tag":
+            names = [str(v) for v in form.getlist("tags") if str(v).strip()]
+            if not names:
+                return _back(None, error="Tag-Name fehlt")
+            full = 0
+            for c in rows:
+                have = [t.tag.name for t in c.tags]
+                full += len(set(have) | set(names)) > cs.MAX_TAGS
+                cs.set_tags(s, c, have + names)
+                c.updated_at = utcnow()
+            if full:
+                return _back(None, error="Mehr als 20 Tags sind hier nicht möglich")
+            return _back(None, saved=1)
+    return _back(None, error="Ungültige Angabe")
+
+
+@router.get("/contacts/trash")
+def trash_page(request: Request, restored: int = 0, left: str = "", error: str = "", emptied: int = 0):
+    with session_scope(request.app.state.factory) as s:
+        rows = trash.rows(s)
+        ui = effective_ui(s, request.app.state.config)
+        return _templates().TemplateResponse(request, "contacts_trash.html", {
+            "rows": rows, "days": {r.id: trash.days_left(r) for r in rows}, "keep": trash.KEEP_DAYS,
+            "restored": restored, "left": left, "error": _tr(error, ui.language), "emptied": emptied, "ui": ui})
+
+
+@router.post("/contacts/trash")
+async def trash_action(request: Request):
+    """Back into the address book, or gone for good – one, the selected ones or all."""
+    from ..models import ContactTrash
+    from sqlalchemy import delete
+    form = await request.form(max_fields=MAX_BULK_FIELDS)
+    action = str(form.get("action") or "")
+    ids = {int(x) for x in form.getlist("id") if str(x).isdigit() and len(str(x)) < 12}
+    with session_scope(request.app.state.factory) as s:
+        stmt = select(ContactTrash).order_by(ContactTrash.id)
+        if action in ("restore", "delete"):
+            if not ids:
+                return RedirectResponse("/contacts/trash?" + urlencode({"error": "Bitte zuerst Kontakte auswählen"}), status_code=303)
+            stmt = stmt.where(ContactTrash.id.in_(ids))
+        elif action not in ("restore_all", "empty"):
+            return RedirectResponse("/contacts/trash?" + urlencode({"error": "Ungültige Angabe"}), status_code=303)
+        if action == "empty":          # all of it, however much
+            n = s.execute(delete(ContactTrash)).rowcount or 0
+            return RedirectResponse("/contacts/trash?" + urlencode({"emptied": n}), status_code=303)
+        if (action == "restore" and len(ids) > MAX_BULK) or action == "restore_all" and trash.count(s) > MAX_BULK:
+            return RedirectResponse("/contacts/trash?" + urlencode({"error": TOO_MANY}), status_code=303)
+        rows = list(s.scalars(stmt))
+        if action == "delete":
+            for row in rows:
+                s.delete(row)
+            return RedirectResponse("/contacts/trash?" + urlencode({"emptied": len(rows)}), status_code=303)
+        left: list[str] = []
+        last = None
+        for row in rows:
+            last, missing = trash.restore(s, row)
+            left += missing
+        if len(rows) == 1 and last is not None and form.get("back") == "contact":
+            return _back(last.id, saved=1)
+        return RedirectResponse("/contacts/trash?" + urlencode({"restored": len(rows), "left": ", ".join(left[:20])[:900]}),
+                                status_code=303)
 
 
 def _refusal(request: Request, s, key: str) -> JSONResponse:
