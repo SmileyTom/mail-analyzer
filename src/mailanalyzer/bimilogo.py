@@ -437,9 +437,10 @@ def eligible(m, strict: bool = True, lookalike: bool = False, known_orgs=None) -
 
 
 def logos_for(s, messages, mode: str, strict: bool = True, now: datetime | None = None,
-              red: set[int] | None = None) -> dict:
+              red: set[int] | None = None, known=None) -> dict:
     """{message id: BimiLogo row} for the messages that may show a logo. ``red``: their
-    look-alike senders (verdict.lookalike_ids), if the page has already checked them."""
+    look-alike senders (verdict.lookalike_ids), ``known``: verdict.known_orgs – if the page
+    has them already."""
     from sqlalchemy import select
 
     from .models import BimiLogo
@@ -448,7 +449,7 @@ def logos_for(s, messages, mode: str, strict: bool = True, now: datetime | None 
     now = now or datetime.now(timezone.utc)
     from .verdict import known_orgs, lookalike_ids
     messages = list(messages)
-    red, known = lookalike_ids(s, messages) if red is None else red, known_orgs(s)
+    red, known = lookalike_ids(s, messages) if red is None else red, known_orgs(s) if known is None else known
     want = {}
     for m in messages:
         if eligible(m, strict, m.id in red, known):

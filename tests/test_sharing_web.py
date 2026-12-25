@@ -272,6 +272,79 @@ def test_an_address_the_receiver_never_had_stays_with_the_owner(two):  # noqa: F
         copy.addresses.append(ContactAddress(address="zweite@example.org", expect_mode="learn", deviation_count=0))
         s.commit()
     assert addresses(two, 1, "Anna") == [("anna@example.org", "manual"), ("zweite@example.org", "manual")]
+    # the same with the expectation passed along: what the owner had stands
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        sharing.share(s, 2, s.get(Contact, cid), "write", with_expectation=True)
+        s.commit()
+    for step in ("remove", "add"):
+        with tenancy.as_user(2), two.app.state.factory() as s:
+            copy = s.scalar(select(Contact).where(Contact.name == "Anna"))
+            if step == "remove":
+                copy.addresses.remove(next(a for a in copy.addresses if a.address == "zweite@example.org"))
+            else:
+                copy.addresses.append(ContactAddress(address="zweite@example.org", expect_mode="learn", deviation_count=0))
+            s.commit()
+    assert addresses(two, 1, "Anna") == [("anna@example.org", "manual"), ("zweite@example.org", "manual")]
+    assert ("zweite@example.org", "manual") in addresses(two, 2, "Anna")
+
+
+def test_tags_reach_the_copy_at_once_and_a_stale_copy_never_undoes_the_owner(two):  # noqa: F811
+    from sqlalchemy import update
+    from mailanalyzer import contacts as cs
+    empty(two)
+    connect(two)
+    cid = add(two, 1, "Anna", "anna@example.org")
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        c = s.get(Contact, cid)
+        c.phones.append(ContactPhone(number="111", number_norm="111", position=0))
+        s.flush()
+        sharing.share(s, 2, c, "write", with_tags=True)
+        s.commit()
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        cs.set_tags(s, s.get(Contact, cid), ["Familie"])
+        s.commit()                                              # nothing else changed
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        copy = s.scalar(select(Contact).where(Contact.name == "Anna"))
+        assert [t.tag.name for t in copy.tags] == ["Familie"]
+        cs.set_tags(s, copy, ["Familie", "Meins"])              # the receiver's own tag stays theirs
+        s.commit()
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        assert [t.tag.name for t in s.get(Contact, cid).tags] == ["Familie"]
+    # The owner's contact moved on without this copy (as when two people save at the same moment):
+    # what the receiver then saves does not undo it – the owner's state stands and the copy follows.
+    with tenancy.system(), two.app.state.factory() as s:
+        s.execute(update(ContactPhone).where(ContactPhone.contact_id == cid).values(number="222", number_norm="222"))
+        s.execute(update(Contact).where(Contact.id == cid).values(rev=Contact.rev + 1))
+        s.commit()
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        copy = s.scalar(select(Contact).where(Contact.name == "Anna"))
+        copy.nickname = "Anni"
+        s.commit()
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        c = s.get(Contact, cid)
+        assert [p.number for p in c.phones] == ["222"] and c.nickname is None
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        copy = s.scalar(select(Contact).where(Contact.name == "Anna"))
+        assert [p.number for p in copy.phones] == ["222"] and copy.nickname is None
+        copy.nickname = "Anni"                                  # now from the current state: it goes through
+        s.commit()
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        assert s.get(Contact, cid).nickname == "Anni"
+
+
+def test_the_whole_address_book_is_shared_once_per_pair(two):  # noqa: F811
+    import pytest
+    from sqlalchemy.exc import IntegrityError
+    from mailanalyzer.models import ContactShare
+    empty(two)
+    connect(two)
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        s.add(ContactShare(grantee_id=2, contact_id=None, level="read"))
+        s.flush()
+        s.add(ContactShare(grantee_id=2, contact_id=None, level="write"))
+        with pytest.raises(IntegrityError):
+            s.flush()
+        s.rollback()
 
 
 def test_devices_learn_that_a_card_changed_its_address_book(two):  # noqa: F811

@@ -77,7 +77,9 @@ with only a telephone number or a postal address does not affect the [rating](#b
 On the page of the contact, **Add photo …** adds a picture, **Change photo …** replaces it and
 **Remove photo** takes it away.
 
-- JPEG, PNG, WebP and GIF up to 5 MB are accepted.
+- JPEG, PNG, WebP and GIF up to 5 MB are accepted. The app refuses very large pictures: JPEG above
+  50 megapixels, the other formats above 12 megapixels.
+- At a contact somebody shares with you for editing, you change or remove the photo for everybody.
 - The app draws the picture anew: at most 512 × 512 points, plus a small preview. Details a camera
   writes into the file, such as the place it was taken, are dropped.
 - Photos also come from the [import](#import) and from your [devices](devices). Devices get the photo with
@@ -94,8 +96,8 @@ Under **Remind** you choose what the app does. Both are off at first:
 | Setting | Effect |
 |---|---|
 | **Hint in the app** | A line in the sidebar of the mail view and in the address book: only on the day itself or some days before. |
-| **Notification** | A notification through the [channels you set up](notifications), on the day itself or some days before. Once per birthday. |
-| **Not before** | The earliest time of day for the notification (the server's time). |
+| **Notification** | A notification through the [channels you set up](notifications): on the day itself **or** the chosen number of days before. Exactly one per birthday – with “7 days before” there is no second one on the day itself. |
+| **Not before** | The earliest time on the first day the notification is due (the server's time). |
 | **Title in the calendar** | “Anna Berg (43)” or “Anna Berg turns 43”. |
 
 - There is no notification during quiet hours; it follows afterwards as long as the birthday is not over.
@@ -104,7 +106,7 @@ Under **Remind** you choose what the app does. Both are off at first:
 - People born on 29 February are listed on 28 February in other years.
 - Contacts somebody shares with you count as well.
 - The switch **Remind** at the contact and in the list takes a single birthday out of hint, notification
-  and calendar.
+  and calendar. It stays in the list, paler, so that you can switch it on again.
 
 The birthdays can also be [subscribed to as a calendar](devices#kalender).
 
@@ -334,10 +336,15 @@ What this means for how mail is rated:
 
 - A shared address is a contact like any other for the receiver: confirmed mail from there
   [counts as mail of a contact](#bewertung). The reading pane then says who shares the contact.
-- Tags passed along stay with the receiver, also when the share ends or you remove the tags at the contact.
-  They can delete them themselves.
+- Tags passed along are only ever added at the receiver: if you remove a tag at the contact, the receiver
+  keeps it. If the share ends and they do not keep the contact, those of the tags that nothing else uses
+  disappear at their side as well.
 - Whoever may edit can remove and add addresses. A newly added address starts with “learn” at your side. If
-  a removed address comes back, what applied before applies again.
+  a removed address comes back, what applied at your side before applies again.
+- If they add an address that already belongs to another contact of yours, it stays there; it does not appear
+  at the shared contact.
+- If both of you change the same contact at the same moment, your state stands; the receiver's change is
+  dropped.
 - If you restore a contact from the trash that somebody else deleted for everybody, it is a new contact:
   through the whole address book it is shared again, single shares you set up anew.
 - In a selection of several contacts the app deletes none that somebody shares with you for editing; that is

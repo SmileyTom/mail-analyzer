@@ -1,7 +1,7 @@
 """Address book: a contact's birthday can be left out of the birthday calendar
 
-contact.birthday_in_calendar (on by default): whether the birthday is in the list, the hint,
-the notification and the calendar other programs subscribe to.
+contact.birthday_in_calendar (on by default): whether the birthday is in the hint, the
+notification and the calendar other programs subscribe to.
 
 Revision ID: 0046
 Revises: 0045

@@ -834,8 +834,9 @@ button.primary:disabled { opacity: .5; cursor: default; }
 .rcpt { display: inline-flex; align-items: center; max-width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r-pill);
   background: var(--bg2); color: var(--fg); }
 .rcpt button { font: inherit; font-size: var(--fs-m); background: none; border: none; color: inherit; cursor: pointer; padding: 2px 4px; }
-.rcpt .rcpt-text { padding-left: 10px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rcpt .rcpt-addr { color: var(--muted); font-size: var(--fs-s); margin-left: 2px; }
+.rcpt .rcpt-text { padding-left: 10px; min-width: 0; display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; text-align: left; }
+.rcpt .rcpt-name { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rcpt .rcpt-addr { color: var(--muted); font-size: var(--fs-s); overflow-wrap: anywhere; }   /* a long name is cut, the address never */
 .rcpt:is(.bad, .odd) .rcpt-addr { color: inherit; opacity: .85; }
 .rcpt .rcpt-del { padding-right: 9px; color: var(--muted); }
 .rcpt .rcpt-del:hover { color: var(--err); }

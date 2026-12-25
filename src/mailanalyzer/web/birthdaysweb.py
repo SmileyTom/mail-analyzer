@@ -92,7 +92,7 @@ def is_cal_path(path: str) -> bool:
 def reachable(request: Request, mode: str) -> bool:
     """Is there a calendar to subscribe to at all? The same conditions as for the address book
     for devices: switched on, user accounts, a mailbox, HTTPS – and somebody has a subscription.
-    "No" looks exactly like an address the app does not have."""
+    With "no" the request goes on like one for any address the app does not have."""
     config = request.app.state.config
     if devices.why_not(config, mode) is not None or request.url.scheme != "https":
         return False
@@ -131,7 +131,7 @@ def _feed(request: Request, key: str):
         "Content-Disposition": 'inline; filename="geburtstage.ics"'})
 
 
-@router.get("/cal/{key}/{name}.ics")
+@router.api_route("/cal/{key}/{name}.ics", methods=["GET", "HEAD"])
 async def birthday_calendar(request: Request, key: str, name: str):
     if not getattr(request.state, "cal_ok", False):     # switched off, no HTTPS: the address is not there
         return JSONResponse({"detail": "Not Found"}, status_code=404)

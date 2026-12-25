@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import re
 import secrets
+import threading
 import time
 from pathlib import Path
 from urllib.parse import urlencode
@@ -225,6 +226,9 @@ def contact_photo(request: Request, sha: str, s: str = "thumb"):
         "Content-Security-Policy": "default-src 'none'"})
 
 
+PHOTO_SLOTS = threading.BoundedSemaphore(2)
+
+
 @router.post("/contacts/{contact_id:int}/photo")
 def contact_photo_put(request: Request, contact_id: int, file: UploadFile = File(...)):
     """A photo for the contact, from a file. Drawn anew by the app (which also drops what a
@@ -237,7 +241,8 @@ def contact_photo_put(request: Request, contact_id: int, file: UploadFile = File
         if c.shared_level == "read":
             return RedirectResponse(f"/contacts/{contact_id}?" + urlencode({"error": ce.ERRORS["shared_ro"]}), status_code=303)
         try:
-            photos.put(s, c, raw)
+            with PHOTO_SLOTS:               # drawing a large picture takes memory
+                photos.put(s, c, raw)
         except photos.PhotoError:
             s.rollback()
             return RedirectResponse(f"/contacts/{contact_id}?photo=bad", status_code=303)

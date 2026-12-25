@@ -58,12 +58,15 @@ Yellow means: something is unusual, but it isn't clear proof of fraud. Typical r
   really belong to the company?
 - **The sender uses the name of one of your contacts but writes from another address.** Every sender
   enters the name themselves; only the address is checked. The rule applies to names of at least two
-  words and to contacts with an address you have seen. It does not apply to addresses you have written
+  words and to contacts with an address you have seen; additions around the name (“Anna Berg via …”)
+  change nothing. It does not apply to addresses you have written
   to, to your own, to the contact's domains and to another mailbox at the contact's own, confirmed
   domain (not at providers where anybody gets a mailbox). If the address belongs to the contact, add it
   in the [address book](contacts).
-- **The sender's domain begins like one you know but belongs to somebody else,** like
-  `bank.example.fremd.example`. Who a domain belongs to is decided by its end – here `fremd.example`.
+- **The sender's domain carries another domain in its name but belongs to somebody else,** like
+  `bank.example.fremd.example`. Who a domain belongs to is decided by its end – here `fremd.example`. The rule
+  applies to domains you know (confirmed mail on two days, or you wrote there), to the domains of your
+  contacts and to the domains of well-known companies.
 - **Confirmed at delivery.** Your provider confirmed the message when it arrived; the own check
   does not come to the same result. If it ran long afterwards, that is normal – senders change
   their keys regularly; if it ran right away, a DNS problem is a common cause.

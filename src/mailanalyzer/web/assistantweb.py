@@ -555,6 +555,7 @@ async def assistant_ask(request: Request):
     with factory() as s:
         msgs = [m for m in (s.get(Message, i) for i in answer.message_ids[:30]) if m is not None]
         red, known = lookalike_ids(s, msgs), known_orgs(s)
+        known._book         # noqa: B018 – loaded while the session is open: the page is drawn after it
         for m in msgs:
             s.expunge(m)
     return _page(request, question=question, answer=answer, error="", messages=msgs, lookalike_ids=red,

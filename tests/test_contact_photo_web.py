@@ -43,7 +43,7 @@ def test_upload_replace_and_remove(two):  # noqa: F811
     for bad in (b"<svg xmlns='http://www.w3.org/2000/svg'/>", b"", b"x" * 5_000_001):
         r = two.post(f"/contacts/{cid}/photo", headers=ORIGIN, files={"file": ("x.png", bad, "image/png")}, follow_redirects=False)
         assert r.status_code in (303, 400, 422) and "saved" not in r.headers.get("location", "")
-    assert "kein Bild" in two.get(f"/contacts/{cid}?photo=bad").text
+    assert "kann die App nicht lesen" in two.get(f"/contacts/{cid}?photo=bad").text
     with tenancy.as_user(1), two.app.state.factory() as s:
         assert s.get(Contact, cid).photo_sha == first
     two.post(f"/contacts/{cid}/photo", headers=ORIGIN, files={"file": ("b.jpg", picture((300, 300), "JPEG"), "image/jpeg")})

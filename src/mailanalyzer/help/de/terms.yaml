@@ -687,7 +687,7 @@ birthday-notify:
   title: Benachrichtigung zum Geburtstag
   text: >-
     Geht über die Wege, die du für Benachrichtigungen eingerichtet hast – einmal je Geburtstag,
-    nicht vor der gewählten Uhrzeit und nicht in den Ruhezeiten.
+    am gewählten Tag nicht vor der gewählten Uhrzeit und nie in den Ruhezeiten.
   more: contacts#geburtstage
 
 birthday-calendar:
@@ -707,8 +707,8 @@ birthday-shown:
 contact-photo:
   title: Foto
   text: >-
-    JPEG, PNG, WebP oder GIF bis 5 MB. Die App zeichnet das Bild neu, höchstens 512 × 512 Punkte;
-    dabei entfallen Angaben wie der Aufnahmeort.
+    JPEG, PNG, WebP oder GIF bis 5 MB (JPEG bis 50, die anderen bis 12 Megapixel). Die App zeichnet
+    das Bild neu, höchstens 512 × 512 Punkte; dabei entfallen Angaben wie der Aufnahmeort.
   more: contacts#foto
 
 sender-name-contact:
@@ -721,6 +721,6 @@ sender-name-contact:
 sender-domain-nested:
   title: Bekannte Domain vor einer fremden
   text: >-
-    Wem eine Domain gehört, bestimmt ihr Ende. Steht davor eine Domain, die du kennst, gehört die
-    Adresse trotzdem dem Inhaber des Endes.
+    Wem eine Domain gehört, bestimmt ihr Ende. Steht davor eine Domain, die du kennst oder die zu
+    einer bekannten Firma gehört, gehört die Adresse trotzdem dem Inhaber des Endes.
   more: traffic-light#gelb

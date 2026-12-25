@@ -114,6 +114,9 @@ Was du wissen solltest:
 
 - Die Adresse enthält einen geheimen Schlüssel. Wer sie kennt, kann Namen und Geburtstage lesen – nichts
   ändern und nichts anderes sehen. Im Kalender stehen keine Telefonnummern, Anschriften oder Notizen.
+- Die App schreibt den Schlüssel nicht in ihr Protokoll. Ein Webserver, der vor der App steht, protokolliert
+  dagegen üblicherweise jede abgerufene Adresse, also auch diese. Wer dessen Protokolle lesen kann, kann das
+  Abo lesen.
 - Trägst du die Adresse bei einem Kalenderdienst im Netz ein statt im Gerät, ruft dieser Dienst sie ab und
   liest die Geburtstage mit.
 - Jedes Abo hat seine eigene Adresse. **Entfernen** macht nur dieses Abo ungültig.

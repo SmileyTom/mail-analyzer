@@ -199,7 +199,7 @@ def calendar(s: Session, today: date, lang: str = "de", style: str | None = None
     every year. Nothing but name and day – no numbers, addresses or notes."""
     from .i18n import t
     style = style or prefs(s).title
-    stamp = today.strftime("%Y%m%dT000000Z")
+    stamp = "20000101T000000Z"      # fixed: an entry that did not change is the same at every fetch
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//mail-analyzer//birthdays//EN", "CALSCALE:GREGORIAN",
              "METHOD:PUBLISH", "X-WR-CALNAME:" + _esc(t("Geburtstage", lang)),
              "REFRESH-INTERVAL;VALUE=DURATION:PT12H", "X-PUBLISHED-TTL:PT12H"]
@@ -212,12 +212,12 @@ def calendar(s: Session, today: date, lang: str = "de", style: str | None = None
         lines.extend(["SUMMARY:" + _esc(summary), "TRANSP:TRANSPARENT", "END:VEVENT"])
 
     for e in sorted(entries(s, today), key=lambda e: (e.month, e.day, e.name.casefold(), e.contact_id)):
-        key = re.sub(r"[^A-Za-z0-9-]", "", e.uid)[:64] or str(e.contact_id)
+        key = f"{re.sub(r'[^A-Za-z0-9-]', '', e.uid)[:64]}-{e.contact_id}"
         first = today.year - YEARS_BACK
         if e.born is None:
             # the last day of February is the 29th in leap years and the 28th in the others
             rule = "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1" if (e.month, e.day) == (2, 29) else "FREQ=YEARLY"
-            event(f"{key}@birthdays.mail-analyzer", day_in(first, e.month, e.day), title(e.name, None, style, lang), rule)
+            event(f"{key}@birthdays.mail-analyzer", day_in(2000, e.month, e.day), title(e.name, None, style, lang), rule)
             continue
         for year in range(first, today.year + YEARS_AHEAD + 1):
             if year < e.born:
@@ -244,7 +244,7 @@ def announce(factory, config, now: datetime | None = None) -> int:
         try:
             with tenancy.as_user(uid), factory() as s:
                 p = prefs(s)
-                if p.notify == OFF or minute < p.notify_time or notify.in_quiet_hours(notify.prefs(s), now):
+                if p.notify == OFF or notify.in_quiet_hours(notify.prefs(s), now):
                     continue
                 if not notify.has_channel(s, uid):
                     continue
@@ -253,6 +253,10 @@ def announce(factory, config, now: datetime | None = None) -> int:
                 before = dict(sent)
                 for e in entries(s, today):
                     if e.days > p.notify or sent.get(str(e.contact_id)) == e.when.isoformat():
+                        continue
+                    # due from the chosen time on the first day – and for all of the days after it,
+                    # so that quiet hours over midnight only delay it
+                    if e.days == p.notify and minute < p.notify_time:
                         continue
                     row = notify.enqueue(s, uid, "birthday", f"bday-{uid}-{e.contact_id}-{e.when.isoformat()}",
                                          {"contact_id": e.contact_id, "name": e.name[:120], "age": e.age,

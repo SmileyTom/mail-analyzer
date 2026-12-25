@@ -20,6 +20,11 @@ def _gate(request: Request):
     return authweb.require_fresh(request, "security", PAGE)
 
 
+def _off(request: Request) -> bool:
+    """Nothing is offered to devices here (the page shows no form then): nothing is made either."""
+    return devices.why_not(request.app.state.config, getattr(request.state, "auth_mode", "none")) is not None
+
+
 def _page(request: Request, new_secret: str | None = None, new_name: str = "", saved: int = 0, error: str = "",
           new_feed: str | None = None):
     from . import app as webapp
@@ -74,6 +79,8 @@ async def device_add(request: Request):
     gate = _gate(request)
     if gate is not None:
         return gate
+    if _off(request):
+        return RedirectResponse(PAGE, status_code=303)
     form = await request.form()
     try:
         with session_scope(request.app.state.factory) as s:
@@ -93,6 +100,8 @@ async def calendar_add(request: Request):
     gate = _gate(request)
     if gate is not None:
         return gate
+    if _off(request):
+        return RedirectResponse(PAGE, status_code=303)
     form = await request.form()
     try:
         with session_scope(request.app.state.factory) as s:

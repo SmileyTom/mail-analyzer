@@ -295,7 +295,7 @@ def _unshare_all(s: Session, owner: int, grantee: int, keep_for: int | None) -> 
     with tenancy.as_user(grantee), _busy(s):
         for copy in copies:
             if keep_for == grantee:
-                copy.shared_from = copy.shared_owner = copy.shared_level = None      # a contact of their own now
+                copy.shared_from = copy.shared_owner = copy.shared_level = copy.shared_rev = None   # their own now
                 _moved(s, copy)
             else:
                 _drop_copy(s, copy)
@@ -317,7 +317,7 @@ def _snapshot(s: Session, c: Contact) -> dict:
     nothing of it is loaded later, in the context of another user (where it would be empty)."""
     with tenancy.as_user(c.owner_id):
         return {
-            "id": c.id, "owner": c.owner_id,
+            "id": c.id, "owner": c.owner_id, "rev": c.rev,
             "fields": {k: getattr(c, k) for k in FIELDS},
             "emails": [(a.address, a.label) for a in c.addresses if not a.is_new],
             "all_addresses": [a.address for a in c.addresses],
@@ -444,6 +444,8 @@ def _write_copy(s: Session, source: Contact, copy: Contact | None, grantee: int,
         s.flush()
         for address in touched:
             cs.recheck_address(s, address)
+        if copy.shared_rev != source.rev:
+            copy.shared_rev = source.rev        # this copy holds this state of the owner's contact
         s.flush()               # as the grantee: results for their mail are theirs to write
 
 
@@ -470,6 +472,10 @@ def _write_back(s: Session, copy: Contact, removed: set[str], full: bool) -> Con
         return None
     with_expectation = rule.with_expectation
     want, mine = _snapshot(s, copy), _snapshot(s, source)
+    if full and copy.shared_rev is not None and copy.shared_rev != mine["rev"]:
+        # The copy was not made from what the owner has now (two people saved at the same moment):
+        # writing it back would undo the owner's change. The owner's state wins; the copy follows.
+        return source
     # An address the copy does not have may never have got there (the receiver has it at a contact
     # of their own, or it was not looked at yet): it stays. Only one taken away just now goes.
     held = set(want["all_addresses"])
@@ -488,6 +494,8 @@ def _write_back(s: Session, copy: Contact, removed: set[str], full: bool) -> Con
         if with_expectation:
             for row in source.addresses:
                 changed = want["expect"].get(row.address)
+                if row.address in back:
+                    continue                # came back as the owner had it: that stands
                 if changed is not None and changed["expect_mode"] in ("manual", "learn", "off") \
                         and changed["expect_mode"] != row.expect_mode \
                         and changed["expect_mode"] != mine["expect"].get(row.address, {}).get("expect_mode"):
@@ -546,10 +554,13 @@ def propagate(s: Session, work: set) -> None:
                             s.add(ShareSkip(owner_id=owner, source_id=shared_from))
                         s.flush()
                 continue
-            contact = item[1] if item[0] in ("contact", "expect") else s.get(Contact, item[1])
+            contact = item[1] if item[0] in ("contact", "expect", "tags") else s.get(Contact, item[1])
             if contact is None or contact not in s or sa_deleted(s, contact) or contact.id in seen:
                 continue
             seen.add(contact.id)
+            if contact.shared_from and item[0] == "tags" and contact.id not in whole \
+                    and ("expect", contact) not in work:
+                continue                    # the receiver's tags are their own
             if contact.shared_from:
                 if contact.shared_level == "write":
                     source = _write_back(s, contact, removed.get(contact.id, set()), full=contact.id in whole)
@@ -590,7 +601,7 @@ def forget_user(s: Session, uid: int) -> None:
     what was shared with them goes with their address book."""
     with tenancy.system():
         for copy in s.scalars(select(Contact).where(Contact.shared_owner == uid, Contact.owner_id != uid)):
-            copy.shared_from = copy.shared_owner = copy.shared_level = None
+            copy.shared_from = copy.shared_owner = copy.shared_level = copy.shared_rev = None
             _moved(s, copy)
         s.flush()
         s.execute(delete(ShareSkip).where(ShareSkip.source_id.in_(select(Contact.id).where(Contact.owner_id == uid))))

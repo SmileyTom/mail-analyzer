@@ -113,6 +113,8 @@ What you should know:
 
 - The address contains a secret key. Whoever knows it can read names and birthdays – change nothing and
   see nothing else. The calendar holds no telephone numbers, postal addresses or notes.
+- The app does not write the key to its log. A web server in front of the app, however, usually logs every
+  address fetched, this one included. Whoever can read its logs can read the subscription.
 - If you enter the address at a calendar service on the net instead of in the device, that service fetches
   it and reads the birthdays as well.
 - Each subscription has an address of its own. **Remove** makes only that subscription invalid.

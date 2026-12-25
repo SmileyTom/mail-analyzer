@@ -3388,19 +3388,14 @@ EN.update({
     "Anna Berg (43)": "Anna Berg (43)", "Anna Berg wird 43": "Anna Berg turns 43",
     "Benachrichtigung": "Notification", "Benachrichtigungen einrichten": "Set up notifications",
     "Dafür braucht es ein Gerät oder einen Dienst für Benachrichtigungen.": "This needs a device or a service for notifications.",
-    "Das ist kein Bild, das die App lesen kann (JPEG, PNG, WebP oder GIF, höchstens 5 MB).":
-        "This is not a picture the app can read (JPEG, PNG, WebP or GIF, at most 5 MB).",
     "Der Absender nennt sich wie dein Kontakt {name}, schreibt aber von {sender} – einer Adresse, die nicht zu diesem Kontakt gehört.":
         "The sender uses the name of your contact {name} but writes from {sender} – an address that does not belong to this contact.",
-    "Die Domain des Absenders beginnt wie {known}, gehört aber zu {org}.":
-        "The sender's domain begins like {known} but belongs to {org}.",
     "Die nächsten Geburtstage deiner Kontakte. Den Geburtstag trägst du auf der Seite des Kontakts ein; das Jahr ist freiwillig.":
         "The next birthdays of your contacts. You enter the birthday on the page of the contact; the year is optional.",
     "Erinnern": "Remind", "Erinnern und im Kalender zeigen": "Remind and show in the calendar",
     "Foto entfernen": "Remove photo",
     "Foto entfernen? Der Kontakt zeigt danach wieder seine Anfangsbuchstaben.": "Remove photo? The contact then shows its initials again.",
     "Foto hinzufügen …": "Add photo …", "Foto ändern …": "Change photo …",
-    "Geburtstag in Liste, Hinweis und Kalender zeigen": "Show birthday in list, hint and calendar",
     "Geburtstage …": "Birthdays …", "Geburtstagskalender": "Birthday calendar",
     "Geburtstagskalender abonnieren …": "Subscribe to the birthday calendar …",
     "Geprüft ist die Adresse, nicht der Name: Einen Namen kann jeder Absender frei eintragen. Gehört die Adresse zu {name}, füge sie im Adressbuch dem Kontakt hinzu. Bist du unsicher, frag auf einem anderen Weg nach.":
@@ -3428,4 +3423,15 @@ EN.update({
         "What the app expects of this address may come from {owner} as well. In the address book you can hide the contact or end the sharing.",
     "Kontakte, die jemand zum Bearbeiten mit dir teilt, löschst du einzeln auf ihrer Seite – sie sind noch da.":
         "Contacts somebody shares with you for editing are deleted one at a time on their page – they are still there.",
+})
+EN.update({
+    "Die Domain des Absenders trägt {known} im Namen, gehört aber zu {org}.":
+        "The sender's domain carries {known} in its name but belongs to {org}.",
+    "Das Bild kann die App nicht lesen, oder es ist zu groß. Möglich sind JPEG, PNG, WebP und GIF bis 5 MB.":
+        "The app cannot read the picture, or it is too large. JPEG, PNG, WebP and GIF up to 5 MB are possible.",
+    "an den Geburtstag erinnern und ihn im Kalender zeigen": "remind of the birthday and show it in the calendar",
+    "Foto für alle entfernen? Es verschwindet auch bei dem, der den Kontakt teilt.":
+        "Remove photo for everybody? It also disappears for whoever shares the contact.",
+    "Bitte einen Namen für das Abo angeben": "Please give the subscription a name",
+    "Zu viele Abos – entferne zuerst eines, das du nicht mehr nutzt.": "Too many subscriptions – first remove one you no longer use.",
 })

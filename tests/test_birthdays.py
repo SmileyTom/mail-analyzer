@@ -209,3 +209,46 @@ def test_calendar_subscription_exists_only_when_switched_on_and_with_its_key(two
     finally:
         birthdaysweb.FETCHES = before
         birthdaysweb._fetches.clear()
+
+
+def test_quiet_hours_over_midnight_only_delay_the_notification(two, monkeypatch):  # noqa: F811
+    people(two)
+    factory, config = two.app.state.factory, two.app.state.config
+    monkeypatch.setattr(notify, "has_channel", lambda s, uid: True)
+    with tenancy.as_user(1), factory() as s:
+        bd.save_prefs(s, bd.Prefs(notify=1, notify_time="23:00"))
+        p = notify.prefs(s)
+        p.quiet_from, p.quiet_to = "22:00", "07:00"
+        notify.save_prefs(s, p)
+        s.commit()
+
+    def at(text):
+        return datetime.fromisoformat(text).astimezone()
+    assert bd.announce(factory, config, at("2027-05-16T21:59")) == 0        # the day before, before the time
+    assert bd.announce(factory, config, at("2027-05-16T23:30")) == 0        # the time has come, but it is quiet
+    assert bd.announce(factory, config, at("2027-05-17T06:59")) == 0
+    assert bd.announce(factory, config, at("2027-05-17T07:00")) == 1        # Anna's birthday, as soon as it may
+    assert bd.announce(factory, config, at("2027-05-17T12:00")) == 0
+
+
+def test_the_calendar_is_the_same_at_every_fetch_and_its_key_stays_out_of_the_log(two):  # noqa: F811
+    from mailanalyzer.web.app import HideTokens
+    people(two)
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        one, other = bd.calendar(s, date(2027, 5, 17), "de"), bd.calendar(s, date(2027, 5, 18), "de")
+        assert one == other and "DTSTART;VALUE=DATE:20000520" in one       # the yearless one starts at a fixed year
+    line = 'GET /cal/abcde-fghij-kmnop-qrstu/geburtstage.ics HTTP/1.1'
+    assert HideTokens()._hide(line) == 'GET /cal/***/geburtstage.ics HTTP/1.1'
+
+
+def test_no_subscription_is_made_while_devices_are_switched_off(two):  # noqa: F811
+    sign_in(two, 1)
+    r = two.post("/settings/devices/calendar", headers=ORIGIN, data={"name": "Zu früh"}, follow_redirects=False)
+    assert r.status_code == 303
+    r = two.post("/settings/devices", headers=ORIGIN, data={"name": "Zu früh"}, follow_redirects=False)
+    assert r.status_code == 303
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        assert devices.active(s, devices.ICAL) == [] and devices.active(s, devices.CARDDAV) == []
+    switch(two)
+    page = two.post("/settings/devices/calendar", headers=ORIGIN, data={"name": ""}, follow_redirects=True).text
+    assert "Namen für das Abo" in page

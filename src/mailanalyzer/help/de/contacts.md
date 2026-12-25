@@ -79,7 +79,9 @@ nur mit Telefonnummer oder Anschrift beeinflusst die [Bewertung](#bewertung) von
 Auf der Seite des Kontakts fügst du mit **Foto hinzufügen …** ein Bild hinzu, mit **Foto ändern …** ersetzt du
 es, mit **Foto entfernen** nimmst du es weg.
 
-- Erlaubt sind JPEG, PNG, WebP und GIF bis 5 MB.
+- Erlaubt sind JPEG, PNG, WebP und GIF bis 5 MB. Sehr große Bilder lehnt die App ab: JPEG über 50 Megapixel,
+  die anderen Formate über 12 Megapixel.
+- Bei einem Kontakt, den jemand zum Bearbeiten mit dir teilt, änderst oder entfernst du das Foto für alle.
 - Die App zeichnet das Bild neu: höchstens 512 × 512 Punkte, dazu ein kleines Vorschaubild. Dabei entfallen
   Angaben, die eine Kamera in die Datei schreibt, etwa der Aufnahmeort.
 - Fotos kommen auch aus dem [Import](#import) und von deinen [Geräten](devices). Geräte erhalten das Foto mit
@@ -96,8 +98,8 @@ Unter **Erinnern** stellst du ein, was die App tut. Beides ist anfangs aus:
 | Einstellung | Wirkung |
 |---|---|
 | **Hinweis in der App** | Eine Zeile in der Seitenleiste der Mails und im Adressbuch: nur am Tag selbst oder schon einige Tage vorher. |
-| **Benachrichtigung** | Eine Benachrichtigung über die [eingerichteten Wege](notifications), am Tag selbst oder einige Tage vorher. Je Geburtstag einmal. |
-| **Nicht vor** | Die früheste Uhrzeit für die Benachrichtigung (Uhrzeit des Servers). |
+| **Benachrichtigung** | Eine Benachrichtigung über die [eingerichteten Wege](notifications): am Tag selbst **oder** die gewählte Zahl von Tagen vorher. Je Geburtstag genau eine – wer „7 Tage vorher“ wählt, bekommt am Tag selbst keine zweite. |
+| **Nicht vor** | Die früheste Uhrzeit am ersten Tag, an dem die Benachrichtigung fällig ist (Uhrzeit des Servers). |
 | **Titel im Kalender** | „Anna Berg (43)“ oder „Anna Berg wird 43“. |
 
 - In den Ruhezeiten kommt keine Benachrichtigung; sie folgt danach, solange der Geburtstag nicht vorbei ist.
@@ -106,7 +108,8 @@ Unter **Erinnern** stellst du ein, was die App tut. Beides ist anfangs aus:
 - Wer am 29. Februar geboren ist, steht in anderen Jahren am 28. Februar.
 - Kontakte, die jemand mit dir teilt, zählen mit.
 - Der Schalter **Erinnern** beim Kontakt und in der Liste nimmt einen einzelnen Geburtstag aus Hinweis,
-  Benachrichtigung und Kalender heraus.
+  Benachrichtigung und Kalender heraus. In der Liste bleibt er stehen, blasser, damit du ihn wieder
+  einschalten kannst.
 
 Die Geburtstage lassen sich auch als [Kalender abonnieren](devices#kalender).
 
@@ -343,10 +346,14 @@ Was das für die Bewertung von Mails heißt:
 
 - Eine geteilte Adresse ist beim Empfänger ein Kontakt wie jeder andere: Bestätigte Mails von dort
   [gelten als Mail eines Kontakts](#bewertung). Die Leseansicht nennt dann, wer den Kontakt teilt.
-- Mitgegebene Tags bleiben beim Empfänger, auch wenn die Freigabe endet oder du die Tags beim Kontakt
-  entfernst. Er kann sie selbst löschen.
+- Mitgegebene Tags kommen beim Empfänger nur hinzu: Entfernst du ein Tag beim Kontakt, behält es der
+  Empfänger. Endet die Freigabe und er behält den Kontakt nicht, verschwinden auch die Tags bei ihm, die
+  sonst nichts mehr verwendet.
 - Wer bearbeiten darf, kann Adressen entfernen und hinzufügen. Eine neu hinzugefügte Adresse beginnt bei dir
-  mit „lernen“. Kommt eine entfernte Adresse zurück, gilt für sie wieder, was vorher galt.
+  mit „lernen“. Kommt eine entfernte Adresse zurück, gilt für sie wieder, was bei dir vorher galt.
+- Fügt er eine Adresse hinzu, die bei dir schon zu einem anderen Kontakt gehört, bleibt sie dort; beim
+  geteilten Kontakt erscheint sie nicht.
+- Ändert ihr denselben Kontakt im selben Augenblick, gilt dein Stand; die Änderung des Empfängers entfällt.
 - Stellst du einen Kontakt, den ein anderer für alle gelöscht hat, aus dem Papierkorb wieder her, ist er ein
   neuer Kontakt: Über das ganze Adressbuch ist er wieder geteilt, einzelne Freigaben richtest du neu ein.
 - In einer Auswahl mehrerer Kontakte löscht die App keine, die jemand zum Bearbeiten mit dir teilt; das geht

@@ -679,8 +679,8 @@ birthday-hint:
 birthday-notify:
   title: Birthday notification
   text: >-
-    Goes through the channels you set up for notifications – once per birthday, not before the
-    chosen time and not during quiet hours.
+    Goes through the channels you set up for notifications – once per birthday, on the chosen day
+    not before the chosen time and never during quiet hours.
   more: contacts#geburtstage
 
 birthday-calendar:
@@ -700,8 +700,8 @@ birthday-shown:
 contact-photo:
   title: Photo
   text: >-
-    JPEG, PNG, WebP or GIF up to 5 MB. The app draws the picture anew, at most 512 × 512 points;
-    details such as the place it was taken are dropped.
+    JPEG, PNG, WebP or GIF up to 5 MB (JPEG up to 50, the others up to 12 megapixels). The app draws
+    the picture anew, at most 512 × 512 points; details such as the place it was taken are dropped.
   more: contacts#foto
 
 sender-name-contact:
@@ -714,6 +714,6 @@ sender-name-contact:
 sender-domain-nested:
   title: A known domain in front of a foreign one
   text: >-
-    Who a domain belongs to is decided by its end. If a domain you know stands before it, the
-    address still belongs to the owner of the end.
+    Who a domain belongs to is decided by its end. If a domain you know, or one of a well-known
+    company, stands before it, the address still belongs to the owner of the end.
   more: traffic-light#gelb

@@ -30,6 +30,7 @@ def upgrade() -> None:
     op.add_column('contact', sa.Column('shared_from', sa.Integer(), nullable=True))
     op.add_column('contact', sa.Column('shared_owner', sa.Integer(), nullable=True))
     op.add_column('contact', sa.Column('shared_level', sa.String(8), nullable=True))
+    op.add_column('contact', sa.Column('shared_rev', sa.Integer(), nullable=True))
     op.create_index('ix_contact_shared_from', 'contact', ['shared_from'])
     # one copy of a shared contact per address book
     op.create_index('uq_contact_shared_copy', 'contact', ['owner_id', 'shared_from'], unique=True)
@@ -54,6 +55,9 @@ def upgrade() -> None:
         sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
         sa.UniqueConstraint('owner_id', 'grantee_id', 'contact_id', name='uq_contact_share'),
     )
+    # NULLs are distinct in a unique constraint: the whole address book once per pair of users
+    op.create_index('uq_contact_share_book', 'contact_share', ['owner_id', 'grantee_id'], unique=True,
+                    sqlite_where=sa.text('contact_id IS NULL'), postgresql_where=sa.text('contact_id IS NULL'))
     op.create_table(
         'share_skip',
         sa.Column('id', sa.Integer(), primary_key=True),
@@ -76,5 +80,5 @@ def downgrade() -> None:
     op.drop_index('uq_contact_shared_copy', table_name='contact')
     op.drop_index('ix_contact_shared_from', table_name='contact')
     with op.batch_alter_table('contact') as t:
-        for name in ('shared_from', 'shared_owner', 'shared_level'):
+        for name in ('shared_from', 'shared_owner', 'shared_level', 'shared_rev'):
             t.drop_column(name)

@@ -65,9 +65,10 @@ def create(s: Session, name: str, scope: str = CARDDAV) -> tuple[ApiToken, str]:
         raise ValueError("unknown scope")
     name = " ".join((name or "").split())[:64]
     if not name:
-        raise ValueError("Bitte einen Namen für das Gerät angeben")
+        raise ValueError("Bitte einen Namen für das Abo angeben" if scope == ICAL else "Bitte einen Namen für das Gerät angeben")
     if len(active(s, scope)) >= MAX_PER_USER:
-        raise ValueError("Zu viele Geräte – entferne zuerst eines, das du nicht mehr nutzt.")
+        raise ValueError("Zu viele Abos – entferne zuerst eines, das du nicht mehr nutzt." if scope == ICAL
+                         else "Zu viele Geräte – entferne zuerst eines, das du nicht mehr nutzt.")
     secret = new_secret()
     row = ApiToken(name=name, token_hash=_hash(secret), prefix=secret[:5], scope=scope)
     s.add(row)

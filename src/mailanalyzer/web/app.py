@@ -71,9 +71,10 @@ auth_log = logging.getLogger("mailanalyzer.auth")
 
 class HideTokens(logging.Filter):
     """The invitation link is a right to set up an account until it is used, the token of a
-    sign-in through Home Assistant until it is used or expires: keep both out of the access log
-    (docker logs, log collectors)."""
-    _WELCOME = re.compile(r"(/welcome/)[^/?\s\"]+")
+    sign-in through Home Assistant until it is used or expires, the key in the address of a
+    calendar subscription for as long as the subscription lives: keep them out of the access
+    log (docker logs, log collectors)."""
+    _WELCOME = re.compile(r"(/(?:welcome|cal)/)[^/?\s\"]+")
     _TOKEN = re.compile(r"([?&]token=)[^&\s\"]+")
 
     def _hide(self, text: str) -> str:
@@ -1639,6 +1640,7 @@ def mail(
                 # a tag being filtered by stays, even when nothing here has it
                 tag_rows = [(t, here.get(t.id, 0)) for t, _ in tag_rows if t.id in here or t.id in tag_filter.ids]
         red = lookalike_ids(s, [m for m, _, _ in messages])
+        known = verdict_known_orgs(s)       # one for the page: it loads the address book once
         return templates.TemplateResponse(request, "mail.html", {
             "ui": ui,
             "side_hidden": side_hidden,
@@ -1657,7 +1659,7 @@ def mail(
             "dec_subjects": _decrypted_subjects(s, [m.id for m, _, _ in messages]),
             "palette": PALETTE,
             "contact_addrs": contact_addresses(s),
-            "bimi": logos_for(s, [m for m, _, _ in messages], ui.bimi_logos, ui.simple_strict, red=red)
+            "bimi": logos_for(s, [m for m, _, _ in messages], ui.bimi_logos, ui.simple_strict, red=red, known=known)
             if ui.bimi_in_list else {},
             "acc_colors": (acc_colors := account_colors(s, config)),
             "row_acc": _row_accounts(s, [m.id for m, loc, _ in messages if loc is None],
@@ -1666,7 +1668,7 @@ def mail(
             "writable_ids": {a.id for a in config.accounts if a.mode == "read_write"},
             "messages": messages,
             "lookalike_ids": red,
-            "known_orgs": verdict_known_orgs(s),
+            "known_orgs": known,
             "has_more": has_more,
             "page": page,
             "title": title,

@@ -18,7 +18,10 @@ from test_multi_user import two  # noqa: F401
 def test_names_are_compared_by_their_words():
     assert name_key("Anna Berg") == name_key("Berg, Anna") == name_key('"ANNA  BERG"') == "anna berg"
     assert name_key("Anna") == "" and name_key("") == "" and name_key(None) == "" and name_key("A B") == ""
-    assert name_key("Dr. Anna Berg") != name_key("Anna Berg")
+    assert name_key("Dr. Anna Berg") == name_key("Anna Berg") == name_key("Frau Prof. Anna Berg")     # titles say nothing
+    # as a reader sees it: look-alike letters, invisible characters, fullwidth forms, accents
+    for disguised in ("\u0410nna Berg", "An\u200bna Berg", "\uff21\uff4e\uff4e\uff41 \uff22\uff45\uff52\uff47", "Anna B\u00e9rg"):
+        assert name_key(disguised) == "anna berg", disguised
     assert name_key("x" * 300 + " y" * 5) == ""
 
 
@@ -60,6 +63,9 @@ def test_a_contacts_name_with_a_foreign_address_is_yellow(two):  # noqa: F811
             return known.sender_hint(mail(name, addr, **more))
         assert hint("Anna Berg", "anna.berg1984@gmail.com") == ("name", "Anna Berg")        # the classic
         assert hint("Berg, Anna", "chef@fremd.example") == ("name", "Anna Berg")
+        for more in ("Anna Berg via Liste", "Anna Berg (privat)", "Anna Berg | Firma GmbH", "Dr. Anna Berg"):
+            assert hint(more, "chef@fremd.example") == ("name", "Anna Berg"), more
+        assert hint("Anna und Otto Tal", "chef@fremd.example") is None
         assert hint("Max Muster", "max@fremd.example") == ("name", "Stadtwerke Musterstadt")  # given and family name
         assert level_for_list(mail("Anna Berg", "anna.berg1984@gmail.com"), True, False, known) == "yellow"
         assert level_for_list(mail("Anna Berg", "anna.berg1984@gmail.com"), True, False, set()) == "green"
@@ -87,6 +93,8 @@ def test_a_known_domain_in_front_of_a_foreign_one_is_yellow(two):  # noqa: F811
         assert known.sender_hint(mail("Service", "info@mail.bank.example")) is None            # a real subdomain
         assert known.sender_hint(mail("Service", "info@bank.example")) is None
         assert known.sender_hint(mail("Service", "info@a.b.fremd.example")) is None
+        # the domain of a contact counts as one you know
+        assert Known(set(), s).sender_hint(mail("Service", "x@stadtwerke.example.fremd.example")) == ("domain", "stadtwerke.example")
         assert level_for_list(mail("Service", "info@bank.example.fremd.example"), True, False, known) == "yellow"
         c = Contact(name="Fremd GmbH", source="manual")
         c.addresses.append(ContactAddress(address="info@bank.example.fremd.example", expect_mode="off", deviation_count=0))

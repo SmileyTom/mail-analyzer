@@ -24,7 +24,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from .analysis.dmarccheck import org_domain
-from . import brands
+from . import brands, textnorm
 from .help import term_for
 from .models import Message
 from .textnorm import skeleton
@@ -683,13 +683,23 @@ def _brand_reason(hit: BrandHit, domain: str, sender: str) -> Reason:
                                         "domains": brand_domains(hit.brand)}, help="brand-impersonation")
 
 
-def name_key(name: str | None) -> str:
-    """A name as it is compared with the names in the address book: its words, whatever their
-    order ("Berg, Anna" is "Anna Berg"). "" for what is no full name – one word, or none."""
+_TITLES = frozenset(("dr", "prof", "dipl", "ing", "med", "mag", "herr", "frau", "mr", "mrs", "ms", "sir"))
+
+
+def name_words(name: str | None) -> frozenset[str]:
+    """The words of a name as they are compared with the names in the address book: as a reader
+    sees them (no invisible characters, look-alike letters of other scripts and accents as
+    their plain Latin letter), without titles, whatever their order. Empty for what is no
+    full name – fewer than two words."""
     if not name or len(name) > 200:
-        return ""
-    words = re.findall(r"[^\W\d_]{2,}", name.casefold())
-    return " ".join(sorted(words)) if len(words) >= 2 else ""
+        return frozenset()
+    text = name.lower() if name.isascii() else textnorm.skeleton(name)
+    words = frozenset(re.findall(r"[^\W\d_]{2,}", text)) - _TITLES
+    return words if 2 <= len(words) <= 12 else frozenset()
+
+
+def name_key(name: str | None) -> str:
+    return " ".join(sorted(name_words(name)))
 
 
 class Known(set):
@@ -721,20 +731,24 @@ class Known(set):
         domains: dict[int, list[tuple[str, bool]]] = {}
         for cid, domain, sub in s.execute(select(ContactDomain.contact_id, ContactDomain.domain, ContactDomain.include_sub)):
             domains.setdefault(cid, []).append((domain, bool(sub)))
-        names: dict[str, list[tuple[int, str]]] = {}
+        # names: by one of their words -> [(all words, contact id, name)]; a sender carries a
+        # contact's name when all of its words are among the sender's ("Anna Berg via Liste")
+        names: dict[str, list[tuple[frozenset, int, str]]] = {}
         if seen:
             for cid, name, given, family in s.execute(select(Contact.id, Contact.name, Contact.given_name, Contact.family_name)):
                 if cid not in seen:
                     continue
-                for key in {name_key(name), name_key(f"{given} {family}") if given and family else ""} - {""}:
-                    names.setdefault(key, []).append((cid, name))
+                for words in {name_words(name), name_words(f"{given} {family}") if given and family else frozenset()}:
+                    if words:
+                        names.setdefault(min(words), []).append((words, cid, name))
         own: set[str] = set()
         for data in s.scalars(select(AccountRecord.data)):
             data = data if isinstance(data, dict) else {}
             if "@" in str(data.get("username") or ""):
                 own.add(str(data["username"]).strip().lower())
             own |= {str(i.get("address") or "").strip().lower() for i in data.get("identities") or [] if isinstance(i, dict)}
-        return {"names": names, "addrs": addrs, "orgs": orgs, "domains": domains, "own": own}
+        return {"names": names, "addrs": addrs, "orgs": orgs, "domains": domains, "own": own,
+                "all_orgs": frozenset(o for group in orgs.values() for o in group if o)}
 
     @cached_property
     def _brand_domains(self) -> frozenset[str]:
@@ -752,28 +766,30 @@ class Known(set):
         domain = _domain(sender)
         if not domain or len(sender) > 254:
             return None
-        key = name_key(getattr(m, "from_name", None))
+        words = name_words(getattr(m, "from_name", None))
+        book = self._book if words or domain.count(".") >= 3 else None
+        same = [(cid, name) for w in words for ws, cid, name in book["names"].get(w, ()) if ws <= words] if words else []
         nested = self._nested(domain) if domain.count(".") >= 3 else None
-        if not nested and not (key and key in self._book["names"]):
+        if not nested and not same:
             return None                       # nearly every mail ends here
-        book = self._book
         if sender in book["addrs"] or sender in book["own"] or sent_to(self._s, sender):
             return None
-        if key and key in book["names"]:
+        if same:
             org = org_domain(domain)
             ok = dmarc_ok(getattr(m, "auth_dmarc", None), getattr(m, "auth_dmarc_delivery", None),
                           getattr(m, "dmarc_via", None))
-            for cid, name in book["names"][key]:
+            for cid, name in same:
                 if any(domain == d or (sub and domain.endswith("." + d)) for d, sub in book["domains"].get(cid, ())):
                     return None               # the contact's own domain
                 if ok and org in book["orgs"].get(cid, ()) and not brands.freemail(domain):
                     return None               # another mailbox at the contact's own, confirmed domain
-            return ("name", book["names"][key][0][1])
+            return ("name", same[0][1])
         return ("domain", nested) if nested else None
 
     def _nested(self, domain: str) -> str | None:
-        """The known (or a brand's) domain that ``domain`` carries in front of its own:
-        "bank.example.fremd.example" belongs to fremd.example, whatever stands before it."""
+        """The domain you know – from mail, from your address book, or as a brand's – that
+        ``domain`` carries in front of its own: "bank.example.fremd.example" belongs to
+        fremd.example, whatever stands before it."""
         org = org_domain(domain)
         if domain == org or not domain.endswith("." + org):
             return None
@@ -781,7 +797,8 @@ class Known(set):
         for size in range(len(labels), 1, -1):
             for start in range(len(labels) - size + 1):
                 cand = ".".join(labels[start:start + size])
-                if cand != org and (cand in self or cand in self._brand_domains) and not same_brand(org, cand):
+                if cand != org and (cand in self or cand in self._brand_domains or cand in self._book["all_orgs"]) \
+                        and not same_brand(org, cand):
                     return cand
         return None
 
@@ -907,7 +924,8 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
         return _own_verdict(v, findings)
     ok = dmarc_ok(m.auth_dmarc, m.auth_dmarc_delivery, getattr(m, "dmarc_via", None))
     hit = brand_check(m.from_name, m.from_addr, ok)
-    if hit and not (hit.kind == "pattern" and org in known_orgs(s)):
+    known = known_orgs(s)
+    if hit and not (hit.kind == "pattern" and org in known):
         reasons.append(_brand_reason(hit, domain, sender))
         if hit.kind == "claimed":
             v.impersonates = hit.brand
@@ -980,7 +998,7 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
                                   "{domain} ≠ {similar}", {"similar": similar, "domain": domain}))
         elif v.known_sender and known_senders:
             reasons.append(Reason("info", "Du hast dieser Adresse schon geschrieben oder an mindestens zwei Tagen bestätigte Mails von ihr bekommen."))
-        hint = known_orgs(s).sender_hint(m)
+        hint = known.sender_hint(m)
         if hint and hint[0] == "name":
             reasons.append(Reason(
                 "yellow", "Der Absender nennt sich wie dein Kontakt {name}, schreibt aber von {sender} – einer "
@@ -990,7 +1008,7 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
                 "anderen Weg nach.", {"name": hint[1], "sender": sender}, help="sender-name-contact"))
         elif hint:
             reasons.append(Reason(
-                "yellow", "Die Domain des Absenders beginnt wie {known}, gehört aber zu {org}.",
+                "yellow", "Die Domain des Absenders trägt {known} im Namen, gehört aber zu {org}.",
                 "Wem eine Domain gehört, bestimmt ihr Ende: {domain} gehört dem Inhaber von {org}. Was davor "
                 "steht, kann dieser frei wählen – auch den Namen einer anderen Domain.",
                 {"known": hint[1], "org": org, "domain": domain}, help="sender-domain-nested"))

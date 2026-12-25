@@ -542,7 +542,9 @@ class Contact(Base):
 
     __tablename__ = "contact"
     __table_args__ = (UniqueConstraint("owner_id", "uid", name="uq_contact_owner_uid"),
-                      UniqueConstraint("owner_id", "dav_name", name="uq_contact_owner_dav_name"))
+                      UniqueConstraint("owner_id", "dav_name", name="uq_contact_owner_dav_name"),
+                      # one copy of a shared contact per address book (NULL: a contact of one's own)
+                      Index("uq_contact_shared_copy", "owner_id", "shared_from", unique=True))
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(256), default="")
@@ -576,6 +578,7 @@ class Contact(Base):
     shared_from: Mapped[int | None] = mapped_column(Integer, index=True)
     shared_owner: Mapped[int | None] = mapped_column(Integer)
     shared_level: Mapped[str | None] = mapped_column(String(8))
+    shared_rev: Mapped[int | None] = mapped_column(Integer)     # the owner's rev this copy was last made from
     # the birthday is in the list, the hint, the notification and the calendar (birthdays.py)
     birthday_in_calendar: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
 
@@ -1384,12 +1387,14 @@ def _note_card_changes(session, flush_context, instances) -> None:
     if not busy:
         for obj in new_contacts:
             carry.add(("contact", obj))
-        for obj in (*session.new, *session.deleted):
-            if type(obj).__name__ == "ContactTag":          # tags can be shared along with a contact
-                owner = obj.contact_id or (obj.address_id and getattr(session.get(ContactAddress, obj.address_id),
-                                                                      "contact_id", None))
-                if owner:
-                    carry.add(("contact_id", owner))
+        # Tags can be shared along with a contact. A tag given or taken shows in the list of
+        # tags of the contact or of one of its addresses – the rows themselves do not know their
+        # contact yet (new) or are not marked as deleted yet (taken away) at this point.
+        for obj in list(session.dirty):
+            if type(obj).__name__ in ("Contact", "ContactAddress") and sa_inspect(obj).attrs.tags.history.has_changes():
+                whose = obj if isinstance(obj, Contact) else obj.contact
+                if whose is not None:
+                    carry.add(("tags", whose))
 
 
 @event.listens_for(Session, "before_commit")
