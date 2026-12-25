@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_book.html" import initials, mails, tagfield, tagshow with context %}
+{% from "_book.html" import avatar, initials, mails, tagfield, tagshow with context %}
 {% block title %}{{ c.name }} – {{ _("Adressbuch") }}{% endblock %}
 {# one line of the form: name (with "?") left, field right; stacked on the phone #}
 {% macro field(title, help="", id="") -%}
@@ -13,7 +13,7 @@
   <datalist id="ab-all-tags">{% for t in all_tags %}<option value="{{ t.name }}" data-color="{{ t.color }}">{% endfor %}</datalist>
 
   <div id="contact-live">
-  <div class="ab-title"><span class="ab-avatar big">{{ initials(c.name) }}</span>
+  <div class="ab-title">{{ avatar(c, true) }}
     <div class="cp-who"><h1>{{ c.name }}</h1>
       {% if c.organization and c.organization != c.name or c.job_title %}<p class="cp-org muted">{{ [c.job_title, c.organization if c.organization != c.name else none]|select|join(" · ") }}</p>{% endif %}
       <span class="cp-links">{% if c.phones %}<a href="tel:{{ c.phones[0].number_norm|replace('#', '%23') }}">{{ icon("phone") }} {{ c.phones[0].number }}</a>{% endif %}{% if addresses %}<a href="/mail?view=all&q={{ ('from:' ~ addresses[0].address if addresses|length == 1 and not domains else 'contact:"' ~ c.name|replace('"', '') ~ '"')|urlencode }}">{{ _("Mails: {n}", n=total) }}</a>{% endif %}

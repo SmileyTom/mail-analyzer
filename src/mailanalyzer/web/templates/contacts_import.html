@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Import prüfen") }} – {{ _("Adressbuch") }}{% endblock %}
+{# What an import would do, before anything is written. #}
+{% macro rows(steps, what) -%}
+<details class="s-panel im-group"{% if steps|length <= 12 %} open{% endif %}>
+  <summary>{{ what }} <span class="muted">{{ steps|length }}</span></summary>
+  <div class="s-box ab-list">
+    {% for x in steps[:shown] %}
+    <div class="ab-row"><span class="ab-main"><span class="ab-name-plain">{% if x.card_name %}{{ x.card_name }} <span class="muted">→</span> {% endif %}{{ x.name or "–" }}</span>
+      {% if x.action == "add" %}<span class="ab-label">{{ {"uid": _("derselbe Kontakt"), "address": _("gleiche E-Mail-Adresse"), "name": _("gleicher Name und gleiche Nummer")}.get(x.by, "") }}</span>{% endif %}
+      {% if x.action in ("new", "add") %}<span class="ab-line muted">{% for part in x.adds()[:8] %}<span>{{ {"given_name": _("Vorname"), "family_name": _("Nachname"), "prefix": _("Titel"), "suffix": _("Namenszusatz"), "nickname": _("Spitzname"), "organization": _("Firma"), "job_title": _("Position"), "birthday": _("Geburtstag"), "notes": _("Notiz"), "photo": _("Foto")}.get(part, part) }}</span>{% endfor %}{% if x.adds()|length > 8 %}<span>+{{ x.adds()|length - 8 }}</span>{% endif %}</span>{% endif %}
+      {% if x.taken_elsewhere %}<span class="ab-line warn-text">{{ _("Steht schon bei einem anderen Kontakt und bleibt dort:") }} {{ x.taken_elsewhere|join(", ") }}</span>{% endif %}
+      {% if x.why == "group" %}<span class="ab-line muted">{{ _("Gruppe, kein Kontakt") }}</span>{% elif x.why == "empty" %}<span class="ab-line muted">{{ _("ohne Name, Adresse und Nummer") }}</span>{% endif %}
+    </span></div>
+    {% endfor %}
+    {% if steps|length > shown %}<div class="ab-row muted">{{ _("und {n} weitere", n=steps|length - shown) }}</div>{% endif %}
+  </div>
+</details>
+{%- endmacro %}
+{% block content %}
+<main class="page contacts">
+  <p class="ab-back"><a href="/contacts">← {{ _("Adressbuch") }}</a></p>
+  <h1>{{ _("Import prüfen") }}</h1>
+  <p class="s-intro">{{ _("Noch ist nichts gespeichert. Der Import ergänzt nur: Er füllt leere Felder und fügt Nummern, Adressen und Anschriften hinzu, die noch fehlen. Vorhandene Angaben überschreibt er nie.") }} {{ help_link("contact-import") }}</p>
+  {% if filename %}<p class="muted">{{ _("Datei:") }} {{ filename }}</p>{% endif %}
+
+  <div class="im-counts">
+    <span class="im-count"><b>{{ plan.counts.new }}</b> {{ _("neu") }}</span>
+    <span class="im-count"><b>{{ plan.counts.add }}</b> {{ _("werden ergänzt") }}</span>
+    <span class="im-count"><b>{{ plan.counts.same }}</b> {{ _("schon vollständig vorhanden") }}</span>
+    {% if plan.counts.skip %}<span class="im-count"><b>{{ plan.counts.skip }}</b> {{ _("übersprungen") }}</span>{% endif %}
+    {% if photos %}<span class="im-count"><b>{{ photos }}</b> {{ _("mit Foto") }}</span>{% endif %}
+  </div>
+  {% if left %}<p class="notice">{{ _("Diese Spalten der Datei übernimmt die App nicht:") }} {{ left|join(", ") }}</p>{% endif %}
+  {% if plan.counts.over %}<p class="notice">{{ _("Zu viele E-Mail-Adressen (höchstens 100 je Kontakt, 10 000 je Import). Nicht übernommen: {n}", n=plan.counts.over) }}</p>{% endif %}
+  {% if many_photos %}<p class="notice">{{ _("Die Datei enthält mehr als 1 000 Fotos. Die App übernimmt die ersten 1 000.") }}</p>{% endif %}
+  {% if elsewhere %}<p class="notice">{{ _("E-Mail-Adressen, die schon bei einem anderen Kontakt stehen und dort bleiben: {n}", n=elsewhere) }}</p>{% endif %}
+
+  {% if plan.counts.new or plan.counts.add or plan.counts.same %}
+  <form method="post" action="/contacts/import/{{ token }}" class="cf-card im-form">
+    <datalist id="ab-all-tags">{% for t in all_tags %}<option value="{{ t.name }}">{% endfor %}</datalist>
+    <div class="cf-row"><span class="cf-label"><label for="im-tag">{{ _("Tag für alle") }}</label> {{ help_link("contact-import-tags") }}</span><div class="cf-field">
+      <input type="text" id="im-tag" name="tag" maxlength="64" list="ab-all-tags" autocomplete="off" placeholder="{{ _("kein Tag") }}">
+      <p class="cf-hint">{{ _("Tags am Kontakt bekommen auch seine bestätigten Mails.") }}</p></div></div>
+    {% if categories %}<div class="cf-row"><span class="cf-label"><label for="im-cat">{{ _("Kategorien der Datei") }}</label> {{ help_link("contact-import-tags") }}</span><div class="cf-field">
+      <label class="cf-switch"><input type="checkbox" class="switch" role="switch" id="im-cat" name="categories"> <span>{{ _("als Tags übernehmen") }}</span></label>
+      <p class="cf-hint">{{ categories[:12]|join(", ") }}{% if categories|length > 12 %} … (+{{ categories|length - 12 }}){% endif %}</p></div></div>{% endif %}
+    <p class="ab-review-bar"><button type="submit" name="action" value="apply" class="primary">{{ _("Importieren") }}</button>
+      <button type="submit" name="action" value="cancel">{{ _("Abbrechen") }}</button></p>
+  </form>
+  {% else %}
+  <form method="post" action="/contacts/import/{{ token }}"><p class="muted">{{ _("In der Datei steht nichts, was die App übernehmen kann.") }}</p>
+    <button type="submit" name="action" value="cancel">{{ _("Zurück") }}</button></form>
+  {% endif %}
+
+  {% if plan.of("new") %}{{ rows(plan.of("new"), _("Neue Kontakte")) }}{% endif %}
+  {% if plan.of("add") %}{{ rows(plan.of("add"), _("Werden ergänzt")) }}{% endif %}
+  {% if plan.of("same") %}{{ rows(plan.of("same"), _("Schon vollständig vorhanden")) }}{% endif %}
+  {% if plan.of("skip") %}{{ rows(plan.of("skip"), _("Übersprungen")) }}{% endif %}
+</main>
+{% endblock %}

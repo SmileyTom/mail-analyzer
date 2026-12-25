@@ -598,3 +598,24 @@ contact-sort:
     The list sorts by given name or family name and shows names as “given name family name” or
     “family name, given name”. A contact without a family name entered stays under its name.
   more: contacts#liste
+
+contact-import:
+  title: Import into the address book
+  text: >-
+    The app reads vCard and CSV files and shows what the import would do before anything is saved.
+    It only adds and overwrites nothing. You can take the whole import back afterwards.
+  more: contacts#import
+
+contact-import-tags:
+  title: Tags on import
+  text: >-
+    A tag of a contact is also given to its confirmed messages. That is why the app takes the
+    categories of a file over as tags only on request.
+  more: contacts#import
+
+contact-duplicates:
+  title: Possible duplicates
+  text: >-
+    Contacts with the same name or a telephone number in common. If you merge them, the contact
+    that stays takes what it lacks. Undo works for the last merge.
+  more: contacts#dubletten

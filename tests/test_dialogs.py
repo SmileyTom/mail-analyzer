@@ -40,7 +40,7 @@ def test_no_browser_dialogs_in_scripts(path):
 
 def test_every_question_is_wired_up():
     tags = list(_tags())
-    assert len(tags) == 37
+    assert len(tags) == 38
     for name, tag in tags:
         assert "data-confirm=" in tag, (name, tag)
         if tag.startswith("<form"):

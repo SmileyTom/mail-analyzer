@@ -2,7 +2,7 @@
 title: Adressbuch und Kontakte
 section: contacts
 order: 10
-keywords: [Telefon, Telefonnummer, Anschrift, Adresse, Geburtstag, Firma, Nachname, Sortierung, Tags automatisch, ganze Domain, neue Adressen, sichten, Adressbuch, Kontakt, Kontakte, bekannt, Erwartung, lernen, DMARC muss bestehen, vCard, vcf, Import, Export, abweichend]
+keywords: [CSV, Dubletten, doppelt, Foto, Telefon, Telefonnummer, Anschrift, Adresse, Geburtstag, Firma, Nachname, Sortierung, Tags automatisch, ganze Domain, neue Adressen, sichten, Adressbuch, Kontakt, Kontakte, bekannt, Erwartung, lernen, DMARC muss bestehen, vCard, vcf, Import, Export, abweichend]
 summary: >-
   Das Adressbuch hält Namen, E-Mail-Adressen, Telefonnummern und Anschriften. Zu jeder E-Mail-Adresse
   merkt es sich, wie ihre Mails normalerweise bestätigt sind. Gibt sich später jemand als dein Kontakt
@@ -197,19 +197,65 @@ Eine entfernte Adresse nimmt die App nicht wieder auf, bis du sie bei der Domain
   als „✓ bekannt“ markiert, wenn du ihm schon geschrieben oder an mindestens zwei Tagen bestätigte
   Mails von ihm bekommen hast.
 
-## Import und Export (vCard) {#vcard}
+## Import {#import}
 
-Unten im Adressbuch:
+Unten im Adressbuch unter **Import und Export** wählst du eine Datei und klickst auf **Prüfen …**.
+Die App liest zwei Arten von Dateien, wie Adressbuch-Programme, Mail-Dienste und Telefone sie
+exportieren:
 
-- **vCard-Datei (.vcf) importieren:** für vCard-Dateien, wie sie zum Beispiel Apple Kontakte,
-  Outlook, Thunderbird und Google Kontakte exportieren. Vorhandene Adressen werden übersprungen, neue bekommen „Automatisch lernen“
-  und werden gleich mit vorhandenen bestätigten Mails abgeglichen. Höchstens 5 MB pro Datei.
-- **Alle als vCard exportieren** lädt alle Kontakte mit E-Mail-Adresse als eine `.vcf`-Datei herunter.
+| Datei | Was die App daraus liest |
+|---|---|
+| vCard (`.vcf`), Version 2.1, 3.0 und 4.0 | Name mit Vor- und Nachname, Firma, Position, E-Mail-Adressen, Telefonnummern, Anschriften, Webseiten, Geburtstag, Notiz, Kategorien, Foto |
+| CSV (`.csv`) | dieselben Angaben außer dem Foto; die App erkennt die Spalten an ihren Überschriften, deutsch oder englisch |
 
-Die vCard enthält Name, E-Mail-Adressen und Notiz. Telefonnummern, Anschriften und die übrigen Angaben
-überträgt bisher nur der Weg im nächsten Absatz.
+Zuerst siehst du eine **Vorschau**. Gespeichert ist dann noch nichts:
 
-Die Erwartungen selbst nimmt die vCard nicht mit. Dafür gibt es
+- **Neue Kontakte** legt der Import an.
+- **Werden ergänzt:** Die App erkennt einen vorhandenen Kontakt an einer gleichen E-Mail-Adresse oder
+  an der Kennung, die manche Programme in die Datei schreiben – aber nur, wenn auch der Name dieselbe
+  Person sein kann („A. Berg“ und „Anna Berg“ ja, „Anna Berg“ und „Bernd Berg“ nein). Ohne beides
+  genügt der gleiche Name zusammen mit einer gleichen Telefonnummer. Steht eine Person zweimal in der
+  Datei, kommen beide Karten zum selben Kontakt. Der Import füllt dann leere Felder und
+  fügt Nummern, Adressen, Anschriften und Webseiten hinzu, die noch fehlen. **Vorhandene Angaben
+  überschreibt er nie.**
+- **Schon vollständig vorhanden:** nichts zu tun.
+- **Übersprungen:** Karten ohne Name, Adresse und Nummer, und Gruppen.
+- Eine E-Mail-Adresse, die schon bei einem anderen Kontakt steht, bleibt dort.
+- Ein Kontakt bekommt höchstens 100 E-Mail-Adressen, ein Import höchstens 10 000 neue und 1 000 Fotos.
+- Spalten einer CSV-Datei, für die die App kein Feld hat, nennt die Vorschau.
+
+Mit **Tag für alle** bekommen alle Kontakte der Datei einen Tag, zum Beispiel um sie später wiederzufinden.
+Die **Kategorien der Datei** übernimmt die App nur auf Wunsch als Tags: Ein [Tag am Kontakt](#tags) geht
+auch an seine bestätigten Mails.
+
+Neue E-Mail-Adressen bekommen „Automatisch lernen“ und werden gleich mit vorhandenen bestätigten Mails
+abgeglichen. Fotos zeichnet die App neu und verkleinert sie; ein Bild, das sie nicht lesen kann, lässt
+sie weg. Eine Datei darf höchstens 25 MB groß sein und 10 000 Kontakte enthalten.
+
+Unter **Letzte Importe** nimmst du einen Import mit **Rückgängig** zurück: Die dabei angelegten Kontakte
+werden entfernt, Ergänzungen zurückgenommen. Was du seitdem geändert hast, bleibt: ein Feld, eine Nummer
+und auch ein neu angelegter Kontakt, den du bearbeitet oder mit einem anderen zusammengefasst hast.
+
+## Mögliche Dubletten {#dubletten}
+
+Gibt es Kontakte mit demselben Namen oder einer gemeinsamen Telefonnummer, steht im Adressbuch
+**Mögliche Dubletten …** – typischerweise nach einem Import. Die App fasst nichts von selbst zusammen: Du öffnest eine Gruppe, wählst die Kontakte und
+den Namen und klickst auf **Zusammenfassen**. Anders als beim [Zusammenfassen einer Domain](#zusammenfassen)
+gelten die Kontakte hier als dieselbe Person: Vorname, Nachname, Firma, Geburtstag und Foto übernimmt
+der Kontakt, der bleibt, wo sie ihm fehlen, und keine Angabe bekommt einen früheren Namen als
+Bezeichnung. **Rückgängig** geht für das letzte Zusammenfassen.
+
+Sortierst du nach Nachname, bietet **Vor- und Nachnamen übernehmen …** für Kontakte mit einem Namen aus
+zwei oder drei Wörtern eine Aufteilung an. Du kreuzt an, wo sie stimmt; bei einer Firma lässt du sie weg.
+
+## Export (vCard) {#vcard}
+
+**Alle als vCard exportieren** lädt alle Kontakte als eine `.vcf`-Datei herunter, mit Telefonnummern,
+Anschriften, Geburtstag und Foto. Hast du oben einen Tag gewählt, enthält die Datei nur die Kontakte mit
+diesem Tag, an sich selbst, an einer Adresse oder einer Domain. Was die App aus der Karte eines neu importierten Kontakts nicht kennt, hebt sie auf und
+schreibt es beim Export wieder hinein.
+
+Erwartungen, Tags und Domains nimmt die vCard nicht mit. Dafür gibt es
 [Einstellungen → Export & Import](/settings?tab=transfer), das Kontakte samt Erwartungen in eine
 andere Installation bringt.
 

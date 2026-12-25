@@ -434,6 +434,8 @@ def body_limit(path: str, config: AppConfig) -> int:
         return 4 * config.upload.max_size_mb * mb + mb          # several files, like an unpacked zip
     if path.startswith("/compose/") and path.endswith("/attachments"):
         return int(config.compose.limits.max_attachment_mb * mb * 1.4) + mb   # multipart overhead
+    if path == "/contacts/import":
+        return 26 * mb          # vCards with photos (contactsio.MAX_FILE)
     return SMALL_BODY
 
 
@@ -3180,7 +3182,7 @@ def _backup_password_set(config: AppConfig) -> bool:
 
 
 # --------------------------------------------------------------- login routes
-from . import aboutweb, accountsweb, assistantweb, authweb, composeweb, contactsweb, listsweb, mcpweb, previewweb, setupweb  # noqa: E402  (need templates & helpers defined above)
+from . import aboutweb, accountsweb, assistantweb, authweb, composeweb, contactsio, contactsweb, listsweb, mcpweb, previewweb, setupweb  # noqa: E402  (need templates & helpers defined above)
 from . import brandsweb, usersweb  # noqa: E402
 from . import helpweb, keysweb, themeweb  # noqa: E402
 
@@ -3189,6 +3191,7 @@ app.include_router(aboutweb.router)
 app.include_router(authweb.router)
 app.include_router(composeweb.router)
 app.include_router(accountsweb.router)
+app.include_router(contactsio.router)       # before contactsweb: its fixed paths win over /contacts/{id}
 app.include_router(contactsweb.router)
 app.include_router(listsweb.router)
 app.include_router(previewweb.router)

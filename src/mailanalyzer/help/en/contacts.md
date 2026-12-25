@@ -2,7 +2,7 @@
 title: Address book and contacts
 section: contacts
 order: 10
-keywords: [telephone, phone number, postal address, birthday, organisation, family name, sorting, automatic tags, whole domain, new addresses, review, address book, contact, contacts, known, expectation, learn, DMARC must pass, vCard, vcf, import, export, mismatch]
+keywords: [CSV, duplicates, photo, telephone, phone number, postal address, birthday, organisation, family name, sorting, automatic tags, whole domain, new addresses, review, address book, contact, contacts, known, expectation, learn, DMARC must pass, vCard, vcf, import, export, mismatch]
 summary: >-
   The address book holds names, e-mail addresses, telephone numbers and postal addresses. For every
   e-mail address it remembers how its mail is normally authenticated. If someone later poses as your
@@ -191,21 +191,63 @@ The app doesn't add a removed address again until you allow it again at the doma
 - A known sender who isn't in your address book yet is marked “✓ known” in the simple view if you've
   written to them before or received confirmed mail from them on at least two different days.
 
-## Import and export (vCard) {#vcard}
+## Import {#import}
 
-At the bottom of the address book:
+At the bottom of the address book, under **Import and export**, choose a file and click **Check …**.
+The app reads two kinds of files as address book programs, mail services and phones export them:
 
-- **Import vCard file (.vcf):** for vCard files as exported by, for example, Apple Contacts, Outlook,
-  Thunderbird and Google Contacts.
-  Existing addresses are skipped; new ones get “Learn automatically” and are matched against
-  confirmed messages you already have. At most 5 MB per file.
-- **Export all as vCard** downloads all contacts with an e-mail address as one `.vcf` file.
+| File | What the app reads from it |
+|---|---|
+| vCard (`.vcf`), versions 2.1, 3.0 and 4.0 | name with given and family name, organisation, job title, e-mail addresses, telephone numbers, postal addresses, web pages, birthday, note, categories, photo |
+| CSV (`.csv`) | the same details except the photo; the app recognises the columns by their headings, German or English |
 
-The vCard holds name, e-mail addresses and note. Telephone numbers, postal addresses and the other details
-are so far carried only by the way in the next paragraph.
+First you see a **preview**. Nothing is saved at that point:
 
-The vCard doesn't carry the expectations. For that there's
-[Settings → Export & import](/settings?tab=transfer), which brings contacts including their
-expectations into another installation.
+- **New contacts** are created by the import.
+- **Get additions:** the app recognises a contact that is there by a same e-mail address or by the
+  identifier some programs write into the file – but only if the name can be the same person as well
+  (“A. Berg” and “Anna Berg” yes, “Anna Berg” and “Bernd Berg” no). Without either, the same name
+  together with a same telephone number is enough. If a person is in the file twice, both cards go to
+  the same contact. The import then fills empty fields and adds numbers,
+  addresses, postal addresses and web pages that are missing. **It never overwrites what is there.**
+- **Already there completely:** nothing to do.
+- **Skipped:** cards without name, address and number, and groups.
+- An e-mail address that already belongs to another contact stays there.
+- A contact gets at most 100 e-mail addresses, an import at most 10,000 new ones and 1,000 photos.
+- The preview names the columns of a CSV file for which the app has no field.
+
+**Tag for all** gives every contact of the file a tag, for example to find them again later. The
+**categories of the file** are taken over as tags only on request: a [tag of a contact](#tags) is also given
+to its confirmed messages.
+
+New e-mail addresses get “Learn automatically” and are compared with confirmed mail that is there right
+away. The app draws photos anew and makes them smaller; a picture it cannot read is left out. A file may
+be at most 25 MB and hold 10,000 contacts.
+
+Under **Recent imports** you take an import back with **Undo**: the contacts it created are removed, what
+it added is taken back. What you have changed since stays: a field, a number, and also a newly created
+contact that you have edited or merged with another one.
+
+## Possible duplicates {#dubletten}
+
+If there are contacts with the same name or a telephone number in common, the address book shows
+**Possible duplicates …** – typically after an import. The app merges nothing by itself: you open a group, choose the contacts and the name and click
+**Merge**. Unlike [merging a domain](#zusammenfassen), the contacts count as the same person here: the
+contact that stays takes given name, family name, organisation, birthday and photo where it lacks them,
+and no detail gets a former name as its label. **Undo** works for the last merge.
+
+If you sort by family name, **Take over given and family names …** offers a split for contacts with a name
+of two or three words. You tick where it is right; for a company you leave it out.
+
+## Export (vCard) {#vcard}
+
+**Export all as vCard** downloads all contacts as one `.vcf` file, with telephone numbers, postal
+addresses, birthday and photo. If you have chosen a tag at the top, the file holds only the contacts with
+that tag, on itself, on an address or on a domain. What the app does not know from the card of a newly imported contact it keeps and writes back on
+export.
+
+The vCard does not carry expectations, tags and domains. For that there is
+[Settings → Export & import](/settings?tab=transfer), which moves contacts together with their expectations
+to another installation.
 
 Deleting a contact only removes the entry – the messages stay.

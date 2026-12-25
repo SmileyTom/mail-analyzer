@@ -3,6 +3,10 @@
 {%- set parts = (name or "?").split() -%}
 {{ (parts[0][:1] ~ (parts[-1][:1] if parts|length > 1 else ""))|upper }}
 {%- endmacro %}
+{# the photo of a contact where it has one, else its initials #}
+{% macro avatar(c, big=false) -%}
+<span class="ab-avatar{% if big %} big{% endif %}{% if c.photo_sha %} has-photo{% endif %}">{% if c.photo_sha %}<img src="/contacts/photo/{{ c.photo_sha }}{% if big %}?s=full{% endif %}" alt="" loading="lazy" decoding="async" width="{{ 46 if big else 34 }}" height="{{ 46 if big else 34 }}">{% else %}{{ initials(c.name) }}{% endif %}</span>
+{%- endmacro %}
 {% macro mails(a) -%}
 {% if counts.get(a.address) %}<a href="/mail?view=all&q={{ ('from:' ~ a.address)|urlencode }}" class="ab-count" title="{{ _("Mails von") }} {{ a.address }}">{{ counts[a.address] }} ✉</a>{% else %}<span class="ab-count muted">0 ✉</span>{% endif %}
 {%- endmacro %}

@@ -12,8 +12,8 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import contactedit as ce
 from .. import contactfields as cf
+from .. import contactimport as ci
 from .. import contacts as cs
-from .. import vcard
 from ..db import session_scope
 from ..models import Contact, ContactAddress, ContactDomain, ContactPhone, ContactPostal, Message, Tag, utcnow
 from ..search import ESC, contains_pattern
@@ -115,9 +115,11 @@ def _mail_counts(s, addresses: list[str]) -> dict[str, int]:
 
 @router.get("/contacts")
 def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = "", imported: int | None = None,
-                  tag: str = "", new: int = 0):
+                  tag: str = "", new: int = 0, added: int = 0, imp: int = 0, undone: int = 0, kept: int = 0):
     with request.app.state.factory() as s:
         fresh = cs.new_addresses(s)
+        from . import contactsio
+        contactsio.tidy(contactsio._folder(request))
         ui = effective_ui(s, request.app.state.config)
         view = view_of(s)
         base = {"q": q, "saved": saved, "error": _tr(error, ui.language), "imported": imported,
@@ -161,7 +163,8 @@ def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = ""
             "letters": {c.id: _letter(_sorted_by(c, view)) for c in rows}, "tag": chosen,
             "shown": {c.id: _shown(c, view) for c in rows},
             "bar": _letter_bar({_letter(_sorted_by(c, view)) for c in rows}) if len(rows) >= BAR_FROM else [],
-            "same": len(ce.same_domain(s)),
+            "same": len(ce.same_domain(s)), "added": added, "imp": imp, "undone": undone, "kept": kept,
+            "imports": ci.recent(s), "doubles": len(ci.duplicates(s)), "nameless": len(ci.name_suggestions(s)),
             "book_tags": [t for t in s.scalars(select(Tag).order_by(func.lower(Tag.name))) if t.id in used],
         })
 
@@ -534,14 +537,22 @@ async def contact_undo(request: Request):
 
 
 @router.get("/contacts/merge")
-def merge_page(request: Request, domain: str = "", error: str = ""):
-    """Contacts of one domain become one: first the domains, then what belongs to the chosen one."""
+def merge_page(request: Request, domain: str = "", error: str = "", ids: str = ""):
+    """Contacts of one domain become one: first the domains, then what belongs to the chosen one.
+    With ``ids``: contacts that are the same person (from the page of possible duplicates)."""
     with request.app.state.factory() as s:
         groups = ce.same_domain(s)
         group = next((g for g in groups if g["domain"] == domain), None)
+        chosen = [int(x) for x in ids.split(",") if x.isdigit() and len(x) < 10][:ce.MAX_MERGE]
         rows = ce.load(s, group["ids"]) if group else []
+        if chosen and not group:
+            rows = ce.load(s, chosen)
+            if len(rows) > 1:
+                group = {"domain": "", "ids": {c.id for c in rows}, "freemail": False, "person": True}
+            else:
+                rows = []
         return _templates().TemplateResponse(request, "contacts_merge.html", {
-            "groups": groups, "group": group, "rows": rows, "error": error, "last": ce.last_merge(s),
+            "groups": groups, "group": group, "rows": rows, "error": _tr(error, _lang(request, s)), "last": ce.last_merge(s),
             "has_domain": group is not None and s.scalar(select(ContactDomain.id).where(
                 ContactDomain.domain == group["domain"])) is not None,
             "counts": _mail_counts(s, [a.address for c in rows for a in c.addresses]),
@@ -553,12 +564,14 @@ async def merge_save(request: Request):
     form = await request.form()
     ids = [int(x) for x in form.getlist("id") if str(x).isdigit() and len(str(x)) < 10]
     domain = str(form.get("domain") or "")[:255]
+    person = form.get("person") == "1"
     with session_scope(request.app.state.factory) as s:
         try:
-            cid, _ = ce.merge(s, ids, str(form.get("name") or ""), domain if form.get("whole") else "")
+            cid, _ = ce.merge(s, ids, str(form.get("name") or ""), domain if form.get("whole") else "", person=person)
         except ce.EditError as exc:
             s.rollback()
-            return RedirectResponse("/contacts/merge?" + urlencode({"domain": domain, "error": ce.ERRORS[exc.key]}), status_code=303)
+            back = {"ids": ",".join(map(str, ids))} if person else {"domain": domain}
+            return RedirectResponse("/contacts/merge?" + urlencode({**back, "error": ce.ERRORS[exc.key]}), status_code=303)
     return _back(cid, merged=1)
 
 
@@ -598,75 +611,3 @@ def contacts_json(request: Request, q: str = "", limit: int = 50):
             .where(or_(func.lower(Contact.name).like(like, escape=ESC), ContactAddress.address.like(like, escape=ESC)))
             .order_by(func.lower(Contact.name), ContactAddress.address).limit(max(1, min(limit, 500)))).all()
     return [{"name": n, "address": a, "label": lab} for n, a, lab in rows]
-
-
-# ------------------------------------------------------------------- vCard
-@router.get("/contacts/export.vcf")
-def contacts_export(request: Request):
-    with request.app.state.factory() as s:
-        rows = list(s.scalars(select(Contact).options(selectinload(Contact.addresses))
-                              .order_by(func.lower(Contact.name))))
-        body = vcard.dump([(c.name, c.notes, [(a.address, a.label) for a in c.addresses]) for c in rows if c.addresses])
-    return Response(body, media_type="text/vcard; charset=utf-8",
-                    headers={"Content-Disposition": 'attachment; filename="mail-analyzer-kontakte.vcf"'})
-
-
-@router.post("/contacts/import")
-async def contacts_import(request: Request, file: UploadFile = File(...)):
-    raw = await file.read(5_000_001)
-    if len(raw) > 5_000_000:
-        return _back(None, error="Datei zu groß (höchstens 5 MB)")
-    try:
-        cards = await run_in_threadpool(vcard.parse, raw.decode("utf-8", errors="replace"))
-    except ValueError as exc:
-        return _back(None, error=str(exc))
-    if len(cards) > MAX_CARDS:
-        return _back(None, error="Zu viele Kontakte in der Datei (höchstens 10 000)")
-    # addresses, not cards, make the contact page long: one card with 200 000 addresses (SR5 D5-03)
-    if sum(len(a) for _, _, a in cards) > MAX_FILE_ADDRESSES or any(len(a) > MAX_CARD_ADDRESSES for _, _, a in cards):
-        return _back(None, error="Zu viele Adressen in der Datei (höchstens 10 000, 100 pro Kontakt)")
-    # off the event loop: a big file must not stall the app for everybody (SR4 A4-07)
-    added = await run_in_threadpool(_import_cards, request.app.state.factory, cards)
-    return RedirectResponse("/contacts?" + urlencode({"imported": added}), status_code=303)
-
-
-MAX_CARDS = 10_000
-MAX_FILE_ADDRESSES = 10_000
-MAX_CARD_ADDRESSES = 100
-
-
-def _import_cards(factory, cards) -> int:
-    """New contacts for addresses not in the address book yet. One query for the
-    existing addresses; an address twice in the file is taken once; only
-    addresses with mail are learned from and rechecked (SR4 A4-07, D4-07)."""
-    with session_scope(factory) as s:
-        taken = set(s.scalars(select(ContactAddress.address)))
-        plan = []
-        for name, notes, addrs in cards:
-            fresh = []
-            for a, lab in addrs:
-                n = cs.norm_address(a)
-                if n and len(n) <= 254 and n not in taken:
-                    taken.add(n)
-                    fresh.append((n, lab))
-            if fresh:
-                plan.append(((name or fresh[0][0])[:256], notes, fresh))
-        wanted = [a for _, _, fresh in plan for a, _ in fresh]
-        with_mail: set[str] = set()
-        sender = func.lower(Message.from_addr)
-        for i in range(0, len(wanted), 500):
-            with_mail |= set(s.scalars(select(sender).where(sender.in_(wanted[i:i + 500])).distinct()))
-        learn = []
-        for name, notes, fresh in plan:
-            c = Contact(name=name, notes=notes, source="import")
-            s.add(c)
-            for a, lab in fresh:
-                ca = ContactAddress(address=a, label=lab, expect_mode="learn", deviation_count=0)
-                c.addresses.append(ca)
-                if a in with_mail:
-                    learn.append(ca)
-        s.flush()
-        for ca in learn:
-            cs.set_expectation(s, ca, "learn")
-            cs.recheck_address(s, ca.address)
-        return len(plan)

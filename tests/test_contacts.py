@@ -95,10 +95,26 @@ def test_vcard_roundtrip():
             "EMAIL;TYPE=WORK:a.berg@firma.example\r\nNOTE:Tennis\\, Verein\r\nEND:VCARD\r\n"
             "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ohne Mail\r\nEND:VCARD\r\n")
     cards = vcard.parse(text)
-    assert cards == [("Anna Berg", "Tennis, Verein", [("anna@example.org", "privat"), ("a.berg@firma.example", "Arbeit")])]
-    assert vcard.parse(vcard.dump(cards)) == cards
+    assert [(c.shown, c.notes, c.emails) for c in cards] == [
+        ("Anna Berg", "Tennis, Verein", [("anna@example.org", "privat"), ("a.berg@firma.example", "Arbeit")]),
+        ("Ohne Mail", "", [])]          # a card needs no e-mail address any more
+    again = vcard.parse(vcard.dump(cards))
+    assert [(c.shown, c.notes, c.emails, c.given, c.family) for c in again] == [
+        (c.shown, c.notes, c.emails, c.given, c.family) for c in cards]
     with pytest.raises(ValueError):
         vcard.parse("name,email\n")
+
+
+def do_import(client, text, name="k.vcf", **options) -> str:
+    """Upload, look at the preview, confirm; returns the address the import ends at."""
+    data = text if isinstance(text, bytes) else text.encode()
+    r = client.post("/contacts/import", headers=ORIGIN, follow_redirects=False, files={"file": (name, data, "text/plain")})
+    where = r.headers["location"]
+    if not where.startswith("/contacts/import/"):
+        return where
+    assert client.get(where).status_code == 200
+    r = client.post(where, headers=ORIGIN, follow_redirects=False, data={"action": "apply", **options})
+    return r.headers["location"]
 
 
 @pytest.fixture
@@ -146,10 +162,10 @@ def test_address_book_pages_and_filters(client):
     cid = int(r.headers["location"].split("/contacts/")[1].split("?")[0])
     assert "DMARC muss bestehen" in client.get(f"/contacts/{cid}").text
     vcf = client.get("/contacts/export.vcf").text
-    assert "EMAIL;TYPE=INTERNET:kasse@verein.example" in vcf and "FN:Anna Berg" in vcf
-    imp = client.post("/contacts/import", headers=ORIGIN, follow_redirects=False,
-                      files={"file": ("k.vcf", vcf.replace("kasse@verein", "neu@verein") .encode(), "text/vcard")})
-    assert imp.headers["location"] == "/contacts?imported=1"
+    assert "FN:Anna Berg" in vcf
+    assert "TYPE=INTERNET:kasse@verein.example" in vcf
+    imp = do_import(client, vcf.replace("kasse@verein", "neu@verein"))
+    assert "imported=0&added=1" in imp          # the same contact (its UID): the new address comes to it
     client.post(f"/contacts/{cid}/delete", headers=ORIGIN)
     assert "kasse@verein.example" not in client.get("/contacts").text
     picker = client.get("/contacts.json", params={"q": "anna"}).json()

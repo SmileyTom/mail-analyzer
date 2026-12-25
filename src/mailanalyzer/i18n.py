@@ -3192,3 +3192,64 @@ EN.update({
     "Noch nichts gelernt": "Nothing learned yet", "unbekannte Erwartung": "unknown expectation",
     "Das ist keine gültige E-Mail-Adresse oder Domain": "This is not a valid e-mail address or domain",
 })
+
+# ------------------------------------------------------------- address book: import, export, duplicates
+EN.update({
+    "Aus den ausgewählten Kontakten wird einer. Adressen, Nummern, Anschriften, Notizen und Tags bleiben erhalten. Vorname, Nachname, Firma, Geburtstag und Foto übernimmt der Kontakt, der bleibt, wo sie ihm fehlen. Du kannst es danach rückgängig machen.":
+        "The selected contacts become one. Addresses, numbers, postal addresses, notes and tags are kept. The contact that stays takes given name, family name, organisation, birthday and photo where it lacks them. You can undo it afterwards.",
+    "Bei diesen Kontakten ist nur ein Name eingetragen. Die App schlägt vor, wie er sich in Vorname und Nachname teilt. Wähle aus, wo das stimmt; dann lassen sich die Kontakte nach Nachname sortieren. Der angezeigte Name bleibt, wie er ist.":
+        "These contacts have only a name entered. The app suggests how it splits into given name and family name. Select where that is right; the contacts can then be sorted by family name. The name shown stays as it is.",
+    "Datei importieren (.vcf oder .csv)": "Import a file (.vcf or .csv)", "Datei:": "File:",
+    "Der Import ist zurückgenommen.": "The import has been taken back.",
+    "Diese Kontakte haben denselben Namen oder eine gemeinsame Telefonnummer. Ob es dieselbe Person ist, entscheidest du: Die App fasst nichts von selbst zusammen.":
+        "These contacts have the same name or a telephone number in common. Whether it is the same person is for you to decide: the app merges nothing by itself.",
+    "Diese Spalten der Datei übernimmt die App nicht:": "The app does not take these columns of the file:",
+    "Dieselbe Person?": "The same person?",
+    "Diesen Import rückgängig machen? Die dabei angelegten Kontakte werden entfernt, Ergänzungen zurückgenommen.":
+        "Undo this import? The contacts it created are removed, what it added is taken back.",
+    "Foto": "Photo", "Für ausgewählte übernehmen": "Apply to the selected ones",
+    "Für vCard- und CSV-Dateien, wie Adressbuch-Programme und Telefone sie exportieren. Vor dem Speichern zeigt die App, was der Import tun würde.":
+        "For vCard and CSV files as address book programs and phones export them. Before anything is saved the app shows what the import would do.",
+    "Gruppe, kein Kontakt": "a group, not a contact", "Import prüfen": "Check the import", "Import rückgängig": "Undo import",
+    "In der Datei steht nichts, was die App übernehmen kann.": "The file holds nothing the app can take.",
+    "Kategorien der Datei": "Categories of the file", "Keine möglichen Dubletten gefunden.": "No possible duplicates found.",
+    "Kontakte mit diesem Tag als vCard exportieren": "Export the contacts with this tag as vCard",
+    "Letzte Importe": "Recent imports", "Mögliche Dubletten": "Possible duplicates", "Mögliche Dubletten …": "Possible duplicates …",
+    "Neue Kontakte": "New contacts", "Nichts vorzuschlagen.": "Nothing to suggest.",
+    "Noch ist nichts gespeichert. Der Import ergänzt nur: Er füllt leere Felder und fügt Nummern, Adressen und Anschriften hinzu, die noch fehlen. Vorhandene Angaben überschreibt er nie.":
+        "Nothing is saved yet. The import only adds: it fills empty fields and adds numbers, addresses and postal addresses that are missing. It never overwrites what is there.",
+    "Prüfen …": "Check …", "Schon vollständig vorhanden": "Already there completely",
+    "Steht schon bei einem anderen Kontakt und bleibt dort:": "Already belongs to another contact and stays there:",
+    "Tag für alle": "Tag for all", "Tags am Kontakt bekommen auch seine bestätigten Mails.": "Tags of a contact are also given to its confirmed messages.",
+    "Vor- und Nachnamen": "Given and family names", "Vor- und Nachnamen übernehmen": "Take over given and family names",
+    "Vor- und Nachnamen übernehmen …": "Take over given and family names …", "Werden ergänzt": "Get additions",
+    "als Tags übernehmen": "take over as tags", "derselbe Kontakt": "the same contact",
+    "gleiche E-Mail-Adresse": "same e-mail address", "gleiche Nummer": "same number", "gleicher Name": "same name",
+    "gleicher Name und gleiche Nummer": "same name and same number", "kein Tag": "no tag",
+    "ohne Name, Adresse und Nummer": "without name, address and number", "schon vollständig vorhanden": "already there completely",
+    "zurückgenommen": "taken back", "Übersprungen": "Skipped",
+    "übersprungen": "skipped",
+    # with placeholders (not found by the test of the templates)
+    "Import abgeschlossen. Neu: {new}, ergänzt: {added}.": "Import finished. New: {new}, with additions: {added}.",
+    "werden ergänzt": "get additions", "mit Foto": "with a photo",
+    "Übernommen: {n}": "Applied: {n}", "neu: {n}": "new: {n}", "ergänzt: {n}": "additions: {n}",
+    "E-Mail-Adressen, die schon bei einem anderen Kontakt stehen und dort bleiben: {n}":
+        "E-mail addresses that already belong to another contact and stay there: {n}",
+    "und {n} weitere": "and {n} more", "Kontakte ohne eingetragenen Nachnamen: {n}": "Contacts without a family name entered: {n}",
+    "Seitdem geänderte Kontakte bleiben: {n}": "Contacts changed since then stay: {n}",
+    "Zu viele E-Mail-Adressen (höchstens 100 je Kontakt, 10 000 je Import). Nicht übernommen: {n}":
+        "Too many e-mail addresses (at most 100 per contact, 10,000 per import). Not taken: {n}",
+    "Die Datei enthält mehr als 1 000 Fotos. Die App übernimmt die ersten 1 000.": "The file holds more than 1,000 photos. The app takes the first 1,000.",
+    # labels the readers give to numbers and addresses
+    "Fax privat": "home fax", "Zentrale": "main", "Auto": "car", "weitere": "other", "Pager": "pager",
+    # errors
+    "Datei zu groß (höchstens 25 MB)": "File too large (at most 25 MB)",
+    "In der Datei stehen keine Kontakte": "The file holds no contacts",
+    "Die Datei liegt nicht mehr vor. Bitte noch einmal auswählen.": "The file is no longer there. Please choose it again.",
+    "Dieser Import lässt sich nicht mehr rückgängig machen": "This import can no longer be undone",
+    "Die CSV-Datei lässt sich nicht lesen": "The CSV file cannot be read",
+    "Keine CSV-Datei mit Kontakten": "Not a CSV file with contacts",
+    "Das Bild ist zu groß (höchstens 5 MB)": "The picture is too large (at most 5 MB)",
+    "Das Bild hat zu viele Bildpunkte": "The picture has too many pixels",
+    "Das ist kein Bild, das die App lesen kann (JPEG, PNG, WebP oder GIF)": "This is not a picture the app can read (JPEG, PNG, WebP or GIF)",
+})

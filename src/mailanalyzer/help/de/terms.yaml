@@ -605,3 +605,24 @@ contact-sort:
     Die Liste sortiert nach Vorname oder Nachname und zeigt Namen als „Vorname Nachname“ oder
     „Nachname, Vorname“. Ein Kontakt ohne eingetragenen Nachnamen steht unter seinem Namen.
   more: contacts#liste
+
+contact-import:
+  title: Import in das Adressbuch
+  text: >-
+    Die App liest vCard- und CSV-Dateien und zeigt vor dem Speichern, was der Import tun würde. Er
+    ergänzt nur und überschreibt nichts. Den ganzen Import kannst du danach zurücknehmen.
+  more: contacts#import
+
+contact-import-tags:
+  title: Tags beim Import
+  text: >-
+    Ein Tag am Kontakt geht auch an seine bestätigten Mails. Kategorien einer Datei übernimmt die
+    App deshalb nur auf Wunsch als Tags.
+  more: contacts#import
+
+contact-duplicates:
+  title: Mögliche Dubletten
+  text: >-
+    Kontakte mit demselben Namen oder einer gemeinsamen Telefonnummer. Fasst du sie zusammen,
+    übernimmt der Kontakt, der bleibt, was ihm fehlt. Rückgängig geht für das letzte Zusammenfassen.
+  more: contacts#dubletten

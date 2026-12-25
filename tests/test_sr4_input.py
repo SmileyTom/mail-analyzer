@@ -117,25 +117,28 @@ def test_ai_base_url_check_and_connection_see_the_same_host():
 # ---------------------------------------------------------------- A4-07 / D4-06 / D4-07
 def test_vcard_export_escapes_every_line_break():
     from mailanalyzer import vcard
-    text = vcard.dump([("Anna", "Zeile 1\rBEGIN:VCARD\rFN:Versteckt\rEMAIL:x@evil.example\rEND:VCARD\r\nZeile 2",
-                        [("anna@example.org", None)])])
+    text = vcard.dump([vcard.Card(name="Anna", emails=[("anna@example.org", None)],
+                                  notes="Zeile 1\rBEGIN:VCARD\rFN:Versteckt\rEMAIL:x@evil.example\rEND:VCARD\r\nZeile 2",
+                                  extra=["X-OK:1", "END:VCARD", "X-BAD:1\r\nBEGIN:VCARD", "kein kopf"])])
     cards = vcard.parse(text)
-    assert len(cards) == 1 and cards[0][1].count("\n") == 5 and cards[0][1].endswith("Zeile 2")
+    assert len(cards) == 1 and cards[0].notes.count("\n") == 5 and cards[0].notes.endswith("Zeile 2")
+    assert cards[0].extra == ["X-OK:1"]         # a kept line cannot end the card or begin another
 
 
 def test_vcard_import_dedupes_skips_long_addresses_and_is_bounded(client):  # noqa: F811
-    from mailanalyzer.web import contactsweb
+    from mailanalyzer import vcard
+    from test_contacts import do_import
     long_addr = "a" * 250 + "@example.org"
     vcf = ("BEGIN:VCARD\r\nFN:Eins\r\nEMAIL:dup@example.org\r\nEMAIL:dup@example.org\r\nEND:VCARD\r\n"
            "BEGIN:VCARD\r\nFN:Zwei\r\nEMAIL:DUP@example.org\r\nEND:VCARD\r\n"
            f"BEGIN:VCARD\r\nFN:Lang\r\nEMAIL:{long_addr}\r\nEND:VCARD\r\n")
-    r = client.post("/contacts/import", headers=ORIGIN, follow_redirects=False,
-                    files={"file": ("k.vcf", vcf.encode(), "text/vcard")})
-    assert r.headers["location"] == "/contacts?imported=1"
+    # the address is taken once; "Zwei" is another name, so another contact (without it);
+    # "Lang" has no usable address left: a contact with only its name
+    assert "imported=3&added=0" in do_import(client, vcf)
     with client.app.state.factory() as s:
         assert list(s.scalars(select(ContactAddress.address))) == ["dup@example.org"]
     many = "".join(f"BEGIN:VCARD\r\nEMAIL:p{i}@example.org\r\nEND:VCARD\r\n"
-                   for i in range(contactsweb.MAX_CARDS + 1))
+                   for i in range(vcard.MAX_CARDS + 1))
     r = client.post("/contacts/import", headers=ORIGIN, follow_redirects=False,
                     files={"file": ("k.vcf", many.encode(), "text/vcard")})
     assert "error=" in r.headers["location"]

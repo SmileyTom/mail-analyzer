@@ -185,8 +185,10 @@ async def users_delete(request: Request, user_id: int):
             raise users.UserError("Zum Löschen den Benutzernamen eintippen")
         if u.id == request.state.user_id:
             raise users.UserError("Das eigene Konto lässt sich nicht löschen")
-        name = u.label
+        name, uid = u.label, u.id
         users.delete_user(s, u)
+        from . import contactsio
+        contactsio.forget_user(request.app.state.config.data_dir, uid)      # files waiting for an import preview
         return name
     try:
         name = await run_in_threadpool(_with_user, request, user_id, delete)

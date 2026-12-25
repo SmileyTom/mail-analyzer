@@ -7,6 +7,19 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Added
 
+- **Address book: import with a preview, from vCard and CSV.** The import reads vCard 2.1, 3.0 and 4.0
+  (also older files in the Windows encoding) and CSV files as address book programs, mail services and
+  phones export them, with German or English headings: names, e-mail addresses, telephone numbers, postal
+  addresses, web pages, birthday, note, categories and photo. A preview shows what would happen before
+  anything is saved: new contacts, contacts that get additions, and what is skipped. An import only adds –
+  it fills empty fields and never overwrites – and can be taken back as a whole. Categories become tags
+  only on request. What a card holds that the app has no field for is kept and written out again.
+- **Address book: photos, full vCard export, possible duplicates.** Photos of contacts are drawn anew by
+  the app (JPEG, at most 512 × 512, without the data a picture carries along) and shown in the list and on
+  the contact page. The vCard export carries all fields and the photo, for all contacts or those of one
+  tag. “Possible duplicates” lists contacts with the same name or a telephone number in common; merged as
+  the same person, the contact that stays takes what it lacks, with undo. For sorting by family name the
+  app offers to split names into given and family name – you tick where that is right.
 - **Address book: telephone numbers, postal addresses and more.** A contact now holds several
   telephone numbers and postal addresses, each with a label, plus given name, family name, organisation,
   job title, birthday (with or without a year) and web pages. A contact no longer needs an e-mail address:
@@ -100,6 +113,8 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Changed
 
+- Address book: importing a vCard file now shows a preview first; cards without an e-mail address are
+  imported too, and an address that is there already no longer makes the import skip the rest of its card.
 - **Searching without reloading the page:** the search, its place, its order and turning pages only replace the list;
   the open message stays, and the back button leads through the searches. The header of the list is more compact, and on the phone
   the field takes the whole width while you type.

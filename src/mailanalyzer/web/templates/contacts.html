@@ -1,11 +1,14 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Adressbuch – mail-analyzer") }}{% endblock %}
-{% from "_book.html" import initials, mails, tagfield, tagshow with context %}
+{% from "_book.html" import avatar, initials, mails, tagfield, tagshow with context %}
 {% block content %}
 <main class="page contacts">
   {% if saved %}<p class="notice ok">{{ _("Gespeichert") }} ✓</p>{% endif %}
   {% if error %}<p class="notice bad">{{ _(error) }}</p>{% endif %}
-  {% if imported is not none %}<p class="notice ok">{{ imported }} {{ _("Kontakte importiert") }}</p>{% endif %}
+  {% if imported is not none %}<form method="post" action="/contacts/imports/{{ imp }}/undo" class="notice ok ab-apply">
+    <span>{{ _("Import abgeschlossen. Neu: {new}, ergänzt: {added}.", new=imported, added=added) }}</span>
+    {% if imp %}<button type="submit">{{ _("Import rückgängig") }}</button>{% endif %}</form>{% endif %}
+  {% if undone %}<p class="notice ok">{{ _("Der Import ist zurückgenommen.") }} ✓{% if kept %} {{ _("Seitdem geänderte Kontakte bleiben: {n}", n=kept) }}{% endif %}</p>{% endif %}
 
   {% if all_tags is defined %}<datalist id="ab-all-tags">{% for t in all_tags %}<option value="{{ t.name }}">{% endfor %}</datalist>{% endif %}
   {% if review is defined %}
@@ -65,6 +68,8 @@
   </div>{% endif %}
 
   {% if same %}<p class="ab-merge"><a href="/contacts/merge">{{ icon("merge") }} {{ _("Kontakte zusammenfassen …") }}</a> <span class="muted">{{ _("Domains mit mehreren Kontakten: {n}", n=same) }}</span> {{ help_link("contact-merge") }}</p>{% endif %}
+  {% if doubles %}<p class="ab-merge"><a href="/contacts/duplicates">{{ icon("merge") }} {{ _("Mögliche Dubletten …") }}</a> <span class="muted">{{ doubles }}</span> {{ help_link("contact-duplicates") }}</p>{% endif %}
+  {% if nameless and view.sort == "family" %}<p class="ab-merge"><a href="/contacts/names">{{ icon("person") }} {{ _("Vor- und Nachnamen übernehmen …") }}</a> <span class="muted">{{ _("Kontakte ohne eingetragenen Nachnamen: {n}", n=nameless) }}</span></p>{% endif %}
   {% if rows %}
   {% if bar %}<nav class="ab-bar" aria-label="{{ _("Zu einem Buchstaben springen") }}">{% for l, on in bar %}{% if on %}<a href="#letter-{{ l|replace('#', '0') }}" data-letter="{{ l }}">{{ l }}</a>{% else %}<a data-letter="{{ l }}" aria-disabled="true">{{ l }}</a>{% endif %}{% endfor %}</nav>{% endif %}
   <div class="s-box ab-list{% if bar %} with-bar{% endif %}">
@@ -74,7 +79,7 @@
     {% if first != ns.letter %}{% set ns.letter = first %}<div class="ab-letter" data-letter="{{ first }}" id="letter-{{ first|replace('#', '0') }}">{{ first }}</div>{% endif %}
     {% set bad = c.addresses|selectattr("last_result", "equalto", "mismatch")|list %}
     <div class="ab-row{% if bad %} bad{% endif %}" data-ab-text="{{ ([c.name, c.given_name, c.family_name, c.nickname, c.organization]|select|join(' ') ~ ' ' ~ c.addresses|map(attribute='address')|join(' ') ~ ' ' ~ c.addresses|map(attribute='label')|select|join(' ') ~ ' ' ~ c.domains|map(attribute='domain')|join(' ') ~ ' ' ~ c.phones|map(attribute='number')|join(' ') ~ ' ' ~ c.postals|map(attribute='city')|select|join(' ') ~ ' ' ~ c.postals|map(attribute='postal_code')|select|join(' ') ~ ' ' ~ c.postals|map(attribute='street')|select|join(' '))|lower }}" data-ab-digits="{{ c.phones|map(attribute='number_norm')|join(' ')|replace('+', '') }}">
-      <span class="ab-avatar">{{ initials(c.name) }}</span>
+      {{ avatar(c) }}
       <div class="ab-main">
         <a class="ab-name" href="/contacts/{{ c.id }}">{{ shown[c.id] }}</a> {{ tagshow(c.tags) }}
         {% if c.organization and c.organization != c.name or c.phones %}<div class="ab-line ab-facts">
@@ -102,12 +107,17 @@
     <summary>{{ _("Import und Export") }}</summary>
     <div class="vcard-io">
       <form method="post" action="/contacts/import" enctype="multipart/form-data" class="inline-form">
-        <label>{{ _("vCard-Datei (.vcf) importieren") }} <input type="file" name="file" accept=".vcf,text/vcard" required></label>
-        <button type="submit">{{ _("Importieren") }}</button>
+        <label>{{ _("Datei importieren (.vcf oder .csv)") }} <input type="file" name="file" accept=".vcf,.csv,text/vcard,text/csv" required></label>
+        <button type="submit">{{ _("Prüfen …") }}</button>
       </form>
-      <a class="btn" href="/contacts/export.vcf">{{ _("Alle als vCard exportieren") }}</a>
+      <a class="btn" href="/contacts/export.vcf{% if tag %}?tag={{ tag }}{% endif %}">{{ _("Kontakte mit diesem Tag als vCard exportieren") if tag else _("Alle als vCard exportieren") }}</a>
     </div>
-    <p class="muted small">{{ _("Für vCard-Dateien, wie Adressbuch-Programme sie exportieren. Vorhandene Adressen werden beim Import übersprungen.") }}</p>
+    <p class="muted small">{{ _("Für vCard- und CSV-Dateien, wie Adressbuch-Programme und Telefone sie exportieren. Vor dem Speichern zeigt die App, was der Import tun würde.") }} {{ help_link("contact-import") }}</p>
+    {% if imports %}<div class="im-recent"><h3>{{ _("Letzte Importe") }}</h3>
+      {% for r in imports %}<form method="post" action="/contacts/imports/{{ r.id }}/undo" class="im-line ask-confirm" data-confirm="{{ _("Diesen Import rückgängig machen? Die dabei angelegten Kontakte werden entfernt, Ergänzungen zurückgenommen.") }}">
+        <span>{{ r.created_at|dt }}{% if r.filename %} · {{ r.filename }}{% endif %} · {{ _("neu: {n}", n=r.stats.new) }}, {{ _("ergänzt: {n}", n=r.stats.add) }}</span>
+        {% if r.undone_at %}<span class="muted">{{ _("zurückgenommen") }}</span>{% else %}<button type="submit">{{ _("Rückgängig") }}</button>{% endif %}</form>{% endfor %}
+    </div>{% endif %}
   </details>
   {% endif %}
 </main>

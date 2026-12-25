@@ -56,6 +56,10 @@
   The list finds contacts by number, town or organisation and sorts by given or
   family name. The expected authentication stays a matter of the e-mail
   addresses; AI clients do not get the new fields.
+* **Import and export of contacts** – vCard (2.1, 3.0, 4.0) and CSV files from
+  address book programs, mail services and phones, with a preview before anything
+  is saved, undo for a whole import, photos (drawn anew, small), possible
+  duplicates to merge and a full vCard export.
 * **Unsubscribe from newsletters** – only for confirmed senders you know, always
   after a question that shows where the request goes: one click (RFC 8058, only with
   a DKIM signature over the header fields; HTTPS to public addresses, no redirects),

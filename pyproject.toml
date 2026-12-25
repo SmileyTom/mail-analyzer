@@ -41,6 +41,8 @@ dependencies = [
     "pysequoia==0.1.36",
     # sign-in protection: reads the local DB-IP country and network files (geoip.py)
     "maxminddb>=2.6",
+    # photos of contacts: every picture that comes in is read with limits and written anew (contactphoto.py)
+    "pillow>=10",
 ]
 
 [project.optional-dependencies]

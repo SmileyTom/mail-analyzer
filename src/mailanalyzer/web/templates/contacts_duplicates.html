@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Mögliche Dubletten") }} – {{ _("Adressbuch") }}{% endblock %}
+{% block content %}
+<main class="page contacts">
+  <p class="ab-back"><a href="/contacts">← {{ _("Adressbuch") }}</a></p>
+  <h1>{{ _("Mögliche Dubletten") }}{% if groups %} <span class="muted ab-total">{{ groups|length }}</span>{% endif %}</h1>
+  <p class="s-intro">{{ _("Diese Kontakte haben denselben Namen oder eine gemeinsame Telefonnummer. Ob es dieselbe Person ist, entscheidest du: Die App fasst nichts von selbst zusammen.") }} {{ help_link("contact-duplicates") }}</p>
+  {% if last %}<form method="post" action="/contacts/undo" class="notice ab-apply"><input type="hidden" name="mark" value="{{ last.mark }}">
+    <span>{{ _("Zuletzt zusammengefasst: {name}", name=last.name) }}</span><button type="submit">{{ _("Rückgängig") }}</button></form>{% endif %}
+  {% if groups %}<div class="s-box ab-list">{% for g in groups %}
+    <div class="ab-row"><span class="ab-main"><a class="ab-name" href="/contacts/merge?ids={{ g.ids|join(",") }}">{{ g.what }}</a>
+      <span class="ab-label">{{ _("gleicher Name") if g.why == "name" else _("gleiche Nummer") }}</span>
+      <span class="ab-line muted">{% for i in g.ids[:6] %}<a href="/contacts/{{ i }}">{{ names.get(i, "") }}</a>{% endfor %}{% if g.ids|length > 6 %}<span>+{{ g.ids|length - 6 }}</span>{% endif %}</span></span>
+      <span class="muted">{{ _("Kontakte: {n}", n=g.ids|length) }}</span></div>{% endfor %}
+  </div>{% else %}<p class="muted">{{ _("Keine möglichen Dubletten gefunden.") }}</p>{% endif %}
+</main>
+{% endblock %}

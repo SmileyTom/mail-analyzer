@@ -3,14 +3,16 @@
 {% block title %}{{ _("Kontakte zusammenfassen") }} – {{ _("Adressbuch") }}{% endblock %}
 {% block content %}
 <main class="page contacts">
-  <p class="ab-back"><a href="{{ "/contacts/merge" if group else "/contacts" }}">← {{ _("Kontakte zusammenfassen") if group else _("Adressbuch") }}</a></p>
+  <p class="ab-back">{% if group and group.person %}<a href="/contacts/duplicates">← {{ _("Mögliche Dubletten") }}</a>{% else %}<a href="{{ "/contacts/merge" if group else "/contacts" }}">← {{ _("Kontakte zusammenfassen") if group else _("Adressbuch") }}</a>{% endif %}</p>
   {% if error %}<p class="notice bad" role="alert">{{ _(error) }}</p>{% endif %}
   {% if group %}
-  <h1>{{ _("Kontakte mit @{domain}", domain=group.domain) }}</h1>
-  <p class="s-intro">{{ _("Aus den ausgewählten Kontakten wird einer. Adressen, Notizen und Tags bleiben erhalten, und keine Adresse bekommt Tags, die sie vorher nicht hatte. Du kannst es danach rückgängig machen.") }} {{ help_link("contact-merge") }}</p>
+  {% if group.person %}<h1>{{ _("Dieselbe Person?") }}</h1>
+  <p class="s-intro">{{ _("Aus den ausgewählten Kontakten wird einer. Adressen, Nummern, Anschriften, Notizen und Tags bleiben erhalten. Vorname, Nachname, Firma, Geburtstag und Foto übernimmt der Kontakt, der bleibt, wo sie ihm fehlen. Du kannst es danach rückgängig machen.") }} {{ help_link("contact-duplicates") }}</p>
+  {% else %}<h1>{{ _("Kontakte mit @{domain}", domain=group.domain) }}</h1>
+  <p class="s-intro">{{ _("Aus den ausgewählten Kontakten wird einer. Adressen, Notizen und Tags bleiben erhalten, und keine Adresse bekommt Tags, die sie vorher nicht hatte. Du kannst es danach rückgängig machen.") }} {{ help_link("contact-merge") }}</p>{% endif %}
   {% if group.freemail %}<p class="notice">{{ _("{domain} ist ein Freemail-Anbieter: Die Adressen gehören meist verschiedenen Leuten, die nichts miteinander zu tun haben. Wähle nur Kontakte aus, die wirklich zusammengehören.", domain=group.domain) }}</p>{% endif %}
   <form method="post" action="/contacts/merge" class="ab-review">
-    <input type="hidden" name="domain" value="{{ group.domain }}">
+    <input type="hidden" name="domain" value="{{ group.domain }}">{% if group.person %}<input type="hidden" name="person" value="1">{% endif %}
     <div class="s-box ab-list">
       {% for c in rows %}
       <label class="ab-row"><input type="checkbox" name="id" value="{{ c.id }}"{% if not group.freemail %} checked{% endif %}>
@@ -18,6 +20,8 @@
           {% for d in c.domains %}<span class="ab-line"><span class="ab-addr-text">@{{ d.domain }}</span> <span class="ab-label">{{ _("ganze Domain") }}</span> {{ tagshow(d.tags) }}</span>{% endfor %}
           {% for a in c.addresses[:5] %}<span class="ab-line"><span class="ab-addr-text">{{ a.address }}</span>{% if a.label %} <span class="ab-label">{{ a.label }}</span>{% endif %} {{ tagshow(a.tags) }}</span>{% endfor %}
           {% if c.addresses|length > 5 %}<span class="ab-line muted">{{ _("und {n} weitere Adressen", n=c.addresses|length - 5) }}</span>{% endif %}
+          {% for p in c.phones[:3] %}<span class="ab-line"><span class="ab-addr-text">{{ p.number }}</span>{% if p.label %} <span class="ab-label">{{ p.label }}</span>{% endif %}</span>{% endfor %}
+          {% for p in c.postals[:2] %}<span class="ab-line muted">{{ [p.street, p.postal_code, p.city]|select|join(", ") }}</span>{% endfor %}
           {% if c.notes %}<span class="ab-line muted">{{ _("Notiz") }}: {{ c.notes|truncate(120) }}</span>{% endif %}</span></label>
       {% endfor %}
     </div>
@@ -25,10 +29,10 @@
       <div class="cf-row"><span class="cf-label"><label for="merge-name">{{ _("Name danach") }}</label></span><div class="cf-field">
         <input type="text" id="merge-name" name="name" value="{{ rows[0].name }}" list="merge-names" maxlength="256" required autocomplete="off">
         <datalist id="merge-names">{% for c in rows %}<option value="{{ c.name }}">{% endfor %}</datalist>
-        <p class="cf-hint">{{ _("Die bisherigen Namen stehen danach als Bezeichnung bei den Adressen.") }}</p></div></div>
-      {% if not has_domain %}<div class="cf-row"><span class="cf-label"><label for="merge-whole">{{ _("Ganze Domain") }}</label> {{ help_link("contact-domain") }}</span><div class="cf-field"><label class="cf-switch"><input type="checkbox" class="switch" role="switch" id="merge-whole" name="whole"> <span>{{ _("@{domain} mit aufnehmen", domain=group.domain) }}</span></label></div></div>{% endif %}
+        {% if not group.person %}<p class="cf-hint">{{ _("Die bisherigen Namen stehen danach als Bezeichnung bei den Adressen.") }}</p>{% endif %}</div></div>
+      {% if not has_domain and not group.person %}<div class="cf-row"><span class="cf-label"><label for="merge-whole">{{ _("Ganze Domain") }}</label> {{ help_link("contact-domain") }}</span><div class="cf-field"><label class="cf-switch"><input type="checkbox" class="switch" role="switch" id="merge-whole" name="whole"> <span>{{ _("@{domain} mit aufnehmen", domain=group.domain) }}</span></label></div></div>{% endif %}
     </div>
-    <p class="ab-review-bar"><button type="submit" class="primary">{{ _("Zusammenfassen") }}</button> <a href="/contacts/merge">{{ _("Abbrechen") }}</a></p>
+    <p class="ab-review-bar"><button type="submit" class="primary">{{ _("Zusammenfassen") }}</button> <a href="{{ "/contacts/duplicates" if group.person else "/contacts/merge" }}">{{ _("Abbrechen") }}</a></p>
   </form>
   {% else %}
   <h1>{{ _("Kontakte zusammenfassen") }}</h1>

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Vor- und Nachnamen") }} – {{ _("Adressbuch") }}{% endblock %}
+{% block content %}
+<main class="page contacts">
+  <p class="ab-back"><a href="/contacts">← {{ _("Adressbuch") }}</a></p>
+  <h1>{{ _("Vor- und Nachnamen übernehmen") }}{% if rows %} <span class="muted ab-total">{{ rows|length }}</span>{% endif %}</h1>
+  {% if saved %}<p class="notice ok">{{ _("Übernommen: {n}", n=saved) }} ✓</p>{% endif %}
+  <p class="s-intro">{{ _("Bei diesen Kontakten ist nur ein Name eingetragen. Die App schlägt vor, wie er sich in Vorname und Nachname teilt. Wähle aus, wo das stimmt; dann lassen sich die Kontakte nach Nachname sortieren. Der angezeigte Name bleibt, wie er ist.") }} {{ help_link("contact-sort") }}</p>
+  {% if rows %}
+  <form method="post" action="/contacts/names" class="ab-review">
+    <div class="s-box ab-list">
+      <label class="ab-row ab-all"><input type="checkbox" data-ab-all> <span class="muted">{{ _("Alle auswählen") }}</span></label>
+      {% for c, given, family in rows %}
+      <label class="ab-row"><input type="checkbox" name="id" value="{{ c.id }}">
+        <span class="ab-main"><span class="ab-name-plain">{{ c.name }}</span>
+          <span class="ab-line muted"><span>{{ _("Vorname") }}: {{ given }}</span><span>{{ _("Nachname") }}: {{ family }}</span></span></span></label>
+      {% endfor %}
+    </div>
+    <p class="ab-review-bar"><button type="submit" class="primary">{{ _("Für ausgewählte übernehmen") }}</button> <a href="/contacts">{{ _("Abbrechen") }}</a></p>
+  </form>
+  {% else %}<p class="muted">{{ _("Nichts vorzuschlagen.") }}</p>{% endif %}
+</main>
+{% endblock %}

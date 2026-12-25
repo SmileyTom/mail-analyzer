@@ -505,10 +505,12 @@ def _shape(c: Contact, known: set[int]) -> dict:
             "domains": sorted([d.id, d.include_sub, d.auto_add, ids(d)] for d in c.domains)}
 
 
-def merge(s: Session, ids: list[int], name: str = "", whole: str = "") -> tuple[int, str]:
+def merge(s: Session, ids: list[int], name: str = "", whole: str = "", person: bool = False) -> tuple[int, str]:
     """Several contacts become one. Every address and domain keeps the tags it gave to
     mail before, no more and no less; names, labels and notes stay readable. ``whole``:
-    also take in this whole domain. Returns the contact and the mark for undo."""
+    also take in this whole domain. ``person``: the contacts are one and the same person –
+    name parts, birthday and photo that the one who stays lacks come from the others, and
+    nothing is labelled with a former name. Returns the contact and the mark for undo."""
     if len(set(ids)) > MAX_MERGE:
         raise EditError("many")
     rows = load(s, set(ids))
@@ -535,7 +537,8 @@ def merge(s: Session, ids: list[int], name: str = "", whole: str = "") -> tuple[
               "addresses": [{**{k: getattr(a, k) for k in ("id", "contact_id", "label", "inherit_tags")},
                              "tags": _dump_tags(a)} for c in rows for a in c.addresses],
               "domains": [{"id": d.id, "contact_id": d.contact_id, "tags": _dump_tags(d)} for c in rows for d in c.domains],
-              "more": {kind: [_dump(r) for c in rows for r in getattr(c, attr)] for kind, (_, attr) in _ROWS.items()}}
+              "more": {kind: [_dump(r) for c in rows for r in getattr(c, attr)] for kind, (_, attr) in _ROWS.items()},
+              "photos": _dump_photos(s, rows)}
 
     def given(*tag_rows) -> dict[int, ContactTag]:
         return {t.tag_id: t for t in tag_rows}
@@ -551,12 +554,20 @@ def merge(s: Session, ids: list[int], name: str = "", whole: str = "") -> tuple[
     wanted_tags = [{"name": t["name"], "color": t["color"], "at": since[t["id"]].isoformat() if since[t["id"]] else None}
                    for t in before["contacts"][0]["tags"] if t["id"] in common]
     dates = {(k, i, tid): t.created_at for k, m in (("d", old_dom), ("a", old_addr)) for i, x in m.items() for tid, t in x.items()}
-    for c in rows:
+    for c in rows if not person else ():
         for a in c.addresses:       # who this was stays readable
             if c.name != name and c.name.lower() != a.address and c.name != (a.label or ""):
                 a.label = (f"{c.name} · {a.label}" if a.label else c.name)[:64]
-    for row in (*target.phones, *target.postals):       # the one that stays: whose they were stays readable too
+    for row in (*target.phones, *target.postals) if not person else ():   # the one that stays: the same
         row.label = _whose(target.name, name, row.label)
+    if person:
+        for key in _PERSON:
+            if not getattr(target, key):
+                setattr(target, key, next((getattr(o, key) for o in others if getattr(o, key)), None))
+        donor = next((o for o in others if o.photo_sha), None) if not target.photo_sha else None
+        if donor is not None:
+            from . import contactphoto
+            contactphoto.put_made(s, target, contactphoto.get(s, donor))
     for o in others:
         for a in list(o.addresses):
             target.addresses.append(a)
@@ -566,10 +577,11 @@ def merge(s: Session, ids: list[int], name: str = "", whole: str = "") -> tuple[
         for p in list(o.phones):
             if not any(cf.same_number(p.number_norm, x.number_norm) for x in target.phones):
                 target.phones.append(ContactPhone(number=p.number, number_norm=p.number_norm, position=len(target.phones),
-                                                  label=_whose(o.name, name, p.label)))
+                                                  label=p.label if person else _whose(o.name, name, p.label)))
         for p in list(o.postals):
             if not cf.postal_empty({k: getattr(p, k) for k in cf.POSTAL_PARTS}):
-                target.postals.append(ContactPostal(label=_whose(o.name, name, p.label), position=len(target.postals),
+                target.postals.append(ContactPostal(label=p.label if person else _whose(o.name, name, p.label),
+                                                    position=len(target.postals),
                                                     **{k: getattr(p, k) for k in cf.POSTAL_PARTS}))
         for u in list(o.urls):
             if u.url not in {x.url for x in target.urls}:
@@ -604,6 +616,11 @@ def merge(s: Session, ids: list[int], name: str = "", whole: str = "") -> tuple[
     return target.id, _remember(s, "merge", target.id, name, before)
 
 
+def _dump_photos(s: Session, rows: list[Contact]) -> list[dict]:
+    from . import contactphoto
+    return [contactphoto.dump(c.id, p) for c in rows if c.photo_sha for p in [contactphoto.get(s, c)] if p is not None]
+
+
 def _whose(was: str, name: str, label: str | None) -> str | None:
     if was == name:
         return label
@@ -623,7 +640,17 @@ def _undo_merge(s: Session, c: Contact, data: dict) -> None:
             s.add(contacts[x["row"]["id"]])
         else:
             c.name, c.notes = x["row"]["name"], x["row"]["notes"]
+            for key in _PERSON:
+                if key in x["row"]:
+                    setattr(c, key, x["row"][key])
     s.flush()
+    if "photos" in data:        # each contact its own photo again
+        from . import contactphoto
+        for cid, row in contacts.items():
+            contactphoto.remove(s, row)
+        s.flush()
+        for old in data["photos"]:
+            contactphoto.restore(s, contacts[old["contact_id"]], old)
     for kind, (model, attr) in _ROWS.items():       # as they were, each at its contact again
         if kind not in data.get("more", {}):
             continue
