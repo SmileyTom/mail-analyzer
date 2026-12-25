@@ -724,3 +724,11 @@ sender-domain-nested:
     Wem eine Domain gehört, bestimmt ihr Ende. Steht davor eine Domain, die du kennst oder die zu
     einer bekannten Firma gehört, gehört die Adresse trotzdem dem Inhaber des Endes.
   more: traffic-light#gelb
+
+# --- Shuttle ---
+shuttle:
+  title: Shuttle
+  text: >-
+    Dateien für andere Benutzer dieser Installation, die nicht als Anhang einer Mail reisen. Sie
+    liegen verschlüsselt bei der App und werden gelöscht, wenn ihre Frist abgelaufen ist.
+  more: shuttle

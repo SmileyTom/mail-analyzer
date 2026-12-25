@@ -32,6 +32,7 @@
       {% if 'inbox' not in side_hidden %}<a class="nav {% if active_view == 'inbox' %}active{% endif %}" href="/mail?view=inbox{{ side_filter }}" data-side="inbox">{{ _("Alle Posteingänge") }}</a>{% endif %}
       {% if contacts_unseen is not none %}<a class="nav {% if active_view in ('contacts', 'contacts_all') %}active{% endif %}" href="/mail?view=contacts{{ side_filter }}" data-side="contacts"><span>{{ icon("person") }} {{ _("Kontakte") }}</span>{% if contacts_unseen %}<span class="count unseen">{{ contacts_unseen }}</span>{% endif %}</a>{% endif %}
       {% if 'newsletters' not in side_hidden %}<a class="nav" href="/newsletters" data-side="newsletters"><span>{{ icon("news") }} {{ _("Newsletter") }}</span></a>{% endif %}
+      {% if shuttle_new is not none %}<a class="nav" href="/shuttle" data-side="shuttle"><span>{{ icon("shuttle") }} {{ _("Shuttle") }}</span>{% if shuttle_new %}<span class="count unseen">{{ shuttle_new }}</span>{% endif %}</a>{% endif %}
       {% if 'all' not in side_hidden %}<a class="nav {% if active_view == 'all' and not (q and saved_searches and saved_searches|selectattr('query', 'equalto', q)|list) %}active{% endif %}" href="/mail?view=all{{ side_filter }}" data-side="all">{{ _("Alle Nachrichten") }}</a>{% endif %}
       {% if 'deleted' not in side_hidden %}<a class="nav {% if active_view == 'deleted' %}active{% endif %}" href="/mail?view=deleted{{ side_filter }}" data-side="deleted">{{ _("Auf Server gelöscht") }}
         {% if deleted_count %}<span class="count">{{ deleted_count }}</span>{% endif %}</a>{% endif %}

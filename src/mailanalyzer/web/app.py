@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session, aliased
 from .. import __version__, appconfig, health, importing, search, tenancy
 from . import proxy
 from .. import backup as backup_mod
+from .. import drop as drop_mod
 from .. import transfer
 from .. import help as helpdocs
 from .. import auth as auth_mod
@@ -1106,7 +1107,8 @@ def _sidebar_extras(s: Session) -> dict:
             "tag_list": [(t, tag_counts.get(t.id, 0)) for t in s.scalars(select(Tag).order_by(Tag.name))]}
 
 
-SIDEBAR_LABELS = {"inbox": "Alle Posteingänge", "contacts": "Kontakte", "newsletters": "Newsletter", "all": "Alle Nachrichten",
+SIDEBAR_LABELS = {"inbox": "Alle Posteingänge", "contacts": "Kontakte", "newsletters": "Newsletter", "shuttle": "Shuttle",
+                  "all": "Alle Nachrichten",
                   "deleted": "Auf Server gelöscht", "uploads": "Hochgeladen", "drafts": "Entwürfe",
                   "outbox": "Postausgang", "searches": "Gespeicherte Suchen", "tags": "Tags"}
 
@@ -1116,6 +1118,7 @@ def sidebar_offered(config: AppConfig) -> list[str]:
     to hide. In upload-only mode "Hochgeladen" is the main view and stays."""
     only = upload_only(config)
     on = {"inbox": not only, "contacts": not only, "newsletters": not only, "all": not only, "deleted": not only,
+          "shuttle": config.drop.enabled and not only,
           "uploads": config.upload.enabled and not only,
           "drafts": bool(config.sending_accounts), "outbox": bool(config.sending_accounts)}
     return [k for k in SIDEBAR_ITEMS if on.get(k, True)]
@@ -1358,6 +1361,7 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
     writable = bool(loc and request.app.state.actions.writable(loc.folder.account_id))
     flags = set(loc.flags.split()) if loc else set()
     ctx: dict = {"msg": msg, "tab": tab, "loc": loc, "writable": writable, "ui": ui, "raw_missing": raw_missing,
+                 "drop": drop_mod.card(s, config, msg) if tab == "message" else None,
                  "seen": "\\Seen" in flags, "flagged": "\\Flagged" in flags,
                  "mark_read": bool(writable and account and account.mark_read_on_open
                                    and "\\Seen" not in flags),
@@ -1689,6 +1693,8 @@ def mail(
             "selected_id": selected.id if selected else None,
             "deleted_count": s.scalar(select(func.count(Message.id)).where(search.deleted_for_me())),
             "upload_count": s.scalar(select(func.count(Message.id)).where(search.uploaded_by_me())),
+            "shuttle_new": (drop_mod.waiting(s) if config.drop.enabled and "shuttle" not in side_hidden
+                            and drop_mod.why_not(config, getattr(request.state, "auth_mode", "none")) is None else None),
             "contacts_unseen": (None if "contacts" in side_hidden
                                 else _contacts_unseen(s, [a.id for a in config.accounts])),
             "birthday_hint": birthdaysweb.hint_for(s, ui.language),

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import time
 from datetime import timedelta
 
@@ -427,3 +428,127 @@ def test_a_deleted_user_leaves_nothing(two):  # noqa: F811
         assert sorted(s.scalars(select(DropItem.owner_id))) == [1, 2]
         assert cid not in s.scalars(select(DropLog.owner_id)).all()
     assert [i["from"] for i in shown(two, 2)] == ["admin"]
+
+
+# ------------------------------------------------- the page, the mail, the card
+def with_sending(c):
+    """The same two users, but both may send mail."""
+    from mailanalyzer.config import AccountConfig, AppConfig, ComposeConfig
+    from mailanalyzer.web import app as webapp
+    old = c.app.state.config
+    config = AppConfig(data_dir=old.data_dir, compose=ComposeConfig(enabled=True), drop=old.drop, accounts=[
+        AccountConfig(id=f"box{u}", host="127.0.0.1", username=f"box{u}@example.org", password_env="BOX_PW",
+                      mode="read_write", owner_id=u, send={"enabled": True, "smtp": {"host": "127.0.0.1"}}) for u in (1, 2)])
+    c.app.state.outbox = None           # made anew, with this test's store (the app object outlives a test)
+    webapp.apply_config(c.app, config)
+    return config
+
+
+def test_the_page_and_the_sidebar(two):  # noqa: F811
+    limits(two)
+    sign_in(two, 2)
+    page = two.get("/shuttle").text
+    assert "Schnell teilen" in page and "Gerade liegt nichts für dich bereit." in page and 'value="1"' in page
+    assert "shuttle.js" in page and 'data-chunk="%d"' % CHUNK in page
+    token, files = upload(two, 1, [2], {"Urlaub <1>.jpg": b"bild"})
+    half, _ = upload(two, 1, [2], {"halb.bin": b"halb"}, send=False)
+    sign_in(two, 2)
+    page = two.get("/shuttle").text
+    assert "Urlaub &lt;1&gt;.jpg" in page and f"/drop/t/{token}/f/{files['Urlaub <1>.jpg']}" in page
+    assert "Für mich entfernen" in page and "Nicht mehr benachrichtigen, wenn admin etwas sendet" in page
+    assert "halb.bin" not in page and "Für alle löschen" not in page and "Viel Spaß" in page
+    link = lambda: re.search(r'<a class="nav" href="/shuttle".*?</a>', two.get("/mail").text, re.S).group(0)  # noqa: E731
+    assert '<span class="count unseen">1</span>' in link()
+    # the link of the mail: the page at this transfer; anything else says so, without telling more
+    r = two.get(f"/shuttle/t/{token}")
+    assert r.status_code == 200 and f'id="t-{token}"' in r.text and "sh-card focus" in r.text
+    for other in (half, "x" * 22, "kaputt!"):
+        r = two.get(f"/shuttle/t/{other}")
+        assert r.status_code == 404 and "Diese Sendung gibt es nicht mehr" in r.text and "halb.bin" not in r.text
+    two.get(f"/drop/t/{token}/f/{files['Urlaub <1>.jpg']}")
+    assert "count" not in link()                                                   # fetched: nothing waits any more
+    # the sender's side: what is not sent yet, who fetched, the record
+    sign_in(two, 1)
+    page = two.get("/shuttle").text
+    assert "Angefangen" in page and "halb.bin" in page and "Jetzt senden" in page and "Für alle löschen" in page
+    assert "✓ geladen" in page and "Verlauf" in page and "Vom Empfänger geladen" in page
+    assert "Frist verlängern auf" in page
+    # muting a sender
+    sign_in(two, 2)
+    assert two.post("/drop/api/mute", headers=JSON, json={"peer": 1}).json() == {"ok": True, "muted": [1]}
+    assert "Wieder benachrichtigen, wenn admin etwas sendet" in two.get("/shuttle").text
+    assert two.post("/drop/api/mute", headers=JSON, json={"peer": 99}).status_code == 404
+    assert two.post("/drop/api/mute", headers=JSON, json={"peer": 1, "on": False}).json()["muted"] == []
+    # hidden in the sidebar by the user, gone everywhere when switched off
+    limits(two, enabled=None)
+    for uid in (1, 2):
+        sign_in(two, uid)
+        assert two.get("/shuttle").status_code == 404 and 'href="/shuttle"' not in two.get("/mail").text
+
+
+def test_receivers_are_told_unless_they_muted_the_sender(two):  # noqa: F811
+    from mailanalyzer import notify
+    from mailanalyzer.models import Notification
+    limits(two)
+    upload(two, 1, [2], {"a.txt": b"eins"})
+    sign_in(two, 2)
+    two.post("/drop/api/mute", headers=JSON, json={"peer": 1})
+    upload(two, 1, [2], {"b.txt": b"zwei", "c.txt": b"drei"})
+    with tenancy.system(), two.app.state.factory() as s:
+        rows = s.scalars(select(Notification).where(Notification.kind == "drop")).all()
+        assert [(r.owner_id, r.data["files"]) for r in rows] == [(2, 1)]
+        text = notify._text(rows, "full", "de")
+        assert text["title"] == "Shuttle: neue Datei" and text["body"] == "admin hat dir „a.txt“ bereitgestellt."
+        assert text["url"].startswith("/shuttle/t/")
+        assert notify._text(rows, "sender", "de")["body"] == "admin hat dir eine Datei bereitgestellt."
+        assert notify._text(rows, "none", "en")["body"] == "Something is waiting for you in Shuttle."
+
+
+def test_the_mail_about_a_transfer_and_the_card_under_it(two):  # noqa: F811
+    from mailanalyzer.models import Draft, Message, Outgoing, add_message
+    limits(two)
+    with_sending(two)
+    sign_in(two, 1)
+    two.post("/settings/shuttle/address", headers=ORIGIN)
+    token, files = upload(two, 1, [2], {"Film.mp4": b"film"}, send=False)
+    r = two.post(f"/drop/api/transfers/{token}/send", headers=JSON, json={"mail": True})
+    assert r.status_code == 200 and r.json()["mail"] is True, r.text
+    store = two.app.state.store
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        out = s.scalars(select(Outgoing).order_by(Outgoing.id.desc())).first()
+        assert out.rcpt_to == ["box2@example.org"] and out.subject == "Shuttle: Film.mp4" and out.state == "queued"
+        msg = s.get(Message, out.message_id)
+        raw = store.get(msg.sha256).decode()
+        msgid, sent_id = out.header_message_id, msg.id
+        assert s.scalar(select(DropItem.mail_id)) == msgid
+    assert f"http://testserver/shuttle/t/{token}" in raw and "Film.mp4" in raw and "Viel Spa" in raw
+    assert "verlangt deine Anmeldung" in raw and "filename=" not in raw           # a link, no attachment
+    # the sender's sent copy shows the files
+    pane = two.get(f"/messages/{sent_id}/pane").text
+    assert 'class="drop-card"' in pane and f"/drop/t/{token}/f/{files['Film.mp4']}" in pane and "In Shuttle öffnen" in pane
+    # the receiver's copy, as it comes in from their mailbox
+    def arrived(owner, from_addr, mid):
+        data = f"From: {from_addr}\r\nMessage-ID: {mid}\r\nSubject: x\r\n\r\nText {os.urandom(4).hex()}\r\n".encode()
+        with tenancy.system(), two.app.state.factory() as s:
+            m = Message(sha256=store.put(data), size=len(data), source="imap", subject="x", from_addr=from_addr,
+                        message_id=mid, first_seen_at=utcnow(), analysis_version=99)
+            add_message(s, m, owner)
+            s.commit()
+            return m.id
+    sign_in(two, 2)
+    assert 'class="drop-card"' in two.get(f"/messages/{arrived(2, 'box1@example.org', msgid)}/pane").text
+    assert 'class="drop-card"' in two.get(f"/messages/{arrived(2, 'box1@example.org', msgid.strip('<>'))}/pane").text
+    # a mail that only claims to be it: same Message-ID from somebody else, or another id
+    assert 'class="drop-card"' not in two.get(f"/messages/{arrived(2, 'fremd@example.net', msgid)}/pane").text
+    assert 'class="drop-card"' not in two.get(f"/messages/{arrived(2, 'box1@example.org', '<anders@example.org>')}/pane").text
+    sign_in(two, 1)
+    assert 'class="drop-card"' not in two.get(f"/messages/{arrived(1, 'box1@example.org', msgid)}/pane").text   # not the sent copy
+    # taken back: no card any more
+    two.post(f"/drop/api/transfers/{token}/remove", headers=JSON)
+    assert 'class="drop-card"' not in two.get(f"/messages/{sent_id}/pane").text
+    # without a mailbox that may send, the transfer goes without a mail
+    with_sending(two).compose.enabled = False
+    other, _ = upload(two, 1, [2], {"b.txt": b"zwei"}, send=False)
+    assert two.post(f"/drop/api/transfers/{other}/send", headers=JSON, json={"mail": True}).json()["mail"] is False
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        assert s.scalars(select(Draft).where(Draft.subject.like("Shuttle:%"), Draft.state == "editing")).all() == []

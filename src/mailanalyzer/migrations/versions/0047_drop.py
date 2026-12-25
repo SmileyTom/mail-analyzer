@@ -69,6 +69,7 @@ def upgrade() -> None:
         sa.Column('transfer_id', sa.Integer(), sa.ForeignKey('drop_transfer.id', ondelete='CASCADE'),
                   nullable=False, index=True),
         sa.Column('token', sa.String(32), nullable=False, index=True),
+        sa.Column('mail_id', sa.String(998), nullable=True, index=True),
         sa.Column('role', sa.String(10), nullable=False),
         sa.Column('peer_id', sa.Integer(), nullable=True),
         sa.Column('peer_name', sa.String(120), nullable=False, server_default=''),

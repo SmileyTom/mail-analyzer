@@ -7,6 +7,15 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Added
 
+- **Shuttle: files for other users.** Users of one installation hand each other files that do not travel as
+  mail attachments: choose or drag them into the Shuttle page, pick who gets them and for how long. Files are
+  uploaded in pieces (an upload that broke off goes on), lie encrypted and without their names in a store of
+  their own, and are deleted when their term is over. The recipients get a mail with a link – opened in the
+  app, the files are right under the mail –, a count in the sidebar and a notification. Senders see who
+  fetched the files, can extend the term or delete a transfer for everybody; recipients can remove it for
+  themselves or mute a sender. Admins set limits per file, per user and in total, the terms, and where the
+  store lies (`MA_DROP_DIR`, for example a disk of its own); files in Shuttle are not part of the backup.
+
 - **Address book: birthdays.** A list of the next birthdays with the age the person reaches; if you wish,
   a hint in the app and a notification (each with its own setting, off by default; quiet hours apply), and a
   calendar that calendar programs subscribe to through an address with a secret key – with the age in the

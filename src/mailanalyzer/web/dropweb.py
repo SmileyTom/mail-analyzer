@@ -181,16 +181,80 @@ def remove_file(request: Request, token: str):
 
 
 @router.post("/drop/api/transfers/{token}/send")
-def send(request: Request, token: str):
+def send(request: Request, token: str, body: dict = Body(default_factory=dict)):
+    """The transfer is complete. With ``mail``, the app also writes the receivers a mail
+    with a link to it – from the sender's own mailbox, like any mail they send."""
     closed = _closed(request)
     if closed is not None:
         return closed
+    with_mail = bool(body.get("mail")) and _can_mail(request)
+    if with_mail and authweb.require_fresh(request, "send", "/shuttle") is not None:
+        return JSONResponse({"ok": False, "reauth": "/login?reauth=send&next=/shuttle"}, status_code=401)
     try:
         with session_scope(request.app.state.factory) as s:
-            mine = drop.send(s, request.app.state.config, drop.building(s, token))
-            return {"ok": True, "item": _show(mine)}
+            shown = _show(drop.send(s, request.app.state.config, drop.building(s, token)))
     except drop.DropError as exc:
         return _fail(request, exc)
+    out = {"ok": True, "item": shown, "mail": False}
+    if with_mail:
+        out["mail"], out["mail_error"] = _mail(request, token)
+    return out
+
+
+def _can_mail(request: Request) -> bool:
+    from . import composeweb
+    return bool(composeweb.identities(request.app.state.config))
+
+
+def link_base(request: Request, s) -> str:
+    """The address links in mails start with: the one an admin last used the app under,
+    else that of this request."""
+    from .. import notify
+    return (notify.policy(s).link_base or str(request.base_url)).rstrip("/")
+
+
+def _mail(request: Request, token: str) -> tuple[bool, str]:
+    """Writes the mail about a transfer and hands it to the outbox – the same way as a mail
+    from the editor (limits, encryption between users, the copy in "Sent")."""
+    import json
+
+    from ..models import Draft, Outgoing
+    from . import composeweb
+    from .app import fmt_size
+    config = request.app.state.config
+    lang = _lang(request)
+    with session_scope(request.app.state.factory) as s:
+        mine = drop.item(s, token)
+        summary = mine.summary or {}
+        to = [a for a in (drop.address_of(config, p.get("id")) for p in summary.get("to", [])) if a]
+        if not to:
+            return False, ""
+        ident = composeweb._default_identity(config, None, None)
+        files = summary.get("files", [])
+        subject, text = drop.mail_text(lang, summary.get("from", ""), files, summary.get("note", ""),
+                                       mine.expires_at, f"{link_base(request, s)}/shuttle/t/{token}",
+                                       fmt_size, request.app.state.config.site.name)
+        draft = Draft(account_id=ident["account"], identity=ident["identity"].address, to_addrs=", ".join(to),
+                      subject=subject, body=text, mode="new")
+        s.add(draft)
+        s.flush()
+        draft_id = draft.id
+    result = composeweb._send(request, draft_id, {"confirm": True})
+    if isinstance(result, Response):
+        try:
+            error = str(json.loads(bytes(result.body)).get("error") or "")
+        except (ValueError, AttributeError):
+            error = ""
+        with session_scope(request.app.state.factory) as s:
+            row = s.get(Draft, draft_id)
+            if row is not None and row.state == "editing":
+                s.delete(row)
+        return False, error or translate("Die Mail konnte nicht gesendet werden.", lang)
+    with session_scope(request.app.state.factory) as s:
+        row = s.get(Outgoing, result["outgoing_id"])
+        if row is not None:
+            drop.set_mail(s, token, row.header_message_id)
+    return True, ""
 
 
 # -------------------------------------------------- changing and removing
@@ -240,6 +304,70 @@ def extend(request: Request, token: str, body: dict = Body(default_factory=dict)
             return {"ok": True, "expires_at": _iso(until)}
     except drop.DropError as exc:
         return _fail(request, exc)
+
+
+@router.post("/drop/api/mute")
+def mute(request: Request, body: dict = Body(default_factory=dict)):
+    """Transfers of this sender arrive without a notification (or with one again)."""
+    closed = _closed(request)
+    if closed is not None:
+        return closed
+    try:
+        with session_scope(request.app.state.factory) as s:
+            return {"ok": True, "muted": drop.mute(s, int(body.get("peer") or 0), bool(body.get("on", True)))}
+    except (drop.DropError, TypeError, ValueError) as exc:
+        return _fail(request, exc if isinstance(exc, drop.DropError) else drop.NotFound())
+
+
+# ------------------------------------------------------------------ the page
+def _page(request: Request, focus: str = ""):
+    from . import app as webapp
+    config = request.app.state.config
+    why = drop.why_not(config, getattr(request.state, "auth_mode", "none"))
+    if why is not None:
+        return Response(status_code=404)
+    with session_scope(request.app.state.factory) as s:
+        ui = effective_ui(s, config)
+        now = drop.utcnow()
+        store = drop.store_state(s, drop.store_for(config))
+        rows = drop.items(s)
+        receipts = {r.id: drop.receipts(s, r) for r in rows if r.role == "sender"}
+        found = not focus or any(r.token == focus for r in rows)
+
+        def view(r):
+            d = _show(r, receipts.get(r.id))
+            left = drop._aware(r.expires_at) - now
+            d.update(peer_id=r.peer_id, expires=r.expires_at, created=r.created_at,
+                     days_left=max(left.days, 0), hours_left=max(int(left.total_seconds() // 3600), 0),
+                     size=sum(int(f.get("size") or 0) for f in d["files"]))
+            return d
+        ctx = {
+            "ui": ui, "got": [view(r) for r in rows if r.role == "recipient"],
+            "sent": [view(r) for r in rows if r.role == "sender"],
+            "unfinished": [{"token": t.token, "files": [{"name": f.name, "size": f.size, "state": f.state} for f in t.files],
+                            "ready": bool(t.files) and all(f.state == "ready" for f in t.files), "created": t.created_at}
+                           for t in drop.unfinished(s)],
+            "limits": drop.limits(s, config), "peers": drop.peers(s), "muted": drop.muted(s),
+            "store": store, "store_reason": drop.STORE_REASONS.get(store or "", ""),
+            "history": drop.history(s), "can_mail": _can_mail(request), "focus": focus, "found": found,
+            "log_labels": LOG_LABELS, "build_hours": drop.BUILD_HOURS,
+        }
+    return webapp.templates.TemplateResponse(request, "shuttle.html", ctx, status_code=200 if found else 404)
+
+
+LOG_LABELS = {"sent": "Gesendet", "received": "Erhalten", "loaded": "Geladen", "fetched": "Vom Empfänger geladen",
+              "removed": "Entfernt", "withdrawn": "Vom Absender zurückgezogen", "expired": "Abgelaufen"}
+
+
+@router.get("/shuttle", response_class=HTMLResponse)
+def page(request: Request):
+    return _page(request)
+
+
+@router.get("/shuttle/t/{token}", response_class=HTMLResponse)
+def page_for(request: Request, token: str):
+    """Where the link in the mail leads: the page, at this transfer."""
+    return _page(request, token if _TOKEN.fullmatch(token) else "-")
 
 
 # ----------------------------------------------------------------- fetching
@@ -327,6 +455,8 @@ def settings_page(request: Request, saved: int = 0, error: str = ""):
     with session_scope(request.app.state.factory) as s:
         ui = effective_ui(s, config)
         over = drop.overview(s, config, drop.store_for(config))
+        from .. import notify
+        base = notify.policy(s).link_base
     d = config.drop
     why = drop.why_not(config, getattr(request.state, "auth_mode", "none"))
     return webapp.templates.TemplateResponse(request, "settings_shuttle.html", {
@@ -334,7 +464,21 @@ def settings_page(request: Request, saved: int = 0, error: str = ""):
         "why": why if why != "off" else None, "reason": drop.REASONS.get(why or "", ""),
         "gb": {k: _gb(getattr(d, k)) for k in ("max_file_mb", "max_user_mb", "max_total_mb", "min_free_mb")},
         "own": {uid: _gb(mb) for uid, mb in d.user_mb.items()},
+        "base": base, "here": str(request.base_url).rstrip("/"),
     })
+
+
+@router.post(PAGE + "/address")
+def settings_address(request: Request):
+    """Links in mails about a transfer start with the address the admin uses the app under
+    right now."""
+    refused = authweb.require_admin(request)
+    if refused is not None:
+        return refused
+    from .. import notify
+    with tenancy.system(), session_scope(request.app.state.factory) as s:
+        notify.remember_base(s, str(request.base_url))
+    return RedirectResponse(PAGE + "?saved=1", status_code=303)
 
 
 @router.post(PAGE)

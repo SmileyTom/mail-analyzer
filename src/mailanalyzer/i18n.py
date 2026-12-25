@@ -3516,3 +3516,81 @@ EN.update({
     "Die Grenze eines Benutzers muss zwischen 1 MB und der Grenze für alle liegen.":
         "A user's limit has to lie between 1 MB and the limit for everything.",
 })
+
+# Shuttle: the page, the mail about a transfer, the card under it, the notification
+EN.update({
+    "Gib anderen Benutzern Dateien, ohne sie an eine Mail zu hängen. Sie liegen verschlüsselt bei der App und verschwinden, wenn ihre Frist abgelaufen ist.":
+        "Hand files to other users without attaching them to a mail. They lie encrypted with the app and disappear when their time is over.",
+    "Diese Sendung gibt es nicht mehr: Sie ist abgelaufen, wurde gelöscht oder war nicht für dich bestimmt.":
+        "This transfer is no longer there: its time is over, it was deleted, or it was not meant for you.",
+    "Schnell teilen": "Quick sharing",
+    "Dateien wählen": "Choose files",
+    "oder Dateien in dieses Fenster ziehen": "or drag files into this window",
+    "Dateien hier ablegen": "Drop files here",
+    "Verfügbar für": "Available for",
+    "1 Tag": "1 day",
+    "{n} Tage": "{n} days",
+    "Nachricht dazu (optional)": "A message with it (optional)",
+    "Die Empfänger bekommen eine Mail mit einem Link hierher.": "The recipients get a mail with a link to this place.",
+    "Die Empfänger sehen die Dateien hier und bekommen, wenn eingerichtet, eine Benachrichtigung.":
+        "The recipients see the files here and get a notification, if they set one up.",
+    "Auf dieser Installation gibt es noch keinen anderen Benutzer, dem du etwas senden könntest.":
+        "There is no other user on this installation yet whom you could send something to.",
+    "Angefangen": "Started",
+    "Nicht abgeschickt. Was hier liegt, wird nach {n} Stunden von selbst verworfen.":
+        "Not sent. What lies here is discarded by itself after {n} hours.",
+    "unvollständig": "incomplete",
+    "noch keine Datei": "no file yet",
+    "Jetzt senden": "Send now",
+    "Angefangene Sendung verwerfen?": "Discard the transfer you started?",
+    "Erhalten": "Received",
+    "Gerade liegt nichts für dich bereit.": "Nothing is waiting for you right now.",
+    "Du hast gerade nichts gesendet, das noch verfügbar ist.": "You have sent nothing that is still available.",
+    "Für mich entfernen": "Remove for me",
+    "Für dich entfernen? Beim Absender und bei anderen Empfängern bleibt die Sendung.":
+        "Remove for you? The transfer stays with the sender and with other recipients.",
+    "Nicht mehr benachrichtigen, wenn {name} etwas sendet": "No more notifications when {name} sends something",
+    "Wieder benachrichtigen, wenn {name} etwas sendet": "Notify again when {name} sends something",
+    "geladen": "fetched",
+    "Geladen": "Fetched",
+    "Frist verlängern auf": "Extend the term to",
+    "Für alle löschen": "Delete for everybody",
+    "Sendung für alle löschen? Die Empfänger können die Dateien dann nicht mehr laden. Das lässt sich nicht zurücknehmen.":
+        "Delete the transfer for everybody? The recipients can no longer fetch the files then. This cannot be taken back.",
+    "Verfügbar bis": "Available until",
+    "noch {n} Tage": "{n} more days",
+    "noch {n} Stunden": "{n} more hours",
+    "läuft gleich ab": "about to end",
+    "Was": "What",
+    "Mit": "With",
+    "mehrere Dateien": "several files",
+    "Entfernt": "Removed",
+    "Vom Empfänger geladen": "Fetched by the recipient",
+    "Vom Absender zurückgezogen": "Taken back by the sender",
+    "Abgelaufen": "Over its time",
+    "In Shuttle öffnen": "Open in Shuttle",
+    # settings
+    "Adresse in Mails": "Address in mails",
+    "Die Mail an die Empfänger enthält einen Link zur App. Er muss mit der Adresse beginnen, unter der die App auch von unterwegs erreichbar ist.":
+        "The mail to the recipients contains a link to the app. It has to start with the address the app can also be reached under from elsewhere.",
+    "Links beginnen mit": "Links start with",
+    "der Adresse, über die der Absender die App gerade benutzt": "the address the sender is using the app under at that moment",
+    "Du benutzt die App gerade unter": "You are using the app under",
+    "Diese Adresse für Links verwenden": "Use this address for links",
+    # the mail and the notification
+    "Die Mail konnte nicht gesendet werden.": "The mail could not be sent.",
+    "Shuttle: {name}": "Shuttle: {name}",
+    "Shuttle: {n} Dateien": "Shuttle: {n} files",
+    "{name} hat dir eine Datei über Shuttle bereitgestellt:": "{name} has put a file in Shuttle for you:",
+    "{name} hat dir {n} Dateien über Shuttle bereitgestellt ({size}):": "{name} has put {n} files in Shuttle for you ({size}):",
+    "Verfügbar bis: {date}": "Available until: {date}",
+    "Öffnen: {url}": "Open: {url}",
+    "Der Link führt zu {site} und verlangt deine Anmeldung dort. Die Dateien liegen nicht in dieser Mail.":
+        "The link leads to {site} and asks you to sign in there. The files are not in this mail.",
+    "Shuttle: neue Datei": "Shuttle: new file",
+    "Shuttle: neue Dateien": "Shuttle: new files",
+    "Für dich liegt etwas in Shuttle bereit.": "Something is waiting for you in Shuttle.",
+    "{name} hat dir „{file}“ bereitgestellt.": "{name} has put “{file}” in Shuttle for you.",
+    "{name} hat dir eine Datei bereitgestellt.": "{name} has put a file in Shuttle for you.",
+    "{name} hat dir {n} Dateien bereitgestellt.": "{name} has put {n} files in Shuttle for you.",
+})

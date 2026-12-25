@@ -1651,6 +1651,7 @@ class DropItem(Base):
     owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
     transfer_id: Mapped[int] = mapped_column(ForeignKey("drop_transfer.id", ondelete="CASCADE"), index=True)
     token: Mapped[str] = mapped_column(String(32), index=True)            # the transfer's
+    mail_id: Mapped[str | None] = mapped_column(String(998), index=True)  # Message-ID of the mail about it
     role: Mapped[str] = mapped_column(String(10))                         # sender | recipient
     peer_id: Mapped[int | None] = mapped_column(Integer)                  # receiver's row: who sent it
     peer_name: Mapped[str] = mapped_column(String(120), default="")

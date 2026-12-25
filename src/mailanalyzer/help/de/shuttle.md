@@ -1,0 +1,112 @@
+---
+title: Shuttle – Dateien an andere Benutzer geben
+section: writing
+order: 30
+keywords: [Shuttle, Datei, Dateien, teilen, senden, große Datei, Foto, Video, Anhang, zu groß, Link, Frist, ablaufen, verschlüsselt, Speicher, ziehen, hochladen]
+summary: >-
+  Mit Shuttle gibst du anderen Benutzern dieser Installation Dateien, ohne sie an eine Mail zu hängen.
+  Die Dateien liegen verschlüsselt bei der App und verschwinden, wenn ihre Frist abgelaufen ist.
+---
+
+Eine Mail ist ein schlechter Weg für große Dateien: Postfächer nehmen nur wenige Megabyte an, und ein
+Anhang wird beim Versand um ein Drittel größer. Mit Shuttle bleibt die Datei bei der App. Der Empfänger
+bekommt nur den Hinweis, dass etwas für ihn bereitliegt, und holt es sich dort ab.
+
+Shuttle gibt es zwischen den Benutzern einer Installation. An Adressen außerhalb sendest du wie gewohnt
+eine Mail.
+
+## Dateien senden {#senden}
+
+Öffne **Shuttle** in der Seitenleiste.
+
+1. Wähle unter **Schnell teilen** die Dateien aus, oder ziehe sie irgendwo in das Fenster.
+2. Wähle, wer sie bekommen soll.
+3. Wähle, wie lange sie verfügbar sind, und schreib, wenn du magst, einen Satz dazu.
+4. **Senden.**
+
+Die Dateien werden in Stücken hochgeladen. Bricht die Verbindung ab, macht die App dort weiter, wo sie
+war. Lass die Seite offen, bis alles hochgeladen ist. Auf Telefon und Tablet hält das Hochladen an, sobald
+du die App verlässt.
+
+Kannst du mit einem deiner Postfächer senden, schreibt die App den Empfängern von dort eine Mail mit einem
+Link. Sie steht danach wie jede andere unter deinen gesendeten Mails. Sonst sehen die Empfänger die Dateien
+in Shuttle und bekommen eine [Benachrichtigung](notifications), wenn sie eine eingerichtet haben.
+
+Was du angefangen, aber nicht abgeschickt hast, steht unter **Angefangen**. Dort sendest du es doch noch
+oder verwirfst es. Nach 24 Stunden verwirft die App es von selbst.
+
+## Dateien bekommen {#bekommen}
+
+Du erfährst auf drei Wegen, dass etwas für dich bereitliegt:
+
+- **Mail:** Öffnest du sie in der App, stehen die Dateien direkt unter der Mail. In einem anderen
+  Mailprogramm enthält sie einen Link zur App. Bist du dort nicht angemeldet, meldest du dich zuerst an
+  und landest dann bei der Sendung.
+- **Seitenleiste:** Neben **Shuttle** steht, wie viele Sendungen du noch nicht geladen hast.
+- **Benachrichtigung**, wenn du eine eingerichtet hast.
+
+Ein Klick auf eine Datei lädt sie. Der Absender sieht danach, dass du sie geholt hast.
+
+Die App zeigt die Dateien nur unter einer Mail, die sie selbst für diese Sendung geschrieben hat und die
+vom Absender der Sendung stammt. Eine Mail, die nur so aussieht, bekommt keine Dateien angezeigt.
+
+## Frist {#frist}
+
+Jede Sendung hat eine Frist. Ist sie abgelaufen, löscht die App die Dateien; die Mail dazu bleibt, ihr
+Link führt dann zu dem Hinweis, dass es die Sendung nicht mehr gibt. Wer sendet, kann die Frist verlängern,
+höchstens bis zur längsten Frist, die ein Admin eingestellt hat.
+
+Soll ein Anhang dauerhaft bei der Mail bleiben, sende ihn als gewöhnlichen Anhang.
+
+## Entfernen und löschen {#loeschen}
+
+- **Für mich entfernen** (Empfänger): Die Sendung verschwindet bei dir. Beim Absender und bei anderen
+  Empfängern bleibt sie.
+- **Für alle löschen** (Absender): Die Dateien sind sofort für alle weg. Das lässt sich nicht zurücknehmen.
+
+## Benachrichtigungen eines Absenders abstellen {#stumm}
+
+Unter einer erhaltenen Sendung stellst du ab, dass du benachrichtigt wirst, wenn dieser Absender etwas
+sendet. Seine Sendungen kommen weiter an, nur ohne Benachrichtigung. An derselben Stelle stellst du sie
+wieder an.
+
+## Platz {#platz}
+
+Unter **Schnell teilen** steht, wie viel von deinem Platz belegt ist und wie groß eine Datei höchstens sein
+darf. Es zählt, was du gesendet hast und was noch nicht abgelaufen ist. Die Grenzen legt ein Admin fest.
+
+## Verlauf {#verlauf}
+
+Unten auf der Seite steht unter **Verlauf**, was mit deinen Sendungen geschehen ist: gesendet, erhalten,
+geladen, entfernt, abgelaufen. Den Verlauf siehst nur du.
+
+## Wie die Dateien gespeichert sind {#speicher}
+
+- Jede Datei wird in Stücke zerlegt und mit einem eigenen, zufälligen Schlüssel verschlüsselt
+  (AES-256-GCM). Im Speicher liegen nur diese Stücke unter Zufallsnamen: kein Dateiname, kein Inhalt.
+- Der Schlüssel der Datei liegt in der Datenbank der App, verpackt mit dem Schlüssel der App
+  (`secret.key`). Wer den Speicher allein in die Hand bekommt, kann nichts lesen. Wer Datenbank und
+  Schlüssel der App zusammen hat, kann es.
+- Die App liest eine Datei nur für den Absender und die Empfänger der Sendung aus. Admins sehen, wie viel
+  Platz jeder Benutzer belegt, aber keine Dateinamen und keine Inhalte.
+- Dateien in Shuttle sind nicht im [Backup](backup). Sie sind für den Weg gedacht, nicht zum Aufbewahren.
+
+## Für Admins {#admin}
+
+Unter [Einstellungen → Shuttle](/settings/shuttle):
+
+- **Shuttle anbieten:** Ausgeschaltet gibt es Shuttle für niemanden; die Adressen dazu antworten wie jede
+  Adresse, die die App nicht kennt. Shuttle gibt es außerdem nur mit Benutzerkonten und wenn mindestens
+  ein Postfach eingerichtet ist.
+- **Grenzen:** größte Datei, Platz je Benutzer, Platz gesamt, und wie viel auf dem Speicher frei bleiben
+  muss. Einzelne Benutzer können eine eigene Grenze bekommen.
+- **Frist:** die übliche und die längste.
+- **Adresse in Mails:** Der Link in der Mail beginnt mit der Adresse, unter der ein Admin die App zuletzt
+  dafür festgelegt hat. Sie muss auch von unterwegs erreichbar sein.
+
+**Speicherort.** Die Dateien liegen in einem eigenen Ordner. Mit Docker legst du ihn über `MA_DROP_DIR` in
+der Datei `.env` fest, zum Beispiel auf eine eigene Platte. Nimm keinen Ordner, den ein Cloud-Dienst
+abgleicht: Was dieser in die Cloud auslagert, kann die App nicht mehr lesen.
+
+**Wenn der Speicher fehlt.** Ist die Platte nicht angeschlossen, meldet Shuttle das. Es nimmt dann nichts
+an und löscht nichts; die Listen bleiben sichtbar. Sobald der Speicher wieder da ist, geht alles weiter.

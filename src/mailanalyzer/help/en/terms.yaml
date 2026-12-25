@@ -717,3 +717,11 @@ sender-domain-nested:
     Who a domain belongs to is decided by its end. If a domain you know, or one of a well-known
     company, stands before it, the address still belongs to the owner of the end.
   more: traffic-light#gelb
+
+# --- Shuttle ---
+shuttle:
+  title: Shuttle
+  text: >-
+    Files for other users of this installation that do not travel as mail attachments. They lie
+    encrypted with the app and are deleted when their time is over.
+  more: shuttle

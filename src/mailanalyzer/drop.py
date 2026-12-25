@@ -34,7 +34,7 @@ from sqlalchemy.orm import Session
 
 from . import dropstore, secretbox, tenancy
 from .dropstore import CHUNK, DirStore, StoreError
-from .models import AppUser, DropFile, DropItem, DropLog, DropTransfer, utcnow
+from .models import AppUser, DropFile, DropItem, DropLog, DropTransfer, UserSetting, utcnow
 
 log = logging.getLogger(__name__)
 
@@ -47,6 +47,8 @@ BUILD_HOURS = 24                # an unfinished transfer is kept this long
 ORPHAN_SECONDS = 24 * 3600      # pieces nothing points to, before they are swept
 PURGE_SECONDS = 3600
 DAY_CHOICES = (1, 3, 7, 14, 30)
+MUTED_KEY = "drop_muted"        # UserSetting: senders whose transfers arrive without a notification
+LOG_SHOWN = 50
 
 REASONS = {
     "off": "Shuttle ist ausgeschaltet.",
@@ -339,7 +341,140 @@ def send(s: Session, config, transfer: DropTransfer) -> DropItem:
                            expires_at=transfer.expires_at))
             _note(s, uid, "received", transfer.token, label, total, names.get(me, ""))
         s.flush()
+        quiet = {uid for uid, value in s.execute(select(UserSetting.owner_id, UserSetting.value).where(
+            UserSetting.key == MUTED_KEY, UserSetting.owner_id.in_(to))).all() if me in ((value or {}).get("ids") or [])}
+    _tell(s, [uid for uid in to if uid not in quiet], transfer.token, names.get(me, ""), len(files), label)
     return mine
+
+
+def _tell(s: Session, to: list[int], token: str, sender: str, count: int, label: str) -> None:
+    """A notification for each receiver. Never in the way of the transfer itself."""
+    from . import notify
+    for uid in to:
+        try:
+            notify.enqueue(s, uid, "drop", f"drop:{token}:{uid}",
+                           {"name": sender, "files": count, "file": label[:120], "token": token})
+        except Exception:       # noqa: BLE001 – the files are there, the notification is a courtesy
+            log.exception("notification about shared files")
+
+
+def muted(s: Session) -> list[int]:
+    """Senders whose transfers reach me without a notification."""
+    row = s.get(UserSetting, (_me(), MUTED_KEY))
+    return [int(x) for x in ((row.value or {}).get("ids") or [])] if row is not None else []
+
+
+def mute(s: Session, peer_id: int, on: bool = True) -> list[int]:
+    from .settings import set_user_value
+    ids = set(muted(s))
+    if on:
+        if peer_id not in _labels(s, [peer_id]) or peer_id == _me():
+            raise NotFound()
+        ids.add(peer_id)
+    else:
+        ids.discard(peer_id)
+    set_user_value(s, MUTED_KEY, {"ids": sorted(ids)} if ids else None)
+    return sorted(ids)
+
+
+def set_mail(s: Session, token: str, msgid: str) -> None:
+    """The mail that tells the receivers about a transfer: remembered with everybody's item,
+    so the app shows the files right under that mail."""
+    msgid = (msgid or "").strip()[:998]
+    row = s.scalar(select(DropTransfer).where(DropTransfer.token == token, DropTransfer.owner_id == _me()))
+    if row is None or not msgid:
+        return
+    row.mail_id = msgid
+    with tenancy.system():
+        s.execute(update(DropItem).where(DropItem.transfer_id == row.id).values(mail_id=msgid))
+
+
+def for_mail(s: Session, msgid: str | None, now: datetime | None = None) -> DropItem | None:
+    """My item for the transfer a mail is about – found by what the app wrote down when the
+    mail was sent, never by anything the mail says about itself beyond its Message-ID."""
+    bare = (msgid or "").strip().strip("<>")
+    if not bare:
+        return None
+    return s.scalar(select(DropItem).where(DropItem.owner_id == _me(), DropItem.mail_id.in_([bare, f"<{bare}>"]),
+                                           DropItem.hidden.is_(False), DropItem.expires_at > (now or utcnow()))
+                    .order_by(DropItem.id.desc()))
+
+
+def mail_text(lang: str, sender: str, files: list[dict], note: str, until: datetime, url: str, fmt_size,
+              site: str = "") -> tuple[str, str]:
+    """Subject and text of the mail that tells the receivers about a transfer."""
+    from .i18n import t
+    count = len(files)
+    subject = (t("Shuttle: {name}", lang, name=files[0]["name"]) if count == 1
+               else t("Shuttle: {n} Dateien", lang, n=count))
+    lines = [note.strip(), ""] if note.strip() else []
+    total = fmt_size(sum(int(f.get("size") or 0) for f in files))
+    lines.append(t("{name} hat dir eine Datei über Shuttle bereitgestellt:", lang, name=sender) if count == 1
+                 else t("{name} hat dir {n} Dateien über Shuttle bereitgestellt ({size}):", lang, name=sender,
+                        n=count, size=total))
+    lines += [f"  - {f['name']} ({fmt_size(int(f.get('size') or 0))})" for f in files[:50]]
+    if count > 50:
+        lines.append("  - …")
+    when = _aware(until).astimezone().strftime("%d.%m.%Y" if lang == "de" else "%Y-%m-%d")
+    lines += ["", t("Verfügbar bis: {date}", lang, date=when), t("Öffnen: {url}", lang, url=url), "",
+              t("Der Link führt zu {site} und verlangt deine Anmeldung dort. Die Dateien liegen nicht in dieser Mail.",
+                lang, site=site or "mail-analyzer")]
+    return subject, "\n".join(lines) + "\n"
+
+
+def card(s: Session, config, msg, now: datetime | None = None) -> dict | None:
+    """What the reading view shows under a mail that is about a transfer: my item for it.
+    Only where the mail fits what the app wrote down – its Message-ID, and its sender is the
+    user who sent the transfer (for the sender: their own sent copy)."""
+    if msg is None or not config.drop.enabled:
+        return None
+    mine = for_mail(s, getattr(msg, "message_id", None), now)
+    if mine is None:
+        return None
+    if mine.role == "sender":
+        if not getattr(msg, "own_sent", False):
+            return None
+    elif mine.peer_id is None or user_of(config, getattr(msg, "from_addr", "") or "") != mine.peer_id:
+        return None
+    summary = mine.summary or {}
+    left = _aware(mine.expires_at) - (now or utcnow())
+    return {"token": mine.token, "role": mine.role, "from": summary.get("from", ""), "files": summary.get("files", []),
+            "expires": mine.expires_at, "days_left": max(left.days, 0),
+            "hours_left": max(int(left.total_seconds() // 3600), 0)}
+
+
+def waiting(s: Session, now: datetime | None = None) -> int:
+    """How many transfers lie ready for me that I have not fetched anything of yet."""
+    return int(s.scalar(select(func.count()).select_from(DropItem).where(
+        DropItem.owner_id == _me(), DropItem.role == "recipient", DropItem.hidden.is_(False),
+        DropItem.first_loaded_at.is_(None), DropItem.expires_at > (now or utcnow()))) or 0)
+
+
+def history(s: Session, most: int = LOG_SHOWN) -> list[DropLog]:
+    return list(s.scalars(select(DropLog).where(DropLog.owner_id == _me()).order_by(DropLog.id.desc()).limit(most)))
+
+
+def unfinished(s: Session) -> list[DropTransfer]:
+    """What I started and did not send (the page was closed while files were on their way)."""
+    return list(s.scalars(select(DropTransfer).where(DropTransfer.owner_id == _me(), DropTransfer.state == "building")
+                          .order_by(DropTransfer.id.desc())))
+
+
+def address_of(config, uid: int) -> str | None:
+    """The address a user gets mail about a transfer at: that of their first mailbox."""
+    for acc in config.all_accounts:
+        if acc.owner_id == uid and acc.enabled and acc.identities:
+            return acc.identities[0].address
+    return None
+
+
+def user_of(config, address: str) -> int | None:
+    """Whose mailbox an address is – a user of this installation, or nobody's."""
+    address = (address or "").strip().lower()
+    for acc in config.all_accounts:
+        if acc.enabled and any(i.address.lower() == address for i in acc.identities):
+            return acc.owner_id
+    return None
 
 
 # ------------------------------------------------------------------ reading

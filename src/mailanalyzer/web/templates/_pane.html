@@ -165,6 +165,16 @@
     <div class="notice">{{ p.remote_count }} {{ _("externe Inhalte blockiert (Tracking-Schutz).") }}{{ help_link("tracking") }}
       <button type="button" class="load-remote" data-src="/messages/{{ m.id }}/body?remote=1">{{ _("Externe Inhalte laden") }}</button></div>
     {% endif %}
+    {% if p.drop %}
+    <section class="drop-card" aria-label="{{ _("Shuttle") }}">
+      <header><strong>{{ icon("shuttle") }} {{ _("Shuttle") }}</strong>
+        <span class="muted small" title="{{ _("Verfügbar bis") }} {{ p.drop.expires|dt }}">{% if p.drop.days_left >= 2 %}{{ _("noch {n} Tage", n=p.drop.days_left) }}{% elif p.drop.hours_left >= 2 %}{{ _("noch {n} Stunden", n=p.drop.hours_left) }}{% else %}{{ _("läuft gleich ab") }}{% endif %}</span></header>
+      <ul class="sh-files">
+        {% for f in p.drop.files %}<li><a class="sh-file" href="/drop/t/{{ p.drop.token }}/f/{{ f.token }}" download>{{ icon("clip") }} <span class="sh-name">{{ f.name }}</span></a> <span class="muted small">{{ f.size|size }}</span></li>{% endfor %}
+      </ul>
+      <div><a href="/shuttle/t/{{ p.drop.token }}">{{ _("In Shuttle öffnen") }}</a></div>
+    </section>
+    {% endif %}
     {% if p.attachments %}
     <div class="attachments">
       {% for a in p.attachments %}

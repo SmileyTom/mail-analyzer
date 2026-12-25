@@ -43,6 +43,14 @@
     {% endcall %}
     <noscript><button type="submit">{{ _("Speichern") }}</button></noscript>
   </form>
+
+  <h3 class="s-section">{{ _("Adresse in Mails") }}</h3>
+  <p class="s-intro">{{ _("Die Mail an die Empfänger enthält einen Link zur App. Er muss mit der Adresse beginnen, unter der die App auch von unterwegs erreichbar ist.") }}</p>
+  <table class="kv">
+    <tr><th>{{ _("Links beginnen mit") }}</th><td>{% if base %}<code>{{ base }}</code>{% else %}{{ _("der Adresse, über die der Absender die App gerade benutzt") }}{% endif %}</td></tr>
+    <tr><th>{{ _("Du benutzt die App gerade unter") }}</th><td><code>{{ here }}</code></td></tr>
+  </table>
+  {% if base != here %}<form method="post" action="/settings/shuttle/address"><button type="submit">{{ _("Diese Adresse für Links verwenden") }}</button></form>{% endif %}
     </div>
   </div>
 </main>

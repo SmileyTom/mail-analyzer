@@ -568,6 +568,19 @@ def _text(rows: list[Notification], content: str, lang: str) -> dict:
     if row.kind == "birthday":
         from . import birthdays
         return birthdays.notification_text(data, content, lang)
+    if row.kind == "drop":
+        name = str(data.get("name") or "") if content != "none" else ""
+        count = int(data.get("files") or 1)
+        title = t("Shuttle: neue Dateien", lang) if count != 1 else t("Shuttle: neue Datei", lang)
+        if not name:
+            body = t("Für dich liegt etwas in Shuttle bereit.", lang)
+        elif count == 1 and data.get("file") and content == "full":
+            body = t("{name} hat dir „{file}“ bereitgestellt.", lang, name=name, file=str(data["file"]))
+        elif count == 1:
+            body = t("{name} hat dir eine Datei bereitgestellt.", lang, name=name)
+        else:
+            body = t("{name} hat dir {n} Dateien bereitgestellt.", lang, name=name, n=count)
+        return {"title": title, "body": body, "url": f"/shuttle/t/{data.get('token', '')}", "tag": f"drop-{row.id}"}
     if row.kind == "share":
         # who it is counts as "the sender": named unless notifications are to say nothing
         name = str(data.get("name") or "") if content != "none" else ""
@@ -699,7 +712,7 @@ def _deliver(factory, config, uid: int, ids: list[int], now: datetime) -> None:
                 pending += 1
                 errors.append(f"{name}: {result if isinstance(result, str) else 'HTTP ' + str(result)}")
         if ha and "ha" not in done:
-            text = message if p.ha_content == p.content or row.kind not in ("mail", "birthday", "share") \
+            text = message if p.ha_content == p.content or row.kind not in ("mail", "birthday", "share", "drop") \
                 else _text(rows, p.ha_content, lang)
             first = row.data or {}
             body = {"title": text["title"], "message": text["body"], "url": (pol.link_base or "") + text["url"],
