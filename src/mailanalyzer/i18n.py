@@ -3600,3 +3600,54 @@ EN.update({
     "Der Speicher liegt auf einem anderen Laufwerk des Rechners, und die App bekommt dessen freien Platz hier nicht gemeldet. „Freier Platz, der bleiben muss“ wird deshalb nicht geprüft. Es gelten „Platz gesamt“ und die Größe des Laufwerks.":
         "The store lies on another drive of the computer, and the app is not told that drive's free space here. “Free space that has to stay” is therefore not checked. “Space in total” and the size of the drive apply.",
 })
+
+# Shuttle: the WebDAV store
+EN.update({
+    "Cloud-Speicher (WebDAV)": "Cloud store (WebDAV)",
+    "Mit einem WebDAV-Speicher liegen die Dateien dort, verschlüsselt und ohne ihre Namen. Auf dem Rechner der App bleiben nur die neuesten im Zwischenspeicher, damit das Laden meist schnell geht. Der Speicher sieht nur verschlüsselte Stücke.":
+        "With a WebDAV store the files lie there, encrypted and without their names. On the app's computer only the newest ones stay in a local cache, so fetching is fast most of the time. The store sees encrypted pieces only.",
+    "Dateien in einen WebDAV-Speicher legen": "Put files into a WebDAV store",
+    "Beginnt mit https://": "Starts with https://",
+    "Am besten ein eigenes Passwort nur für diese Anwendung, falls der Anbieter das vorsieht. Es wird verschlüsselt gespeichert und nie wieder angezeigt.":
+        "Preferably a password of its own just for this application, if the provider offers that. It is stored encrypted and never shown again.",
+    "gespeichert, aber nicht lesbar": "stored, but not readable",
+    "Ordner im Speicher": "Folder in the store",
+    "Wird angelegt, wenn es ihn nicht gibt. Die App fasst dort nur an, was sie selbst abgelegt hat.":
+        "Created if it does not exist. The app only touches what it put there itself.",
+    "Papierkorb-Ordner des Speichers": "The store's trash folder",
+    "Manche Speicher heben Gelöschtes in einem Ordner auf, der weiter Platz belegt. Ist er hier eingetragen, löscht die App ihre eigenen Stücke auch dort. Leer: der Speicher hat keinen. „Verbindung prüfen“ findet ihn meist von selbst.":
+        "Some stores keep what was deleted in a folder that still takes up space. If it is entered here, the app deletes its own pieces there, too. Empty: the store has none. “Check the connection” usually finds it by itself.",
+    "Zwischenspeicher auf diesem Rechner (GB)": "Local cache on this computer (GB)",
+    "So viel bleibt höchstens hier liegen. Eine Datei kann nicht größer sein als der Zwischenspeicher.":
+        "At most this much stays here. A file cannot be larger than the local cache.",
+    "Im Cloud-Speicher": "In the cloud store",
+    "Objekte": "Objects",
+    "Im Zwischenspeicher": "In the local cache",
+    "wartet auf die Übertragung": "waiting to be transferred",
+    "Cloud-Speicher zuletzt": "Cloud store, last time",
+    "noch nicht benutzt": "not used yet",
+    "in Ordnung": "all right",
+    "Der WebDAV-Speicher hat alles getan, was Shuttle braucht.": "The WebDAV store did everything Shuttle needs.",
+    "Gelöschtes hebt er im Ordner „{name}“ auf; der ist jetzt als Papierkorb-Ordner eingetragen.":
+        "It keeps what was deleted in the folder “{name}”; that is now entered as the trash folder.",
+    "Teile einer Datei liefert er nicht einzeln: Vorschau und Spulen in Videos werden langsamer sein.":
+        "It does not deliver parts of a file on their own: previews and jumping within videos will be slower.",
+    "Verbindung prüfen": "Check the connection",
+    "Schreibt eine kleine Probe in den Ordner, liest sie und löscht sie wieder.":
+        "Writes a small sample into the folder, reads it and deletes it again.",
+    "Für den WebDAV-Speicher fehlen noch Adresse, Benutzername, Passwort oder Ordner.":
+        "Address, user name, password or folder of the WebDAV store are still missing.",
+    "Der WebDAV-Speicher antwortet nicht wie erwartet:": "The WebDAV store does not answer as expected:",
+    "Der WebDAV-Speicher lehnt die Anmeldung ab.": "The WebDAV store refuses the sign-in.",
+    "Der WebDAV-Speicher ist voll.": "The WebDAV store is full.",
+    "Der WebDAV-Speicher gab etwas anderes zurück, als gespeichert wurde.": "The WebDAV store returned something other than what was stored.",
+    "Der WebDAV-Speicher listet nicht auf, was in seinem Ordner liegt.": "The WebDAV store does not list what lies in its folder.",
+    "Die Adresse des WebDAV-Speichers muss mit https:// beginnen.": "The address of the WebDAV store has to start with https://.",
+    "Der Ordner im WebDAV-Speicher ist so nicht möglich.": "The folder in the WebDAV store is not possible like this.",
+    "Die Datei ist größer als der Zwischenspeicher von Shuttle.": "The file is larger than Shuttle's local cache.",
+    "Der Zwischenspeicher von Shuttle ist gerade voll, weil noch Dateien in den Cloud-Speicher übertragen werden. Versuch es in ein paar Minuten noch einmal.":
+        "Shuttle's local cache is full right now, because files are still being transferred to the cloud store. Try again in a few minutes.",
+    "Die Datei liegt im Cloud-Speicher, und der ist gerade nicht erreichbar. Versuch es später noch einmal.":
+        "The file lies in the cloud store, which cannot be reached right now. Try again later.",
+})
+EN.update({"gespeichert": "stored"})

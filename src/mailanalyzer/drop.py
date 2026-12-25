@@ -32,9 +32,10 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from . import dropstore, secretbox, tenancy
+from . import dropremote, dropstore, secretbox, tenancy
 from .dropstore import CHUNK, DirStore, StoreError
-from .models import AppUser, DropFile, DropItem, DropLog, DropTransfer, UserSetting, utcnow
+from .dropremote import RemoteError
+from .models import AppUser, DropFile, DropItem, DropLog, DropTransfer, Setting, UserSetting, utcnow
 
 log = logging.getLogger(__name__)
 
@@ -47,6 +48,11 @@ BUILD_HOURS = 24                # an unfinished transfer is kept this long
 ORPHAN_SECONDS = 24 * 3600      # pieces nothing points to, before they are swept
 PURGE_SECONDS = 3600
 DAY_CHOICES = (1, 3, 7, 14, 30)
+REMOTE_KEY = "drop_remote"      # Setting: how the WebDAV store did last (for admins)
+OFFLOAD_SECONDS = 20            # how often the worker looks for files to copy to the store
+SWEEP_SECONDS = 600             # … and for leftovers in the store
+PARALLEL = 4                    # objects on their way to the store at one time
+READ_STEP = timedelta(hours=1)  # "last fetched" is written down at most this often
 MUTED_KEY = "drop_muted"        # UserSetting: senders whose transfers arrive without a notification
 LOG_SHOWN = 50
 
@@ -55,6 +61,7 @@ REASONS = {
     "login": "Shuttle braucht Benutzerkonten mit Anmeldung.",
     "mailbox": "Shuttle ruht, solange kein Postfach eingerichtet ist.",
 }
+REMOTE_DOWN = "Die Datei liegt im Cloud-Speicher, und der ist gerade nicht erreichbar. Versuch es später noch einmal."
 STORE_REASONS = {
     "gone": "Der Speicher für Shuttle ist gerade nicht erreichbar. Vorhandene Dateien sind wieder da, sobald er angeschlossen ist.",
     "unwritable": "In den Speicher für Shuttle kann nicht geschrieben werden.",
@@ -81,6 +88,7 @@ class Opened:
     store_id: str
     chunk_size: int
     chunks: int
+    place: str = "local"
 
 
 # ------------------------------------------------------------------ helpers
@@ -97,6 +105,42 @@ def why_not(config, mode: str) -> str | None:
 
 def store_for(config) -> DirStore:
     return DirStore(config.drop_dir)
+
+
+def remote_for(config):
+    """The WebDAV store of the settings, or None. (Tests put their own in here.)"""
+    return dropremote.from_config(config.drop)
+
+
+def cached_bytes(s: Session) -> int:
+    """Bytes of all users' files that lie in the directory."""
+    with tenancy.system():
+        return int(s.scalar(select(func.coalesce(func.sum(DropFile.size), 0)).where(DropFile.place != "remote")) or 0)
+
+
+def make_room(s: Session, config, store: DirStore, need: int) -> None:
+    """With a WebDAV store, the directory holds at most ``cache_mb``: files that are in the
+    store too leave it, those not fetched for longest first. Files still on their way to the
+    store stay – if they fill the directory, the newcomer has to wait."""
+    limit = config.drop.cache_mb * MB
+    if need > limit:
+        raise DropError("Die Datei ist größer als der Zwischenspeicher von Shuttle.")
+    used = cached_bytes(s)
+    if used + need <= limit:
+        return
+    with tenancy.system():
+        rows = s.scalars(select(DropFile).where(DropFile.place == "both")
+                         .order_by(func.coalesce(DropFile.read_at, DropFile.created_at), DropFile.id)).all()
+        for f in rows:
+            store.remove(f.store_id)
+            f.place = "remote"
+            used -= f.size
+            if used + need <= limit:
+                s.flush()
+                return
+        s.flush()
+    raise DropError("Der Zwischenspeicher von Shuttle ist gerade voll, weil noch Dateien in den Cloud-Speicher "
+                    "übertragen werden. Versuch es in ein paar Minuten noch einmal.")
 
 
 def store_state(s: Session, store: DirStore) -> str | None:
@@ -252,6 +296,8 @@ def add_file(s: Session, config, store: DirStore, transfer: DropTransfer, name: 
     why = store_state(s, store)
     if why is not None:
         raise DropError(STORE_REASONS[why])
+    if d.remote:
+        make_room(s, config, store, size)
     free = store.free()         # None: the system cannot tell here – then the limits above are what holds
     if free is not None and free - size < d.min_free_mb * MB:
         raise DropError("Auf dem Speicher für Shuttle ist zu wenig Platz frei.")
@@ -510,15 +556,46 @@ def open_file(s: Session, config, token: str, file_token: str) -> Opened:
     mine = item(s, token)
     with tenancy.system():
         row = s.execute(select(DropFile.token, DropFile.name, DropFile.mime, DropFile.size, DropFile.key_box,
-                               DropFile.store_id, DropFile.chunk_size, DropFile.chunks)
+                               DropFile.store_id, DropFile.chunk_size, DropFile.chunks, DropFile.place,
+                               DropFile.read_at, DropFile.id)
                         .join(DropTransfer).where(
             DropFile.transfer_id == mine.transfer_id, DropFile.token == file_token, DropFile.state == "ready",
             DropTransfer.state == "ready")).first()
+        now = utcnow()
+        if row is not None and (row.read_at is None or now - _aware(row.read_at) > READ_STEP):
+            s.execute(update(DropFile).where(DropFile.id == row.id).values(read_at=now))    # what is fetched stays near
     if row is None:
         raise NotFound()
     return Opened(token=row.token, name=row.name, mime=row.mime, size=row.size,
                   key=_unwrap(config, row.token, row.key_box), store_id=row.store_id, chunk_size=row.chunk_size,
-                  chunks=row.chunks)
+                  chunks=row.chunks, place=row.place)
+
+
+def source(config, store: DirStore, f) -> "callable":
+    """Where the sealed pieces of a file come from: the directory while they are there, else
+    the WebDAV store. ``f``: an ``Opened`` or a ``DropFile``."""
+    remote = remote_for(config) if f.place != "local" else None
+
+    def get(index: int) -> bytes:
+        if f.place != "remote" and (remote is None or store.has(f.store_id, index)):
+            return store.get(f.store_id, index)
+        if remote is None:
+            raise StoreError("the store that holds this file is not set up")
+        number, offset, length = dropremote.where(f.size, f.chunk_size, index)
+        try:
+            data = remote.get(dropremote.object_name(f.store_id, number), offset, length)
+        except RemoteError as exc:
+            raise StoreError(str(exc)) from exc
+        if len(data) != length:
+            raise StoreError(f"piece {index} came back with the wrong length")
+        return data
+    return get
+
+
+def read(config, store: DirStore, opened: Opened, start: int = 0, end: int | None = None):
+    """The bytes of a file somebody may read."""
+    return dropstore.read(store, opened.key, opened.token, opened.store_id, opened.size, opened.chunk_size,
+                          opened.chunks, start, end, get=source(config, store, opened))
 
 
 def loaded(s: Session, token: str, opened: Opened) -> None:
@@ -629,12 +706,13 @@ def sweep(s: Session, store: DirStore) -> int:
 def hash_pending(s: Session, config, store: DirStore, most: int = 5) -> int:
     """System context: the SHA-256 of complete files that do not have one yet."""
     n = 0
-    for f in s.scalars(select(DropFile).where(DropFile.state == "ready", DropFile.sha256.is_(None))
+    for f in s.scalars(select(DropFile).where(DropFile.state == "ready", DropFile.sha256.is_(None),
+                                              DropFile.place != "remote")
                        .order_by(DropFile.id).limit(most)).all():
         try:
             h = hashlib.sha256()
             for part in dropstore.read(store, _unwrap(config, f.token, f.key_box), f.token, f.store_id, f.size,
-                                       f.chunk_size, f.chunks):
+                                       f.chunk_size, f.chunks, get=source(config, store, f)):
                 h.update(part)
         except (StoreError, DropError) as exc:
             log.warning("shuttle: file %s cannot be read: %s", f.id, exc)
@@ -665,9 +743,78 @@ def overview(s: Session, config, store: DirStore) -> dict:
                  "limit": limit_for(config, u.id)} for u in users]
     state = store_state(s, store)
     free = store.free() if state is None else None
-    return {"free_known": dropstore.free_space_known(store.root), "users": rows, "bytes": sum(v[0] for v in per.values()), "files": sum(v[1] for v in per.values()),
+    with tenancy.system():
+        places = dict(s.execute(select(DropFile.place, func.sum(DropFile.size)).group_by(DropFile.place)).all())
+    remote = {"on": config.drop.remote, "waiting": int(places.get("local") or 0) if config.drop.remote else 0,
+              "cached": int((places.get("local") or 0) + (places.get("both") or 0)),
+              "stored": int((places.get("both") or 0) + (places.get("remote") or 0)),
+              "cache_limit": config.drop.cache_mb * MB, **{k: v for k, v in remote_status(s).items()
+                                                            if k in ("ok", "error", "at", "objects")}}
+    return {"remote": remote, "free_known": dropstore.free_space_known(store.root), "users": rows, "bytes": sum(v[0] for v in per.values()), "files": sum(v[1] for v in per.values()),
             "limit": config.drop.max_total_mb * MB, "free": free, "state": state,
             "reason": STORE_REASONS.get(state or "", ""), "dir": str(store.root)}
+
+
+def offload_one(s: Session, config, store: DirStore, remote) -> bool:
+    """System context: copies the next complete file of a sent transfer to the WebDAV store.
+    True when one was copied. Raises RemoteError when the store does not take it."""
+    f = s.scalar(select(DropFile).join(DropTransfer).where(
+        DropFile.state == "ready", DropFile.place == "local", DropTransfer.state == "ready").order_by(DropFile.id))
+    if f is None:
+        return False
+    store_id, size, chunk, chunks = f.store_id, f.size, f.chunk_size, f.chunks
+
+    def send(number: int) -> None:
+        span = range(number * dropremote.PIECES, min((number + 1) * dropremote.PIECES, chunks))
+
+        def parts():        # piece by piece: an object of 64 MiB never lies in memory as a whole
+            for i in span:
+                piece = store.get(store_id, i)
+                if len(piece) != dropremote.sealed_len(size, chunk, i):
+                    raise StoreError(f"piece {i} has the wrong length")
+                yield piece
+        remote.put(dropremote.object_name(store_id, number), parts(),
+                   sum(dropremote.sealed_len(size, chunk, i) for i in span))
+
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=PARALLEL) as pool:
+        list(pool.map(send, range(dropremote.objects(chunks))))
+    # still there? it may have been removed while it was on its way – then the sweep takes the objects
+    if s.execute(update(DropFile).where(DropFile.id == f.id, DropFile.place == "local").values(place="both")).rowcount:
+        s.flush()
+    return True
+
+
+def sweep_remote(s: Session, remote) -> tuple[int, int]:
+    """System context: objects in the WebDAV store that no file points to are deleted there
+    (a file that was removed, or whose time was over). Only objects with a name Shuttle gives
+    are touched. Returns (objects that belong to files, objects deleted)."""
+    known = set(s.scalars(select(DropFile.store_id)).all())
+    kept = gone = 0
+    for name in remote.names():
+        m = dropremote.NAME.fullmatch(name)
+        if m is None:
+            continue
+        if m.group(1) in known:
+            kept += 1
+        else:
+            remote.delete(name)
+            gone += 1
+    return kept, gone
+
+
+def remote_status(s: Session) -> dict:
+    row = s.get(Setting, REMOTE_KEY)
+    return dict(row.value or {}) if row is not None else {}
+
+
+def _status(s: Session, **values) -> None:
+    row = s.get(Setting, REMOTE_KEY)
+    if row is None:
+        row = Setting(key=REMOTE_KEY, value={})
+        s.add(row)
+    row.value = {**(row.value or {}), **values, "at": utcnow().isoformat()}
+    row.updated_at = utcnow()
 
 
 def tidy(s: Session, config, store: DirStore) -> tuple[list[str], int]:
@@ -677,21 +824,67 @@ def tidy(s: Session, config, store: DirStore) -> tuple[list[str], int]:
     return purge(s, store), hash_pending(s, config, store)
 
 
-def loop(live, factory, stop: threading.Event) -> None:
-    """Worker: once an hour, whether or not anybody looks."""
+def round_remote(config, factory, store: DirStore, with_sweep: bool, stop: threading.Event | None = None) -> int:
+    """The worker's work with the WebDAV store: copy what waits (one file per transaction, so
+    each one counts as soon as it is there), now and then sweep. Returns files copied."""
     from .db import session_scope
+    if not config.drop.remote:
+        return 0
+    remote = remote_for(config)
+    copied = 0
+    try:
+        with tenancy.system(), session_scope(factory) as s:
+            if store_state(s, store) is not None:
+                return 0
+        remote.ensure()
+        while stop is None or not stop.is_set():
+            with tenancy.system(), session_scope(factory) as s:
+                if not offload_one(s, config, store, remote):
+                    break
+            copied += 1
+        values: dict = {"ok": True, "error": ""}
+        if with_sweep:
+            with tenancy.system(), session_scope(factory) as s:
+                kept, gone = sweep_remote(s, remote)
+            values.update(objects=kept, swept_at=utcnow().isoformat())
+            if gone:
+                log.info("shuttle: %d leftover objects deleted in the WebDAV store", gone)
+        with tenancy.system(), session_scope(factory) as s:
+            if copied or with_sweep or remote_status(s).get("ok") is not True:
+                _status(s, **values)
+    except (RemoteError, StoreError, OSError) as exc:
+        log.warning("shuttle: the WebDAV store: %s", exc)
+        with tenancy.system(), session_scope(factory) as s:
+            _status(s, ok=False, error=str(exc)[:300])
+    return copied
+
+
+def loop(live, factory, stop: threading.Event) -> None:
+    """Worker: every few seconds, files that wait are copied to the WebDAV store (if there is
+    one); every ten minutes leftovers there are swept; once an hour what is over its time goes."""
+    from .db import session_scope
+    import time
+    last_tidy = last_sweep = 0.0
     while not stop.is_set():
         try:
             config = live.get()
             store = store_for(config)
-            with tenancy.system(), session_scope(factory) as s:
-                ids, hashed = tidy(s, config, store)
-            for store_id in ids:        # after the commit: a file is never gone while a row points to it
-                store.remove(store_id)
-            with tenancy.system(), session_scope(factory) as s:
-                swept = sweep(s, store) if store_state(s, store) is None else 0
-            if ids or swept:
-                log.info("shuttle: %d files removed, %d leftovers swept", len(ids), swept)
+            now = time.monotonic()
+            if now - last_tidy >= PURGE_SECONDS or not last_tidy:
+                last_tidy = now
+                with tenancy.system(), session_scope(factory) as s:
+                    ids, hashed = tidy(s, config, store)
+                for store_id in ids:        # after the commit: a file is never gone while a row points to it
+                    store.remove(store_id)
+                with tenancy.system(), session_scope(factory) as s:
+                    swept = sweep(s, store) if store_state(s, store) is None else 0
+                if ids or swept:
+                    log.info("shuttle: %d files removed, %d leftovers swept", len(ids), swept)
+                last_sweep = 0.0            # what was removed should leave the WebDAV store soon
+            with_sweep = now - last_sweep >= SWEEP_SECONDS or not last_sweep
+            if with_sweep:
+                last_sweep = now
+            round_remote(config, factory, store, with_sweep, stop)
         except Exception:
             log.exception("tidying shuttle failed")
-        stop.wait(PURGE_SECONDS)
+        stop.wait(OFFLOAD_SECONDS)

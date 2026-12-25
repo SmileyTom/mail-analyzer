@@ -49,6 +49,7 @@ EDITABLE: dict[str, tuple[str, ...]] = {
 }
 SECTION_MODELS = {"compose": ComposeConfig, "upload": UploadConfig, "backup": BackupConfig}
 BACKUP_SECRET = "backup_secret"
+DROP_SECRET = "drop_webdav_secret"      # password of the WebDAV store of shared files
 # never stored in the account record (secrets / file-only settings)
 NOT_STORED = {"password_env", "password_file", "source", "owner_id"}
 
@@ -230,9 +231,23 @@ def save_backup_password(s: Session, key: bytes, password: str) -> None:
     bump(s)
 
 
+def save_drop_password(s: Session, key: bytes, password: str | None) -> None:
+    """The password of the WebDAV store of shared files (None: forget it)."""
+    data = overlay(s)
+    if password:
+        data[DROP_SECRET] = secretbox.encrypt(key, password, "drop-webdav")
+    else:
+        data.pop(DROP_SECRET, None)
+    row = s.get(Setting, OVERLAY_KEY) or Setting(key=OVERLAY_KEY)
+    row.value = data
+    row.updated_at = utcnow()
+    s.add(row)
+    bump(s)
+
+
 def reset_sections(s: Session) -> None:
     data = overlay(s)
-    keep = {k: v for k, v in data.items() if k == BACKUP_SECRET}
+    keep = {k: v for k, v in data.items() if k in (BACKUP_SECRET, DROP_SECRET)}
     row = s.get(Setting, OVERLAY_KEY)
     if row is not None:
         row.value = keep
@@ -277,7 +292,8 @@ def sort_accounts_by_name(s: Session, config: AppConfig) -> None:
 
 # ----------------------------------------------------------- merge & live
 def needs_key(s: Session) -> bool:
-    return bool(s.scalar(select(AccountRecord.id).limit(1))) or BACKUP_SECRET in overlay(s)
+    data = overlay(s)
+    return bool(s.scalar(select(AccountRecord.id).limit(1))) or BACKUP_SECRET in data or DROP_SECRET in data
 
 
 def effective(file_cfg: AppConfig, s: Session) -> AppConfig:
@@ -326,6 +342,15 @@ def _effective(file_cfg: AppConfig, s: Session) -> AppConfig:
     else:
         backup._stored_password = file_cfg.backup._stored_password
     update["backup"] = backup
+    drop_cfg = update.get("drop") or file_cfg.drop.model_copy()
+    drop_cfg._webdav_password = None
+    if data.get(DROP_SECRET) and key is not None:
+        try:
+            drop_cfg._webdav_password = secretbox.decrypt(key, data[DROP_SECRET], "drop-webdav")
+        except secretbox.SecretError as exc:
+            log.error("password of the WebDAV store: %s", exc)
+            UNREADABLE.add("drop")
+    update["drop"] = drop_cfg
     return file_cfg.model_copy(update=update)
 
 
@@ -415,5 +440,5 @@ SECTION_MODELS["devices"] = DevicesConfig
 from .config import DropConfig  # noqa: E402
 
 EDITABLE["drop"] = ("enabled", "max_file_mb", "max_user_mb", "max_total_mb", "min_free_mb", "default_days", "max_days",
-                    "user_mb")
+                    "user_mb", "webdav_enabled", "webdav_url", "webdav_user", "webdav_folder", "webdav_trash", "cache_mb")
 SECTION_MODELS["drop"] = DropConfig

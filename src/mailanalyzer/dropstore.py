@@ -165,6 +165,12 @@ class DirStore:
         except OSError as exc:
             raise StoreError(f"piece {index} cannot be read") from exc
 
+    def has(self, store_id: str, index: int) -> bool:
+        try:
+            return (self._dir(store_id) / f"{index:06d}").is_file()
+        except OSError:
+            return False
+
     def remove(self, store_id: str) -> None:
         shutil.rmtree(self._dir(store_id), ignore_errors=True)
 
@@ -189,13 +195,14 @@ class DirStore:
 
 
 def read(store: DirStore, key: bytes, token: str, store_id: str, size: int, chunk_size: int, chunks: int,
-         start: int = 0, end: int | None = None) -> Iterator[bytes]:
-    """The bytes ``start`` to ``end`` (inclusive) of a file, piece by piece."""
+         start: int = 0, end: int | None = None, get=None) -> Iterator[bytes]:
+    """The bytes ``start`` to ``end`` (inclusive) of a file, piece by piece. ``get(index)``
+    fetches a sealed piece from somewhere else than the directory."""
     end = size - 1 if end is None else min(end, size - 1)
     if size == 0 or start > end:
         return
     for index in range(start // chunk_size, end // chunk_size + 1):
-        plain = unseal(key, token, index, chunks, store.get(store_id, index))
+        plain = unseal(key, token, index, chunks, get(index) if get is not None else store.get(store_id, index))
         base = index * chunk_size
         if len(plain) != min(chunk_size, size - base):
             raise StoreError(f"piece {index} has the wrong length")

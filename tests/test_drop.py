@@ -25,7 +25,7 @@ def limits(c, **over):
     """The admin's settings page, as the browser sends it."""
     sign_in(c, 1)
     data = {"enabled": "on", "max_file_gb": "1", "max_user_gb": "2", "max_total_gb": "4", "min_free_gb": "0",
-            "default_days": "7", "max_days": "30", **over}
+            "default_days": "7", "max_days": "30", "cache_gb": "10", "webdav_folder": "mail-analyzer-shuttle", **over}
     if data.get("enabled") is None:
         del data["enabled"]
     return c.post("/settings/shuttle", headers=JSON, data=data)
@@ -581,3 +581,206 @@ def test_the_mail_about_a_transfer_and_the_card_under_it(two):  # noqa: F811
     assert two.post(f"/drop/api/transfers/{other}/send", headers=JSON, json={"mail": True}).json()["mail"] is False
     with tenancy.as_user(1), two.app.state.factory() as s:
         assert s.scalars(select(Draft).where(Draft.subject.like("Shuttle:%"), Draft.state == "editing")).all() == []
+
+
+# ------------------------------------------------------------ the WebDAV store
+class FakeDav:
+    """A small WebDAV server: objects in memory, a trash folder that keeps what was deleted."""
+
+    def __init__(self, user="u", password="geheim-123", trash="Papierkorb", ranges=True):
+        import base64
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from urllib.parse import unquote
+        self.files, self.trash, self.calls = {}, trash, []
+        want = "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, *a):
+                pass
+
+            def _answer(self, status, body=b"", headers=None):
+                self.send_response(status)
+                for k, v in (headers or {}).items():
+                    self.send_header(k, v)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def _do(self):
+                body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                path = unquote(self.path).strip("/")
+                outer.calls.append((self.command, path))
+                if self.headers.get("Authorization") != want:
+                    return self._answer(401)
+                if self.command == "MKCOL":
+                    return self._answer(201)
+                if self.command == "PUT":
+                    new = path not in outer.files
+                    outer.files[path] = body
+                    return self._answer(201 if new else 204)
+                if self.command == "GET":
+                    if path not in outer.files:
+                        return self._answer(404)
+                    data, rng = outer.files[path], self.headers.get("Range")
+                    if rng and ranges:
+                        a, b = rng.removeprefix("bytes=").split("-")
+                        return self._answer(206, data[int(a):int(b) + 1])
+                    return self._answer(200, data)
+                if self.command == "DELETE":
+                    if path not in outer.files:
+                        return self._answer(404)
+                    data = outer.files.pop(path)
+                    if outer.trash and not path.startswith(outer.trash + "/"):
+                        outer.files[outer.trash + "/" + path.rsplit("/", 1)[-1]] = data
+                    return self._answer(204)
+                if self.command == "PROPFIND":
+                    inside = sorted(k for k in outer.files if k.rsplit("/", 1)[0] == path)
+                    xml = "".join(f"<D:response><D:href>/{k.replace(' ', '%20')}</D:href></D:response>" for k in inside)
+                    return self._answer(207, (f'<?xml version="1.0"?><D:multistatus xmlns:D="DAV:"><D:response>'
+                                              f"<D:href>/{path}/</D:href></D:response>{xml}</D:multistatus>").encode())
+                return self._answer(405)
+
+            do_GET = do_PUT = do_DELETE = do_MKCOL = do_PROPFIND = _do
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def stop(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+    def inside(self, folder):
+        return sorted(k.rsplit("/", 1)[-1] for k in self.files if k.rsplit("/", 1)[0] == folder)
+
+
+@pytest.fixture
+def dav():
+    server = FakeDav()
+    yield server
+    server.stop()
+
+
+def test_the_webdav_store_on_the_wire(dav):
+    from mailanalyzer import dropremote
+    store = dropremote.WebDav(dav.url, "u", "geheim-123", "ein Ordner/shuttle")
+    store.ensure()
+    name = dropremote.object_name("ab" * 16, 3)
+    data = content(5000, b"dav")
+    store.put(name, data)
+    assert store.get(name) == data and store.get(name, 100, 50) == data[100:150]
+    assert store.names() == [name] and dav.inside("ein Ordner/shuttle") == [name]
+    # deleted: emptied first, so what the store keeps in its trash folder takes up nothing
+    store.delete(name)
+    assert store.names() == [] and dav.files == {"Papierkorb/" + name: b""}
+    store.delete(name)                                              # gone already: fine
+    # with the trash folder named, nothing is left at all
+    tidy = dropremote.WebDav(dav.url, "u", "geheim-123", "ein Ordner/shuttle", "Papierkorb")
+    tidy.put(name, data)
+    tidy.delete(name)
+    assert dav.files == {}
+    # the check finds the trash folder and whether parts can be read
+    assert store.check() == {"ranges": True, "trash": "Papierkorb"} and dav.files == {}
+    # a wrong password is said in words
+    with pytest.raises(dropremote.RemoteError, match="lehnt die Anmeldung ab"):
+        dropremote.WebDav(dav.url, "u", "falsch", "x").ensure()
+    with pytest.raises(dropremote.RemoteError):
+        dropremote.WebDav("http://127.0.0.1:9", "u", "p", "x", timeout=2).ensure()
+    # where pieces lie in an object
+    assert dropremote.where(20 * 1024 * 1024, CHUNK, 2) == (0, 2 * (CHUNK + 28), 4 * 1024 * 1024 + 28)
+    assert dropremote.where(100 * CHUNK, CHUNK, 17) == (2, CHUNK + 28, CHUNK + 28) and dropremote.objects(17) == 3
+
+
+def test_a_store_without_byte_ranges_still_works():
+    from mailanalyzer import dropremote
+    dav = FakeDav(ranges=False, trash="")
+    try:
+        store = dropremote.WebDav(dav.url, "u", "geheim-123", "s")
+        store.put("x", b"0123456789")
+        assert store.get("x", 2, 3) == b"234" and store.check() == {"ranges": False, "trash": ""}
+    finally:
+        dav.stop()
+
+
+def place_of(c):
+    with tenancy.system(), c.app.state.factory() as s:
+        return {f.name: f.place for f in s.scalars(select(DropFile))}
+
+
+def test_files_go_to_the_store_and_the_newest_stay_near(two, dav):  # noqa: F811
+    from mailanalyzer import dropremote
+    r = limits(two, webdav_enabled="on", webdav_url=dav.url, webdav_user="u", webdav_password="geheim-123",
+               webdav_folder="shuttle", cache_gb="0.02")              # room for two of the files below
+    assert r.json() == {"ok": True}, r.text
+    config, factory, store = two.app.state.config, two.app.state.factory, store_of(two)
+    assert config.drop.remote and config.drop.cache_mb == 20
+    sign_in(two, 1)
+    page = two.get("/settings/shuttle").text
+    assert "geheim-123" not in page and 'placeholder="gespeichert"' in page and dav.url in page
+    # the check: writes, reads, deletes – and notes the trash folder it found
+    r = two.post("/settings/shuttle/check", headers=ORIGIN, follow_redirects=True)
+    assert "hat alles getan, was Shuttle braucht" in r.text and "„Papierkorb“" in r.text and dav.files == {}
+    config = two.app.state.config
+    assert config.drop.webdav_trash == "Papierkorb"
+
+    big = {n: content(CHUNK + 1_000_000, n.encode()) for n in ("a.mov", "b.mov", "c.mov", "d.mov")}
+    ta, fa = upload(two, 1, [2], {"a.mov": big["a.mov"]})
+    assert place_of(two) == {"a.mov": "local"} and dav.inside("shuttle") == []
+    # the worker copies it: one object with both pieces, nothing readable in it
+    assert drop.round_remote(config, factory, store, True) == 1
+    assert place_of(two) == {"a.mov": "both"} and len(dav.inside("shuttle")) == 1
+    obj = dav.files["shuttle/" + dav.inside("shuttle")[0]]
+    assert len(obj) == len(big["a.mov"]) + 2 * 28 and big["a.mov"][:64] not in obj
+    assert dropremote.NAME.fullmatch(dav.inside("shuttle")[0]) and len(pieces(two)) == 2      # and still near
+    tb, fb = upload(two, 1, [2], {"b.mov": big["b.mov"]})
+    # the third needs room: what is in the store and was not fetched for longest leaves the directory
+    tc, fc = upload(two, 1, [2], {"c.mov": big["c.mov"]})
+    assert place_of(two) == {"a.mov": "remote", "b.mov": "local", "c.mov": "local"} and len(pieces(two)) == 4
+    # … and is read from the store, whole and in parts
+    sign_in(two, 2)
+    url = f"/drop/t/{ta}/f/{fa['a.mov']}"
+    assert two.get(url).content == big["a.mov"]
+    assert two.get(url, headers={"range": f"bytes={CHUNK - 5}-{CHUNK + 4}"}).content == big["a.mov"][CHUNK - 5:CHUNK + 5]
+    # what is still on its way cannot make room: the next one has to wait; one larger than the room never fits
+    sign_in(two, 1)
+    t = two.post("/drop/api/transfers", headers=JSON, json={"recipients": [2]}).json()["token"]
+    r = two.post(f"/drop/api/transfers/{t}/files", headers=JSON, json={"name": "d.mov", "size": len(big["d.mov"])})
+    assert r.status_code == 400 and "Zwischenspeicher von Shuttle ist gerade voll" in r.json()["error"]
+    r = two.post(f"/drop/api/transfers/{t}/files", headers=JSON, json={"name": "riesig.mov", "size": 30 * 1024 * 1024})
+    assert "größer als der Zwischenspeicher" in r.json()["error"]
+    assert drop.round_remote(config, factory, store, False) == 2 and len(dav.inside("shuttle")) == 3
+    assert two.post(f"/drop/api/transfers/{t}/files", headers=JSON, json={"name": "d.mov", "size": len(big["d.mov"])}).status_code == 200
+    two.post(f"/drop/api/transfers/{t}/remove", headers=JSON)
+    # the admin sees where things lie, and that the store did well
+    page = two.get("/settings/shuttle").text
+    assert "Im Cloud-Speicher" in page and "✓ in Ordnung" in page and "Objekte: 1" in page
+    # removed: gone here at once, in the store with the next sweep – and from its trash folder
+    dav.files["shuttle/Urlaub.jpg"] = b"not ours"
+    dav.files["shuttle/" + "0" * 32 + "-00000"] = b"a leftover of ours"
+    two.post(f"/drop/api/transfers/{ta}/remove", headers=JSON)
+    assert drop.round_remote(config, factory, store, True) == 0
+    assert len(dav.inside("shuttle")) == 3 and "Urlaub.jpg" in dav.inside("shuttle")      # b, c and what is not ours
+    assert dav.inside("Papierkorb") == []
+    # the store is away: what lies only there waits, what is near still comes
+    with tenancy.system(), factory() as s:
+        row = s.scalar(select(DropFile).where(DropFile.name == "b.mov"))
+        store.remove(row.store_id)
+        row.place = "remote"
+        s.commit()
+    dav.stop()
+    sign_in(two, 2)
+    r = two.get(f"/drop/t/{tb}/f/{fb['b.mov']}")
+    assert r.status_code == 503 and "Cloud-Speicher" in r.text
+    assert two.get(f"/drop/t/{tc}/f/{fc['c.mov']}").content == big["c.mov"]
+    upload(two, 2, [1], {"e.txt": b"klein"})
+    assert drop.round_remote(config, factory, store, False) == 0
+    sign_in(two, 1)
+    assert "Fehler:" in two.get("/settings/shuttle").text and place_of(two)["e.txt"] == "local"
+    # switched on without what it needs: refused in words
+    r = limits(two, webdav_enabled="on", webdav_url="", webdav_user="u")
+    assert r.status_code == 400 and "fehlen noch" in r.json()["error"]
+    assert limits(two, webdav_enabled="on", webdav_url="http://dav.example.org", webdav_user="u").status_code == 400

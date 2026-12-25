@@ -70,6 +70,14 @@ drop:
   min_free_mb: 5120         # stays free where the files lie (MA_DROP_DIR)
   default_days: 7           # how long a file is kept unless the sender chooses otherwise
   max_days: 30
+  # A WebDAV store for the files (set up in the app: Settings → Shuttle, the password is stored
+  # encrypted there). The directory then only keeps the newest files, up to cache_mb.
+  # webdav_enabled: true
+  # webdav_url: https://dav.example.org/remote.php/dav/files/me
+  # webdav_user: me
+  # webdav_folder: mail-analyzer-shuttle
+  # webdav_trash: ""        # the store's own trash folder, if it has one
+  # cache_mb: 10240
 
 backup:
   enabled: false

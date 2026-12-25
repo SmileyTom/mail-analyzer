@@ -30,11 +30,26 @@
       {% call kit.row(_("Längste Frist (Tage)")) %}<input type="number" name="max_days" min="1" max="365" required value="{{ d.max_days }}">{% endcall %}
     {% endcall %}
 
+    {% call kit.group(_("Cloud-Speicher (WebDAV)"), id="webdav", note=_("Mit einem WebDAV-Speicher liegen die Dateien dort, verschlüsselt und ohne ihre Namen. Auf dem Rechner der App bleiben nur die neuesten im Zwischenspeicher, damit das Laden meist schnell geht. Der Speicher sieht nur verschlüsselte Stücke.")) %}
+      {{ kit.switch("webdav_enabled", d.webdav_enabled, _("Dateien in einen WebDAV-Speicher legen")) }}
+      {% call kit.row(_("Adresse"), _("Beginnt mit https://")) %}<input type="url" name="webdav_url" value="{{ d.webdav_url }}" maxlength="300" autocomplete="off" spellcheck="false" placeholder="https://">{% endcall %}
+      {% call kit.row(_("Benutzername")) %}<input type="text" name="webdav_user" value="{{ d.webdav_user }}" maxlength="200" autocomplete="off" spellcheck="false">{% endcall %}
+      {% call kit.row(_("Passwort"), _("Am besten ein eigenes Passwort nur für diese Anwendung, falls der Anbieter das vorsieht. Es wird verschlüsselt gespeichert und nie wieder angezeigt.")) %}<input type="password" name="webdav_password" autocomplete="new-password" data-clear="1" placeholder="{% if password_unreadable %}{{ _("gespeichert, aber nicht lesbar") }}{% elif password_set %}{{ _("gespeichert") }}{% endif %}">{% endcall %}
+      {% call kit.row(_("Ordner im Speicher"), _("Wird angelegt, wenn es ihn nicht gibt. Die App fasst dort nur an, was sie selbst abgelegt hat.")) %}<input type="text" name="webdav_folder" value="{{ d.webdav_folder }}" maxlength="200" autocomplete="off" spellcheck="false" required>{% endcall %}
+      {% call kit.row(_("Papierkorb-Ordner des Speichers"), _("Manche Speicher heben Gelöschtes in einem Ordner auf, der weiter Platz belegt. Ist er hier eingetragen, löscht die App ihre eigenen Stücke auch dort. Leer: der Speicher hat keinen. „Verbindung prüfen“ findet ihn meist von selbst.")) %}<input type="text" name="webdav_trash" value="{{ d.webdav_trash }}" maxlength="200" autocomplete="off" spellcheck="false">{% endcall %}
+      {% call kit.row(_("Zwischenspeicher auf diesem Rechner (GB)"), _("So viel bleibt höchstens hier liegen. Eine Datei kann nicht größer sein als der Zwischenspeicher.")) %}<input type="number" name="cache_gb" min="0.02" step="any" max="10240" required value="{{ cache_gb }}">{% endcall %}
+    {% endcall %}
+
     <h3 class="s-section">{{ _("Belegung") }}</h3>
     <table class="kv">
       <tr><th>{{ _("Speicherort") }}</th><td><code>{{ over.dir }}</code></td></tr>
       <tr><th>{{ _("Belegt") }}</th><td>{{ over.bytes|size }} {{ _("von") }} {{ over.limit|size }} · {{ _("Dateien") }}: {{ over.files }}</td></tr>
       <tr><th>{{ _("Frei auf dem Speicher") }}</th><td>{% if over.free is not none %}{{ over.free|size }}{% elif not over.free_known %}{{ _("lässt sich hier nicht ermitteln") }}{% else %}–{% endif %}</td></tr>
+      {% if over.remote.on or over.remote.stored %}
+      <tr><th>{{ _("Im Cloud-Speicher") }}</th><td>{{ over.remote.stored|size }}{% if over.remote.objects is defined %} · {{ _("Objekte") }}: {{ over.remote.objects }}{% endif %}</td></tr>
+      <tr><th>{{ _("Im Zwischenspeicher") }}</th><td>{{ over.remote.cached|size }} {{ _("von") }} {{ over.remote.cache_limit|size }}{% if over.remote.waiting %} · {{ _("wartet auf die Übertragung") }}: {{ over.remote.waiting|size }}{% endif %}</td></tr>
+      <tr><th>{{ _("Cloud-Speicher zuletzt") }}</th><td>{% if over.remote.ok is not defined %}{{ _("noch nicht benutzt") }}{% elif over.remote.ok %}<span class="sh-ok">✓ {{ _("in Ordnung") }}</span>{% else %}<span class="err-text">{{ _("Fehler") }}: {{ _(over.remote.error) }}</span>{% endif %}</td></tr>
+      {% endif %}
     </table>
     {% if not over.free_known %}<p class="notice">{{ _("Der Speicher liegt auf einem anderen Laufwerk des Rechners, und die App bekommt dessen freien Platz hier nicht gemeldet. „Freier Platz, der bleiben muss“ wird deshalb nicht geprüft. Es gelten „Platz gesamt“ und die Größe des Laufwerks.") }}</p>{% endif %}
     {% call kit.group(_("Je Benutzer"), note=_("Eine eigene Grenze gilt statt „Platz je Benutzer“. Leer heißt: die Grenze für alle. Der Admin sieht hier Mengen, keine Dateinamen und keine Inhalte.")) %}
@@ -44,6 +59,8 @@
     {% endcall %}
     <noscript><button type="submit">{{ _("Speichern") }}</button></noscript>
   </form>
+  {% if checked %}<p class="notice ok" role="status">{{ _("Der WebDAV-Speicher hat alles getan, was Shuttle braucht.") }}{% if checked == "trash" %} {{ _("Gelöschtes hebt er im Ordner „{name}“ auf; der ist jetzt als Papierkorb-Ordner eingetragen.", name=d.webdav_trash) }}{% endif %}{% if not ranges %} {{ _("Teile einer Datei liefert er nicht einzeln: Vorschau und Spulen in Videos werden langsamer sein.") }}{% endif %}</p>{% endif %}
+  <form method="post" action="/settings/shuttle/check"><button type="submit">{{ _("Verbindung prüfen") }}</button> <span class="muted small">{{ _("Schreibt eine kleine Probe in den Ordner, liest sie und löscht sie wieder.") }}</span></form>
 
   <h3 class="s-section">{{ _("Adresse in Mails") }}</h3>
   <p class="s-intro">{{ _("Die Mail an die Empfänger enthält einen Link zur App. Er muss mit der Adresse beginnen, unter der die App auch von unterwegs erreichbar ist.") }}</p>

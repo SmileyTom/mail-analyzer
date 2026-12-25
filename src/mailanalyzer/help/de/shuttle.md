@@ -89,6 +89,9 @@ geladen, entfernt, abgelaufen. Den Verlauf siehst nur du.
   Schlüssel der App zusammen hat, kann es.
 - Die App liest eine Datei nur für den Absender und die Empfänger der Sendung aus. Admins sehen, wie viel
   Platz jeder Benutzer belegt, aber keine Dateinamen und keine Inhalte.
+- Hat ein Admin einen Cloud-Speicher eingerichtet, liegen dieselben verschlüsselten Stücke dort. Der
+  Anbieter des Speichers sieht weder Namen noch Inhalte, nur wie viele Stücke es sind und wie groß sie sind.
+  Die Schlüssel verlassen die App nicht.
 - Dateien in Shuttle sind nicht im [Backup](backup). Sie sind für den Weg gedacht, nicht zum Aufbewahren.
 
 ## Für Admins {#admin}
@@ -107,6 +110,26 @@ Unter [Einstellungen → Shuttle](/settings/shuttle):
 **Speicherort.** Die Dateien liegen in einem eigenen Ordner. Mit Docker legst du ihn über `MA_DROP_DIR` in
 der Datei `.env` fest, zum Beispiel auf eine eigene Platte. Nimm keinen Ordner, den ein Cloud-Dienst
 abgleicht: Was dieser in die Cloud auslagert, kann die App nicht mehr lesen.
+
+**Cloud-Speicher (WebDAV).** Statt alles auf dem eigenen Rechner zu halten, kann Shuttle die Dateien in einen
+Speicher legen, der WebDAV spricht. Das ist ein offenes Verfahren, das viele Online-Speicher und eigene
+Server anbieten.
+
+- Trage Adresse, Benutzername, Passwort und einen Ordner ein und schalte **Dateien in einen WebDAV-Speicher
+  legen** ein. Bietet der Anbieter Passwörter für einzelne Anwendungen an, nimm ein solches.
+- **Verbindung prüfen** schreibt eine kleine Probe, liest sie und löscht sie wieder. Hebt der Speicher
+  Gelöschtes in einem Papierkorb-Ordner auf, findet die Prüfung ihn meist und trägt ihn ein. Die App löscht
+  ihre eigenen Stücke dann auch dort, damit Abgelaufenes keinen Platz mehr belegt.
+- Neue Dateien kommen zuerst auf dem Rechner der App an und sind sofort verfügbar. Im Hintergrund kopiert
+  die App sie in den Speicher. Das Hochladen dorthin kann je nach Anschluss dauern.
+- Der **Zwischenspeicher** hält die neuesten und zuletzt geladenen Dateien auf dem Rechner, bis zur
+  eingestellten Größe. Braucht eine neue Datei Platz, weicht, was am längsten nicht geladen wurde und schon
+  im Speicher liegt. Solche Dateien lädt die App bei Bedarf aus dem Speicher.
+- Eine Datei kann nicht größer sein als der Zwischenspeicher. Ist er voll mit Dateien, die noch unterwegs in
+  den Speicher sind, muss eine neue kurz warten.
+- Ist der Speicher nicht erreichbar, bleibt verfügbar, was im Zwischenspeicher liegt. Die Einstellungen
+  zeigen, ob der Speicher zuletzt in Ordnung war.
+- In dem Ordner fasst die App nur an, was sie selbst abgelegt hat.
 
 **Freier Platz.** Liegt der Speicher auf einem anderen Laufwerk des Rechners als die App, bekommt die App
 dessen freien Platz unter Umständen nicht gemeldet. Die Einstellungen sagen das dann, und „Freier Platz,

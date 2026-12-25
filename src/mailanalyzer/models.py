@@ -1635,6 +1635,9 @@ class DropFile(Base):
     chunks: Mapped[int] = mapped_column(Integer)
     received: Mapped[int] = mapped_column(Integer, default=0)             # pieces that arrived, in order
     state: Mapped[str] = mapped_column(String(10), default="uploading")   # uploading | ready
+    # where the pieces lie: local (the directory only) | both (also in the WebDAV store) | remote (only there)
+    place: Mapped[str] = mapped_column(String(8), default="local", server_default="local", index=True)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))   # last fetched: what stays in the directory
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     transfer: Mapped[DropTransfer] = relationship(back_populates="files")

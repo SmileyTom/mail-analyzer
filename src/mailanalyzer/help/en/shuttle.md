@@ -84,6 +84,9 @@ removed, over its time. Only you see your history.
   hold of the store alone can read nothing. Whoever has the database and the app's key together can.
 - The app reads a file only for the sender and the recipients of the transfer. Admins see how much space
   each user takes up, but no file names and no content.
+- If an admin set up a cloud store, the same encrypted pieces lie there. The provider of the store sees
+  neither names nor content, only how many pieces there are and how large they are. The keys do not leave
+  the app.
 - Files in Shuttle are not in the [backup](backup). They are meant for the way, not for keeping.
 
 ## For admins {#admin}
@@ -102,6 +105,25 @@ Under [Settings → Shuttle](/settings/shuttle):
 **Location of the store.** The files lie in a folder of their own. With Docker you set it with
 `MA_DROP_DIR` in the file `.env`, for example on a disk of its own. Do not use a folder that a cloud
 service syncs: what that service moves to the cloud, the app can no longer read.
+
+**Cloud store (WebDAV).** Instead of keeping everything on its own computer, Shuttle can put the files into
+a store that speaks WebDAV. That is an open protocol many online stores and own servers offer.
+
+- Enter address, user name, password and a folder and switch on **Put files into a WebDAV store**. If the
+  provider offers passwords for single applications, use one.
+- **Check the connection** writes a small sample, reads it and deletes it again. If the store keeps what
+  was deleted in a trash folder, the check usually finds it and enters it. The app then deletes its own
+  pieces there, too, so that what is over its time takes up no more space.
+- New files first arrive on the app's computer and are available at once. In the background the app copies
+  them to the store. Uploading there can take a while, depending on the connection.
+- The **local cache** keeps the newest and most recently fetched files on the computer, up to the size
+  set. When a new file needs room, what was not fetched for longest and already lies in the store gives
+  way. The app fetches such files from the store when they are needed.
+- A file cannot be larger than the local cache. If it is full of files that are still on their way to the
+  store, a new one has to wait a little.
+- If the store cannot be reached, what lies in the local cache stays available. The settings show whether
+  the store was all right last time.
+- In the folder the app only touches what it put there itself.
 
 **Free space.** If the store lies on another drive of the computer than the app, the app may not be told
 that drive's free space. The settings then say so, and “Free space that has to stay” is not checked;

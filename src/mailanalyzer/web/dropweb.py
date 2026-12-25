@@ -408,14 +408,16 @@ def fetch(request: Request, token: str, file_token: str):
                 drop.loaded(s, token, opened)
     except drop.DropError:
         return Response(status_code=404)
-    parts = dropstore.read(store, opened.key, opened.token, opened.store_id, opened.size, opened.chunk_size,
-                           opened.chunks, start, end)
+    parts = drop.read(config, store, opened, start, end)
     try:
         first = next(parts)        # read before the answer starts: a damaged file is an error, not half a file
     except StopIteration:
         first = b""
     except dropstore.StoreError:
-        return Response(status_code=500)
+        if opened.place == "local":
+            return Response(status_code=500)
+        return Response(translate(drop.REMOTE_DOWN, _lang(request)), status_code=503,
+                        media_type="text/plain; charset=utf-8", headers={"Retry-After": "300"})
 
     def body():
         yield first
@@ -446,7 +448,7 @@ def _mb(value) -> int:
 
 
 @router.get(PAGE, response_class=HTMLResponse)
-def settings_page(request: Request, saved: int = 0, error: str = ""):
+def settings_page(request: Request, saved: int = 0, error: str = "", checked: str = "", ranges: int = 1):
     refused = authweb.require_admin(request)
     if refused is not None:
         return refused
@@ -465,7 +467,39 @@ def settings_page(request: Request, saved: int = 0, error: str = ""):
         "gb": {k: _gb(getattr(d, k)) for k in ("max_file_mb", "max_user_mb", "max_total_mb", "min_free_mb")},
         "own": {uid: _gb(mb) for uid, mb in d.user_mb.items()},
         "base": base, "here": str(request.base_url).rstrip("/"),
+        "cache_gb": _gb(d.cache_mb), "password_set": bool(d.webdav_password()),
+        "password_unreadable": "drop" in appconfig.UNREADABLE,
+        "checked": checked if checked in ("ok", "trash") else "", "ranges": bool(ranges),
     })
+
+
+@router.post(PAGE + "/check")
+def settings_check(request: Request):
+    """Tries the WebDAV store with a small object: writing, reading a part, listing, deleting –
+    and whether what was deleted turns up in a trash folder (then that folder is noted)."""
+    from urllib.parse import urlencode
+    refused = authweb.require_admin(request)
+    if refused is not None:
+        return refused
+    lang = _lang(request)
+    config = request.app.state.config
+    remote = drop.remote_for(config)
+    if remote is None:
+        return RedirectResponse(PAGE + "?" + urlencode({"error": translate(
+            "Für den WebDAV-Speicher fehlen noch Adresse, Benutzername, Passwort oder Ordner.", lang)}) + "#webdav",
+            status_code=303)
+    try:
+        found = remote.check()
+    except drop.RemoteError as exc:
+        return RedirectResponse(PAGE + "?" + urlencode({"error": translate("Der WebDAV-Speicher antwortet nicht wie erwartet:", lang)
+                                                        + " " + translate(str(exc), lang)}) + "#webdav", status_code=303)
+    if found["trash"] and found["trash"] != config.drop.webdav_trash:
+        with tenancy.system(), session_scope(request.app.state.factory) as s:
+            appconfig.save_sections(s, request.app.state.live.file_cfg, {"drop": {"webdav_trash": found["trash"]}})
+        from . import app as webapp
+        webapp.reload_config(request, force=True)
+    return RedirectResponse(PAGE + "?" + urlencode({"checked": "trash" if found["trash"] else "ok",
+                                                    "ranges": int(found["ranges"])}) + "#webdav", status_code=303)
 
 
 @router.post(PAGE + "/address")
@@ -501,8 +535,19 @@ async def settings_save(request: Request):
             "max_days": int(form.get("max_days") or 0),
             "user_mb": {int(k[5:]): _mb(v) for k, v in form.items()
                         if k.startswith("user_") and k[5:].isdigit() and str(v).strip()},
+            "webdav_enabled": form.get("webdav_enabled") == "on",
+            "webdav_url": str(form.get("webdav_url") or ""), "webdav_user": str(form.get("webdav_user") or "").strip(),
+            "webdav_folder": str(form.get("webdav_folder") or ""), "webdav_trash": str(form.get("webdav_trash") or ""),
+            "cache_mb": _mb(form.get("cache_gb")),
         }
+        password = str(form.get("webdav_password") or "")
+        config = request.app.state.config
+        if values["webdav_enabled"] and not (values["webdav_url"] and values["webdav_user"] and values["webdav_folder"]
+                                             and (password or config.drop.webdav_password())):
+            raise ValueError("Für den WebDAV-Speicher fehlen noch Adresse, Benutzername, Passwort oder Ordner.")
         with tenancy.system(), session_scope(request.app.state.factory) as s:
+            if password:
+                appconfig.save_drop_password(s, appconfig.key_for(config), password)
             appconfig.save_sections(s, request.app.state.live.file_cfg, {"drop": values})
     except ValidationError as exc:
         message = "; ".join(translate(str(e.get("msg", "")).removeprefix("Value error, "), lang) for e in exc.errors())

@@ -525,6 +525,45 @@ class DropConfig(BaseModel):
     default_days: int = Field(7, ge=1, le=365)
     max_days: int = Field(30, ge=1, le=365)
     user_mb: dict[int, int] = Field(default_factory=dict)     # a user's own limit instead of max_user_mb
+    # A WebDAV store takes the files; the directory above then only keeps the newest ones
+    # (up to cache_mb), so most downloads still come from the own disk.
+    webdav_enabled: bool = False
+    webdav_url: str = ""                                      # https://…
+    webdav_user: str = ""
+    webdav_folder: str = "mail-analyzer-shuttle"
+    webdav_trash: str = ""                                    # the store's own trash folder, if it has one
+    cache_mb: int = Field(10240, ge=16, le=10_485_760)
+    _webdav_password: str | None = PrivateAttr(default=None)   # set in the app (encrypted in the DB)
+
+    @field_validator("webdav_url")
+    @classmethod
+    def _url(cls, v: str) -> str:
+        v = (v or "").strip().rstrip("/")
+        if not v:
+            return ""
+        from urllib.parse import urlsplit
+        u = urlsplit(v)
+        local = u.hostname in ("127.0.0.1", "localhost", "::1")
+        if not u.hostname or u.username or u.query or u.fragment or not (u.scheme == "https" or (u.scheme == "http" and local)):
+            raise ValueError("Die Adresse des WebDAV-Speichers muss mit https:// beginnen.")
+        return v
+
+    @field_validator("webdav_folder", "webdav_trash")
+    @classmethod
+    def _folder(cls, v: str) -> str:
+        v = "/".join(p for p in (v or "").strip().replace("\\", "/").split("/") if p)
+        if any(p in (".", "..") for p in v.split("/")) or any(ord(c) < 32 for c in v) or len(v) > 200:
+            raise ValueError("Der Ordner im WebDAV-Speicher ist so nicht möglich.")
+        return v
+
+    def webdav_password(self) -> str:
+        return self._webdav_password or os.environ.get("MA_DROP_WEBDAV_PASSWORD", "")
+
+    @property
+    def remote(self) -> bool:
+        """Whether files go to the WebDAV store (switched on and complete)."""
+        return bool(self.webdav_enabled and self.webdav_url and self.webdav_user and self.webdav_folder
+                    and self.webdav_password())
 
     @model_validator(mode="after")
     def _fits(self) -> "DropConfig":

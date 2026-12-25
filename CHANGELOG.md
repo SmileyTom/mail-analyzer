@@ -15,6 +15,11 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   fetched the files, can extend the term or delete a transfer for everybody; recipients can remove it for
   themselves or mute a sender. Admins set limits per file, per user and in total, the terms, and where the
   store lies (`MA_DROP_DIR`, for example a disk of its own); files in Shuttle are not part of the backup.
+- **Shuttle: a WebDAV store for the files.** The encrypted pieces can lie in any store that speaks WebDAV;
+  the app's own disk then only keeps the newest and most recently fetched files (a local cache of a size
+  you set), so most downloads stay fast. New files are available at once and are copied to the store in the
+  background; what was deleted or is over its time is removed there, too – also from the store's trash
+  folder, which "Check the connection" finds by itself. The store sees neither names nor content.
 
 - **Address book: birthdays.** A list of the next birthdays with the age the person reaches; if you wish,
   a hint in the app and a notification (each with its own setting, off by default; quiet hours apply), and a
