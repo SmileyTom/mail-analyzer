@@ -31,10 +31,14 @@ x-app: &app
     POSTGRES_USER: mailanalyzer
     POSTGRES_DB: mailanalyzer
     TZ: ${TZ:-Europe/Berlin}
+    MA_DROP_STORE: /drop
   volumes:
     - ./config:/config:ro
     # whole data dir: raw mails and secret.key (encrypts passwords stored in the app)
     - ${MA_DATA_DIR:-./data}:/data
+    # Shuttle: the encrypted pieces of the files users hand each other. May be a disk of
+    # its own (set MA_DROP_DIR in .env) – not a folder that a cloud service syncs.
+    - ${MA_DROP_DIR:-./data/drop}:/drop
   depends_on:
     db:
       condition: service_healthy

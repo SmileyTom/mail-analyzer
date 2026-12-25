@@ -410,3 +410,10 @@ from .config import DevicesConfig  # noqa: E402
 
 EDITABLE["devices"] = ("enabled",)
 SECTION_MODELS["devices"] = DevicesConfig
+
+# files users hand each other ("Shuttle")
+from .config import DropConfig  # noqa: E402
+
+EDITABLE["drop"] = ("enabled", "max_file_mb", "max_user_mb", "max_total_mb", "min_free_mb", "default_days", "max_days",
+                    "user_mb")
+SECTION_MODELS["drop"] = DropConfig

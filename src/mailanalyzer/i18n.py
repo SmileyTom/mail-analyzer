@@ -3447,3 +3447,72 @@ EN.update({
     "Anfrage: Kontakte teilen": "Request: sharing contacts",
     "{name} möchte Kontakte mit dir teilen.": "{name} would like to share contacts with you.",
 })
+
+# files users hand each other ("Shuttle")
+EN.update({
+    "Shuttle": "Shuttle",
+    "Shuttle anbieten": "Offer Shuttle",
+    "Mit Shuttle geben Benutzer dieser Installation einander Dateien, ohne dass sie als Anhang einer Mail reisen. Die Dateien liegen verschlüsselt und ohne ihre Namen in einem eigenen Speicher und werden gelöscht, wenn ihre Frist abgelaufen ist.":
+        "With Shuttle the users of this installation hand each other files that do not travel as mail attachments. The files lie encrypted and without their names in a store of their own and are deleted when their time is over.",
+    "Ausgeschaltet gibt es Shuttle für niemanden. Dateien, die schon dort liegen, bleiben bis zum Ablauf ihrer Frist gespeichert, sind aber nicht abrufbar.":
+        "Switched off, there is no Shuttle for anybody. Files that are already there stay stored until their time is over, but cannot be fetched.",
+    "Angaben in Gigabyte. Gezählt wird, was ein Benutzer gesendet hat und was noch nicht abgelaufen ist.":
+        "In gigabytes. What counts is what a user has sent and what is not over its time yet.",
+    "Größte Datei": "Largest file",
+    "Platz je Benutzer": "Space per user",
+    "Platz gesamt": "Space in total",
+    "Freier Platz, der bleiben muss": "Free space that has to stay",
+    "Ist auf dem Speicher weniger frei, nimmt Shuttle nichts Neues an.": "With less free space in the store, Shuttle takes nothing new.",
+    "Frist": "Term",
+    "Wer sendet, wählt die Frist bis zur längsten. Danach wird die Datei gelöscht.":
+        "Whoever sends chooses the term, up to the longest. After it the file is deleted.",
+    "Übliche Frist (Tage)": "Usual term (days)",
+    "Längste Frist (Tage)": "Longest term (days)",
+    "Belegung": "Usage",
+    "Speicherort": "Location of the store",
+    "Belegt": "Used",
+    "Dateien": "Files",
+    "Frei auf dem Speicher": "Free in the store",
+    "Je Benutzer": "Per user",
+    "Eine eigene Grenze gilt statt „Platz je Benutzer“. Leer heißt: die Grenze für alle. Der Admin sieht hier Mengen, keine Dateinamen und keine Inhalte.":
+        "A limit of their own applies instead of “Space per user”. Empty means: the limit for everybody. The admin sees amounts here, no file names and no content.",
+    "Eigene Grenze in Gigabyte für": "Own limit in gigabytes for",
+    # reasons and errors (drop.py, web/dropweb.py)
+    "Shuttle ist ausgeschaltet.": "Shuttle is switched off.",
+    "Shuttle braucht Benutzerkonten mit Anmeldung.": "Shuttle needs user accounts with a sign-in.",
+    "Shuttle ruht, solange kein Postfach eingerichtet ist.": "Shuttle rests while no mailbox is set up.",
+    "Der Speicher für Shuttle ist gerade nicht erreichbar. Vorhandene Dateien sind wieder da, sobald er angeschlossen ist.":
+        "The store for Shuttle cannot be reached right now. The files in it are back as soon as it is connected.",
+    "In den Speicher für Shuttle kann nicht geschrieben werden.": "The store for Shuttle cannot be written to.",
+    "Nicht gefunden": "Not found",
+    "Die Datei lässt sich nicht mehr entschlüsseln.": "The file can no longer be decrypted.",
+    "Die Frist ist keine Zahl von Tagen.": "The term is not a number of days.",
+    "Die Frist liegt außerhalb dessen, was hier erlaubt ist.": "The term is outside of what is allowed here.",
+    "Empfänger nicht gefunden": "Recipient not found",
+    "Bitte wähle mindestens einen Empfänger.": "Please choose at least one recipient.",
+    "Du hast zu viele angefangene Sendungen. Schließe eine ab oder verwirf sie.":
+        "You have too many transfers you started. Finish one or discard it.",
+    "Die Größe der Datei fehlt.": "The size of the file is missing.",
+    "Die Datei ist leer.": "The file is empty.",
+    "Die Datei ist größer, als hier für eine Datei erlaubt ist.": "The file is larger than one file may be here.",
+    "So viele Dateien passen nicht in eine Sendung.": "That many files do not fit into one transfer.",
+    "Dafür reicht dein Platz in Shuttle nicht. Lösche eine ältere Sendung oder warte, bis eine abläuft.":
+        "Your space in Shuttle is not enough for this. Delete an older transfer or wait until one is over its time.",
+    "Shuttle ist auf dieser Installation gerade voll.": "Shuttle is full on this installation right now.",
+    "Auf dem Speicher für Shuttle ist zu wenig Platz frei.": "There is too little free space in the store for Shuttle.",
+    "Dieses Stück gehört nicht zur Datei.": "This piece does not belong to the file.",
+    "Die Stücke müssen der Reihe nach kommen.": "The pieces have to come in order.",
+    "Das Stück hat nicht die erwartete Größe.": "The piece does not have the expected size.",
+    "Das Stück ist beschädigt angekommen. Bitte noch einmal senden.": "The piece arrived damaged. Please send it again.",
+    "Die Datei ist noch nicht vollständig angekommen.": "The file has not arrived completely yet.",
+    "Die Sendung enthält noch keine Datei.": "The transfer does not contain a file yet.",
+    "Noch sind nicht alle Dateien vollständig hochgeladen.": "Not all files are uploaded completely yet.",
+    "Eine eigene Sendung löschst du für alle, nicht nur für dich.": "A transfer of your own you delete for everybody, not only for yourself.",
+    "Länger als jetzt geht es nicht: Die längste Frist ist erreicht.": "It cannot be longer than now: the longest term is reached.",
+    "Bitte eine Zahl eingeben.": "Please enter a number.",
+    "Diese Werte passen nicht zusammen.": "These values do not fit together.",
+    "Die übliche Frist darf nicht länger sein als die längste.": "The usual term must not be longer than the longest.",
+    "Die Grenzen müssen aufsteigen: je Datei, je Benutzer, gesamt.": "The limits have to rise: per file, per user, in total.",
+    "Die Grenze eines Benutzers muss zwischen 1 MB und der Grenze für alle liegen.":
+        "A user's limit has to lie between 1 MB and the limit for everything.",
+})

@@ -1,0 +1,429 @@
+"""Shuttle: files users hand each other – the store, the rules and the addresses."""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import time
+from datetime import timedelta
+
+import pytest
+from sqlalchemy import select
+
+from mailanalyzer import drop, dropstore, tenancy, users
+from mailanalyzer.models import DropFile, DropItem, DropLog, DropTransfer, utcnow
+from test_dav import sign_in
+from test_multi_user import ORIGIN, two  # noqa: F401
+
+JSON = {**ORIGIN, "accept": "application/json"}
+CHUNK = dropstore.CHUNK
+
+
+# ------------------------------------------------------------------ helpers
+def limits(c, **over):
+    """The admin's settings page, as the browser sends it."""
+    sign_in(c, 1)
+    data = {"enabled": "on", "max_file_gb": "1", "max_user_gb": "2", "max_total_gb": "4", "min_free_gb": "0",
+            "default_days": "7", "max_days": "30", **over}
+    if data.get("enabled") is None:
+        del data["enabled"]
+    return c.post("/settings/shuttle", headers=JSON, data=data)
+
+
+def content(size: int, seed: bytes = b"x") -> bytes:
+    block = hashlib.sha256(seed).digest()
+    return (block * (size // len(block) + 1))[:size]
+
+
+def upload(c, uid: int, to: list[int], files: dict[str, bytes], send: bool = True, days=None) -> tuple[str, dict]:
+    sign_in(c, uid)
+    r = c.post("/drop/api/transfers", headers=JSON, json={"recipients": to, "note": "Viel Spaß", "days": days})
+    assert r.status_code == 200, r.text
+    token, tokens = r.json()["token"], {}
+    for name, data in files.items():
+        r = c.post(f"/drop/api/transfers/{token}/files", headers=JSON, json={"name": name, "size": len(data)})
+        assert r.status_code == 200, r.text
+        f = r.json()
+        for i in range(f["chunks"]):
+            piece = data[i * f["chunk"]:(i + 1) * f["chunk"]]
+            r = c.put(f"/drop/api/files/{f['token']}/chunks/{i}", headers={**JSON, "x-chunk-sha256": hashlib.sha256(piece).hexdigest()},
+                      content=piece)
+            assert r.status_code == 200 and r.json()["received"] == i + 1, r.text
+        assert c.post(f"/drop/api/files/{f['token']}/finish", headers=JSON).json() == {"ok": True}
+        tokens[name] = f["token"]
+    if send:
+        r = c.post(f"/drop/api/transfers/{token}/send", headers=JSON)
+        assert r.status_code == 200, r.text
+    return token, tokens
+
+
+def shown(c, uid: int, role: str = "") -> list[dict]:
+    sign_in(c, uid)
+    return c.get("/drop/api/items" + (f"?role={role}" if role else ""), headers=JSON).json()["items"]
+
+
+def log_of(c, uid: int) -> list[str]:
+    with tenancy.as_user(uid), c.app.state.factory() as s:
+        return [r.what for r in s.scalars(select(DropLog).order_by(DropLog.id))]
+
+
+def store_of(c) -> dropstore.DirStore:
+    return drop.store_for(c.app.state.config)
+
+
+def pieces(c) -> list:
+    return [p for p in store_of(c).root.rglob("*") if p.is_file() and p.name != dropstore.MARKER]
+
+
+# -------------------------------------------------------------- the store
+def test_a_piece_is_bound_to_its_file_and_its_place():
+    key = dropstore.new_key()
+    sealed = dropstore.seal(key, "tok", 3, 5, b"hello")
+    assert b"hello" not in sealed
+    assert dropstore.unseal(key, "tok", 3, 5, sealed) == b"hello"
+    for args in (("tok", 2, 5), ("tok", 3, 4), ("other", 3, 5)):          # another place, a shorter file, another file
+        with pytest.raises(dropstore.StoreError):
+            dropstore.unseal(key, *args, sealed)
+    with pytest.raises(dropstore.StoreError):
+        dropstore.unseal(key, "tok", 3, 5, sealed[:-1] + bytes([sealed[-1] ^ 1]))
+    with pytest.raises(dropstore.StoreError):
+        dropstore.unseal(dropstore.new_key(), "tok", 3, 5, sealed)
+    assert dropstore.seal(key, "tok", 3, 5, b"hello") != sealed            # a fresh nonce every time
+
+
+def test_a_store_that_held_files_is_never_started_over(tmp_path):
+    store = dropstore.DirStore(tmp_path / "disk")
+    assert store.state(False) is None and (store.root / dropstore.MARKER).is_file()
+    assert store.state(True) is None
+    (store.root / dropstore.MARKER).unlink()                               # the disk is gone: an empty mount point
+    assert store.state(True) == "gone" and not (store.root / dropstore.MARKER).exists()
+    assert store.state(False) is None                                      # nothing was ever stored: a new store
+
+
+def test_reading_ranges_across_pieces(tmp_path):
+    store, key, sid = dropstore.DirStore(tmp_path), dropstore.new_key(), dropstore.new_id()
+    with pytest.raises(OSError):
+        store.put(sid, 0, b"x")                                            # not a store yet: nothing is written
+    assert store.state(False) is None
+    data = content(25, b"r")
+    for i in range(3):                                                     # pieces of 10 bytes
+        store.put(sid, i, dropstore.seal(key, "t", i, 3, data[i * 10:(i + 1) * 10]))
+    get = lambda a=0, b=None: b"".join(dropstore.read(store, key, "t", sid, 25, 10, 3, a, b))  # noqa: E731
+    assert get() == data and get(7, 12) == data[7:13] and get(20) == data[20:] and get(24, 99) == data[24:]
+    assert get(10, 9) == b""
+    store.put(sid, 1, dropstore.seal(key, "t", 1, 3, data[10:19]))         # a piece that is too short
+    with pytest.raises(dropstore.StoreError):
+        get()
+
+
+def test_names_are_kept_without_paths_and_tricks():
+    assert drop.clean_name("../../etc/passwd") == "passwd"
+    assert drop.clean_name("C:\\Users\\a\\Bild.JPG") == "Bild.JPG"
+    assert drop.clean_name("rechnung\u202egpj.exe") == "rechnunggpj.exe"   # no direction marks
+    assert drop.clean_name("  ..  ") == "Datei" and drop.clean_name("") == "Datei"
+    long = drop.clean_name("a" * 400 + ".mp4")
+    assert len(long) == 200 and long.endswith(".mp4")
+
+
+# ----------------------------------------------------------- the whole way
+def test_sending_fetching_and_putting_away(two):  # noqa: F811
+    assert limits(two).json() == {"ok": True}
+    big, small = content(CHUNK + 1000, b"film"), b"kleiner Text\n"
+    sign_in(two, 1)
+    state = two.get("/drop/api/state", headers=JSON).json()
+    assert state["peers"] == [{"id": 2, "name": "Anna"}] and state["store"] is None
+    assert state["limits"]["max_file"] == 1024 ** 3 and state["limits"]["days"] == [1, 3, 7, 14, 30]
+
+    # piece by piece; one that is there already is acknowledged, one out of order refused
+    r = two.post("/drop/api/transfers", headers=JSON, json={"recipients": [2], "note": "Urlaub"})
+    token = r.json()["token"]
+    f = two.post(f"/drop/api/transfers/{token}/files", headers=JSON, json={"name": "../Film.mp4", "size": len(big)}).json()
+    assert f["name"] == "Film.mp4" and f["chunks"] == 2
+    url = f"/drop/api/files/{f['token']}"
+    assert two.put(url + "/chunks/1", headers=JSON, content=big[CHUNK:]).status_code == 400
+    assert two.put(url + "/chunks/0", headers={**JSON, "x-chunk-sha256": "0" * 64}, content=big[:CHUNK]).status_code == 400
+    assert two.put(url + "/chunks/0", headers=JSON, content=big[:CHUNK]).json()["received"] == 1
+    assert two.put(url + "/chunks/0", headers=JSON, content=b"anything").json()["received"] == 1
+    assert two.post(url + "/finish", headers=JSON).status_code == 400            # not complete yet
+    assert two.post(f"/drop/api/transfers/{token}/send", headers=JSON).status_code == 400
+    assert two.get(url, headers=JSON).json() == {"ok": True, "received": 1, "chunks": 2, "chunk": CHUNK, "state": "uploading"}
+    assert two.put(url + "/chunks/1", headers=JSON, content=big[CHUNK:] + b"!").status_code == 400
+    assert two.put(url + "/chunks/1", headers=JSON, content=big[CHUNK:]).json()["received"] == 2
+    assert two.post(url + "/finish", headers=JSON).json() == {"ok": True}
+    assert shown(two, 2) == []                                                    # nothing before it is sent
+    sign_in(two, 2)
+    assert two.get(f"/drop/t/{token}/f/{f['token']}").status_code == 404
+    assert two.post(f"/drop/api/transfers/{token}/send", headers=JSON).status_code == 404   # not theirs to send
+    sign_in(two, 1)
+    f2 = two.post(f"/drop/api/transfers/{token}/files", headers=JSON, json={"name": "Notiz.txt", "size": len(small)}).json()
+    two.put(f"/drop/api/files/{f2['token']}/chunks/0", headers=JSON, content=small)
+    two.post(f"/drop/api/files/{f2['token']}/finish", headers=JSON)
+    sent = two.post(f"/drop/api/transfers/{token}/send", headers=JSON).json()["item"]
+    assert sent["role"] == "sender" and [x["name"] for x in sent["files"]] == ["Film.mp4", "Notiz.txt"]
+
+    # in the store: nothing readable, no names
+    stored = pieces(two)
+    assert len(stored) == 3
+    raw = b"".join(p.read_bytes() for p in stored)
+    assert small not in raw and big[:64] not in raw and b"Film" not in raw
+    assert all("Film" not in str(p) and "Notiz" not in str(p) for p in stored)
+
+    # the receiver
+    got = shown(two, 2)
+    assert len(got) == 1 and got[0]["role"] == "recipient" and got[0]["from"] == "admin" and got[0]["note"] == "Urlaub"
+    assert shown(two, 2, "sender") == [] and shown(two, 1, "recipient") == []
+    sign_in(two, 2)
+    r = two.get(f"/drop/t/{token}/f/{f['token']}")
+    assert r.status_code == 200 and r.content == big and r.headers["accept-ranges"] == "bytes"
+    assert r.headers["content-type"] == "application/octet-stream" and "attachment" in r.headers["content-disposition"]
+    assert "Film.mp4" in r.headers["content-disposition"] and r.headers["x-content-type-options"] == "nosniff"
+    r = two.get(f"/drop/t/{token}/f/{f['token']}", headers={"range": f"bytes={CHUNK - 10}-{CHUNK + 9}"})
+    assert r.status_code == 206 and r.content == big[CHUNK - 10:CHUNK + 10]
+    assert r.headers["content-range"] == f"bytes {CHUNK - 10}-{CHUNK + 9}/{len(big)}" and r.headers["content-length"] == "20"
+    assert two.get(f"/drop/t/{token}/f/{f['token']}", headers={"range": "bytes=-5"}).content == big[-5:]
+    assert two.get(f"/drop/t/{token}/f/{f['token']}", headers={"range": f"bytes={len(big) - 3}-"}).content == big[-3:]
+    r = two.get(f"/drop/t/{token}/f/{f['token']}", headers={"range": f"bytes={len(big)}-"})
+    assert r.status_code == 416 and r.headers["content-range"] == f"bytes */{len(big)}"
+    assert two.get(f"/drop/t/{token}/f/{f2['token']}").content == small
+    assert two.get(f"/drop/t/{token}/f/{'x' * 22}").status_code == 404
+    # only the sender takes it back or gives it more time
+    assert two.post(f"/drop/api/transfers/{token}/remove", headers=JSON).status_code == 404
+    assert two.post(f"/drop/api/transfers/{token}/extend", headers=JSON, json={"days": 14}).status_code == 404
+
+    # the sender sees who fetched it; both have their record
+    mine = shown(two, 1)[0]
+    assert mine["to"][0]["name"] == "Anna" and mine["to"][0]["loaded_at"]
+    assert log_of(two, 1) == ["sent", "fetched"] and log_of(two, 2) == ["received", "loaded", "loaded"]
+    sign_in(two, 1)
+    assert two.get(f"/drop/t/{token}/f/{f2['token']}").content == small           # the sender may fetch too
+    assert two.post(f"/drop/api/transfers/{token}/hide", headers=JSON).status_code == 400
+
+    # the receiver puts it away: gone for them, still there for the sender
+    sign_in(two, 2)
+    assert two.post(f"/drop/api/transfers/{token}/hide", headers=JSON).json() == {"ok": True}
+    assert shown(two, 2) == [] and two.get(f"/drop/t/{token}/f/{f2['token']}").status_code == 404
+    assert len(shown(two, 1)) == 1 and len(pieces(two)) == 3
+
+    # the sender takes it back: gone for everybody, and from the store
+    sign_in(two, 1)
+    assert two.post(f"/drop/api/transfers/{token}/remove", headers=JSON).json() == {"ok": True}
+    assert shown(two, 1) == [] and pieces(two) == []
+    assert two.get(f"/drop/t/{token}/f/{f2['token']}").status_code == 404
+    with tenancy.system(), two.app.state.factory() as s:
+        assert s.scalars(select(DropItem)).all() == [] and s.scalars(select(DropFile)).all() == []
+    assert log_of(two, 1)[-1] == "removed" and log_of(two, 2)[-1] == "removed"    # 2 had put it away before
+
+
+def test_nobody_else_reaches_a_transfer(two):  # noqa: F811
+    limits(two)
+    with two.app.state.factory() as s:
+        carl, _ = users.create_user(s, "carl", "Carl")
+        s.commit()
+        cid = carl.id
+    token, files = upload(two, 1, [2], {"a.txt": b"geheim"})
+    config = two.app.state.config
+    with tenancy.as_user(cid), two.app.state.factory() as s:
+        assert drop.items(s) == []
+        with pytest.raises(drop.NotFound):
+            drop.open_file(s, config, token, files["a.txt"])
+        with pytest.raises(drop.NotFound):
+            drop.remove(s, token)
+        with pytest.raises(drop.NotFound):
+            drop.hide(s, token)
+        assert s.scalars(select(DropTransfer)).all() == [] and s.scalars(select(DropFile)).all() == []
+        assert s.scalars(select(DropLog)).all() == []
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        assert drop.open_file(s, config, token, files["a.txt"]).name == "a.txt"
+        assert s.scalars(select(DropTransfer)).all() == [] and s.scalars(select(DropFile)).all() == []   # not their rows
+        assert [i.role for i in s.scalars(select(DropItem))] == ["recipient"]
+        with pytest.raises(drop.NotFound):
+            drop.building(s, token)
+    # a file's token does not open it under another transfer
+    other, more = upload(two, 2, [1], {"b.txt": b"anderes"})
+    with tenancy.as_user(cid), two.app.state.factory() as s:
+        with pytest.raises(drop.NotFound):
+            drop.open_file(s, config, other, files["a.txt"])
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        with pytest.raises(drop.NotFound):
+            drop.open_file(s, config, other, files["a.txt"])
+    # receivers must be other users that exist
+    sign_in(two, 1)
+    for bad in ([], [1], [999], ["x"], [2, 999]):
+        assert two.post("/drop/api/transfers", headers=JSON, json={"recipients": bad}).status_code == 400
+
+
+def test_the_limits_hold(two):  # noqa: F811
+    limits(two, max_file_gb="0.001", max_user_gb="0.002", max_total_gb="0.003")     # about 1, 2 and 3 MB
+    mb = 1024 * 1024
+    sign_in(two, 1)
+    token = two.post("/drop/api/transfers", headers=JSON, json={"recipients": [2]}).json()["token"]
+    add = lambda size, t=token: two.post(f"/drop/api/transfers/{t}/files", headers=JSON, json={"name": "f", "size": size})  # noqa: E731
+    assert "leer" in add(0).json()["error"]
+    assert "größer" in add(2 * mb).json()["error"]
+    assert add(mb).status_code == 200 and add(mb).status_code == 200              # counted before a byte arrived
+    assert "reicht dein Platz" in add(mb).json()["error"]
+    sign_in(two, 2)
+    other = two.post("/drop/api/transfers", headers=JSON, json={"recipients": [1]}).json()["token"]
+    assert add(mb, other).status_code == 200
+    assert "gerade voll" in add(mb // 2, other).json()["error"]                   # the installation's limit
+    # an own limit for one user
+    assert limits(two, max_file_gb="0.001", max_user_gb="0.002", max_total_gb="0.01", user_2="0.004").json() == {"ok": True}
+    sign_in(two, 2)
+    assert two.get("/drop/api/state", headers=JSON).json()["limits"]["max_user"] == int(round(0.004 * 1024)) * mb
+    assert add(mb, other).status_code == 200 and add(mb, other).status_code == 200
+    # room that has to stay free where the files lie
+    limits(two, max_total_gb="4", max_user_gb="2", min_free_gb="100000")
+    sign_in(two, 2)
+    assert "zu wenig Platz frei" in add(1000, other).json()["error"]
+    # the terms
+    limits(two)
+    sign_in(two, 1)
+    for days in (0, 31, "x"):
+        assert two.post("/drop/api/transfers", headers=JSON, json={"recipients": [2], "days": days}).status_code == 400
+    # what does not fit together is refused, in words
+    r = limits(two, default_days="40")
+    assert r.status_code == 400 and "Frist" in r.json()["error"]
+    r = limits(two, max_file_gb="9")
+    assert r.status_code == 400 and "aufsteigen" in r.json()["error"]
+    assert limits(two, max_file_gb="viel").status_code == 400
+
+
+def test_time_runs_out_and_leftovers_go(two):  # noqa: F811
+    limits(two)
+    done, _ = upload(two, 1, [2], {"a.txt": b"eins"}, days=1)
+    kept, _ = upload(two, 1, [2], {"b.txt": b"zwei"}, days=14)
+    upload(two, 1, [2], {"c.txt": b"drei"}, send=False)
+    store, factory, config = store_of(two), two.app.state.factory, two.app.state.config
+    assert len(pieces(two)) == 3
+
+    # more time, but never more than the longest term from the day it was sent
+    sign_in(two, 1)
+    r = two.post(f"/drop/api/transfers/{kept}/extend", headers=JSON, json={"days": 30})
+    assert r.status_code == 200
+    with tenancy.system(), factory() as s:
+        row = s.scalar(select(DropTransfer).where(DropTransfer.token == kept))
+        assert abs(drop._aware(row.expires_at) - (drop._aware(row.sent_at) + timedelta(days=30))) < timedelta(seconds=5)
+        assert {drop._aware(i.expires_at) for i in s.scalars(select(DropItem).where(DropItem.token == kept))} == {drop._aware(row.expires_at)}
+    assert "längste Frist" in two.post(f"/drop/api/transfers/{kept}/extend", headers=JSON, json={"days": 30}).json()["error"]
+
+    later = utcnow() + timedelta(days=2)
+    with tenancy.as_user(2), factory() as s:
+        assert [i.token for i in drop.items(s, now=later)] == [kept]                 # over its time: not shown, even before the worker came
+    with tenancy.system(), factory() as s:
+        ids = drop.purge(s, store, now=later)
+        s.commit()
+    assert len(ids) == 2                                # the one over its time, and the upload nobody finished
+    for sid in ids:
+        store.remove(sid)
+    assert len(pieces(two)) == 1
+    assert log_of(two, 1) == ["sent", "sent", "expired"] and log_of(two, 2) == ["received", "received", "expired"]
+    assert [i["token"] for i in shown(two, 2)] == [kept]
+    with tenancy.system(), factory() as s:
+        assert [t.token for t in s.scalars(select(DropTransfer))] == [kept]
+
+    # an upload nobody finished stays for a day, then it goes – without a word in anybody's record
+    half, _ = upload(two, 1, [2], {"c.txt": b"drei"}, send=False)
+    with tenancy.system(), factory() as s:
+        assert drop.purge(s, store, now=utcnow() + timedelta(hours=23)) == []
+        ids = drop.purge(s, store, now=utcnow() + timedelta(hours=25))
+        s.commit()
+    assert len(ids) == 1 and log_of(two, 1)[-1] == "expired"
+    for sid in ids:
+        store.remove(sid)
+    assert len(pieces(two)) == 1
+
+    # pieces nothing points to are swept once they have lain for a day
+    lost = dropstore.new_id()
+    store.put(lost, 0, b"rest")
+    with tenancy.system(), factory() as s:
+        assert drop.sweep(s, store) == 0 and len(pieces(two)) == 2
+        old = time.time() - 2 * 24 * 3600
+        os.utime(store._dir(lost), (old, old))
+        assert drop.sweep(s, store) == 1
+    assert len(pieces(two)) == 1
+
+    # the worker's round writes down the checksum of what is complete
+    with tenancy.system(), factory() as s:
+        assert drop.tidy(s, config, store) == ([], 1)
+        s.commit()
+        assert s.scalar(select(DropFile.sha256)) == hashlib.sha256(b"zwei").hexdigest()
+
+
+def test_while_the_disk_is_away_nothing_is_lost(two):  # noqa: F811
+    limits(two)
+    token, files = upload(two, 1, [2], {"a.txt": b"eins"})
+    store, factory, config = store_of(two), two.app.state.factory, two.app.state.config
+    marker = store.root / dropstore.MARKER
+    marker.rename(store.root / "away")
+    sign_in(two, 2)
+    state = two.get("/drop/api/state", headers=JSON).json()
+    assert state["store"] == "gone" and "nicht erreichbar" in state["store_reason"]
+    assert len(shown(two, 2)) == 1                                                 # the lists stay
+    r = two.get(f"/drop/t/{token}/f/{files['a.txt']}")
+    assert r.status_code == 503 and "nicht erreichbar" in r.text
+    other = two.post("/drop/api/transfers", headers=JSON, json={"recipients": [1]}).json()["token"]
+    r = two.post(f"/drop/api/transfers/{other}/files", headers=JSON, json={"name": "f", "size": 5})
+    assert r.status_code == 400 and "nicht erreichbar" in r.json()["error"]
+    with tenancy.system(), factory() as s:
+        assert drop.tidy(s, config, store) == ([], 0)                              # the worker removes nothing meanwhile
+    assert not marker.exists()                                                     # and no new store was started
+    # a piece of an upload that was running when the disk went away is refused, not written elsewhere
+    with tenancy.as_user(1), factory() as s:
+        f = s.scalar(select(DropFile))
+        f.received, before = 0, len(pieces(two))
+        with pytest.raises(drop.DropError, match="nicht erreichbar"):
+            drop.put_chunk(s, config, store, f, 0, b"eins")
+        assert len(pieces(two)) == before
+        s.rollback()
+    (store.root / "away").rename(marker)
+    assert two.get(f"/drop/t/{token}/f/{files['a.txt']}").content == b"eins"
+
+
+def test_switched_off_there_is_no_shuttle(two):  # noqa: F811
+    limits(two)
+    token, files = upload(two, 1, [2], {"a.txt": b"eins"})
+    assert limits(two, enabled=None).json() == {"ok": True}
+    for uid in (1, 2):
+        sign_in(two, uid)
+        assert two.get("/drop/api/state", headers=JSON).status_code == 404
+        assert two.get("/drop/api/items", headers=JSON).status_code == 404
+        assert two.get(f"/drop/t/{token}/f/{files['a.txt']}").status_code == 404
+        assert two.post("/drop/api/transfers", headers=JSON, json={"recipients": [3 - uid]}).status_code == 404
+    # the settings stay with the admin – and only with the admin
+    sign_in(two, 1)
+    page = two.get("/settings/shuttle").text
+    assert "Shuttle anbieten" in page and "Anna" in page and 'name="enabled"' in page and 'name="enabled" checked' not in page
+    assert "a.txt" not in page                                                     # amounts, no names
+    sign_in(two, 2)
+    assert "Shuttle anbieten" not in two.get("/settings/shuttle", follow_redirects=True).text
+    assert two.post("/settings/shuttle", headers=JSON, data={"enabled": "on"}).status_code == 403
+    assert 'href="/settings/shuttle"' not in two.get("/settings").text
+    limits(two)
+    sign_in(two, 2)
+    assert two.get(f"/drop/t/{token}/f/{files['a.txt']}").content == b"eins"       # back as it was
+
+
+def test_a_deleted_user_leaves_nothing(two):  # noqa: F811
+    limits(two)
+    with two.app.state.factory() as s:
+        carl, _ = users.create_user(s, "carl", "Carl")
+        s.commit()
+        cid = carl.id
+    config, factory = two.app.state.config, two.app.state.factory
+    with tenancy.as_user(cid), factory() as s:
+        t = drop.create(s, config, [1, 2])
+        f = drop.add_file(s, config, store_of(two), t, "c.txt", 4)
+        drop.put_chunk(s, config, store_of(two), f, 0, b"vier")
+        drop.finish_file(s, f)
+        drop.send(s, config, t)
+        s.commit()
+    upload(two, 1, [cid, 2], {"a.txt": b"eins"})
+    assert len(shown(two, 2)) == 2
+    with factory() as s:
+        users.delete_user(s, s.get(type(carl), cid))
+        s.commit()
+    with tenancy.system(), factory() as s:
+        assert s.scalars(select(DropTransfer.owner_id)).all() == [1]
+        assert sorted(s.scalars(select(DropItem.owner_id))) == [1, 2]
+        assert cid not in s.scalars(select(DropLog.owner_id)).all()
+    assert [i["from"] for i in shown(two, 2)] == ["admin"]

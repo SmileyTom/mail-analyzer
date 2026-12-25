@@ -511,6 +511,32 @@ class DevicesConfig(BaseModel):
     enabled: bool = False
 
 
+class DropConfig(BaseModel):
+    """Users of one installation hand each other files that do not travel as mail
+    attachments (shown as "Shuttle"). The files lie encrypted in a directory of their
+    own and are removed when their time is over."""
+    enabled: bool = True
+    # where the encrypted pieces lie; empty: MA_DROP_STORE, else <data_dir>/drop
+    dir: str = ""
+    max_file_mb: int = Field(2048, ge=1, le=1_048_576)        # one file
+    max_user_mb: int = Field(5120, ge=1, le=10_485_760)       # everything a user has given out
+    max_total_mb: int = Field(20480, ge=1, le=104_857_600)    # the installation
+    min_free_mb: int = Field(5120, ge=0, le=104_857_600)      # stays free where the files lie
+    default_days: int = Field(7, ge=1, le=365)
+    max_days: int = Field(30, ge=1, le=365)
+    user_mb: dict[int, int] = Field(default_factory=dict)     # a user's own limit instead of max_user_mb
+
+    @model_validator(mode="after")
+    def _fits(self) -> "DropConfig":
+        if any(v < 1 or v > self.max_total_mb for v in self.user_mb.values()):
+            raise ValueError("Die Grenze eines Benutzers muss zwischen 1 MB und der Grenze für alle liegen.")
+        if self.default_days > self.max_days:
+            raise ValueError("Die übliche Frist darf nicht länger sein als die längste.")
+        if self.max_file_mb > self.max_user_mb or self.max_user_mb > self.max_total_mb:
+            raise ValueError("Die Grenzen müssen aufsteigen: je Datei, je Benutzer, gesamt.")
+        return self
+
+
 class AppConfig(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
@@ -524,6 +550,7 @@ class AppConfig(BaseModel):
     backup: BackupConfig = Field(default_factory=BackupConfig)
     compose: ComposeConfig = Field(default_factory=ComposeConfig)
     devices: DevicesConfig = Field(default_factory=DevicesConfig)
+    drop: DropConfig = Field(default_factory=DropConfig)
     checks: NetChecksConfig = Field(default_factory=NetChecksConfig)
     site: SiteConfig = Field(default_factory=SiteConfig)
 
@@ -547,6 +574,11 @@ class AppConfig(BaseModel):
     @property
     def raw_dir(self) -> Path:
         return Path(self.data_dir) / "raw"
+
+    @property
+    def drop_dir(self) -> Path:
+        """Where the encrypted pieces of shared files lie (its own mount in the containers)."""
+        return Path(os.environ.get("MA_DROP_STORE") or self.drop.dir or (Path(self.data_dir) / "drop"))
 
     def account(self, account_id: str) -> AccountConfig | None:
         return next((a for a in self.accounts if a.id == account_id), None)

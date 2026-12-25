@@ -1590,3 +1590,91 @@ class PushSubscription(Base):
 
 
 OWNED = OWNED + (Notification, PushSubscription)
+
+
+# ------------------------------------------------ files users hand each other (drop.py)
+class DropTransfer(Base):
+    """Files one user hands to others ("Shuttle"): what belongs together and until when.
+    The sender's row; every user it concerns has a ``DropItem`` of their own."""
+
+    __tablename__ = "drop_transfer"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
+    token: Mapped[str] = mapped_column(String(32), unique=True)           # its name in addresses
+    state: Mapped[str] = mapped_column(String(8), default="building", index=True)   # building | ready
+    recipients: Mapped[list] = mapped_column(JSON, default=list)          # user ids
+    note: Mapped[str] = mapped_column(Text, default="")
+    days: Mapped[int] = mapped_column(Integer, default=7)                 # asked for while it is built
+    mail_id: Mapped[str | None] = mapped_column(String(998))              # Message-ID of the mail about it
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+
+    files: Mapped[list["DropFile"]] = relationship(back_populates="transfer", order_by="DropFile.id",
+                                                   cascade="all, delete-orphan", passive_deletes=True)
+
+
+class DropFile(Base):
+    """One file of a transfer. Its content lies outside the database in encrypted pieces
+    (dropstore.py); the key of the file is here, wrapped with the app key."""
+
+    __tablename__ = "drop_file"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
+    transfer_id: Mapped[int] = mapped_column(ForeignKey("drop_transfer.id", ondelete="CASCADE"), index=True)
+    token: Mapped[str] = mapped_column(String(32), unique=True)
+    store_id: Mapped[str] = mapped_column(String(32), unique=True)        # the name of its pieces in the store
+    name: Mapped[str] = mapped_column(String(255))
+    mime: Mapped[str] = mapped_column(String(127), default="application/octet-stream")   # by content, not by name
+    size: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[str | None] = mapped_column(String(64))                # of the whole file, once it was read
+    key_box: Mapped[str] = mapped_column(Text)
+    chunk_size: Mapped[int] = mapped_column(Integer)
+    chunks: Mapped[int] = mapped_column(Integer)
+    received: Mapped[int] = mapped_column(Integer, default=0)             # pieces that arrived, in order
+    state: Mapped[str] = mapped_column(String(10), default="uploading")   # uploading | ready
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    transfer: Mapped[DropTransfer] = relationship(back_populates="files")
+
+
+class DropItem(Base):
+    """What one user sees of a transfer – the sender's and each receiver's own row, with a
+    copy of what lists show. Nobody reads another user's rows (as with shared contacts)."""
+
+    __tablename__ = "drop_item"
+    __table_args__ = (UniqueConstraint("owner_id", "transfer_id", name="uq_drop_item_owner_transfer"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
+    transfer_id: Mapped[int] = mapped_column(ForeignKey("drop_transfer.id", ondelete="CASCADE"), index=True)
+    token: Mapped[str] = mapped_column(String(32), index=True)            # the transfer's
+    role: Mapped[str] = mapped_column(String(10))                         # sender | recipient
+    peer_id: Mapped[int | None] = mapped_column(Integer)                  # receiver's row: who sent it
+    peer_name: Mapped[str] = mapped_column(String(120), default="")
+    summary: Mapped[dict] = mapped_column(JSON, default=dict)             # files, note, receivers (names)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    first_loaded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class DropLog(Base):
+    """A user's record of what happened to shared files: sent, received, loaded, removed."""
+
+    __tablename__ = "drop_log"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    # sent | received | loaded (by me) | fetched (by a receiver) | removed | withdrawn (by the sender) | expired
+    what: Mapped[str] = mapped_column(String(10))
+    token: Mapped[str] = mapped_column(String(32), default="")
+    file_name: Mapped[str] = mapped_column(String(255), default="")
+    size: Mapped[int] = mapped_column(BigInteger, default=0)
+    peer_name: Mapped[str] = mapped_column(String(120), default="")
+
+
+OWNED = OWNED + (DropTransfer, DropFile, DropItem, DropLog)

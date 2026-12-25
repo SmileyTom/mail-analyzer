@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% import "_ui.html" as kit with context %}
+{% block title %}{{ _("Shuttle") }} {{ _("– mail-analyzer") }}{% endblock %}
+{% block content %}
+<main class="page settings settings-wide">
+  <div class="settings-head"><h1>{{ _("Einstellungen") }}</h1>
+    <span class="save-state muted" aria-live="polite">{% if saved %}{{ _("Gespeichert") }} ✓{% endif %}</span></div>
+  <div class="settings-layout">
+    {% set nav_active = "shuttle" %}
+    {% include "_settings_nav.html" %}
+    <div class="settings-body">
+  <h2 class="settings-title">{{ _("Shuttle") }}</h2>
+  {% if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
+  <p class="s-intro">{{ _("Mit Shuttle geben Benutzer dieser Installation einander Dateien, ohne dass sie als Anhang einer Mail reisen. Die Dateien liegen verschlüsselt und ohne ihre Namen in einem eigenen Speicher und werden gelöscht, wenn ihre Frist abgelaufen ist.") }}</p>
+  {% if why %}<p class="notice">{{ _(reason) }}</p>{% endif %}
+  {% if over.state %}<p class="notice bad" role="alert">{{ _(over.reason) }}</p>{% endif %}
+
+  <form method="post" action="/settings/shuttle" class="autosave">
+    {% call kit.group() %}
+      {{ kit.switch("enabled", d.enabled, _("Shuttle anbieten"), _("Ausgeschaltet gibt es Shuttle für niemanden. Dateien, die schon dort liegen, bleiben bis zum Ablauf ihrer Frist gespeichert, sind aber nicht abrufbar."), attrs='data-reload="1"') }}
+    {% endcall %}
+    {% call kit.group(_("Grenzen"), note=_("Angaben in Gigabyte. Gezählt wird, was ein Benutzer gesendet hat und was noch nicht abgelaufen ist.")) %}
+      {% call kit.row(_("Größte Datei")) %}<input type="number" name="max_file_gb" min="0.01" step="any" max="1024" required value="{{ gb.max_file_mb }}">{% endcall %}
+      {% call kit.row(_("Platz je Benutzer")) %}<input type="number" name="max_user_gb" min="0.01" step="any" max="10240" required value="{{ gb.max_user_mb }}">{% endcall %}
+      {% call kit.row(_("Platz gesamt")) %}<input type="number" name="max_total_gb" min="0.01" step="any" max="102400" required value="{{ gb.max_total_mb }}">{% endcall %}
+      {% call kit.row(_("Freier Platz, der bleiben muss"), _("Ist auf dem Speicher weniger frei, nimmt Shuttle nichts Neues an.")) %}<input type="number" name="min_free_gb" min="0" step="any" max="102400" required value="{{ gb.min_free_mb }}">{% endcall %}
+    {% endcall %}
+    {% call kit.group(_("Frist"), note=_("Wer sendet, wählt die Frist bis zur längsten. Danach wird die Datei gelöscht.")) %}
+      {% call kit.row(_("Übliche Frist (Tage)")) %}<input type="number" name="default_days" min="1" max="365" required value="{{ d.default_days }}">{% endcall %}
+      {% call kit.row(_("Längste Frist (Tage)")) %}<input type="number" name="max_days" min="1" max="365" required value="{{ d.max_days }}">{% endcall %}
+    {% endcall %}
+
+    <h3 class="s-section">{{ _("Belegung") }}</h3>
+    <table class="kv">
+      <tr><th>{{ _("Speicherort") }}</th><td><code>{{ over.dir }}</code></td></tr>
+      <tr><th>{{ _("Belegt") }}</th><td>{{ over.bytes|size }} {{ _("von") }} {{ over.limit|size }} · {{ _("Dateien") }}: {{ over.files }}</td></tr>
+      <tr><th>{{ _("Frei auf dem Speicher") }}</th><td>{% if over.free is not none %}{{ over.free|size }}{% else %}–{% endif %}</td></tr>
+    </table>
+    {% call kit.group(_("Je Benutzer"), note=_("Eine eigene Grenze gilt statt „Platz je Benutzer“. Leer heißt: die Grenze für alle. Der Admin sieht hier Mengen, keine Dateinamen und keine Inhalte.")) %}
+      {% for u in over.users %}
+      {% call kit.row(u.name, _("Belegt") ~ ": " ~ (u.bytes|size) ~ " · " ~ _("Dateien") ~ ": " ~ u.files) %}<input type="number" name="user_{{ u.id }}" min="0.01" step="any" max="102400" value="{{ own.get(u.id, "") }}" placeholder="{{ gb.max_user_mb }}" aria-label="{{ _("Eigene Grenze in Gigabyte für") }} {{ u.name }}">{% endcall %}
+      {% endfor %}
+    {% endcall %}
+    <noscript><button type="submit">{{ _("Speichern") }}</button></noscript>
+  </form>
+    </div>
+  </div>
+</main>
+{% endblock %}

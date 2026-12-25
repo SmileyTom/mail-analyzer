@@ -228,6 +228,8 @@ def delete_user(s: Session, user: AppUser) -> None:
         s.execute(delete(LoginDaily).where(LoginDaily.owner_id == uid))
         from . import notify
         notify.forget_user(s, uid)
+        from . import drop
+        drop.forget_user(s, uid)        # the pieces in the store go with the worker's next sweep
         from . import loginlog
         protection = loginlog.load_protection(s)
         if any(trip.get("user") == uid for trip in protection.travel):

@@ -101,6 +101,14 @@ ALLOWED_BYPASSES = {
     "web/notifyweb.py": (5, "admin area: what users are told and each user's webhook (role checked by the route); "
                             "the app's own address for links (one settings row), remembered only from an admin's "
                             "request"),
+    "drop.py": (13, "files users hand each other (Shuttle) cross the line on purpose: the names of the other users "
+                    "(whom to send to, who sent, who fetched); the receivers' own rows, written when a transfer is "
+                    "sent, given more time or removed, and a line in the sender's record when a receiver fetches; "
+                    "the sender's file row, read for a receiver only after their own item for that transfer was "
+                    "found (open_file); the totals of the installation (limit, overview for admins – amounts, "
+                    "no names); whether the store ever held files; and the worker's hourly round"),
+    "web/dropweb.py": (1, "admin area: the limits of Shuttle are saved as installation settings (role checked "
+                          "by the route)"),
     "secalerts.py": (5, "warnings belong to the installation: raised during a sign-in or by a user, settled "
                         "by the system, sent on in the background – read by admins only (row security)"),
 }

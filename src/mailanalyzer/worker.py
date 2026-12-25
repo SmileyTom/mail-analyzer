@@ -282,6 +282,8 @@ class Supervisor:
             self.threads.append(self._spawn(trash_loop, (self.factory, self.stop), "contact-trash"))
             from .birthdays import loop as birthday_loop
             self.threads.append(self._spawn(birthday_loop, (self.live, self.factory, self.stop), "birthdays"))
+            from .drop import loop as drop_loop
+            self.threads.append(self._spawn(drop_loop, (self.live, self.factory, self.stop), "shuttle"))
             from .notify import loop as notify_loop
             self.threads.append(self._spawn(notify_loop, (self.live, self.factory, self.stop), "notify"))
         self.apply(config)

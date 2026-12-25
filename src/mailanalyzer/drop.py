@@ -1,0 +1,564 @@
+"""Files the users of one installation hand each other (shown as "Shuttle").
+
+A file does not travel as a mail attachment: it lies encrypted in the store
+(dropstore.py) until its time is over, and whoever it was sent to fetches it
+from the app.
+
+Who sees what follows the rule of shared contacts: nobody reads another user's
+rows. A transfer and its files are the sender's rows (``DropTransfer``,
+``DropFile``). Everybody it concerns – the sender too – has a ``DropItem`` of
+their own with a copy of what lists show. The line between users is crossed on
+purpose in a few places only, each in system context: writing the receivers'
+rows when a transfer is sent, changed or removed; reading the sender's file
+row for a receiver who has an item for it (``open_file``); the names of the
+other users; and the totals of the installation.
+
+The key of a file is random and stored wrapped with the app key (secretbox),
+like the passwords of the mailboxes: the store alone – a disk, later a cloud
+folder – holds nothing readable, not even names.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import logging
+import secrets
+import threading
+import unicodedata
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.orm import Session
+
+from . import dropstore, secretbox, tenancy
+from .dropstore import CHUNK, DirStore, StoreError
+from .models import AppUser, DropFile, DropItem, DropLog, DropTransfer, utcnow
+
+log = logging.getLogger(__name__)
+
+MB = 1024 * 1024
+MAX_FILES = 200                 # in one transfer
+MAX_BUILDING = 20               # unfinished transfers of one user
+MAX_RECIPIENTS = 50
+MAX_NOTE = 2000
+BUILD_HOURS = 24                # an unfinished transfer is kept this long
+ORPHAN_SECONDS = 24 * 3600      # pieces nothing points to, before they are swept
+PURGE_SECONDS = 3600
+DAY_CHOICES = (1, 3, 7, 14, 30)
+
+REASONS = {
+    "off": "Shuttle ist ausgeschaltet.",
+    "login": "Shuttle braucht Benutzerkonten mit Anmeldung.",
+    "mailbox": "Shuttle ruht, solange kein Postfach eingerichtet ist.",
+}
+STORE_REASONS = {
+    "gone": "Der Speicher für Shuttle ist gerade nicht erreichbar. Vorhandene Dateien sind wieder da, sobald er angeschlossen ist.",
+    "unwritable": "In den Speicher für Shuttle kann nicht geschrieben werden.",
+}
+
+
+class DropError(ValueError):
+    pass
+
+
+class NotFound(DropError):
+    def __init__(self) -> None:
+        super().__init__("Nicht gefunden")
+
+
+@dataclass(frozen=True)
+class Opened:
+    """A file somebody may read, with all it takes to read it without the database."""
+    token: str
+    name: str
+    mime: str
+    size: int
+    key: bytes
+    store_id: str
+    chunk_size: int
+    chunks: int
+
+
+# ------------------------------------------------------------------ helpers
+def why_not(config, mode: str) -> str | None:
+    """Why the installation offers no Shuttle – a key of REASONS, or None when it does."""
+    if not config.drop.enabled:
+        return "off"
+    if mode != "session":
+        return "login"
+    if not config.all_accounts:
+        return "mailbox"
+    return None
+
+
+def store_for(config) -> DirStore:
+    return DirStore(config.drop_dir)
+
+
+def store_state(s: Session, store: DirStore) -> str | None:
+    """None, or why the store cannot be used right now (a key of STORE_REASONS)."""
+    with tenancy.system():
+        have = bool(s.scalar(select(func.count()).select_from(DropFile).where(DropFile.received > 0)))
+    return store.state(have)
+
+
+def _me() -> int:
+    return tenancy.owner_default()
+
+
+def _aware(d: datetime) -> datetime:
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+def _token() -> str:
+    return secrets.token_urlsafe(16)
+
+
+def _key(config) -> bytes:
+    return secretbox.load_key(config.data_dir)
+
+
+def _wrap(config, token: str, key: bytes) -> str:
+    return secretbox.encrypt(_key(config), base64.b64encode(key).decode(), f"drop:{token}")
+
+
+def _unwrap(config, token: str, box: str) -> bytes:
+    try:
+        return base64.b64decode(secretbox.decrypt(_key(config), box, f"drop:{token}"))
+    except secretbox.SecretError as exc:
+        raise DropError("Die Datei lässt sich nicht mehr entschlüsseln.") from exc
+
+
+def clean_name(name: str) -> str:
+    """The file's name as it is kept: no path, no control characters, not endless."""
+    name = unicodedata.normalize("NFC", str(name or "")).replace("\\", "/").rsplit("/", 1)[-1]
+    name = "".join(ch for ch in name if ch.isprintable() and unicodedata.category(ch) not in ("Cf", "Zl", "Zp"))
+    name = name.strip().strip(".").strip()
+    if len(name) > 200:
+        stem, dot, ext = name.rpartition(".")
+        name = (stem[:200 - len(ext) - 1] + "." + ext) if dot and 0 < len(ext) <= 12 else name[:200]
+    return name or "Datei"
+
+
+def _labels(s: Session, ids: list[int]) -> dict[int, str]:
+    """Names of active users (the other users' rows: system context)."""
+    if not ids:
+        return {}
+    with tenancy.system():
+        rows = s.scalars(select(AppUser).where(AppUser.id.in_(ids), AppUser.disabled_at.is_(None))).all()
+        return {u.id: (u.label or "")[:120] for u in rows}
+
+
+def peers(s: Session) -> list[dict]:
+    """The other users of the installation: whom a file can be sent to."""
+    me = _me()
+    with tenancy.system():
+        users = list(s.scalars(select(AppUser).where(AppUser.id != me, AppUser.disabled_at.is_(None))
+                               .order_by(func.lower(AppUser.display_name), AppUser.username)))
+        return [{"id": u.id, "name": (u.label or "")[:120]} for u in users]
+
+
+def _note(s: Session, owner_id: int, what: str, token: str = "", file_name: str = "", size: int = 0,
+          peer_name: str = "") -> None:
+    s.add(DropLog(owner_id=owner_id, what=what, token=token, file_name=file_name[:255], size=size,
+                  peer_name=peer_name[:120]))
+
+
+# ------------------------------------------------------------------- limits
+def limit_for(config, uid: int) -> int:
+    """Bytes a user may have given out at one time."""
+    return int(config.drop.user_mb.get(uid, config.drop.max_user_mb)) * MB
+
+
+def used(s: Session) -> int:
+    """Bytes of my files that lie in the store or are on their way there."""
+    return int(s.scalar(select(func.coalesce(func.sum(DropFile.size), 0)).where(DropFile.owner_id == _me())) or 0)
+
+
+def used_total(s: Session) -> int:
+    with tenancy.system():
+        return int(s.scalar(select(func.coalesce(func.sum(DropFile.size), 0))) or 0)
+
+
+def limits(s: Session, config) -> dict:
+    d = config.drop
+    return {"max_file": d.max_file_mb * MB, "max_user": limit_for(config, _me()), "used": used(s),
+            "default_days": d.default_days, "max_days": d.max_days,
+            "days": [n for n in DAY_CHOICES if n <= d.max_days] or [d.max_days],
+            "chunk": CHUNK, "max_files": MAX_FILES}
+
+
+def _days(config, days) -> int:
+    try:
+        days = int(days) if days not in (None, "") else config.drop.default_days
+    except (TypeError, ValueError):
+        raise DropError("Die Frist ist keine Zahl von Tagen.") from None
+    if not 1 <= days <= config.drop.max_days:
+        raise DropError("Die Frist liegt außerhalb dessen, was hier erlaubt ist.")
+    return days
+
+
+# ------------------------------------------------------- building a transfer
+def create(s: Session, config, recipients: list, note: str = "", days=None) -> DropTransfer:
+    me = _me()
+    try:
+        ids = sorted({int(r) for r in recipients or []})
+    except (TypeError, ValueError):
+        raise DropError("Empfänger nicht gefunden") from None
+    if not ids:
+        raise DropError("Bitte wähle mindestens einen Empfänger.")
+    if me in ids or len(ids) > MAX_RECIPIENTS or set(_labels(s, ids)) != set(ids):
+        raise DropError("Empfänger nicht gefunden")
+    building = s.scalar(select(func.count()).select_from(DropTransfer).where(
+        DropTransfer.owner_id == me, DropTransfer.state == "building")) or 0
+    if building >= MAX_BUILDING:
+        raise DropError("Du hast zu viele angefangene Sendungen. Schließe eine ab oder verwirf sie.")
+    row = DropTransfer(token=_token(), recipients=ids, note=str(note or "").strip()[:MAX_NOTE],
+                       days=_days(config, days))
+    s.add(row)
+    s.flush()
+    return row
+
+
+def building(s: Session, token: str) -> DropTransfer:
+    """My transfer that is still being put together."""
+    row = s.scalar(select(DropTransfer).where(DropTransfer.token == token, DropTransfer.owner_id == _me(),
+                                              DropTransfer.state == "building"))
+    if row is None:
+        raise NotFound()
+    return row
+
+
+def add_file(s: Session, config, store: DirStore, transfer: DropTransfer, name: str, size) -> DropFile:
+    d = config.drop
+    try:
+        size = int(size)
+    except (TypeError, ValueError):
+        raise DropError("Die Größe der Datei fehlt.") from None
+    if size <= 0:
+        raise DropError("Die Datei ist leer.")
+    if size > d.max_file_mb * MB:
+        raise DropError("Die Datei ist größer, als hier für eine Datei erlaubt ist.")
+    if len(transfer.files) >= MAX_FILES:
+        raise DropError("So viele Dateien passen nicht in eine Sendung.")
+    if used(s) + size > limit_for(config, transfer.owner_id):
+        raise DropError("Dafür reicht dein Platz in Shuttle nicht. Lösche eine ältere Sendung oder warte, bis eine abläuft.")
+    if used_total(s) + size > d.max_total_mb * MB:
+        raise DropError("Shuttle ist auf dieser Installation gerade voll.")
+    why = store_state(s, store)
+    if why is not None:
+        raise DropError(STORE_REASONS[why])
+    if store.free() - size < d.min_free_mb * MB:
+        raise DropError("Auf dem Speicher für Shuttle ist zu wenig Platz frei.")
+    token = _token()
+    row = DropFile(transfer=transfer, token=token, store_id=dropstore.new_id(), name=clean_name(name), size=size,
+                   key_box=_wrap(config, token, dropstore.new_key()), chunk_size=CHUNK,
+                   chunks=(size + CHUNK - 1) // CHUNK)
+    s.add(row)
+    s.flush()
+    return row
+
+
+def my_file(s: Session, token: str, uploading: bool = True) -> DropFile:
+    """A file of mine in a transfer I am still putting together."""
+    row = s.scalar(select(DropFile).join(DropTransfer).where(
+        DropFile.token == token, DropFile.owner_id == _me(), DropTransfer.state == "building"))
+    if row is None or (uploading and row.state != "uploading"):
+        raise NotFound()
+    return row
+
+
+def put_chunk(s: Session, config, store: DirStore, file: DropFile, index: int, data: bytes,
+              sha256: str | None = None) -> int:
+    """Takes piece ``index``. Pieces come in order; one that is already there is simply
+    acknowledged, so a sender who did not hear the answer can send it again."""
+    if index < 0 or index >= file.chunks:
+        raise DropError("Dieses Stück gehört nicht zur Datei.")
+    if index < file.received:
+        return file.received
+    if index != file.received:
+        raise DropError("Die Stücke müssen der Reihe nach kommen.")
+    want = min(file.chunk_size, file.size - index * file.chunk_size)
+    if len(data) != want:
+        raise DropError("Das Stück hat nicht die erwartete Größe.")
+    if sha256 and hashlib.sha256(data).hexdigest() != sha256.strip().lower():
+        raise DropError("Das Stück ist beschädigt angekommen. Bitte noch einmal senden.")
+    key = _unwrap(config, file.token, file.key_box)
+    try:
+        store.put(file.store_id, index, dropstore.seal(key, file.token, index, file.chunks, data))
+    except OSError as exc:
+        log.warning("shuttle: a piece could not be stored: %s", exc)
+        raise DropError(STORE_REASONS["gone"]) from exc
+    file.received = index + 1
+    return file.received
+
+
+def finish_file(s: Session, file: DropFile) -> None:
+    if file.received != file.chunks:
+        raise DropError("Die Datei ist noch nicht vollständig angekommen.")
+    file.state = "ready"
+
+
+def drop_file(s: Session, file: DropFile) -> list[str]:
+    """Takes a file out of a transfer that is still being put together. Returns what to
+    remove from the store once this is committed."""
+    ids = [file.store_id]
+    file.transfer.files.remove(file)
+    return ids
+
+
+def send(s: Session, config, transfer: DropTransfer) -> DropItem:
+    """The transfer is complete: from now on its receivers see it, and its time runs."""
+    if not transfer.files:
+        raise DropError("Die Sendung enthält noch keine Datei.")
+    if any(f.state != "ready" for f in transfer.files):
+        raise DropError("Noch sind nicht alle Dateien vollständig hochgeladen.")
+    me = transfer.owner_id
+    names = _labels(s, [me, *transfer.recipients])
+    to = [uid for uid in transfer.recipients if uid in names]
+    if not to:
+        raise DropError("Empfänger nicht gefunden")
+    now = utcnow()
+    transfer.state, transfer.sent_at = "ready", now
+    transfer.expires_at = now + timedelta(days=transfer.days)
+    files = [{"token": f.token, "name": f.name, "size": f.size, "mime": f.mime} for f in transfer.files]
+    summary = {"files": files, "note": transfer.note, "to": [{"id": uid, "name": names[uid]} for uid in to],
+               "from": names.get(me, "")}
+    mine = DropItem(owner_id=me, transfer_id=transfer.id, token=transfer.token, role="sender", summary=summary,
+                    expires_at=transfer.expires_at)
+    s.add(mine)
+    total = sum(f.size for f in transfer.files)
+    label = files[0]["name"] if len(files) == 1 else ""
+    _note(s, me, "sent", transfer.token, label, total, ", ".join(names[uid] for uid in to))
+    with tenancy.system():
+        for uid in to:
+            s.add(DropItem(owner_id=uid, transfer_id=transfer.id, token=transfer.token, role="recipient",
+                           peer_id=me, peer_name=names.get(me, ""), summary=summary,
+                           expires_at=transfer.expires_at))
+            _note(s, uid, "received", transfer.token, label, total, names.get(me, ""))
+        s.flush()
+    return mine
+
+
+# ------------------------------------------------------------------ reading
+def items(s: Session, role: str | None = None, now: datetime | None = None) -> list[DropItem]:
+    """What I sent and what I got that is still there, newest first."""
+    stmt = select(DropItem).where(DropItem.owner_id == _me(), DropItem.hidden.is_(False),
+                                  DropItem.expires_at > (now or utcnow()))
+    if role in ("sender", "recipient"):
+        stmt = stmt.where(DropItem.role == role)
+    return list(s.scalars(stmt.order_by(DropItem.created_at.desc(), DropItem.id.desc())))
+
+
+def item(s: Session, token: str, now: datetime | None = None) -> DropItem:
+    row = s.scalar(select(DropItem).where(DropItem.owner_id == _me(), DropItem.token == token,
+                                          DropItem.hidden.is_(False), DropItem.expires_at > (now or utcnow())))
+    if row is None:
+        raise NotFound()
+    return row
+
+
+def receipts(s: Session, mine: DropItem) -> dict[int, datetime | None]:
+    """For the sender: which receiver has fetched the files, and when first."""
+    if mine.role != "sender":
+        return {}
+    with tenancy.system():
+        return dict(s.execute(select(DropItem.owner_id, DropItem.first_loaded_at).where(
+            DropItem.transfer_id == mine.transfer_id, DropItem.role == "recipient")).all())
+
+
+def open_file(s: Session, config, token: str, file_token: str) -> Opened:
+    """A file of a transfer I have an item for – mine, or one sent to me."""
+    mine = item(s, token)
+    with tenancy.system():
+        row = s.execute(select(DropFile.token, DropFile.name, DropFile.mime, DropFile.size, DropFile.key_box,
+                               DropFile.store_id, DropFile.chunk_size, DropFile.chunks)
+                        .join(DropTransfer).where(
+            DropFile.transfer_id == mine.transfer_id, DropFile.token == file_token, DropFile.state == "ready",
+            DropTransfer.state == "ready")).first()
+    if row is None:
+        raise NotFound()
+    return Opened(token=row.token, name=row.name, mime=row.mime, size=row.size,
+                  key=_unwrap(config, row.token, row.key_box), store_id=row.store_id, chunk_size=row.chunk_size,
+                  chunks=row.chunks)
+
+
+def loaded(s: Session, token: str, opened: Opened) -> None:
+    """Written down once somebody starts to fetch a file: for them, and – the first time a
+    receiver does – for the sender."""
+    mine = item(s, token)
+    me = _me()
+    first = mine.first_loaded_at is None
+    if first:
+        mine.first_loaded_at = utcnow()
+    again = s.scalar(select(func.count()).select_from(DropLog).where(
+        DropLog.owner_id == me, DropLog.what == "loaded", DropLog.token == token, DropLog.file_name == opened.name))
+    if not again:       # a player fetches a film in many requests: one line, not hundreds
+        _note(s, me, "loaded", token, opened.name, opened.size, mine.peer_name)
+    if first and mine.role == "recipient" and mine.peer_id is not None:
+        who = _labels(s, [me]).get(me, "")
+        with tenancy.system():
+            _note(s, mine.peer_id, "fetched", token, opened.name, opened.size, who)
+            s.flush()
+
+
+# -------------------------------------------------- changing and removing
+def _remove(s: Session, transfer: DropTransfer, what: str | None) -> list[str]:
+    """Deletes a transfer with everything about it (system context). ``what`` is written
+    into the record of everybody who still saw it."""
+    ids = [f.store_id for f in transfer.files]
+    total = sum(f.size for f in transfer.files)
+    label = transfer.files[0].name if len(transfer.files) == 1 else ""
+    if what and transfer.state == "ready":
+        for uid, role, peer, hidden in s.execute(select(DropItem.owner_id, DropItem.role, DropItem.peer_name,
+                                                         DropItem.hidden)
+                                                  .where(DropItem.transfer_id == transfer.id)).all():
+            if hidden:
+                continue
+            _note(s, uid, "removed" if (what == "withdrawn" and role == "sender") else what, transfer.token,
+                  label, total, peer)
+    s.execute(delete(DropItem).where(DropItem.transfer_id == transfer.id))
+    s.delete(transfer)
+    s.flush()
+    return ids
+
+
+def remove(s: Session, token: str) -> list[str]:
+    """The sender takes a transfer back, or throws away one that is not sent yet: it is gone
+    for everybody at once. Returns what to remove from the store after the commit."""
+    row = s.scalar(select(DropTransfer).where(DropTransfer.token == token, DropTransfer.owner_id == _me()))
+    if row is None:
+        raise NotFound()
+    with tenancy.system():
+        return _remove(s, row, "withdrawn")
+
+
+def hide(s: Session, token: str) -> None:
+    """A receiver puts a transfer away: gone for them, untouched for everybody else."""
+    mine = item(s, token)
+    if mine.role != "recipient":
+        raise DropError("Eine eigene Sendung löschst du für alle, nicht nur für dich.")
+    mine.hidden = True
+    files = (mine.summary or {}).get("files") or []
+    _note(s, _me(), "removed", token, files[0]["name"] if len(files) == 1 else "",
+          sum(int(f.get("size") or 0) for f in files), mine.peer_name)
+
+
+def extend(s: Session, config, token: str, days) -> datetime:
+    """The sender gives a transfer more time – never more than the longest term, counted
+    from the day it was sent."""
+    days = _days(config, days)
+    row = s.scalar(select(DropTransfer).where(DropTransfer.token == token, DropTransfer.owner_id == _me(),
+                                              DropTransfer.state == "ready"))
+    if row is None or row.expires_at is None or _aware(row.expires_at) <= utcnow():
+        raise NotFound()
+    until = min(utcnow() + timedelta(days=days), _aware(row.sent_at) + timedelta(days=config.drop.max_days))
+    if until <= _aware(row.expires_at):
+        raise DropError("Länger als jetzt geht es nicht: Die längste Frist ist erreicht.")
+    row.expires_at = until
+    with tenancy.system():
+        s.execute(update(DropItem).where(DropItem.transfer_id == row.id).values(expires_at=until))
+    return until
+
+
+# ------------------------------------------------------- the worker's part
+def purge(s: Session, store: DirStore, now: datetime | None = None) -> list[str]:
+    """System context: removes what is over its time and what was never finished. Returns
+    what to remove from the store after the commit."""
+    now = now or utcnow()
+    ids: list[str] = []
+    for row in s.scalars(select(DropTransfer).where(DropTransfer.state == "ready",
+                                                    DropTransfer.expires_at <= now)).all():
+        ids += _remove(s, row, "expired")
+    for row in s.scalars(select(DropTransfer).where(DropTransfer.state == "building",
+                                                    DropTransfer.created_at <= now - timedelta(hours=BUILD_HOURS))).all():
+        ids += _remove(s, row, None)
+    return ids
+
+
+def sweep(s: Session, store: DirStore) -> int:
+    """System context: pieces in the store that no file points to any more (a removal that
+    was interrupted). Only what has lain untouched for a day – an upload may be running."""
+    known = set(s.scalars(select(DropFile.store_id)).all())
+    n = 0
+    for store_id in list(store.ids(older_than=ORPHAN_SECONDS)):
+        if store_id not in known:
+            store.remove(store_id)
+            n += 1
+    return n
+
+
+def hash_pending(s: Session, config, store: DirStore, most: int = 5) -> int:
+    """System context: the SHA-256 of complete files that do not have one yet."""
+    n = 0
+    for f in s.scalars(select(DropFile).where(DropFile.state == "ready", DropFile.sha256.is_(None))
+                       .order_by(DropFile.id).limit(most)).all():
+        try:
+            h = hashlib.sha256()
+            for part in dropstore.read(store, _unwrap(config, f.token, f.key_box), f.token, f.store_id, f.size,
+                                       f.chunk_size, f.chunks):
+                h.update(part)
+        except (StoreError, DropError) as exc:
+            log.warning("shuttle: file %s cannot be read: %s", f.id, exc)
+            continue
+        f.sha256 = h.hexdigest()
+        n += 1
+    return n
+
+
+def forget_user(s: Session, uid: int) -> list[str]:
+    """System context: a user is deleted – their transfers go, and what they were sent."""
+    ids: list[str] = []
+    for row in s.scalars(select(DropTransfer).where(DropTransfer.owner_id == uid)).all():
+        ids += _remove(s, row, "withdrawn")
+    s.execute(delete(DropItem).where(DropItem.owner_id == uid))
+    s.execute(delete(DropLog).where(DropLog.owner_id == uid))
+    return ids
+
+
+def overview(s: Session, config, store: DirStore) -> dict:
+    """For admins: how much lies in Shuttle, by user – amounts only, no names of files."""
+    with tenancy.system():
+        per = {uid: (int(size or 0), n) for uid, size, n in s.execute(
+            select(DropFile.owner_id, func.sum(DropFile.size), func.count()).group_by(DropFile.owner_id)).all()}
+        users = list(s.scalars(select(AppUser).where(AppUser.disabled_at.is_(None))
+                               .order_by(func.lower(AppUser.display_name), AppUser.username)))
+        rows = [{"id": u.id, "name": u.label, "bytes": per.get(u.id, (0, 0))[0], "files": per.get(u.id, (0, 0))[1],
+                 "limit": limit_for(config, u.id)} for u in users]
+    state = store_state(s, store)
+    try:
+        free = store.free() if state is None else None
+    except OSError:
+        free = None
+    return {"users": rows, "bytes": sum(v[0] for v in per.values()), "files": sum(v[1] for v in per.values()),
+            "limit": config.drop.max_total_mb * MB, "free": free, "state": state,
+            "reason": STORE_REASONS.get(state or "", ""), "dir": str(store.root)}
+
+
+def tidy(s: Session, config, store: DirStore) -> tuple[list[str], int]:
+    """One round of the worker (system context)."""
+    if store_state(s, store) is not None:
+        return [], 0        # the disk is not there: nothing is removed, nothing forgotten
+    return purge(s, store), hash_pending(s, config, store)
+
+
+def loop(live, factory, stop: threading.Event) -> None:
+    """Worker: once an hour, whether or not anybody looks."""
+    from .db import session_scope
+    while not stop.is_set():
+        try:
+            config = live.get()
+            store = store_for(config)
+            with tenancy.system(), session_scope(factory) as s:
+                ids, hashed = tidy(s, config, store)
+            for store_id in ids:        # after the commit: a file is never gone while a row points to it
+                store.remove(store_id)
+            with tenancy.system(), session_scope(factory) as s:
+                swept = sweep(s, store) if store_state(s, store) is None else 0
+            if ids or swept:
+                log.info("shuttle: %d files removed, %d leftovers swept", len(ids), swept)
+        except Exception:
+            log.exception("tidying shuttle failed")
+        stop.wait(PURGE_SECONDS)

@@ -60,6 +60,17 @@ compose:                    # writing and sending mail (phase 5)
     empty_subject: true
     many_visible_recipients: 10   # suggest Bcc from this many To/Cc (0 = off)
 
+# Shuttle: users of this installation hand each other files that do not travel as mail
+# attachments. The limits can also be set in the app (Settings → Shuttle).
+drop:
+  enabled: true
+  max_file_mb: 2048         # one file
+  max_user_mb: 5120         # everything one user has sent that is not over its time
+  max_total_mb: 20480       # the installation
+  min_free_mb: 5120         # stays free where the files lie (MA_DROP_DIR)
+  default_days: 7           # how long a file is kept unless the sender chooses otherwise
+  max_days: 30
+
 backup:
   enabled: false
   target_dir: /backup       # mounted from MA_BACKUP_DIR (e.g. iCloud Drive)
