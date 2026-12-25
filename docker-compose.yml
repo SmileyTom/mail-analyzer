@@ -15,6 +15,9 @@ x-app: &app
     dockerfile: docker/Dockerfile
   image: mail-analyzer:latest
   restart: unless-stopped
+  # a small init as the first process: it passes signals on and reaps what ends, so a
+  # container can always be stopped for an update
+  init: true
   # Upper bound per container: if an upload or a huge mail needs too much
   # memory, only that container restarts – not the database next to it.
   mem_limit: ${MA_MEM_LIMIT:-1536m}
