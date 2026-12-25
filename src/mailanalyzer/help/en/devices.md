@@ -108,6 +108,10 @@ same conditions apply as for the address book: switched on, reachable over HTTPS
    - iPhone and iPad: Settings → Apps → Calendar → Calendar Accounts → Add Account → Other →
      Add Subscribed Calendar.
    - Android: in a calendar app that knows subscriptions by address (ICS, “Webcal”).
+   - Mac: in the calendar program, File → New Calendar Subscription.
+   - Other programs, such as a home automation: where they subscribe to a calendar by address (often called
+     “remote calendar” or “internet calendar”). A function that only reads a file takes the state once and
+     does not update it.
 
 What you should know:
 
@@ -118,6 +122,9 @@ What you should know:
 - If you enter the address at a calendar service on the net instead of in the device, that service fetches
   it and reads the birthdays as well.
 - Each subscription has an address of its own. **Remove** makes only that subscription invalid.
+- If the device asks where to keep the subscription: kept on the device, only that device fetches the
+  address; you then set it up on each device. Kept in an account that syncs your devices, once is enough –
+  then the service of that account fetches the address.
 - With a year of birth there is one all-day entry per year with the age in its title: for last year, this
   year and the two after it. Without a year of birth, one entry repeats every year.
 - How often the calendar program looks is up to it; it usually takes some hours until a change arrives

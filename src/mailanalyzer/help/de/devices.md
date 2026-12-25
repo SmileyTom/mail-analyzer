@@ -109,6 +109,10 @@ gelten dieselben Voraussetzungen wie für das Adressbuch: eingeschaltet, erreich
    - iPhone und iPad: Einstellungen → Apps → Kalender → Kalender-Accounts → Account hinzufügen → Andere →
      Kalenderabo hinzufügen.
    - Android: in einer Kalender-App, die Abos per Adresse (ICS, „Webcal“) kennt.
+   - Mac: im Kalenderprogramm Ablage → Neues Kalenderabonnement.
+   - Andere Programme, etwa eine Hausautomation: dort, wo sie einen Kalender über eine Adresse abonnieren
+     (oft „Remote-Kalender“ oder „Internetkalender“ genannt). Eine Funktion, die nur eine Datei einliest,
+     übernimmt den Stand einmal und aktualisiert ihn nicht.
 
 Was du wissen solltest:
 
@@ -120,6 +124,9 @@ Was du wissen solltest:
 - Trägst du die Adresse bei einem Kalenderdienst im Netz ein statt im Gerät, ruft dieser Dienst sie ab und
   liest die Geburtstage mit.
 - Jedes Abo hat seine eigene Adresse. **Entfernen** macht nur dieses Abo ungültig.
+- Fragt das Gerät, wo es das Abo ablegen soll: Lokal auf dem Gerät ruft nur dieses Gerät die Adresse ab; du
+  richtest es dann auf jedem Gerät einzeln ein. In einem Konto, das Geräte untereinander abgleicht, genügt
+  einmal – dann ruft der Dienst dieses Kontos die Adresse ab.
 - Mit Geburtsjahr gibt es je Jahr einen ganztägigen Eintrag mit dem Alter im Titel: für das vergangene, das
   laufende und die zwei folgenden Jahre. Ohne Geburtsjahr wiederholt sich ein Eintrag jährlich.
 - Wie oft das Kalenderprogramm nachsieht, bestimmt es selbst; meist dauert es einige Stunden, bis eine
