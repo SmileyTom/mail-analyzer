@@ -62,8 +62,9 @@ async def sharing_link(request: Request):
 
 
 def _rule(data) -> tuple[str | None, bool, bool]:
-    level = data.get("level")
-    level = level if level in sharing.LEVELS else None
+    level = data.get("level") or None
+    if level is not None and level not in sharing.LEVELS:
+        raise sharing.ShareError("Ungültige Angabe")
     return level, data.get("with_tags") in (True, "on"), data.get("with_expectation") in (True, "on")
 
 

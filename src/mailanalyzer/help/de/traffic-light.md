@@ -61,6 +61,14 @@ Beispiel:
 - **Hinweise im Inhalt,** etwa gekürzte Links oder Klick-Tracking eines Newsletter-Dienstes.
 - **Die Domain enthält nur den Namen einer Firma,** etwa `bank-hilfe.example` – bestätigt, aber
   gehört sie wirklich zur Firma?
+- **Der Absender nennt sich wie einer deiner Kontakte, schreibt aber von einer anderen Adresse.**
+  Den Namen trägt jeder Absender selbst ein; geprüft ist nur die Adresse. Die Regel gilt für Namen aus
+  mindestens zwei Wörtern und für Kontakte mit einer Adresse, die du gesehen hast. Sie gilt nicht für
+  Adressen, an die du schon geschrieben hast, für deine eigenen, für die Domains des Kontakts und für
+  ein anderes Postfach an seiner eigenen, bestätigten Domain (nicht bei Anbietern, bei denen jeder ein
+  Postfach bekommt). Gehört die Adresse zum Kontakt, füge sie ihm im [Adressbuch](contacts) hinzu.
+- **Die Domain des Absenders beginnt wie eine, die du kennst, gehört aber jemand anderem,** etwa
+  `bank.example.fremd.example`. Wem eine Domain gehört, bestimmt ihr Ende – hier `fremd.example`.
 - **Bei der Zustellung bestätigt.** Dein Anbieter hat die Mail beim Empfang bestätigt, die
   eigene Prüfung kommt nicht zum selben Ergebnis. Lief sie erst lange danach, ist das normal –
   Absender wechseln ihre Schlüssel regelmäßig; lief sie gleich, liegt es oft an einer DNS-Störung.

@@ -54,6 +54,15 @@ def _unknown(request: Request, s) -> HTTPException:
     return HTTPException(404, _tr("Kontakt unbekannt", _lang(request, s)))
 
 
+def _birthday_hint(s, lang: str) -> list[dict]:
+    from .birthdaysweb import hint_for
+    return hint_for(s, lang)
+
+
+def _has_birthdays(s) -> bool:
+    return s.scalar(select(Contact.id).where(Contact.birthday.is_not(None)).limit(1)) is not None
+
+
 VIEW_KEY = "contacts_view"      # UserSetting: {"sort": given|family, "show": given|family}
 
 
@@ -170,6 +179,7 @@ def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = ""
             "same": len(ce.same_domain(s)), "added": added, "imp": imp, "undone": undone, "kept": kept,
             "deleted": deleted, "trashed": trashed, "in_trash": trash.count(s),
             "share_requests": len(sharing.requests(s)), "has_peers": bool(sharing.peers(s)),
+            "birthday_hint": _birthday_hint(s, ui.language), "has_birthdays": _has_birthdays(s),
             "owners": {c.id: sharing.owner_name(s, c) for c in rows if c.shared_from},
             "all_tags": list(s.scalars(select(Tag).order_by(func.lower(Tag.name)))),
             "imports": ci.recent(s), "doubles": len(ci.duplicates(s)), "nameless": len(ci.name_suggestions(s)),
@@ -213,6 +223,7 @@ def contact_edit(request: Request, contact_id: int, saved: int = 0, error: str =
             "all_tags": list(s.scalars(select(Tag).order_by(func.lower(Tag.name)))),
             "untagged": cs.untagged_mail(s, c), "applied": applied, "mark": mark, "undone": undone,
             "ui": ui, "ro": c.shared_level == "read", "shared_by": sharing.owner_name(s, c),
+            "photo": request.query_params.get("photo", ""),
             "share_peers": [p for p in sharing.peers(s) if p["state"] == "accepted"] if not c.shared_from else [],
             "shares": sharing.shares_of(s, c) if not c.shared_from else {},
         })
@@ -349,6 +360,7 @@ def _plain_fields(c: Contact, form) -> None:
             if when is None:
                 raise ce.EditError("birthday")
             c.birthday = when or None
+            c.birthday_in_calendar = form.get("birthday_shown") == "on"
         for row in c.phones:
             if f"phone_{row.id}" in form:
                 found = cf.phone(str(form.get(f"phone_{row.id}") or ""))
@@ -518,10 +530,17 @@ async def contacts_bulk(request: Request):
     with session_scope(request.app.state.factory) as s:
         rows = list(s.scalars(select(Contact).options(*_with_all()).where(Contact.id.in_(ids))))
         if action == "delete":
-            for c in rows:
+            # What somebody shares for editing would be deleted for everybody: that is asked for
+            # one contact at a time, on its page – never as part of a selection.
+            kept = [c for c in rows if c.shared_level == "write"]
+            mine = [c for c in rows if c.shared_level != "write"]
+            for c in mine:
                 trash.put(s, c, tidy=False)
             trash.tidy(s)
-            return _back(None, deleted=len(rows))
+            if kept:
+                return _back(None, deleted=len(mine), error="Kontakte, die jemand zum Bearbeiten mit dir teilt, "
+                                                            "löschst du einzeln auf ihrer Seite – sie sind noch da.")
+            return _back(None, deleted=len(mine))
         if action == "tag":
             names = [str(v) for v in form.getlist("tags") if str(v).strip()]
             if not names:

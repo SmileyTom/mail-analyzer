@@ -163,7 +163,14 @@ def _raw_missing(request: Request, exc: Exception) -> Response:
 def _shared_read_only(request: Request, exc: Exception) -> Response:
     """Some code tried to change a contact another user shares for reading only. The model
     layer refused; nothing was written. The pages do not offer this, so it gets a plain answer."""
-    text = "Diesen Kontakt teilt jemand mit dir nur zum Lesen. Ändern kann ihn, wem er gehört."
+    from ..i18n import t as translate
+    lang = "de"
+    try:
+        with request.app.state.factory() as s:
+            lang = effective_ui(s, request.app.state.config).language
+    except Exception:       # noqa: BLE001 – the answer matters more than its language
+        pass
+    text = translate("Diesen Kontakt teilt jemand mit dir nur zum Lesen. Ändern kann ihn, wem er gehört.", lang)
     if "application/json" in request.headers.get("accept", ""):
         return JSONResponse({"ok": False, "error": text}, status_code=409)
     return Response(text, status_code=409, media_type="text/plain; charset=utf-8")
@@ -573,7 +580,7 @@ UPLOAD_SLOTS = asyncio.Semaphore(2)    # uploads unpacked at the same time (each
 
 @app.middleware("http")
 async def security(request: Request, call_next):
-    from . import authweb, davweb
+    from . import authweb, birthdaysweb, davweb
     path = request.url.path
     if path != "/healthz":
         await run_in_threadpool(reload_config, request)
@@ -596,6 +603,12 @@ async def security(request: Request, call_next):
         if origin and origin.split("://", 1)[-1].split("/", 1)[0] != request.headers.get("host", ""):
             return _with_security_headers(Response("Cross-origin request blocked", status_code=403))
         request.state.dav_ok = True      # davweb answers only with this; without it its routes are not there
+        return _with_security_headers(await call_next(request))
+    if birthdaysweb.is_cal_path(path) and request.method in ("GET", "HEAD") \
+            and await run_in_threadpool(birthdaysweb.reachable, request, mode):
+        # Calendar programs fetch a subscription without signing in: the key is in the address.
+        # Read only; while there is nothing to subscribe to, the request goes on like any other.
+        request.state.cal_ok = True
         return _with_security_headers(await call_next(request))
     if path == "/mcp":
         # AI clients authenticate with their own access key (mcpweb). Browsers
@@ -1676,6 +1689,7 @@ def mail(
             "upload_count": s.scalar(select(func.count(Message.id)).where(search.uploaded_by_me())),
             "contacts_unseen": (None if "contacts" in side_hidden
                                 else _contacts_unseen(s, [a.id for a in config.accounts])),
+            "birthday_hint": birthdaysweb.hint_for(s, ui.language),
             # "Hochgeladen" hidden: no upload button and no dropping files on the window either
             "upload_enabled": config.upload.enabled and "uploads" not in side_hidden,
             "upload_only": upload_only(config),
@@ -3203,7 +3217,7 @@ def _backup_password_set(config: AppConfig) -> bool:
 
 
 # --------------------------------------------------------------- login routes
-from . import aboutweb, accountsweb, assistantweb, authweb, composeweb, contactsio, contactsweb, davweb, devicesweb, listsweb, mcpweb, previewweb, setupweb, sharingweb  # noqa: E402  (need templates & helpers defined above)
+from . import aboutweb, accountsweb, assistantweb, authweb, birthdaysweb, composeweb, contactsio, contactsweb, davweb, devicesweb, listsweb, mcpweb, previewweb, setupweb, sharingweb  # noqa: E402  (need templates & helpers defined above)
 from . import brandsweb, usersweb  # noqa: E402
 from . import helpweb, keysweb, themeweb  # noqa: E402
 
@@ -3214,6 +3228,7 @@ app.include_router(composeweb.router)
 app.include_router(accountsweb.router)
 app.include_router(davweb.router)
 app.include_router(sharingweb.router)
+app.include_router(birthdaysweb.router)
 app.include_router(devicesweb.router)
 app.include_router(contactsio.router)       # before contactsweb: its fixed paths win over /contacts/{id}
 app.include_router(contactsweb.router)

@@ -72,6 +72,42 @@ address, the app asks whether the contact should be deleted.
 The expected authentication, tags for messages and domains belong to the e-mail addresses. A contact
 with only a telephone number or a postal address does not affect the [rating](#bewertung) of messages.
 
+## Photo {#foto}
+
+On the page of the contact, **Add photo …** adds a picture, **Change photo …** replaces it and
+**Remove photo** takes it away.
+
+- JPEG, PNG, WebP and GIF up to 5 MB are accepted.
+- The app draws the picture anew: at most 512 × 512 points, plus a small preview. Details a camera
+  writes into the file, such as the place it was taken, are dropped.
+- Photos also come from the [import](#import) and from your [devices](devices). Devices get the photo with
+  the contact.
+- Without a photo the app shows the initials.
+
+## Birthdays {#geburtstage}
+
+You enter the birthday at the contact, with or without the year. **Birthdays …** in the address book shows
+the list: the next one first, with the date and – where the year is known – the age the person reaches.
+
+Under **Remind** you choose what the app does. Both are off at first:
+
+| Setting | Effect |
+|---|---|
+| **Hint in the app** | A line in the sidebar of the mail view and in the address book: only on the day itself or some days before. |
+| **Notification** | A notification through the [channels you set up](notifications), on the day itself or some days before. Once per birthday. |
+| **Not before** | The earliest time of day for the notification (the server's time). |
+| **Title in the calendar** | “Anna Berg (43)” or “Anna Berg turns 43”. |
+
+- There is no notification during quiet hours; it follows afterwards as long as the birthday is not over.
+- What the notification says follows your setting for notifications: name and age, the name only, or
+  neither.
+- People born on 29 February are listed on 28 February in other years.
+- Contacts somebody shares with you count as well.
+- The switch **Remind** at the contact and in the list takes a single birthday out of hint, notification
+  and calendar.
+
+The birthdays can also be [subscribed to as a calendar](devices#kalender).
+
 ## Merging contacts {#zusammenfassen}
 
 If several contacts share a domain, you can make one of them: in the address book with **Merge contacts …**, or
@@ -291,7 +327,21 @@ addresses, web pages and photo. **Notes are never shared.** Whole domains stay w
 - If the receiver already has an e-mail address at a contact of their own, it stays there; the shared
   contact arrives without it.
 - The receiver can always give their own note and their own tags.
-- **Show hidden ones again** brings a hidden contact back.
+- **Show hidden ones again** brings hidden contacts back – all of that user at once.
+- Addresses that joined your address book by themselves and that you have not looked at yet are not shared.
+
+What this means for how mail is rated:
+
+- A shared address is a contact like any other for the receiver: confirmed mail from there
+  [counts as mail of a contact](#bewertung). The reading pane then says who shares the contact.
+- Tags passed along stay with the receiver, also when the share ends or you remove the tags at the contact.
+  They can delete them themselves.
+- Whoever may edit can remove and add addresses. A newly added address starts with “learn” at your side. If
+  a removed address comes back, what applied before applies again.
+- If you restore a contact from the trash that somebody else deleted for everybody, it is a new contact:
+  through the whole address book it is shared again, single shares you set up anew.
+- In a selection of several contacts the app deletes none that somebody shares with you for editing; that is
+  done one at a time on the page of the contact. Those shared for reading are hidden.
 
 On [devices](devices), contacts shared for reading are in a second address book that the device cannot
 change. Their note says “Nur lesen / read only” there.

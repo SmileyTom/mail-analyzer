@@ -668,3 +668,59 @@ contact-share-tags:
     Die Tags des Kontakts kommen beim Empfänger als seine eigenen Tags gleichen Namens an. Seine
     bestätigten Mails von dort bekommen sie dann auch.
   more: contacts#teilen
+
+birthdays:
+  title: Geburtstage
+  text: >-
+    Die Liste der nächsten Geburtstage. Auf Wunsch weist die App darauf hin, benachrichtigt dich
+    und stellt sie als Kalender zum Abonnieren bereit.
+  more: contacts#geburtstage
+
+birthday-hint:
+  title: Hinweis in der App
+  text: >-
+    Eine Zeile in der Seitenleiste der Mails und im Adressbuch nennt die Geburtstage von heute und
+    der gewählten Tage davor.
+  more: contacts#geburtstage
+
+birthday-notify:
+  title: Benachrichtigung zum Geburtstag
+  text: >-
+    Geht über die Wege, die du für Benachrichtigungen eingerichtet hast – einmal je Geburtstag,
+    nicht vor der gewählten Uhrzeit und nicht in den Ruhezeiten.
+  more: contacts#geburtstage
+
+birthday-calendar:
+  title: Geburtstagskalender
+  text: >-
+    Kalenderprogramme abonnieren die Geburtstage über eine Adresse mit geheimem Schlüssel. Sie
+    enthält nur Namen und Tage, mit dem Alter im Titel, wenn das Geburtsjahr bekannt ist.
+  more: devices#kalender
+
+birthday-shown:
+  title: Geburtstag zeigen
+  text: >-
+    Ausgeschaltet fehlt der Geburtstag dieses Kontakts in Hinweis, Benachrichtigung und Kalender.
+    In der Liste der Geburtstage bleibt er sichtbar und lässt sich dort wieder einschalten.
+  more: contacts#geburtstage
+
+contact-photo:
+  title: Foto
+  text: >-
+    JPEG, PNG, WebP oder GIF bis 5 MB. Die App zeichnet das Bild neu, höchstens 512 × 512 Punkte;
+    dabei entfallen Angaben wie der Aufnahmeort.
+  more: contacts#foto
+
+sender-name-contact:
+  title: Name eines Kontakts, andere Adresse
+  text: >-
+    Der Anzeigename gleicht einem deiner Kontakte, die Adresse gehört aber nicht zu ihm. Den Namen
+    trägt der Absender selbst ein; geprüft ist nur die Adresse.
+  more: traffic-light#gelb
+
+sender-domain-nested:
+  title: Bekannte Domain vor einer fremden
+  text: >-
+    Wem eine Domain gehört, bestimmt ihr Ende. Steht davor eine Domain, die du kennst, gehört die
+    Adresse trotzdem dem Inhaber des Endes.
+  more: traffic-light#gelb

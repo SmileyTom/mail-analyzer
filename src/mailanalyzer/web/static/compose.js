@@ -716,6 +716,13 @@
         chip.className = "rcpt" + (state.problem ? " bad" : state.warning ? " odd" : "");
         text.type = del.type = "button";
         text.className = "rcpt-text"; text.textContent = shownName(entry);
+        if (shownName(entry) !== address(entry)) {
+          // the name is whatever the mail answered to said: the address is what the mail goes to,
+          // so it is always on the card – also where there is no pointer to hover with
+          const addr = document.createElement("span");
+          addr.className = "rcpt-addr"; addr.textContent = address(entry);
+          text.append(" ", addr);
+        }
         text.title = address(entry) + (why ? " – " + why : "") + " (" + T("anklicken zum Ändern") + ")";
         del.className = "rcpt-del"; del.textContent = "×"; del.setAttribute("aria-label", T("Entfernen") + ": " + shownName(entry));
         text.addEventListener("click", function () { list.commit(); list.take(i); input.value = entry; write(); input.focus(); });

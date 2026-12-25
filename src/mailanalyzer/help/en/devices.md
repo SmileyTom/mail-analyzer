@@ -96,3 +96,28 @@ contact: if a device enters the address again, it applies again.
   most 3,000 cards in ten minutes; after that it waits.
 - If the trash is full (20,000 entries), the app refuses further deleting by a device instead of pushing
   older entries out.
+
+## Subscribing to the birthday calendar {#kalender}
+
+Calendar programs can subscribe to the [birthdays](contacts#geburtstage) of your contacts as a calendar. The
+same conditions apply as for the address book: switched on, reachable over HTTPS.
+
+1. **Settings → Devices → Birthday calendar:** give the subscription a name and choose **Create address**.
+2. The app shows the address **once**. Copy it right away.
+3. Enter it in the calendar program as a subscribed calendar:
+   - iPhone and iPad: Settings → Apps → Calendar → Calendar Accounts → Add Account → Other →
+     Add Subscribed Calendar.
+   - Android: in a calendar app that knows subscriptions by address (ICS, “Webcal”).
+
+What you should know:
+
+- The address contains a secret key. Whoever knows it can read names and birthdays – change nothing and
+  see nothing else. The calendar holds no telephone numbers, postal addresses or notes.
+- If you enter the address at a calendar service on the net instead of in the device, that service fetches
+  it and reads the birthdays as well.
+- Each subscription has an address of its own. **Remove** makes only that subscription invalid.
+- With a year of birth there is one all-day entry per year with the age in its title: for last year, this
+  year and the two after it. Without a year of birth, one entry repeats every year.
+- How often the calendar program looks is up to it; it usually takes some hours until a change arrives
+  there. The app does not answer more than 120 fetches in ten minutes per subscription.
+- Which birthdays are in the calendar is decided by the switch **Remind** at the contact.

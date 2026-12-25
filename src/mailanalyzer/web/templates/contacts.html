@@ -118,6 +118,7 @@
   {% elif q or tag %}<p class="muted">{{ _("Keine Treffer.") }}</p>
   {% else %}<p class="muted">{{ _("Noch keine Kontakte. Im Lesebereich einer Mail fügst du den Absender mit „+ Ins Adressbuch“ hinzu.") }}</p>{% endif %}
 
+  {% if has_birthdays %}<p class="ab-merge"><a href="/contacts/birthdays">{{ icon("cake") }} {{ _("Geburtstage …") }}</a>{% for b in birthday_hint[:3] %} <span class="ab-label{% if b.today %} bd-today{% endif %}">{{ b.when }}: {{ b.name }}{% if b.age is not none %} ({{ b.age }}){% endif %}</span>{% endfor %}{% if birthday_hint|length > 3 %} <span class="muted">{{ _("und {n} weitere", n=birthday_hint|length - 3) }}</span>{% endif %} {{ help_link("birthdays") }}</p>{% endif %}
   {% if has_peers %}<p class="ab-merge"><a href="/contacts/sharing">{{ icon("users") }} {{ _("Kontakte teilen …") }}</a>{% if share_requests %} <span class="ab-new">{{ _("Anfragen: {n}", n=share_requests) }}</span>{% endif %} {{ help_link("contact-share") }}</p>{% endif %}
   {% if in_trash %}<p class="ab-merge"><a href="/contacts/trash">{{ icon("trash") }} {{ _("Zuletzt gelöscht") }}</a> <span class="muted">{{ in_trash }}</span> {{ help_link("contact-trash") }}</p>{% endif %}
   <details class="s-panel ab-io">

@@ -97,3 +97,28 @@ auf: Trägt ein Gerät die Adresse wieder ein, gilt es wieder.
   höchstens 3 000 Karten speichern oder löschen; danach wartet es.
 - Ist der Papierkorb voll (20 000 Einträge), lehnt die App weiteres Löschen durch ein Gerät ab, statt
   ältere Einträge zu verdrängen.
+
+## Geburtstagskalender abonnieren {#kalender}
+
+Kalenderprogramme können die [Geburtstage](contacts#geburtstage) deiner Kontakte als Kalender abonnieren. Es
+gelten dieselben Voraussetzungen wie für das Adressbuch: eingeschaltet, erreichbar über HTTPS.
+
+1. **Einstellungen → Geräte → Geburtstagskalender:** Gib dem Abo einen Namen und wähle **Adresse erzeugen**.
+2. Die App zeigt die Adresse **einmal**. Kopiere sie sofort.
+3. Trage sie im Kalenderprogramm als abonnierten Kalender ein:
+   - iPhone und iPad: Einstellungen → Apps → Kalender → Kalender-Accounts → Account hinzufügen → Andere →
+     Kalenderabo hinzufügen.
+   - Android: in einer Kalender-App, die Abos per Adresse (ICS, „Webcal“) kennt.
+
+Was du wissen solltest:
+
+- Die Adresse enthält einen geheimen Schlüssel. Wer sie kennt, kann Namen und Geburtstage lesen – nichts
+  ändern und nichts anderes sehen. Im Kalender stehen keine Telefonnummern, Anschriften oder Notizen.
+- Trägst du die Adresse bei einem Kalenderdienst im Netz ein statt im Gerät, ruft dieser Dienst sie ab und
+  liest die Geburtstage mit.
+- Jedes Abo hat seine eigene Adresse. **Entfernen** macht nur dieses Abo ungültig.
+- Mit Geburtsjahr gibt es je Jahr einen ganztägigen Eintrag mit dem Alter im Titel: für das vergangene, das
+  laufende und die zwei folgenden Jahre. Ohne Geburtsjahr wiederholt sich ein Eintrag jährlich.
+- Wie oft das Kalenderprogramm nachsieht, bestimmt es selbst; meist dauert es einige Stunden, bis eine
+  Änderung dort ankommt. Mehr als 120 Abrufe in zehn Minuten je Abo beantwortet die App nicht.
+- Welche Geburtstage im Kalender stehen, bestimmst du mit dem Schalter **Erinnern** beim Kontakt.

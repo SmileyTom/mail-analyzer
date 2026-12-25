@@ -576,6 +576,8 @@ class Contact(Base):
     shared_from: Mapped[int | None] = mapped_column(Integer, index=True)
     shared_owner: Mapped[int | None] = mapped_column(Integer)
     shared_level: Mapped[str | None] = mapped_column(String(8))
+    # the birthday is in the list, the hint, the notification and the calendar (birthdays.py)
+    birthday_in_calendar: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
 
     addresses: Mapped[list["ContactAddress"]] = relationship(
         back_populates="contact", cascade="all, delete-orphan", order_by="ContactAddress.id")
@@ -725,7 +727,10 @@ class ContactShare(Base):
     """A user shares one contact, or the whole address book (``contact_id`` empty), with another."""
 
     __tablename__ = "contact_share"
-    __table_args__ = (UniqueConstraint("owner_id", "grantee_id", "contact_id", name="uq_contact_share"),)
+    __table_args__ = (UniqueConstraint("owner_id", "grantee_id", "contact_id", name="uq_contact_share"),
+                      # NULLs are distinct in a unique constraint: the whole address book once per pair
+                      Index("uq_contact_share_book", "owner_id", "grantee_id", unique=True,
+                            sqlite_where=text("contact_id IS NULL"), postgresql_where=text("contact_id IS NULL")))
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
@@ -1255,7 +1260,7 @@ def _limit_to_user(state) -> None:
 # address, when it last saw mail from it) is no change for them.
 _CARD_FIELDS = {
     "Contact": {"name", "given_name", "family_name", "prefix", "suffix", "nickname", "organization", "job_title",
-                "birthday", "notes", "extra", "photo_sha", "uid", "dav_name"},
+                "birthday", "notes", "extra", "photo_sha", "uid", "dav_name", "shared_level"},
     "ContactAddress": {"address", "label", "auto_added", "reviewed_at"},
     "ContactPhone": {"number", "label", "position"},
     "ContactPostal": {"label", "street", "extended", "postal_code", "city", "region", "country", "position"},
@@ -1295,6 +1300,7 @@ def _note_card_changes(session, flush_context, instances) -> None:
     def touch(contact) -> None:
         if contact is not None and id(contact) not in gone and id(contact) not in fresh:
             touched[id(contact)] = contact
+            children.add(id(contact))
             if not busy and contact.shared_level == "read":
                 raise SharedReadOnly(contact.name)
 
@@ -1302,6 +1308,13 @@ def _note_card_changes(session, flush_context, instances) -> None:
         if obj.contact is not None:
             return obj.contact
         return session.get(Contact, obj.contact_id) if obj.contact_id else None
+
+    def left(contact, obj) -> None:
+        """An e-mail address was taken out of a contact, here and now: only this takes it out of
+        the contact of somebody who shares it for writing – never its mere absence."""
+        if not busy and contact is not None and contact.id and type(obj).__name__ == "ContactAddress" and obj.address:
+            carry.add(("unaddr", contact.id, obj.address))
+    children: set[int] = set()       # contacts of which more than their own fields changed
     new_contacts = [o for o in session.new if isinstance(o, Contact)]
     for obj in new_contacts:
         if not obj.uid:
@@ -1334,18 +1347,21 @@ def _note_card_changes(session, flush_context, instances) -> None:
             if _card_changed(obj):
                 if not busy and obj.shared_level == "read" and not _only_own_fields(obj):
                     raise SharedReadOnly(obj.name)
-                touch(obj) if obj.shared_level != "read" else touched.__setitem__(id(obj), obj)
-        elif name == "ContactAddress" and not busy and any(
-                sa_inspect(obj).attrs[k].history.has_changes() for k in _SHARED_EXPECTATION):
-            if obj.contact is not None:              # what the app expects of an address is shared too
-                carry.add(("contact", obj.contact))
+                touched[id(obj)] = obj      # (not touch(): a change of the contact itself, judged above)
         elif name in _CARD_FIELDS:
+            if name == "ContactAddress" and not busy and obj.contact is not None and any(
+                    sa_inspect(obj).attrs[k].history.has_changes() for k in _SHARED_EXPECTATION):
+                carry.add(("expect", obj.contact))   # what the app expects of an address is shared too
             moved = sa_inspect(obj).attrs.contact.history      # taken out of a contact, or given to another
             if moved.has_changes():
                 for old in moved.deleted or ():
                     touch(old)
+                    left(old, obj)
                 if obj.contact_id:          # the column still names the contact it leaves
-                    touch(session.get(Contact, obj.contact_id))
+                    old = session.get(Contact, obj.contact_id)
+                    touch(old)
+                    if obj.contact is not old:
+                        left(old, obj)
             if moved.has_changes() or _card_changed(obj):
                 touch(parent(obj))
     for obj in list(session.deleted):
@@ -1356,10 +1372,14 @@ def _note_card_changes(session, flush_context, instances) -> None:
                 carry.add(("gone", obj.id, obj.owner_id, obj.shared_from, obj.shared_owner, obj.shared_level))
         elif type(obj).__name__ in _CARD_FIELDS:
             touch(parent(obj))
+            left(parent(obj), obj)
     for contact in touched.values():
         contact.rev = (contact.rev or 1) + 1
         session.add(ContactChange(owner_id=contact.owner_id, dav_name=contact.dav_name, deleted=False))
-        if not busy:
+        # A copy with write access is carried back to its owner only for what is shared: the
+        # receiver's own note is theirs, and must not write anything back.
+        if not busy and not (contact.shared_from and contact in session.dirty and _only_own_fields(contact)
+                             and id(contact) not in children):
             carry.add(("contact", contact))
     if not busy:
         for obj in new_contacts:
@@ -1376,8 +1396,13 @@ def _note_card_changes(session, flush_context, instances) -> None:
 def _share_on_commit(session) -> None:
     """What changed in contacts that are shared is carried to the other users' copies –
     here, once per commit, whatever code made the change (sharing.py)."""
+    if session.info.get("sharing_busy"):
+        return
+    # a commit writes what is still pending only after this hook: write it now, so that
+    # changes nobody flushed before (a photo, a form saved in one go) are seen here
+    session.flush()
     work = session.info.get("share_touched")
-    if not work or session.info.get("sharing_busy"):
+    if not work:
         return
     session.info["share_touched"] = set()
     from . import sharing

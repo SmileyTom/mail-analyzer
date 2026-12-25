@@ -426,7 +426,9 @@ def level_for_list(m: Message, strict: bool = True, lookalike: bool = False,
     """``lookalike``: the sender looks like an older known domain (from
     lookalike_ids – it needs the database). ``known_orgs``: the organisational
     domains you know (compose.known_domains); a regional bank's domain in the
-    naming scheme is a hint until it is one of them (K33)."""
+    naming scheme is a hint until it is one of them (K33). Made by known_orgs(), they also
+    know the names in the address book: a contact's name with somebody else's address, or a
+    known domain in front of a foreign one, is yellow (Known.sender_hint)."""
     if m.analysis_version == 0 and not (m.auth_dmarc or m.content_risk):
         return "grey"
     if getattr(m, "own_sent", False):
@@ -442,7 +444,8 @@ def level_for_list(m: Message, strict: bool = True, lookalike: bool = False,
             or (hit and (hit.kind != "pattern" or org_domain(_domain(m.from_addr)) not in (known_orgs or ())))
             or dmarc_conflict(m.auth_dmarc, m.auth_dmarc_delivery)
             or delivered_only(m.auth_dmarc, m.auth_dmarc_delivery) or late
-            or (strict and not ok)):
+            or (strict and not ok)
+            or (isinstance(known_orgs, Known) and known_orgs.sender_hint(m))):
         return "yellow"
     return "green" if checked_now(m.analysis_version) else "grey"
 
@@ -680,10 +683,114 @@ def _brand_reason(hit: BrandHit, domain: str, sender: str) -> Reason:
                                         "domains": brand_domains(hit.brand)}, help="brand-impersonation")
 
 
-def known_orgs(s: Session) -> set[str]:
-    """The organisational domains you know (two days of confirmed mail or written to)."""
+def name_key(name: str | None) -> str:
+    """A name as it is compared with the names in the address book: its words, whatever their
+    order ("Berg, Anna" is "Anna Berg"). "" for what is no full name – one word, or none."""
+    if not name or len(name) > 200:
+        return ""
+    words = re.findall(r"[^\W\d_]{2,}", name.casefold())
+    return " ".join(sorted(words)) if len(words) >= 2 else ""
+
+
+class Known(set):
+    """The organisational domains you know (two days of confirmed mail or written to) – and,
+    for the same lists, what your address book says about a sender's *name*. One object, made
+    once per page and handed to level_for_list(), so that the lists, the reading pane, the
+    statistics and the notifications follow one rule. Everything about the address book is
+    loaded when a mail first asks for it, in one query each."""
+
+    def __init__(self, domains=(), s: Session | None = None):
+        super().__init__(domains)
+        self._s = s
+
+    @cached_property
+    def _book(self) -> dict:
+        """names: {name_key: [(contact id, name)]} of contacts with an address the user has seen;
+        addrs: {address: contact id}; orgs/domains: per contact; own: the user's own addresses."""
+        from .models import AccountRecord, Contact, ContactAddress, ContactDomain
+        s = self._s
+        addrs: dict[str, int] = {}
+        seen: set[int] = set()
+        orgs: dict[int, set[str]] = {}
+        for address, cid, auto, reviewed in s.execute(select(
+                ContactAddress.address, ContactAddress.contact_id, ContactAddress.auto_added, ContactAddress.reviewed_at)):
+            addrs[address] = cid
+            if not (auto and reviewed is None):
+                seen.add(cid)
+            orgs.setdefault(cid, set()).add(org_domain(_domain(address)))
+        domains: dict[int, list[tuple[str, bool]]] = {}
+        for cid, domain, sub in s.execute(select(ContactDomain.contact_id, ContactDomain.domain, ContactDomain.include_sub)):
+            domains.setdefault(cid, []).append((domain, bool(sub)))
+        names: dict[str, list[tuple[int, str]]] = {}
+        if seen:
+            for cid, name, given, family in s.execute(select(Contact.id, Contact.name, Contact.given_name, Contact.family_name)):
+                if cid not in seen:
+                    continue
+                for key in {name_key(name), name_key(f"{given} {family}") if given and family else ""} - {""}:
+                    names.setdefault(key, []).append((cid, name))
+        own: set[str] = set()
+        for data in s.scalars(select(AccountRecord.data)):
+            data = data if isinstance(data, dict) else {}
+            if "@" in str(data.get("username") or ""):
+                own.add(str(data["username"]).strip().lower())
+            own |= {str(i.get("address") or "").strip().lower() for i in data.get("identities") or [] if isinstance(i, dict)}
+        return {"names": names, "addrs": addrs, "orgs": orgs, "domains": domains, "own": own}
+
+    @cached_property
+    def _brand_domains(self) -> frozenset[str]:
+        return frozenset(d for ds in brands.current().brands.values() for d in ds)
+
+    def sender_hint(self, m) -> tuple[str, str] | None:
+        """What makes the sender of ``m`` worth a second look although nothing is wrong with the
+        mail itself: ("name", contact's name) – it carries the name of one of your contacts but
+        comes from an address that is not theirs; ("domain", known domain) – its domain begins
+        like a domain you know and belongs to somebody else. None for contacts, for addresses
+        you wrote to and for your own."""
+        if self._s is None or getattr(m, "own_sent", False):
+            return None
+        sender = (m.from_addr or "").strip().lower()
+        domain = _domain(sender)
+        if not domain or len(sender) > 254:
+            return None
+        key = name_key(getattr(m, "from_name", None))
+        nested = self._nested(domain) if domain.count(".") >= 3 else None
+        if not nested and not (key and key in self._book["names"]):
+            return None                       # nearly every mail ends here
+        book = self._book
+        if sender in book["addrs"] or sender in book["own"] or sent_to(self._s, sender):
+            return None
+        if key and key in book["names"]:
+            org = org_domain(domain)
+            ok = dmarc_ok(getattr(m, "auth_dmarc", None), getattr(m, "auth_dmarc_delivery", None),
+                          getattr(m, "dmarc_via", None))
+            for cid, name in book["names"][key]:
+                if any(domain == d or (sub and domain.endswith("." + d)) for d, sub in book["domains"].get(cid, ())):
+                    return None               # the contact's own domain
+                if ok and org in book["orgs"].get(cid, ()) and not brands.freemail(domain):
+                    return None               # another mailbox at the contact's own, confirmed domain
+            return ("name", book["names"][key][0][1])
+        return ("domain", nested) if nested else None
+
+    def _nested(self, domain: str) -> str | None:
+        """The known (or a brand's) domain that ``domain`` carries in front of its own:
+        "bank.example.fremd.example" belongs to fremd.example, whatever stands before it."""
+        org = org_domain(domain)
+        if domain == org or not domain.endswith("." + org):
+            return None
+        labels = domain[:-len(org) - 1].split(".")[-8:]
+        for size in range(len(labels), 1, -1):
+            for start in range(len(labels) - size + 1):
+                cand = ".".join(labels[start:start + size])
+                if cand != org and (cand in self or cand in self._brand_domains) and not same_brand(org, cand):
+                    return cand
+        return None
+
+
+def known_orgs(s: Session) -> Known:
+    """The organisational domains you know (two days of confirmed mail or written to), with what
+    the address book says about sender names (Known)."""
     from .compose import known_domains
-    return known_domains(s)
+    return Known(known_domains(s), s)
 
 
 def _own_verdict(v: Verdict, findings: list[dict]) -> Verdict:
@@ -850,6 +957,13 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
             reasons.append(Reason("green", "Kontakt {name}: bestätigt wie gewohnt.", "", {"name": name}))
         else:
             reasons.append(Reason("info", "Absender steht in deinem Adressbuch: {name}.", "", {"name": name}))
+        if ca.contact.shared_from:
+            # in the address book because somebody shares it – the user did not enter it themselves
+            from .sharing import owner_name
+            reasons.append(Reason("info", "Den Kontakt {name} teilt {owner} mit dir.",
+                                  "Auch was die App von dieser Adresse erwartet, kann von {owner} stammen. "
+                                  "Im Adressbuch blendest du den Kontakt aus oder beendest das Teilen.",
+                                  {"name": name, "owner": owner_name(s, ca.contact)}, help="contact-share"))
     if m.ai_verdict in ("caution", "suspicious"):
         reasons.append(Reason("yellow", "Die KI-Zweitmeinung rät zur Vorsicht.",
                               "Eine zusätzliche Einschätzung durch die KI – kann sich irren. Details im Kasten darunter."))
@@ -866,6 +980,20 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
                                   "{domain} ≠ {similar}", {"similar": similar, "domain": domain}))
         elif v.known_sender and known_senders:
             reasons.append(Reason("info", "Du hast dieser Adresse schon geschrieben oder an mindestens zwei Tagen bestätigte Mails von ihr bekommen."))
+        hint = known_orgs(s).sender_hint(m)
+        if hint and hint[0] == "name":
+            reasons.append(Reason(
+                "yellow", "Der Absender nennt sich wie dein Kontakt {name}, schreibt aber von {sender} – einer "
+                          "Adresse, die nicht zu diesem Kontakt gehört.",
+                "Geprüft ist die Adresse, nicht der Name: Einen Namen kann jeder Absender frei eintragen. Gehört "
+                "die Adresse zu {name}, füge sie im Adressbuch dem Kontakt hinzu. Bist du unsicher, frag auf einem "
+                "anderen Weg nach.", {"name": hint[1], "sender": sender}, help="sender-name-contact"))
+        elif hint:
+            reasons.append(Reason(
+                "yellow", "Die Domain des Absenders beginnt wie {known}, gehört aber zu {org}.",
+                "Wem eine Domain gehört, bestimmt ihr Ende: {domain} gehört dem Inhaber von {org}. Was davor "
+                "steht, kann dieser frei wählen – auch den Namen einer anderen Domain.",
+                {"known": hint[1], "org": org, "domain": domain}, help="sender-domain-nested"))
 
     levels = {r.level for r in reasons}
     if pending and not levels & {"red", "yellow"}:

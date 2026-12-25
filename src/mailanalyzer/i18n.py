@@ -3372,3 +3372,60 @@ EN.update({
     "{name} teilt diesen Kontakt mit dir zum Lesen. Ändern kann ihn nur {name}; deine Notiz und deine Tags gehören dir.":
         "{name} shares this contact with you for reading. Only {name} can change it; your note and your tags are yours.",
 })
+
+# ------------------------------------------------------------- address book: birthdays and photos
+EN.update({
+    "{name} wird {age}": "{name} turns {age}", "{name} hat Geburtstag": "It is {name}'s birthday",
+    "Geburtstage": "Birthdays", "Geburtstag": "Birthday", "Geburtstag heute": "Birthday today",
+    "Geburtstag morgen": "Birthday tomorrow", "Geburtstag in {n} Tagen": "Birthday in {n} days",
+    "heute": "today", "morgen": "tomorrow", "in {n} Tagen": "in {n} days",
+})
+EN.update({
+    "Abo entfernen? Die Adresse gilt sofort nicht mehr. Was das Kalenderprogramm schon geladen hat, bleibt dort, bis es das Abo selbst entfernt.":
+        "Remove subscription? The address stops working at once. What the calendar program has loaded already stays there until it removes the subscription itself.",
+    "Abo hinzufügen": "Add subscription", "Adresse erzeugen": "Create address",
+    "Adresse für „{name}“ – nur jetzt sichtbar:": "Address for “{name}” – visible only now:",
+    "Anna Berg (43)": "Anna Berg (43)", "Anna Berg wird 43": "Anna Berg turns 43",
+    "Benachrichtigung": "Notification", "Benachrichtigungen einrichten": "Set up notifications",
+    "Dafür braucht es ein Gerät oder einen Dienst für Benachrichtigungen.": "This needs a device or a service for notifications.",
+    "Das ist kein Bild, das die App lesen kann (JPEG, PNG, WebP oder GIF, höchstens 5 MB).":
+        "This is not a picture the app can read (JPEG, PNG, WebP or GIF, at most 5 MB).",
+    "Der Absender nennt sich wie dein Kontakt {name}, schreibt aber von {sender} – einer Adresse, die nicht zu diesem Kontakt gehört.":
+        "The sender uses the name of your contact {name} but writes from {sender} – an address that does not belong to this contact.",
+    "Die Domain des Absenders beginnt wie {known}, gehört aber zu {org}.":
+        "The sender's domain begins like {known} but belongs to {org}.",
+    "Die nächsten Geburtstage deiner Kontakte. Den Geburtstag trägst du auf der Seite des Kontakts ein; das Jahr ist freiwillig.":
+        "The next birthdays of your contacts. You enter the birthday on the page of the contact; the year is optional.",
+    "Erinnern": "Remind", "Erinnern und im Kalender zeigen": "Remind and show in the calendar",
+    "Foto entfernen": "Remove photo",
+    "Foto entfernen? Der Kontakt zeigt danach wieder seine Anfangsbuchstaben.": "Remove photo? The contact then shows its initials again.",
+    "Foto hinzufügen …": "Add photo …", "Foto ändern …": "Change photo …",
+    "Geburtstag in Liste, Hinweis und Kalender zeigen": "Show birthday in list, hint and calendar",
+    "Geburtstage …": "Birthdays …", "Geburtstagskalender": "Birthday calendar",
+    "Geburtstagskalender abonnieren …": "Subscribe to the birthday calendar …",
+    "Geprüft ist die Adresse, nicht der Name: Einen Namen kann jeder Absender frei eintragen. Gehört die Adresse zu {name}, füge sie im Adressbuch dem Kontakt hinzu. Bist du unsicher, frag auf einem anderen Weg nach.":
+        "What is checked is the address, not the name: any sender can enter any name. If the address belongs to {name}, add it to the contact in the address book. If you are unsure, ask in another way.",
+    "Hinweis in der App": "Hint in the app", "Kalender-Abos für deine Geräte: {n}.": "Calendar subscriptions for your devices: {n}.",
+    "Kalenderprogramme können die Geburtstage deiner Kontakte abonnieren. Jedes Abo bekommt eine eigene Adresse mit einem geheimen Schlüssel. Wer die Adresse kennt, kann Namen und Geburtstage lesen – sonst nichts.":
+        "Calendar programs can subscribe to the birthdays of your contacts. Each subscription gets an address of its own with a secret key. Whoever knows the address can read names and birthdays – nothing else.",
+    "Nicht vor": "Not before", "Noch hat kein Kontakt einen Geburtstag.": "No contact has a birthday yet.",
+    "Titel im Kalender": "Title in the calendar",
+    "Trage sie im Kalenderprogramm als abonnierten Kalender ein. Die App speichert sie nicht lesbar; geht sie verloren, entfernst du das Abo hier und legst es neu an.":
+        "Enter it in the calendar program as a subscribed calendar. The app does not store it readably; if it is lost, remove the subscription here and create a new one.",
+    "Uhrzeit des Servers. Ruhezeiten und was eine Benachrichtigung nennen darf, gelten wie unter Einstellungen → Benachrichtigungen.":
+        "The server's time. Quiet hours and what a notification may say apply as under Settings → Notifications.",
+    "Wann": "When", "Wer": "Who", "Was im Kalender steht und wie die Einträge heißen:": "What is in the calendar and how the entries are called:",
+    "Wem eine Domain gehört, bestimmt ihr Ende: {domain} gehört dem Inhaber von {org}. Was davor steht, kann dieser frei wählen – auch den Namen einer anderen Domain.":
+        "Who a domain belongs to is decided by its end: {domain} belongs to the owner of {org}. What stands before it is theirs to choose – also the name of another domain.",
+    "Zuletzt abgerufen": "Last fetched", "ab einem Tag vorher": "from one day before", "ab {n} Tagen vorher": "from {n} days before",
+    "am Tag selbst": "on the day itself", "einen Tag vorher": "one day before", "nur am Tag selbst": "only on the day itself",
+    "wird {age}": "turns {age}", "zum Beispiel: Kalender am Telefon": "for example: calendar on the phone",
+    "{n} Tage vorher": "{n} days before",
+})
+EN.update({
+    "Den Kontakt {name} teilt {owner} mit dir.": "{owner} shares the contact {name} with you.",
+    "Auch was die App von dieser Adresse erwartet, kann von {owner} stammen. Im Adressbuch blendest du den Kontakt aus oder beendest das Teilen.":
+        "What the app expects of this address may come from {owner} as well. In the address book you can hide the contact or end the sharing.",
+    "Kontakte, die jemand zum Bearbeiten mit dir teilt, löschst du einzeln auf ihrer Seite – sie sind noch da.":
+        "Contacts somebody shares with you for editing are deleted one at a time on their page – they are still there.",
+})

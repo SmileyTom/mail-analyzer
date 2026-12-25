@@ -31,6 +31,8 @@ def upgrade() -> None:
     op.add_column('contact', sa.Column('shared_owner', sa.Integer(), nullable=True))
     op.add_column('contact', sa.Column('shared_level', sa.String(8), nullable=True))
     op.create_index('ix_contact_shared_from', 'contact', ['shared_from'])
+    # one copy of a shared contact per address book
+    op.create_index('uq_contact_shared_copy', 'contact', ['owner_id', 'shared_from'], unique=True)
     op.create_table(
         'share_link',
         sa.Column('id', sa.Integer(), primary_key=True),
@@ -71,6 +73,7 @@ def upgrade() -> None:
 def downgrade() -> None:
     for table in TABLES:
         op.drop_table(table)
+    op.drop_index('uq_contact_shared_copy', table_name='contact')
     op.drop_index('ix_contact_shared_from', table_name='contact')
     with op.batch_alter_table('contact') as t:
         for name in ('shared_from', 'shared_owner', 'shared_level'):

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Geburtstage") }} – {{ _("Adressbuch") }}{% endblock %}
+{% block content %}
+<main class="page contacts settings bd-page">
+  <div class="cp-top"><a href="/contacts">← {{ _("Adressbuch") }}</a><span class="save-state muted" role="status" aria-live="polite">{% if saved %}{{ _("Gespeichert") }} ✓{% endif %}</span></div>
+  <h1>{{ _("Geburtstage") }}</h1>
+  <p class="s-intro">{{ _("Die nächsten Geburtstage deiner Kontakte. Den Geburtstag trägst du auf der Seite des Kontakts ein; das Jahr ist freiwillig.") }} {{ help_link("birthdays") }}</p>
+
+  <section class="cf-card bd-card">
+    <h2>{{ icon("bell") }} {{ _("Erinnern") }}</h2>
+    <form method="post" action="/contacts/birthdays/settings" class="autosave">
+      <div class="cf-row"><span class="cf-label"><label for="bd-hint">{{ _("Hinweis in der App") }}</label> {{ help_link("birthday-hint") }}</span><div class="cf-field">
+        <select id="bd-hint" name="hint">
+          <option value="-1"{% if p.hint == -1 %} selected{% endif %}>{{ _("aus") }}</option>
+          <option value="0"{% if p.hint == 0 %} selected{% endif %}>{{ _("nur am Tag selbst") }}</option>
+          {% for n in choices %}<option value="{{ n }}"{% if p.hint == n %} selected{% endif %}>{{ _("ab einem Tag vorher") if n == 1 else _("ab {n} Tagen vorher", n=n) }}</option>{% endfor %}
+          {% if p.hint > 0 and p.hint not in choices %}<option value="{{ p.hint }}" selected>{{ _("ab {n} Tagen vorher", n=p.hint) }}</option>{% endif %}
+        </select></div></div>
+      <div class="cf-row"><span class="cf-label"><label for="bd-notify">{{ _("Benachrichtigung") }}</label> {{ help_link("birthday-notify") }}</span><div class="cf-field">
+        <select id="bd-notify" name="notify">
+          <option value="-1"{% if p.notify == -1 %} selected{% endif %}>{{ _("aus") }}</option>
+          <option value="0"{% if p.notify == 0 %} selected{% endif %}>{{ _("am Tag selbst") }}</option>
+          {% for n in choices %}<option value="{{ n }}"{% if p.notify == n %} selected{% endif %}>{{ _("einen Tag vorher") if n == 1 else _("{n} Tage vorher", n=n) }}</option>{% endfor %}
+          {% if p.notify > 0 and p.notify not in choices %}<option value="{{ p.notify }}" selected>{{ _("{n} Tage vorher", n=p.notify) }}</option>{% endif %}
+        </select>
+        {% if not has_channel %}<p class="cf-hint">{{ _("Dafür braucht es ein Gerät oder einen Dienst für Benachrichtigungen.") }} <a href="/settings/notifications">{{ _("Benachrichtigungen einrichten") }}</a></p>{% endif %}</div></div>
+      <div class="cf-row" data-dep="notify=!-1"><span class="cf-label"><label for="bd-time">{{ _("Nicht vor") }}</label></span><div class="cf-field">
+        <input type="time" id="bd-time" name="notify_time" value="{{ p.notify_time }}" required>
+        <p class="cf-hint">{{ _("Uhrzeit des Servers. Ruhezeiten und was eine Benachrichtigung nennen darf, gelten wie unter Einstellungen → Benachrichtigungen.") }}</p></div></div>
+      <div class="cf-row"><span class="cf-label">{{ _("Titel im Kalender") }} {{ help_link("birthday-calendar") }}</span><div class="cf-field bd-titles">
+        <label class="check"><input type="radio" name="title" value="paren"{% if p.title == "paren" %} checked{% endif %}> <span>{{ _("Anna Berg (43)") }}</span></label>
+        <label class="check"><input type="radio" name="title" value="turns"{% if p.title == "turns" %} checked{% endif %}> <span>{{ _("Anna Berg wird 43") }}</span></label></div></div>
+      <noscript><button type="submit">{{ _("Speichern") }}</button></noscript>
+    </form>
+    {% if feeds is not none %}<p class="cf-hint">{{ icon("calendar") }} {{ _("Kalender-Abos für deine Geräte: {n}.", n=feeds) }} <a href="/settings/devices#kalender">{{ _("Geburtstagskalender abonnieren …") }}</a></p>{% endif %}
+  </section>
+
+  {% if not rows %}<p class="muted">{{ _("Noch hat kein Kontakt einen Geburtstag.") }}</p>{% else %}
+  <div class="bd-list" role="list">
+    <div class="bd-row bd-head" aria-hidden="true"><span>{{ _("Wann") }}</span><span>{{ _("Wer") }}</span><span>{{ _("Erinnern und im Kalender zeigen") }}</span></div>
+    {% for r in rows %}{% set e = r.e %}
+    <div class="bd-row{% if e.days == 0 %} today{% endif %}{% if not e.shown %} off{% endif %}" role="listitem">
+      <span class="bd-when"><strong>{{ r.date }}</strong> <span class="muted">{{ r.when if e.days <= max_days else "" }}</span></span>
+      <span class="bd-who"><a href="/contacts/{{ e.contact_id }}">{{ e.name }}</a>{% if e.age is not none %} <span class="muted">{{ _("wird {age}", age=e.age) }}</span>{% endif %}</span>
+      <form method="post" action="/contacts/birthdays/shown" class="autosave bd-shown"><input type="hidden" name="id" value="{{ e.contact_id }}">
+        <label class="cf-switch"><input type="checkbox" class="switch" role="switch" name="shown"{% if e.shown %} checked{% endif %} aria-label="{{ _("Erinnern und im Kalender zeigen") }}: {{ e.name }}"></label>
+        <noscript><button type="submit">{{ _("Speichern") }}</button></noscript></form>
+    </div>
+    {% endfor %}
+  </div>{% endif %}
+</main>
+{% endblock %}

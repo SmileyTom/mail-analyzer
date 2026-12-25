@@ -3092,6 +3092,8 @@
       send(data, input && input.dataset.k).then(function (ok) { if (!ok) refresh(); });
     });
     page.addEventListener("submit", function (ev) { if (ev.target.matches(".contact-form")) ev.preventDefault(); });
+    const pick = $("[data-submit-on-pick]", page);
+    if (pick) pick.addEventListener("change", function () { if (pick.files.length) { say(T("Speichere …")); pick.form.submit(); } });
     // Sharing this contact with another user: every choice is saved at once.
     const shareCard = $("[data-share]", page);
     if (shareCard) shareCard.addEventListener("change", async function (ev) {

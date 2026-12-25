@@ -404,7 +404,9 @@ def check_message(s: Session, m: Message, learn: bool = True, config=None) -> st
 
 def _check_for_user(s: Session, m: Message, learn: bool, config=None) -> str | None:
     ca, dom = find_address(s, m.from_addr), find_domain(s, m.from_addr)
-    if ca is None and dom is not None and dom.auto_add and _may_join(s, dom, m, config):
+    # (a contact somebody shares takes its addresses from its owner, not from the mail that comes in)
+    if ca is None and dom is not None and dom.auto_add and dom.contact.shared_from is None \
+            and _may_join(s, dom, m, config):
         ca = _join(s, dom, m)
     if ca is None:
         if dom is not None:

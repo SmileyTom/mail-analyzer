@@ -74,6 +74,42 @@ oder Anschrift, fragt die App, ob der Kontakt gelöscht werden soll.
 Die erwartete Bestätigung, Tags für Mails und Domains gehören zu den E-Mail-Adressen. Ein Kontakt
 nur mit Telefonnummer oder Anschrift beeinflusst die [Bewertung](#bewertung) von Mails nicht.
 
+## Foto {#foto}
+
+Auf der Seite des Kontakts fügst du mit **Foto hinzufügen …** ein Bild hinzu, mit **Foto ändern …** ersetzt du
+es, mit **Foto entfernen** nimmst du es weg.
+
+- Erlaubt sind JPEG, PNG, WebP und GIF bis 5 MB.
+- Die App zeichnet das Bild neu: höchstens 512 × 512 Punkte, dazu ein kleines Vorschaubild. Dabei entfallen
+  Angaben, die eine Kamera in die Datei schreibt, etwa der Aufnahmeort.
+- Fotos kommen auch aus dem [Import](#import) und von deinen [Geräten](devices). Geräte erhalten das Foto mit
+  dem Kontakt.
+- Ohne Foto zeigt die App die Anfangsbuchstaben.
+
+## Geburtstage {#geburtstage}
+
+Den Geburtstag trägst du beim Kontakt ein, mit Jahr oder ohne. **Geburtstage …** im Adressbuch zeigt die
+Liste: der nächste zuerst, mit Datum und – wenn das Jahr bekannt ist – dem Alter, das die Person erreicht.
+
+Unter **Erinnern** stellst du ein, was die App tut. Beides ist anfangs aus:
+
+| Einstellung | Wirkung |
+|---|---|
+| **Hinweis in der App** | Eine Zeile in der Seitenleiste der Mails und im Adressbuch: nur am Tag selbst oder schon einige Tage vorher. |
+| **Benachrichtigung** | Eine Benachrichtigung über die [eingerichteten Wege](notifications), am Tag selbst oder einige Tage vorher. Je Geburtstag einmal. |
+| **Nicht vor** | Die früheste Uhrzeit für die Benachrichtigung (Uhrzeit des Servers). |
+| **Titel im Kalender** | „Anna Berg (43)“ oder „Anna Berg wird 43“. |
+
+- In den Ruhezeiten kommt keine Benachrichtigung; sie folgt danach, solange der Geburtstag nicht vorbei ist.
+- Was die Benachrichtigung nennt, folgt deiner Einstellung für Benachrichtigungen: Name und Alter, nur der
+  Name oder nichts davon.
+- Wer am 29. Februar geboren ist, steht in anderen Jahren am 28. Februar.
+- Kontakte, die jemand mit dir teilt, zählen mit.
+- Der Schalter **Erinnern** beim Kontakt und in der Liste nimmt einen einzelnen Geburtstag aus Hinweis,
+  Benachrichtigung und Kalender heraus.
+
+Die Geburtstage lassen sich auch als [Kalender abonnieren](devices#kalender).
+
 ## Kontakte zusammenfassen {#zusammenfassen}
 
 Stehen mehrere Kontakte mit derselben Domain im Adressbuch, machst du daraus einen: im Adressbuch über
@@ -300,7 +336,21 @@ Webseiten und Foto. **Notizen werden nie geteilt.** Ganze Domains bleiben bei di
 - Hat der Empfänger eine E-Mail-Adresse schon bei einem eigenen Kontakt, bleibt sie dort; der geteilte
   Kontakt kommt ohne sie an.
 - Seine eigene Notiz und eigene Tags kann der Empfänger immer vergeben.
-- Einen ausgeblendeten Kontakt holt **Ausgeblendete wieder zeigen** zurück.
+- Einen ausgeblendeten Kontakt holt **Ausgeblendete wieder zeigen** zurück – alle dieses Benutzers auf einmal.
+- Adressen, die bei dir von selbst hinzukamen und die du noch nicht gesichtet hast, werden nicht geteilt.
+
+Was das für die Bewertung von Mails heißt:
+
+- Eine geteilte Adresse ist beim Empfänger ein Kontakt wie jeder andere: Bestätigte Mails von dort
+  [gelten als Mail eines Kontakts](#bewertung). Die Leseansicht nennt dann, wer den Kontakt teilt.
+- Mitgegebene Tags bleiben beim Empfänger, auch wenn die Freigabe endet oder du die Tags beim Kontakt
+  entfernst. Er kann sie selbst löschen.
+- Wer bearbeiten darf, kann Adressen entfernen und hinzufügen. Eine neu hinzugefügte Adresse beginnt bei dir
+  mit „lernen“. Kommt eine entfernte Adresse zurück, gilt für sie wieder, was vorher galt.
+- Stellst du einen Kontakt, den ein anderer für alle gelöscht hat, aus dem Papierkorb wieder her, ist er ein
+  neuer Kontakt: Über das ganze Adressbuch ist er wieder geteilt, einzelne Freigaben richtest du neu ein.
+- In einer Auswahl mehrerer Kontakte löscht die App keine, die jemand zum Bearbeiten mit dir teilt; das geht
+  nur einzeln auf der Seite des Kontakts. Zum Lesen geteilte werden ausgeblendet.
 
 Auf [Geräten](devices) stehen zum Lesen geteilte Kontakte in einem zweiten Adressbuch, das das Gerät nicht
 ändern kann. In ihrer Notiz steht dort „Nur lesen / read only“.

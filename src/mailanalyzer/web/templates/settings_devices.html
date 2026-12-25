@@ -60,6 +60,32 @@
     <tr><th>{{ _("Adresse, falls das Gerät danach fragt") }}</th><td><code>{{ address }}</code></td></tr>
   </table>
   <p class="muted small">{{ _("Schritt für Schritt für Telefone und Tablets:") }} <a href="/help/devices">{{ _("Geräte verbinden") }}</a></p>
+
+  <h3 class="s-section" id="kalender">{{ _("Geburtstagskalender") }}</h3>
+  <p class="s-intro">{{ _("Kalenderprogramme können die Geburtstage deiner Kontakte abonnieren. Jedes Abo bekommt eine eigene Adresse mit einem geheimen Schlüssel. Wer die Adresse kennt, kann Namen und Geburtstage lesen – sonst nichts.") }} {{ help_link("birthday-calendar") }}</p>
+  {% if new_feed %}
+  <div class="notice ok token-once s-group">
+    <div><strong>{{ _("Adresse für „{name}“ – nur jetzt sichtbar:", name=new_name) }}</strong></div>
+    <code class="token">{{ new_feed }}</code>
+    <div class="muted small">{{ _("Trage sie im Kalenderprogramm als abonnierten Kalender ein. Die App speichert sie nicht lesbar; geht sie verloren, entfernst du das Abo hier und legst es neu an.") }}</div>
+  </div>
+  {% endif %}
+  <div class="s-cards">
+    {% for t in feeds %}
+    <div class="s-card">
+      <div class="sc-title"><strong>{{ t.name }}</strong> <code class="muted small">{{ t.prefix }}…</code></div>
+      <div class="sc-meta">{{ _("Erstellt") }}: {{ t.created_at|dt }}</div>
+      <div class="sc-meta">{{ _("Zuletzt abgerufen") }}: {{ t.last_used_at|dt if t.last_used_at else "–" }}</div>
+      <div class="sc-actions"><form method="post" action="/settings/devices/{{ t.id }}/remove" class="ask-confirm" data-confirm="{{ _("Abo entfernen? Die Adresse gilt sofort nicht mehr. Was das Kalenderprogramm schon geladen hat, bleibt dort, bis es das Abo selbst entfernt.") }}"><button type="submit" class="link danger">{{ _("Entfernen") }}</button></form></div>
+    </div>
+    {% endfor %}
+    <form method="post" action="/settings/devices/calendar" class="s-card add dev-new">
+      <label for="cal-name"><strong>{{ _("Abo hinzufügen") }}</strong></label>
+      <input type="text" id="cal-name" name="name" maxlength="64" required placeholder="{{ _("zum Beispiel: Kalender am Telefon") }}" autocomplete="off">
+      <button type="submit" class="primary">{{ _("Adresse erzeugen") }}</button>
+    </form>
+  </div>
+  <p class="muted small">{{ _("Was im Kalender steht und wie die Einträge heißen:") }} <a href="/contacts/birthdays">{{ _("Geburtstage") }}</a></p>
   {% endif %}
     </div>
   </div>

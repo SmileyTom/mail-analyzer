@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from mailanalyzer import sharing, tenancy, vcard
-from mailanalyzer.models import Contact, ContactAddress, ContactTrash
+from mailanalyzer.models import Contact, ContactAddress, ContactPhone, ContactTrash
 from test_dav import HTTPS, NS, basic, dav_request, device, multistatus, sign_in, switch
 from test_multi_user import NAMES, ORIGIN, two  # noqa: F401
 
@@ -165,3 +165,196 @@ def test_devices_get_what_is_shared_for_reading_in_a_book_they_cannot_change(two
     with tenancy.as_user(1), two.app.state.factory() as s:
         assert [p.number for p in s.get(Contact, wid).phones] == ["0171 5550123"]
         assert s.get(Contact, wid).addresses[0].expect_mode == "manual"
+
+
+# ---------------------------------------------------------------- what the review of this feature found
+def connect(c):
+    with tenancy.as_user(1), c.app.state.factory() as s:
+        sharing.ask(s, 2)
+        s.commit()
+    with tenancy.as_user(2), c.app.state.factory() as s:
+        sharing.accept(s, 1)
+        s.commit()
+
+
+def addresses(c, uid, name):
+    with tenancy.as_user(uid), c.app.state.factory() as s:
+        row = s.scalar(select(Contact).where(Contact.name == name))
+        return None if row is None else sorted((a.address, a.expect_mode) for a in row.addresses)
+
+
+def test_sharing_an_address_the_receiver_has_mail_from(two):  # noqa: F811
+    """Every row is written as its owner (with row-level security the database refuses anything
+    else): the receiver's mail from a shared address is judged anew while the owner shares."""
+    from mailanalyzer.models import Message
+    empty(two)
+    connect(two)
+    with tenancy.system(), two.app.state.factory() as s:
+        m = s.get(Message, two.ids[2]["message"])
+        m.auth_dmarc, m.delivered_at = "pass", m.first_seen_at
+        s.commit()
+    cid = add(two, 1, "Absender von Anna", "s2@example.org")
+    other = add(two, 1, "Noch einer", "s1@example.org")
+    sign_in(two, 1)
+    assert two.post(f"/contacts/{cid}/share", headers=JSON, json={"peer": 2, "level": "read", "with_expectation": True, "with_tags": True}).json() == {"ok": True}
+    assert two.post("/contacts/sharing/book", headers=JSON, data={"peer": "2", "level": "write", "with_expectation": "on"}).json() == {"ok": True}
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        assert s.get(Message, two.ids[2]["message"]).contact_check == "ok"
+    assert names(two, 2) == [("Absender von Anna", "read"), ("Noch einer", "write")]
+    # hidden, shown again, the share taken back, the whole thing ended: the same care
+    sign_in(two, 2)
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        copy_id = s.scalar(select(Contact.id).where(Contact.name == "Absender von Anna"))
+    two.post(f"/contacts/{copy_id}/delete", headers=ORIGIN)
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        assert s.get(Message, two.ids[2]["message"]).contact_check is None
+    assert two.post("/contacts/sharing/link", headers=ORIGIN, data={"peer": "1", "action": "unhide"}, follow_redirects=False).headers["location"].endswith("saved=1")
+    assert names(two, 2) == [("Absender von Anna", "read"), ("Noch einer", "write")]
+    sign_in(two, 1)
+    assert two.post(f"/contacts/{cid}/share", headers=JSON, json={"peer": 2, "level": ""}).json() == {"ok": True}
+    assert names(two, 2) == [("Absender von Anna", "write"), ("Noch einer", "write")]       # now through the whole book
+    assert two.post(f"/contacts/{other}/share", headers=JSON, json={"peer": 2, "level": "nonsense"}).status_code == 400
+    two.post("/contacts/sharing/link", headers=ORIGIN, data={"peer": "2", "action": "end"})
+    assert names(two, 2) == []
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        assert s.get(Message, two.ids[2]["message"]).contact_check is None
+
+
+def test_what_is_saved_without_a_flush_reaches_the_copy_and_nothing_is_written_back_by_a_note(two):  # noqa: F811
+    empty(two)
+    connect(two)
+    cid = add(two, 1, "Anna Berg", "anna@example.org")
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        sharing.share(s, 2, s.get(Contact, cid), "write")
+        s.commit()
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        s.get(Contact, cid).name = "Anna Tal"
+        s.commit()                                          # nobody flushed before
+    assert names(two, 2) == [("Anna Tal", "write")]
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        copy = s.scalar(select(Contact))
+        copy.notes = "nur für mich"
+        s.commit()
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        c = s.get(Contact, cid)
+        assert (c.name, c.notes) == ("Anna Tal", None)
+
+
+def test_an_address_the_receiver_never_had_stays_with_the_owner(two):  # noqa: F811
+    empty(two)
+    connect(two)
+    own = add(two, 2, "Meine Anna", "anna@example.org")
+    cid = add(two, 1, "Anna", "anna@example.org")
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        c = s.get(Contact, cid)
+        c.addresses.append(ContactAddress(address="zweite@example.org", expect_mode="manual", expect_dmarc="pass", deviation_count=0))
+        s.flush()
+        sharing.share(s, 2, c, "write", with_expectation=False)
+        s.commit()
+    assert addresses(two, 2, "Anna") == [("zweite@example.org", "off")] or addresses(two, 2, "Anna")[0][0] == "zweite@example.org"
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        s.delete(s.get(Contact, own))
+        s.commit()
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        copy = s.scalar(select(Contact).where(Contact.name == "Anna"))
+        copy.notes = "eine Notiz"
+        copy.phones.append(ContactPhone(number="030 123", number_norm="030123", position=0))
+        s.commit()
+    assert addresses(two, 1, "Anna") == [("anna@example.org", "manual"), ("zweite@example.org", "manual")]
+    # taken away by the receiver, it goes at the owner – and comes back as it was, not as a new address
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        copy = s.scalar(select(Contact).where(Contact.name == "Anna"))
+        copy.addresses.remove(next(a for a in copy.addresses if a.address == "zweite@example.org"))
+        s.commit()
+    assert addresses(two, 1, "Anna") == [("anna@example.org", "manual")]
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        copy = s.scalar(select(Contact).where(Contact.name == "Anna"))
+        copy.addresses.append(ContactAddress(address="zweite@example.org", expect_mode="learn", deviation_count=0))
+        s.commit()
+    assert addresses(two, 1, "Anna") == [("anna@example.org", "manual"), ("zweite@example.org", "manual")]
+
+
+def test_devices_learn_that_a_card_changed_its_address_book(two):  # noqa: F811
+    from mailanalyzer import dav
+    empty(two)
+    connect(two)
+    cid = add(two, 1, "Wandert", "wandert@example.org")
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        sharing.share(s, 2, s.get(Contact, cid), "read")
+        s.commit()
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        token = dav.sync_token(s)
+        name = s.scalar(select(Contact.dav_name))
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        sharing.share(s, 2, s.get(Contact, cid), "write")
+        s.commit()
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        assert dav.changes_since(s, token, dav.BOOK) == ([name], [])
+        token = dav.sync_token(s)
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        sharing.share(s, 2, s.get(Contact, cid), "read")
+        s.commit()
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        assert dav.changes_since(s, token, dav.BOOK) == ([], [name])
+        assert dav.changes_since(s, token, dav.READ_BOOK) == ([name], [])
+        token = dav.sync_token(s)
+        sharing.end(s, 1, keep=True)
+        s.commit()
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        assert dav.changes_since(s, token, dav.BOOK) == ([name], [])
+
+
+def test_a_label_and_the_expectation_in_one_go_are_both_noticed(two):  # noqa: F811
+    empty(two)
+    cid = add(two, 1, "Beides", "beides@example.org")
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        c = s.get(Contact, cid)
+        rev = c.rev
+        c.addresses[0].label, c.addresses[0].expect_mode = "Büro", "off"
+        s.commit()
+        assert s.get(Contact, cid).rev == rev + 1
+
+
+def test_no_address_joins_a_shared_contact_by_itself(two):  # noqa: F811
+    from mailanalyzer import contacts as cs
+    from mailanalyzer.models import ContactDomain, Message
+    empty(two)
+    connect(two)
+    cid = add(two, 1, "Firma", "info@firma.example")
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        sharing.share(s, 2, s.get(Contact, cid), "write")
+        s.commit()
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        copy = s.scalar(select(Contact).where(Contact.name == "Firma"))
+        copy.domains.append(ContactDomain(domain="example.org", include_sub=True, auto_add=True))
+        s.commit()
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        sharing.share(s, 2, s.get(Contact, cid), "read")
+        s.commit()
+    with tenancy.system(), two.app.state.factory() as s:     # the mail itself is the system's to change
+        s.get(Message, two.ids[2]["message"]).auth_dmarc = "pass"
+        s.commit()
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        assert cs.check_message(s, s.get(Message, two.ids[2]["message"])) is None     # no error, and nothing joined
+        s.commit()
+    assert addresses(two, 2, "Firma") == [("info@firma.example", "manual")]
+
+
+def test_a_selection_never_deletes_for_everybody(two):  # noqa: F811
+    empty(two)
+    connect(two)
+    rid, wid = add(two, 1, "Lesen", "lesen@example.org"), add(two, 1, "Schreiben", "schreiben@example.org")
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        sharing.share(s, 2, s.get(Contact, rid), "read")
+        sharing.share(s, 2, s.get(Contact, wid), "write")
+        s.commit()
+    own = add(two, 2, "Eigener", "eigen@example.org")
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        ids = list(s.scalars(select(Contact.id)))
+    sign_in(two, 2)
+    r = two.post("/contacts/bulk", headers=ORIGIN, data={"action": "delete", "id": [str(i) for i in ids]}, follow_redirects=False)
+    assert "es=" in r.headers["location"] and "deleted=2" in r.headers["location"]
+    assert names(two, 2) == [("Schreiben", "write")] and len(names(two, 1)) == 2
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        assert [t.name for t in s.scalars(select(ContactTrash))] == ["Eigener"]
+    assert own

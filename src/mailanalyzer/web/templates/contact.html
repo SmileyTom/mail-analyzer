@@ -19,6 +19,15 @@
       <span class="cp-links">{% if c.phones %}<a href="tel:{{ c.phones[0].number_norm|replace('#', '%23') }}">{{ icon("phone") }} {{ c.phones[0].number }}</a>{% endif %}{% if addresses %}<a href="/mail?view=all&q={{ ('from:' ~ addresses[0].address if addresses|length == 1 and not domains else 'contact:"' ~ c.name|replace('"', '') ~ '"')|urlencode }}">{{ _("Mails: {n}", n=total) }}</a>{% endif %}
         {% if compose_on() and addresses %}<a href="/compose?to={{ addresses[0].address|urlencode }}&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener">{{ icon("compose") }} {{ _("Neue E-Mail") }}</a>{% endif %}</span></div></div>
 
+  {% if photo == "bad" %}<p class="notice bad" role="alert">{{ _("Das ist kein Bild, das die App lesen kann (JPEG, PNG, WebP oder GIF, höchstens 5 MB).") }}</p>{% endif %}
+  {% if not ro %}<div class="cp-photo">
+    <form method="post" action="/contacts/{{ c.id }}/photo" enctype="multipart/form-data" class="cp-photo-form">
+      <label class="btn">{{ icon("upload") }} {{ _("Foto ändern …") if c.photo_sha else _("Foto hinzufügen …") }}<input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/gif" class="visually-hidden" data-submit-on-pick required></label>
+      <noscript><button type="submit">{{ _("Hochladen") }}</button></noscript>
+    </form>
+    {% if c.photo_sha %}<form method="post" action="/contacts/{{ c.id }}/photo/remove" class="ask-confirm" data-confirm="{{ _("Foto entfernen? Der Kontakt zeigt danach wieder seine Anfangsbuchstaben.") }}"><button type="submit" class="link danger">{{ _("Foto entfernen") }}</button></form>{% endif %}
+    {{ help_link("contact-photo") }}
+  </div>{% endif %}
   {% if c.shared_from %}<p class="notice sh-note">{{ icon("users") }} <span>{% if ro %}{{ _("{name} teilt diesen Kontakt mit dir zum Lesen. Ändern kann ihn nur {name}; deine Notiz und deine Tags gehören dir.", name=shared_by) }}{% else %}{{ _("{name} teilt diesen Kontakt mit dir zum Bearbeiten. Was du änderst, ändert sich auch bei {name}; deine Notiz und deine Tags gehören dir.", name=shared_by) }}{% endif %}</span> {{ help_link("contact-share") }}</p>{% endif %}
   {% if merged %}<form method="post" action="/contacts/undo" class="notice ok ab-apply"><input type="hidden" name="mark" value="{{ merged.mark }}">
     <span>{{ _("Die Kontakte sind zusammengefasst.") }} ✓</span><button type="submit">{{ _("Rückgängig") }}</button></form>{% endif %}
@@ -44,6 +53,7 @@
       {% call field(_("Nachname"), id="cf-family") %}<input type="text" id="cf-family"{% if ro %} disabled{% endif %} name="family_name" value="{{ c.family_name or '' }}" maxlength="128" data-op="part" data-field="family_name" data-k="family_name">{% endcall %}
       {% call field(_("Firma"), id="cf-org") %}<input type="text" id="cf-org"{% if ro %} disabled{% endif %} name="organization" value="{{ c.organization or '' }}" maxlength="256" data-op="part" data-field="organization" data-k="organization">{% endcall %}
       {% call field(_("Geburtstag"), "contact-birthday", "cf-bday") %}<input type="text" id="cf-bday"{% if ro %} disabled{% endif %} name="birthday" value="{{ birthday }}" maxlength="10" inputmode="numeric" autocomplete="off" placeholder="{{ _("TT.MM.JJJJ") }}" data-op="birthday" data-k="birthday">{% endcall %}
+      {% call field(_("Erinnern"), "birthday-shown", "cf-bshow") %}<label class="cf-switch"><input type="checkbox" class="switch" role="switch" id="cf-bshow" name="birthday_shown"{% if c.birthday_in_calendar %} checked{% endif %} data-op="birthday_shown" data-k="birthday-shown"> <span>{{ _("Geburtstag in Liste, Hinweis und Kalender zeigen") }}</span></label>{% endcall %}
       {% call field(_("Tags"), "contact-tags") %}{{ tagfield("tag_c", c.tags, level="c") }}{% endcall %}
       {% call field(_("Notiz"), id="cf-notes") %}<textarea id="cf-notes" name="notes" rows="{{ [3, [(c.notes or '').count('\n') + 1, 12]|min]|max }}" maxlength="{{ max_notes }}" data-op="notes" data-k="notes">
 {{ c.notes or '' }}</textarea>{% endcall %}

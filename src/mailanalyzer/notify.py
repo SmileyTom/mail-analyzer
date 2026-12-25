@@ -565,6 +565,9 @@ def _text(rows: list[Notification], content: str, lang: str) -> dict:
     data = row.data or {}
     if row.kind == "mail":
         return _mail_text(rows, content, lang)
+    if row.kind == "birthday":
+        from . import birthdays
+        return birthdays.notification_text(data, content, lang)
     if row.kind == "login":
         place = " · ".join(x for x in (countries.name(data.get("country"), lang) if data.get("country") else "",
                                        data.get("device") or "") if x) or t("unbekannter Ort", lang)
@@ -685,7 +688,8 @@ def _deliver(factory, config, uid: int, ids: list[int], now: datetime) -> None:
                 pending += 1
                 errors.append(f"{name}: {result if isinstance(result, str) else 'HTTP ' + str(result)}")
         if ha and "ha" not in done:
-            text = message if p.ha_content == p.content or row.kind != "mail" else _text(rows, p.ha_content, lang)
+            text = message if p.ha_content == p.content or row.kind not in ("mail", "birthday") \
+                else _text(rows, p.ha_content, lang)
             first = row.data or {}
             body = {"title": text["title"], "message": text["body"], "url": (pol.link_base or "") + text["url"],
                     "kind": row.kind, "tag": text["tag"], "count": len(rows),

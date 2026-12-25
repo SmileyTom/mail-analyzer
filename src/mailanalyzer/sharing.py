@@ -39,7 +39,6 @@ log = logging.getLogger(__name__)
 LEVELS = ("read", "write")
 FIELDS = ("name", *cf.NAME_PARTS, "birthday")
 EXPECT = ("expect_mode", "expect_dmarc", "expect_dkim", "expect_spf", "learned_at")
-MAX_ROUNDS = 4
 
 
 class ShareError(ValueError):
@@ -167,6 +166,7 @@ def share(s: Session, peer_id: int, contact: Contact | None, level: str | None, 
     """Share a contact (or, with ``contact`` None, the whole address book) with a connected
     user; ``level`` None takes the share back."""
     me = _me()
+    _peer(s, peer_id)
     if not connected(s, me, peer_id):
         raise ShareError("Mit diesem Benutzer teilst du noch nichts – frag zuerst an")
     if contact is not None and (contact.owner_id != me or contact.shared_from):
@@ -176,7 +176,10 @@ def share(s: Session, peer_id: int, contact: Contact | None, level: str | None, 
     stmt = select(ContactShare).where(ContactShare.owner_id == me, ContactShare.grantee_id == peer_id)
     stmt = stmt.where(ContactShare.contact_id == contact.id) if contact is not None else \
         stmt.where(ContactShare.contact_id.is_(None))
-    row = s.scalar(stmt)
+    rows = list(s.scalars(stmt.order_by(ContactShare.id)))
+    row = rows[0] if rows else None
+    for extra in rows[1:]:              # never two rules for the same thing
+        s.delete(extra)
     if level is None:
         if row is not None:
             s.delete(row)
@@ -186,7 +189,7 @@ def share(s: Session, peer_id: int, contact: Contact | None, level: str | None, 
     else:
         row.level, row.with_tags, row.with_expectation = level, bool(with_tags), bool(with_expectation)
     s.flush()
-    resync(s, me, peer_id)
+    resync(s, me, peer_id, only=contact.id if contact is not None else None)
 
 
 def shares_of(s: Session, contact: Contact) -> dict[int, ContactShare]:
@@ -201,15 +204,6 @@ def owner_name(s: Session, c: Contact) -> str:
     with tenancy.system():
         user = s.get(AppUser, c.shared_owner)
     return user.label if user is not None else ""
-
-
-def hide(s: Session, copy: Contact) -> None:
-    """The receiver does not want a shared contact: it leaves their address book and stays away."""
-    if not copy.shared_from:
-        return
-    if s.scalar(select(ShareSkip.id).where(ShareSkip.source_id == copy.shared_from)) is None:
-        s.add(ShareSkip(source_id=copy.shared_from))
-    _drop_copy(s, copy)
 
 
 def unhide_all(s: Session, peer_id: int) -> int:
@@ -246,19 +240,27 @@ def _busy(s: Session):
     return _Guard()
 
 
-def resync(s: Session, owner: int, grantee: int) -> None:
+def resync(s: Session, owner: int, grantee: int, only: int | None = None) -> None:
     """Bring the grantee's copies of everything ``owner`` shares with them up to date:
-    new copies, changed ones, and copies of what is no longer shared go."""
-    with _busy(s):
+    new copies, changed ones, and copies of what is no longer shared go. ``only``: just this
+    contact of the owner (its share changed, nothing else did).
+
+    Runs without a user of its own, like propagate(): every row is written inside
+    ``as_user(<whose row it is>)`` and flushed there – with row-level security the database
+    takes a row only from its owner, so nothing may be left for a later flush as somebody else."""
+    with _busy(s), tenancy.system():
         s.flush()
         linked = connected(s, owner, grantee)
         shares = _effective(s, owner, grantee) if linked else {}
         with tenancy.system():
-            sources = {c.id: c for c in s.scalars(select(Contact).where(
-                Contact.owner_id == owner, Contact.shared_from.is_(None)))} if shares else {}
+            mine = [Contact.owner_id == owner, Contact.shared_from.is_(None)]
+            theirs = [Contact.owner_id == grantee, Contact.shared_owner == owner, Contact.shared_from.is_not(None)]
+            if only is not None:
+                mine.append(Contact.id == only)
+                theirs.append(Contact.shared_from == only)
+            sources = {c.id: c for c in s.scalars(select(Contact).where(*mine))} if shares else {}
             skipped = set(s.scalars(select(ShareSkip.source_id).where(ShareSkip.owner_id == grantee)))
-            copies = {c.shared_from: c for c in s.scalars(select(Contact).where(
-                Contact.owner_id == grantee, Contact.shared_owner == owner, Contact.shared_from.is_not(None)))}
+            copies = {c.shared_from: c for c in s.scalars(select(Contact).where(*theirs))}
         wanted = {}
         for cid, source in sources.items():
             rule = shares.get(cid) or shares.get(None)
@@ -281,6 +283,7 @@ def _drop_copy(s: Session, copy: Contact) -> None:
     for a in addresses:
         cs.clear_address(s, a)
     cs.drop_unused(s, tags)
+    s.flush()                   # as the copy's user: nothing of theirs is left for a later flush
 
 
 def _unshare_all(s: Session, owner: int, grantee: int, keep_for: int | None) -> None:
@@ -293,11 +296,20 @@ def _unshare_all(s: Session, owner: int, grantee: int, keep_for: int | None) -> 
         for copy in copies:
             if keep_for == grantee:
                 copy.shared_from = copy.shared_owner = copy.shared_level = None      # a contact of their own now
+                _moved(s, copy)
             else:
                 _drop_copy(s, copy)
         for row in [r for r in s.scalars(select(ShareSkip)) if r.source_id in theirs]:
             s.delete(row)
         s.flush()
+
+
+def _moved(s: Session, copy: Contact) -> None:
+    """A copy changed its place among the address books a device sees (shared for reading:
+    the one devices cannot change): devices are told, although nothing of the card changed."""
+    from .models import ContactChange
+    copy.rev = (copy.rev or 1) + 1
+    s.add(ContactChange(owner_id=copy.owner_id, dav_name=copy.dav_name, deleted=False))
 
 
 def _snapshot(s: Session, c: Contact) -> dict:
@@ -320,32 +332,56 @@ def _snapshot(s: Session, c: Contact) -> dict:
         }
 
 
-def _apply(s: Session, target: Contact, want: dict, was: set | None = None, mode: str = "off") -> list[str]:
+def _apply(s: Session, target: Contact, want: dict, was: set | None = None, mode: str = "off",
+           keep: bool = False, back: list | None = None) -> list[str]:
     """Make ``target`` hold the shared details in ``want`` (a snapshot). Runs as the target's
     user. ``was``: the e-mail addresses that may be taken away from the target when the other
     side no longer has them (None: all of the target's). ``mode``: what the app expects of an
-    address that is new at the target. Returns the addresses that are new there."""
+    address that is new at the target. ``keep``: the target is the owner's contact – what the
+    app knew about an address taken away is kept for when it comes back (those are added to
+    ``back``). Returns the addresses that are new there."""
+    back = back if back is not None else []
     for k in FIELDS:
         if getattr(target, k) != want["fields"][k]:
             setattr(target, k, want["fields"][k])
     # e-mail addresses: each belongs to one contact per address book
+    from . import contactedit as ce
     have = {a.address: a for a in target.addresses}
     common = set(was) if was is not None else set(have)
     fresh: list[str] = []
+    # What the app knew about an address that is taken away stays with the contact: taking an
+    # address away and entering it again must not reset how its mail is checked – whoever does it.
+    stash = dict(target.dropped or {})
+    named = {x for x, _ in want["emails"]}
+    for row in [a for a in target.addresses if a.address in common and a.address not in named]:
+        address = row.address
+        if keep:
+            stash[address] = {"row": ce._dump(row), "tags": ce._dump_tags(row)}
+        target.addresses.remove(row)
+        s.flush()
+        cs.clear_address(s, address)
     for address, label in want["emails"]:
         row = have.get(address)
         if row is not None:
             if row.label != label:
                 row.label = label
         elif cs.find_address(s, address) is None and len(target.addresses) < 100:
+            old = stash.pop(address, None) if keep else None
+            if old is not None:
+                row = ce._load(ContactAddress, {k: v for k, v in old["row"].items() if k not in ("id", "contact_id")})
+                row.label = label
+                target.addresses.append(row)
+                s.flush()
+                ce._put_tags(s, row, old.get("tags") or [])
+                back.append(address)
+                continue
             target.addresses.append(ContactAddress(address=address, label=label, expect_mode=mode, deviation_count=0))
             fresh.append(address)
-    named = {x for x, _ in want["emails"]}
-    for row in [a for a in target.addresses if a.address in common and a.address not in named]:
-        address = row.address
-        target.addresses.remove(row)
-        s.flush()
-        cs.clear_address(s, address)
+    if keep:
+        while len(stash) > 50:
+            stash.pop(next(iter(stash)))
+        if stash != (target.dropped or {}):
+            target.dropped = stash or None
     if [(p.number, p.number_norm, p.label) for p in target.phones] != want["phones"]:
         target.phones.clear()
         s.flush()
@@ -380,7 +416,7 @@ def _write_copy(s: Session, source: Contact, copy: Contact | None, grantee: int,
             s.add(copy)
             s.flush()
         elif copy.shared_level != level:
-            copy.shared_level = level
+            copy.shared_level = level       # the model layer tells devices: the card changes its address book
         _apply(s, copy, want)
         touched = []
         for row in copy.addresses:
@@ -408,32 +444,47 @@ def _write_copy(s: Session, source: Contact, copy: Contact | None, grantee: int,
         s.flush()
         for address in touched:
             cs.recheck_address(s, address)
+        s.flush()               # as the grantee: results for their mail are theirs to write
 
 
-def _write_back(s: Session, copy: Contact) -> Contact | None:
-    """A receiver with write access changed their copy: the owner's contact follows."""
+def _may_write(s: Session, copy_owner: int, source: Contact) -> ContactShare | None:
+    """The rule by which ``copy_owner`` may change ``source`` – as it is now, whatever the copy says."""
+    rule = _effective(s, source.owner_id, copy_owner)
+    rule = rule.get(source.id) or rule.get(None)
+    if rule is None or rule.level != "write" or not connected(s, source.owner_id, copy_owner):
+        return None
+    return rule
+
+
+def _write_back(s: Session, copy: Contact, removed: set[str], full: bool) -> Contact | None:
+    """A receiver with write access changed their copy: the owner's contact follows.
+    ``removed``: the addresses the receiver took out of the copy in this very commit – only
+    those leave the owner's contact. ``full``: shared details changed; otherwise only what
+    the app expects of the addresses."""
     with tenancy.system():
         source = s.get(Contact, copy.shared_from)
     if source is None or source.owner_id != copy.shared_owner:
         return None
-    rule = _effective(s, source.owner_id, copy.owner_id)
-    rule = rule.get(source.id) or rule.get(None)
-    if rule is None or rule.level != "write" or not connected(s, source.owner_id, copy.owner_id):
+    rule = _may_write(s, copy.owner_id, source)
+    if rule is None:
         return None
     with_expectation = rule.with_expectation
     want, mine = _snapshot(s, copy), _snapshot(s, source)
-    # An address the copy does not have was either taken away there – then it goes here too – or
-    # it never got there, because the receiver has it at another contact of their own: that one stays.
+    # An address the copy does not have may never have got there (the receiver has it at a contact
+    # of their own, or it was not looked at yet): it stays. Only one taken away just now goes.
     held = set(want["all_addresses"])
-    with tenancy.as_user(copy.owner_id):
-        common = {a for a, _ in mine["emails"] if a in held or cs.find_address(s, a) is None}
+    common = {a for a in removed if a not in held}
     with tenancy.as_user(source.owner_id):
-        for address in _apply(s, source, want, was=common, mode="learn"):
+        back: list[str] = []
+        fresh = _apply(s, source, want, was=common, mode="learn", keep=True, back=back) if full else []
+        for address in fresh:
             row = cs.find_address(s, address)
             if row is not None:
                 cs.set_expectation(s, row, "learn")
                 s.flush()
                 cs.recheck_address(s, address)
+        for address in back:
+            cs.recheck_address(s, address)
         if with_expectation:
             for row in source.addresses:
                 changed = want["expect"].get(row.address)
@@ -443,7 +494,8 @@ def _write_back(s: Session, copy: Contact) -> Contact | None:
                     cs.set_expectation(s, row, changed["expect_mode"])
                     s.flush()
                     cs.recheck_address(s, row.address)
-        source.updated_at = utcnow()
+        if s.is_modified(source) or full:
+            source.updated_at = utcnow()
         s.flush()
     return source
 
@@ -462,7 +514,15 @@ def propagate(s: Session, work: set) -> None:
     with tenancy.system():
         s.flush()
         sources: dict[int, Contact] = {}
+        removed: dict[int, set[str]] = {}
         for item in work:
+            if item[0] == "unaddr":
+                removed.setdefault(item[1], set()).add(item[2])
+        whole = {item[1].id if item[0] == "contact" else item[1] for item in work if item[0] in ("contact", "contact_id")}
+        seen: set[int] = set()
+        for item in work:
+            if item[0] == "unaddr":
+                continue
             if item[0] == "gone":
                 _, cid, owner, shared_from, shared_owner, level = item
                 if shared_from is None:                     # an owner's contact is gone: so are its copies
@@ -472,24 +532,27 @@ def propagate(s: Session, work: set) -> None:
                     s.execute(delete(ShareSkip).where(ShareSkip.source_id == cid))
                 elif level == "write":                      # a receiver with write access deleted it for everybody
                     source = s.get(Contact, shared_from)
-                    if source is not None and source.owner_id == shared_owner:
+                    if source is not None and source.owner_id == shared_owner and _may_write(s, owner, source) is not None:
                         from . import contacttrash
                         with tenancy.as_user(source.owner_id):
                             contacttrash.put(s, source, source="share", tidy=False)
                         for copy in list(s.scalars(select(Contact).where(Contact.shared_from == shared_from))):
                             with tenancy.as_user(copy.owner_id):
                                 _drop_copy(s, copy)
+                        s.execute(delete(ShareSkip).where(ShareSkip.source_id == shared_from))
                 else:                                       # read only: it leaves this address book and stays away
                     with tenancy.as_user(owner):
                         if s.scalar(select(ShareSkip.id).where(ShareSkip.source_id == shared_from)) is None:
                             s.add(ShareSkip(owner_id=owner, source_id=shared_from))
+                        s.flush()
                 continue
-            contact = item[1] if item[0] == "contact" else s.get(Contact, item[1])
-            if contact is None or contact not in s or sa_deleted(s, contact):
+            contact = item[1] if item[0] in ("contact", "expect") else s.get(Contact, item[1])
+            if contact is None or contact not in s or sa_deleted(s, contact) or contact.id in seen:
                 continue
+            seen.add(contact.id)
             if contact.shared_from:
                 if contact.shared_level == "write":
-                    source = _write_back(s, contact)
+                    source = _write_back(s, contact, removed.get(contact.id, set()), full=contact.id in whole)
                     if source is not None:
                         sources[source.id] = source
             else:
@@ -528,7 +591,9 @@ def forget_user(s: Session, uid: int) -> None:
     with tenancy.system():
         for copy in s.scalars(select(Contact).where(Contact.shared_owner == uid, Contact.owner_id != uid)):
             copy.shared_from = copy.shared_owner = copy.shared_level = None
+            _moved(s, copy)
         s.flush()
+        s.execute(delete(ShareSkip).where(ShareSkip.source_id.in_(select(Contact.id).where(Contact.owner_id == uid))))
         for model in (ContactShare, ShareSkip, ShareLink):
             s.execute(delete(model).where(model.owner_id == uid))
         s.execute(delete(ContactShare).where(ContactShare.grantee_id == uid))

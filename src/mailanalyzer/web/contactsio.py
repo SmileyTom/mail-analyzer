@@ -16,7 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 from starlette.concurrency import run_in_threadpool
 
-from .. import contactcsv, contactedit as ce, contactimport as ci, contacts as cs, tenancy, vcard
+from .. import contactcsv, contactedit as ce, contactimport as ci, contactphoto as photos, contacts as cs, tenancy, vcard
 from ..db import session_scope
 from ..i18n import t as translate
 from ..models import Contact, ContactAddress, ContactDomain, ContactImport, ContactPhoto, Tag, utcnow
@@ -223,6 +223,37 @@ def contact_photo(request: Request, sha: str, s: str = "thumb"):
     return Response(data, media_type="image/jpeg", headers={
         "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy": "default-src 'none'"})
+
+
+@router.post("/contacts/{contact_id:int}/photo")
+def contact_photo_put(request: Request, contact_id: int, file: UploadFile = File(...)):
+    """A photo for the contact, from a file. Drawn anew by the app (which also drops what a
+    camera wrote into the file, like the place); not a coroutine: the drawing takes a moment."""
+    raw = file.file.read(photos.MAX_BYTES + 1)
+    with session_scope(request.app.state.factory) as s:
+        c = s.get(Contact, contact_id)
+        if c is None:
+            raise HTTPException(404)
+        if c.shared_level == "read":
+            return RedirectResponse(f"/contacts/{contact_id}?" + urlencode({"error": ce.ERRORS["shared_ro"]}), status_code=303)
+        try:
+            photos.put(s, c, raw)
+        except photos.PhotoError:
+            s.rollback()
+            return RedirectResponse(f"/contacts/{contact_id}?photo=bad", status_code=303)
+    return RedirectResponse(f"/contacts/{contact_id}?saved=1", status_code=303)
+
+
+@router.post("/contacts/{contact_id:int}/photo/remove")
+def contact_photo_remove(request: Request, contact_id: int):
+    with session_scope(request.app.state.factory) as s:
+        c = s.get(Contact, contact_id)
+        if c is None:
+            raise HTTPException(404)
+        if c.shared_level == "read":
+            return RedirectResponse(f"/contacts/{contact_id}?" + urlencode({"error": ce.ERRORS["shared_ro"]}), status_code=303)
+        photos.remove(s, c)
+    return RedirectResponse(f"/contacts/{contact_id}?saved=1", status_code=303)
 
 
 # ---------------------------------------------------------------- duplicates

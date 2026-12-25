@@ -92,7 +92,8 @@ def _flag(value) -> bool:
 
 
 # what the receiver of a contact shared for reading may still do: their own notes and tags
-READ_ONLY_OPS = {"notes", "tag_add", "tag_remove", "inherit"}
+# and whether the birthday is in their own calendar
+READ_ONLY_OPS = {"notes", "tag_add", "tag_remove", "inherit", "birthday_shown"}
 
 
 def entries(c: Contact) -> int:
@@ -166,6 +167,8 @@ def _more(s: Session, c: Contact, op: str, ident, value, data: dict) -> str | No
     """The fields besides name, notes, e-mail addresses and domains. Returns the mark for undo."""
     if op == "part":
         set_part(c, data.get("field"), value)
+    elif op == "birthday_shown":
+        c.birthday_in_calendar = value is True or value == "on"
     elif op == "birthday":
         when = cf.birthday(value)
         if when is None:

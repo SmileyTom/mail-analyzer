@@ -20,19 +20,21 @@ def _gate(request: Request):
     return authweb.require_fresh(request, "security", PAGE)
 
 
-def _page(request: Request, new_secret: str | None = None, new_name: str = "", saved: int = 0, error: str = ""):
+def _page(request: Request, new_secret: str | None = None, new_name: str = "", saved: int = 0, error: str = "",
+          new_feed: str | None = None):
     from . import app as webapp
     config = request.app.state.config
     mode = getattr(request.state, "auth_mode", "none")
     with session_scope(request.app.state.factory) as s:
         ui = effective_ui(s, config)
-        rows = devices.active(s, devices.CARDDAV)
-        for row in rows:
+        rows, feeds = devices.active(s, devices.CARDDAV), devices.active(s, devices.ICAL)
+        for row in (*rows, *feeds):
             s.expunge(row)
     why = devices.why_not(config, mode)
     https = request.url.scheme == "https"
     return webapp.templates.TemplateResponse(request, "settings_devices.html", {
-        "ui": ui, "rows": rows, "new_secret": new_secret, "new_name": new_name, "saved": saved,
+        "ui": ui, "rows": rows, "feeds": feeds, "new_secret": new_secret, "new_name": new_name, "saved": saved,
+        "new_feed": new_feed and f"https://{request.headers.get('host', '')}/cal/{new_feed}/geburtstage.ics",
         "error": translate(error, ui.language) if error else "",
         "enabled": config.devices.enabled, "why": why, "reason": devices.REASONS.get(why or "", ""),
         "https": https, "server": request.headers.get("host", ""),
@@ -83,6 +85,25 @@ async def device_add(request: Request):
     except ValueError as exc:
         return RedirectResponse(PAGE + "?" + _query(error=str(exc)), status_code=303)
     return _page(request, new_secret=secret, new_name=name)      # shown once, never stored in clear
+
+
+@router.post(PAGE + "/calendar", response_class=HTMLResponse)
+async def calendar_add(request: Request):
+    """A new address for the birthday calendar; the address is shown once."""
+    gate = _gate(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+    try:
+        with session_scope(request.app.state.factory) as s:
+            row, secret = devices.create(s, str(form.get("name") or ""), devices.ICAL)
+            name = row.name
+            from .. import notify
+            notify.account_event(s, getattr(request.state, "user_id", None) or tenancy.owner_default(), "token",
+                                 getattr(request.state, "auth_session", None) or "")
+    except ValueError as exc:
+        return RedirectResponse(PAGE + "?" + _query(error=str(exc)) + "#kalender", status_code=303)
+    return _page(request, new_feed=secret, new_name=name)
 
 
 @router.post(PAGE + "/{token_id:int}/remove")

@@ -176,8 +176,9 @@ def build(s: Session, days: int = 90, account: str = "", now: datetime | None = 
     local_tz = datetime.now().astimezone().tzinfo
     ids: list[int] = []
     risky: list[int] = []   # current indicator status warn/high – only these have findings
-    from .compose import known_domains, lookalikes
-    known = known_domains(s)
+    from .compose import lookalikes
+    from .verdict import known_orgs
+    known = known_orgs(s)       # with the names of the address book, as in the lists
     maybe_alike: dict[str, bool] = {}
     alike_rows: list[tuple[int, str, str, str | None]] = []
     for (mid, date, name, addr, dk, sp, dm, risk, av, is_list, dm_delivery, cc, ai,

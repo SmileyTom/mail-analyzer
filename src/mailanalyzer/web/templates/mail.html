@@ -41,6 +41,8 @@
       {% if compose_counts %}{% if 'drafts' not in side_hidden %}<a class="nav {% if active_view == 'drafts' %}active{% endif %}" href="/mail?view=drafts{{ side_filter }}" data-side="drafts">{{ _("Entwürfe") }}{% if compose_counts.drafts %}<span class="count">{{ compose_counts.drafts }}</span>{% endif %}</a>{% endif %}
       {% if 'outbox' not in side_hidden %}<a class="nav {% if active_view == 'outbox' %}active{% endif %}" href="/mail?view=outbox{{ side_filter }}" data-side="outbox">{{ _("Postausgang") }}{% if compose_counts.outbox %}<span class="count {% if compose_counts.outbox_problems %}bad{% endif %}">{{ compose_counts.outbox }}</span>{% endif %}</a>{% endif %}{% endif %}
     </div>
+    {% if birthday_hint %}<a class="side-bday" href="/contacts/birthdays" title="{{ _("Geburtstage") }}">{{ icon("cake") }}
+      <span>{% for b in birthday_hint[:3] %}<span class="sb-line{% if b.today %} today{% endif %}"><span class="sb-when">{{ b.when }}:</span> {{ b.name }}{% if b.age is not none %} ({{ b.age }}){% endif %}</span>{% endfor %}{% if birthday_hint|length > 3 %}<span class="sb-line muted">{{ _("und {n} weitere", n=birthday_hint|length - 3) }}</span>{% endif %}</span></a>{% endif %}
     {% if saved_searches and 'searches' not in side_hidden %}
     {% set sfold = ':searches' in folded %}
     <div class="group fold-group{% if sfold %} folded{% endif %}" data-side="searches" data-fold=":searches">

@@ -661,3 +661,59 @@ contact-share-tags:
     The tags of the contact arrive at the receiver as their own tags of the same name. Their
     confirmed mail from there gets them as well.
   more: contacts#teilen
+
+birthdays:
+  title: Birthdays
+  text: >-
+    The list of the next birthdays. If you wish, the app points them out, notifies you and offers
+    them as a calendar to subscribe to.
+  more: contacts#geburtstage
+
+birthday-hint:
+  title: Hint in the app
+  text: >-
+    A line in the sidebar of the mail view and in the address book names the birthdays of today
+    and of the chosen days before.
+  more: contacts#geburtstage
+
+birthday-notify:
+  title: Birthday notification
+  text: >-
+    Goes through the channels you set up for notifications – once per birthday, not before the
+    chosen time and not during quiet hours.
+  more: contacts#geburtstage
+
+birthday-calendar:
+  title: Birthday calendar
+  text: >-
+    Calendar programs subscribe to the birthdays through an address with a secret key. It holds
+    names and days only, with the age in the title where the year of birth is known.
+  more: devices#kalender
+
+birthday-shown:
+  title: Show birthday
+  text: >-
+    Switched off, this contact's birthday is missing from hint, notification and calendar. It stays
+    visible in the list of birthdays and can be switched on again there.
+  more: contacts#geburtstage
+
+contact-photo:
+  title: Photo
+  text: >-
+    JPEG, PNG, WebP or GIF up to 5 MB. The app draws the picture anew, at most 512 × 512 points;
+    details such as the place it was taken are dropped.
+  more: contacts#foto
+
+sender-name-contact:
+  title: A contact's name, another address
+  text: >-
+    The display name equals one of your contacts, but the address is not theirs. The sender enters
+    the name; only the address is checked.
+  more: traffic-light#gelb
+
+sender-domain-nested:
+  title: A known domain in front of a foreign one
+  text: >-
+    Who a domain belongs to is decided by its end. If a domain you know stands before it, the
+    address still belongs to the owner of the end.
+  more: traffic-light#gelb

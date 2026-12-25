@@ -7,6 +7,18 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Added
 
+- **Address book: birthdays.** A list of the next birthdays with the age the person reaches; if you wish,
+  a hint in the app and a notification (each with its own setting, off by default; quiet hours apply), and a
+  calendar that calendar programs subscribe to through an address with a secret key – with the age in the
+  title of each entry. A switch per contact leaves a birthday out. The calendar exists only while the
+  address book for devices is switched on and over HTTPS.
+- **Address book: photos in the app.** Add, change and remove a contact's photo on its page; the app
+  draws it anew (at most 512 × 512) and drops what a camera wrote into the file.
+- **Traffic light: two more reasons for yellow.** A sender that uses the name of one of your contacts but
+  writes from an address that is not theirs, and a sender whose domain begins like a domain you know but
+  belongs to somebody else (`bank.example.fremd.example`). The same rule in lists, reading pane,
+  statistics, notifications and MCP.
+- **Writing: recipient cards always show the address,** not only the name taken from the mail answered to.
 - **Address book: sharing contacts between users.** Users of one installation can share contacts with
   each other – single contacts or the whole address book, for reading or for editing, optionally with the
   expected authentication and the tags. Two users first agree once (one asks, the other accepts); a no is

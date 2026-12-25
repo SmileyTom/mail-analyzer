@@ -182,6 +182,7 @@ def test_wrong_passwords_wait_and_nothing_is_ever_locked(two, monkeypatch):  # n
     # a device that stores very much in a short time has to wait; reading goes on
     auth, book = basic(NAMES[2], secret), f"/dav/addressbooks/{NAMES[2]}/kontakte/"
     monkeypatch.setattr(davweb, "WRITES", 3)
+    davweb._writes.clear()                                      # other tests stored with a device of the same number
     codes = [dav_request(two, "PUT", f"{book}n{i}.vcf", auth, CARD.replace("PHONE-UID-1", f"U{i}").replace("Bernd@Tal", f"b{i}@tal")).status_code
              for i in range(5)]
     assert codes == [201, 201, 201, 429, 429] and dav_request(two, "PROPFIND", book, auth, depth="0").status_code == 207
