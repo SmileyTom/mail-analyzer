@@ -108,5 +108,9 @@ Unter [Einstellungen → Shuttle](/settings/shuttle):
 der Datei `.env` fest, zum Beispiel auf eine eigene Platte. Nimm keinen Ordner, den ein Cloud-Dienst
 abgleicht: Was dieser in die Cloud auslagert, kann die App nicht mehr lesen.
 
+**Freier Platz.** Liegt der Speicher auf einem anderen Laufwerk des Rechners als die App, bekommt die App
+dessen freien Platz unter Umständen nicht gemeldet. Die Einstellungen sagen das dann, und „Freier Platz,
+der bleiben muss“ wird nicht geprüft; es gelten „Platz gesamt“ und die Größe des Laufwerks.
+
 **Wenn der Speicher fehlt.** Ist die Platte nicht angeschlossen, meldet Shuttle das. Es nimmt dann nichts
 an und löscht nichts; die Listen bleiben sichtbar. Sobald der Speicher wieder da ist, geht alles weiter.

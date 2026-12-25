@@ -34,8 +34,9 @@
     <table class="kv">
       <tr><th>{{ _("Speicherort") }}</th><td><code>{{ over.dir }}</code></td></tr>
       <tr><th>{{ _("Belegt") }}</th><td>{{ over.bytes|size }} {{ _("von") }} {{ over.limit|size }} · {{ _("Dateien") }}: {{ over.files }}</td></tr>
-      <tr><th>{{ _("Frei auf dem Speicher") }}</th><td>{% if over.free is not none %}{{ over.free|size }}{% else %}–{% endif %}</td></tr>
+      <tr><th>{{ _("Frei auf dem Speicher") }}</th><td>{% if over.free is not none %}{{ over.free|size }}{% elif not over.free_known %}{{ _("lässt sich hier nicht ermitteln") }}{% else %}–{% endif %}</td></tr>
     </table>
+    {% if not over.free_known %}<p class="notice">{{ _("Der Speicher liegt auf einem anderen Laufwerk des Rechners, und die App bekommt dessen freien Platz hier nicht gemeldet. „Freier Platz, der bleiben muss“ wird deshalb nicht geprüft. Es gelten „Platz gesamt“ und die Größe des Laufwerks.") }}</p>{% endif %}
     {% call kit.group(_("Je Benutzer"), note=_("Eine eigene Grenze gilt statt „Platz je Benutzer“. Leer heißt: die Grenze für alle. Der Admin sieht hier Mengen, keine Dateinamen und keine Inhalte.")) %}
       {% for u in over.users %}
       {% call kit.row(u.name, _("Belegt") ~ ": " ~ (u.bytes|size) ~ " · " ~ _("Dateien") ~ ": " ~ u.files) %}<input type="number" name="user_{{ u.id }}" min="0.01" step="any" max="102400" value="{{ own.get(u.id, "") }}" placeholder="{{ gb.max_user_mb }}" aria-label="{{ _("Eigene Grenze in Gigabyte für") }} {{ u.name }}">{% endcall %}

@@ -252,7 +252,8 @@ def add_file(s: Session, config, store: DirStore, transfer: DropTransfer, name: 
     why = store_state(s, store)
     if why is not None:
         raise DropError(STORE_REASONS[why])
-    if store.free() - size < d.min_free_mb * MB:
+    free = store.free()         # None: the system cannot tell here – then the limits above are what holds
+    if free is not None and free - size < d.min_free_mb * MB:
         raise DropError("Auf dem Speicher für Shuttle ist zu wenig Platz frei.")
     token = _token()
     row = DropFile(transfer=transfer, token=token, store_id=dropstore.new_id(), name=clean_name(name), size=size,
@@ -663,11 +664,8 @@ def overview(s: Session, config, store: DirStore) -> dict:
         rows = [{"id": u.id, "name": u.label, "bytes": per.get(u.id, (0, 0))[0], "files": per.get(u.id, (0, 0))[1],
                  "limit": limit_for(config, u.id)} for u in users]
     state = store_state(s, store)
-    try:
-        free = store.free() if state is None else None
-    except OSError:
-        free = None
-    return {"users": rows, "bytes": sum(v[0] for v in per.values()), "files": sum(v[1] for v in per.values()),
+    free = store.free() if state is None else None
+    return {"free_known": dropstore.free_space_known(store.root), "users": rows, "bytes": sum(v[0] for v in per.values()), "files": sum(v[1] for v in per.values()),
             "limit": config.drop.max_total_mb * MB, "free": free, "state": state,
             "reason": STORE_REASONS.get(state or "", ""), "dir": str(store.root)}
 

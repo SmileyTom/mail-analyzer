@@ -62,6 +62,42 @@ def unseal(key: bytes, token: str, index: int, total: int, sealed: bytes) -> byt
         raise StoreError("piece does not belong here or was changed") from exc
 
 
+MOUNTS = "/proc/self/mountinfo"
+# file systems through which a container sees folders of the computer it runs on
+_HOST_SHARES = ("fakeowner", "virtiofs", "fuse.grpcfuse", "fuse.osxfs", "osxfs")
+
+
+def _mount_of(path: Path, table: str | None = None) -> tuple[str, str] | None:
+    """(file system type, source) of the mount ``path`` lies on, from the kernel's list."""
+    try:
+        text = Path(MOUNTS).read_text() if table is None else table
+        where = os.path.realpath(path)
+    except OSError:
+        return None
+    best: tuple[int, str, str] | None = None
+    for line in text.splitlines():
+        left, sep, right = line.partition(" - ")
+        fields, kind = left.split(), right.split()
+        if not sep or len(fields) < 5 or len(kind) < 2:
+            continue
+        point = fields[4].replace("\\040", " ")
+        if where == point or where.startswith(point.rstrip("/") + "/"):
+            if best is None or len(point) > best[0]:
+                best = (len(point), kind[0], kind[1])
+    return (best[1], best[2]) if best else None
+
+
+def free_space_known(path: Path, table: str | None = None) -> bool:
+    """Whether the free space the system reports for ``path`` is that of the disk the files
+    lie on. Not so for a folder of another volume of the computer that reaches a container
+    through one share for all volumes: there the number is that of the computer's own disk."""
+    found = _mount_of(path, table)
+    if found is None:
+        return True
+    kind, source = found
+    return not (kind in _HOST_SHARES and source.rstrip("/").endswith("/Volumes"))
+
+
 class DirStore:
     def __init__(self, root: str | os.PathLike):
         self.root = Path(root)
@@ -72,6 +108,12 @@ class DirStore:
         this is not the directory they are in – the disk is not connected), ``unwritable``."""
         marker = self.root / MARKER
         try:
+            try:
+                os.stat(self.root)
+            except FileNotFoundError:
+                pass                    # not made yet: below
+            except OSError:
+                return "gone"           # the folder is there in name only (a disk that was taken away)
             if marker.is_file():
                 return None if os.access(self.root, os.W_OK) else "unwritable"
             if expect_files:
@@ -82,8 +124,15 @@ class DirStore:
         except OSError:
             return "gone" if expect_files else "unwritable"
 
-    def free(self) -> int:
-        return shutil.disk_usage(self.root).free
+    def free(self) -> int | None:
+        """Bytes free where the pieces lie – None where the system cannot tell (see
+        ``free_space_known``) or the folder cannot be asked."""
+        if not free_space_known(self.root):
+            return None
+        try:
+            return shutil.disk_usage(self.root).free
+        except OSError:
+            return None
 
     # ------------------------------------------------------------ pieces
     def _dir(self, store_id: str) -> Path:

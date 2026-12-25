@@ -101,6 +101,26 @@ def test_a_store_that_held_files_is_never_started_over(tmp_path):
     assert store.state(False) is None                                      # nothing was ever stored: a new store
 
 
+MOUNT_TABLE = """\
+302 290 0:44 / / rw,relatime - overlay overlay rw
+328 302 0:45 /thkr/app/data /data rw,nosuid,nodev,relatime - fakeowner /run/host_mark/Users rw,fakeowner
+338 302 0:48 /Shuttle/files /drop rw,nosuid,nodev,relatime - fakeowner /run/host_mark/Volumes rw,fakeowner
+340 302 8:17 / /mnt/disk rw,relatime - ext4 /dev/sdb1 rw
+"""
+
+
+def test_free_space_is_not_believed_where_the_system_cannot_tell(tmp_path, monkeypatch):
+    from pathlib import Path
+    known = lambda p: dropstore.free_space_known(Path(p), MOUNT_TABLE)  # noqa: E731
+    assert not known("/drop") and not known("/drop/ab/cdef")          # another volume of the computer, seen through a share
+    assert known("/data/drop") and known("/mnt/disk/drop") and known("/somewhere")
+    assert dropstore.free_space_known(tmp_path, "") and dropstore.free_space_known(tmp_path, "rubbish - \n")
+    store = dropstore.DirStore(tmp_path)
+    assert isinstance(store.free(), int)
+    monkeypatch.setattr(dropstore, "free_space_known", lambda path, table=None: False)
+    assert store.free() is None
+
+
 def test_reading_ranges_across_pieces(tmp_path):
     store, key, sid = dropstore.DirStore(tmp_path), dropstore.new_key(), dropstore.new_id()
     with pytest.raises(OSError):
@@ -276,6 +296,15 @@ def test_the_limits_hold(two):  # noqa: F811
     limits(two, max_total_gb="4", max_user_gb="2", min_free_gb="100000")
     sign_in(two, 2)
     assert "zu wenig Platz frei" in add(1000, other).json()["error"]
+    # where the system cannot tell the free space, that check is left out – and the page says so
+    import pytest as _pytest
+    with _pytest.MonkeyPatch.context() as m:
+        m.setattr(dropstore, "free_space_known", lambda path, table=None: False)
+        assert add(1000, other).status_code == 200
+        sign_in(two, 1)
+        page = two.get("/settings/shuttle").text
+        assert "lässt sich hier nicht ermitteln" in page and "wird deshalb nicht geprüft" in page
+    assert "wird deshalb nicht geprüft" not in two.get("/settings/shuttle").text
     # the terms
     limits(two)
     sign_in(two, 1)

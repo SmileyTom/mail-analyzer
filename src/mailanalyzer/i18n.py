@@ -3594,3 +3594,9 @@ EN.update({
     "{name} hat dir eine Datei bereitgestellt.": "{name} has put a file in Shuttle for you.",
     "{name} hat dir {n} Dateien bereitgestellt.": "{name} has put {n} files in Shuttle for you.",
 })
+
+EN.update({
+    "lässt sich hier nicht ermitteln": "cannot be determined here",
+    "Der Speicher liegt auf einem anderen Laufwerk des Rechners, und die App bekommt dessen freien Platz hier nicht gemeldet. „Freier Platz, der bleiben muss“ wird deshalb nicht geprüft. Es gelten „Platz gesamt“ und die Größe des Laufwerks.":
+        "The store lies on another drive of the computer, and the app is not told that drive's free space here. “Free space that has to stay” is therefore not checked. “Space in total” and the size of the drive apply.",
+})

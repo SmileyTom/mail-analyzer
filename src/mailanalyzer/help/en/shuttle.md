@@ -103,5 +103,9 @@ Under [Settings → Shuttle](/settings/shuttle):
 `MA_DROP_DIR` in the file `.env`, for example on a disk of its own. Do not use a folder that a cloud
 service syncs: what that service moves to the cloud, the app can no longer read.
 
+**Free space.** If the store lies on another drive of the computer than the app, the app may not be told
+that drive's free space. The settings then say so, and “Free space that has to stay” is not checked;
+“Space in total” and the size of the drive apply.
+
 **When the store is missing.** If the disk is not connected, Shuttle says so. It then takes nothing and
 deletes nothing; the lists stay visible. As soon as the store is back, everything goes on.
