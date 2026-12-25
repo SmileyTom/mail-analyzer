@@ -135,6 +135,7 @@
     "Kontakt löschen?": "Delete contact?",
     "Das ist der letzte Eintrag dieses Kontakts. Ohne ihn wird der Kontakt gelöscht. Die Mails bleiben erhalten.": "This is the last entry of this contact. Without it the contact is deleted. The messages are kept.",
     "Weitere anzeigen": "Show more",
+    "Kopiert": "Copied", "Kopieren nicht möglich": "Copying is not possible",
     "Vorschau": "Preview",
     "Vorschau nicht möglich. Du kannst den Anhang herunterladen.": "No preview possible. You can download the attachment.",
     "Vorschau schließen": "Close preview",
@@ -2929,6 +2930,7 @@
     if (!page) return;
     const id = page.dataset.contact, state = $(".save-state", page);
     const timers = new Map();              // field -> timer: typed, not saved yet
+    const settled = new Map();             // field -> value saved while it had the focus
     let queue = Promise.resolve(), waiting = 0;
     page.classList.add("live");
     const say = function (text, cls) { state.textContent = text; state.className = "save-state " + (cls || "muted"); };
@@ -2956,8 +2958,8 @@
       if (!next || !live) return;
       const typed = new Map(), active = document.activeElement, activeKey = active && active.dataset ? active.dataset.k : "";
       const stops = "a[href], button, summary, input:not([type=hidden]), select, textarea", place = live.contains(active) ? $$(stops, live).indexOf(active) : -1;
-      const range = active && active.matches("input[type=text], textarea") ? [active.selectionStart, active.selectionEnd] : null;
-      $$("input[type=text], input[type=email], input[type=search], textarea", live).forEach(function (el) {
+      const range = active && active.matches("input[type=text], input[type=tel], textarea") ? [active.selectionStart, active.selectionEnd] : null;
+      $$("input[type=text], input[type=email], input[type=tel], input[type=search], textarea", live).forEach(function (el) {
         if (el.dataset.k && (el.value !== el.defaultValue || timers.has(el.dataset.k))) typed.set(el.dataset.k, el.value);
       });
       const open = new Map($$("details[data-k]", live).map(function (d) { return [d.dataset.k, d.open]; }));
@@ -2983,7 +2985,7 @@
     }
 
     // One after the other: the answer of an older change never overtakes a newer one.
-    function send(data, key, quiet) {
+    function send(data, key, quiet, saved) {
       waiting++;
       say(T("Speichere …"));
       queue = queue.then(async function () {
@@ -3004,6 +3006,7 @@
           ok = true;
           complain(key, "");
           if (answer.undo) toast(T("Entfernt"), { action: { text: T("Rückgängig"), run: function () { takeBack(answer.undo); } } });
+          if (saved) saved();
           if (!quiet) await refresh();
         } catch (e) {
           say(T("Nicht gespeichert:") + " " + T("Verbindung fehlgeschlagen"), "bad");
@@ -3028,7 +3031,7 @@
     }
 
     function saveField(el) {
-      const key = el.dataset.k, op = el.dataset.op;
+      const key = el.dataset.k, op = el.dataset.op, typedNow = el.value;
       clearTimeout(timers.get(key)); timers.delete(key);
       const value = el.type === "checkbox" ? el.checked : el.value;
       if (el.type !== "checkbox" && el.tagName !== "SELECT") {
@@ -3038,10 +3041,18 @@
           return;
         }
       }
-      const quiet = op === "notes" || op === "label";       // nothing else on the page depends on them
+      const quiet = op === "notes" || op === "label" || op === "phone_label";       // nothing else on the page depends on them
       const data = { op: op, value: value };
       if (el.dataset.id) data.id = +el.dataset.id;
-      send(data, key, quiet).then(function (ok) {
+      if (el.dataset.field) data.field = el.dataset.field;
+      // saved as typed: the page then shows what the server made of it ("17.5.84" becomes "17.05.1984")
+      // – but never under the hands of somebody still typing: then when the field is left
+      const taken = function () {
+        const now = field(key);
+        if (!now || now.tagName !== "INPUT" || now.type === "checkbox" || now.value !== typedNow) return;
+        if (document.activeElement === now) settled.set(key, typedNow); else now.defaultValue = typedNow;
+      };
+      send(data, key, quiet, taken).then(function (ok) {
         const now = field(key);
         if (!ok) { if (now && now.type === "checkbox") now.checked = !value; return; }
         if (!quiet || !now) return;
@@ -3051,12 +3062,24 @@
     page.addEventListener("input", function (ev) {
       const el = ev.target;
       if (el.matches("[data-cf-filter]")) { limit(); return; }
+      if (!el.dataset.op && el.closest(".cf-add") && !el.value && el.classList.contains("invalid")) {    // emptied: nothing wrong any more
+        complain(el.dataset.k, "");
+        if (!waiting && !$(".invalid", page) && state.classList.contains("bad")) say("");
+      }
       if (!el.dataset.op || el.type === "checkbox" || el.tagName === "SELECT") return;
       clearTimeout(timers.get(el.dataset.k));
       timers.set(el.dataset.k, setTimeout(function () { const now = field(el.dataset.k); if (now) saveField(now); }, 900));
     });
     page.addEventListener("change", function (ev) { if (ev.target.dataset.op) saveField(ev.target); });
-    page.addEventListener("focusout", function (ev) { if (timers.has(ev.target.dataset.k)) saveField(ev.target); });
+    page.addEventListener("focusout", function (ev) {
+      const el = ev.target, key = el.dataset.k;
+      if (timers.has(key)) { saveField(el); return; }
+      if (settled.has(key)) {
+        const same = settled.get(key) === el.value;
+        settled.delete(key);
+        if (same) { el.defaultValue = el.value; if (!waiting) refresh(); }
+      }
+    });
     window.addEventListener("pagehide", function () {
       Array.from(timers.keys()).forEach(function (k) { const el = field(k); if (el) saveField(el); });
     });
@@ -3075,12 +3098,19 @@
       else if (ev.target.dataset.op && ev.target.type !== "checkbox") saveField(ev.target);
     });
     function addEntry(box, value) {
-      const input = $("input", box), text = value || input.value.trim();
+      const input = $("input", box), parts = $$("input[data-part]", box);
+      let text = value || input.value.trim();
+      if (parts.length) {                    // several fields make one entry (number and label, street and town)
+        text = {};
+        parts.forEach(function (el) { text[el.dataset.part] = el.value.trim(); });
+        if (!parts.some(function (el) { return el.value.trim(); })) { input.focus(); return; }
+      }
       if (!text) { input.focus(); return; }
       send({ op: box.dataset.add, value: text }, input.dataset.k, true).then(async function (ok) {
         if (!ok) return;
         const now = field(input.dataset.k);
         if (now && !value) now.value = "";
+        parts.forEach(function (el) { const again = field(el.dataset.k); if (again) again.value = ""; });
         if (box.dataset.add === "add_address") page.dataset.all = "1";
         await refresh();
       });
@@ -3090,6 +3120,21 @@
       if (!b || !b.closest(".contact-form")) return;
       const box = b.closest(".cf-add");
       if (box) { addEntry(box, b.dataset.value); return; }
+      if (b.dataset.copy) {
+        const done = function () { toast(T("Kopiert")); };
+        const other = function () {          // no clipboard access without https: through a field that is selected
+          const area = document.createElement("textarea");
+          area.value = b.dataset.copy; area.setAttribute("readonly", ""); area.className = "cf-clip";
+          document.body.appendChild(area); area.select();
+          let ok = false;
+          try { ok = document.execCommand("copy"); } catch (e) { /* not allowed */ }
+          area.remove();
+          if (ok) done(); else toast(T("Kopieren nicht möglich"), { error: true });
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(b.dataset.copy).then(done, other);
+        else other();
+        return;
+      }
       if (b.dataset.drop) { send({ op: "drop_" + b.dataset.drop, id: +b.dataset.id }); return; }
       if (b.dataset.again) { send({ op: "again", id: +b.dataset.again, value: b.dataset.value }); return; }
       if (b.dataset.found) {
@@ -3150,8 +3195,12 @@
       Array.prototype.forEach.call(list.children, function (el) {
         if (el.classList.contains("ab-letter")) { close(); letter = el; letterHas = false; return; }
         if (!el.classList.contains("ab-row")) return;
-        const text = el.dataset.abText || "";
-        const hit = words.every(function (w) { return text.indexOf(w) !== -1; });
+        const text = el.dataset.abText || "", digits = el.dataset.abDigits || "";
+        const hit = words.every(function (w) {
+          if (text.indexOf(w) !== -1) return true;
+          const d = w.replace(/[\s\-\/().]/g, "");       // "089/1234" finds "+49 89 1234"
+          return /^\+?\d{3,}$/.test(d) && digits.indexOf(d.replace(/^(\+|00|0)/, "")) !== -1;
+        });
         el.hidden = !hit;
         if (hit) { shown++; letterHas = true; }
       });
@@ -3166,6 +3215,14 @@
       });
     }
     letterBar(list);
+    $$("[data-ab-view]").forEach(function (sel) {
+      sel.addEventListener("change", async function () {
+        const data = {};
+        data[sel.dataset.abView] = sel.value;
+        try { await postJSON("/contacts/view", data); window.location.reload(); }
+        catch (e) { toast(e.message, { error: true }); }
+      });
+    });
     input.addEventListener("input", apply);
     input.addEventListener("keydown", function (ev) {
       if (ev.key === "Escape" && input.value) { input.value = ""; apply(); ev.stopPropagation(); }

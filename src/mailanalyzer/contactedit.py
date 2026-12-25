@@ -15,9 +15,11 @@ from datetime import datetime
 from sqlalchemy import DateTime, inspect, select
 from sqlalchemy.orm import Session, selectinload
 
+from . import contactfields as cf
 from . import contacts as cs
 from . import tags, tenancy
-from .models import Contact, ContactAddress, ContactDomain, ContactTag, Message, UserSetting, utcnow
+from .models import (Contact, ContactAddress, ContactDomain, ContactPhone, ContactPostal, ContactTag, ContactUrl,
+                     Message, UserSetting, utcnow)
 
 UNDO_KEY = "contact_undo"
 MAX_NOTES = 20_000
@@ -44,6 +46,16 @@ ERRORS = {
     "many": "Bitte höchstens 200 Kontakte auf einmal auswählen",
     "notes": "Die Notizen sind zusammen zu lang",
     "undo": "Das lässt sich nicht mehr rückgängig machen, weil danach etwas geändert wurde",
+    "phone": "Das ist keine gültige Telefonnummer",
+    "phone_here": "Diese Nummer steht schon hier",
+    "phones": "Mehr als 30 Nummern sind an einem Kontakt nicht möglich",
+    "postal": "Bitte mindestens Straße oder Ort angeben",
+    "postals": "Mehr als 10 Anschriften sind an einem Kontakt nicht möglich",
+    "url": "Das ist keine gültige Webadresse",
+    "url_here": "Diese Webadresse steht schon hier",
+    "urls": "Mehr als 10 Webadressen sind an einem Kontakt nicht möglich",
+    "birthday": "Bitte als Datum angeben, zum Beispiel 17.05.1980 oder 17.05.",
+    "new": "Bitte einen Namen, eine E-Mail-Adresse, eine Domain oder eine Telefonnummer angeben",
 }
 
 
@@ -75,6 +87,122 @@ def _flag(value) -> bool:
     if not isinstance(value, bool):
         raise EditError("bad")
     return value
+
+
+def entries(c: Contact) -> int:
+    """What makes a contact worth keeping besides its name: the last of these cannot
+    be removed, the page offers to delete the contact instead."""
+    return len(c.addresses) + len(c.domains) + len(c.phones) + len(c.postals)
+
+
+def _line(value, limit: int) -> str | None:
+    if value is not None and not isinstance(value, str):
+        raise EditError("bad")
+    return cf.clean(value or "", limit)
+
+
+def set_part(c: Contact, field: str, value) -> None:
+    """A part of the name, the organisation or the job title. The shown name follows
+    as long as nobody chose another one."""
+    if not isinstance(field, str) or field not in cf.NAME_PARTS:
+        raise EditError("bad")
+    before = cf.composed(c.given_name, c.family_name, c.organization)
+    setattr(c, field, _line(value, cf.NAME_PARTS[field]))
+    after = cf.composed(c.given_name, c.family_name, c.organization)
+    # a name the app put there itself – an address, a domain or a number – is nobody's choice either
+    stand_in = {a.address for a in c.addresses} | {d.domain for d in c.domains} | {p.number for p in c.phones}
+    if after and (c.name in ("", before) or c.name in stand_in):
+        c.name = after[:256]
+
+
+def add_phone(c: Contact, number, label=None) -> ContactPhone:
+    found = cf.phone(number)
+    if found is None:
+        raise EditError("phone")
+    if any(p.number_norm == found[1] for p in c.phones):
+        raise EditError("phone_here")
+    if len(c.phones) >= cf.MAX_PHONES:
+        raise EditError("phones")
+    row = ContactPhone(number=found[0], number_norm=found[1], label=_line(label, 64),
+                       position=max((p.position for p in c.phones), default=-1) + 1)
+    c.phones.append(row)
+    return row
+
+
+def add_postal(c: Contact, values) -> ContactPostal:
+    if not isinstance(values, dict):
+        raise EditError("bad")
+    parts = {k: _line(values.get(k), n) for k, n in cf.POSTAL_PARTS.items()}
+    if not (parts["street"] or parts["city"]):
+        raise EditError("postal")
+    if len(c.postals) >= cf.MAX_POSTALS:
+        raise EditError("postals")
+    row = ContactPostal(label=_line(values.get("label"), 64),
+                        position=max((p.position for p in c.postals), default=-1) + 1, **parts)
+    c.postals.append(row)
+    return row
+
+
+def add_url(c: Contact, value, label=None) -> ContactUrl:
+    address = cf.url(value) if isinstance(value, str) else None
+    if address is None:
+        raise EditError("url")
+    if any(u.url == address for u in c.urls):
+        raise EditError("url_here")
+    if len(c.urls) >= cf.MAX_URLS:
+        raise EditError("urls")
+    row = ContactUrl(url=address, label=_line(label, 64))
+    c.urls.append(row)
+    return row
+
+
+def _more(s: Session, c: Contact, op: str, ident, value, data: dict) -> str | None:
+    """The fields besides name, notes, e-mail addresses and domains. Returns the mark for undo."""
+    if op == "part":
+        set_part(c, data.get("field"), value)
+    elif op == "birthday":
+        when = cf.birthday(value)
+        if when is None:
+            raise EditError("birthday")
+        c.birthday = when or None
+    elif op == "add_phone":
+        number, label = (value.get("number"), value.get("label")) if isinstance(value, dict) else (value, None)
+        add_phone(c, number, label)
+    elif op == "phone":
+        row, found = _one(c.phones, ident), cf.phone(value)
+        if found is None:
+            raise EditError("phone")
+        if any(p.number_norm == found[1] and p is not row for p in c.phones):
+            raise EditError("phone_here")
+        row.number, row.number_norm = found
+    elif op == "phone_label":
+        _one(c.phones, ident).label = _line(value, 64)
+    elif op == "add_postal":
+        add_postal(c, value)
+    elif op == "postal":
+        row, field = _one(c.postals, ident), data.get("field")
+        if field == "label":
+            row.label = _line(value, 64)
+        elif isinstance(field, str) and field in cf.POSTAL_PARTS:
+            setattr(row, field, _line(value, cf.POSTAL_PARTS[field]))
+        else:
+            raise EditError("bad")
+    elif op == "add_url":
+        add_url(c, value)
+    elif op in ("drop_phone", "drop_postal", "drop_url"):
+        kind = op[5:]
+        rows = {"phone": c.phones, "postal": c.postals, "url": c.urls}[kind]
+        row = _one(rows, ident)
+        if kind != "url" and entries(c) == 1:
+            raise EditError("last")
+        shown = row.number if kind == "phone" else row.url if kind == "url" else ", ".join(cf.postal_lines(row))
+        dumped = _dump(row)
+        rows.remove(row)
+        s.flush()
+        return _remember(s, kind, c.id, shown, {"row": dumped})
+    else:
+        raise EditError("bad")
+    return None
 
 
 def apply(s: Session, c: Contact, data: dict) -> str | None:
@@ -134,11 +262,11 @@ def apply(s: Session, c: Contact, data: dict) -> str | None:
         d.skipped = [a for a in d.skipped or [] if a != text] or None
     elif op in ("drop_address", "drop_domain"):
         row = _one(c.addresses if op == "drop_address" else c.domains, ident)
-        if len(c.addresses) + len(c.domains) == 1:
+        if entries(c) == 1:
             raise EditError("last")
         mark = _drop_address(s, c, row) if op == "drop_address" else _drop_domain(s, c, row)
     else:
-        raise EditError("bad")
+        mark = _more(s, c, op, ident, value, data)
     c.updated_at = utcnow()
     s.flush()
     return mark
@@ -274,7 +402,10 @@ def undo(s: Session, mark: str) -> int:
     c = s.get(Contact, todo["contact"])
     if c is None:
         raise EditError("undo")
-    {"address": _undo_address, "domain": _undo_domain, "merge": _undo_merge}[todo["kind"]](s, c, todo["data"])
+    if todo["kind"] in _ROWS:
+        _undo_row(c, todo["kind"], todo["data"])
+    else:
+        {"address": _undo_address, "domain": _undo_domain, "merge": _undo_merge}[todo["kind"]](s, c, todo["data"])
     c.updated_at = utcnow()
     s.delete(row)
     s.flush()
@@ -306,10 +437,37 @@ def _undo_domain(s: Session, c: Contact, data: dict) -> None:
     _put_tags(s, d, data["tags"])
 
 
+_ROWS = {"phone": (ContactPhone, "phones"), "postal": (ContactPostal, "postals"), "url": (ContactUrl, "urls")}
+
+
+def _undo_row(c: Contact, kind: str, data: dict) -> None:
+    model, attr = _ROWS[kind]
+    rows = getattr(c, attr)
+    row = _load(model, {k: v for k, v in data["row"].items() if k not in ("id", "contact_id")})
+    if kind == "phone" and any(p.number_norm == row.number_norm for p in rows):
+        raise EditError("undo")
+    if kind == "url" and any(u.url == row.url for u in rows):
+        raise EditError("undo")
+    if len(rows) >= {"phone": cf.MAX_PHONES, "postal": cf.MAX_POSTALS, "url": cf.MAX_URLS}[kind]:
+        raise EditError("undo")
+    rows.append(row)
+
+
 # ---------------------------------------------------------------------- merge
 def _everything():
     return [selectinload(Contact.addresses).selectinload(ContactAddress.tags), selectinload(Contact.tags),
-            selectinload(Contact.domains).selectinload(ContactDomain.tags)]
+            selectinload(Contact.domains).selectinload(ContactDomain.tags),
+            selectinload(Contact.phones), selectinload(Contact.postals), selectinload(Contact.urls)]
+
+
+_PERSON = (*cf.NAME_PARTS, "birthday")
+
+
+def _more_shape(c: Contact) -> dict:
+    return {"person": [getattr(c, k) for k in _PERSON],
+            "phones": sorted([p.number_norm, p.label or ""] for p in c.phones),
+            "postals": sorted([p.label or "", *((getattr(p, k) or "") for k in cf.POSTAL_PARTS)] for p in c.postals),
+            "urls": sorted(u.url for u in c.urls)}
 
 
 def same_domain(s: Session) -> list[dict]:
@@ -341,7 +499,7 @@ def _shape(c: Contact, known: set[int]) -> dict:
     joined by themselves do not count."""
     def ids(owner):
         return sorted(t.tag_id for t in owner.tags)
-    return {"name": c.name, "notes": c.notes, "tags": ids(c),
+    return {"name": c.name, "notes": c.notes, "tags": ids(c), **_more_shape(c),
             "addresses": sorted([a.id, a.label, a.inherit_tags, ids(a)] for a in c.addresses
                                 if a.id in known or not a.is_new),
             "domains": sorted([d.id, d.include_sub, d.auto_add, ids(d)] for d in c.domains)}
@@ -363,10 +521,21 @@ def merge(s: Session, ids: list[int], name: str = "", whole: str = "") -> tuple[
     notes = "\n\n".join((f"{c.name}:\n" if c.name != name else "") + c.notes for c in rows if c.notes)
     if len(notes) > MAX_NOTES:
         raise EditError("notes")
+    # nothing is left behind: what does not fit is said before anything is put together
+    numbers: list[str] = []
+    for c in rows:
+        numbers += [p.number_norm for p in c.phones if not any(cf.same_number(p.number_norm, n) for n in numbers)]
+    if len(numbers) > cf.MAX_PHONES:
+        raise EditError("phones")
+    if sum(len(c.postals) for c in rows) > cf.MAX_POSTALS:
+        raise EditError("postals")
+    if len({u.url for c in rows for u in c.urls}) > cf.MAX_URLS:
+        raise EditError("urls")
     before = {"contacts": [{"row": _dump(c), "tags": _dump_tags(c)} for c in rows],
               "addresses": [{**{k: getattr(a, k) for k in ("id", "contact_id", "label", "inherit_tags")},
                              "tags": _dump_tags(a)} for c in rows for a in c.addresses],
-              "domains": [{"id": d.id, "contact_id": d.contact_id, "tags": _dump_tags(d)} for c in rows for d in c.domains]}
+              "domains": [{"id": d.id, "contact_id": d.contact_id, "tags": _dump_tags(d)} for c in rows for d in c.domains],
+              "more": {kind: [_dump(r) for c in rows for r in getattr(c, attr)] for kind, (_, attr) in _ROWS.items()}}
 
     def given(*tag_rows) -> dict[int, ContactTag]:
         return {t.tag_id: t for t in tag_rows}
@@ -386,11 +555,25 @@ def merge(s: Session, ids: list[int], name: str = "", whole: str = "") -> tuple[
         for a in c.addresses:       # who this was stays readable
             if c.name != name and c.name.lower() != a.address and c.name != (a.label or ""):
                 a.label = (f"{c.name} · {a.label}" if a.label else c.name)[:64]
+    for row in (*target.phones, *target.postals):       # the one that stays: whose they were stays readable too
+        row.label = _whose(target.name, name, row.label)
     for o in others:
         for a in list(o.addresses):
             target.addresses.append(a)
         for d in list(o.domains):
             target.domains.append(d)
+        # numbers, postal addresses and web pages come along, each one once; whose they were stays readable
+        for p in list(o.phones):
+            if not any(cf.same_number(p.number_norm, x.number_norm) for x in target.phones):
+                target.phones.append(ContactPhone(number=p.number, number_norm=p.number_norm, position=len(target.phones),
+                                                  label=_whose(o.name, name, p.label)))
+        for p in list(o.postals):
+            if not cf.postal_empty({k: getattr(p, k) for k in cf.POSTAL_PARTS}):
+                target.postals.append(ContactPostal(label=_whose(o.name, name, p.label), position=len(target.postals),
+                                                    **{k: getattr(p, k) for k in cf.POSTAL_PARTS}))
+        for u in list(o.urls):
+            if u.url not in {x.url for x in target.urls}:
+                target.urls.append(ContactUrl(url=u.url, label=u.label))
     s.flush()
     for o in others:
         s.expire(o)
@@ -421,6 +604,12 @@ def merge(s: Session, ids: list[int], name: str = "", whole: str = "") -> tuple[
     return target.id, _remember(s, "merge", target.id, name, before)
 
 
+def _whose(was: str, name: str, label: str | None) -> str | None:
+    if was == name:
+        return label
+    return (f"{was} · {label}" if label else was)[:64]
+
+
 def _undo_merge(s: Session, c: Contact, data: dict) -> None:
     known = {a["id"] for a in data["addresses"]}
     if _shape(c, known) != data["after"]:
@@ -435,6 +624,14 @@ def _undo_merge(s: Session, c: Contact, data: dict) -> None:
         else:
             c.name, c.notes = x["row"]["name"], x["row"]["notes"]
     s.flush()
+    for kind, (model, attr) in _ROWS.items():       # as they were, each at its contact again
+        if kind not in data.get("more", {}):
+            continue
+        getattr(c, attr).clear()
+        s.flush()
+        for old in data["more"][kind]:
+            row = _load(model, {k: v for k, v in old.items() if k not in ("id", "contact_id")})
+            getattr(contacts[old["contact_id"]], attr).append(row)
     addresses, domains = {a.id: a for a in c.addresses}, {d.id: d for d in c.domains}
     for old in data["addresses"]:
         a = addresses[old["id"]]

@@ -7,6 +7,16 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Added
 
+- **Address book: telephone numbers, postal addresses and more.** A contact now holds several
+  telephone numbers and postal addresses, each with a label, plus given name, family name, organisation,
+  job title, birthday (with or without a year) and web pages. A contact no longer needs an e-mail address:
+  a name or a telephone number is enough. The contact page saves each of the new fields at once, with undo
+  for removed entries; a tap on a number calls it on a phone, and a button copies name and postal address.
+  The list shows the organisation and the first number, finds contacts by number (however it is written),
+  town, postal code, street and organisation, and can sort by family name and show names as “family name,
+  given name” (per user). Merging contacts takes numbers, postal addresses and web pages along and gives
+  them back on undo. The app's own export (Settings → Export & import) carries the new fields (format
+  version 2; version 1 files are still read). AI clients (MCP) and the assistant do not get the new fields.
 - **Filter any view by tags:** a “Tags ▾” button above the message list narrows the current folder or
   view (such as All inboxes) to messages with one or more tags – any of them or all of them – or to
   messages without a tag. The choice shows how many messages carry each tag in this view. A click on
@@ -140,6 +150,8 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Fixed
 
+- Address book: error messages in the user's language. Errors of the address book pages (unknown contact,
+  an address or domain that belongs to another contact and others) appeared in German for English users.
 - Address book in the dark theme: text in the fields was black on dark or white. Fields now take the colours
   of the theme on every page.
 - Messages just archived, deleted or moved could come back in the list for up to 20 seconds, when the

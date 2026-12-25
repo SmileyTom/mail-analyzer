@@ -15,9 +15,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from . import __version__
+from . import contactfields as cf
 from . import contacts as cs
 from . import tags as tagging
-from .models import Contact, ContactAddress, ContactDomain, Message, MessageTag, SavedSearch, Tag
+from .models import (Contact, ContactAddress, ContactDomain, ContactPhone, ContactPostal, ContactUrl, Message,
+                     MessageTag, SavedSearch, Tag)
 from pydantic import ValidationError
 
 from .colors import norm_color
@@ -25,7 +27,7 @@ from .config import UIConfig
 from .settings import KEY as UI_KEY, KNOWN_TABS, set_user_value, user_value
 
 FORMAT = "mail-analyzer-export"
-VERSION = 1
+VERSION = 2        # 2: contacts with telephone numbers, postal addresses, web pages and more
 MODES = ("learn", "learned", "manual", "off")
 MAX_ITEMS = 20_000
 MAX_ADDRESSES = 5_000    # new contact addresses per import (each one checks the mail already there)
@@ -49,7 +51,12 @@ def export_data(s: Session) -> dict:
                 for x in s.scalars(select(SavedSearch).order_by(SavedSearch.position, SavedSearch.id))]
     people = []
     for c in s.scalars(select(Contact).options(selectinload(Contact.addresses)).order_by(func.lower(Contact.name))):
-        people.append({"name": c.name, "notes": c.notes, "tags": _names(c), "domains": [
+        people.append({"name": c.name, "notes": c.notes, "tags": _names(c), "uid": c.uid,
+                       **{k: getattr(c, k) for k in (*cf.NAME_PARTS, "birthday") if getattr(c, k)},
+                       "phones": [{"number": p.number, "label": p.label} for p in c.phones],
+                       "postals": [{"label": p.label, **{k: getattr(p, k) for k in cf.POSTAL_PARTS if getattr(p, k)}}
+                                   for p in c.postals],
+                       "urls": [{"url": u.url, "label": u.label} for u in c.urls], "domains": [
             {"domain": d.domain, "include_sub": d.include_sub, "auto_add": d.auto_add, "tags": _names(d),
              "skipped": d.skipped or []} for d in c.domains], "addresses": [
             {"address": a.address, "label": a.label, "expect_mode": a.expect_mode, "expect_dmarc": a.expect_dmarc,
@@ -139,6 +146,7 @@ def import_data(s: Session, data: dict, display: bool = False) -> dict:
 
     known = set(s.scalars(select(ContactAddress.address)))
     known_domains = set(s.scalars(select(ContactDomain.domain)))
+    known_uids = set(s.scalars(select(Contact.uid)))
     touched: list[str] = []
     for item in _list(data, "contacts"):
         fresh = []
@@ -162,14 +170,40 @@ def import_data(s: Session, data: dict, display: bool = False) -> dict:
                 continue
             known_domains.add(name)
             domains.append((name, d))
+        uid = _text(item.get("uid"), 64)
+        phones = [p for p in _seq(item.get("phones")) if isinstance(p, dict) and cf.phone(p.get("number"))]
+        postals = [p for p in _seq(item.get("postals")) if isinstance(p, dict) and not cf.postal_empty(p)]
+        name = _text(item.get("name"), 256)
         if not fresh and not domains:
-            continue
+            # a contact without e-mail address: taken once, known again by its UID. One whose
+            # addresses are all here already is in the address book: not a second time
+            listed = _seq(item.get("addresses")) or _seq(item.get("domains"))
+            if listed or not (name and (phones or postals)) or not uid or uid in known_uids:
+                continue
         notes = item.get("notes")
-        c = Contact(name=_text(item.get("name"), 256) or (fresh or domains)[0][0],
+        c = Contact(name=name or (fresh or domains)[0][0],
                     notes=str(notes)[:10_000] if isinstance(notes, (str, int, float)) and notes else None,
                     source="import")
+        if uid and uid not in known_uids:
+            c.uid = uid
+            known_uids.add(uid)
+        for key, size in cf.NAME_PARTS.items():
+            setattr(c, key, cf.clean(item.get(key), size))
+        c.birthday = cf.birthday(item["birthday"]) or None if isinstance(item.get("birthday"), str) else None
         s.add(c)
         s.flush()
+        for p in phones[:cf.MAX_PHONES]:
+            number, norm = cf.phone(p["number"])
+            if norm not in {x.number_norm for x in c.phones}:
+                c.phones.append(ContactPhone(number=number, number_norm=norm, label=cf.clean(p.get("label"), 64),
+                                             position=len(c.phones)))
+        for p in postals[:cf.MAX_POSTALS]:
+            c.postals.append(ContactPostal(label=cf.clean(p.get("label"), 64), position=len(c.postals),
+                                           **{k: cf.clean(p.get(k), n) for k, n in cf.POSTAL_PARTS.items()}))
+        for u in _seq(item.get("urls"))[:cf.MAX_URLS]:
+            address = cf.url(u.get("url")) if isinstance(u, dict) and isinstance(u.get("url"), str) else None
+            if address and address not in {x.url for x in c.urls}:
+                c.urls.append(ContactUrl(url=address, label=cf.clean(u.get("label"), 64)))
         levels = [(c, item)]
         for name, d in domains:
             row = ContactDomain(domain=name, include_sub=d.get("include_sub") is not False,

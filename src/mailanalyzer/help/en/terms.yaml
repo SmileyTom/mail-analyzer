@@ -577,3 +577,24 @@ contact-merge:
     Several contacts of the same domain become one. Addresses, notes and tags are kept. You can
     undo the last merge as long as you have not changed anything about it afterwards.
   more: contacts#zusammenfassen
+
+contact-name:
+  title: Name of the contact
+  text: >-
+    This is how the app shows the contact everywhere. If you enter a given name, a family name or
+    an organisation, the app puts the name together from them as long as you have not chosen one
+    of your own.
+  more: contacts#angaben
+
+contact-birthday:
+  title: Birthday
+  text: >-
+    With a year (1980-05-17) or without (05-17). The app stores the birthday with the contact.
+  more: contacts#angaben
+
+contact-sort:
+  title: Sorting and display
+  text: >-
+    The list sorts by given name or family name and shows names as “given name family name” or
+    “family name, given name”. A contact without a family name entered stays under its name.
+  more: contacts#liste

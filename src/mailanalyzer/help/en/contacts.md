@@ -2,28 +2,44 @@
 title: Address book and contacts
 section: contacts
 order: 10
-keywords: [automatic tags, whole domain, new addresses, review, address book, contact, contacts, known, expectation, learn, DMARC must pass, vCard, vcf, import, export, mismatch]
+keywords: [telephone, phone number, postal address, birthday, organisation, family name, sorting, automatic tags, whole domain, new addresses, review, address book, contact, contacts, known, expectation, learn, DMARC must pass, vCard, vcf, import, export, mismatch]
 summary: >-
-  Contacts remember how their mail is normally authenticated. If someone later poses as your
+  The address book holds names, e-mail addresses, telephone numbers and postal addresses. For every
+  e-mail address it remembers how its mail is normally authenticated. If someone later poses as your
   contact without being authenticated that way, the message turns red.
 ---
 
 The **Address book** is in the top bar. Contacts live only in the app, not on the mail server.
 
-[[shot:contacts-book|The address book: contacts by initial letter, and a contact with two addresses and their expectation]]
+[[shot:contacts-book|The address book: contacts by initial letter, with telephone number, e-mail address and its expectation]]
 
 ## Adding contacts {#anlegen}
 
 - **From a message:** in the open message, click **+ Add to contacts** below the sender. If the
   message is confirmed, the app remembers right away how it was authenticated. Otherwise it learns
   this from the next confirmed message from that address.
-- **By hand:** in the address book via **Add contact**.
+- **By hand:** in the address book via **Add contact**. One of these is enough: name, e-mail address,
+  domain or telephone number. A contact does not need an e-mail address.
 
-A contact can have several addresses, each with a label (“home, work …”), plus a note and [tags](#tags).
-You can also enter a [whole domain](#domains).
+A contact can have several e-mail addresses, each with a label (“home, work …”), plus
+[telephone numbers, postal addresses and more details](#angaben), a note and [tags](#tags). You can also
+enter a [whole domain](#domains).
+
+## The list {#liste}
 
 The list is sorted by initial letter. The bar of letters jumps to a letter; on the phone it is at the right
-edge. The search field narrows the list down as you type.
+edge. Below the name are the organisation and the first telephone number; a click on the number calls it
+on a phone.
+
+- **Search:** the search field narrows the list down as you type. It finds names, e-mail addresses,
+  telephone numbers, towns, postal codes, streets and organisations. A number is found however it is
+  written: `089 1234` also finds `+49 89 1234`.
+- **Sort by** given name or family name. A contact without a family name entered stays under its name;
+  the app does not guess which word the family name would be.
+- **Show as** “given name family name” or “family name, given name”. The second form applies to contacts
+  that have both a given name and a family name entered.
+
+Both settings apply only to you and are saved at once.
 
 ## Editing a contact {#bearbeiten}
 
@@ -31,8 +47,30 @@ Click the contact in the address book. **Every change is saved at once**; the to
 “Saved ✓”. New addresses and domains are added when you press Enter or click **Add address** or
 **Add domain**.
 
-Remove an address or domain with the trash icon. **Undo** in the notice takes the last step back. **Authentication
+Remove an entry with the trash icon. **Undo** in the notice takes the last step back. **Authentication
 and more** holds the settings you rarely need.
+
+## Telephone, postal address and more details {#angaben}
+
+[[shot:contacts-details|The page of a contact: telephone numbers with labels and a postal address]]
+
+| Detail | What you can enter |
+|---|---|
+| Name | This is how the app shows the contact. From a given name, family name or organisation the app puts it together by itself as long as you have not chosen a name of your own. If only an address or a number stands there so far, the composed name replaces it. |
+| Given name, family name, organisation | For sorting and for other programs. **More details** holds job title, title, name suffix and nickname. |
+| Birthday | With a year (`1980-05-17`) or without (`05-17`). The app does not accept a date in the future. |
+| Web page | One or more addresses; the app adds `https://`. |
+| Telephone | Up to 30 numbers, each with a label (“mobile, home …”). The handset calls the number on a phone. |
+| Postal address | Up to 10 postal addresses with street, postal code, town, country and a label; **Supplement and region** holds an address supplement and the state. The button next to it copies name and address, for a letter for example. |
+
+Write telephone numbers the way you like. With a country code (`+49 …`) the app recognises the same
+number in another spelling as well.
+
+If you remove the last entry of a contact, that is its only e-mail address, domain, number or postal
+address, the app asks whether the contact should be deleted.
+
+The expected authentication, tags for messages and domains belong to the e-mail addresses. A contact
+with only a telephone number or a postal address does not affect the [rating](#bewertung) of messages.
 
 ## Merging contacts {#zusammenfassen}
 
@@ -42,6 +80,11 @@ choose the name. Subdomains count to the main domain.
 
 - **Addresses** keep their expected authentication. The former name of the contact becomes the label of the
   address.
+- **Telephone numbers, postal addresses and web pages** come along, each number and each web page once.
+  Numbers and postal addresses get the former name as their label. If there would be more than 30 numbers,
+  10 postal addresses or 10 web pages together, the app does not merge and says so.
+- **Given name, family name, organisation and birthday** stay those of the contact that remains: a domain
+  usually holds different people.
 - **Notes** are put below each other.
 - **Tags** that all contacts had stay on the contact. The others go to the addresses and domains they applied
   to so far, so no address gets tags it did not have before.
@@ -156,7 +199,10 @@ At the bottom of the address book:
   Thunderbird and Google Contacts.
   Existing addresses are skipped; new ones get “Learn automatically” and are matched against
   confirmed messages you already have. At most 5 MB per file.
-- **Export all as vCard** downloads all contacts as one `.vcf` file.
+- **Export all as vCard** downloads all contacts with an e-mail address as one `.vcf` file.
+
+The vCard holds name, e-mail addresses and note. Telephone numbers, postal addresses and the other details
+are so far carried only by the way in the next paragraph.
 
 The vCard doesn't carry the expectations. For that there's
 [Settings → Export & import](/settings?tab=transfer), which brings contacts including their

@@ -585,3 +585,23 @@ contact-merge:
     erhalten. Das letzte Zusammenfassen kannst du rückgängig machen, solange du danach nichts
     daran geändert hast.
   more: contacts#zusammenfassen
+
+contact-name:
+  title: Name des Kontakts
+  text: >-
+    So zeigt die App den Kontakt überall an. Trägst du Vorname, Nachname oder Firma ein, setzt die
+    App den Namen daraus zusammen, solange du keinen eigenen gewählt hast.
+  more: contacts#angaben
+
+contact-birthday:
+  title: Geburtstag
+  text: >-
+    Mit Jahr (17.05.1980) oder ohne (17.05.). Die App speichert den Geburtstag beim Kontakt.
+  more: contacts#angaben
+
+contact-sort:
+  title: Sortierung und Anzeige
+  text: >-
+    Die Liste sortiert nach Vorname oder Nachname und zeigt Namen als „Vorname Nachname“ oder
+    „Nachname, Vorname“. Ein Kontakt ohne eingetragenen Nachnamen steht unter seinem Namen.
+  more: contacts#liste

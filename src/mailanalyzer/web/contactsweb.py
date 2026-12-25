@@ -11,12 +11,14 @@ from sqlalchemy.orm import joinedload, selectinload
 from starlette.concurrency import run_in_threadpool
 
 from .. import contactedit as ce
+from .. import contactfields as cf
 from .. import contacts as cs
 from .. import vcard
 from ..db import session_scope
-from ..models import Contact, ContactAddress, ContactDomain, Message, Tag, utcnow
+from ..models import Contact, ContactAddress, ContactDomain, ContactPhone, ContactPostal, Message, Tag, utcnow
 from ..search import ESC, contains_pattern
-from ..settings import effective_ui
+from ..i18n import EN, t as translate
+from ..settings import effective_ui, set_user_value, user_value
 
 router = APIRouter()
 
@@ -30,6 +32,40 @@ EXPECT_CHOICES = [  # (mode, label) – "learned" only shows when something was 
 def _templates():
     from . import app as webapp
     return webapp.templates
+
+
+def _lang(request: Request, s) -> str:
+    return effective_ui(s, request.app.state.config).language
+
+
+def _tr(text: str, lang: str) -> str:
+    """An error text in the user's language. "Text: value" is translated before the colon,
+    so the texts with an address or domain in them need no entry of their own."""
+    if lang == "de" or text in EN:
+        return translate(text, lang)
+    head, sep, tail = text.partition(": ")
+    return translate(head, lang) + sep + tail if sep and head in EN else text
+
+
+def _unknown(request: Request, s) -> HTTPException:
+    return HTTPException(404, _tr("Kontakt unbekannt", _lang(request, s)))
+
+
+VIEW_KEY = "contacts_view"      # UserSetting: {"sort": given|family, "show": given|family}
+
+
+def view_of(s) -> dict:
+    v = user_value(s, VIEW_KEY)
+    return {"sort": "family" if v.get("sort") == "family" else "given",
+            "show": "family" if v.get("show") == "family" else "given"}
+
+
+def _shown(c: Contact, view: dict) -> str:
+    return cf.family_first(c.name, c.given_name, c.family_name) if view["show"] == "family" else c.name
+
+
+def _sorted_by(c: Contact, view: dict) -> str:
+    return cf.sort_name(c.name, c.given_name, c.family_name, c.organization, view["sort"])
 
 
 def _wants_json(request: Request) -> bool:
@@ -65,7 +101,8 @@ def _sort_key(name: str | None) -> tuple:
 def _with_all():
     """Contacts with their addresses, domains and tags, in a handful of queries."""
     return [selectinload(Contact.addresses).selectinload(ContactAddress.tags), selectinload(Contact.tags),
-            selectinload(Contact.domains).selectinload(ContactDomain.tags)]
+            selectinload(Contact.domains).selectinload(ContactDomain.tags),
+            selectinload(Contact.phones), selectinload(Contact.postals), selectinload(Contact.urls)]
 
 
 def _mail_counts(s, addresses: list[str]) -> dict[str, int]:
@@ -81,8 +118,10 @@ def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = ""
                   tag: str = "", new: int = 0):
     with request.app.state.factory() as s:
         fresh = cs.new_addresses(s)
-        base = {"q": q, "saved": saved, "error": error, "imported": imported, "choices": EXPECT_CHOICES,
-                "fresh": fresh, "ui": effective_ui(s, request.app.state.config)}
+        ui = effective_ui(s, request.app.state.config)
+        view = view_of(s)
+        base = {"q": q, "saved": saved, "error": _tr(error, ui.language), "imported": imported,
+                "choices": EXPECT_CHOICES, "fresh": fresh, "ui": ui, "view": view}
         if new:
             rows = list(s.scalars(select(ContactAddress).options(
                 joinedload(ContactAddress.contact).selectinload(Contact.tags), selectinload(ContactAddress.tags))
@@ -97,20 +136,31 @@ def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = ""
         stmt = select(Contact).options(*_with_all()).order_by(func.lower(Contact.name))
         if q.strip():
             like = contains_pattern(q.strip().lower())
-            stmt = stmt.where(or_(func.lower(Contact.name).like(like, escape=ESC),
+            digits = cf.phone_norm(q) if sum(ch.isdigit() for ch in q) >= 3 else ""
+            texts = [func.lower(col).like(like, escape=ESC) for col in (
+                Contact.name, Contact.given_name, Contact.family_name, Contact.nickname, Contact.organization)]
+            places = or_(*(func.lower(col).like(like, escape=ESC) for col in (
+                ContactPostal.street, ContactPostal.city, ContactPostal.postal_code)))
+            numbers = [ContactPhone.number.like(like, escape=ESC)]
+            if len(digits.lstrip("+0")) >= 3:      # "089 1234" finds "+49 89 1234": the national number without its zero
+                numbers.append(ContactPhone.number_norm.like(contains_pattern(digits.lstrip("+0")), escape=ESC))
+            stmt = stmt.where(or_(*texts,
+                                  Contact.id.in_(select(ContactPhone.contact_id).where(or_(*numbers))),
+                                  Contact.id.in_(select(ContactPostal.contact_id).where(places)),
                                   Contact.id.in_(select(ContactDomain.contact_id)
                                                  .where(ContactDomain.domain.like(like, escape=ESC))),
                                   Contact.id.in_(select(ContactAddress.contact_id)
                                                  .where(ContactAddress.address.like(like, escape=ESC)))))
-        rows = sorted(s.scalars(stmt), key=lambda c: _sort_key(c.name))
+        rows = sorted(s.scalars(stmt), key=lambda c: _sort_key(_sorted_by(c, view)))
         used = {tid for c in rows for tid in cs.tag_ids_of(c)}
         chosen = int(tag) if tag.isdigit() and len(tag) < 10 else None
         if chosen is not None:
             rows = [c for c in rows if chosen in cs.tag_ids_of(c)]
         return _templates().TemplateResponse(request, "contacts.html", {
             **base, "rows": rows, "counts": _mail_counts(s, [a.address for c in rows for a in c.addresses]),
-            "letters": {c.id: _letter(c.name) for c in rows}, "tag": chosen,
-            "bar": _letter_bar({_letter(c.name) for c in rows}) if len(rows) >= BAR_FROM else [],
+            "letters": {c.id: _letter(_sorted_by(c, view)) for c in rows}, "tag": chosen,
+            "shown": {c.id: _shown(c, view) for c in rows},
+            "bar": _letter_bar({_letter(_sorted_by(c, view)) for c in rows}) if len(rows) >= BAR_FROM else [],
             "same": len(ce.same_domain(s)),
             "book_tags": [t for t in s.scalars(select(Tag).order_by(func.lower(Tag.name))) if t.id in used],
         })
@@ -128,7 +178,8 @@ def contact_edit(request: Request, contact_id: int, saved: int = 0, error: str =
     with request.app.state.factory() as s:
         c = s.scalar(select(Contact).options(*_with_all()).where(Contact.id == contact_id))
         if c is None:
-            raise HTTPException(404, "Kontakt unbekannt")
+            raise _unknown(request, s)
+        ui = effective_ui(s, request.app.state.config)
         addrs = [a.address for a in c.addresses]
         covered = {a: cs.find_domain(s, a) for a in addrs}
         orgs = {org_domain(a.rpartition("@")[2]) for a in addrs}
@@ -138,7 +189,9 @@ def contact_edit(request: Request, contact_id: int, saved: int = 0, error: str =
         return _templates().TemplateResponse(request, "contact.html", {
             "same": [g for g in ce.same_domain(s) if c.id in g["ids"] and not g["freemail"]],
             "merged": ce.last_merge(s) if merged else None, "total": sum(counts.values()), "max_notes": ce.MAX_NOTES,
-            "c": c, "addresses": list(c.addresses), "counts": counts, "saved": saved, "error": error,
+            "c": c, "addresses": list(c.addresses), "counts": counts, "saved": saved, "error": _tr(error, ui.language),
+            "birthday": cf.birthday_text(c.birthday, ui.language), "phone_labels": cf.PHONE_LABELS,
+            "postal_labels": cf.POSTAL_LABELS, "postal_lines": cf.postal_lines,
             "key_trust": _key_trust(request, s, addrs),
             "choices": EXPECT_CHOICES,
             "domains": [{"d": d, "freemail": freemail(d.domain), "similar": similar_domain(s, d.domain),
@@ -148,7 +201,7 @@ def contact_edit(request: Request, contact_id: int, saved: int = 0, error: str =
             "own_domain": {a: d for a, d in covered.items() if d is not None and d.contact_id == c.id},
             "all_tags": list(s.scalars(select(Tag).order_by(func.lower(Tag.name)))),
             "untagged": cs.untagged_mail(s, c), "applied": applied, "mark": mark, "undone": undone,
-            "ui": effective_ui(s, request.app.state.config),
+            "ui": ui,
         })
 
 
@@ -174,12 +227,12 @@ async def contact_tag_existing(request: Request, contact_id: int):
         with session_scope(request.app.state.factory) as s:
             c = s.get(Contact, contact_id)
             if c is None:
-                raise HTTPException(404, "Kontakt unbekannt")
+                raise _unknown(request, s)
             if undo:
                 try:
                     cs.untag_existing(s, c, undo)
                 except ValueError:
-                    raise HTTPException(400, "Ungültige Angabe") from None
+                    raise HTTPException(400, _tr("Ungültige Angabe", _lang(request, s))) from None
                 return {"contact_id": c.id, "undone": 1}
             n, mark = cs.tag_existing(s, c)
             return {"contact_id": c.id, "applied": n, "mark": mark}
@@ -193,7 +246,8 @@ async def contacts_review(request: Request):
     ids = {int(x) for x in form.getlist("id") if str(x).isdigit() and len(str(x)) < 12}
     action = str(form.get("action") or "")
     if action not in ("keep", "remove", "move", "tag"):
-        raise HTTPException(400, "Ungültige Angabe")
+        with request.app.state.factory() as s:
+            raise HTTPException(400, _tr("Ungültige Angabe", _lang(request, s)))
     names = [str(v) for v in form.getlist("tags") if str(v).strip()]
     target = " ".join(str(form.get("target") or "").split())[:256]
     error = ("Bitte zuerst Adressen auswählen" if not ids else "Tag-Name fehlt" if action == "tag" and not names
@@ -250,7 +304,8 @@ async def contact_save(request: Request):
     form = await request.form(max_fields=MAX_FORM)
     raw_id = str(form.get("id") or "0")
     if not raw_id.isdigit() or len(raw_id) > 12:
-        raise HTTPException(400, "Kontakt unbekannt")
+        with request.app.state.factory() as s:
+            raise HTTPException(400, _tr("Kontakt unbekannt", _lang(request, s)))
     cid = int(raw_id) or None
     name = " ".join(str(form.get("name") or "").split())[:256]
     modes = [str(form.get("new_mode") or "learn")] + [str(v) for k, v in form.multi_items() if k.startswith("mode_")]
@@ -270,24 +325,76 @@ class _Refused(Exception):
     pass
 
 
+def _plain_fields(c: Contact, form) -> None:
+    """The page without scripts: the fields of the form that it sends as a whole."""
+    try:
+        for field in cf.NAME_PARTS:
+            if field in form:
+                ce.set_part(c, field, str(form.get(field) or ""))
+        if "birthday" in form:
+            when = cf.birthday(str(form.get("birthday") or ""))
+            if when is None:
+                raise ce.EditError("birthday")
+            c.birthday = when or None
+        for row in c.phones:
+            if f"phone_{row.id}" in form:
+                found = cf.phone(str(form.get(f"phone_{row.id}") or ""))
+                if found is None:
+                    raise ce.EditError("phone")
+                row.number, row.number_norm = found
+                row.label = cf.clean(str(form.get(f"phone_label_{row.id}") or ""), 64)
+        dropped = {int(x) for x in form.getlist("drop_phone") if str(x).isdigit()}
+        for row in [p for p in c.phones if p.id in dropped]:
+            c.phones.remove(row)
+        if str(form.get("new_phone") or "").strip():
+            ce.add_phone(c, str(form.get("new_phone")), str(form.get("new_phone_label") or ""))
+        for row in c.postals:
+            for field, size in {**cf.POSTAL_PARTS, "label": 64}.items():
+                if f"postal_{field}_{row.id}" in form:
+                    setattr(row, field, cf.clean(str(form.get(f"postal_{field}_{row.id}") or ""), size))
+        dropped = {int(x) for x in form.getlist("drop_postal") if str(x).isdigit()}
+        for row in [p for p in c.postals if p.id in dropped]:
+            c.postals.remove(row)
+        new = {k: str(form.get(f"new_postal_{k}") or "") for k in (*cf.POSTAL_PARTS, "label")}
+        if not cf.postal_empty(new):
+            ce.add_postal(c, new)
+        dropped = {int(x) for x in form.getlist("drop_url") if str(x).isdigit()}
+        for row in [u for u in c.urls if u.id in dropped]:
+            c.urls.remove(row)
+        if str(form.get("new_url") or "").strip():
+            ce.add_url(c, str(form.get("new_url")))
+    except ce.EditError as exc:
+        raise _Refused(ce.ERRORS[exc.key]) from None
+
+
 def _save_contact(request: Request, form, cid: int | None, name: str):
     with session_scope(request.app.state.factory) as s:
         c = s.get(Contact, cid) if cid else None
         if cid and c is None:
-            raise HTTPException(404, "Kontakt unbekannt")
+            raise _unknown(request, s)
         new_addrs = cs.parse_addresses(str(form.get("new_address") or ""))
         new_domains = [str(d) for d in form.getlist("new_domain") if str(d).strip()][:cs.MAX_DOMAINS]
         if c is None:
             # one field for both: "anna@example.org" or a whole domain, "example.org"
             new_domains += [w for w in str(form.get("new_address") or "").replace(",", " ").replace(";", " ").split()
                             if cs.norm_domain(w)]
-            if not new_addrs and not new_domains:
-                raise _Refused("Bitte mindestens eine gültige E-Mail-Adresse oder Domain angeben")
-            c = Contact(name=name or (new_addrs or [cs.norm_domain(new_domains[0]) or new_domains[0]])[0], source="manual")
+            typed, number = str(form.get("new_address") or "").strip(), str(form.get("new_phone") or "").strip()
+            if typed and not new_addrs and not new_domains:
+                raise _Refused("Das ist keine gültige E-Mail-Adresse oder Domain")
+            if number and cf.phone(number) is None:
+                raise _Refused(ce.ERRORS["phone"])
+            first = (new_addrs or [cs.norm_domain(d) or d for d in new_domains] or [number])[0]
+            if not (name or first):
+                raise _Refused(ce.ERRORS["new"])
+            c = Contact(name=name or first, source="manual")
             s.add(c)
             s.flush()
+            if number:
+                ce.add_phone(c, number)
         else:
             c.name = name or c.name
+            _plain_fields(c, form)
+        had = ce.entries(c)
         c.notes = str(form.get("notes") or "").strip()[:ce.MAX_NOTES] or None
         c.updated_at = utcnow()
         touched: set[str] = set()
@@ -351,7 +458,7 @@ def _save_contact(request: Request, form, cid: int | None, name: str):
                 raise _Refused(str(exc)) from None
             touched.add(a)
         s.flush()
-        if not c.addresses and not c.domains:
+        if cid and had and not ce.entries(c):     # the form took the last entry away
             s.delete(c)
             s.flush()
             for a in touched:
@@ -381,8 +488,7 @@ def contact_delete(request: Request, contact_id: int):
 
 
 def _refusal(request: Request, s, key: str) -> JSONResponse:
-    from ..i18n import t as translate
-    text = translate(ce.ERRORS.get(key, ce.ERRORS["bad"]), effective_ui(s, request.app.state.config).language)
+    text = translate(ce.ERRORS.get(key, ce.ERRORS["bad"]), _lang(request, s))
     return JSONResponse({"ok": False, "error": text, "last": key == "last"}, status_code=400)
 
 
@@ -392,12 +498,24 @@ def contact_field(request: Request, contact_id: int, payload: dict = Body(...)):
     with session_scope(request.app.state.factory) as s:
         c = s.get(Contact, contact_id)
         if c is None:
-            raise HTTPException(404, "Kontakt unbekannt")
+            raise _unknown(request, s)
         try:
             return {"ok": True, "undo": ce.apply(s, c, payload)}
         except ce.EditError as exc:
             s.rollback()
             return _refusal(request, s, exc.key)
+
+
+@router.post("/contacts/view")
+def contacts_view(request: Request, payload: dict = Body(...)):
+    """How the address book sorts and shows names; saved at once, per user."""
+    with session_scope(request.app.state.factory) as s:
+        view = view_of(s)
+        for key in ("sort", "show"):
+            if payload.get(key) in ("given", "family"):
+                view[key] = payload[key]
+        set_user_value(s, VIEW_KEY, view)
+    return {"ok": True, **view}
 
 
 @router.post("/contacts/undo")
@@ -448,12 +566,13 @@ async def merge_save(request: Request):
 def contact_from_message(request: Request, message_id: int, payload: dict = Body(default={})):
     """"+ Add to contacts" in the reading pane."""
     with session_scope(request.app.state.factory) as s:
+        lang = _lang(request, s)
         m = s.get(Message, message_id)
         if m is None:
-            raise HTTPException(404, "Mail unbekannt")
+            raise HTTPException(404, _tr("Mail unbekannt", lang))
         target = payload.get("contact_id")
         if target and not (isinstance(target, int) or str(target).isdigit()):
-            return JSONResponse({"ok": False, "error": "Kontakt unbekannt"}, status_code=400)
+            return JSONResponse({"ok": False, "error": _tr("Kontakt unbekannt", lang)}, status_code=400)
         name = payload.get("name")
         try:
             ca = cs.add_from_message(s, m, name if isinstance(name, str) else None,
@@ -463,9 +582,9 @@ def contact_from_message(request: Request, message_id: int, payload: dict = Body
                 cs.add_domain(s, ca.contact, org_domain(ca.address.rpartition("@")[2]))
         except ValueError as exc:
             s.rollback()
-            return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+            return JSONResponse({"ok": False, "error": _tr(str(exc), lang)}, status_code=400)
         return {"ok": True, "contact_id": ca.contact_id, "mode": ca.expect_mode,
-                "expectation": cs.describe(ca)}
+                "expectation": cs.describe(ca, lambda text: translate(text, lang))}
 
 
 @router.get("/contacts.json")

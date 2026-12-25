@@ -50,6 +50,12 @@
   list while you type. The page of a contact saves every change at once, with
   undo for removed entries. Contacts of the same domain can be merged into one
   (preview first, undo afterwards); no address gets tags it did not have.
+* **Telephone numbers, postal addresses and more in the address book** –
+  several telephone numbers and postal addresses per contact, given and family
+  name, organisation, birthday and web pages. A contact needs no e-mail address.
+  The list finds contacts by number, town or organisation and sorts by given or
+  family name. The expected authentication stays a matter of the e-mail
+  addresses; AI clients do not get the new fields.
 * **Unsubscribe from newsletters** – only for confirmed senders you know, always
   after a question that shows where the request goes: one click (RFC 8058, only with
   a DKIM signature over the header fields; HTTPS to public addresses, no redirects),

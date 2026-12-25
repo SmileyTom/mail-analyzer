@@ -15,7 +15,8 @@
   <div id="contact-live">
   <div class="ab-title"><span class="ab-avatar big">{{ initials(c.name) }}</span>
     <div class="cp-who"><h1>{{ c.name }}</h1>
-      <span class="cp-links">{% if addresses %}<a href="/mail?view=all&q={{ ('from:' ~ addresses[0].address if addresses|length == 1 and not domains else 'contact:"' ~ c.name|replace('"', '') ~ '"')|urlencode }}">{{ _("Mails: {n}", n=total) }}</a>{% endif %}
+      {% if c.organization and c.organization != c.name or c.job_title %}<p class="cp-org muted">{{ [c.job_title, c.organization if c.organization != c.name else none]|select|join(" · ") }}</p>{% endif %}
+      <span class="cp-links">{% if c.phones %}<a href="tel:{{ c.phones[0].number_norm|replace('#', '%23') }}">{{ icon("phone") }} {{ c.phones[0].number }}</a>{% endif %}{% if addresses %}<a href="/mail?view=all&q={{ ('from:' ~ addresses[0].address if addresses|length == 1 and not domains else 'contact:"' ~ c.name|replace('"', '') ~ '"')|urlencode }}">{{ _("Mails: {n}", n=total) }}</a>{% endif %}
         {% if compose_on() and addresses %}<a href="/compose?to={{ addresses[0].address|urlencode }}&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener">{{ icon("compose") }} {{ _("Neue E-Mail") }}</a>{% endif %}</span></div></div>
 
   {% if merged %}<form method="post" action="/contacts/undo" class="notice ok ab-apply"><input type="hidden" name="mark" value="{{ merged.mark }}">
@@ -36,15 +37,79 @@
     <input type="hidden" name="with_tags" value="1">
 
     <section class="cf-card">
-      <h2>{{ _("Kontakt") }}</h2>
-      {% call field(_("Name"), id="cf-name") %}<input type="text" id="cf-name" name="name" value="{{ c.name }}" maxlength="256" required data-op="name" data-k="name">{% endcall %}
+      <h2>{{ icon("person") }} {{ _("Kontakt") }}</h2>
+      {% call field(_("Name"), "contact-name", "cf-name") %}<input type="text" id="cf-name" name="name" value="{{ c.name }}" maxlength="256" required data-op="name" data-k="name">{% endcall %}
+      {% call field(_("Vorname"), id="cf-given") %}<input type="text" id="cf-given" name="given_name" value="{{ c.given_name or '' }}" maxlength="128" data-op="part" data-field="given_name" data-k="given_name">{% endcall %}
+      {% call field(_("Nachname"), id="cf-family") %}<input type="text" id="cf-family" name="family_name" value="{{ c.family_name or '' }}" maxlength="128" data-op="part" data-field="family_name" data-k="family_name">{% endcall %}
+      {% call field(_("Firma"), id="cf-org") %}<input type="text" id="cf-org" name="organization" value="{{ c.organization or '' }}" maxlength="256" data-op="part" data-field="organization" data-k="organization">{% endcall %}
+      {% call field(_("Geburtstag"), "contact-birthday", "cf-bday") %}<input type="text" id="cf-bday" name="birthday" value="{{ birthday }}" maxlength="10" inputmode="numeric" autocomplete="off" placeholder="{{ _("TT.MM.JJJJ") }}" data-op="birthday" data-k="birthday">{% endcall %}
       {% call field(_("Tags"), "contact-tags") %}{{ tagfield("tag_c", c.tags, level="c") }}{% endcall %}
       {% call field(_("Notiz"), id="cf-notes") %}<textarea id="cf-notes" name="notes" rows="{{ [3, [(c.notes or '').count('\n') + 1, 12]|min]|max }}" maxlength="{{ max_notes }}" data-op="notes" data-k="notes">
 {{ c.notes or '' }}</textarea>{% endcall %}
+      {% call field(_("Webseite"), id="cf-url") %}
+        {% for u in c.urls %}<span class="cf-url"><a href="{{ u.url }}" target="_blank" rel="noopener noreferrer">{{ icon("globe") }} {{ u.url|replace("https://", "")|replace("http://", "") }}</a><button type="button" class="cf-drop" data-drop="url" data-id="{{ u.id }}" title="{{ _("Entfernen") }}" aria-label="{{ _("Entfernen") }}: {{ u.url }}">{{ icon("trash") }}</button><noscript><label class="check small"><input type="checkbox" name="drop_url" value="{{ u.id }}"> {{ _("entfernen") }}</label></noscript></span>{% endfor %}
+        <span class="cf-add cf-inline" data-add="add_url"><input type="text" id="cf-url" name="new_url" maxlength="1024" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="example.org" data-k="add-url"><button type="button">{{ _("Hinzufügen") }}</button></span>
+      {% endcall %}
+      <details class="cf-more" data-k="more-name"{% if c.job_title or c.prefix or c.suffix or c.nickname %} open{% endif %}>
+        <summary>{{ _("Weitere Angaben") }}</summary>
+        {% call field(_("Position"), id="cf-job") %}<input type="text" id="cf-job" name="job_title" value="{{ c.job_title or '' }}" maxlength="128" data-op="part" data-field="job_title" data-k="job_title">{% endcall %}
+        {% call field(_("Titel"), id="cf-prefix") %}<input type="text" id="cf-prefix" name="prefix" value="{{ c.prefix or '' }}" maxlength="64" placeholder="Dr." data-op="part" data-field="prefix" data-k="prefix">{% endcall %}
+        {% call field(_("Namenszusatz"), id="cf-suffix") %}<input type="text" id="cf-suffix" name="suffix" value="{{ c.suffix or '' }}" maxlength="64" data-op="part" data-field="suffix" data-k="suffix">{% endcall %}
+        {% call field(_("Spitzname"), id="cf-nick") %}<input type="text" id="cf-nick" name="nickname" value="{{ c.nickname or '' }}" maxlength="128" data-op="part" data-field="nickname" data-k="nickname">{% endcall %}
+      </details>
+    </section>
+
+    <datalist id="cf-phone-labels">{% for l in phone_labels %}<option value="{{ _(l) }}">{% endfor %}</datalist>
+    <datalist id="cf-postal-labels">{% for l in postal_labels %}<option value="{{ _(l) }}">{% endfor %}</datalist>
+    <section class="cf-card" id="telefon">
+      <h2>{{ icon("phone") }} {{ _("Telefon") }}{% if c.phones|length > 1 %} <span class="muted">{{ c.phones|length }}</span>{% endif %}</h2>
+      {% for ph in c.phones %}
+      <div class="cf-item cf-pair">
+        <input type="tel" name="phone_{{ ph.id }}" value="{{ ph.number }}" maxlength="64" autocomplete="off" aria-label="{{ _("Telefonnummer") }}" data-op="phone" data-id="{{ ph.id }}" data-k="phone-{{ ph.id }}">
+        <input type="text" name="phone_label_{{ ph.id }}" value="{{ ph.label or '' }}" maxlength="64" list="cf-phone-labels" placeholder="{{ _("mobil, privat …") }}" aria-label="{{ _("Bezeichnung") }}: {{ ph.number }}" data-op="phone_label" data-id="{{ ph.id }}" data-k="phone-label-{{ ph.id }}">
+        <a class="cf-act" href="tel:{{ ph.number_norm|replace('#', '%23') }}" title="{{ _("Anrufen") }}" aria-label="{{ _("Anrufen") }}: {{ ph.number }}">{{ icon("phone") }}</a>
+        <button type="button" class="cf-drop" data-drop="phone" data-id="{{ ph.id }}" title="{{ _("Entfernen") }}" aria-label="{{ _("Entfernen") }}: {{ ph.number }}">{{ icon("trash") }}</button>
+        <noscript><label class="check small"><input type="checkbox" name="drop_phone" value="{{ ph.id }}"> {{ _("entfernen") }}</label></noscript>
+      </div>
+      {% endfor %}
+      <div class="cf-add cf-pair" data-add="add_phone">
+        <input type="tel" name="new_phone" maxlength="64" autocomplete="off" placeholder="+49 …" aria-label="{{ _("weitere Telefonnummer") }}" data-part="number" data-k="add-phone">
+        <input type="text" name="new_phone_label" maxlength="64" list="cf-phone-labels" placeholder="{{ _("mobil, privat …") }}" aria-label="{{ _("Bezeichnung") }}" data-part="label" data-k="add-phone-label">
+        <button type="button">{{ _("Nummer hinzufügen") }}</button>
+      </div>
+    </section>
+
+    <section class="cf-card" id="anschriften">
+      <h2>{{ icon("home") }} {{ _("Anschrift") }}{% if c.postals|length > 1 %} <span class="muted">{{ c.postals|length }}</span>{% endif %}</h2>
+      {% for po in c.postals %}{% set lines = postal_lines(po) %}
+      <div class="cf-item">
+        <div class="cf-head">
+          <span class="cf-what">{{ lines|join(", ") or _("Anschrift") }}</span>{% if po.label %} <span class="ab-label">{{ po.label }}</span>{% endif %}
+          <button type="button" class="cf-drop cf-copy" data-copy="{{ ([c.name] + lines)|join("\n") }}" title="{{ _("Anschrift kopieren") }}" aria-label="{{ _("Anschrift kopieren") }}">{{ icon("copy") }}</button>
+          <button type="button" class="cf-drop cf-next" data-drop="postal" data-id="{{ po.id }}" title="{{ _("Entfernen") }}" aria-label="{{ _("Entfernen") }}: {{ lines|join(", ") }}">{{ icon("trash") }}</button>
+          <noscript><label class="check small"><input type="checkbox" name="drop_postal" value="{{ po.id }}"> {{ _("entfernen") }}</label></noscript>
+        </div>
+        {% call field(_("Straße"), id="cf-ps" ~ po.id) %}<input type="text" id="cf-ps{{ po.id }}" name="postal_street_{{ po.id }}" value="{{ po.street or '' }}" maxlength="256" data-op="postal" data-field="street" data-id="{{ po.id }}" data-k="postal-street-{{ po.id }}">{% endcall %}
+        {% call field(_("PLZ und Ort"), id="cf-pz" ~ po.id) %}<span class="cf-zip"><input type="text" id="cf-pz{{ po.id }}" name="postal_postal_code_{{ po.id }}" value="{{ po.postal_code or '' }}" maxlength="32" aria-label="{{ _("PLZ") }}" data-op="postal" data-field="postal_code" data-id="{{ po.id }}" data-k="postal-postal_code-{{ po.id }}"><input type="text" name="postal_city_{{ po.id }}" value="{{ po.city or '' }}" maxlength="128" aria-label="{{ _("Ort") }}" data-op="postal" data-field="city" data-id="{{ po.id }}" data-k="postal-city-{{ po.id }}"></span>{% endcall %}
+        {% call field(_("Land"), id="cf-pc" ~ po.id) %}<input type="text" id="cf-pc{{ po.id }}" name="postal_country_{{ po.id }}" value="{{ po.country or '' }}" maxlength="128" data-op="postal" data-field="country" data-id="{{ po.id }}" data-k="postal-country-{{ po.id }}">{% endcall %}
+        {% call field(_("Bezeichnung"), id="cf-pl" ~ po.id) %}<input type="text" id="cf-pl{{ po.id }}" name="postal_label_{{ po.id }}" value="{{ po.label or '' }}" maxlength="64" list="cf-postal-labels" placeholder="{{ _("privat, Arbeit …") }}" data-op="postal" data-field="label" data-id="{{ po.id }}" data-k="postal-label-{{ po.id }}">{% endcall %}
+        <details class="cf-more" data-k="more-postal-{{ po.id }}"{% if po.extended or po.region %} open{% endif %}>
+          <summary>{{ _("Zusatz und Region") }}</summary>
+          {% call field(_("Adresszusatz"), id="cf-pe" ~ po.id) %}<input type="text" id="cf-pe{{ po.id }}" name="postal_extended_{{ po.id }}" value="{{ po.extended or '' }}" maxlength="256" data-op="postal" data-field="extended" data-id="{{ po.id }}" data-k="postal-extended-{{ po.id }}">{% endcall %}
+          {% call field(_("Bundesland / Region"), id="cf-pr" ~ po.id) %}<input type="text" id="cf-pr{{ po.id }}" name="postal_region_{{ po.id }}" value="{{ po.region or '' }}" maxlength="128" data-op="postal" data-field="region" data-id="{{ po.id }}" data-k="postal-region-{{ po.id }}">{% endcall %}
+        </details>
+      </div>
+      {% endfor %}
+      <div class="cf-add cf-postal-add" data-add="add_postal">
+        <input type="text" name="new_postal_street" maxlength="256" placeholder="{{ _("Straße und Hausnummer") }}" aria-label="{{ _("Straße und Hausnummer") }}" data-part="street" data-k="add-postal">
+        <input type="text" name="new_postal_postal_code" maxlength="32" placeholder="{{ _("PLZ") }}" aria-label="{{ _("PLZ") }}" data-part="postal_code" data-k="add-postal-code" class="cf-short">
+        <input type="text" name="new_postal_city" maxlength="128" placeholder="{{ _("Ort") }}" aria-label="{{ _("Ort") }}" data-part="city" data-k="add-postal-city">
+        <button type="button">{{ _("Anschrift hinzufügen") }}</button>
+      </div>
     </section>
 
     <section class="cf-card" id="adressen">
-      <h2>{{ _("Adressen") }}{% if addresses|length > 1 %} <span class="muted">{{ addresses|length }}</span>{% endif %}</h2>
+      <h2>{{ icon("mail") }} {{ _("E-Mail-Adressen") }}{% if addresses|length > 1 %} <span class="muted">{{ addresses|length }}</span>{% endif %}</h2>
       {% if addresses|length > 20 %}<input type="search" class="cf-filter" data-cf-filter data-k="filter" placeholder="{{ _("Adresse suchen") }}" aria-label="{{ _("Adresse suchen") }}">{% endif %}
       {% for a in addresses %}
       {% set bad = a.last_result == "mismatch" %}{% set dom = own_domain.get(a.address) %}{% set above = c.tags|list + (dom.tags|list if dom else []) %}

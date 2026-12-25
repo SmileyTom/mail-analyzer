@@ -134,6 +134,22 @@ def prepare(url: str, ai_port: int) -> str:
         with session_scope(factory) as s:
             for mid in (ANNA, STADTWERKE):
                 contacts.add_from_message(s, s.get(Message, mid))
+            from sqlalchemy import select
+            from mailanalyzer import contactedit
+            from mailanalyzer.models import Contact
+            anna = s.scalar(select(Contact).where(Contact.name.like("Anna%")))
+            if anna is not None:       # telephone, postal address and birthday (all invented)
+                for data in ({"op": "part", "field": "given_name", "value": "Anna"},
+                             {"op": "part", "field": "family_name", "value": anna.name.split()[-1]},
+                             {"op": "add_phone", "value": {"number": "+49 30 23125 417", "label": "mobile"}},
+                             {"op": "add_phone", "value": {"number": "030 23125 400", "label": "home"}},
+                             {"op": "add_postal", "value": {"street": "Musterstraße 12", "postal_code": "12345",
+                                                            "city": "Musterstadt", "label": "home"}},
+                             {"op": "birthday", "value": "17.05.1984"}):
+                    contactedit.apply(s, anna, data)
+            practice = Contact(name="Praxis Dr. Beispiel", organization="Praxis Dr. Beispiel", source="manual")
+            s.add(practice)
+            contactedit.add_phone(practice, "030 23125 120", "work")
             tags = {name: Tag(name=name, color=color) for name, color in TAGS}
             s.add_all(tags.values())
             s.flush()

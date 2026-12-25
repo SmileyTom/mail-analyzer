@@ -11,6 +11,7 @@ Content and location are kept apart:
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import (
@@ -539,6 +540,7 @@ class Contact(Base):
     """Address book entry (local, never written to a server)."""
 
     __tablename__ = "contact"
+    __table_args__ = (UniqueConstraint("owner_id", "uid", name="uq_contact_owner_uid"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(256), default="")
@@ -547,12 +549,82 @@ class Contact(Base):
     owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # ``name`` is what the app shows; the parts are for sorting and for other programs (vCard N)
+    given_name: Mapped[str | None] = mapped_column(String(128))
+    family_name: Mapped[str | None] = mapped_column(String(128))
+    prefix: Mapped[str | None] = mapped_column(String(64))             # "Dr."
+    suffix: Mapped[str | None] = mapped_column(String(64))             # "jr."
+    nickname: Mapped[str | None] = mapped_column(String(128))
+    organization: Mapped[str | None] = mapped_column(String(256))
+    job_title: Mapped[str | None] = mapped_column(String(128))
+    birthday: Mapped[str | None] = mapped_column(String(10))           # "1980-05-17", without a year "--05-17"
+    uid: Mapped[str] = mapped_column(String(64), default=lambda: str(uuid.uuid4()))   # stays, for vCard and devices
+    extra: Mapped[list | None] = mapped_column(JSON)                   # vCard lines the app does not know, kept as they came
 
     addresses: Mapped[list["ContactAddress"]] = relationship(
         back_populates="contact", cascade="all, delete-orphan", order_by="ContactAddress.id")
+    phones: Mapped[list["ContactPhone"]] = relationship(
+        back_populates="contact", cascade="all, delete-orphan", order_by="ContactPhone.position, ContactPhone.id")
+    postals: Mapped[list["ContactPostal"]] = relationship(
+        back_populates="contact", cascade="all, delete-orphan", order_by="ContactPostal.position, ContactPostal.id")
+    urls: Mapped[list["ContactUrl"]] = relationship(
+        back_populates="contact", cascade="all, delete-orphan", order_by="ContactUrl.id")
     domains: Mapped[list["ContactDomain"]] = relationship(
         back_populates="contact", cascade="all, delete-orphan", order_by="ContactDomain.domain")
     tags: Mapped[list["ContactTag"]] = relationship(cascade="all, delete-orphan", order_by="ContactTag.id")
+
+
+class ContactPhone(Base):
+    """A telephone number of a contact."""
+
+    __tablename__ = "contact_phone"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    contact_id: Mapped[int] = mapped_column(ForeignKey("contact.id", ondelete="CASCADE"), index=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
+    number: Mapped[str] = mapped_column(String(64))                    # as typed
+    number_norm: Mapped[str] = mapped_column(String(32), index=True)   # digits, "+" in front: to search and compare
+    label: Mapped[str | None] = mapped_column(String(64))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    contact: Mapped[Contact] = relationship(back_populates="phones")
+
+
+class ContactPostal(Base):
+    """A postal address of a contact."""
+
+    __tablename__ = "contact_postal"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    contact_id: Mapped[int] = mapped_column(ForeignKey("contact.id", ondelete="CASCADE"), index=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
+    label: Mapped[str | None] = mapped_column(String(64))
+    street: Mapped[str | None] = mapped_column(String(256))
+    extended: Mapped[str | None] = mapped_column(String(256))          # c/o, floor
+    postal_code: Mapped[str | None] = mapped_column(String(32))
+    city: Mapped[str | None] = mapped_column(String(128))
+    region: Mapped[str | None] = mapped_column(String(128))
+    country: Mapped[str | None] = mapped_column(String(128))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    contact: Mapped[Contact] = relationship(back_populates="postals")
+
+
+class ContactUrl(Base):
+    """A web page of a contact."""
+
+    __tablename__ = "contact_url"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    contact_id: Mapped[int] = mapped_column(ForeignKey("contact.id", ondelete="CASCADE"), index=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
+    url: Mapped[str] = mapped_column(String(1024))
+    label: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    contact: Mapped[Contact] = relationship(back_populates="urls")
 
 
 class ContactDomain(Base):
@@ -979,7 +1051,7 @@ class DecryptedText(Base):
 
 # Models whose rows belong to a user directly (column owner_id).
 OWNED = (Account, AccountRecord, Tag, SavedSearch, AuthCredential, AuthSession, Contact, ContactAddress,
-         ContactDomain, ContactTag, ListUnsubscribe,
+         ContactDomain, ContactTag, ContactPhone, ContactPostal, ContactUrl, ListUnsubscribe,
          ApiToken, McpCall, AiOpinion, AiUsage, MessageAccess, MessageUserState, UserSetting, Keyring, UserKey,
          DecryptedText)
 # Rows reached through an account the user owns.

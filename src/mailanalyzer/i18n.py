@@ -3151,3 +3151,44 @@ EN.update({  # 1.9.0: notifications (web push, Home Assistant webhook per user)
     "Bitte nur Hostnamen eintragen, zum Beispiel push.example.org.": "Please enter host names only, for example push.example.org.",
     "Bitte eine Webhook-Adresse eintragen.": "Please enter a webhook address.",
 })
+
+# ------------------------------------------------------------- address book: telephone, postal address and more
+EN.update({
+    "Adresszusatz": "Address supplement", "Anrufen": "Call", "Anschrift": "Postal address",
+    "Anschrift hinzufügen": "Add postal address", "Anschrift kopieren": "Copy postal address", "Anzeigen als": "Show as",
+    "Bitte als Datum angeben, zum Beispiel 17.05.1980 oder 17.05.": "Please enter a date, for example 1980-05-17 or 05-17",
+    "Bitte einen Namen, eine E-Mail-Adresse, eine Domain oder eine Telefonnummer angeben":
+        "Please enter a name, an e-mail address, a domain or a telephone number",
+    "Bitte mindestens Straße oder Ort angeben": "Please enter at least a street or a town",
+    "Bundesland / Region": "State / region",
+    "Das ist keine gültige Telefonnummer": "This is not a valid telephone number",
+    "Das ist keine gültige Webadresse": "This is not a valid web address",
+    "Diese Nummer steht schon hier": "This number is already here",
+    "Diese Webadresse steht schon hier": "This web address is already here",
+    "E-Mail-Adressen": "E-mail addresses",
+    "Eines davon genügt: Name, E-Mail-Adresse, Domain oder Telefonnummer. Alles Weitere trägst du danach beim Kontakt ein.":
+        "One of them is enough: name, e-mail address, domain or telephone number. You enter everything else at the contact afterwards.",
+    "Firma": "Organisation", "Geburtstag": "Birthday",
+    "Kontakte liegen nur in der App. Für jede E-Mail-Adresse merkt sich die App, wie ihre Mails normalerweise bestätigt sind – eine Mail, die sich als Kontakt ausgibt, aber anders bestätigt ist, wird rot markiert.":
+        "Contacts are stored in the app only. For every e-mail address the app remembers how its mail is normally authenticated – a message that claims to be a contact but is authenticated differently is marked red.",
+    "Mehr als 10 Anschriften sind an einem Kontakt nicht möglich": "A contact cannot have more than 10 postal addresses",
+    "Mehr als 10 Webadressen sind an einem Kontakt nicht möglich": "A contact cannot have more than 10 web addresses",
+    "Mehr als 30 Nummern sind an einem Kontakt nicht möglich": "A contact cannot have more than 30 numbers",
+    "Nachname": "Family name", "Nachname, Vorname": "Family name, given name",
+    "Name, Adresse, Nummer oder Ort suchen": "Search name, address, number or town",
+    "Namenszusatz": "Name suffix", "Nummer hinzufügen": "Add number", "Ort": "Town", "PLZ": "Postal code",
+    "PLZ und Ort": "Postal code and town", "Position": "Job title", "Spitzname": "Nickname", "Straße": "Street",
+    "Straße und Hausnummer": "Street and number", "TT.MM.JJJJ": "YYYY-MM-DD", "Telefon": "Telephone",
+    "Telefonnummer": "Telephone number", "Titel": "Title", "Vorname": "Given name",
+    "Vorname Nachname": "Given name family name", "Webseite": "Web page", "Weitere Angaben": "More details",
+    "Zusatz und Region": "Supplement and region", "mobil, privat …": "mobile, home …",
+    "weitere Telefonnummer": "another telephone number", "Sortieren nach": "Sort by",
+    "mobil": "mobile", "privat": "home", "Arbeit": "work", "Fax": "fax",
+    # errors with an address or a domain after the colon (contactsweb._tr)
+    "Domain gehört schon zu einem anderen Kontakt": "The domain already belongs to another contact",
+    "Adresse gehört schon zu einem anderen Kontakt": "The address already belongs to another contact",
+    "Die Mail hat keine gültige Absenderadresse": "The message has no valid sender address",
+    "Das ist keine gültige Domain": "This is not a valid domain",
+    "Noch nichts gelernt": "Nothing learned yet", "unbekannte Erwartung": "unknown expectation",
+    "Das ist keine gültige E-Mail-Adresse oder Domain": "This is not a valid e-mail address or domain",
+})

@@ -39,10 +39,10 @@
   <div class="ab-head">
     <h1>{{ _("Adressbuch") }}{% if rows %} <span class="muted ab-total">{{ rows|length }}</span>{% endif %}</h1>
     <form method="get" action="/contacts" class="ab-search" role="search">
-      <input type="search" name="q" value="{{ q }}" placeholder="{{ _("Name oder Adresse suchen") }}" aria-label="{{ _("Name oder Adresse suchen") }}" data-ab-filter>
+      <input type="search" name="q" value="{{ q }}" placeholder="{{ _("Name, Adresse, Nummer oder Ort suchen") }}" aria-label="{{ _("Name, Adresse, Nummer oder Ort suchen") }}" data-ab-filter>
     </form>
   </div>
-  <p class="s-intro">{{ _("Kontakte liegen nur in der App. Für jede Adresse merkt sich die App, wie ihre Mails normalerweise bestätigt sind – eine Mail, die sich als Kontakt ausgibt, aber anders bestätigt ist, wird rot markiert.") }}</p>
+  <p class="s-intro">{{ _("Kontakte liegen nur in der App. Für jede E-Mail-Adresse merkt sich die App, wie ihre Mails normalerweise bestätigt sind – eine Mail, die sich als Kontakt ausgibt, aber anders bestätigt ist, wird rot markiert.") }}</p>
 
   {% if fresh %}<p class="notice ab-apply"><span>{{ _("Automatisch dazugekommene neue Adressen: {n}", n=fresh) }}</span> <a class="btn" href="/contacts?new=1">{{ _("Sichten") }}</a></p>{% endif %}
   {% if book_tags %}<nav class="ab-tagnav" aria-label="{{ _("Nach Tag filtern") }}">{% for t in book_tags %}<a class="tag{% if tag == t.id %} on{% endif %}" data-tag-color="{{ t.color }}" href="/contacts{% if tag != t.id %}?tag={{ t.id }}{% endif %}"{% if tag == t.id %} aria-current="true"{% endif %}>{{ t.name }}{% if tag == t.id %} ×{% endif %}</a>{% endfor %}</nav>{% endif %}
@@ -51,11 +51,18 @@
     <summary><span class="plus">＋</span> {{ _("Kontakt hinzufügen") }}</summary>
     <form method="post" action="/contacts" class="ab-add-form">
       <label>{{ _("Name") }} <input type="text" name="name" maxlength="256"></label>
-      <label>{{ _("E-Mail-Adresse oder Domain") }} <input type="text" name="new_address" maxlength="512" required autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="email" placeholder="name@example.org"></label>
+      <label>{{ _("E-Mail-Adresse oder Domain") }} <input type="text" name="new_address" maxlength="512" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="email" placeholder="name@example.org"></label>
+      <label>{{ _("Telefon") }} <input type="tel" name="new_phone" maxlength="64" autocomplete="off" placeholder="+49 …"></label>
       <label>{{ _("Erwartete Bestätigung") }} <select name="new_mode">{% for v, l in choices %}<option value="{{ v }}">{{ _(l) }}</option>{% endfor %}</select></label>
       <button type="submit" class="primary">{{ _("Hinzufügen") }}</button>
     </form>
+    <p class="muted small">{{ _("Eines davon genügt: Name, E-Mail-Adresse, Domain oder Telefonnummer. Alles Weitere trägst du danach beim Kontakt ein.") }}</p>
   </details>
+  {% if rows|length > 1 %}<div class="ab-view">
+    <label>{{ _("Sortieren nach") }} <select data-ab-view="sort"><option value="given"{% if view.sort == "given" %} selected{% endif %}>{{ _("Vorname") }}</option><option value="family"{% if view.sort == "family" %} selected{% endif %}>{{ _("Nachname") }}</option></select></label>
+    <label>{{ _("Anzeigen als") }} <select data-ab-view="show"><option value="given"{% if view.show == "given" %} selected{% endif %}>{{ _("Vorname Nachname") }}</option><option value="family"{% if view.show == "family" %} selected{% endif %}>{{ _("Nachname, Vorname") }}</option></select></label>
+    {{ help_link("contact-sort") }}
+  </div>{% endif %}
 
   {% if same %}<p class="ab-merge"><a href="/contacts/merge">{{ icon("merge") }} {{ _("Kontakte zusammenfassen …") }}</a> <span class="muted">{{ _("Domains mit mehreren Kontakten: {n}", n=same) }}</span> {{ help_link("contact-merge") }}</p>{% endif %}
   {% if rows %}
@@ -66,10 +73,14 @@
     {% set first = letters[c.id] %}
     {% if first != ns.letter %}{% set ns.letter = first %}<div class="ab-letter" data-letter="{{ first }}" id="letter-{{ first|replace('#', '0') }}">{{ first }}</div>{% endif %}
     {% set bad = c.addresses|selectattr("last_result", "equalto", "mismatch")|list %}
-    <div class="ab-row{% if bad %} bad{% endif %}" data-ab-text="{{ (c.name ~ ' ' ~ c.addresses|map(attribute='address')|join(' ') ~ ' ' ~ c.addresses|map(attribute='label')|select|join(' ') ~ ' ' ~ c.domains|map(attribute='domain')|join(' '))|lower }}">
+    <div class="ab-row{% if bad %} bad{% endif %}" data-ab-text="{{ ([c.name, c.given_name, c.family_name, c.nickname, c.organization]|select|join(' ') ~ ' ' ~ c.addresses|map(attribute='address')|join(' ') ~ ' ' ~ c.addresses|map(attribute='label')|select|join(' ') ~ ' ' ~ c.domains|map(attribute='domain')|join(' ') ~ ' ' ~ c.phones|map(attribute='number')|join(' ') ~ ' ' ~ c.postals|map(attribute='city')|select|join(' ') ~ ' ' ~ c.postals|map(attribute='postal_code')|select|join(' ') ~ ' ' ~ c.postals|map(attribute='street')|select|join(' '))|lower }}" data-ab-digits="{{ c.phones|map(attribute='number_norm')|join(' ')|replace('+', '') }}">
       <span class="ab-avatar">{{ initials(c.name) }}</span>
       <div class="ab-main">
-        <a class="ab-name" href="/contacts/{{ c.id }}">{{ c.name }}</a> {{ tagshow(c.tags) }}
+        <a class="ab-name" href="/contacts/{{ c.id }}">{{ shown[c.id] }}</a> {{ tagshow(c.tags) }}
+        {% if c.organization and c.organization != c.name or c.phones %}<div class="ab-line ab-facts">
+          {% if c.organization and c.organization != c.name %}<span class="muted">{{ c.organization }}</span>{% endif %}
+          {% if c.phones %}<a class="ab-phone" href="tel:{{ c.phones[0].number_norm|replace('#', '%23') }}">{{ icon("phone") }} {{ c.phones[0].number }}</a>{% if c.phones[0].label %} <span class="ab-label">{{ c.phones[0].label }}</span>{% endif %}{% if c.phones|length > 1 %} <span class="muted">+{{ c.phones|length - 1 }}</span>{% endif %}{% endif %}
+        </div>{% endif %}
         {% for d in c.domains %}<div class="ab-line"><span class="ab-addr-text">@{{ d.domain }}</span> <span class="ab-label">{{ _("ganze Domain") }}</span> {{ tagshow(d.tags) }}</div>{% endfor %}
         {% for a in c.addresses[:8 if c.addresses|length > 10 else 10] %}
         <div class="ab-line">
