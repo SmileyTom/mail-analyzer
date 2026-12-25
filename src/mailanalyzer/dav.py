@@ -28,7 +28,9 @@ from . import tenancy, vcard
 from .models import (Contact, ContactAddress, ContactChange, ContactPhone, ContactPhoto, ContactPostal, ContactUrl,
                      DavResource, utcnow)
 
-BOOK = "kontakte"                 # the one address book of a user
+BOOK = "kontakte"                 # the address book of a user: own contacts and those shared for writing
+READ_BOOK = "nur-lesen"           # contacts other users share for reading only: devices cannot change them
+BOOKS = (BOOK, READ_BOOK)
 MAX_CARD = 1_000_000              # bytes of a card a device sends (a photo is most of it)
 MAX_EMAILS = 20                   # addresses of a contact a device is given
 MAX_GROUP = 64_000                # bytes of a card that is not a contact (a group)
@@ -59,12 +61,20 @@ def etag(c: Contact) -> str:
 _MISSING = object()
 
 
+def read_only_note(s: Session, c: Contact) -> str:
+    """The line devices show at a contact they cannot change."""
+    from . import sharing
+    return f"Nur lesen / read only · {sharing.owner_name(s, c)}".rstrip(" ·")
+
+
 def card_text(s: Session, c: Contact, photo=_MISSING) -> str:
     """The card of a contact. ``photo``: its picture where the caller fetched it already."""
     if photo is _MISSING:
         row = contactphoto.get(s, c)
         photo = row.data if row is not None else None
     card = ci.as_card(c, ("image/jpeg", photo) if photo else None)
+    if c.shared_level == "read":      # said where every device shows it; only in what devices get
+        card.notes = read_only_note(s, c) + ("\n" + card.notes if card.notes else "")
     card.emails = [(a.address, a.label) for a in shown_addresses(c)]
     # categories a device gave the card travel in the kept lines (the app has no field for them)
     kept = []
@@ -82,33 +92,45 @@ def _loaded():
             selectinload(Contact.urls)]
 
 
-def contact_named(s: Session, name: str) -> Contact | None:
-    return s.scalar(select(Contact).options(*_loaded()).where(Contact.dav_name == name))
+def _in_book(book: str):
+    """Which contacts an address book holds."""
+    return Contact.shared_level == "read" if book == READ_BOOK else \
+        ((Contact.shared_level.is_(None)) | (Contact.shared_level != "read"))
+
+
+def has_read_book(s: Session) -> bool:
+    return s.scalar(select(Contact.id).where(_in_book(READ_BOOK)).limit(1)) is not None
+
+
+def contact_named(s: Session, name: str, book: str = BOOK) -> Contact | None:
+    return s.scalar(select(Contact).options(*_loaded()).where(Contact.dav_name == name, _in_book(book)))
 
 
 def resource_named(s: Session, name: str) -> DavResource | None:
     return s.scalar(select(DavResource).where(DavResource.name == name))
 
 
-def members(s: Session) -> list[tuple[str, str]]:
-    """(name, etag) of every card of the address book."""
+def members(s: Session, book: str = BOOK) -> list[tuple[str, str]]:
+    """(name, etag) of every card of an address book."""
     out = [(name, f'"c{cid}-{rev or 1}"') for cid, name, rev in
-           s.execute(select(Contact.id, Contact.dav_name, Contact.rev).order_by(Contact.id))]
+           s.execute(select(Contact.id, Contact.dav_name, Contact.rev).where(_in_book(book)).order_by(Contact.id))]
+    if book == READ_BOOK:
+        return out
     return out + [(name, f'"{tag}"') for name, tag in
                   s.execute(select(DavResource.name, DavResource.etag).order_by(DavResource.id))]
 
 
-def fetch(s: Session, names: list[str]) -> dict[str, tuple[str, str]]:
-    """name -> (etag, card) for the cards that exist."""
+def fetch(s: Session, names: list[str], book: str = BOOK) -> dict[str, tuple[str, str]]:
+    """name -> (etag, card) for the cards that exist in an address book."""
     out: dict[str, tuple[str, str]] = {}
     for i in range(0, len(names), 200):
         part = names[i:i + 200]
-        rows = list(s.scalars(select(Contact).options(*_loaded()).where(Contact.dav_name.in_(part))))
+        rows = list(s.scalars(select(Contact).options(*_loaded()).where(Contact.dav_name.in_(part), _in_book(book))))
         photos = photos_of(s, [c.id for c in rows if c.photo_sha])
         for c in rows:
             c.extra        # noqa: B018  (deferred)
             out[c.dav_name] = (etag(c), card_text(s, c, photos.get(c.id)))
-        for r in s.scalars(select(DavResource).where(DavResource.name.in_(part))):
+        for r in s.scalars(select(DavResource).where(DavResource.name.in_(part))) if book == BOOK else ():
             out[r.name] = (f'"{r.etag}"', r.data)
     return out
 
@@ -120,7 +142,7 @@ def sync_token(s: Session) -> str:
     return f"{TOKEN}{last}"
 
 
-def changes_since(s: Session, token: str) -> tuple[list[str], list[str]] | None:
+def changes_since(s: Session, token: str, book: str = BOOK) -> tuple[list[str], list[str]] | None:
     """(names changed or new, names gone) since a token – or None for a token the app
     cannot answer from (too old, not one of its own): the device then reads everything anew."""
     if not token.startswith(TOKEN) or not token[len(TOKEN):].isdigit():
@@ -132,7 +154,7 @@ def changes_since(s: Session, token: str) -> tuple[list[str], list[str]] | None:
         return None
     names = dict.fromkeys(s.scalars(select(ContactChange.dav_name).where(ContactChange.id > since)
                                     .order_by(ContactChange.id)))
-    have = {n for n, _ in members(s)}
+    have = {n for n, _ in members(s, book)}
     return [n for n in names if n in have], [n for n in names if n not in have]
 
 
@@ -169,6 +191,8 @@ def put(s: Session, name: str, text: str, if_match: str | None, if_none_match: s
     if "\x00" in text:
         raise DavError(400, "not a card")
     c, res = contact_named(s, name), resource_named(s, name)
+    if c is None and res is None and s.scalar(select(Contact.id).where(Contact.dav_name == name)) is not None:
+        raise DavError(403, "read only")          # the name of a contact shared for reading
     current = etag(c) if c is not None else f'"{res.etag}"' if res is not None else None
     if if_none_match == "*" and current is not None:
         raise DavError(412)

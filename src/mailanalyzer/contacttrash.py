@@ -57,11 +57,21 @@ class TrashFull(Exception):
     """The trash holds as much as it may, and what asks is not allowed to push anything out."""
 
 
-def put(s: Session, c: Contact, source: str = "app", tidy: bool = True) -> ContactTrash:
+def put(s: Session, c: Contact, source: str = "app", tidy: bool = True) -> ContactTrash | None:
     """Deletes the contact; it waits in the trash. The mail stays, without its contact.
     ``tidy=False`` for many in a row: the caller calls ``tidy`` once at the end.
     A device (``source="device"``) never pushes older entries out of a full trash: its
     delete is refused instead (TrashFull) – else deleting much junk could empty the trash."""
+    if c.shared_from:
+        # Somebody else's contact: the copy just leaves this address book. What that means for the
+        # owner (nothing, or – with write access – their contact goes to their trash) is sharing's.
+        addresses, gone = [a.address for a in c.addresses], cs.tag_ids_of(c)
+        s.delete(c)
+        s.flush()
+        for a in addresses:
+            cs.clear_address(s, a)
+        cs.drop_unused(s, gone)
+        return None
     if source == "device" and (s.scalar(select(func.count()).select_from(ContactTrash)
                                         .where(ContactTrash.owner_id == c.owner_id)) or 0) >= MAX_ROWS:
         raise TrashFull()

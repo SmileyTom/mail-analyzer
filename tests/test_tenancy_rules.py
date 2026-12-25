@@ -34,6 +34,10 @@ ALLOWED_BYPASSES = {
                    "(a notification) – asked about that owner's mailboxes only"),
     "backup.py": (3, "backup service: user name for the folder, the user's own password; which users have an "
                      "address book or a trash (only their ids – each book is then read as its user)"),
+    "sharing.py": (14, "sharing contacts between two users is what crosses the line on purpose: each user's rows "
+                       "about the other (the agreement), the owner's contact read to write the receiver's copy "
+                       "and – with write access – the copy read to change the owner's contact. Every write "
+                       "happens as the user whose row it is; nothing is ever shown from another user's rows"),
     "devices.py": (2, "a device signs in with its password before anybody is logged in: the password's row and "
                       "its user are looked up by the hash; whether anybody (or the user a path names) has a "
                       "device password at all – only a count"),

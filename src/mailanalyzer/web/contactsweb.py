@@ -15,8 +15,10 @@ from .. import contactfields as cf
 from .. import contactimport as ci
 from .. import contacts as cs
 from .. import contacttrash as trash
+from .. import sharing
 from ..db import session_scope
-from ..models import Contact, ContactAddress, ContactDomain, ContactPhone, ContactPostal, Message, Tag, utcnow
+from ..models import (Contact, ContactAddress, ContactDomain, ContactPhone, ContactPostal, Message, SharedReadOnly,
+                      Tag, utcnow)
 from ..search import ESC, contains_pattern
 from ..i18n import EN, t as translate
 from ..settings import effective_ui, set_user_value, user_value
@@ -167,6 +169,8 @@ def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = ""
             "bar": _letter_bar({_letter(_sorted_by(c, view)) for c in rows}) if len(rows) >= BAR_FROM else [],
             "same": len(ce.same_domain(s)), "added": added, "imp": imp, "undone": undone, "kept": kept,
             "deleted": deleted, "trashed": trashed, "in_trash": trash.count(s),
+            "share_requests": len(sharing.requests(s)), "has_peers": bool(sharing.peers(s)),
+            "owners": {c.id: sharing.owner_name(s, c) for c in rows if c.shared_from},
             "all_tags": list(s.scalars(select(Tag).order_by(func.lower(Tag.name)))),
             "imports": ci.recent(s), "doubles": len(ci.duplicates(s)), "nameless": len(ci.name_suggestions(s)),
             "book_tags": [t for t in s.scalars(select(Tag).order_by(func.lower(Tag.name))) if t.id in used],
@@ -208,7 +212,9 @@ def contact_edit(request: Request, contact_id: int, saved: int = 0, error: str =
             "own_domain": {a: d for a, d in covered.items() if d is not None and d.contact_id == c.id},
             "all_tags": list(s.scalars(select(Tag).order_by(func.lower(Tag.name)))),
             "untagged": cs.untagged_mail(s, c), "applied": applied, "mark": mark, "undone": undone,
-            "ui": ui,
+            "ui": ui, "ro": c.shared_level == "read", "shared_by": sharing.owner_name(s, c),
+            "share_peers": [p for p in sharing.peers(s) if p["state"] == "accepted"] if not c.shared_from else [],
+            "shares": sharing.shares_of(s, c) if not c.shared_from else {},
         })
 
 
@@ -399,6 +405,8 @@ def _save_contact(request: Request, form, cid: int | None, name: str):
             if number:
                 ce.add_phone(c, number)
         else:
+            if c.shared_level == "read":       # the form without scripts sends everything: nothing of it is taken
+                raise _Refused(ce.ERRORS["shared_ro"])
             c.name = name or c.name
             _plain_fields(c, form)
         had = ce.entries(c)
@@ -484,6 +492,8 @@ def contact_delete(request: Request, contact_id: int):
             return _back(None, saved=1)
         row = trash.put(s, c)
         s.flush()
+        if row is None:                 # somebody else's contact: it left this address book, no trash
+            return _back(None, saved=1)
         return _back(None, deleted=1, trashed=row.id)
 
 
@@ -592,6 +602,9 @@ def contact_field(request: Request, contact_id: int, payload: dict = Body(...)):
         except ce.EditError as exc:
             s.rollback()
             return _refusal(request, s, exc.key)
+        except SharedReadOnly:
+            s.rollback()
+            return _refusal(request, s, "shared_ro")
 
 
 @router.post("/contacts/view")

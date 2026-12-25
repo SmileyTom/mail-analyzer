@@ -205,6 +205,8 @@ def delete_user(s: Session, user: AppUser) -> None:
     if user.id == tenancy.ADMIN_ID:
         raise UserError("Der erste Admin kann nicht gelöscht werden")
     uid = user.id
+    from . import sharing
+    sharing.forget_user(s, uid)
     with tenancy.system():
         account_ids = list(s.scalars(select(Account.id).where(Account.owner_id == uid)))
         delete_account_data(s, account_ids)

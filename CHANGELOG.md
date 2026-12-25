@@ -7,6 +7,13 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Added
 
+- **Address book: sharing contacts between users.** Users of one installation can share contacts with
+  each other – single contacts or the whole address book, for reading or for editing, optionally with the
+  expected authentication and the tags. Two users first agree once (one asks, the other accepts); a no is
+  remembered and cannot be asked again, and either side can end it. The receiver gets the contact in
+  their own address book, kept in step by the app; with “for editing” their changes reach the owner and
+  everybody else. Notes are never shared. On devices, contacts shared for reading are in a second address
+  book that devices cannot change.
 - **The address book on phones and tablets (CardDAV).** Devices can keep the address book in step with
   the app directly: contacts added, changed or deleted on a device are in the app and on the other devices,
   and the other way round – names, e-mail addresses, telephone numbers, postal addresses, web pages,

@@ -3092,6 +3092,17 @@
       send(data, input && input.dataset.k).then(function (ok) { if (!ok) refresh(); });
     });
     page.addEventListener("submit", function (ev) { if (ev.target.matches(".contact-form")) ev.preventDefault(); });
+    // Sharing this contact with another user: every choice is saved at once.
+    const shareCard = $("[data-share]", page);
+    if (shareCard) shareCard.addEventListener("change", async function (ev) {
+      const row = ev.target.closest(".sh-row");
+      if (!row) return;
+      const data = { peer: +row.dataset.peer };
+      $$("[data-share-field]", row).forEach(function (el) { data[el.dataset.shareField] = el.type === "checkbox" ? el.checked : el.value; });
+      say(T("Speichere …"));
+      try { await postJSON("/contacts/" + id + "/share", data); say(T("Gespeichert") + " ✓", "ok"); }
+      catch (e) { say(T("Nicht gespeichert"), "bad"); toast(e.message, { error: true }); }
+    });
     page.addEventListener("keydown", function (ev) {
       if (ev.key !== "Enter" || ev.isComposing || !ev.target.matches(".contact-form input")) return;
       const add = ev.target.closest(".cf-add");

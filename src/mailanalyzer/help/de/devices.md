@@ -91,6 +91,8 @@ auf: Trägt ein Gerät die Adresse wieder ein, gilt es wieder.
   zurück, ebenso Kategorien. Ein zweiter Vorname steht danach beim Vornamen, von einer Firma mit Abteilung
   bleibt die Firma.
 - Gruppen, die du am Gerät anlegst, bewahrt die App für deine Geräte auf. In der App siehst du sie nicht.
+- Kontakte, die jemand [zum Lesen mit dir teilt](contacts#teilen), stehen in einem zweiten Adressbuch
+  „Kontakte (nur lesen)“. Das Gerät kann sie nicht ändern oder löschen; die App lehnt es ab.
 - Grenzen: 20 000 Kontakte je Adressbuch, 500 Gruppen, 1 MB je Karte. Ein Gerät kann in zehn Minuten
   höchstens 3 000 Karten speichern oder löschen; danach wartet es.
 - Ist der Papierkorb voll (20 000 Einträge), lehnt die App weiteres Löschen durch ein Gerät ab, statt

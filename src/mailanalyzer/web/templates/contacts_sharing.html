@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Kontakte teilen") }} – {{ _("Adressbuch") }}{% endblock %}
+{% block content %}
+<main class="page contacts settings">
+  <div class="cp-top"><a href="/contacts">← {{ _("Adressbuch") }}</a><span class="save-state muted" role="status" aria-live="polite">{% if saved %}{{ _("Gespeichert") }} ✓{% endif %}</span></div>
+  <h1>{{ _("Kontakte teilen") }}</h1>
+  {% if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
+  <p class="s-intro">{{ _("Mit anderen Benutzern dieser Installation kannst du Kontakte teilen – einzelne oder dein ganzes Adressbuch, zum Lesen oder zum Bearbeiten. Zuerst fragst du einmal an; nimmt der andere an, könnt ihr beide einander freigeben.") }} {{ help_link("contact-share") }}</p>
+  {% if not peers %}<p class="muted">{{ _("In dieser Installation gibt es keine weiteren Benutzer.") }}</p>{% endif %}
+  {% for p in peers %}
+  <section class="cf-card sh-peer">
+    <h2>{{ icon("person") }} {{ p.name }}
+      <span class="ab-label">{{ {"": _("nicht verbunden"), "asked": _("angefragt"), "invited": _("fragt an"), "accepted": _("verbunden"), "declined": _("von dir abgelehnt"), "refused": _("noch nicht angenommen"), "ended": _("von dir beendet"), "left": _("beendet")}[p.state] }}</span></h2>
+    {% if p.state == "accepted" %}
+    <form method="post" action="/contacts/sharing/book" class="autosave">
+      <input type="hidden" name="peer" value="{{ p.id }}">
+      <div class="cf-row"><span class="cf-label"><label for="sh-l{{ p.id }}">{{ _("Mein ganzes Adressbuch") }}</label></span><div class="cf-field">
+        <select id="sh-l{{ p.id }}" name="level">
+          <option value=""{% if not p.book %} selected{% endif %}>{{ _("nicht teilen") }}</option>
+          <option value="read"{% if p.book and p.book[0] == "read" %} selected{% endif %}>{{ _("zum Lesen") }}</option>
+          <option value="write"{% if p.book and p.book[0] == "write" %} selected{% endif %}>{{ _("zum Bearbeiten") }}</option>
+        </select></div></div>
+      <div class="cf-row" data-dep="level=!"><span class="cf-label"><label for="sh-e{{ p.id }}">{{ _("Erwartete Bestätigung") }}</label> {{ help_link("contact-share-expect") }}</span><div class="cf-field">
+        <label class="cf-switch"><input type="checkbox" class="switch" role="switch" id="sh-e{{ p.id }}" name="with_expectation"{% if not p.book or p.book[2] %} checked{% endif %}> <span>{{ _("mitgeben") }}</span></label></div></div>
+      <div class="cf-row" data-dep="level=!"><span class="cf-label"><label for="sh-t{{ p.id }}">{{ _("Tags") }}</label> {{ help_link("contact-share-tags") }}</span><div class="cf-field">
+        <label class="cf-switch"><input type="checkbox" class="switch" role="switch" id="sh-t{{ p.id }}" name="with_tags"{% if p.book and p.book[1] %} checked{% endif %}> <span>{{ _("mitgeben") }}</span></label></div></div>
+      <noscript><button type="submit">{{ _("Speichern") }}</button></noscript>
+    </form>
+    <p class="cf-hint">{{ _("Einzelne Kontakte gibst du auf der Seite des Kontakts frei. Von dir einzeln freigegeben: {n}. Von {name} bei dir: {m}.", n=p.single, name=p.name, m=p.received) }}</p>
+    <div class="ab-review-bar sh-actions">
+      <form method="post" action="/contacts/sharing/link"><input type="hidden" name="peer" value="{{ p.id }}">
+        <button type="submit" name="action" value="unhide">{{ _("Ausgeblendete wieder zeigen") }}</button></form>
+      <form method="post" action="/contacts/sharing/link" class="ask-confirm" data-confirm="{{ _("Teilen mit diesem Benutzer beenden? Alle Freigaben in beide Richtungen enden. Was du freigegeben hast, verschwindet aus dem anderen Adressbuch.") }}"><input type="hidden" name="peer" value="{{ p.id }}">
+        <label class="check"><input type="checkbox" name="keep" checked> <span>{{ _("Kontakte, die mit mir geteilt sind, als eigene behalten") }}</span></label>
+        <button type="submit" name="action" value="end" class="danger">{{ _("Teilen beenden") }}</button></form>
+    </div>
+    {% else %}
+    <form method="post" action="/contacts/sharing/link" class="ab-review-bar"><input type="hidden" name="peer" value="{{ p.id }}">
+      {% if p.state == "" %}<button type="submit" name="action" value="ask" class="primary">{{ _("Teilen anfragen") }}</button>
+      {% elif p.state == "asked" %}<span class="muted">{{ _("Wartet auf Antwort.") }}</span> <button type="submit" name="action" value="withdraw">{{ _("Anfrage zurücknehmen") }}</button>
+      {% elif p.state == "invited" %}<span>{{ _("{name} möchte Kontakte mit dir teilen. Nimmst du an, könnt ihr beide einander Kontakte freigeben; was freigegeben wird, steht sofort im Adressbuch des anderen.", name=p.name) }}</span>
+        <button type="submit" name="action" value="accept" class="primary">{{ _("Annehmen") }}</button> <button type="submit" name="action" value="decline">{{ _("Ablehnen") }}</button>
+      {% elif p.state == "declined" %}<span class="muted">{{ _("Du hast abgelehnt. {name} kann nicht erneut anfragen; du kannst es dir anders überlegen.", name=p.name) }}</span> <button type="submit" name="action" value="accept">{{ _("Doch annehmen") }}</button>
+      {% elif p.state == "refused" %}<span class="muted">{{ _("Deine Anfrage ist noch nicht angenommen.") }}</span>
+      {% elif p.state == "ended" %}<span class="muted">{{ _("Du hast das Teilen beendet.") }}</span> <button type="submit" name="action" value="accept">{{ _("Wieder verbinden") }}</button>
+      {% elif p.state == "left" %}<span class="muted">{{ _("{name} hat das Teilen beendet.", name=p.name) }}</span>{% endif %}
+    </form>
+    {% endif %}
+  </section>
+  {% endfor %}
+</main>
+{% endblock %}

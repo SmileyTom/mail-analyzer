@@ -19,6 +19,7 @@
       <span class="cp-links">{% if c.phones %}<a href="tel:{{ c.phones[0].number_norm|replace('#', '%23') }}">{{ icon("phone") }} {{ c.phones[0].number }}</a>{% endif %}{% if addresses %}<a href="/mail?view=all&q={{ ('from:' ~ addresses[0].address if addresses|length == 1 and not domains else 'contact:"' ~ c.name|replace('"', '') ~ '"')|urlencode }}">{{ _("Mails: {n}", n=total) }}</a>{% endif %}
         {% if compose_on() and addresses %}<a href="/compose?to={{ addresses[0].address|urlencode }}&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener">{{ icon("compose") }} {{ _("Neue E-Mail") }}</a>{% endif %}</span></div></div>
 
+  {% if c.shared_from %}<p class="notice sh-note">{{ icon("users") }} <span>{% if ro %}{{ _("{name} teilt diesen Kontakt mit dir zum Lesen. Ändern kann ihn nur {name}; deine Notiz und deine Tags gehören dir.", name=shared_by) }}{% else %}{{ _("{name} teilt diesen Kontakt mit dir zum Bearbeiten. Was du änderst, ändert sich auch bei {name}; deine Notiz und deine Tags gehören dir.", name=shared_by) }}{% endif %}</span> {{ help_link("contact-share") }}</p>{% endif %}
   {% if merged %}<form method="post" action="/contacts/undo" class="notice ok ab-apply"><input type="hidden" name="mark" value="{{ merged.mark }}">
     <span>{{ _("Die Kontakte sind zusammengefasst.") }} ✓</span><button type="submit">{{ _("Rückgängig") }}</button></form>{% endif %}
   {% if applied is not none %}<form method="post" action="/contacts/{{ c.id }}/tag-existing" class="notice ok ab-apply">
@@ -38,29 +39,30 @@
 
     <section class="cf-card">
       <h2>{{ icon("person") }} {{ _("Kontakt") }}</h2>
-      {% call field(_("Name"), "contact-name", "cf-name") %}<input type="text" id="cf-name" name="name" value="{{ c.name }}" maxlength="256" required data-op="name" data-k="name">{% endcall %}
-      {% call field(_("Vorname"), id="cf-given") %}<input type="text" id="cf-given" name="given_name" value="{{ c.given_name or '' }}" maxlength="128" data-op="part" data-field="given_name" data-k="given_name">{% endcall %}
-      {% call field(_("Nachname"), id="cf-family") %}<input type="text" id="cf-family" name="family_name" value="{{ c.family_name or '' }}" maxlength="128" data-op="part" data-field="family_name" data-k="family_name">{% endcall %}
-      {% call field(_("Firma"), id="cf-org") %}<input type="text" id="cf-org" name="organization" value="{{ c.organization or '' }}" maxlength="256" data-op="part" data-field="organization" data-k="organization">{% endcall %}
-      {% call field(_("Geburtstag"), "contact-birthday", "cf-bday") %}<input type="text" id="cf-bday" name="birthday" value="{{ birthday }}" maxlength="10" inputmode="numeric" autocomplete="off" placeholder="{{ _("TT.MM.JJJJ") }}" data-op="birthday" data-k="birthday">{% endcall %}
+      {% call field(_("Name"), "contact-name", "cf-name") %}<input type="text" id="cf-name"{% if ro %} disabled{% endif %} name="name" value="{{ c.name }}" maxlength="256" required data-op="name" data-k="name">{% endcall %}
+      {% call field(_("Vorname"), id="cf-given") %}<input type="text" id="cf-given"{% if ro %} disabled{% endif %} name="given_name" value="{{ c.given_name or '' }}" maxlength="128" data-op="part" data-field="given_name" data-k="given_name">{% endcall %}
+      {% call field(_("Nachname"), id="cf-family") %}<input type="text" id="cf-family"{% if ro %} disabled{% endif %} name="family_name" value="{{ c.family_name or '' }}" maxlength="128" data-op="part" data-field="family_name" data-k="family_name">{% endcall %}
+      {% call field(_("Firma"), id="cf-org") %}<input type="text" id="cf-org"{% if ro %} disabled{% endif %} name="organization" value="{{ c.organization or '' }}" maxlength="256" data-op="part" data-field="organization" data-k="organization">{% endcall %}
+      {% call field(_("Geburtstag"), "contact-birthday", "cf-bday") %}<input type="text" id="cf-bday"{% if ro %} disabled{% endif %} name="birthday" value="{{ birthday }}" maxlength="10" inputmode="numeric" autocomplete="off" placeholder="{{ _("TT.MM.JJJJ") }}" data-op="birthday" data-k="birthday">{% endcall %}
       {% call field(_("Tags"), "contact-tags") %}{{ tagfield("tag_c", c.tags, level="c") }}{% endcall %}
       {% call field(_("Notiz"), id="cf-notes") %}<textarea id="cf-notes" name="notes" rows="{{ [3, [(c.notes or '').count('\n') + 1, 12]|min]|max }}" maxlength="{{ max_notes }}" data-op="notes" data-k="notes">
 {{ c.notes or '' }}</textarea>{% endcall %}
       {% call field(_("Webseite"), id="cf-url") %}
         {% for u in c.urls %}<span class="cf-url"><a href="{{ u.url }}" target="_blank" rel="noopener noreferrer">{{ icon("globe") }} {{ u.url|replace("https://", "")|replace("http://", "") }}</a><button type="button" class="cf-drop" data-drop="url" data-id="{{ u.id }}" title="{{ _("Entfernen") }}" aria-label="{{ _("Entfernen") }}: {{ u.url }}">{{ icon("trash") }}</button><noscript><label class="check small"><input type="checkbox" name="drop_url" value="{{ u.id }}"> {{ _("entfernen") }}</label></noscript></span>{% endfor %}
-        <span class="cf-add cf-inline" data-add="add_url"><input type="text" id="cf-url" name="new_url" maxlength="1024" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="example.org" data-k="add-url"><button type="button">{{ _("Hinzufügen") }}</button></span>
+        <span class="cf-add cf-inline" data-add="add_url"{% if ro %} hidden{% endif %}><input type="text" id="cf-url" name="new_url" maxlength="1024" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="example.org" data-k="add-url"><button type="button">{{ _("Hinzufügen") }}</button></span>
       {% endcall %}
       <details class="cf-more" data-k="more-name"{% if c.job_title or c.prefix or c.suffix or c.nickname %} open{% endif %}>
         <summary>{{ _("Weitere Angaben") }}</summary>
-        {% call field(_("Position"), id="cf-job") %}<input type="text" id="cf-job" name="job_title" value="{{ c.job_title or '' }}" maxlength="128" data-op="part" data-field="job_title" data-k="job_title">{% endcall %}
-        {% call field(_("Titel"), id="cf-prefix") %}<input type="text" id="cf-prefix" name="prefix" value="{{ c.prefix or '' }}" maxlength="64" placeholder="Dr." data-op="part" data-field="prefix" data-k="prefix">{% endcall %}
-        {% call field(_("Namenszusatz"), id="cf-suffix") %}<input type="text" id="cf-suffix" name="suffix" value="{{ c.suffix or '' }}" maxlength="64" data-op="part" data-field="suffix" data-k="suffix">{% endcall %}
-        {% call field(_("Spitzname"), id="cf-nick") %}<input type="text" id="cf-nick" name="nickname" value="{{ c.nickname or '' }}" maxlength="128" data-op="part" data-field="nickname" data-k="nickname">{% endcall %}
+        {% call field(_("Position"), id="cf-job") %}<input type="text" id="cf-job"{% if ro %} disabled{% endif %} name="job_title" value="{{ c.job_title or '' }}" maxlength="128" data-op="part" data-field="job_title" data-k="job_title">{% endcall %}
+        {% call field(_("Titel"), id="cf-prefix") %}<input type="text" id="cf-prefix"{% if ro %} disabled{% endif %} name="prefix" value="{{ c.prefix or '' }}" maxlength="64" placeholder="Dr." data-op="part" data-field="prefix" data-k="prefix">{% endcall %}
+        {% call field(_("Namenszusatz"), id="cf-suffix") %}<input type="text" id="cf-suffix"{% if ro %} disabled{% endif %} name="suffix" value="{{ c.suffix or '' }}" maxlength="64" data-op="part" data-field="suffix" data-k="suffix">{% endcall %}
+        {% call field(_("Spitzname"), id="cf-nick") %}<input type="text" id="cf-nick"{% if ro %} disabled{% endif %} name="nickname" value="{{ c.nickname or '' }}" maxlength="128" data-op="part" data-field="nickname" data-k="nickname">{% endcall %}
       </details>
     </section>
 
     <datalist id="cf-phone-labels">{% for l in phone_labels %}<option value="{{ _(l) }}">{% endfor %}</datalist>
     <datalist id="cf-postal-labels">{% for l in postal_labels %}<option value="{{ _(l) }}">{% endfor %}</datalist>
+    <fieldset class="cf-lock"{% if ro %} disabled{% endif %}>
     <section class="cf-card" id="telefon">
       <h2>{{ icon("phone") }} {{ _("Telefon") }}{% if c.phones|length > 1 %} <span class="muted">{{ c.phones|length }}</span>{% endif %}</h2>
       {% for ph in c.phones %}
@@ -182,13 +184,41 @@
         {% for d in suggest %}<button type="button" class="cf-suggest" data-value="{{ d }}">+ {{ d }}</button>{% endfor %}
       </div>
     </section>
+    </fieldset>
     <noscript><div class="s-actions"><button type="submit" class="primary">{{ _("Speichern") }}</button></div></noscript>
   </form>
+
+  {% if share_peers %}
+  <section class="cf-card sh-card" id="freigabe" data-share="{{ c.id }}">
+    <h2>{{ icon("users") }} {{ _("Freigabe") }} {{ help_link("contact-share") }}</h2>
+    {% for p in share_peers %}{% set sh = shares.get(p.id) %}
+    <div class="cf-item sh-row" data-peer="{{ p.id }}">
+      <div class="cf-row"><span class="cf-label"><label for="sh-c{{ p.id }}">{{ p.name }}</label></span><div class="cf-field">
+        <select id="sh-c{{ p.id }}" data-share-field="level">
+          <option value=""{% if not sh %} selected{% endif %}>{{ _("nur über das ganze Adressbuch") if p.book else _("nicht teilen") }}</option>
+          <option value="read"{% if sh and sh.level == "read" %} selected{% endif %}>{{ _("zum Lesen") }}</option>
+          <option value="write"{% if sh and sh.level == "write" %} selected{% endif %}>{{ _("zum Bearbeiten") }}</option>
+        </select>
+        {% if p.book %}<p class="cf-hint">{{ _("Dein ganzes Adressbuch ist mit {name} geteilt ({how}). Eine Angabe hier gilt für diesen Kontakt stattdessen.", name=p.name, how=_("zum Lesen") if p.book[0] == "read" else _("zum Bearbeiten")) }}</p>{% endif %}</div></div>
+      <div class="cf-row"><span class="cf-label">{{ _("Mitgeben") }}</span><div class="cf-field">
+        <label class="cf-switch"><input type="checkbox" class="switch" role="switch" data-share-field="with_expectation"{% if not sh or sh.with_expectation %} checked{% endif %}> <span>{{ _("erwartete Bestätigung") }}</span></label>
+        <label class="cf-switch"><input type="checkbox" class="switch" role="switch" data-share-field="with_tags"{% if sh and sh.with_tags %} checked{% endif %}> <span>{{ _("Tags") }}</span></label></div></div>
+    </div>
+    {% endfor %}
+    <p class="cf-hint">{{ _("Geteilt werden Name, Firma, Geburtstag, E-Mail-Adressen, Nummern, Anschriften, Webseiten und Foto. Deine Notiz bleibt bei dir.") }}</p>
+  </section>
+  {% endif %}
   </div>
 
-  <form method="post" action="/contacts/{{ c.id }}/delete" class="cf-delete ask-confirm" data-confirm="{{ _("Kontakt löschen? Er liegt danach 30 Tage unter „Zuletzt gelöscht“. Die Mails bleiben erhalten.") }}">
-    <button type="submit" class="danger">{{ icon("trash") }} {{ _("Kontakt löschen") }}</button> <span class="muted">{{ _("Er liegt danach 30 Tage unter „Zuletzt gelöscht“. Die Mails bleiben erhalten.") }}</span>
+  {% if ro %}<form method="post" action="/contacts/{{ c.id }}/delete" class="cf-delete ask-confirm" data-confirm="{{ _("Kontakt ausblenden? Er verschwindet aus deinem Adressbuch und bleibt bei dem, der ihn teilt.") }}">
+    <button type="submit" class="danger">{{ icon("trash") }} {{ _("Kontakt ausblenden") }}</button>
   </form>
+  {% elif c.shared_from %}<form method="post" action="/contacts/{{ c.id }}/delete" class="cf-delete ask-confirm" data-confirm="{{ _("Kontakt für alle löschen? Er verschwindet aus deinem Adressbuch und liegt danach 30 Tage im Papierkorb dessen, der ihn teilt.") }}">
+    <button type="submit" class="danger">{{ icon("trash") }} {{ _("Kontakt für alle löschen") }}</button>
+  </form>
+  {% else %}<form method="post" action="/contacts/{{ c.id }}/delete" class="cf-delete ask-confirm" data-confirm="{{ _("Kontakt löschen? Er liegt danach 30 Tage unter „Zuletzt gelöscht“. Die Mails bleiben erhalten.") }}">
+    <button type="submit" class="danger">{{ icon("trash") }} {{ _("Kontakt löschen") }}</button> <span class="muted">{{ _("Er liegt danach 30 Tage unter „Zuletzt gelöscht“. Die Mails bleiben erhalten.") }}</span>
+  </form>{% endif %}
 </main>
 <div class="toast" role="status" aria-live="polite" hidden></div>
 {% endblock %}

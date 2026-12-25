@@ -114,6 +114,7 @@ class _Known:
         self.urls: set[str] = set()
         self.notes = False
         self.photo = False
+        self.locked = False              # shared with the user for reading: an import adds nothing to it
 
     def has_number(self, norm: str) -> bool:
         return any(cf.same_number(norm, n) for n in self.numbers)
@@ -148,6 +149,7 @@ class _Book:
             k.postals = {_postal_key({x: getattr(p, x) for x in ("street", "postal_code", "city")}) for p in c.postals}
             k.urls = {u.url for u in c.urls}
             k.notes, k.photo = bool(c.notes), bool(c.photo_sha)
+            k.locked = c.shared_level == "read"
             self.by_uid[c.uid] = k
             for a in k.addresses:
                 self.by_addr[a] = k
@@ -220,6 +222,9 @@ def plan(s: Session, cards: list[Card], photos: bool = True, tr=lambda text: tex
             step = Step(card, "new", known.key, known.name)
             if uid:
                 book.by_uid[uid] = known
+        elif known.locked:
+            steps.append(Step(card, "same", known.key, known.name, by=by))
+            continue
         else:
             step = Step(card, "add", known.key, known.name, by=by,
                         card_name=name if name and name.casefold() != known.name.casefold() else "")
@@ -471,7 +476,8 @@ def as_card(c: Contact, photo: tuple[str, bytes] | None = None) -> Card:
 def duplicates(s: Session) -> list[dict]:
     """Contacts that may be the same person: the same name, or a number in common.
     [{"why": name | number, "what": text, "ids": [...]}] – nothing is merged by itself."""
-    rows = list(s.scalars(select(Contact).options(selectinload(Contact.phones)).order_by(Contact.id)))
+    rows = list(s.scalars(select(Contact).options(selectinload(Contact.phones))
+                          .where(Contact.shared_from.is_(None)).order_by(Contact.id)))
     groups: dict[frozenset, dict] = {}
     by_name: dict[str, list[Contact]] = {}
     for c in rows:
@@ -504,7 +510,8 @@ def name_suggestions(s: Session) -> list[tuple[Contact, str, str]]:
     two or three words, letters only. (contact, given, family) – offered, never applied by itself."""
     out = []
     for c in s.scalars(select(Contact).where(Contact.given_name.is_(None), Contact.family_name.is_(None),
-                                             Contact.organization.is_(None)).order_by(func.lower(Contact.name))):
+                                             Contact.organization.is_(None), Contact.shared_from.is_(None))
+                       .order_by(func.lower(Contact.name))):
         words = c.name.split()
         if 2 <= len(words) <= 3 and all(w.replace("-", "").replace("'", "").replace(".", "").isalpha() for w in words) \
                 and not any(w.isupper() and len(w) > 3 for w in words):

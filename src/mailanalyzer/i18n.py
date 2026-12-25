@@ -3316,3 +3316,59 @@ EN.update({
     "das Passwort des Geräts von oben": "the password of the device from above",
     "zum Beispiel: Telefon von Anna": "for example: Anna's phone",
 })
+
+# ------------------------------------------------------------- address book: sharing contacts between users
+EN.update({
+    "Ablehnen": "Decline", "Anfrage zurücknehmen": "Take the request back", "Anfragen: {n}": "Requests: {n}",
+    "Annehmen": "Accept", "Ausgeblendete wieder zeigen": "Show hidden ones again",
+    "Dazu liegt keine Anfrage vor": "There is no request for this",
+    "Dein ganzes Adressbuch ist mit {name} geteilt ({how}). Eine Angabe hier gilt für diesen Kontakt stattdessen.":
+        "Your whole address book is shared with {name} ({how}). A choice here applies to this contact instead.",
+    "Deine Anfrage ist noch nicht angenommen.": "Your request has not been accepted yet.",
+    "Diese Anfrage kannst du nicht noch einmal stellen": "You cannot make this request again",
+    "Diesen Kontakt teilt jemand mit dir nur zum Lesen. Ändern kann ihn, wem er gehört.":
+        "Somebody shares this contact with you for reading only. Whoever it belongs to can change it.",
+    "Diesen Kontakt teilt jemand mit dir – weitergeben kann ihn nur, wem er gehört":
+        "Somebody shares this contact with you – only whoever it belongs to can pass it on",
+    "Doch annehmen": "Accept after all",
+    "Du hast abgelehnt. {name} kann nicht erneut anfragen; du kannst es dir anders überlegen.":
+        "You declined. {name} cannot ask again; you can change your mind.",
+    "Du hast das Teilen beendet.": "You ended the sharing.",
+    "Einzelne Kontakte gibst du auf der Seite des Kontakts frei. Von dir einzeln freigegeben: {n}. Von {name} bei dir: {m}.":
+        "You share single contacts on the page of the contact. Shared singly by you: {n}. From {name} with you: {m}.",
+    "Freigabe": "Sharing",
+    "Geteilt werden Name, Firma, Geburtstag, E-Mail-Adressen, Nummern, Anschriften, Webseiten und Foto. Deine Notiz bleibt bei dir.":
+        "Shared are name, organisation, birthday, e-mail addresses, numbers, postal addresses, web pages and photo. Your note stays with you.",
+    "In dieser Installation gibt es keine weiteren Benutzer.": "There are no other users in this installation.",
+    "Jemand möchte Kontakte mit dir teilen.": "Somebody would like to share contacts with you.",
+    "Kontakt ausblenden": "Hide contact",
+    "Kontakt ausblenden? Er verschwindet aus deinem Adressbuch und bleibt bei dem, der ihn teilt.":
+        "Hide contact? It disappears from your address book and stays with whoever shares it.",
+    "Kontakt für alle löschen": "Delete contact for everybody",
+    "Kontakt für alle löschen? Er verschwindet aus deinem Adressbuch und liegt danach 30 Tage im Papierkorb dessen, der ihn teilt.":
+        "Delete contact for everybody? It disappears from your address book and then stays in the trash of whoever shares it for 30 days.",
+    "Kontakte teilen": "Sharing contacts", "Kontakte teilen …": "Sharing contacts …",
+    "Kontakte, die jemand mit dir teilt, lassen sich nicht zusammenfassen": "Contacts somebody shares with you cannot be merged",
+    "Kontakte, die mit mir geteilt sind, als eigene behalten": "Keep contacts shared with me as my own",
+    "Mein ganzes Adressbuch": "My whole address book",
+    "Mit anderen Benutzern dieser Installation kannst du Kontakte teilen – einzelne oder dein ganzes Adressbuch, zum Lesen oder zum Bearbeiten. Zuerst fragst du einmal an; nimmt der andere an, könnt ihr beide einander freigeben.":
+        "You can share contacts with other users of this installation – single ones or your whole address book, for reading or for editing. First you ask once; if the other one accepts, both of you can share with each other.",
+    "Mit diesem Benutzer teilst du nichts": "You share nothing with this user",
+    "Mit diesem Benutzer teilst du noch nichts – frag zuerst an": "You do not share with this user yet – ask first",
+    "Mitgeben": "Pass along", "Teilen anfragen": "Ask to share", "Teilen beenden": "End sharing",
+    "Teilen mit diesem Benutzer beenden? Alle Freigaben in beide Richtungen enden. Was du freigegeben hast, verschwindet aus dem anderen Adressbuch.":
+        "End sharing with this user? All shares in both directions end. What you shared disappears from the other address book.",
+    "Wartet auf Antwort.": "Waiting for an answer.", "Wieder verbinden": "Connect again",
+    "angefragt": "asked", "bearbeitbar": "editable", "beendet": "ended", "erwartete Bestätigung": "expected authentication",
+    "fragt an": "asks", "mitgeben": "pass along", "nicht teilen": "do not share", "nicht verbunden": "not connected",
+    "noch nicht angenommen": "not accepted yet", "nur über das ganze Adressbuch": "only through the whole address book",
+    "verbunden": "connected", "von dir abgelehnt": "declined by you", "von dir beendet": "ended by you",
+    "zum Bearbeiten": "for editing", "zum Lesen": "for reading",
+    "{name} hat das Teilen beendet.": "{name} ended the sharing.",
+    "{name} möchte Kontakte mit dir teilen. Nimmst du an, könnt ihr beide einander Kontakte freigeben; was freigegeben wird, steht sofort im Adressbuch des anderen.":
+        "{name} would like to share contacts with you. If you accept, both of you can share contacts with each other; what is shared is in the other one's address book at once.",
+    "{name} teilt diesen Kontakt mit dir zum Bearbeiten. Was du änderst, ändert sich auch bei {name}; deine Notiz und deine Tags gehören dir.":
+        "{name} shares this contact with you for editing. What you change also changes for {name}; your note and your tags are yours.",
+    "{name} teilt diesen Kontakt mit dir zum Lesen. Ändern kann ihn nur {name}; deine Notiz und deine Tags gehören dir.":
+        "{name} shares this contact with you for reading. Only {name} can change it; your note and your tags are yours.",
+})

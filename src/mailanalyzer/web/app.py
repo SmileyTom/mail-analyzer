@@ -160,12 +160,23 @@ def _raw_missing(request: Request, exc: Exception) -> Response:
     return HTMLResponse(page, status_code=404)
 
 
+def _shared_read_only(request: Request, exc: Exception) -> Response:
+    """Some code tried to change a contact another user shares for reading only. The model
+    layer refused; nothing was written. The pages do not offer this, so it gets a plain answer."""
+    text = "Diesen Kontakt teilt jemand mit dir nur zum Lesen. Ändern kann ihn, wem er gehört."
+    if "application/json" in request.headers.get("accept", ""):
+        return JSONResponse({"ok": False, "error": text}, status_code=409)
+    return Response(text, status_code=409, media_type="text/plain; charset=utf-8")
+
+
 def _register_input_errors(application: FastAPI) -> None:
     from sqlalchemy.exc import StatementError
     application.add_exception_handler(FileNotFoundError, _raw_missing)
     for cls in (RecursionError, OverflowError):
         application.add_exception_handler(cls, _bad_input)
     application.add_exception_handler(StatementError, _statement_error)
+    from ..models import SharedReadOnly
+    application.add_exception_handler(SharedReadOnly, _shared_read_only)
 
 
 _register_input_errors(app)
@@ -3192,7 +3203,7 @@ def _backup_password_set(config: AppConfig) -> bool:
 
 
 # --------------------------------------------------------------- login routes
-from . import aboutweb, accountsweb, assistantweb, authweb, composeweb, contactsio, contactsweb, davweb, devicesweb, listsweb, mcpweb, previewweb, setupweb  # noqa: E402  (need templates & helpers defined above)
+from . import aboutweb, accountsweb, assistantweb, authweb, composeweb, contactsio, contactsweb, davweb, devicesweb, listsweb, mcpweb, previewweb, setupweb, sharingweb  # noqa: E402  (need templates & helpers defined above)
 from . import brandsweb, usersweb  # noqa: E402
 from . import helpweb, keysweb, themeweb  # noqa: E402
 
@@ -3202,6 +3213,7 @@ app.include_router(authweb.router)
 app.include_router(composeweb.router)
 app.include_router(accountsweb.router)
 app.include_router(davweb.router)
+app.include_router(sharingweb.router)
 app.include_router(devicesweb.router)
 app.include_router(contactsio.router)       # before contactsweb: its fixed paths win over /contacts/{id}
 app.include_router(contactsweb.router)

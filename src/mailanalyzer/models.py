@@ -571,6 +571,11 @@ class Contact(Base):
     # e-mail addresses a device took away, with what the app knew about them: they come back
     # as they were when the address is entered again (dav.py)
     dropped: Mapped[dict | None] = mapped_column(JSON, deferred=True)
+    # a contact another user shares with this one: the app keeps this copy in step with theirs
+    # (sharing.py). shared_level: read | write.
+    shared_from: Mapped[int | None] = mapped_column(Integer, index=True)
+    shared_owner: Mapped[int | None] = mapped_column(Integer)
+    shared_level: Mapped[str | None] = mapped_column(String(8))
 
     addresses: Mapped[list["ContactAddress"]] = relationship(
         back_populates="contact", cascade="all, delete-orphan", order_by="ContactAddress.id")
@@ -698,6 +703,50 @@ class DavResource(Base):
     etag: Mapped[str] = mapped_column(String(64))
     data: Mapped[str] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ShareLink(Base):
+    """Two users may share contacts with each other once one asked and the other agreed.
+    Each of them has a row of their own about the other (``owner_id`` about ``peer_id``)."""
+
+    __tablename__ = "share_link"
+    __table_args__ = (UniqueConstraint("owner_id", "peer_id", name="uq_share_link_owner_peer"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
+    peer_id: Mapped[int] = mapped_column(Integer, index=True)
+    # asked (I asked) | invited (they asked me) | accepted | declined (I said no) | refused (they said no)
+    # | ended (I ended it) | left (they ended it)
+    state: Mapped[str] = mapped_column(String(12))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ContactShare(Base):
+    """A user shares one contact, or the whole address book (``contact_id`` empty), with another."""
+
+    __tablename__ = "contact_share"
+    __table_args__ = (UniqueConstraint("owner_id", "grantee_id", "contact_id", name="uq_contact_share"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
+    grantee_id: Mapped[int] = mapped_column(Integer, index=True)
+    contact_id: Mapped[int | None] = mapped_column(ForeignKey("contact.id", ondelete="CASCADE"), index=True)
+    level: Mapped[str] = mapped_column(String(8), default="read")           # read | write
+    with_tags: Mapped[bool] = mapped_column(Boolean, default=False)
+    with_expectation: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ShareSkip(Base):
+    """A shared contact its receiver does not want in their address book."""
+
+    __tablename__ = "share_skip"
+    __table_args__ = (UniqueConstraint("owner_id", "source_id", name="uq_share_skip"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
+    source_id: Mapped[int] = mapped_column(Integer, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class ContactTrash(Base):
@@ -1140,7 +1189,7 @@ class DecryptedText(Base):
 
 # Models whose rows belong to a user directly (column owner_id).
 OWNED = (Account, AccountRecord, Tag, SavedSearch, AuthCredential, AuthSession, Contact, ContactAddress,
-         ContactDomain, ContactTag, ContactPhone, ContactPostal, ContactUrl, ContactPhoto, ContactImport, ContactTrash, ContactChange, DavResource,
+         ContactDomain, ContactTag, ContactPhone, ContactPostal, ContactUrl, ContactPhoto, ContactImport, ContactTrash, ContactChange, DavResource, ShareLink, ContactShare, ShareSkip,
          ListUnsubscribe,
          ApiToken, McpCall, AiOpinion, AiUsage, MessageAccess, MessageUserState, UserSetting, Keyring, UserKey,
          DecryptedText)
@@ -1214,6 +1263,20 @@ _CARD_FIELDS = {
 }
 
 
+class SharedReadOnly(Exception):
+    """A contact somebody else shares for reading only was about to be changed."""
+
+
+# of a contact shared for reading its receiver may still change what is theirs alone
+_OWN_FIELDS = {"notes", "extra", "dav_name", "uid"}
+_SHARED_EXPECTATION = ("expect_mode", "expect_dmarc", "expect_dkim", "expect_spf")
+
+
+def _only_own_fields(obj) -> bool:
+    state = sa_inspect(obj)
+    return not any(state.attrs[name].history.has_changes() for name in _CARD_FIELDS["Contact"] - _OWN_FIELDS)
+
+
 def _card_changed(obj) -> bool:
     state = sa_inspect(obj)
     return any(state.attrs[name].history.has_changes() for name in _CARD_FIELDS[type(obj).__name__])
@@ -1226,10 +1289,14 @@ def _note_card_changes(session, flush_context, instances) -> None:
     gone = {id(o) for o in session.deleted if isinstance(o, Contact)}
     fresh = {id(o) for o in session.new if isinstance(o, Contact)}
     touched: dict[int, Contact] = {}
+    busy = session.info.get("sharing_busy")          # sharing itself writes the copies
+    carry: set = session.info.setdefault("share_touched", set())
 
     def touch(contact) -> None:
         if contact is not None and id(contact) not in gone and id(contact) not in fresh:
             touched[id(contact)] = contact
+            if not busy and contact.shared_level == "read":
+                raise SharedReadOnly(contact.name)
 
     def parent(obj):
         if obj.contact is not None:
@@ -1265,7 +1332,13 @@ def _note_card_changes(session, flush_context, instances) -> None:
         name = type(obj).__name__
         if name == "Contact":
             if _card_changed(obj):
-                touch(obj)
+                if not busy and obj.shared_level == "read" and not _only_own_fields(obj):
+                    raise SharedReadOnly(obj.name)
+                touch(obj) if obj.shared_level != "read" else touched.__setitem__(id(obj), obj)
+        elif name == "ContactAddress" and not busy and any(
+                sa_inspect(obj).attrs[k].history.has_changes() for k in _SHARED_EXPECTATION):
+            if obj.contact is not None:              # what the app expects of an address is shared too
+                carry.add(("contact", obj.contact))
         elif name in _CARD_FIELDS:
             moved = sa_inspect(obj).attrs.contact.history      # taken out of a contact, or given to another
             if moved.has_changes():
@@ -1279,11 +1352,45 @@ def _note_card_changes(session, flush_context, instances) -> None:
         if isinstance(obj, Contact):
             if obj.dav_name:
                 session.add(ContactChange(owner_id=obj.owner_id, dav_name=obj.dav_name, deleted=True))
+            if not busy:
+                carry.add(("gone", obj.id, obj.owner_id, obj.shared_from, obj.shared_owner, obj.shared_level))
         elif type(obj).__name__ in _CARD_FIELDS:
             touch(parent(obj))
     for contact in touched.values():
         contact.rev = (contact.rev or 1) + 1
         session.add(ContactChange(owner_id=contact.owner_id, dav_name=contact.dav_name, deleted=False))
+        if not busy:
+            carry.add(("contact", contact))
+    if not busy:
+        for obj in new_contacts:
+            carry.add(("contact", obj))
+        for obj in (*session.new, *session.deleted):
+            if type(obj).__name__ == "ContactTag":          # tags can be shared along with a contact
+                owner = obj.contact_id or (obj.address_id and getattr(session.get(ContactAddress, obj.address_id),
+                                                                      "contact_id", None))
+                if owner:
+                    carry.add(("contact_id", owner))
+
+
+@event.listens_for(Session, "before_commit")
+def _share_on_commit(session) -> None:
+    """What changed in contacts that are shared is carried to the other users' copies –
+    here, once per commit, whatever code made the change (sharing.py)."""
+    work = session.info.get("share_touched")
+    if not work or session.info.get("sharing_busy"):
+        return
+    session.info["share_touched"] = set()
+    from . import sharing
+    session.info["sharing_busy"] = True
+    try:
+        sharing.propagate(session, work)
+    finally:
+        session.info["sharing_busy"] = False
+
+
+@event.listens_for(Session, "after_rollback")
+def _share_forget(session) -> None:
+    session.info.pop("share_touched", None)
 
 
 @event.listens_for(Session, "transient_to_pending")

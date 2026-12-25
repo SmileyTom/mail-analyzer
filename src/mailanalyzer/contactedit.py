@@ -56,6 +56,8 @@ ERRORS = {
     "urls": "Mehr als 10 Webadressen sind an einem Kontakt nicht möglich",
     "birthday": "Bitte als Datum angeben, zum Beispiel 17.05.1980 oder 17.05.",
     "new": "Bitte einen Namen, eine E-Mail-Adresse, eine Domain oder eine Telefonnummer angeben",
+    "shared_ro": "Diesen Kontakt teilt jemand mit dir nur zum Lesen. Ändern kann ihn, wem er gehört.",
+    "shared_merge": "Kontakte, die jemand mit dir teilt, lassen sich nicht zusammenfassen",
 }
 
 
@@ -87,6 +89,10 @@ def _flag(value) -> bool:
     if not isinstance(value, bool):
         raise EditError("bad")
     return value
+
+
+# what the receiver of a contact shared for reading may still do: their own notes and tags
+READ_ONLY_OPS = {"notes", "tag_add", "tag_remove", "inherit"}
 
 
 def entries(c: Contact) -> int:
@@ -210,6 +216,8 @@ def apply(s: Session, c: Contact, data: dict) -> str | None:
     op, ident, value = data.get("op"), data.get("id"), data.get("value")
     text = value if isinstance(value, str) else ""
     mark = None
+    if c.shared_level == "read" and op not in READ_ONLY_OPS:
+        raise EditError("shared_ro")
     if op == "name":
         name = " ".join(text.split())[:256]
         if not name:
@@ -476,8 +484,10 @@ def same_domain(s: Session) -> list[dict]:
     from .brands import freemail
     from .verdict import org_domain
     groups: dict[str, set[int]] = {}
+    own = select(Contact.id).where(Contact.shared_from.is_(None))       # what others share is not to be merged
     for cid, host in [*((cid, a.rpartition("@")[2]) for cid, a in
-                        s.execute(select(ContactAddress.contact_id, ContactAddress.address))),
+                        s.execute(select(ContactAddress.contact_id, ContactAddress.address)
+                                  .where(ContactAddress.contact_id.in_(own)))),
                       *s.execute(select(ContactDomain.contact_id, ContactDomain.domain))]:
         groups.setdefault(org_domain(host) or host, set()).add(cid)
     out = [{"domain": d, "ids": ids, "freemail": bool(freemail(d))} for d, ids in groups.items() if len(ids) > 1]
@@ -516,6 +526,8 @@ def merge(s: Session, ids: list[int], name: str = "", whole: str = "", person: b
     rows = load(s, set(ids))
     if len(rows) < 2:
         raise EditError("few")
+    if any(c.shared_from for c in rows):
+        raise EditError("shared_merge")
     target, others = rows[0], rows[1:]
     if sum(len(c.domains) for c in rows) > cs.MAX_DOMAINS:
         raise EditError("domains")

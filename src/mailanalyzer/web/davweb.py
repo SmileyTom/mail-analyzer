@@ -226,10 +226,10 @@ def _pick(props: dict, wanted: list[str] | None) -> tuple[dict, list[str]]:
 
 
 # ---------------------------------------------------------------- the resources
-def _paths(user: str) -> dict[str, str]:
+def _paths(user: str, book: str = dav.BOOK) -> dict[str, str]:
     u = quote(user)
     return {"root": "/dav/", "principal": f"/dav/principals/{u}/", "home": f"/dav/addressbooks/{u}/",
-            "book": f"/dav/addressbooks/{u}/{dav.BOOK}/"}
+            "book": f"/dav/addressbooks/{u}/{book}/"}
 
 
 def _type(*names: tuple[str, str]) -> list[ET.Element]:
@@ -273,13 +273,13 @@ def _props_home(p: dict, user: str) -> dict:
             _q(D, "current-user-privilege-set"): _privileges(False)}
 
 
-def _props_book(p: dict, user: str, s, label: str) -> dict:
+def _props_book(p: dict, user: str, s, label: str, write: bool = True) -> dict:
     token = dav.sync_token(s)
     data = ET.Element(_q(C, "address-data-type"), {"content-type": "text/vcard", "version": "3.0"})
     return {**_common(p, user), _q(D, "resourcetype"): _type((D, "collection"), (C, "addressbook")),
             _q(D, "displayname"): label, _q(CS, "getctag"): token, _q(D, "sync-token"): token,
             _q(D, "supported-report-set"): _reports(), _q(C, "supported-address-data"): data,
-            _q(C, "max-resource-size"): str(dav.MAX_CARD), _q(D, "current-user-privilege-set"): _privileges(True)}
+            _q(C, "max-resource-size"): str(dav.MAX_CARD), _q(D, "current-user-privilege-set"): _privileges(write)}
 
 
 def _props_card(tag: str) -> dict:
@@ -289,8 +289,10 @@ def _props_card(tag: str) -> dict:
 # -------------------------------------------------------------------- methods
 def _propfind(s, parts: list[str], user: str, label: str, depth: str, body: bytes) -> Response:
     wanted = _wanted(_xml(body))
-    p = _paths(user)
-    book_label = "Kontakte"
+    book = parts[3] if len(parts) >= 4 and parts[3] in dav.BOOKS else dav.BOOK
+    p = _paths(user, book)
+    labels = {dav.BOOK: "Kontakte", dav.READ_BOOK: "Kontakte (nur lesen)"}
+    book_label = labels[book]
     out: list[ET.Element] = []
 
     def add(href: str, props: dict) -> None:
@@ -303,13 +305,18 @@ def _propfind(s, parts: list[str], user: str, label: str, depth: str, body: byte
         add(p["home"], _props_home(p, user))
         if depth != "0":
             add(p["book"], _props_book(p, user, s, book_label))
-    elif parts[:2] == ["dav", "addressbooks"] and len(parts) == 4 and parts[3] == dav.BOOK:
-        add(p["book"], _props_book(p, user, s, book_label))
+            if dav.has_read_book(s):        # only while somebody shares something for reading
+                q = _paths(user, dav.READ_BOOK)
+                add(q["book"], _props_book(q, user, s, labels[dav.READ_BOOK], write=False))
+    elif parts[:2] == ["dav", "addressbooks"] and len(parts) == 4 and parts[3] in dav.BOOKS:
+        if book == dav.READ_BOOK and not dav.has_read_book(s):
+            raise dav.DavError(404)
+        add(p["book"], _props_book(p, user, s, book_label, write=book == dav.BOOK))
         if depth != "0":
-            for name, tag in dav.members(s):
+            for name, tag in dav.members(s, book):
                 add(p["book"] + quote(name), _props_card(tag))
-    elif parts[:2] == ["dav", "addressbooks"] and len(parts) == 5 and parts[3] == dav.BOOK:
-        got = dav.fetch(s, [parts[4]])
+    elif parts[:2] == ["dav", "addressbooks"] and len(parts) == 5 and parts[3] in dav.BOOKS:
+        got = dav.fetch(s, [parts[4]], book)
         if parts[4] not in got:
             raise dav.DavError(404)
         add(p["book"] + quote(parts[4]), _props_card(got[parts[4]][0]))
@@ -319,20 +326,21 @@ def _propfind(s, parts: list[str], user: str, label: str, depth: str, body: byte
 
 
 def _report(s, parts: list[str], user: str, body: bytes) -> Response:
-    if not (parts[:2] == ["dav", "addressbooks"] and len(parts) == 4 and parts[3] == dav.BOOK):
+    if not (parts[:2] == ["dav", "addressbooks"] and len(parts) == 4 and parts[3] in dav.BOOKS):
         raise dav.DavError(404)
     root = _xml(body)
     if root is None:
         raise dav.DavError(400, "a report needs a body")
-    p = _paths(user)
+    book = parts[3]
+    p = _paths(user, book)
     wanted = _wanted(root) or [_q(D, "getetag")]
     with_data = _q(C, "address-data") in wanted
 
     def cards(names: list[str], also_missing: bool) -> list[ET.Element]:
         out = []
         names = list(dict.fromkeys(names))          # each card once, however often it is asked for
-        got = dav.fetch(s, [n for n in names if n]) if with_data else None
-        tags = dict(dav.members(s)) if got is None else None
+        got = dav.fetch(s, [n for n in names if n], book) if with_data else None
+        tags = dict(dav.members(s, book)) if got is None else None
         size = 0
         for name in names:
             if not name:
@@ -360,13 +368,13 @@ def _report(s, parts: list[str], user: str, body: bytes) -> Response:
     if root.tag == _q(C, "addressbook-query"):
         # every card: the devices this is made for filter by themselves, and a list that is
         # too long is harmless where one that is too short would lose contacts
-        return _multistatus(cards([n for n, _ in dav.members(s)], False))
+        return _multistatus(cards([n for n, _ in dav.members(s, book)], False))
     if root.tag == _q(D, "sync-collection"):
         token = (root.findtext(_q(D, "sync-token")) or "").strip()
         now = dav.sync_token(s)
         if not token:
-            return _multistatus(cards([n for n, _ in dav.members(s)], False), now)
-        found = dav.changes_since(s, token)
+            return _multistatus(cards([n for n, _ in dav.members(s, book)], False), now)
+        found = dav.changes_since(s, token, book)
         if found is None:
             err = ET.Element(_q(D, "error"))
             ET.SubElement(err, _q(D, "valid-sync-token"))
@@ -392,16 +400,19 @@ def _handle(request: Request, token_id: int, user_id: int, user: str, label: str
             return _propfind(s, parts, user, label, request.headers.get("depth", "0"), body)
         if method == "REPORT":
             return _report(s, parts, user, body)
-        is_card = parts[:2] == ["dav", "addressbooks"] and len(parts) == 5 and parts[3] == dav.BOOK
+        book = parts[3] if len(parts) >= 4 else ""
+        is_card = parts[:2] == ["dav", "addressbooks"] and len(parts) == 5 and book in dav.BOOKS
         if method in ("GET", "HEAD"):
             if not is_card:
                 raise dav.DavError(404 if len(parts) > 5 else 405)
-            got = dav.fetch(s, [parts[4]])
+            got = dav.fetch(s, [parts[4]], book)
             if parts[4] not in got:
                 raise dav.DavError(404)
             tag, text = got[parts[4]]
             return Response(text.encode("utf-8") if method == "GET" else b"", media_type="text/vcard; charset=utf-8",
                             headers={**headers, "ETag": tag})
+        if method in ("PUT", "DELETE") and is_card and book == dav.READ_BOOK:
+            raise dav.DavError(403, "read only")        # what somebody shares for reading stays as it is
         if method == "PUT":
             if not is_card:
                 raise dav.DavError(403)

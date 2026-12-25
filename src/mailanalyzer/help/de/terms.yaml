@@ -647,3 +647,24 @@ devices-switch:
     Eingeschaltet können Geräte der Benutzer das Adressbuch abgleichen. Ausgeschaltet gibt es die
     Adressen dafür nicht; die App antwortet dort wie auf jede Adresse, die sie nicht kennt.
   more: devices#einschalten
+
+contact-share:
+  title: Kontakte teilen
+  text: >-
+    Benutzer derselben Installation können einander Kontakte freigeben, zum Lesen oder zum
+    Bearbeiten. Zuerst fragt einer einmal an; nimmt der andere an, können beide freigeben.
+  more: contacts#teilen
+
+contact-share-expect:
+  title: Erwartete Bestätigung mitgeben
+  text: >-
+    Der Empfänger bekommt auch, wie Mails der Adressen normalerweise bestätigt sind. Seine Mails
+    von dort werden dann genauso geprüft wie deine.
+  more: contacts#teilen
+
+contact-share-tags:
+  title: Tags mitgeben
+  text: >-
+    Die Tags des Kontakts kommen beim Empfänger als seine eigenen Tags gleichen Namens an. Seine
+    bestätigten Mails von dort bekommen sie dann auch.
+  more: contacts#teilen

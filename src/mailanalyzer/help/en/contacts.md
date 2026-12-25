@@ -250,6 +250,52 @@ The vCard does not carry expectations, tags and domains. For that there is
 [Settings → Export & import](/settings?tab=transfer), which moves contacts together with their expectations
 to another installation.
 
+## Sharing contacts {#teilen}
+
+If several people use the installation, they can share contacts with each other. In the address book,
+**Sharing contacts …** leads to the overview.
+
+**First the connection, once:** you click **Ask to share** at a user. If they accept, both of you can
+share with each other, without any further question.
+
+- If they decline, you cannot ask again. They can change their mind at any time. The app shows you only
+  “not accepted yet”.
+- You can take an unanswered request back.
+- Either side can **End sharing**. All shares in both directions then end. What was shared with you, you
+  keep as contacts of your own if you wish. After that only whoever ended it can connect again.
+
+**Then the shares:**
+
+| What | Where |
+|---|---|
+| a single contact | on the page of the contact under **Sharing** |
+| the whole address book | under **Sharing contacts …** at the user; new contacts are then shared by themselves |
+
+Each **for reading** or **for editing**. A choice at the single contact applies to it instead of the choice
+for the whole address book. What you share is in the other one's address book at once.
+
+| | for reading | for editing |
+|---|---|---|
+| see, write to, export | yes | yes |
+| change details | no | yes – the change applies to everybody |
+| delete | only hides it for themselves | deletes for everybody; it is then in your [trash](#papierkorb) |
+| pass on | no | no |
+
+Shared are name, given and family name, organisation, birthday, e-mail addresses, telephone numbers, postal
+addresses, web pages and photo. **Notes are never shared.** Whole domains stay with you.
+
+- **Pass the expected authentication along** (on by default): the receiver also gets how mail from the
+  addresses is normally authenticated. With “for editing” they can also change the expectation for you.
+  Without it, nothing is compared at the receiver with “for reading”.
+- **Pass tags along:** the tags arrive at the receiver as their own tags of the same name.
+- If the receiver already has an e-mail address at a contact of their own, it stays there; the shared
+  contact arrives without it.
+- The receiver can always give their own note and their own tags.
+- **Show hidden ones again** brings a hidden contact back.
+
+On [devices](devices), contacts shared for reading are in a second address book that the device cannot
+change. Their note says “Nur lesen / read only” there.
+
 ## Several contacts at once {#auswahl}
 
 **Select** above the list shows boxes. For the selected contacts you can set a tag, export them as a vCard

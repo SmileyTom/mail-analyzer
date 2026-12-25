@@ -259,6 +259,52 @@ Erwartungen, Tags und Domains nimmt die vCard nicht mit. Dafür gibt es
 [Einstellungen → Export & Import](/settings?tab=transfer), das Kontakte samt Erwartungen in eine
 andere Installation bringt.
 
+## Kontakte teilen {#teilen}
+
+Nutzen mehrere Personen die Installation, können sie einander Kontakte freigeben. Im Adressbuch führt
+**Kontakte teilen …** zur Übersicht.
+
+**Zuerst die Verbindung, einmal:** Du klickst bei einem Benutzer auf **Teilen anfragen**. Nimmt er an,
+könnt ihr beide einander freigeben, ohne weitere Rückfrage.
+
+- Lehnt er ab, kannst du nicht erneut anfragen. Er selbst kann es sich jederzeit anders überlegen.
+  Dir zeigt die App nur „noch nicht angenommen“.
+- Eine unbeantwortete Anfrage kannst du zurücknehmen.
+- **Teilen beenden** kann jede Seite. Dann enden alle Freigaben in beide Richtungen. Was mit dir geteilt
+  war, behältst du auf Wunsch als eigene Kontakte. Danach kann nur wieder verbinden, wer beendet hat.
+
+**Dann die Freigaben:**
+
+| Was | Wo |
+|---|---|
+| ein einzelner Kontakt | auf der Seite des Kontakts unter **Freigabe** |
+| das ganze Adressbuch | unter **Kontakte teilen …** beim Benutzer; neue Kontakte sind dann von selbst geteilt |
+
+Jeweils **zum Lesen** oder **zum Bearbeiten**. Eine Angabe am einzelnen Kontakt gilt für ihn anstelle der
+Angabe für das ganze Adressbuch. Was du freigibst, steht sofort im Adressbuch des anderen.
+
+| | zum Lesen | zum Bearbeiten |
+|---|---|---|
+| sehen, anschreiben, exportieren | ja | ja |
+| Angaben ändern | nein | ja – die Änderung gilt für alle |
+| löschen | blendet ihn nur bei sich aus | löscht für alle; er liegt dann in deinem [Papierkorb](#papierkorb) |
+| weitergeben | nein | nein |
+
+Geteilt werden Name, Vor- und Nachname, Firma, Geburtstag, E-Mail-Adressen, Telefonnummern, Anschriften,
+Webseiten und Foto. **Notizen werden nie geteilt.** Ganze Domains bleiben bei dir.
+
+- **Erwartete Bestätigung mitgeben** (Voreinstellung an): Der Empfänger bekommt auch, wie Mails der Adressen
+  normalerweise bestätigt sind. Bei „zum Bearbeiten“ kann er die Erwartung auch für dich ändern. Ohne diese
+  Angabe wird bei „zum Lesen“ beim Empfänger nicht verglichen.
+- **Tags mitgeben:** Die Tags kommen beim Empfänger als seine eigenen Tags gleichen Namens an.
+- Hat der Empfänger eine E-Mail-Adresse schon bei einem eigenen Kontakt, bleibt sie dort; der geteilte
+  Kontakt kommt ohne sie an.
+- Seine eigene Notiz und eigene Tags kann der Empfänger immer vergeben.
+- Einen ausgeblendeten Kontakt holt **Ausgeblendete wieder zeigen** zurück.
+
+Auf [Geräten](devices) stehen zum Lesen geteilte Kontakte in einem zweiten Adressbuch, das das Gerät nicht
+ändern kann. In ihrer Notiz steht dort „Nur lesen / read only“.
+
 ## Mehrere Kontakte auf einmal {#auswahl}
 
 **Auswählen** über der Liste blendet Kästchen ein. Für die ausgewählten Kontakte kannst du einen Tag

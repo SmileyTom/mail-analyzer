@@ -90,6 +90,8 @@ contact: if a device enters the address again, it applies again.
   and so are categories. A middle name then stands with the given name, and of an organisation with a
   department the organisation stays.
 - Groups you make on the device are kept by the app for your devices. You do not see them in the app.
+- Contacts somebody [shares with you for reading](contacts#teilen) are in a second address book
+  “Kontakte (nur lesen)”. The device cannot change or delete them; the app refuses it.
 - Limits: 20,000 contacts per address book, 500 groups, 1 MB per card. A device can store or delete at
   most 3,000 cards in ten minutes; after that it waits.
 - If the trash is full (20,000 entries), the app refuses further deleting by a device instead of pushing

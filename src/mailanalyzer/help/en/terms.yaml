@@ -640,3 +640,24 @@ devices-switch:
     On, the users' devices can exchange the address book. Off, the addresses for it do not exist;
     the app answers there as for any address it does not know.
   more: devices#einschalten
+
+contact-share:
+  title: Sharing contacts
+  text: >-
+    Users of the same installation can share contacts with each other, for reading or for
+    editing. First one of them asks once; if the other accepts, both can share.
+  more: contacts#teilen
+
+contact-share-expect:
+  title: Passing the expected authentication along
+  text: >-
+    The receiver also gets how mail from the addresses is normally authenticated. Their mail from
+    there is then checked the same way as yours.
+  more: contacts#teilen
+
+contact-share-tags:
+  title: Passing tags along
+  text: >-
+    The tags of the contact arrive at the receiver as their own tags of the same name. Their
+    confirmed mail from there gets them as well.
+  more: contacts#teilen
