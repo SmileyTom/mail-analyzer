@@ -19,6 +19,9 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   belongs to somebody else (`bank.example.fremd.example`). The same rule in lists, reading pane,
   statistics, notifications and MCP.
 - **Writing: recipient cards always show the address,** not only the name taken from the mail answered to.
+- **Sharing contacts: several at once, and a notification.** A selection of contacts can be shared (or no
+  longer shared) in one go; a request to share and its acceptance are announced through the user's
+  notification channels.
 - **Address book: sharing contacts between users.** Users of one installation can share contacts with
   each other – single contacts or the whole address book, for reading or for editing, optionally with the
   expected authentication and the tags. Two users first agree once (one asks, the other accepts); a no is

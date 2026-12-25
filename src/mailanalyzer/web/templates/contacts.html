@@ -8,6 +8,7 @@
   {% if imported is not none %}<form method="post" action="/contacts/imports/{{ imp }}/undo" class="notice ok ab-apply">
     <span>{{ _("Import abgeschlossen. Neu: {new}, ergänzt: {added}.", new=imported, added=added) }}</span>
     {% if imp %}<button type="submit">{{ _("Import rückgängig") }}</button>{% endif %}</form>{% endif %}
+  {% if shared is not none %}<p class="notice ok">{{ _("Freigabe geändert für {n} Kontakte.", n=shared) if shared != 1 else _("Freigabe geändert für einen Kontakt.") }}{% if skipped %} {{ _("Nicht dabei: {n}, die jemand mit dir teilt – weitergeben kann sie nur, wem sie gehören.", n=skipped) }}{% endif %}</p>{% endif %}
   {% if deleted %}<form method="post" action="/contacts/trash" class="notice ok ab-apply">
     <span>{{ _("Gelöscht: {n}. Die Kontakte liegen 30 Tage unter „Zuletzt gelöscht“.", n=deleted) }}</span>
     {% if trashed %}<input type="hidden" name="id" value="{{ trashed }}"><input type="hidden" name="back" value="contact"><button type="submit" name="action" value="restore">{{ _("Rückgängig") }}</button>{% else %}<a class="btn" href="/contacts/trash">{{ _("Ansehen") }}</a>{% endif %}</form>{% endif %}
@@ -69,7 +70,7 @@
     <label>{{ _("Sortieren nach") }} <select data-ab-view="sort"><option value="given"{% if view.sort == "given" %} selected{% endif %}>{{ _("Vorname") }}</option><option value="family"{% if view.sort == "family" %} selected{% endif %}>{{ _("Nachname") }}</option></select></label>
     <label>{{ _("Anzeigen als") }} <select data-ab-view="show"><option value="given"{% if view.show == "given" %} selected{% endif %}>{{ _("Vorname Nachname") }}</option><option value="family"{% if view.show == "family" %} selected{% endif %}>{{ _("Nachname, Vorname") }}</option></select></label>
     {{ help_link("contact-sort") }}
-    <button type="button" class="ab-select" data-ab-select aria-pressed="false">{{ _("Auswählen") }}</button>
+    <button type="button" class="secondary ab-select" data-ab-select aria-pressed="false">{{ _("Auswählen") }}</button>
   </div>{% endif %}
 
   {% if same %}<p class="ab-merge"><a href="/contacts/merge">{{ icon("merge") }} {{ _("Kontakte zusammenfassen …") }}</a> <span class="muted">{{ _("Domains mit mehreren Kontakten: {n}", n=same) }}</span> {{ help_link("contact-merge") }}</p>{% endif %}
@@ -82,6 +83,10 @@
     <label class="check"><input type="checkbox" data-ab-all> <span>{{ _("Alle") }}</span></label>
     <span class="muted" data-ab-count aria-live="polite"></span>
     <span class="ab-review-pair">{{ tagfield("tags", ()) }}<button type="submit" name="action" value="tag" data-no-confirm>{{ _("Taggen") }}</button></span>
+    {% if share_with %}<span class="ab-review-pair ab-bulk-share">
+      <select name="peer" aria-label="{{ _("Teilen mit") }}">{% for p in share_with %}<option value="{{ p.id }}">{{ _("mit {name}", name=p.name) }}</option>{% endfor %}</select>
+      <select name="level" aria-label="{{ _("Freigabe") }}"><option value="read">{{ _("zum Lesen") }}</option><option value="write">{{ _("zum Bearbeiten") }}</option><option value="">{{ _("nicht mehr teilen") }}</option></select>
+      <button type="submit" name="action" value="share" data-no-confirm>{{ icon("users") }} {{ _("Teilen") }}</button> {{ help_link("contact-share") }}</span>{% endif %}
     <button type="submit" name="action" value="export" data-no-confirm>{{ _("Als vCard exportieren") }}</button>
     <button type="submit" name="action" value="delete" class="danger">{{ icon("trash") }} {{ _("Löschen") }}</button>
   </div>

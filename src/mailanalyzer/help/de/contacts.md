@@ -308,6 +308,9 @@ könnt ihr beide einander freigeben, ohne weitere Rückfrage.
 
 - Lehnt er ab, kannst du nicht erneut anfragen. Er selbst kann es sich jederzeit anders überlegen.
   Dir zeigt die App nur „noch nicht angenommen“.
+- Der andere sieht die Anfrage als Hinweis im Adressbuch und bekommt eine
+  [Benachrichtigung](notifications), wenn er welche eingerichtet hat. Nimmt er an, bekommst du eine.
+  Eine Ablehnung wird niemandem gemeldet.
 - Eine unbeantwortete Anfrage kannst du zurücknehmen.
 - **Teilen beenden** kann jede Seite. Dann enden alle Freigaben in beide Richtungen. Was mit dir geteilt
   war, behältst du auf Wunsch als eigene Kontakte. Danach kann nur wieder verbinden, wer beendet hat.
@@ -317,6 +320,7 @@ könnt ihr beide einander freigeben, ohne weitere Rückfrage.
 | Was | Wo |
 |---|---|
 | ein einzelner Kontakt | auf der Seite des Kontakts unter **Freigabe** |
+| mehrere Kontakte | im Adressbuch **Auswählen**, die Kontakte ankreuzen, Benutzer und Art wählen, **Teilen** |
 | das ganze Adressbuch | unter **Kontakte teilen …** beim Benutzer; neue Kontakte sind dann von selbst geteilt |
 
 Jeweils **zum Lesen** oder **zum Bearbeiten**. Eine Angabe am einzelnen Kontakt gilt für ihn anstelle der

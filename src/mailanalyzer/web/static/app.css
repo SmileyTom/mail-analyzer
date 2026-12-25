@@ -1440,7 +1440,8 @@ h3.s-section { font-size: 1.1429rem; margin: 28px 0 6px; max-width: 760px; }
 
 /* ---------------------------------------------------------------- address book */
 .contacts { --ab-w: 820px; }
-.contacts .notice, .contacts .s-intro, .contacts .s-group, .contacts .s-panel, .contacts .ab-head, .contacts .ab-list { max-width: var(--ab-w); }
+.contacts .notice, .contacts .s-intro, .contacts .s-group, .contacts .s-panel, .contacts .ab-head, .contacts .ab-list,
+.contacts .ab-view, .contacts .ab-bulk-bar { max-width: var(--ab-w); }
 .ab-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
 .ab-head h1 { margin: 0; }
 .ab-total { font-size: 1.0714rem; font-weight: normal; }

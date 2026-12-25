@@ -128,7 +128,7 @@ def _mail_counts(s, addresses: list[str]) -> dict[str, int]:
 @router.get("/contacts")
 def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = "", imported: int | None = None,
                   tag: str = "", new: int = 0, added: int = 0, imp: int = 0, undone: int = 0, kept: int = 0,
-                  deleted: int = 0, trashed: int = 0):
+                  deleted: int = 0, trashed: int = 0, shared: int | None = None, skipped: int = 0):
     with request.app.state.factory() as s:
         fresh = cs.new_addresses(s)
         from . import contactsio
@@ -171,6 +171,7 @@ def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = ""
         chosen = int(tag) if tag.isdigit() and len(tag) < 10 else None
         if chosen is not None:
             rows = [c for c in rows if chosen in cs.tag_ids_of(c)]
+        peers = sharing.peers(s)
         return _templates().TemplateResponse(request, "contacts.html", {
             **base, "rows": rows, "counts": _mail_counts(s, [a.address for c in rows for a in c.addresses]),
             "letters": {c.id: _letter(_sorted_by(c, view)) for c in rows}, "tag": chosen,
@@ -178,7 +179,8 @@ def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = ""
             "bar": _letter_bar({_letter(_sorted_by(c, view)) for c in rows}) if len(rows) >= BAR_FROM else [],
             "same": len(ce.same_domain(s)), "added": added, "imp": imp, "undone": undone, "kept": kept,
             "deleted": deleted, "trashed": trashed, "in_trash": trash.count(s),
-            "share_requests": len(sharing.requests(s)), "has_peers": bool(sharing.peers(s)),
+            "share_requests": sum(p["state"] == "invited" for p in peers), "has_peers": bool(peers),
+            "share_with": [p for p in peers if p["state"] == "accepted"], "shared": shared, "skipped": skipped,
             "birthday_hint": _birthday_hint(s, ui.language), "has_birthdays": _has_birthdays(s),
             "owners": {c.id: sharing.owner_name(s, c) for c in rows if c.shared_from},
             "all_tags": list(s.scalars(select(Tag).order_by(func.lower(Tag.name)))),
@@ -541,6 +543,21 @@ async def contacts_bulk(request: Request):
                 return _back(None, deleted=len(mine), error="Kontakte, die jemand zum Bearbeiten mit dir teilt, "
                                                             "löschst du einzeln auf ihrer Seite – sie sind noch da.")
             return _back(None, deleted=len(mine))
+        if action == "share":
+            # the same as on the page of each contact: for reading, for editing, or not any more
+            peer, level = str(form.get("peer") or ""), str(form.get("level") or "") or None
+            mine = [c for c in rows if not c.shared_from]
+            try:
+                if not peer.isdigit() or len(peer) > 9 or (level is not None and level not in sharing.LEVELS):
+                    raise sharing.ShareError("Ungültige Angabe")
+                for c in mine:
+                    had = sharing.shares_of(s, c).get(int(peer))     # what was chosen to pass along stays
+                    sharing.share(s, int(peer), c, level, had.with_tags if had else False,
+                                  had.with_expectation if had else True)
+            except sharing.ShareError as exc:
+                s.rollback()
+                return _back(None, error=str(exc))
+            return _back(None, shared=len(mine), skipped=(len(rows) - len(mine)) or None)
         if action == "tag":
             names = [str(v) for v in form.getlist("tags") if str(v).strip()]
             if not names:

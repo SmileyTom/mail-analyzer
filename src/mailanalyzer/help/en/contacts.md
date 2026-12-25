@@ -298,6 +298,8 @@ share with each other, without any further question.
 
 - If they decline, you cannot ask again. They can change their mind at any time. The app shows you only
   “not accepted yet”.
+- The other one sees the request as a hint in the address book and gets a
+  [notification](notifications) if they set any up. If they accept, you get one. A no is told to nobody.
 - You can take an unanswered request back.
 - Either side can **End sharing**. All shares in both directions then end. What was shared with you, you
   keep as contacts of your own if you wish. After that only whoever ended it can connect again.
@@ -307,6 +309,7 @@ share with each other, without any further question.
 | What | Where |
 |---|---|
 | a single contact | on the page of the contact under **Sharing** |
+| several contacts | in the address book **Select**, tick the contacts, choose user and kind, **Share** |
 | the whole address book | under **Sharing contacts …** at the user; new contacts are then shared by themselves |
 
 Each **for reading** or **for editing**. A choice at the single contact applies to it instead of the choice

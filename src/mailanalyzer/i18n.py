@@ -3435,3 +3435,15 @@ EN.update({
     "Bitte einen Namen für das Abo angeben": "Please give the subscription a name",
     "Zu viele Abos – entferne zuerst eines, das du nicht mehr nutzt.": "Too many subscriptions – first remove one you no longer use.",
 })
+EN.update({
+    "Teilen mit": "Share with", "mit {name}": "with {name}", "nicht mehr teilen": "no longer share", "Teilen": "Share",
+    "Freigabe geändert für {n} Kontakte.": "Sharing changed for {n} contacts.",
+    "Freigabe geändert für einen Kontakt.": "Sharing changed for one contact.",
+    "Nicht dabei: {n}, die jemand mit dir teilt – weitergeben kann sie nur, wem sie gehören.":
+        "Not included: {n} that somebody shares with you – only whoever they belong to can pass them on.",
+    "Kontakte teilen: angenommen": "Sharing contacts: accepted",
+    "{name} teilt jetzt Kontakte mit dir.": "{name} now shares contacts with you.",
+    "Deine Anfrage wurde angenommen.": "Your request was accepted.",
+    "Anfrage: Kontakte teilen": "Request: sharing contacts",
+    "{name} möchte Kontakte mit dir teilen.": "{name} would like to share contacts with you.",
+})

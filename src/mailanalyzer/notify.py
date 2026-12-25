@@ -568,6 +568,17 @@ def _text(rows: list[Notification], content: str, lang: str) -> dict:
     if row.kind == "birthday":
         from . import birthdays
         return birthdays.notification_text(data, content, lang)
+    if row.kind == "share":
+        # who it is counts as "the sender": named unless notifications are to say nothing
+        name = str(data.get("name") or "") if content != "none" else ""
+        if data.get("what") == "accepted":
+            title = t("Kontakte teilen: angenommen", lang)
+            body = t("{name} teilt jetzt Kontakte mit dir.", lang, name=name) if name else t("Deine Anfrage wurde angenommen.", lang)
+        else:
+            title = t("Anfrage: Kontakte teilen", lang)
+            body = t("{name} möchte Kontakte mit dir teilen.", lang, name=name) if name \
+                else t("Jemand möchte Kontakte mit dir teilen.", lang)
+        return {"title": title, "body": body, "url": "/contacts/sharing", "tag": f"share-{row.id}"}
     if row.kind == "login":
         place = " · ".join(x for x in (countries.name(data.get("country"), lang) if data.get("country") else "",
                                        data.get("device") or "") if x) or t("unbekannter Ort", lang)
@@ -688,7 +699,7 @@ def _deliver(factory, config, uid: int, ids: list[int], now: datetime) -> None:
                 pending += 1
                 errors.append(f"{name}: {result if isinstance(result, str) else 'HTTP ' + str(result)}")
         if ha and "ha" not in done:
-            text = message if p.ha_content == p.content or row.kind not in ("mail", "birthday") \
+            text = message if p.ha_content == p.content or row.kind not in ("mail", "birthday", "share") \
                 else _text(rows, p.ha_content, lang)
             first = row.data or {}
             body = {"title": text["title"], "message": text["body"], "url": (pol.link_base or "") + text["url"],

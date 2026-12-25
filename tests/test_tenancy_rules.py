@@ -36,7 +36,7 @@ ALLOWED_BYPASSES = {
                      "address book or a trash (only their ids – each book is then read as its user)"),
     "birthdays.py": (1, "the worker's list of users whose birthdays may be announced; each user's contacts "
                         "are then read as that user"),
-    "sharing.py": (15, "sharing contacts between two users is what crosses the line on purpose: each user's rows "
+    "sharing.py": (16, "sharing contacts between two users is what crosses the line on purpose: each user's rows "
                        "about the other (the agreement), the owner's contact read to write the receiver's copy "
                        "and – with write access – the copy read to change the owner's contact. Every write "
                        "happens as the user whose row it is; nothing is ever shown from another user's rows"),

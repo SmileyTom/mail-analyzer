@@ -73,6 +73,20 @@ def _peer(s: Session, peer_id: int) -> AppUser:
     return user
 
 
+def _tell(s: Session, peer_id: int, what: str) -> None:
+    """A notification for the other user: somebody asks, or said yes. (A no is told to nobody.)
+    One per pair, kind and week – asking, taking it back and asking again rings once."""
+    from . import notify
+    me = _me()
+    try:
+        with tenancy.system():
+            user = s.get(AppUser, me)
+        notify.enqueue(s, peer_id, "share", f"share:{what}:{me}:{peer_id}",
+                       {"what": what, "name": (user.label if user is not None else "")[:120]})
+    except Exception:       # noqa: BLE001 – the agreement matters, the notification is a courtesy
+        log.exception("notification about sharing")
+
+
 def state(s: Session, peer_id: int) -> str:
     row = _link(s, _me(), peer_id)
     return row.state if row is not None else ""
@@ -97,6 +111,7 @@ def ask(s: Session, peer_id: int) -> None:
         return
     _set(s, _me(), peer_id, "asked")
     _set(s, peer_id, _me(), "invited")
+    _tell(s, peer_id, "asked")
 
 
 def accept(s: Session, peer_id: int) -> None:
@@ -106,6 +121,7 @@ def accept(s: Session, peer_id: int) -> None:
         raise ShareError("Dazu liegt keine Anfrage vor")
     _set(s, _me(), peer_id, "accepted")
     _set(s, peer_id, _me(), "accepted")
+    _tell(s, peer_id, "accepted")
 
 
 def decline(s: Session, peer_id: int) -> None:

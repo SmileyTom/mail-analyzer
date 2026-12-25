@@ -431,3 +431,57 @@ def test_a_selection_never_deletes_for_everybody(two):  # noqa: F811
     with tenancy.as_user(2), two.app.state.factory() as s:
         assert [t.name for t in s.scalars(select(ContactTrash))] == ["Eigener"]
     assert own
+
+
+def test_a_selection_is_shared_in_one_go_and_requests_are_announced(two):  # noqa: F811
+    from mailanalyzer import notify
+    from mailanalyzer.models import Notification
+    empty(two)
+    sign_in(two, 1)
+    a, b = add(two, 1, "Eins", "eins@example.org"), add(two, 1, "Zwei", "zwei@example.org")
+    assert 'name="peer"' not in two.get("/contacts").text                   # nobody to share with yet
+    two.post("/contacts/sharing/link", headers=ORIGIN, data={"peer": "2", "action": "ask"})
+    two.post("/contacts/sharing/link", headers=ORIGIN, data={"peer": "2", "action": "withdraw"})
+    two.post("/contacts/sharing/link", headers=ORIGIN, data={"peer": "2", "action": "ask"})
+    with tenancy.system(), two.app.state.factory() as s:
+        (row,) = s.scalars(select(Notification).where(Notification.kind == "share")).all()   # asked twice, told once
+        assert row.owner_id == 2 and row.data["what"] == "asked"
+        text = notify._text([row], "full", "de")
+        assert text["url"] == "/contacts/sharing" and "möchte Kontakte mit dir teilen" in text["body"]
+        assert notify._text([row], "none", "de")["body"] == "Jemand möchte Kontakte mit dir teilen."
+    r = two.post("/contacts/bulk", headers=ORIGIN, data={"action": "share", "peer": "2", "level": "read", "id": [str(a), str(b)]}, follow_redirects=False)
+    assert "es=" in r.headers["location"] and names(two, 2) == []           # not before the other one agreed
+    sign_in(two, 2)
+    two.post("/contacts/sharing/link", headers=ORIGIN, data={"peer": "1", "action": "accept"})
+    with tenancy.system(), two.app.state.factory() as s:
+        told = [(r.owner_id, r.data["what"]) for r in s.scalars(select(Notification).where(Notification.kind == "share").order_by(Notification.id))]
+        assert told == [(2, "asked"), (1, "accepted")]
+    sign_in(two, 1)
+    assert 'name="peer"' in two.get("/contacts").text
+    r = two.post("/contacts/bulk", headers=ORIGIN, data={"action": "share", "peer": "2", "level": "write", "id": [str(a), str(b)]}, follow_redirects=False)
+    assert r.headers["location"] == "/contacts?shared=2"
+    assert names(two, 2) == [("Eins", "write"), ("Zwei", "write")]
+    assert "Freigabe geändert für 2 Kontakte." in two.get("/contacts?shared=2").text
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        sharing.share(s, 2, s.get(Contact, a), "write", with_tags=True, with_expectation=False)
+        s.commit()
+    two.post("/contacts/bulk", headers=ORIGIN, data={"action": "share", "peer": "2", "level": "read", "id": [str(a)]})
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        rule = sharing.shares_of(s, s.get(Contact, a))[2]
+        assert (rule.level, rule.with_tags, rule.with_expectation) == ("read", True, False)   # what is passed along stays
+    two.post("/contacts/bulk", headers=ORIGIN, data={"action": "share", "peer": "2", "level": "", "id": [str(a), str(b)]})
+    assert names(two, 2) == []
+    for bad in ({"peer": "x", "level": "read"}, {"peer": "2", "level": "nonsense"}, {"peer": "1", "level": "read"}):
+        r = two.post("/contacts/bulk", headers=ORIGIN, data={"action": "share", "id": [str(a)], **bad}, follow_redirects=False)
+        assert "es=" in r.headers["location"], bad
+    # what somebody shares with me is not mine to pass on: left out, and said so
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        sharing.share(s, 2, s.get(Contact, a), "write")
+        s.commit()
+    own = add(two, 2, "Meiner", "meiner@example.org")
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        copy_id = s.scalar(select(Contact.id).where(Contact.name == "Eins"))
+    sign_in(two, 2)
+    r = two.post("/contacts/bulk", headers=ORIGIN, data={"action": "share", "peer": "1", "level": "read", "id": [str(own), str(copy_id)]}, follow_redirects=False)
+    assert r.headers["location"] == "/contacts?shared=1&skipped=1"
+    assert sorted(names(two, 1)) == [("Eins", None), ("Meiner", "read"), ("Zwei", None)]
