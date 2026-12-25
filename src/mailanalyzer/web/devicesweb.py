@@ -1,0 +1,100 @@
+"""Settings → Devices: switch the address book for devices on (admin), and the
+passwords of the user's own devices."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+
+from .. import appconfig, devices, tenancy
+from ..db import session_scope
+from ..i18n import t as translate
+from ..settings import effective_ui
+from . import authweb
+
+router = APIRouter()
+PAGE = "/settings/devices"
+
+
+def _gate(request: Request):
+    return authweb.require_fresh(request, "security", PAGE)
+
+
+def _page(request: Request, new_secret: str | None = None, new_name: str = "", saved: int = 0, error: str = ""):
+    from . import app as webapp
+    config = request.app.state.config
+    mode = getattr(request.state, "auth_mode", "none")
+    with session_scope(request.app.state.factory) as s:
+        ui = effective_ui(s, config)
+        rows = devices.active(s, devices.CARDDAV)
+        for row in rows:
+            s.expunge(row)
+    why = devices.why_not(config, mode)
+    https = request.url.scheme == "https"
+    return webapp.templates.TemplateResponse(request, "settings_devices.html", {
+        "ui": ui, "rows": rows, "new_secret": new_secret, "new_name": new_name, "saved": saved,
+        "error": translate(error, ui.language) if error else "",
+        "enabled": config.devices.enabled, "why": why, "reason": devices.REASONS.get(why or "", ""),
+        "https": https, "server": request.headers.get("host", ""),
+        "address": f"https://{request.headers.get('host', '')}/dav/", "max": devices.MAX_PER_USER,
+    })
+
+
+@router.get(PAGE, response_class=HTMLResponse)
+def devices_page(request: Request, saved: int = 0, error: str = ""):
+    gate = _gate(request)
+    if gate is not None:
+        return gate
+    return _page(request, saved=saved, error=error)
+
+
+@router.post(PAGE + "/switch")
+async def devices_switch(request: Request):
+    """The admin switches the address book for devices on or off; saved at once."""
+    as_json = "application/json" in request.headers.get("accept", "")
+    refused = authweb.require_admin(request)       # admins, and from the admin networks where those are set
+    if refused is not None:
+        return refused if not as_json else JSONResponse({"ok": False}, status_code=403)
+    if _gate(request) is not None:
+        url = "/login?reauth=security&next=" + PAGE
+        return JSONResponse({"ok": False, "reauth": url}, status_code=401) if as_json else RedirectResponse(url, status_code=303)
+    form = await request.form()
+    on = form.get("enabled") == "on"
+    with tenancy.system(), session_scope(request.app.state.factory) as s:
+        appconfig.save_sections(s, request.app.state.live.file_cfg, {"devices": {"enabled": on}})
+    from . import app as webapp
+    webapp.reload_config(request, force=True)       # at once: "off" must not wait for the next look
+    return {"ok": True, "enabled": on} if as_json else RedirectResponse(PAGE + "?saved=1", status_code=303)
+
+
+@router.post(PAGE, response_class=HTMLResponse)
+async def device_add(request: Request):
+    gate = _gate(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+    try:
+        with session_scope(request.app.state.factory) as s:
+            row, secret = devices.create(s, str(form.get("name") or ""), devices.CARDDAV)
+            name = row.name
+            from .. import notify
+            notify.account_event(s, getattr(request.state, "user_id", None) or tenancy.owner_default(), "token",
+                                 getattr(request.state, "auth_session", None) or "")
+    except ValueError as exc:
+        return RedirectResponse(PAGE + "?" + _query(error=str(exc)), status_code=303)
+    return _page(request, new_secret=secret, new_name=name)      # shown once, never stored in clear
+
+
+@router.post(PAGE + "/{token_id:int}/remove")
+def device_remove(request: Request, token_id: int):
+    gate = _gate(request)
+    if gate is not None:
+        return gate
+    with session_scope(request.app.state.factory) as s:
+        devices.revoke(s, token_id)
+    return RedirectResponse(PAGE + "?saved=1", status_code=303)
+
+
+def _query(**values) -> str:
+    from urllib.parse import urlencode
+    return urlencode(values)

@@ -63,6 +63,9 @@
 * **Trash and backup for the address book** – deleted contacts wait 30 days and
   come back as they were; the encrypted backup also saves every user's address
   book with dated archives.
+* **The address book on your devices** – phones and tablets exchange contacts
+  with the app directly (CardDAV), with a password per device. Off by default;
+  while it is off, or without HTTPS, its addresses do not exist.
 * **Unsubscribe from newsletters** – only for confirmed senders you know, always
   after a question that shows where the request goes: one click (RFC 8058, only with
   a DKIM signature over the header fields; HTTPS to public addresses, no redirects),

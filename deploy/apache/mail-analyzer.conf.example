@@ -23,6 +23,8 @@
     #   ProxyPassReverse / http://host.docker.internal:8080/
     # (replace 8080 with MA_PORT if you changed it)
     RequestHeader set X-Forwarded-Proto "https"
+    # If a port-80 vhost also proxies to the app, give it "http" there (set, not left as it comes):
+    # the app offers the address book for devices only over HTTPS and takes this header's word for it.
 
     Header always set Strict-Transport-Security "max-age=31536000"
 

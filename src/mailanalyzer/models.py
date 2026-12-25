@@ -34,6 +34,7 @@ from sqlalchemy import (
     true,
 )
 from sqlalchemy import and_, insert, or_, select
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, with_loader_criteria
 
@@ -540,7 +541,8 @@ class Contact(Base):
     """Address book entry (local, never written to a server)."""
 
     __tablename__ = "contact"
-    __table_args__ = (UniqueConstraint("owner_id", "uid", name="uq_contact_owner_uid"),)
+    __table_args__ = (UniqueConstraint("owner_id", "uid", name="uq_contact_owner_uid"),
+                      UniqueConstraint("owner_id", "dav_name", name="uq_contact_owner_dav_name"))
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(256), default="")
@@ -562,6 +564,13 @@ class Contact(Base):
     # vCard lines the app does not know, kept as they came; loaded only where they are needed
     extra: Mapped[list | None] = mapped_column(JSON, deferred=True)
     photo_sha: Mapped[str | None] = mapped_column(String(64))          # set while the contact has a photo (ContactPhoto)
+    # for devices (CardDAV): the name of the card, which stays, and a count of its changes
+    dav_name: Mapped[str] = mapped_column(String(255), default=lambda ctx: dav_name_for(
+        ctx.get_current_parameters().get("uid") or ""))
+    rev: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    # e-mail addresses a device took away, with what the app knew about them: they come back
+    # as they were when the address is entered again (dav.py)
+    dropped: Mapped[dict | None] = mapped_column(JSON, deferred=True)
 
     addresses: Mapped[list["ContactAddress"]] = relationship(
         back_populates="contact", cascade="all, delete-orphan", order_by="ContactAddress.id")
@@ -656,6 +665,39 @@ class ContactImport(Base):
     stats: Mapped[dict | None] = mapped_column(JSON)                    # {"new": n, "added": n, …}
     undo: Mapped[dict | None] = mapped_column(JSON, deferred=True)      # contactimport.undo
     undone_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+def dav_name_for(uid: str) -> str:
+    """The name a card has for devices: its UID where that is harmless in an address, else a new one."""
+    import re
+    return (uid if re.fullmatch(r"[A-Za-z0-9._-]{1,200}", uid) else str(uuid.uuid4())) + ".vcf"
+
+
+class ContactChange(Base):
+    """What changed in an address book, in order: devices ask "what is new since …?"."""
+
+    __tablename__ = "contact_change"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
+    dav_name: Mapped[str] = mapped_column(String(255))
+    deleted: Mapped[bool] = mapped_column(Boolean, default=False)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class DavResource(Base):
+    """A card a device keeps in the address book that is not a contact (a group of cards):
+    stored and handed out as it came, never shown or read by the app."""
+
+    __tablename__ = "dav_resource"
+    __table_args__ = (UniqueConstraint("owner_id", "name", name="uq_dav_resource_owner_name"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
+    name: Mapped[str] = mapped_column(String(255))
+    etag: Mapped[str] = mapped_column(String(64))
+    data: Mapped[str] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class ContactTrash(Base):
@@ -1098,7 +1140,7 @@ class DecryptedText(Base):
 
 # Models whose rows belong to a user directly (column owner_id).
 OWNED = (Account, AccountRecord, Tag, SavedSearch, AuthCredential, AuthSession, Contact, ContactAddress,
-         ContactDomain, ContactTag, ContactPhone, ContactPostal, ContactUrl, ContactPhoto, ContactImport, ContactTrash,
+         ContactDomain, ContactTag, ContactPhone, ContactPostal, ContactUrl, ContactPhoto, ContactImport, ContactTrash, ContactChange, DavResource,
          ListUnsubscribe,
          ApiToken, McpCall, AiOpinion, AiUsage, MessageAccess, MessageUserState, UserSetting, Keyring, UserKey,
          DecryptedText)
@@ -1158,6 +1200,90 @@ def _limit_to_user(state) -> None:
         return
     if state.is_select or state.is_update or state.is_delete:
         state.statement = state.statement.options(*_criteria(uid))
+
+
+# What of a contact devices see. A change of anything else (what the app learned about an
+# address, when it last saw mail from it) is no change for them.
+_CARD_FIELDS = {
+    "Contact": {"name", "given_name", "family_name", "prefix", "suffix", "nickname", "organization", "job_title",
+                "birthday", "notes", "extra", "photo_sha", "uid", "dav_name"},
+    "ContactAddress": {"address", "label", "auto_added", "reviewed_at"},
+    "ContactPhone": {"number", "label", "position"},
+    "ContactPostal": {"label", "street", "extended", "postal_code", "city", "region", "country", "position"},
+    "ContactUrl": {"url", "label"},
+}
+
+
+def _card_changed(obj) -> bool:
+    state = sa_inspect(obj)
+    return any(state.attrs[name].history.has_changes() for name in _CARD_FIELDS[type(obj).__name__])
+
+
+@event.listens_for(Session, "before_flush")
+def _note_card_changes(session, flush_context, instances) -> None:
+    """Every change of a contact that devices can see counts its ``rev`` up and is written
+    to the change log – here, once, whatever code made the change."""
+    gone = {id(o) for o in session.deleted if isinstance(o, Contact)}
+    fresh = {id(o) for o in session.new if isinstance(o, Contact)}
+    touched: dict[int, Contact] = {}
+
+    def touch(contact) -> None:
+        if contact is not None and id(contact) not in gone and id(contact) not in fresh:
+            touched[id(contact)] = contact
+
+    def parent(obj):
+        if obj.contact is not None:
+            return obj.contact
+        return session.get(Contact, obj.contact_id) if obj.contact_id else None
+    new_contacts = [o for o in session.new if isinstance(o, Contact)]
+    for obj in new_contacts:
+        if not obj.uid:
+            obj.uid = str(uuid.uuid4())
+        if not obj.dav_name:
+            obj.dav_name = dav_name_for(obj.uid)
+    if new_contacts:
+        # the name of a card is unique in its address book – among contacts and among the cards
+        # devices keep there. One that is taken (a device chose it before) gets a new one.
+        taken: set[tuple[int, str]] = set()
+        names = sorted({o.dav_name for o in new_contacts})
+        with session.no_autoflush:
+            for i in range(0, len(names), 500):
+                part = names[i:i + 500]
+                for model, col in ((Contact, Contact.dav_name), (DavResource, DavResource.name)):
+                    taken |= set(session.execute(select(model.owner_id, col).where(col.in_(part))
+                                                 .execution_options(all_users=True)).all())
+        for obj in new_contacts:
+            owner = obj.owner_id or tenancy.owner_default()
+            if (owner, obj.dav_name) in taken:
+                obj.dav_name = dav_name_for("")
+            taken.add((owner, obj.dav_name))
+            session.add(ContactChange(owner_id=owner, dav_name=obj.dav_name, deleted=False))
+    for obj in list(session.new):
+        if not isinstance(obj, Contact) and type(obj).__name__ in _CARD_FIELDS:
+            touch(parent(obj))
+    for obj in list(session.dirty):
+        name = type(obj).__name__
+        if name == "Contact":
+            if _card_changed(obj):
+                touch(obj)
+        elif name in _CARD_FIELDS:
+            moved = sa_inspect(obj).attrs.contact.history      # taken out of a contact, or given to another
+            if moved.has_changes():
+                for old in moved.deleted or ():
+                    touch(old)
+                if obj.contact_id:          # the column still names the contact it leaves
+                    touch(session.get(Contact, obj.contact_id))
+            if moved.has_changes() or _card_changed(obj):
+                touch(parent(obj))
+    for obj in list(session.deleted):
+        if isinstance(obj, Contact):
+            if obj.dav_name:
+                session.add(ContactChange(owner_id=obj.owner_id, dav_name=obj.dav_name, deleted=True))
+        elif type(obj).__name__ in _CARD_FIELDS:
+            touch(parent(obj))
+    for contact in touched.values():
+        contact.rev = (contact.rev or 1) + 1
+        session.add(ContactChange(owner_id=contact.owner_id, dav_name=contact.dav_name, deleted=False))
 
 
 @event.listens_for(Session, "transient_to_pending")

@@ -7,6 +7,15 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Added
 
+- **The address book on phones and tablets (CardDAV).** Devices can keep the address book in step with
+  the app directly: contacts added, changed or deleted on a device are in the app and on the other devices,
+  and the other way round – names, e-mail addresses, telephone numbers, postal addresses, web pages,
+  birthday, note and photo. Every device gets its own password (Settings → Devices), made by the app and
+  shown once; it opens only the address book for devices, never the app, and can be removed on its own.
+  What only the app knows – expected authentication, tags, domains, addresses not reviewed yet – stays in
+  the app. A contact deleted on a device waits in the trash. The whole feature is off until an admin
+  switches it on, and its addresses exist only with user accounts, at least one mailbox, over HTTPS and
+  once a user added a device; otherwise they answer like any address the app does not have.
 - **Address book: a trash for deleted contacts.** A deleted contact stays under “Recently deleted” for
   30 days and comes back with everything it had – addresses with their expected authentication, tags,
   domains, numbers, postal addresses and photo. After that the app removes it for good.
@@ -174,6 +183,8 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Fixed
 
+- Access keys for AI programs (MCP) are now checked for their purpose: a key made for something else is
+  never accepted there.
 - Address book: error messages in the user's language. Errors of the address book pages (unknown contact,
   an address or domain that belongs to another contact and others) appeared in German for English users.
 - Address book in the dark theme: text in the fields was black on dark or white. Fields now take the colours

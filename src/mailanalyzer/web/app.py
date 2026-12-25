@@ -436,6 +436,8 @@ def body_limit(path: str, config: AppConfig) -> int:
         return int(config.compose.limits.max_attachment_mb * mb * 1.4) + mb   # multipart overhead
     if path == "/contacts/import":
         return 26 * mb          # vCards with photos (contactsio.MAX_FILE)
+    if path == "/dav" or path.startswith("/dav/"):
+        return mb + 64 * 1024   # one card with its photo (dav.MAX_CARD)
     return SMALL_BODY
 
 
@@ -560,7 +562,7 @@ UPLOAD_SLOTS = asyncio.Semaphore(2)    # uploads unpacked at the same time (each
 
 @app.middleware("http")
 async def security(request: Request, call_next):
-    from . import authweb
+    from . import authweb, davweb
     path = request.url.path
     if path != "/healthz":
         await run_in_threadpool(reload_config, request)
@@ -576,6 +578,14 @@ async def security(request: Request, call_next):
         blocked = await run_in_threadpool(setupweb.guard, request)
         if blocked is not None:
             return _with_security_headers(blocked)
+    if davweb.is_dav_path(path) and await run_in_threadpool(davweb.reachable, request, mode):
+        # Devices sign in with their own password (davweb). While the address book for devices is
+        # not there – switched off, no such user, no HTTPS – the request goes on like any other.
+        origin = request.headers.get("origin")
+        if origin and origin.split("://", 1)[-1].split("/", 1)[0] != request.headers.get("host", ""):
+            return _with_security_headers(Response("Cross-origin request blocked", status_code=403))
+        request.state.dav_ok = True      # davweb answers only with this; without it its routes are not there
+        return _with_security_headers(await call_next(request))
     if path == "/mcp":
         # AI clients authenticate with their own access key (mcpweb). Browsers
         # send Origin: a page from elsewhere (or DNS rebinding) is refused.
@@ -3182,7 +3192,7 @@ def _backup_password_set(config: AppConfig) -> bool:
 
 
 # --------------------------------------------------------------- login routes
-from . import aboutweb, accountsweb, assistantweb, authweb, composeweb, contactsio, contactsweb, listsweb, mcpweb, previewweb, setupweb  # noqa: E402  (need templates & helpers defined above)
+from . import aboutweb, accountsweb, assistantweb, authweb, composeweb, contactsio, contactsweb, davweb, devicesweb, listsweb, mcpweb, previewweb, setupweb  # noqa: E402  (need templates & helpers defined above)
 from . import brandsweb, usersweb  # noqa: E402
 from . import helpweb, keysweb, themeweb  # noqa: E402
 
@@ -3191,6 +3201,8 @@ app.include_router(aboutweb.router)
 app.include_router(authweb.router)
 app.include_router(composeweb.router)
 app.include_router(accountsweb.router)
+app.include_router(davweb.router)
+app.include_router(devicesweb.router)
 app.include_router(contactsio.router)       # before contactsweb: its fixed paths win over /contacts/{id}
 app.include_router(contactsweb.router)
 app.include_router(listsweb.router)

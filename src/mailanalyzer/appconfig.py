@@ -404,3 +404,9 @@ from .config import SiteConfig  # noqa: E402
 
 EDITABLE["site"] = ("name",)
 SECTION_MODELS["site"] = SiteConfig
+
+# phones and tablets keep the address book in step with the app; calendars subscribe to the birthdays
+from .config import DevicesConfig  # noqa: E402
+
+EDITABLE["devices"] = ("enabled",)
+SECTION_MODELS["devices"] = DevicesConfig

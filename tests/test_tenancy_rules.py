@@ -34,6 +34,12 @@ ALLOWED_BYPASSES = {
                    "(a notification) – asked about that owner's mailboxes only"),
     "backup.py": (3, "backup service: user name for the folder, the user's own password; which users have an "
                      "address book or a trash (only their ids – each book is then read as its user)"),
+    "devices.py": (2, "a device signs in with its password before anybody is logged in: the password's row and "
+                      "its user are looked up by the hash; whether anybody (or the user a path names) has a "
+                      "device password at all – only a count"),
+    "dav.py": (1, "the worker thins out the change log of the address books, of every user (by date only)"),
+    "web/devicesweb.py": (1, "the admin switches the address book for devices on or off (role checked by the "
+                             "route): one settings row of the installation"),
     "contacttrash.py": (1, "the worker removes for good what has waited 30 days in the trash of the address "
                            "book, of every user (by date only, nothing is read)"),
     "outbox.py": (2, "content dedup by SHA-256 when sending – the sender built these bytes; "
@@ -55,8 +61,10 @@ ALLOWED_BYPASSES = {
     "web/accountsweb.py": (1, "the request to the backup service to remove a removed mailbox's archives "
                               "(an installation setting – written after the user's own mailbox was found)"),
     "admin.py": (2, "operator command line: reset the login of a user picked by name; first admin's name"),
-    "models.py": (4, "owners_of(): who gets the contact check (worker); add_message(): shared content row; "
-                     "state_of(): a user's state row from sync/actions; grant(): only the app gives access"),
+    "models.py": (5, "owners_of(): who gets the contact check (worker); add_message(): shared content row; "
+                     "state_of(): a user's state row from sync/actions; grant(): only the app gives access; "
+                     "new contacts: which card names are taken (owner and name only – a contact may be made "
+                     "for another user by the worker or by an import running as system)"),
     "keystore.py": (22, "encryption settings and the admins' escrow public keys (settings rows of the installation); "
                         "switching off stored decrypted text removes it for everybody; "
                         "the key directory: public keys every user may read, written only by the system "

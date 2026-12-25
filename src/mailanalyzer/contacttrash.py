@@ -53,9 +53,18 @@ def dump(s: Session, c: Contact) -> dict:
     }
 
 
+class TrashFull(Exception):
+    """The trash holds as much as it may, and what asks is not allowed to push anything out."""
+
+
 def put(s: Session, c: Contact, source: str = "app", tidy: bool = True) -> ContactTrash:
     """Deletes the contact; it waits in the trash. The mail stays, without its contact.
-    ``tidy=False`` for many in a row: the caller calls ``tidy`` once at the end."""
+    ``tidy=False`` for many in a row: the caller calls ``tidy`` once at the end.
+    A device (``source="device"``) never pushes older entries out of a full trash: its
+    delete is refused instead (TrashFull) – else deleting much junk could empty the trash."""
+    if source == "device" and (s.scalar(select(func.count()).select_from(ContactTrash)
+                                        .where(ContactTrash.owner_id == c.owner_id)) or 0) >= MAX_ROWS:
+        raise TrashFull()
     parts = [x for x in ((c.addresses[0].address if c.addresses else ""), (c.phones[0].number if c.phones else ""),
                          c.organization if c.organization != c.name else "") if x]
     row = ContactTrash(owner_id=c.owner_id, uid=c.uid, name=c.name, summary=" · ".join(parts)[:512] or None,
@@ -94,6 +103,9 @@ def restore(s: Session, row: ContactTrash) -> tuple[Contact, list[str]]:
     c.owner_id = row.owner_id
     if s.scalar(select(Contact.id).where(Contact.uid == c.uid)) is not None:
         c.uid = str(uuid.uuid4())          # taken by now: a new one
+        c.dav_name = None
+    if c.dav_name and s.scalar(select(Contact.id).where(Contact.dav_name == c.dav_name)) is not None:
+        c.dav_name = None                  # the name of its card as well (set anew when it is saved)
     s.add(c)
     s.flush()
     ce._put_tags(s, c, data.get("tags") or [])
@@ -159,6 +171,8 @@ def loop(factory, stop: threading.Event) -> None:
         try:
             with tenancy.system(), session_scope(factory) as s:
                 n = purge(s)
+                from . import dav
+                dav.prune_changes(s)
             if n:
                 log.info("address book trash: %d contacts removed for good", n)
         except Exception:

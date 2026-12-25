@@ -3281,3 +3281,38 @@ EN.update({
     "Bitte zuerst Kontakte auswählen": "Please select contacts first",
     "Bitte höchstens 5 000 Kontakte auf einmal auswählen": "Please select at most 5,000 contacts at once",
 })
+
+# ------------------------------------------------------------- devices (address book for phones and tablets)
+EN.update({
+    "Geräte": "Devices", "Abgleich mit Geräten": "Exchange with devices",
+    "Adressbuch für Geräte bereitstellen": "Offer the address book to devices",
+    "Adresse, falls das Gerät danach fragt": "Address, if the device asks for it",
+    "Am Gerät eintragen": "Entering it on the device", "Art des Kontos": "Kind of account",
+    "Ausgeschaltet gibt es die Adressen für Geräte nicht: Die App antwortet dort wie auf jede Adresse, die sie nicht kennt. Das gilt für alle Benutzer.":
+        "Off, the addresses for devices do not exist: the app answers there as for any address it does not know. This applies to all users.",
+    "Bitte einen Namen für das Gerät angeben": "Please enter a name for the device",
+    "Deine Geräte": "Your devices",
+    "Der Abgleich mit Geräten braucht Benutzerkonten mit Anmeldung.": "The exchange with devices needs user accounts with sign-in.",
+    "Der Abgleich mit Geräten ist ausgeschaltet.": "The exchange with devices is switched off.",
+    "Der Abgleich mit Geräten ist ausgeschaltet. Ein Admin kann ihn hier einschalten.":
+        "The exchange with devices is switched off. An admin can switch it on here.",
+    "Der Abgleich mit Geräten ruht, solange kein Postfach eingerichtet ist.":
+        "The exchange with devices rests as long as no mailbox is set up.",
+    "Gerät entfernen? Es verliert sofort den Zugriff auf das Adressbuch. Kontakte, die schon auf dem Gerät sind, bleiben dort.":
+        "Remove device? It loses access to the address book at once. Contacts that are already on the device stay there.",
+    "Gerät hinzufügen": "Add device",
+    "Geräte erreichen das Adressbuch nur über HTTPS. Diese Seite ist gerade ohne HTTPS geöffnet.":
+        "Devices reach the address book only over HTTPS. This page is open without HTTPS right now.",
+    "Geräte verbinden": "Connecting devices",
+    "Jedes Gerät bekommt ein eigenes Passwort. Es öffnet nur das Adressbuch für Geräte, nicht die App. Entfernst du ein Gerät, verliert nur dieses den Zugriff.":
+        "Every device gets its own password. It opens only the address book for devices, not the app. If you remove a device, only that one loses access.",
+    "Passwort erzeugen": "Create password",
+    "Passwort für „{name}“ – nur jetzt sichtbar:": "Password for “{name}” – visible only now:",
+    "Schritt für Schritt für Telefone und Tablets:": "Step by step for phones and tablets:",
+    "Telefone und Tablets können das Adressbuch direkt mit der App abgleichen: Kontakte, die du am Gerät anlegst oder änderst, stehen in der App und auf deinen anderen Geräten – und umgekehrt. Niemand sonst ist beteiligt.":
+        "Phones and tablets can keep the address book in step with the app directly: contacts you add or change on a device are in the app and on your other devices – and the other way round. Nobody else is involved.",
+    "Trage es am Gerät ein. Die App speichert es nicht lesbar; geht es verloren, entfernst du das Gerät hier und legst es neu an.":
+        "Enter it on the device. The app does not store it readably; if it gets lost, you remove the device here and add it again.",
+    "das Passwort des Geräts von oben": "the password of the device from above",
+    "zum Beispiel: Telefon von Anna": "for example: Anna's phone",
+})

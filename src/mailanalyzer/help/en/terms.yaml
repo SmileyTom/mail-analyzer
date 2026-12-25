@@ -626,3 +626,17 @@ contact-trash:
     Deleted contacts stay in the trash of the address book for 30 days and come back from there
     with everything they had. After that the app removes them for good.
   more: contacts#papierkorb
+
+devices:
+  title: Devices
+  text: >-
+    Phones and tablets keep the address book in step with the app directly. Every device gets its
+    own password, which opens only the address book for devices.
+  more: devices
+
+devices-switch:
+  title: Offer the address book to devices
+  text: >-
+    On, the users' devices can exchange the address book. Off, the addresses for it do not exist;
+    the app answers there as for any address it does not know.
+  more: devices#einschalten

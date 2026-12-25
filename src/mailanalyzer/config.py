@@ -504,6 +504,13 @@ class SiteConfig(BaseModel):
         return self.name or APP_NAME
 
 
+class DevicesConfig(BaseModel):
+    """Phones and tablets keep the address book in step with the app (CardDAV), and
+    calendars subscribe to the birthdays. Off until an admin switches it on: while it
+    is off these addresses do not exist."""
+    enabled: bool = False
+
+
 class AppConfig(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
@@ -516,6 +523,7 @@ class AppConfig(BaseModel):
     upload: UploadConfig = Field(default_factory=UploadConfig)
     backup: BackupConfig = Field(default_factory=BackupConfig)
     compose: ComposeConfig = Field(default_factory=ComposeConfig)
+    devices: DevicesConfig = Field(default_factory=DevicesConfig)
     checks: NetChecksConfig = Field(default_factory=NetChecksConfig)
     site: SiteConfig = Field(default_factory=SiteConfig)
 

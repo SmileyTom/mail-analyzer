@@ -68,7 +68,7 @@ def _token_for(request: Request) -> tuple[ApiToken | None, str]:
         return None, "missing"
     digest = _hash(header[7:].strip())
     with session_scope(request.app.state.factory) as s:
-        tok = s.scalar(select(ApiToken).where(ApiToken.token_hash == digest))
+        tok = s.scalar(select(ApiToken).where(ApiToken.token_hash == digest, ApiToken.scope == "mcp"))
         if tok is None:
             return None, "unknown"
         if tok.revoked_at is not None:
@@ -137,7 +137,8 @@ def _page(request: Request, new_token: str | None = None, saved: int = 0, error:
     from . import app as webapp
     with session_scope(request.app.state.factory) as s:
         st = mcp_settings(s)
-        tokens = list(s.scalars(select(ApiToken).where(ApiToken.revoked_at.is_(None)).order_by(ApiToken.id)))
+        tokens = list(s.scalars(select(ApiToken).where(ApiToken.revoked_at.is_(None), ApiToken.scope == "mcp")
+                                .order_by(ApiToken.id)))
         calls = list(s.scalars(select(McpCall).order_by(McpCall.id.desc()).limit(50)))
         providers = list(s.scalars(select(AiProvider).order_by(AiProvider.id)))
         active = active_provider(s)
@@ -227,7 +228,7 @@ def ai_token_revoke(request: Request, token_id: int):
         return gate
     with session_scope(request.app.state.factory) as s:
         tok = s.get(ApiToken, token_id)
-        if tok is not None and tok.revoked_at is None:
+        if tok is not None and tok.revoked_at is None and tok.scope == "mcp":
             tok.revoked_at = utcnow()
     return RedirectResponse("/settings/ai?saved=1", status_code=303)
 

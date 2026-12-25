@@ -167,10 +167,11 @@ def _one(params: dict, value: str) -> str:
     return _unescape(_text(params, value)).replace("\r\n", "\n").replace("\r", "\n").strip()
 
 
-def _parts(params: dict, value: str) -> list[str]:
-    """The fields of a structured value (N, ADR, ORG): cut at ``;`` that is not escaped."""
+def _parts(params: dict, value: str, sep: str = ";") -> list[str]:
+    """The fields of a structured value (N, ADR, ORG): cut at ``;`` that is not escaped –
+    or, with ``sep``, the entries of a list cut at ``,``."""
     fields, start, text = [], 0, _text(params, value)
-    i = text.find(";")
+    i = text.find(sep)
     while i >= 0:
         back = 0                        # an even number of backslashes before it: the semicolon separates
         while i - back > start and text[i - back - 1] == "\\":
@@ -178,7 +179,7 @@ def _parts(params: dict, value: str) -> list[str]:
         if back % 2 == 0:
             fields.append(text[start:i])
             start = i + 1
-        i = text.find(";", i + 1)
+        i = text.find(sep, i + 1)
     fields.append(text[start:])
     return [" ".join(_unescape(f).replace("\n", ", ").split()) for f in fields]
 
@@ -327,7 +328,7 @@ def _fill(card: Card, props: list) -> None:
             note = _one(params, value)
             card.notes = (f"{card.notes}\n{note}" if card.notes else note)[:MAX_NOTE]
         elif name == "CATEGORIES":
-            card.categories += [c for c in (cf.clean(x, 64) for x in _parts(params, value.replace(",", ";"))) if c][:50]
+            card.categories += [c for c in (cf.clean(x, 64) for x in _parts(params, value, ",")) if c][:50]
         elif name == "PHOTO":
             card.photo = card.photo or _photo(params, value)
         elif name == "UID":

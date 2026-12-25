@@ -633,3 +633,17 @@ contact-trash:
     Gelöschte Kontakte liegen 30 Tage im Papierkorb des Adressbuchs und kommen von dort mit allem
     zurück, was sie hatten. Danach entfernt die App sie endgültig.
   more: contacts#papierkorb
+
+devices:
+  title: Geräte
+  text: >-
+    Telefone und Tablets gleichen das Adressbuch direkt mit der App ab. Jedes Gerät bekommt ein
+    eigenes Passwort, das nur das Adressbuch für Geräte öffnet.
+  more: devices
+
+devices-switch:
+  title: Adressbuch für Geräte bereitstellen
+  text: >-
+    Eingeschaltet können Geräte der Benutzer das Adressbuch abgleichen. Ausgeschaltet gibt es die
+    Adressen dafür nicht; die App antwortet dort wie auf jede Adresse, die sie nicht kennt.
+  more: devices#einschalten

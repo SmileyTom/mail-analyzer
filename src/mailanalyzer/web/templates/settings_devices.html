@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Geräte") }} {{ _("– mail-analyzer") }}{% endblock %}
+{% block content %}
+<main class="page settings settings-wide dev-settings">
+  <div class="settings-head"><h1>{{ _("Einstellungen") }}</h1>
+    <span class="save-state muted" aria-live="polite">{% if saved %}{{ _("Gespeichert") }} ✓{% endif %}</span></div>
+  <div class="settings-layout">
+    {% set nav_active = "devices" %}
+    {% include "_settings_nav.html" %}
+    <div class="settings-body">
+  <h2 class="settings-title">{{ _("Geräte") }}</h2>
+  {% if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
+  <p class="s-intro">{{ _("Telefone und Tablets können das Adressbuch direkt mit der App abgleichen: Kontakte, die du am Gerät anlegst oder änderst, stehen in der App und auf deinen anderen Geräten – und umgekehrt. Niemand sonst ist beteiligt.") }} {{ help_link("devices") }}</p>
+
+  {% if is_admin %}
+  <h3 class="s-section">{{ _("Abgleich mit Geräten") }}</h3>
+  <form method="post" action="/settings/devices/switch" class="autosave s-group">
+    <div class="setting-row"><label class="cf-switch"><input type="checkbox" class="switch" role="switch" name="enabled"{% if enabled %} checked{% endif %} data-reload="1"> <span>{{ _("Adressbuch für Geräte bereitstellen") }}</span></label> {{ help_link("devices-switch") }}</div>
+    <noscript><button type="submit">{{ _("Speichern") }}</button></noscript>
+  </form>
+  <p class="muted small">{{ _("Ausgeschaltet gibt es die Adressen für Geräte nicht: Die App antwortet dort wie auf jede Adresse, die sie nicht kennt. Das gilt für alle Benutzer.") }}</p>
+  {% endif %}
+
+  {% if why == "off" and not is_admin %}<p class="notice">{{ _("Der Abgleich mit Geräten ist ausgeschaltet. Ein Admin kann ihn hier einschalten.") }}</p>
+  {% elif why and why != "off" %}<p class="notice">{{ _(reason) }}</p>
+  {% elif not why and not https %}<p class="notice">{{ _("Geräte erreichen das Adressbuch nur über HTTPS. Diese Seite ist gerade ohne HTTPS geöffnet.") }}</p>{% endif %}
+
+  {% if not why %}
+  <h3 class="s-section">{{ _("Deine Geräte") }}</h3>
+  {% if new_secret %}
+  <div class="notice ok token-once s-group">
+    <div><strong>{{ _("Passwort für „{name}“ – nur jetzt sichtbar:", name=new_name) }}</strong></div>
+    <code class="token">{{ new_secret }}</code>
+    <div class="muted small">{{ _("Trage es am Gerät ein. Die App speichert es nicht lesbar; geht es verloren, entfernst du das Gerät hier und legst es neu an.") }}</div>
+  </div>
+  {% endif %}
+  <p class="s-intro">{{ _("Jedes Gerät bekommt ein eigenes Passwort. Es öffnet nur das Adressbuch für Geräte, nicht die App. Entfernst du ein Gerät, verliert nur dieses den Zugriff.") }}</p>
+  <div class="s-cards">
+    {% for t in rows %}
+    <div class="s-card">
+      <div class="sc-title"><strong>{{ t.name }}</strong> <code class="muted small">{{ t.prefix }}…</code></div>
+      <div class="sc-meta">{{ _("Erstellt") }}: {{ t.created_at|dt }}</div>
+      <div class="sc-meta">{{ _("Zuletzt benutzt") }}: {{ t.last_used_at|dt if t.last_used_at else "–" }}</div>
+      <div class="sc-actions"><form method="post" action="/settings/devices/{{ t.id }}/remove" class="ask-confirm" data-confirm="{{ _("Gerät entfernen? Es verliert sofort den Zugriff auf das Adressbuch. Kontakte, die schon auf dem Gerät sind, bleiben dort.") }}"><button type="submit" class="link danger">{{ _("Entfernen") }}</button></form></div>
+    </div>
+    {% endfor %}
+    <form method="post" action="/settings/devices" class="s-card add dev-new">
+      <label for="dev-name"><strong>{{ _("Gerät hinzufügen") }}</strong></label>
+      <input type="text" id="dev-name" name="name" maxlength="64" required placeholder="{{ _("zum Beispiel: Telefon von Anna") }}" autocomplete="off">
+      <button type="submit" class="primary">{{ _("Passwort erzeugen") }}</button>
+    </form>
+  </div>
+
+  <h3 class="s-section">{{ _("Am Gerät eintragen") }}</h3>
+  <table class="kv dev-kv">
+    <tr><th>{{ _("Art des Kontos") }}</th><td>CardDAV</td></tr>
+    <tr><th>{{ _("Server") }}</th><td><code>{{ server }}</code></td></tr>
+    <tr><th>{{ _("Benutzername") }}</th><td><code>{{ me.username if me else login_user }}</code></td></tr>
+    <tr><th>{{ _("Passwort") }}</th><td>{{ _("das Passwort des Geräts von oben") }}</td></tr>
+    <tr><th>{{ _("Adresse, falls das Gerät danach fragt") }}</th><td><code>{{ address }}</code></td></tr>
+  </table>
+  <p class="muted small">{{ _("Schritt für Schritt für Telefone und Tablets:") }} <a href="/help/devices">{{ _("Geräte verbinden") }}</a></p>
+  {% endif %}
+    </div>
+  </div>
+</main>
+{% endblock %}
