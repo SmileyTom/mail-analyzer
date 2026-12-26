@@ -233,7 +233,7 @@ def peers(s: Session) -> list[dict]:
     with tenancy.system():
         users = list(s.scalars(select(AppUser).where(AppUser.id != me, AppUser.disabled_at.is_(None))
                                .order_by(func.lower(AppUser.display_name), AppUser.username)))
-        return [{"id": u.id, "name": (u.label or "")[:120]} for u in users]
+        return [{"id": u.id, "name": (u.label or "")[:120], "avatar": u.avatar} for u in users]
 
 
 def _note(s: Session, owner_id: int, what: str, token: str = "", file_name: str = "", size: int = 0,

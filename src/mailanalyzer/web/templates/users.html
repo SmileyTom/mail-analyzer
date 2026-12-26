@@ -27,7 +27,7 @@
     {% for u in rows %}
     {% set n = numbers.get(u.id, {}) %}
     <div class="s-card{% if u.disabled_at %} off{% endif %}">
-      <div class="sc-title"><strong>{{ u.label }}</strong>{% if u.id == me_id %} <span class="muted small">({{ _("du") }})</span>{% endif %}
+      <div class="sc-title">{{ avatar(face_of(u), "av-s") }} <strong>{{ u.label }}</strong>{% if u.id == me_id %} <span class="muted small">({{ _("du") }})</span>{% endif %}
         <span class="tag-pill">{{ _("Admin") if u.role == "admin" else _("Rolle::Benutzer") }}</span>
         <span class="tag-pill">{% if u.disabled_at %}{{ _("deaktiviert") }}
           {% elif u.invite_hash and u.invite_expires_at and u.invite_expires_at|aware > now %}{{ _("eingeladen") }}

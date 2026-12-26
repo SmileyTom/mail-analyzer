@@ -405,3 +405,78 @@ def test_signing_in_again_for_something_sensitive_shows_the_picture(two):  # noq
         s.commit()
     page = two.get("/login?reauth=security&next=/settings/security").text
     assert "Erneut anmelden" in page and 'class="login-who"' in page and "/static/avatars/maja.svg" in page
+
+
+# -------------------------------------------------------------------- Shuttle
+def test_shuttle_shows_pictures_next_to_the_names(two):  # noqa: F811
+    from test_drop import JSON, limits, upload
+    limits(two)
+    with two.app.state.factory() as s:
+        carl, _ = users.create_user(s, "carl", "Carl")
+        dora, _ = users.create_user(s, "dora", "Dora Engel")
+        s.commit()
+        cid, did = carl.id, dora.id
+        with tenancy.as_user(2):
+            avatars.set_builtin(s, s.get(AppUser, 2), "ampel")                 # a moving one
+        with tenancy.as_user(cid):
+            sha = avatars.set_upload(s, s.get(AppUser, cid), moving()).sha256  # an own, moving one
+        s.commit()
+    upload(two, 1, [2], {"an-anna.txt": b"eins"})
+    upload(two, 1, [2, cid], {"an-zwei.txt": b"zwei"})
+    upload(two, 1, [2, cid, did], {"an-drei.txt": b"drei"})
+    upload(two, 2, [1, cid], {"von-anna.txt": b"vier"})
+    sign_in(two, 1)
+    page = two.get("/shuttle").text
+    ampel = r'<img class="av{}" src="/static/avatars/ampel\.still\.svg\?v=\w+" alt=""'
+    own = f'<img class="av{{}}" src="/avatar/u/{sha}?s=thumb" alt=""'
+    dora_initials = f'<span class="av av-t{did % len(avatars.COLORS)}{{}}" aria-hidden="true">DE</span>'
+
+    def link(key: str) -> str:
+        return re.search(rf'<a class="sh-conv[^"]*" href="/shuttle\?c={key}".*?</a>', page, re.S).group(0)
+    # one person: the picture they chose, their own picture, or their initials on their colour
+    assert re.search(ampel.format(""), link("2")) and "av-stack" not in link("2")
+    assert own.format("") in link(str(cid)) and dora_initials.format("") in link(str(did))
+    # a group: two pictures, and how many more
+    pair, trio = link(f"2-{cid}"), link(f"2-{cid}-{did}")
+    assert '<span class="av-stack" aria-hidden="true">' in pair and re.search(ampel.format(""), pair) and own.format("") in pair
+    assert "av-more" not in pair and '<span class="av-more">+1</span>' in trio and dora_initials.format("") not in trio
+    # whom to send to, and whom to mute
+    assert re.search(r'<label class="sh-peer"><input type="checkbox" value="2"> ' + ampel.format(" av-s"), page)
+    assert re.search(r"<li>" + ampel.format("") + r"[^>]*> <strong>Anna</strong>", page)
+    # in lists nothing moves, and the old circles are gone
+    assert "ampel.svg" not in page and "s=full" not in page and "sh-av" not in page
+    # inside a group every transfer of the others shows who sent it; between two people that is clear anyway
+    group = two.get(f"/shuttle?c=2-{cid}").text
+    head = group.split('class="sh-thread-head"')[1].split("</header>")[0]
+    assert "av-stack" in head and re.search(ampel.format(""), head)
+    theirs = re.search(r'<article class="sh-card sh-bubble them.*?</header>', group, re.S).group(0)
+    assert re.search(ampel.format(" av-s") + r'[^>]*> <strong class="sh-who">Anna</strong>', theirs)
+    mine = re.search(r'<article class="sh-card sh-bubble me.*?</header>', group, re.S).group(0)
+    assert 'class="av' not in mine
+    single_conv = two.get("/shuttle?c=2").text.split('class="sh-msgs"')[1].split("</section>")[0]
+    assert 'class="av' not in single_conv
+    # the other side sees the admin's initials (nothing chosen)
+    sign_in(two, 2)
+    assert '<span class="av av-t1" aria-hidden="true">A</span>' in two.get("/shuttle").text
+    # somebody who is no user any more keeps the name – and gets initials, not the picture they had
+    with two.app.state.factory() as s:
+        users.delete_user(s, s.get(AppUser, cid))
+        s.commit()
+    sign_in(two, 1)
+    page = two.get(f"/shuttle?c=2-{cid}").text
+    assert "Anna, Carl" in page and sha not in page
+    assert f'<span class="av av-t{cid % len(avatars.COLORS)}" aria-hidden="true">C</span>' in page
+    assert two.get(f"/avatar/u/{sha}").status_code == 404
+    assert two.get("/drop/api/state", headers=JSON).status_code == 200
+
+
+def test_pictures_where_users_are_listed(two):  # noqa: F811
+    sign_in(two, 1)
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        avatars.set_builtin(s, s.get(AppUser, 2), "eule")
+        s.commit()
+    owl = r'<img class="av av-s" src="/static/avatars/eule\.svg\?v=\w+" alt=""[^>]*> '
+    users_page = two.get("/settings/users").text
+    assert re.search(owl + "<strong>Anna</strong>", users_page)
+    assert '<span class="av av-t1 av-s" aria-hidden="true">A</span> <strong>admin</strong>' in users_page
+    assert re.search(r"<h2>" + owl + "Anna", two.get("/contacts/sharing").text)

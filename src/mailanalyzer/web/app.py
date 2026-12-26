@@ -3303,6 +3303,9 @@ def avatar(v: dict | None, cls: str = "", moving: bool = False) -> Markup:
 
 
 templates.env.globals["avatar"] = avatar
+# who looks how, for pages that list users: by the stored value, or of a user row
+templates.env.globals["face"] = lambda uid, name, stored: avatars.view(uid, name, stored, static_url)
+templates.env.globals["face_of"] = lambda user: avatars.view_of(user, static_url)
 
 
 def nav_on(active: bool) -> Markup:

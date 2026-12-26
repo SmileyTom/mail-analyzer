@@ -15,7 +15,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from pydantic import ValidationError
 
-from .. import appconfig, drop, dropblock, dropstore, tenancy
+from .. import appconfig, avatars, drop, dropblock, dropstore, tenancy
 from ..db import session_scope
 from ..i18n import t as translate
 from ..settings import effective_ui
@@ -73,7 +73,7 @@ def state(request: Request):
     config = request.app.state.config
     with session_scope(request.app.state.factory) as s:
         why = drop.store_state(s, drop.store_for(config))
-        return {"ok": True, "limits": drop.limits(s, config), "peers": drop.peers(s),
+        return {"ok": True, "limits": drop.limits(s, config), "peers": [{"id": p["id"], "name": p["name"]} for p in drop.peers(s)],
                 "store": why, "store_reason": translate(drop.STORE_REASONS.get(why or "", ""), _lang(request))}
 
 
@@ -353,9 +353,14 @@ async def prefs(request: Request):
 
 
 # ------------------------------------------------------------------ the page
-def _initials(name: str) -> str:
-    words = [w for w in (name or "").replace("@", " ").replace(".", " ").split() if w]
-    return ("".join(w[0] for w in words[:2]) or "?").upper()
+def _faces(people: list[dict], static_url):
+    """Who looks how: the profile picture of a user, or their initials – also for somebody who
+    is no user any more and only left a name in an old transfer."""
+    known = {p["id"]: avatars.view(p["id"], p["name"], p.get("avatar"), static_url) for p in people}
+
+    def face(uid, name: str = "") -> dict:
+        return known.get(uid) or avatars.view(uid, name, None)
+    return face
 
 
 def _page(request: Request, focus: str = "", c: str = ""):
@@ -376,12 +381,14 @@ def _page(request: Request, focus: str = "", c: str = ""):
         receipts = {r.id: drop.receipts(s, r) for r in rows if r.role == "sender"}
         found = not focus or any(r.token == focus for r in rows)
         people = drop.peers(s)
+        face = _faces(people, webapp.static_url)
         convs = drop.conversations(s, rows)
 
         def view(r):
             d = _show(r, receipts.get(r.id))
             left = drop._aware(r.expires_at) - now
-            d.update(peer_id=r.peer_id, expires=r.expires_at, created=r.created_at,
+            d.update(peer_id=r.peer_id, face=face(r.peer_id, d["from"]) if r.role == "recipient" else None,
+                     expires=r.expires_at, created=r.created_at,
                      days_left=max(left.days, 0), hours_left=max(int(left.total_seconds() // 3600), 0),
                      size=sum(int(f.get("size") or 0) for f in d["files"]))
             return d
@@ -412,18 +419,19 @@ def _page(request: Request, focus: str = "", c: str = ""):
                                                          for f in mine.files if f.state == "ready"]} if mine else None,
             "ui": ui,
             "convs": [{"key": x["key"], "names": x["names"], "group": x["group"], "new": x["new"],
-                       "initials": _initials(x["names"][0]) if not x["group"] else str(len(x["ids"]) + 1),
+                       "faces": [face(i, n) for i, n in zip(x["ids"], x["names"])],
                        "line": line(x["last"]) if x["last"] else "", "at": x["last"].created_at if x["last"] else None,
                        "active": chosen is not None and x["key"] == chosen["key"]} for x in convs],
             "conv": {"key": chosen["key"], "ids": list(chosen["ids"]), "names": chosen["names"], "group": chosen["group"],
                      "open": chosen["open"], "live": bool(chosen["rows"]),
-                     "initials": _initials(chosen["names"][0]) if not chosen["group"] else str(len(chosen["ids"]) + 1),
+                     "faces": [face(i, n) for i, n in zip(chosen["ids"], chosen["names"])],
                      "items": [view(r) for r in chosen["rows"]]} if chosen else None,
             "asked": asked,
             "unfinished": [{"token": t.token, "files": [{"name": f.name, "size": f.size, "state": f.state} for f in t.files],
                             "ready": bool(t.files) and all(f.state == "ready" for f in t.files), "created": t.created_at}
                            for t in drop.unfinished(s)],
-            "limits": drop.limits(s, config), "peers": people, "muted": drop.muted(s),
+            "limits": drop.limits(s, config), "peers": [{**p, "face": face(p["id"])} for p in people],
+            "muted": drop.muted(s),
             "store": store, "store_reason": drop.STORE_REASONS.get(store or "", ""),
             "history": drop.history(s), "can_mail": _can_mail(request), "focus": focus, "found": found,
             "log_labels": LOG_LABELS, "build_hours": drop.BUILD_HOURS, "prefs": drop.prefs(s), "preview": config.drop.preview,

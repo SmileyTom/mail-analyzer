@@ -9,7 +9,7 @@
   {% if not peers %}<p class="muted">{{ _("In dieser Installation gibt es keine weiteren Benutzer.") }}</p>{% endif %}
   {% for p in peers %}
   <section class="cf-card ct-peer">
-    <h2>{{ icon("person") }} {{ p.name }}
+    <h2>{{ avatar(face(p.id, p.name, p.avatar), "av-s") }} {{ p.name }}
       <span class="ab-label">{{ {"": _("nicht verbunden"), "asked": _("angefragt"), "invited": _("fragt an"), "accepted": _("verbunden"), "declined": _("von dir abgelehnt"), "refused": _("noch nicht angenommen"), "ended": _("von dir beendet"), "left": _("beendet")}[p.state] }}</span></h2>
     {% if p.state == "accepted" %}
     <form method="post" action="/contacts/sharing/book" class="autosave">

@@ -6,6 +6,10 @@
 {% if t.days_left >= 2 %}{{ _("noch {n} Tage", n=t.days_left) }}{% elif t.hours_left >= 2 %}{{ _("noch {n} Stunden", n=t.hours_left) }}{% else %}{{ _("läuft gleich ab") }}{% endif %}
 {%- endmacro %}
 {% import "_drop_files.html" as dropfiles with context %}
+{# who a conversation is with: one picture, or for a group two of them and how many more #}
+{% macro faces(list) -%}
+{% if list|length == 1 %}{{ avatar(list[0]) }}{% else %}<span class="av-stack" aria-hidden="true">{{ avatar(list[0]) }}{{ avatar(list[1]) }}{% if list|length > 2 %}<span class="av-more">+{{ list|length - 2 }}</span>{% endif %}</span>{% endif %}
+{%- endmacro %}
 {% block content %}
 <main class="page shuttle sh-chat{% if asked %} has-conv{% endif %}" data-conv="{{ conv.key if conv else "" }}" data-chunk="{{ limits.chunk }}" data-max-file="{{ limits.max_file }}" data-max-files="{{ limits.max_files }}" data-free="{{ [limits.max_user - limits.used, 0]|max }}" data-mail="{{ 1 if can_mail else 0 }}" data-blocked='{{ limits.blocked|tojson }}' data-open='{{ open_form|tojson }}'>
   <h1>{{ icon("shuttle") }} {{ _("Shuttle") }} <a class="sh-gear-btn" href="#sh-settings" title="{{ _("Einstellungen für Shuttle") }}" aria-label="{{ _("Einstellungen für Shuttle") }}">{{ icon("settings") }}</a></h1>
@@ -20,7 +24,7 @@
       <details class="sh-newconv">
         <summary>{{ _("Neue Sendung an mehrere") }}</summary>
         <form class="sh-people" method="get" action="/shuttle">
-          {% for p in peers %}<label class="sh-peer"><input type="checkbox" value="{{ p.id }}"> <span>{{ p.name }}</span></label>{% endfor %}
+          {% for p in peers %}<label class="sh-peer"><input type="checkbox" value="{{ p.id }}"> {{ avatar(p.face, "av-s") }} <span>{{ p.name }}</span></label>{% endfor %}
           <input type="hidden" name="c" value="">
           <button type="submit" disabled>{{ _("Öffnen") }}</button>
         </form>
@@ -29,7 +33,7 @@
       <ul>
         {% for x in convs %}
         <li><a class="sh-conv{% if x.active %} active{% endif %}" href="/shuttle?c={{ x.key }}"{% if x.active %} aria-current="true"{% endif %}>
-          <span class="sh-av{% if x.group %} group{% endif %}" aria-hidden="true">{{ x.initials }}</span>
+          {{ faces(x.faces) }}
           <span class="sh-conv-text"><span class="sh-conv-name">{{ x.names|join(", ") }}</span>
             <span class="sh-conv-line muted small">{% if x.line %}{{ x.line }}{% else %}{{ _("Noch nichts gesendet") }}{% endif %}</span></span>
           <span class="sh-conv-side">{% if x.at %}<span class="muted small">{{ x.at|dt(True) }}</span>{% endif %}{% if x.new %}<span class="count unseen" title="{{ _("Noch nicht geladen") }}">{{ x.new }}</span>{% endif %}</span>
@@ -42,7 +46,7 @@
     <section class="sh-thread" aria-labelledby="sh-thread-title">
       <header class="sh-thread-head">
         <a class="sh-back" href="/shuttle">‹ {{ _("Unterhaltungen") }}</a>
-        <span class="sh-av{% if conv.group %} group{% endif %}" aria-hidden="true">{{ conv.initials }}</span>
+        {{ faces(conv.faces) }}
         <h2 id="sh-thread-title">{{ conv.names|join(", ") }}</h2>
         {% if not conv.group %}
           {% if conv.ids[0] in muted %}<button type="button" class="link sh-quiet" data-act="unmute" data-peer="{{ conv.ids[0] }}">{{ _("Wieder benachrichtigen, wenn {name} etwas sendet", name=conv.names[0]) }}</button>
@@ -55,7 +59,7 @@
         {% for t in conv["items"] %}
         {% set me = t.role == "sender" %}
         <article class="sh-card sh-bubble {{ "me" if me else "them" }}{% if t.token == focus %} focus{% endif %}" id="t-{{ t.token }}" data-token="{{ t.token }}"{% if t.token == focus %} tabindex="-1"{% endif %}>
-          <header>{% if me %}<span class="sh-who">{{ _("Du") }}</span>{% else %}<strong class="sh-who">{{ t.from }}</strong>{% endif %}
+          <header>{% if me %}<span class="sh-who">{{ _("Du") }}</span>{% else %}{% if conv.group %}{{ avatar(t.face, "av-s") }} {% endif %}<strong class="sh-who">{{ t.from }}</strong>{% endif %}
             <span class="muted small">{{ t.created|dt(True) }} · {{ t.size|size }} · <span class="sh-left{% if t.days_left < 2 %} soon{% endif %}" title="{{ _("Verfügbar bis") }} {{ t.expires|dt }}">{{ left(t) }}</span></span></header>
           {% if t.note %}<p class="sh-text">{{ t.note }}</p>{% endif %}
           {{ dropfiles.files(t, preview) }}
@@ -151,7 +155,7 @@
     <p class="muted small">{{ _("Von wem du eine Benachrichtigung bekommst, wenn etwas für dich bereitliegt. Die Sendung selbst kommt in jedem Fall an.") }}</p>
     <ul class="sh-mute-list">
       {% for p in peers %}
-      <li><span class="sh-av" aria-hidden="true">{{ p.name[:1]|upper }}</span> <strong>{{ p.name }}</strong>
+      <li>{{ avatar(p.face) }} <strong>{{ p.name }}</strong>
         {% if p.id in muted %}<span class="muted small">{{ _("stumm") }}</span> <button type="button" data-act="unmute" data-peer="{{ p.id }}">{{ _("Wieder benachrichtigen") }}</button>
         {% else %}<span class="sh-ok">✓ {{ _("benachrichtigt dich") }}</span> <button type="button" data-act="mute" data-peer="{{ p.id }}">{{ _("Stumm schalten") }}</button>{% endif %}</li>
       {% endfor %}

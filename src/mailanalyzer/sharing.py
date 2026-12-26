@@ -167,7 +167,7 @@ def peers(s: Session) -> list[dict]:
             ContactShare.owner_id == me, ContactShare.contact_id.is_not(None)).group_by(ContactShare.grantee_id)).all())
         got = dict(s.execute(select(Contact.shared_owner, func.count()).where(
             Contact.owner_id == me, Contact.shared_from.is_not(None)).group_by(Contact.shared_owner)).all())
-    return [{"id": u.id, "name": u.label, "state": states.get(u.id, ""), "book": given.get(u.id),
+    return [{"id": u.id, "name": u.label, "avatar": u.avatar, "state": states.get(u.id, ""), "book": given.get(u.id),
              "single": single.get(u.id, 0), "received": got.get(u.id, 0)} for u in users]
 
 

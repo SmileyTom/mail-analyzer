@@ -2103,9 +2103,6 @@ html.sh-uploading .topbar::before { content: ""; position: absolute; left: 0; bo
 .sh-convs li:first-child .sh-conv { border-top: 0; }
 .sh-conv:hover { background: var(--bg3); }
 .sh-conv.active { background: var(--accent-bg); box-shadow: inset 3px 0 0 var(--accent); }
-.sh-av { flex: none; width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-  background: var(--bg3); color: var(--muted); font-size: var(--fs-s); font-weight: 600; }
-.sh-av.group { border-radius: var(--r-m); background: var(--accent-bg); color: var(--accent-text); }
 .sh-conv-text { display: grid; min-width: 0; flex: 1 1 auto; }
 .sh-conv-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sh-conv-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2207,6 +2204,14 @@ html.sh-uploading .topbar::before { content: ""; position: absolute; left: 0; bo
   object-fit: cover; vertical-align: middle; user-select: none; }
 picture.av img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .av-nav { width: 26px; height: 26px; font-size: 0.7857rem; }
+.av-s { width: 22px; height: 22px; font-size: 0.6429rem; }
+/* a group: two pictures, the second half over the first, and how many more */
+.av-stack { flex: none; display: inline-flex; align-items: center; }
+.av-stack .av { width: 26px; height: 26px; font-size: 0.7143rem; box-shadow: 0 0 0 2px var(--bg); }
+.av-stack .av + .av { margin-left: -8px; }
+.av-more { margin-left: 3px; font-size: var(--fs-s); font-weight: 600; color: var(--muted); }
+.sh-conv.active .av-stack .av { box-shadow: 0 0 0 2px var(--accent-bg); }
+.sh-bubble header .av { margin-right: 2px; }
 .av-xl { width: 112px; height: 112px; font-size: 2.5rem; }
 .av-login { width: 88px; height: 88px; font-size: 2rem; }
 .login-who { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0 0 14px; text-align: center; overflow-wrap: anywhere; }
