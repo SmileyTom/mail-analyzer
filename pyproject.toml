@@ -45,12 +45,15 @@ dependencies = [
     "pillow>=10",
     # the logo of a mail as the photo of the contact made from it: draws the cleaned SVG as a picture (contactphoto.py)
     "resvg-py>=0.6",
-    # Shuttle: reads pictures in HEIC (what phones take) to make a JPEG the browser can show (dropview.py)
-    "pillow-heif>=0.18",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "httpx>=0.27", "pillow>=10", "aiosmtpd>=1.4"]   # pillow: tools/make_icons.py
+dev = ["pytest>=8", "httpx>=0.27", "pillow>=10", "aiosmtpd>=1.4",   # pillow: tools/make_icons.py
+       "pillow-heif>=0.18"]                                           # the tests of Shuttle read HEIC
+# Shuttle: reads photos in HEIC (what phones take) to show them and hand them out as JPEG (dropview.py).
+# Left out by default: the ready-made packages of pillow-heif bring libraries under LGPL and an encoder
+# under GPL along. Without it such photos are downloads like any other file.
+heic = ["pillow-heif>=0.18"]
 
 [project.scripts]
 mail-analyzer = "mailanalyzer.cli:main"

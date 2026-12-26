@@ -179,6 +179,10 @@ Unter [Einstellungen → Shuttle](/settings/shuttle):
 - **Frist:** die übliche und die längste.
 - **Vorschau:** ob die App Bilder, Videos und PDF zeigt und von Bildern ein Vorschaubild anlegt.
   Ausgeschaltet ist jede Datei nur ein Download.
+- **Fotos in HEIC:** Vorschau und „als JPG laden“ gibt es dafür nur, wenn die App mit der Zugabe dafür
+  gebaut ist: mit Docker `MA_HEIC=1` in der Datei `.env` und neu bauen, sonst `pip install "mail-analyzer[heic]"`.
+  Sie ist nicht von Haus aus dabei, weil ihre fertigen Pakete Teile unter LGPL und GPL enthalten. Ohne sie
+  sind HEIC-Fotos Downloads wie jede andere Datei.
 - **Unerwünschte Dateien:** die mitgelieferte Liste von Mustern, was zusätzlich abgelehnt und was trotzdem
   angenommen wird. Abschalten lässt sich die Prüfung dort ganz.
 - **Bekannte Schadsoftware:** die Prüfung der Prüfsummen gegen eine Online-Datenbank, ausgeschaltet, bis du

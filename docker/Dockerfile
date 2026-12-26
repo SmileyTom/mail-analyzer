@@ -20,7 +20,11 @@ RUN useradd --system --uid 10001 --home-dir /app mailanalyzer \
 WORKDIR /app
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
-RUN pip install --root-user-action=ignore .
+# HEIC=1: with the reader for photos in HEIC (Shuttle shows them and hands them out as JPEG).
+# Not in the image by default: its ready-made packages contain libraries under LGPL and GPL.
+ARG HEIC=0
+RUN if [ "$HEIC" = "1" ]; then pip install --root-user-action=ignore ".[heic]"; \
+    else pip install --root-user-action=ignore .; fi
 
 USER mailanalyzer
 EXPOSE 8080

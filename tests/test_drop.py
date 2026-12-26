@@ -1362,3 +1362,19 @@ def test_transfers_show_as_conversations(two):  # noqa: F811
     assert two.post("/drop/api/groups/forget", headers=JSON, json={"key": key}).json() == {"ok": True}
     assert f'href="/shuttle?c={key}"' not in two.get("/shuttle").text
     assert two.post("/drop/api/groups/forget", headers=JSON, json={"key": "2"}).status_code == 404
+
+
+def test_without_the_reader_for_heic_such_photos_are_downloads(two, monkeypatch):  # noqa: F811
+    from mailanalyzer import dropview
+    monkeypatch.setattr(dropview, "_heif", lambda: False)
+    assert dropview.render(picture("HEIF"), "image/heic") == (None, None) and dropview.to_jpeg(picture("HEIF")) is None
+    limits(two)
+    token, files = upload(two, 1, [2], {"Handy.HEIC": picture("HEIF"), "Foto.jpg": picture("JPEG")})
+    sign_in(two, 2)
+    shown = {f["name"]: f for f in two.get("/drop/api/items", headers=JSON).json()["items"][0]["files"]}
+    assert (shown["Handy.HEIC"]["mime"], shown["Handy.HEIC"]["thumb"], shown["Handy.HEIC"]["view"]) == ("image/heic", False, "")
+    assert shown["Foto.jpg"]["view"] == "image" and shown["Foto.jpg"]["thumb"] is True
+    page = two.get("/shuttle").text
+    assert "als JPG laden" not in page and "mit Fotos als JPG" not in page
+    assert two.get(f"/drop/t/{token}/f/{files['Handy.HEIC']}").status_code == 200
+    assert two.get(f"/drop/t/{token}/f/{files['Handy.HEIC']}/jpg").status_code == 415

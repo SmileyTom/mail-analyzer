@@ -33,8 +33,10 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   the ZIP), the plain download stays the unchanged file. Lists show small pictures, stored encrypted next to
   the files in the app's own directory, also when the files themselves lie in a WebDAV store. "Download all as ZIP" fetches a transfer in one go; the archive is made
   while it is sent and kept nowhere. The kind of a file is read from its content, never from its name; only
-  known kinds are shown, everything else is a download. An admin can switch the preview off. New dependency:
-  `pillow-heif`.
+  known kinds are shown, everything else is a download. An admin can switch the preview off. Photos in HEIC need
+  the optional extra `heic` (`pillow-heif`; with Docker `MA_HEIC=1` and a new build): it is not part of the
+  published image, because its ready-made packages contain libraries under LGPL and an encoder under GPL.
+  Without it such photos are downloads like any other file.
 - **Shuttle: unwanted files.** Programs, scripts, shortcuts, disk images and documents with macros are
   refused by the name of the file – a built-in list of patterns that an admin extends or relaxes – and
   programs also by their content, so that renaming does not help. The sender is told which pattern applied.

@@ -173,6 +173,10 @@ Under [Settings → Shuttle](/settings/shuttle):
 - **Term:** the usual and the longest one.
 - **Preview:** whether the app shows pictures, videos and PDF files and makes a small picture of pictures.
   Switched off, every file is only a download.
+- **Photos in HEIC:** preview and "download as JPG" exist for them only when the app is built with the extra
+  for it: with Docker `MA_HEIC=1` in the file `.env` and a new build, otherwise `pip install "mail-analyzer[heic]"`.
+  It is not included by default because its ready-made packages contain parts under LGPL and GPL. Without it,
+  HEIC photos are downloads like any other file.
 - **Unwanted files:** the built-in list of patterns, what is refused in addition and what is taken anyway.
   The check can be switched off there altogether.
 - **Known malware:** the check of the checksums against an online database, off until you enter an access
