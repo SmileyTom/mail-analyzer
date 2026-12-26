@@ -3,6 +3,11 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
+## Unreleased
+
+- Address book: the row of links above the list is now a **More** menu next to **Add contact**.
+  **Recently deleted** stays visible beside it while it holds something.
+
 ## 1.11.0 – 2026-12-26
 
 **Before updating:** the update changes the database (migrations 0036 to 0053) – save the database and

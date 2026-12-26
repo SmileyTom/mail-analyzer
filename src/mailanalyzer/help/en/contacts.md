@@ -97,7 +97,7 @@ On the page of the contact, **Add photo …** adds a picture, **Change photo …
 
 ## Birthdays {#geburtstage}
 
-You enter the birthday at the contact, with or without the year. **Birthdays** in the address book shows
+You enter the birthday at the contact, with or without the year. **Birthdays** in the **More** menu of the address book shows
 the list: the next one first, with the date and – where the year is known – the age the person reaches.
 
 Under **Remind** you choose what the app does. Both are off at first:
@@ -240,7 +240,7 @@ The app doesn't add a removed address again until you allow it again at the doma
 
 ## Import {#import}
 
-In the address book, under **Import and export**, choose a file and click **Check …**.
+In the address book, under **More** → **Import and export**, choose a file and click **Check …**.
 The app reads two kinds of files as address book programs, mail services and phones export them:
 
 | File | What the app reads from it |
@@ -288,7 +288,7 @@ of two or three words. You tick where it is right; for a company you leave it ou
 
 ## Tidying up {#aufraeumen}
 
-**Tidy up** above the list collects what the app suggests for your address book: possible duplicates,
+**Tidy up** in the **More** menu above the list collects what the app suggests for your address book: possible duplicates,
 contacts that share a domain, and names that can be split into given and family name. The number next to
 it counts the open suggestions. The app changes nothing by itself.
 
@@ -317,7 +317,7 @@ to another installation.
 ## Sharing contacts {#teilen}
 
 If several people use the installation, they can share contacts with each other. In the address book,
-**Sharing** leads to the overview.
+**More** → **Sharing** leads to the overview.
 
 **First the connection, once:** you click **Ask to share** at a user. If they accept, both of you can
 share with each other, without any further question.
@@ -394,7 +394,8 @@ what you filter away afterwards is no longer selected.
 Deleting a contact only removes the entry – the messages stay. The contact disappears at once from the
 address book, from the suggestions when writing and from the rating of new mail.
 
-It then stays under **Recently deleted** in the address book for 30 days. From there
+It then stays under **Recently deleted** in the address book for 30 days: the link is above the list as long as
+something is in there, and always in the **More** menu. From there
 **Restore** brings it back with everything it had: addresses with their expected authentication, tags,
 domains, numbers, postal addresses and photo. If one of its addresses or domains belongs to another
 contact by now, it stays there; the app tells you which.

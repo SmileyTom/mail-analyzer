@@ -56,24 +56,34 @@
 
   {% if devices_on and (dev or (dev_counts.on and dev_counts.off)) %}<nav class="ab-tagnav ab-devnav" aria-label="{{ _("Nach Geräten filtern") }}">{% for key, label in (("on", _("auf Geräten")), ("off", _("nicht auf Geräten"))) %}<a class="ab-label{% if dev == key %} on{% endif %}" href="/contacts?{% if tag %}tag={{ tag }}&amp;{% endif %}{% if q %}q={{ q|urlencode }}&amp;{% endif %}{% if dev != key %}dev={{ key }}{% endif %}"{% if dev == key %} aria-current="true"{% endif %}>{{ icon("device") }} {{ label }} <span class="muted">{{ dev_counts[key] }}</span>{% if dev == key %} ×{% endif %}</a>{% endfor %} {{ help_link("contact-devices") }}</nav>{% endif %}
 
-  <details class="s-panel ab-add" {% if not rows and not q and not tag and not dev %}open{% endif %}>
-    <summary><span class="plus">＋</span> {{ _("Kontakt hinzufügen") }}</summary>
-    <form method="post" action="/contacts" class="ab-add-form">
-      <label>{{ _("Name") }} <input type="text" name="name" maxlength="256"></label>
-      <label>{{ _("E-Mail-Adresse oder Domain") }} <input type="text" name="new_address" maxlength="512" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="email" placeholder="name@example.org"></label>
-      <label>{{ _("Telefon") }} <input type="tel" name="new_phone" maxlength="64" autocomplete="off" placeholder="+49 …"></label>
-      <label>{{ _("Erwartete Bestätigung") }} <select name="new_mode">{% for v, l in choices %}<option value="{{ v }}">{{ _(l) }}</option>{% endfor %}</select></label>
-      <button type="submit" class="primary">{{ _("Hinzufügen") }}</button>
-    </form>
-    <p class="muted small">{{ _("Eines davon genügt: Name, E-Mail-Adresse, Domain oder Telefonnummer. Alles Weitere trägst du danach beim Kontakt ein.") }}</p>
+  <div class="ab-top">
+  <details class="ab-add" {% if not rows and not q and not tag and not dev %}open{% endif %}>
+    <summary class="btn"><span class="plus">＋</span> {{ _("Kontakt hinzufügen") }}</summary>
+    <div class="s-panel ab-add-box">
+      <form method="post" action="/contacts" class="ab-add-form">
+        <label>{{ _("Name") }} <input type="text" name="name" maxlength="256"></label>
+        <label>{{ _("E-Mail-Adresse oder Domain") }} <input type="text" name="new_address" maxlength="512" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="email" placeholder="name@example.org"></label>
+        <label>{{ _("Telefon") }} <input type="tel" name="new_phone" maxlength="64" autocomplete="off" placeholder="+49 …"></label>
+        <label>{{ _("Erwartete Bestätigung") }} <select name="new_mode">{% for v, l in choices %}<option value="{{ v }}">{{ _(l) }}</option>{% endfor %}</select></label>
+        <button type="submit" class="primary">{{ _("Hinzufügen") }}</button>
+      </form>
+      <p class="muted small">{{ _("Eines davon genügt: Name, E-Mail-Adresse, Domain oder Telefonnummer. Alles Weitere trägst du danach beim Kontakt ein.") }}</p>
+    </div>
   </details>
   <nav class="ab-links" aria-label="{{ _("Weitere Funktionen des Adressbuchs") }}">
-    {% if has_birthdays %}<span class="ab-link"><a href="/contacts/birthdays">{{ icon("cake") }} {{ _("Geburtstage") }}</a>{% for b in birthday_hint[:3] %} <span class="ab-label{% if b.today %} bd-today{% endif %}">{{ b.when }}: {{ b.name }}{% if b.age is not none %} ({{ b.age }}){% endif %}</span>{% endfor %}{% if birthday_hint|length > 3 %} <span class="muted">+{{ birthday_hint|length - 3 }}</span>{% endif %}</span>{% endif %}
-    {% if has_peers %}<span class="ab-link"><a href="/contacts/sharing">{{ icon("users") }} {{ _("Teilen") }}</a>{% if share_requests %} <span class="ab-new">{{ _("Anfragen: {n}", n=share_requests) }}</span>{% endif %}</span>{% endif %}
-    <span class="ab-link"><a href="/contacts/tidy">{{ icon("merge") }} {{ _("Aufräumen") }}</a>{% if tidy %} <span class="ab-count" title="{{ _("Vorschläge: {n}", n=tidy) }}">{{ tidy }}</span>{% endif %}</span>
-    <span class="ab-link"><a href="/contacts/io{% if tag %}?tag={{ tag }}{% endif %}">{{ icon("upload") }} {{ _("Import und Export") }}</a></span>
-    {% if in_trash %}<span class="ab-link"><a href="/contacts/trash">{{ icon("trash") }} {{ _("Zuletzt gelöscht") }}</a> <span class="ab-count">{{ in_trash }}</span></span>{% endif %}
+    {% if in_trash %}<a class="ab-link" href="/contacts/trash" title="{{ _("Zuletzt gelöscht") }}">{{ icon("trash") }} <span class="ab-lbl">{{ _("Zuletzt gelöscht") }}</span> <span class="ab-count">{{ in_trash }}</span></a>{% endif %}
+    <details class="pb-menu ab-more">
+      <summary class="btn" title="{{ _("Weitere Funktionen des Adressbuchs") }}"><span aria-hidden="true">⋯</span> <span class="ab-lbl">{{ _("Mehr") }}</span></summary>
+      <div class="pb-pop">
+        {% if has_birthdays %}<a href="/contacts/birthdays">{{ icon("cake") }} {{ _("Geburtstage") }}{% for b in birthday_hint[:3] %}<span class="ab-more-hint{% if b.today %} bd-today{% endif %}">{{ b.when }}: {{ b.name }}{% if b.age is not none %} ({{ b.age }}){% endif %}</span>{% endfor %}{% if birthday_hint|length > 3 %}<span class="ab-more-hint">+{{ birthday_hint|length - 3 }}</span>{% endif %}</a>{% endif %}
+        {% if has_peers %}<a href="/contacts/sharing">{{ icon("users") }} {{ _("Teilen") }}{% if share_requests %} <span class="ab-new">{{ _("Anfragen: {n}", n=share_requests) }}</span>{% endif %}</a>{% endif %}
+        <a href="/contacts/tidy">{{ icon("merge") }} {{ _("Aufräumen") }}{% if tidy %} <span class="ab-count" title="{{ _("Vorschläge: {n}", n=tidy) }}">{{ tidy }}</span>{% endif %}</a>
+        <a href="/contacts/io{% if tag %}?tag={{ tag }}{% endif %}">{{ icon("upload") }} {{ _("Import und Export") }}</a>
+        <a href="/contacts/trash">{{ icon("trash") }} {{ _("Zuletzt gelöscht") }}{% if in_trash %} <span class="ab-count">{{ in_trash }}</span>{% endif %}</a>
+      </div>
+    </details>
   </nav>
+  </div>
   {% if rows|length > 1 %}<div class="ab-view">
     <label>{{ _("Sortieren nach") }} <select data-ab-view="sort"><option value="given"{% if view.sort == "given" %} selected{% endif %}>{{ _("Vorname") }}</option><option value="family"{% if view.sort == "family" %} selected{% endif %}>{{ _("Nachname") }}</option></select></label>
     <label>{{ _("Anzeigen als") }} <select data-ab-view="show"><option value="given"{% if view.show == "given" %} selected{% endif %}>{{ _("Vorname Nachname") }}</option><option value="family"{% if view.show == "family" %} selected{% endif %}>{{ _("Nachname, Vorname") }}</option></select></label>

@@ -3866,3 +3866,5 @@ EN.update({
     "Fachwerkhaus": "Half-timbered house", "Gummiente": "Rubber duck", "Katze auf der Tastatur": "Cat on the keyboard",
     "Kaffeetasse": "Coffee cup", "Pinguin mit Mütze": "Penguin with a hat",
 })
+
+EN.update({"Mehr": "More"})

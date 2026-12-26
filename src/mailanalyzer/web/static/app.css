@@ -1447,7 +1447,6 @@ h3.s-section { font-size: 1.1429rem; margin: 28px 0 6px; max-width: 760px; }
 .ab-total { font-size: 1.0714rem; font-weight: normal; }
 .ab-search { flex: 0 1 320px; }
 .ab-search input { width: 100%; box-sizing: border-box; }
-.ab-add > summary { font-weight: 500; }
 .ab-add .plus { color: var(--accent); font-size: 1.2857rem; line-height: 1; margin-right: 4px; }
 .ab-add-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; align-items: end; }
 .ab-add-form label { display: grid; gap: 4px; font-size: 0.9286rem; }
@@ -1543,8 +1542,18 @@ h3.s-section { font-size: 1.1429rem; margin: 28px 0 6px; max-width: 760px; }
   .contacts .ab-addr .sr-control { justify-content: flex-start; }
   .ab-addr-fields input[type=text], .ab-addr-fields input[type=email], .ab-addr-fields select { width: 100%; }
 }
-.ab-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; margin: 0 0 12px; max-width: var(--ab-w); }
-.ab-link { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+/* one row: the button that opens the form on the left, the bin (while it holds something) and the
+   menu with everything else on the right; the form opens below at full width */
+.ab-top { position: relative; max-width: var(--ab-w); margin: 0 0 12px; }
+.ab-add > summary.btn { display: inline-block; margin: 0; color: var(--fg); font-weight: 500; }
+.ab-add-box { margin: 10px 0 0; max-width: none; }
+.ab-links { position: absolute; top: 0; right: 0; display: flex; align-items: center; gap: 14px; }
+.ab-link { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.ab-more > summary.btn { display: inline-block; color: var(--fg); }
+.ab-more .pb-pop a { display: block; }
+.ab-more-hint { display: block; padding-left: 22px; font-size: 0.8571rem; color: var(--muted); white-space: normal; }
+.ab-more-hint.bd-today { color: var(--fg); font-weight: 600; }
+@media (max-width: 520px) { .ab-links .ab-lbl { display: none; } }
 .ab-count { font-size: 0.8214rem; padding: 0 7px; border-radius: 999px; background: var(--bg2); border: 1px solid var(--line); color: var(--fg); white-space: nowrap; }
 .ab-tidy .ab-row, .ab-list .ab-row form { align-items: center; }
 .ab-left { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; }
@@ -1564,7 +1573,7 @@ h3.s-section { font-size: 1.1429rem; margin: 28px 0 6px; max-width: 760px; }
   .ab-bar { position: fixed; top: auto; bottom: 12px; right: 2px; height: min(70vh, 520px); width: 22px; flex-direction: column; padding: 6px 0;
     border-radius: var(--r-pill); background: color-mix(in srgb, var(--bg2) 88%, transparent); touch-action: none; }
   .ab-bar a { padding: 0; line-height: 1; font-size: 0.7143rem; display: flex; align-items: center; justify-content: center; }
-  .contacts:has(.ab-bar) :is(.ab-list, .ab-add, .ab-io, .ab-view, .ab-bulk-bar) { margin-right: 14px; }
+  .contacts:has(.ab-bar) :is(.ab-list, .ab-top, .ab-io, .ab-view, .ab-bulk-bar) { margin-right: 14px; }
   .ab-list.with-bar .ab-letter { top: -16px; }
 }
 

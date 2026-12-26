@@ -51,6 +51,9 @@ def test_one_number_for_everything_and_one_page(client):  # noqa: F811
     for gone in ("Kontakte liegen nur in der App", "Mögliche Dubletten", "Kontakte zusammenfassen", 'class="ab-merge"', 'name="file"'):
         assert gone not in page, gone
     assert page.index('class="ab-links"') < page.index('class="s-box ab-list')       # the links are above the list
+    menu = page[page.index('class="pb-menu ab-more"'):page.index("</nav>", page.index('class="pb-menu ab-more"'))]
+    assert "Vorschläge: 5" in menu and "Vorschläge" not in page.replace(menu, "")       # the number only in the menu
+    assert 'href="/contacts/trash"' in menu and page.count('href="/contacts/trash"') == 1   # bin empty: only in the menu
     for href in ("/contacts/tidy", "/contacts/io"):
         assert f'href="{href}"' in page
     page = client.get("/contacts/tidy").text

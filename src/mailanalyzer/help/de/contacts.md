@@ -100,7 +100,7 @@ es, mit **Foto entfernen** nimmst du es weg.
 
 ## Geburtstage {#geburtstage}
 
-Den Geburtstag trägst du beim Kontakt ein, mit Jahr oder ohne. **Geburtstage** im Adressbuch zeigt die
+Den Geburtstag trägst du beim Kontakt ein, mit Jahr oder ohne. **Geburtstage** im Menü **Mehr** des Adressbuchs zeigt die
 Liste: der nächste zuerst, mit Datum und – wenn das Jahr bekannt ist – dem Alter, das die Person erreicht.
 
 Unter **Erinnern** stellst du ein, was die App tut. Beides ist anfangs aus:
@@ -248,7 +248,7 @@ Eine entfernte Adresse nimmt die App nicht wieder auf, bis du sie bei der Domain
 
 ## Import {#import}
 
-Im Adressbuch unter **Import und Export** wählst du eine Datei und klickst auf **Prüfen …**.
+Im Adressbuch unter **Mehr** → **Import und Export** wählst du eine Datei und klickst auf **Prüfen …**.
 Die App liest zwei Arten von Dateien, wie Adressbuch-Programme, Mail-Dienste und Telefone sie
 exportieren:
 
@@ -299,7 +299,7 @@ zwei oder drei Wörtern eine Aufteilung an. Du kreuzt an, wo sie stimmt; bei ein
 
 ## Aufräumen {#aufraeumen}
 
-**Aufräumen** über der Liste sammelt, was die App für dein Adressbuch vorschlägt: mögliche Dubletten,
+**Aufräumen** im Menü **Mehr** über der Liste sammelt, was die App für dein Adressbuch vorschlägt: mögliche Dubletten,
 Kontakte mit derselben Domain und Namen, die sich in Vor- und Nachname teilen lassen. Die Zahl daneben
 zählt die offenen Vorschläge. Die App ändert nichts von selbst.
 
@@ -328,7 +328,7 @@ andere Installation bringt.
 ## Kontakte teilen {#teilen}
 
 Nutzen mehrere Personen die Installation, können sie einander Kontakte freigeben. Im Adressbuch führt
-**Teilen** zur Übersicht.
+**Mehr** → **Teilen** zur Übersicht.
 
 **Zuerst die Verbindung, einmal:** Du klickst bei einem Benutzer auf **Teilen anfragen**. Nimmt er an,
 könnt ihr beide einander freigeben, ohne weitere Rückfrage.
@@ -405,7 +405,8 @@ Kontakte, die das Suchfeld gerade zeigt; was du danach wegfilterst, ist nicht me
 Einen Kontakt zu löschen entfernt nur den Eintrag – die Mails bleiben. Der Kontakt verschwindet sofort
 aus dem Adressbuch, aus den Vorschlägen beim Schreiben und aus der Bewertung neuer Mails.
 
-Er liegt dann 30 Tage unter **Zuletzt gelöscht** im Adressbuch. Von dort holst du ihn mit
+Er liegt dann 30 Tage unter **Zuletzt gelöscht** im Adressbuch: Der Link steht über der Liste, solange dort
+etwas liegt, und immer im Menü **Mehr**. Von dort holst du ihn mit
 **Wiederherstellen** zurück, mit allem, was er hatte: Adressen mit ihrer erwarteten Bestätigung, Tags,
 Domains, Nummern, Anschriften und Foto. Steht eine seiner Adressen oder Domains inzwischen bei einem
 anderen Kontakt, bleibt sie dort; die App nennt sie dir.
