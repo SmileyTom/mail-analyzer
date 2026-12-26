@@ -60,7 +60,7 @@
         {% set me = t.role == "sender" %}
         <article class="sh-card sh-bubble {{ "me" if me else "them" }}{% if t.token == focus %} focus{% endif %}" id="t-{{ t.token }}" data-token="{{ t.token }}"{% if t.token == focus %} tabindex="-1"{% endif %}>
           <header>{% if me %}<span class="sh-who">{{ _("Du") }}</span>{% else %}{% if conv.group %}{{ avatar(t.face, "av-s") }} {% endif %}<strong class="sh-who">{{ t.from }}</strong>{% endif %}
-            <span class="muted small">{{ t.created|dt(True) }} · {{ t.size|size }} · <span class="sh-left{% if t.days_left < 2 %} soon{% endif %}" title="{{ _("Verfügbar bis") }} {{ t.expires|dt }}">{{ left(t) }}</span></span></header>
+            <span class="muted small">{{ t.created|dt(True) }} · {{ t.size|size }} · <span class="sh-left{% if t.days_left < (prefs.remind_days if prefs.remind else 2) %} soon{% endif %}" title="{{ _("Verfügbar bis") }} {{ t.expires|dt }}">{{ left(t) }}</span></span></header>
           {% if t.note %}<p class="sh-text">{{ t.note }}</p>{% endif %}
           {{ dropfiles.files(t, preview) }}
           {% if me %}
@@ -147,6 +147,18 @@
     </form>
   </section>
   {% endif %}
+  <section class="sh-prefs" aria-labelledby="sh-remind-title">
+    <h2 id="sh-remind-title">{{ _("Vor Ablauf erinnern") }} <span class="save-state muted" aria-live="polite"></span></h2>
+    <form method="post" action="/drop/api/prefs" class="autosave sh-prefs-form">
+      <input type="hidden" name="part" value="remind">
+      <label class="sh-pref"><input type="checkbox" name="remind"{% if prefs.remind %} checked{% endif %}> <span>{{ _("Mich erinnern, bevor Dateien ablaufen") }}</span></label>
+      <label class="sh-pref"><span>{{ _("Wie lange vorher") }}</span>
+        <select name="remind_days">
+          {% for n in range(1, 8) %}<option value="{{ n }}"{% if prefs.remind_days == n %} selected{% endif %}>{% if n == 1 %}{{ _("1 Tag") }}{% else %}{{ _("{n} Tage", n=n) }}{% endif %}</option>{% endfor %}
+        </select></label>
+      <p class="muted small">{{ _("Die Erinnerung kommt als Benachrichtigung: für Dateien, die du noch nicht alle geladen hast, und für eigene Sendungen, die noch nicht jeder abgeholt hat. Ab diesem Zeitpunkt ist die Restzeit in der Unterhaltung hervorgehoben. Sendungen, die insgesamt nicht länger laufen als der gewählte Vorlauf, erinnern nicht.") }}</p>
+    </form>
+  </section>
 
 
   {% if peers %}

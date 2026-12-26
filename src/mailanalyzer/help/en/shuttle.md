@@ -138,6 +138,23 @@ If an attachment should stay with the mail for good, send it as an ordinary atta
 Under a received transfer you turn off being notified when this sender sends something. Their transfers
 still arrive, only without a notification. You turn it back on in the same place.
 
+## Reminder before files end {#erinnerung}
+
+Before files end, the app reminds you with a [notification](notifications), if you have set one up:
+
+- as a **receiver**, while you have not fetched every file of the transfer,
+- as the **sender**, while a receiver has fetched nothing yet. You can then give the transfer more time.
+
+Behind the gear, under **Reminder before files end**, you turn the reminder off and choose how long before
+it comes: 1 to 7 days, 2 unless you change it. From that moment the time left is highlighted at the
+transfer, with or without a notification.
+
+- One reminder per transfer; one more after it was given more time.
+- Several transfers that are due together come as one message.
+- Nothing comes during your quiet hours; the reminder follows after them.
+- For senders whose notifications you turned off there is no reminder either.
+- A transfer whose whole term is no longer than the time you chose does not remind.
+
 ## Space {#platz}
 
 Under **Quick sharing** you see how much of your space is used and how large one file may be. What counts

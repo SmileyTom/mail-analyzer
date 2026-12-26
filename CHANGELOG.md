@@ -5,6 +5,10 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Shuttle: a reminder before files end.** A receiver who has not fetched every file, and the sender
+  while a receiver has fetched nothing, get a notification before a transfer ends. Each user turns it
+  off or chooses 1 to 7 days ahead behind the gear on the Shuttle page (on, 2 days by default); from
+  then on the time left is highlighted in the conversation. Database migration 0054.
 - Address book: the row of links above the list is now a **More** menu next to **Add contact**.
   **Recently deleted** stays visible beside it while it holds something.
 - Fixed: on the address book's list and on a contact's page the menu bar showed no profile

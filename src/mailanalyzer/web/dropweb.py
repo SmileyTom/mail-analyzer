@@ -346,6 +346,9 @@ async def prefs(request: Request):
     form = await request.form()
     try:
         with session_scope(request.app.state.factory) as s:
+            if form.get("part") == "remind":       # its own small form: nothing else changes
+                return {"ok": True, **drop.set_prefs(s, remind=form.get("remind") == "on",
+                                                     remind_days=form.get("remind_days") or drop.REMIND_DAYS)}
             return {"ok": True, **drop.set_prefs(s, mode=str(form.get("mode") or "always"),
                                                  names=form.get("names") == "on")}
     except drop.DropError as exc:

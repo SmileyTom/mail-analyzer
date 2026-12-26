@@ -79,6 +79,11 @@ TEXTS = (
     "Warst du das nicht? Prüfe deine Sitzungen und ändere dein Passwort.",
     "Ein neues Gerät erhält jetzt deine Benachrichtigungen",
     "Warst du das nicht? Entferne es in den Einstellungen und ändere dein Passwort.",
+    "Shuttle: Dateien laufen bald ab", "{n} Sendungen in Shuttle laufen bald ab.",
+    "Deine Sendung an {name} läuft am {date} ab und wurde noch nicht von allen abgeholt.",
+    "Eine deiner Sendungen läuft bald ab und wurde noch nicht von allen abgeholt.",
+    "Die Dateien von {name} sind noch bis {date} verfügbar.",
+    "Dateien in Shuttle sind nur noch kurze Zeit verfügbar.",
     "Testmeldung", "Die Benachrichtigung funktioniert.", "unbekannter Ort", "Wird noch geprüft",
 )
 
@@ -557,6 +562,35 @@ def _mail_text(rows: list[Notification], content: str, lang: str) -> dict:
     return {"title": title, "body": body, "url": url, "tag": "mail-" + re.sub(r"[^A-Za-z0-9_-]", "", str(first.get("account") or ""))[:24]}
 
 
+def _drop_end_text(row: Notification, content: str, lang: str) -> dict:
+    """A transfer of Shuttle ends soon: for a receiver who has not fetched all of it, for the
+    sender while a receiver has fetched nothing."""
+    from .i18n import t
+    data = row.data or {}
+    count = int(data.get("count") or 1)
+    title = t("Shuttle: Dateien laufen bald ab", lang)
+    if count > 1:
+        return {"title": title, "body": t("{n} Sendungen in Shuttle laufen bald ab.", lang, n=count),
+                "url": "/shuttle", "tag": f"dropend-{row.id}"}
+    name = str(data.get("name") or "") if content != "none" else ""
+    try:
+        until = datetime.fromisoformat(str(data.get("until"))).astimezone()
+        date = until.strftime("%d.%m." if lang == "de" else "%Y-%m-%d")
+    except ValueError:
+        date = ""
+    if data.get("role") == "sender":
+        if name and date:
+            body = t("Deine Sendung an {name} läuft am {date} ab und wurde noch nicht von allen abgeholt.", lang,
+                     name=name, date=date)
+        else:
+            body = t("Eine deiner Sendungen läuft bald ab und wurde noch nicht von allen abgeholt.", lang)
+    elif name and date:
+        body = t("Die Dateien von {name} sind noch bis {date} verfügbar.", lang, name=name, date=date)
+    else:
+        body = t("Dateien in Shuttle sind nur noch kurze Zeit verfügbar.", lang)
+    return {"title": title, "body": body, "url": f"/shuttle/t/{data.get('token', '')}", "tag": f"dropend-{row.id}"}
+
+
 def _text(rows: list[Notification], content: str, lang: str) -> dict:
     """Title, text, link and tag (same tag: the newer one replaces the older on the device)."""
     from . import countries
@@ -581,6 +615,8 @@ def _text(rows: list[Notification], content: str, lang: str) -> dict:
         else:
             body = t("{name} hat dir {n} Dateien bereitgestellt.", lang, name=name, n=count)
         return {"title": title, "body": body, "url": f"/shuttle/t/{data.get('token', '')}", "tag": f"drop-{row.id}"}
+    if row.kind == "dropend":
+        return _drop_end_text(row, content, lang)
     if row.kind == "share":
         # who it is counts as "the sender": named unless notifications are to say nothing
         name = str(data.get("name") or "") if content != "none" else ""
@@ -712,7 +748,7 @@ def _deliver(factory, config, uid: int, ids: list[int], now: datetime) -> None:
                 pending += 1
                 errors.append(f"{name}: {result if isinstance(result, str) else 'HTTP ' + str(result)}")
         if ha and "ha" not in done:
-            text = message if p.ha_content == p.content or row.kind not in ("mail", "birthday", "share", "drop") \
+            text = message if p.ha_content == p.content or row.kind not in ("mail", "birthday", "share", "drop", "dropend") \
                 else _text(rows, p.ha_content, lang)
             first = row.data or {}
             body = {"title": text["title"], "message": text["body"], "url": (pol.link_base or "") + text["url"],

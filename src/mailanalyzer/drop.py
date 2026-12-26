@@ -634,17 +634,34 @@ PREFS_KEY = "drop_prefs"
 MODES = ("always", "large", "never")
 
 
+REMIND_DAYS = 2                 # how long before the end a user is reminded, unless they chose
+REMIND_MAX = 7
+
+
+def _prefs_of(value) -> dict:
+    value = value or {}
+    mode = value.get("mode")
+    days = value.get("remind_days")
+    return {"mode": mode if mode in MODES else "always", "names": value.get("names") is not False,
+            "remind": value.get("remind") is not False,
+            "remind_days": days if isinstance(days, int) and not isinstance(days, bool) and 1 <= days <= REMIND_MAX
+            else REMIND_DAYS}
+
+
+_PREFS_DEFAULT = _prefs_of(None)
+
+
 def prefs(s: Session) -> dict:
     """How I want the files of my mails to travel. ``mode``: always by Shuttle where that is
     possible | only what is too large for a mail | never by itself. ``names``: whether the
-    mail about the files lists their names."""
+    mail about the files lists their names. ``remind``, ``remind_days``: whether I am told
+    before a transfer ends, and how many days before."""
     row = s.get(UserSetting, (_me(), PREFS_KEY))
-    value = (row.value or {}) if row is not None else {}
-    mode = value.get("mode")
-    return {"mode": mode if mode in MODES else "always", "names": value.get("names") is not False}
+    return _prefs_of(row.value if row is not None else None)
 
 
-def set_prefs(s: Session, mode: str | None = None, names: bool | None = None) -> dict:
+def set_prefs(s: Session, mode: str | None = None, names: bool | None = None, remind: bool | None = None,
+              remind_days=None) -> dict:
     from .settings import set_user_value
     now = prefs(s)
     if mode is not None:
@@ -653,7 +670,17 @@ def set_prefs(s: Session, mode: str | None = None, names: bool | None = None) ->
         now["mode"] = mode
     if names is not None:
         now["names"] = bool(names)
-    set_user_value(s, PREFS_KEY, None if now == {"mode": "always", "names": True} else now)
+    if remind is not None:
+        now["remind"] = bool(remind)
+    if remind_days is not None:
+        try:
+            days = int(remind_days)
+        except (TypeError, ValueError):
+            days = 0
+        if not 1 <= days <= REMIND_MAX:
+            raise DropError("Diese Auswahl gibt es nicht.")
+        now["remind_days"] = days
+    set_user_value(s, PREFS_KEY, None if now == _PREFS_DEFAULT else now)
     return now
 
 
@@ -1039,8 +1066,84 @@ def extend(s: Session, config, token: str, days) -> datetime:
         raise DropError("Länger als jetzt geht es nicht: Die längste Frist ist erreicht.")
     row.expires_at = until
     with tenancy.system():
-        s.execute(update(DropItem).where(DropItem.transfer_id == row.id).values(expires_at=until))
+        s.execute(update(DropItem).where(DropItem.transfer_id == row.id).values(expires_at=until, reminded_at=None))
     return until
+
+
+def _fetched_all(s: Session, row: DropItem) -> bool:
+    """Whether a receiver has fetched every file of a transfer that can be fetched."""
+    names = {f.get("name") for f in (row.summary or {}).get("files", []) if not f.get("blocked")}
+    if not names:
+        return True
+    if row.first_loaded_at is None:
+        return False
+    got = set(s.scalars(select(DropLog.file_name).where(DropLog.owner_id == row.owner_id, DropLog.what == "loaded",
+                                                        DropLog.token == row.token)).all())
+    return names <= got
+
+
+def remind(s: Session, now: datetime | None = None) -> int:
+    """System context: tells users that a transfer ends soon – a receiver who has not fetched
+    all of it, the sender while a receiver has fetched nothing. Each in their own time (their
+    setting, their quiet hours), once per transfer; several at once as one message. Nothing
+    where the whole term is no longer than the time a user wants to be told ahead.
+    Returns how many transfers were announced."""
+    from . import notify
+    now = now or utcnow()
+    rows = s.execute(select(DropItem, DropTransfer.sent_at).join(DropTransfer, DropTransfer.id == DropItem.transfer_id)
+                     .where(DropTransfer.state == "ready", DropItem.hidden.is_(False), DropItem.reminded_at.is_(None),
+                            DropItem.expires_at > now, DropItem.expires_at <= now + timedelta(days=REMIND_MAX))
+                     .order_by(DropItem.expires_at)).all()
+    if not rows:
+        return 0
+    owners = {r.owner_id for r, _ in rows}
+    settings: dict[int, dict] = {uid: {} for uid in owners}
+    for uid, key, value in s.execute(select(UserSetting.owner_id, UserSetting.key, UserSetting.value).where(
+            UserSetting.owner_id.in_(owners), UserSetting.key.in_((PREFS_KEY, MUTED_KEY, notify.PREFS_KEY)))).all():
+        settings[uid][key] = value
+    due: dict[int, list[DropItem]] = {}
+    for row, sent_at in rows:
+        mine = settings[row.owner_id]
+        p = _prefs_of(mine.get(PREFS_KEY))
+        lead = timedelta(days=p["remind_days"])
+        until = _aware(row.expires_at)
+        if not p["remind"] or until - lead > now:
+            continue
+        if sent_at is None or until - _aware(sent_at) <= lead:
+            continue        # it would come right after the files did
+        if notify.in_quiet_hours(notify._prefs_from(mine.get(notify.PREFS_KEY)), now):
+            continue        # later, when the user wants to be told things
+        if row.role == "recipient":
+            if row.peer_id in ((mine.get(MUTED_KEY) or {}).get("ids") or []) or _fetched_all(s, row):
+                row.reminded_at = now       # settled: nothing to say about this one
+                continue
+        else:
+            waiting_for = s.scalar(select(func.count()).select_from(DropItem).where(
+                DropItem.transfer_id == row.transfer_id, DropItem.role == "recipient",
+                DropItem.first_loaded_at.is_(None)))
+            if not waiting_for:
+                row.reminded_at = now
+                continue
+        due.setdefault(row.owner_id, []).append(row)
+    told = 0
+    for uid, items_ in due.items():
+        first = items_[0]
+        summary = first.summary or {}
+        if first.role == "recipient":
+            name = first.peer_name or summary.get("from", "")
+        else:
+            name = ", ".join(p.get("name", "") for p in summary.get("to", []))
+        try:
+            notify.enqueue(s, uid, "dropend", f"dropend:{first.token}:{uid}:{_aware(first.expires_at):%Y%m%d}",
+                           {"role": first.role, "name": name[:120], "token": first.token, "count": len(items_),
+                            "until": _aware(first.expires_at).isoformat(timespec="minutes")})
+        except Exception:       # noqa: BLE001 – a courtesy; the next round tries again
+            log.exception("reminder about a transfer that ends")
+            continue
+        for row in items_:
+            row.reminded_at = now
+        told += len(items_)
+    return told
 
 
 # ------------------------------------------------------- the worker's part
@@ -1276,6 +1379,11 @@ def tidy(s: Session, config, store: DirStore) -> tuple[list[str], int]:
     """One round of the worker (system context)."""
     if store_state(s, store) is not None:
         return [], 0        # the disk is not there: nothing is removed, nothing forgotten
+    try:
+        with s.begin_nested():
+            remind(s)
+    except Exception:       # noqa: BLE001 – never in the way of tidying
+        log.exception("reminders about transfers that end")
     return purge(s, store), hash_pending(s, config, store)
 
 

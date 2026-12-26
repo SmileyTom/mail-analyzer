@@ -1715,6 +1715,7 @@ class DropItem(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     first_loaded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))   # told that it ends soon
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

@@ -143,6 +143,24 @@ Unter einer erhaltenen Sendung stellst du ab, dass du benachrichtigt wirst, wenn
 sendet. Seine Sendungen kommen weiter an, nur ohne Benachrichtigung. An derselben Stelle stellst du sie
 wieder an.
 
+## Erinnerung vor Ablauf {#erinnerung}
+
+Bevor Dateien ablaufen, erinnert dich die App mit einer [Benachrichtigung](notifications), wenn du eine
+eingerichtet hast:
+
+- als **Empfänger**, solange du nicht alle Dateien der Sendung geladen hast,
+- als **Absender**, solange ein Empfänger noch nichts abgeholt hat. Du kannst die Sendung dann verlängern.
+
+Im Zahnrad unter **Vor Ablauf erinnern** stellst du die Erinnerung ab und wählst, wie lange vorher sie
+kommt: 1 bis 7 Tage, voreingestellt sind 2. Ab diesem Zeitpunkt ist die Restzeit an der Sendung
+hervorgehoben, auch ohne Benachrichtigung.
+
+- Je Sendung kommt die Erinnerung einmal; nach einer Verlängerung noch einmal.
+- Werden mehrere Sendungen zugleich fällig, kommt eine gemeinsame Meldung.
+- In deiner Ruhezeit kommt nichts; die Erinnerung folgt danach.
+- Für Absender, deren Benachrichtigungen du abgestellt hast, gibt es auch keine Erinnerung.
+- Läuft eine Sendung insgesamt nicht länger als der gewählte Vorlauf, erinnert sie nicht.
+
 ## Platz {#platz}
 
 Unter **Schnell teilen** steht, wie viel von deinem Platz belegt ist und wie groß eine Datei höchstens sein

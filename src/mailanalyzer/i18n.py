@@ -3588,6 +3588,19 @@ EN.update({
     "Der Link führt zu {site} und verlangt deine Anmeldung dort. Die Dateien liegen nicht in dieser Mail.":
         "The link leads to {site} and asks you to sign in there. The files are not in this mail.",
     "Shuttle: neue Datei": "Shuttle: new file",
+    "Shuttle: Dateien laufen bald ab": "Shuttle: files end soon",
+    "{n} Sendungen in Shuttle laufen bald ab.": "{n} transfers in Shuttle end soon.",
+    "Deine Sendung an {name} läuft am {date} ab und wurde noch nicht von allen abgeholt.":
+        "Your transfer to {name} ends on {date}, and not everybody has fetched it yet.",
+    "Eine deiner Sendungen läuft bald ab und wurde noch nicht von allen abgeholt.":
+        "One of your transfers ends soon, and not everybody has fetched it yet.",
+    "Die Dateien von {name} sind noch bis {date} verfügbar.": "The files from {name} are available until {date}.",
+    "Dateien in Shuttle sind nur noch kurze Zeit verfügbar.": "Files in Shuttle are available for a short time only.",
+    "Vor Ablauf erinnern": "Reminder before files end",
+    "Mich erinnern, bevor Dateien ablaufen": "Remind me before files end",
+    "Wie lange vorher": "How long before",
+    "Die Erinnerung kommt als Benachrichtigung: für Dateien, die du noch nicht alle geladen hast, und für eigene Sendungen, die noch nicht jeder abgeholt hat. Ab diesem Zeitpunkt ist die Restzeit in der Unterhaltung hervorgehoben. Sendungen, die insgesamt nicht länger laufen als der gewählte Vorlauf, erinnern nicht.":
+        "The reminder comes as a notification: for files you have not fetched all of, and for transfers of your own that not everybody has fetched. From that moment the time left is highlighted in the conversation. Transfers whose whole term is no longer than the time you chose do not remind.",
     "Shuttle: neue Dateien": "Shuttle: new files",
     "Für dich liegt etwas in Shuttle bereit.": "Something is waiting for you in Shuttle.",
     "{name} hat dir „{file}“ bereitgestellt.": "{name} has put “{file}” in Shuttle for you.",

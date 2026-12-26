@@ -941,7 +941,8 @@ def test_how_the_files_of_a_mail_travel_is_the_writers_choice(two):  # noqa: F81
     raw = last_out(two)[3]
     assert 'filename="b.txt"' in raw and "/shuttle/t/" not in raw
     # the setting of the user: never by itself, and no names in the mail
-    assert two.post("/drop/api/prefs", headers=JSON, data={"mode": "never"}).json() == {"ok": True, "mode": "never", "names": False}
+    assert two.post("/drop/api/prefs", headers=JSON, data={"mode": "never"}).json() == {
+        "ok": True, "mode": "never", "names": False, "remind": True, "remind_days": 2}
     assert two.post("/drop/api/prefs", headers=JSON, data={"mode": "quatsch"}).status_code == 400
     page = two.get("/shuttle").text
     assert 'value="never" checked' in page and "Beim Schreiben einer Mail" in page
@@ -1378,3 +1379,104 @@ def test_without_the_reader_for_heic_such_photos_are_downloads(two, monkeypatch)
     assert "als JPG laden" not in page and "mit Fotos als JPG" not in page
     assert two.get(f"/drop/t/{token}/f/{files['Handy.HEIC']}").status_code == 200
     assert two.get(f"/drop/t/{token}/f/{files['Handy.HEIC']}/jpg").status_code == 415
+
+
+# ------------------------------------------------------------------ the reminder before the end
+def _remind(c, days: float) -> int:
+    with tenancy.system(), c.app.state.factory() as s:
+        n = drop.remind(s, utcnow() + timedelta(days=days))
+        s.commit()
+        return n
+
+
+def _ends(c) -> list:
+    from mailanalyzer.models import Notification
+    with tenancy.system(), c.app.state.factory() as s:
+        rows = s.scalars(select(Notification).where(Notification.kind == "dropend").order_by(Notification.owner_id)).all()
+        s.expunge_all()
+        return rows
+
+
+def test_a_reminder_before_a_transfer_ends(two):  # noqa: F811
+    from mailanalyzer import notify
+    limits(two)
+    token, _ = upload(two, 1, [2], {"a.txt": b"eins", "b.txt": b"zwei"})      # seven days
+    assert _remind(two, 4.9) == 0 and _ends(two) == []                         # two days ahead: not yet
+    assert _remind(two, 5.1) == 2
+    rows = _ends(two)
+    assert [(r.owner_id, r.data["role"], r.data["name"], r.data["count"]) for r in rows] == \
+        [(1, "sender", "Anna", 1), (2, "recipient", "admin", 1)]
+    mine, theirs = notify._text([rows[0]], "full", "de"), notify._text([rows[1]], "full", "de")
+    assert mine["title"] == "Shuttle: Dateien laufen bald ab" and mine["url"] == f"/shuttle/t/{token}"
+    assert re.fullmatch(r"Deine Sendung an Anna läuft am \d\d\.\d\d\. ab und wurde noch nicht von allen abgeholt\.", mine["body"])
+    assert re.fullmatch(r"Die Dateien von admin sind noch bis \d\d\.\d\d\. verfügbar\.", theirs["body"])
+    assert notify._text([rows[1]], "none", "en")["body"] == "Files in Shuttle are available for a short time only."
+    assert notify._text([rows[0]], "none", "de")["body"].startswith("Eine deiner Sendungen läuft bald ab")
+    assert _remind(two, 5.5) == 0 and len(_ends(two)) == 2                     # once
+    # more time: the mark is gone, and the reminder comes again before the new end
+    sign_in(two, 1)
+    assert two.post(f"/drop/api/transfers/{token}/extend", headers=JSON, json={"days": 14}).status_code == 200
+    assert _remind(two, 5.5) == 0
+    assert _remind(two, 12.1) == 2 and len(_ends(two)) == 4
+
+
+def test_who_is_not_reminded(two):  # noqa: F811
+    limits(two)
+    # the receiver fetched one of two files: they are reminded, the sender is not
+    token, files = upload(two, 1, [2], {"a.txt": b"eins", "b.txt": b"zwei"})
+    sign_in(two, 2)
+    assert two.get(f"/drop/t/{token}/f/{files['a.txt']}").status_code == 200
+    assert _remind(two, 5.1) == 1 and [r.owner_id for r in _ends(two)] == [2]
+    # everything fetched: nobody
+    token, files = upload(two, 1, [2], {"c.txt": b"drei"})
+    sign_in(two, 2)
+    assert two.get(f"/drop/t/{token}/f/{files['c.txt']}").status_code == 200
+    assert _remind(two, 5.1) == 0 and len(_ends(two)) == 1
+    with tenancy.system(), two.app.state.factory() as s:
+        assert s.scalar(select(DropItem.id).where(DropItem.reminded_at.is_(None))) is None
+
+
+def test_the_reminder_follows_each_users_setting(two):  # noqa: F811
+    limits(two)
+    sign_in(two, 2)
+    page = two.get("/shuttle").text
+    assert "Vor Ablauf erinnern" in page and '<option value="2" selected>' in page
+    r = two.post("/drop/api/prefs", headers=JSON, data={"part": "remind", "remind_days": "4"})      # switched off
+    assert r.json()["remind"] is False and r.json()["remind_days"] == 4 and r.json()["names"] is True
+    assert two.post("/drop/api/prefs", headers=JSON, data={"part": "remind", "remind": "on", "remind_days": "9"}).status_code == 400
+    sign_in(two, 1)
+    assert two.post("/drop/api/prefs", headers=JSON, data={"part": "remind", "remind": "on", "remind_days": "7"}).json()["remind_days"] == 7
+    upload(two, 1, [2], {"a.txt": b"eins"})                                    # seven days: no longer than the sender's seven
+    assert _remind(two, 5.1) == 0
+    two.post("/drop/api/prefs", headers=JSON, data={"part": "remind", "remind": "on", "remind_days": "3"})
+    assert _remind(two, 3.9) == 0
+    assert _remind(two, 4.1) == 1 and [r.owner_id for r in _ends(two)] == [1]  # the receiver switched it off
+    # a muted sender does not remind either; several transfers come as one message
+    sign_in(two, 2)
+    two.post("/drop/api/prefs", headers=JSON, data={"part": "remind", "remind": "on", "remind_days": "2"})
+    two.post("/drop/api/mute", headers=JSON, json={"peer": 1})
+    upload(two, 1, [2], {"b.txt": b"zwei"})
+    upload(two, 2, [1], {"c.txt": b"drei"})
+    upload(two, 2, [1], {"d.txt": b"vier"})
+    from mailanalyzer import notify
+    assert _remind(two, 5.1) == 5              # user 1: one sent and two received (three days ahead); user 2: two sent
+    rows = _ends(two)
+    assert sorted((r.owner_id, r.data["count"]) for r in rows) == [(1, 1), (1, 3), (2, 2)]
+    many = next(r for r in rows if r.data["count"] == 3)
+    assert notify._text([many], "full", "de") == {"title": "Shuttle: Dateien laufen bald ab", "url": "/shuttle",
+                                                  "body": "3 Sendungen in Shuttle laufen bald ab.", "tag": f"dropend-{many.id}"}
+
+
+def test_no_reminder_in_quiet_hours(two):  # noqa: F811
+    from mailanalyzer import notify
+    limits(two)
+    upload(two, 1, [2], {"a.txt": b"eins"})
+    when = utcnow() + timedelta(days=5.1)
+    local = when.astimezone()
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        p = notify.prefs(s)
+        p.quiet_from, p.quiet_to = f"{local.hour:02d}:00", f"{(local.hour + 1) % 24:02d}:00"
+        notify.save_prefs(s, p)
+        s.commit()
+    assert _remind(two, 5.1) == 1 and [r.owner_id for r in _ends(two)] == [1]
+    assert _remind(two, 5.1 + 1 / 24) == 1 and [r.owner_id for r in _ends(two)] == [1, 2]     # after them
