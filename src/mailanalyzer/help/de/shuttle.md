@@ -15,14 +15,28 @@ bekommt nur den Hinweis, dass etwas für ihn bereitliegt, und holt es sich dort 
 Shuttle gibt es zwischen den Benutzern einer Installation. An Adressen außerhalb sendest du wie gewohnt
 eine Mail.
 
+## Unterhaltungen {#unterhaltungen}
+
+Die Seite **Shuttle** zeigt links deine Unterhaltungen und rechts, was in der gewählten gerade liegt.
+
+- **Personen:** Jeder andere Benutzer steht in der Liste, auch wenn gerade nichts zwischen euch liegt.
+- **Gruppen:** Sendest du an mehrere zugleich, entsteht daraus eine Gruppe. Sie bleibt in deiner Liste, auch
+  wenn ihre letzte Sendung abgelaufen ist. Ist sie leer, kannst du sie aus der Liste entfernen; sie kommt
+  mit der nächsten Sendung wieder. Wer eine Sendung an mehrere bekommt, sieht sie in derselben Gruppe.
+- **Verlauf:** Jede Sendung ist ein Kasten, deine rechts, erhaltene links, die neueste unten. Abgelaufenes
+  und Gelöschtes verschwindet auch hier.
+- **Neue Sendung an mehrere:** Personen ankreuzen, **Öffnen**. Gibt es die Gruppe schon, landest du dort.
+
+Die Zahl neben einer Unterhaltung sagt, wie viele Sendungen du dort noch nicht geladen hast. Auf dem
+Telefon siehst du erst die Liste und nach dem Antippen die Unterhaltung.
+
 ## Dateien senden {#senden}
 
 Öffne **Shuttle** in der Seitenleiste.
 
-1. Wähle unter **Schnell teilen** die Dateien aus, oder ziehe sie irgendwo in das Fenster. Das Hochladen
-   beginnt sofort.
-2. Wähle währenddessen, wer sie bekommen soll und wie lange sie verfügbar sind, und schreib, wenn du magst,
-   einen Satz dazu. Weitere Dateien kannst du jederzeit dazunehmen.
+1. Öffne die Unterhaltung mit der Person oder Gruppe, die die Dateien bekommen soll.
+2. Wähle unten die Dateien aus, oder ziehe sie irgendwo in das Fenster. Das Hochladen beginnt sofort.
+   Wähle währenddessen, wie lange sie verfügbar sind, und schreib, wenn du magst, einen Satz dazu. Weitere Dateien kannst du jederzeit dazunehmen.
 3. **Senden.** Drückst du es, während noch hochgeladen wird, geht die Sendung von selbst hinaus, sobald
    alles oben ist.
 

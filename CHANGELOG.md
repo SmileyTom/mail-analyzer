@@ -47,6 +47,11 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   the colours of the theme shows it: an electric train at its platform takes one parcel per file and leaves
   when the transfer is sent; the line under the menu carries a light while files go up. The switch
   "As attachment / By Shuttle" in the editor is a two-part button, Shuttle has a train as its icon.
+- **Shuttle: conversations.** The Shuttle page shows people and groups on the left and the transfers of the
+  chosen one as boxes on the right – yours on one side, received ones on the other, the newest at the
+  bottom – with the form to send right below them. Sending to several people at once makes a group, for
+  everybody in it; a group stays in the list until you remove it. On a phone the list comes first, then the
+  conversation. The link of a mail opens the conversation at its transfer.
 
 - **Address book: a tidier page.** Birthdays, sharing, tidying up, import and export and the trash are one
   row of links above the list; nothing is left below it. "Tidy up" collects the app's suggestions (possible

@@ -2063,3 +2063,52 @@ html.sh-uploading .topbar::before { content: ""; position: absolute; left: 0; bo
 .settings details.s-inbox { padding: 10px 16px; border-top: 1px solid var(--line); }
 .settings details.s-inbox summary { cursor: pointer; }
 .sh-form.is-leaving .sh-drop { opacity: 1; }      /* the departure is not dimmed with the rest of the form */
+
+/* ------------------------------------------------------ Shuttle: conversations
+   The list of people and groups on the left, the transfers of one of them as bubbles on the
+   right, the form to send below them. On a phone: the list, then the conversation. */
+.sh-layout { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.sh-convs { border: 1px solid var(--line); border-radius: var(--r-l); background: var(--bg2); overflow: hidden; position: sticky; top: 12px; }
+.sh-convs ul { list-style: none; margin: 0; padding: 0; max-height: 70vh; overflow-y: auto; }
+.sh-conv { display: flex; align-items: center; gap: 10px; padding: 9px 12px; text-decoration: none; color: var(--fg); border-top: 1px solid var(--line); }
+.sh-convs li:first-child .sh-conv { border-top: 0; }
+.sh-conv:hover { background: var(--bg3); }
+.sh-conv.active { background: var(--accent-bg); box-shadow: inset 3px 0 0 var(--accent); }
+.sh-av { flex: none; width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--bg3); color: var(--muted); font-size: var(--fs-s); font-weight: 600; }
+.sh-av.group { border-radius: var(--r-m); background: var(--accent-bg); color: var(--accent-text); }
+.sh-conv-text { display: grid; min-width: 0; flex: 1 1 auto; }
+.sh-conv-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-conv-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-conv-side { flex: none; display: grid; justify-items: end; gap: 2px; }
+.sh-newconv { border-bottom: 1px solid var(--line); }
+.sh-newconv summary { cursor: pointer; padding: 9px 12px; font-weight: 600; color: var(--accent-text); }
+.sh-people { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 12px; }
+.sh-people button { margin-left: auto; }
+.sh-thread { border: 1px solid var(--line); border-radius: var(--r-l); background: var(--bg2); display: grid; min-width: 0; }
+.sh-thread-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.sh-thread-head h2 { margin: 0; font-size: var(--fs-l); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sh-thread-head .sh-quiet { margin-left: auto; font-size: var(--fs-s); color: var(--muted); }
+.sh-back { display: none; text-decoration: none; }
+.sh-msgs { display: flex; flex-direction: column; gap: 10px; padding: 14px; max-height: max(260px, calc(100vh - 470px)); overflow-y: auto; }
+.sh-empty { margin: 18px auto; text-align: center; }
+.sh-bubble { max-width: min(86%, 640px); width: fit-content; min-width: min(100%, 260px); border-radius: var(--r-l); }
+.sh-bubble.them { align-self: flex-start; border-bottom-left-radius: var(--r-xs); }
+.sh-bubble.me { align-self: flex-end; background: var(--accent-bg); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); border-bottom-right-radius: var(--r-xs); }
+.sh-bubble .sh-who { font-weight: 600; }
+.sh-receipts { margin: 0; }
+.sh-thread > .sh-form { border-top: 1px solid var(--line); padding: 12px 14px; }
+.sh-thread .sh-row { align-items: end; }
+.sh-thread .sh-row .sh-note { flex: 1 1 240px; }
+.sh-thread .sh-drop { padding: 10px 12px; }
+.sh-thread > .notice { margin: 12px 14px; }
+@media (max-width: 760px) {
+  .sh-layout { grid-template-columns: minmax(0, 1fr); }
+  .sh-convs { position: static; }
+  .sh-chat.has-conv .sh-convs { display: none; }
+  .sh-chat:not(.has-conv) .sh-thread { display: none; }
+  .sh-chat.has-conv > h1, .sh-chat.has-conv > .s-intro { display: none; }
+  .sh-back { display: inline; flex-basis: 100%; }
+  .sh-msgs { max-height: none; overflow: visible; }
+  .sh-bubble { max-width: 94%; }
+}

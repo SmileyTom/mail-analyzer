@@ -492,7 +492,8 @@ def test_the_page_and_the_sidebar(two):  # noqa: F811
     limits(two)
     sign_in(two, 2)
     page = two.get("/shuttle").text
-    assert "Schnell teilen" in page and "Gerade liegt nichts für dich bereit." in page and 'value="1"' in page
+    assert "Unterhaltungen" in page and "Gerade liegt hier nichts." in page and 'name="to" value="1" checked hidden' in page
+    assert 'href="/shuttle?c=1"' in page and "Noch nichts gesendet" in page
     assert "shuttle.js" in page and 'data-chunk="%d"' % CHUNK in page
     token, files = upload(two, 1, [2], {"Urlaub <1>.jpg": b"bild"})
     half, _ = upload(two, 1, [2], {"halb.bin": b"halb"}, send=False)
@@ -505,7 +506,7 @@ def test_the_page_and_the_sidebar(two):  # noqa: F811
     assert '<span class="count unseen">1</span>' in link()
     # the link of the mail: the page at this transfer; anything else says so, without telling more
     r = two.get(f"/shuttle/t/{token}")
-    assert r.status_code == 200 and f'id="t-{token}"' in r.text and "sh-card focus" in r.text
+    assert r.status_code == 200 and f'id="t-{token}"' in r.text and "sh-bubble them focus" in r.text
     for other in (half, "x" * 22, "kaputt!"):
         r = two.get(f"/shuttle/t/{other}")
         assert r.status_code == 404 and "Diese Sendung gibt es nicht mehr" in r.text and "halb.bin" not in r.text
@@ -1310,3 +1311,54 @@ def test_files_go_up_while_the_form_is_filled_in(two):  # noqa: F811
     # the next file opens a new transfer
     sign_in(two, 1)
     assert two.post("/drop/api/transfers", headers=JSON, json={"open": True}).json()["token"] != token
+
+
+def test_transfers_show_as_conversations(two):  # noqa: F811
+    limits(two)
+    with two.app.state.factory() as s:
+        third, _ = users.create_user(s, "carl", "Carl")
+        s.commit()
+        uid3 = third.id
+    a, _ = upload(two, 1, [2], {"an-anna.txt": b"eins"})
+    g, gf = upload(two, 1, [2, uid3], {"an-beide.txt": b"zwei"})
+    b, _ = upload(two, 2, [1], {"von-anna.txt": b"drei"})
+    key = f"2-{uid3}"
+    # the sender: Anna, Carl (nothing yet), and the group that came about by sending to both
+    sign_in(two, 1)
+    page = two.get("/shuttle").text
+    convs = re.findall(r'class="sh-conv( active)?" href="/shuttle\?c=([0-9-]+)"', page)
+    assert {k for _, k in convs} == {"2", str(uid3), key} and convs[-1][1] == str(uid3)        # the empty one last
+    assert "Anna, Carl" in page and "Noch nichts gesendet" in page
+    # the conversation with Anna: what I sent her and what she sent me, not what went to the group
+    page = two.get("/shuttle?c=2").text
+    thread = page.split('class="sh-msgs"')[1].split("</section>")[0]
+    assert "an-anna.txt" in thread and "von-anna.txt" in thread and "an-beide.txt" not in thread
+    assert thread.index("an-anna.txt") < thread.index("von-anna.txt")                          # the newest at the end
+    assert 'sh-bubble me' in thread and 'sh-bubble them' in thread and 'name="to" value="2" checked hidden' in page
+    assert "has-conv" in page and "Nicht mehr benachrichtigen, wenn Anna etwas sendet" in page
+    # the group: its own conversation, sending goes to both
+    page = two.get(f"/shuttle?c={key}").text
+    thread = page.split('class="sh-msgs"')[1].split("</section>")[0]
+    assert "an-beide.txt" in thread and "an-anna.txt" not in thread
+    assert page.count('name="to" value=') == 2 and f'name="to" value="{uid3}" checked hidden' in page
+    # the link of a mail opens the conversation at its transfer
+    page = two.get(f"/shuttle/t/{g}").text
+    assert f'id="t-{g}"' in page and "sh-bubble me focus" in page and f'data-conv="{key}"' in page
+    # Anna sees the same group from her side: the sender and the other receiver
+    sign_in(two, 2)
+    page = two.get(f"/shuttle?c=1-{uid3}").text
+    thread = page.split('class="sh-msgs"')[1].split("</section>")[0]
+    assert "admin, Carl" in page and "an-beide.txt" in thread and "an-anna.txt" not in thread
+    assert page.count('class="count unseen"') >= 2          # one waits in each of her two conversations
+    # a conversation that does not exist yet: opened by naming its people; nonsense is the default one
+    sign_in(two, 1)
+    assert "Gerade liegt hier nichts." in two.get(f"/shuttle?c={uid3}").text
+    for bad in ("1", "99", "2-2", "x", "2-" * 30):
+        assert f'data-conv="{bad}"' not in two.get(f"/shuttle?c={bad}").text
+    # the group stays in my list when nothing is in it any more – until I take it out
+    assert two.post(f"/drop/api/transfers/{g}/remove", headers=JSON).status_code == 200
+    page = two.get(f"/shuttle?c={key}").text
+    assert f'href="/shuttle?c={key}"' in page and "Gruppe aus der Liste entfernen" in page and "Gerade liegt hier nichts." in page
+    assert two.post("/drop/api/groups/forget", headers=JSON, json={"key": key}).json() == {"ok": True}
+    assert f'href="/shuttle?c={key}"' not in two.get("/shuttle").text
+    assert two.post("/drop/api/groups/forget", headers=JSON, json={"key": "2"}).status_code == 404

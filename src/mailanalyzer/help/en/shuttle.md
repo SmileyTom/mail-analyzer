@@ -14,12 +14,28 @@ is waiting, and fetches it there.
 
 Shuttle works between the users of one installation. To addresses outside you send a mail as usual.
 
+## Conversations {#unterhaltungen}
+
+The page **Shuttle** shows your conversations on the left and, on the right, what lies in the chosen one.
+
+- **People:** Every other user is in the list, also when nothing lies between you right now.
+- **Groups:** If you send to several people at once, that makes a group. It stays in your list also when its
+  last transfer is over its time. When it is empty you can remove it from the list; it comes back with the
+  next transfer. Whoever gets a transfer sent to several people sees it in the same group.
+- **What is in it:** Every transfer is a box, yours on the right, received ones on the left, the newest at
+  the bottom. What is over its time or deleted disappears here, too.
+- **New transfer to several people:** tick the people, **Open**. If the group exists already, you land there.
+
+The number next to a conversation says how many transfers there you have not downloaded yet. On a phone you
+first see the list and, after tapping, the conversation.
+
 ## Sending files {#senden}
 
 Open **Shuttle** in the sidebar.
 
-1. Under **Quick sharing**, choose the files or drag them anywhere into the window. The upload starts at once.
-2. Meanwhile choose who gets them and how long they stay available, and add a sentence if you like. You can
+1. Open the conversation with the person or group that is to get the files.
+2. Choose the files at the bottom, or drag them anywhere into the window. The upload starts at once.
+   Meanwhile choose how long they stay available, and add a sentence if you like. You can
    add more files at any time.
 3. **Send.** If you press it while files are still going up, the transfer goes out by itself as soon as
    everything is there.

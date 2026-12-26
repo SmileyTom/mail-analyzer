@@ -83,9 +83,11 @@
     btn.disabled = true;
     try {
       if (act === "mute" || act === "unmute") await call("/drop/api/mute", { peer: Number(btn.dataset.peer), on: act === "mute" });
+      else if (act === "forget") await call("/drop/api/groups/forget", { key: btn.dataset.key });
       else if (act === "send") await call("/drop/api/transfers/" + card.dataset.token + "/send", { mail: root.dataset.mail === "1" });
       else await call("/drop/api/transfers/" + card.dataset.token + "/" + act);
-      window.location.href = "/shuttle";
+      // back to the conversation this happened in (the transfer itself may be gone now)
+      window.location.href = act === "forget" || !root.dataset.conv ? "/shuttle" : "/shuttle?c=" + root.dataset.conv;
     } catch (e) {
       btn.disabled = false;
       if (e.message !== "reauth") say(T("Nicht gespeichert:") + " " + (e.server ? e.message : T("Verbindung fehlgeschlagen")), true);
@@ -103,8 +105,19 @@
       say(T("Nicht gespeichert:") + " " + (e.server ? e.message : T("Verbindung fehlgeschlagen")), true);
     }
   });
-  const focus = $(".sh-card.focus");
+  const focus = $(".sh-card.focus"), msgs = $(".sh-msgs");
+  if (msgs) msgs.scrollTop = msgs.scrollHeight;          // the newest is at the bottom, next to the form
   if (focus) { focus.scrollIntoView({ block: "center" }); focus.focus({ preventScroll: true }); }
+  // several people at once: their conversation, whether there is something in it yet or not
+  const people = $(".sh-people");
+  if (people) {
+    people.addEventListener("change", function () {
+      const ids = Array.prototype.map.call(people.querySelectorAll("input[type=checkbox]:checked"), function (el) { return Number(el.value); })
+        .sort(function (a, b) { return a - b; });
+      people.elements.c.value = ids.join("-");
+      people.querySelector("button").disabled = !ids.length;
+    });
+  }
 
   // ------------------------------------------------------- quick sharing
   // Files go up as soon as they are chosen, into a transfer of the page's own; the form can be

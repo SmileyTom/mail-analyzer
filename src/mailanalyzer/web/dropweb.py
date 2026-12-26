@@ -353,12 +353,21 @@ async def prefs(request: Request):
 
 
 # ------------------------------------------------------------------ the page
-def _page(request: Request, focus: str = ""):
+def _initials(name: str) -> str:
+    words = [w for w in (name or "").replace("@", " ").replace(".", " ").split() if w]
+    return ("".join(w[0] for w in words[:2]) or "?").upper()
+
+
+def _page(request: Request, focus: str = "", c: str = ""):
+    """The Shuttle page: my conversations, and one of them open – the one a link names
+    (``focus``: at this transfer), the one asked for (``c``), else the one with the newest
+    transfer."""
     from . import app as webapp
     config = request.app.state.config
     why = drop.why_not(config, getattr(request.state, "auth_mode", "none"))
     if why is not None:
         return Response(status_code=404)
+    lang = _lang(request)
     with session_scope(request.app.state.factory) as s:
         ui = effective_ui(s, config)
         now = drop.utcnow()
@@ -366,6 +375,8 @@ def _page(request: Request, focus: str = ""):
         rows = drop.items(s)
         receipts = {r.id: drop.receipts(s, r) for r in rows if r.role == "sender"}
         found = not focus or any(r.token == focus for r in rows)
+        people = drop.peers(s)
+        convs = drop.conversations(s, rows)
 
         def view(r):
             d = _show(r, receipts.get(r.id))
@@ -374,16 +385,45 @@ def _page(request: Request, focus: str = ""):
                      days_left=max(left.days, 0), hours_left=max(int(left.total_seconds() // 3600), 0),
                      size=sum(int(f.get("size") or 0) for f in d["files"]))
             return d
+
+        def line(r) -> str:        # the newest transfer of a conversation, in a few words
+            files = (r.summary or {}).get("files", [])
+            what = files[0]["name"] if len(files) == 1 else translate("{n} Dateien", lang, n=len(files))
+            return (translate("Du", lang) + ": " if r.role == "sender" else "") + what
+
+        chosen, asked = None, False
+        if focus and found:
+            chosen = next((x for x in convs if any(r.token == focus for r in x["rows"])), None)
+            asked = chosen is not None
+        if chosen is None and c:
+            ids = drop.conv_ids(c)
+            chosen = next((x for x in convs if x["ids"] == ids), None)
+            if chosen is None and ids and all(i in {p["id"] for p in people} for i in ids):
+                # nothing between these people yet: the conversation exists once something is sent
+                names = {p["id"]: p["name"] for p in people}
+                chosen = {"key": drop.conv_key(ids), "ids": ids, "names": [names[i] for i in ids], "group": len(ids) > 1,
+                          "rows": [], "last": None, "new": 0, "open": True}
+            asked = chosen is not None
+        if chosen is None and convs:
+            chosen = convs[0]
         mine = drop.form_transfer(s)
         ctx = {
             "open_form": {"token": mine.token, "files": [{"token": f.token, "name": f.name, "size": f.size}
                                                          for f in mine.files if f.state == "ready"]} if mine else None,
-            "ui": ui, "got": [view(r) for r in rows if r.role == "recipient"],
-            "sent": [view(r) for r in rows if r.role == "sender"],
+            "ui": ui,
+            "convs": [{"key": x["key"], "names": x["names"], "group": x["group"], "new": x["new"],
+                       "initials": _initials(x["names"][0]) if not x["group"] else str(len(x["ids"]) + 1),
+                       "line": line(x["last"]) if x["last"] else "", "at": x["last"].created_at if x["last"] else None,
+                       "active": chosen is not None and x["key"] == chosen["key"]} for x in convs],
+            "conv": {"key": chosen["key"], "ids": list(chosen["ids"]), "names": chosen["names"], "group": chosen["group"],
+                     "open": chosen["open"], "live": bool(chosen["rows"]),
+                     "initials": _initials(chosen["names"][0]) if not chosen["group"] else str(len(chosen["ids"]) + 1),
+                     "items": [view(r) for r in chosen["rows"]]} if chosen else None,
+            "asked": asked,
             "unfinished": [{"token": t.token, "files": [{"name": f.name, "size": f.size, "state": f.state} for f in t.files],
                             "ready": bool(t.files) and all(f.state == "ready" for f in t.files), "created": t.created_at}
                            for t in drop.unfinished(s)],
-            "limits": drop.limits(s, config), "peers": drop.peers(s), "muted": drop.muted(s),
+            "limits": drop.limits(s, config), "peers": people, "muted": drop.muted(s),
             "store": store, "store_reason": drop.STORE_REASONS.get(store or "", ""),
             "history": drop.history(s), "can_mail": _can_mail(request), "focus": focus, "found": found,
             "log_labels": LOG_LABELS, "build_hours": drop.BUILD_HOURS, "prefs": drop.prefs(s), "preview": config.drop.preview,
@@ -397,8 +437,22 @@ LOG_LABELS = {"sent": "Gesendet", "received": "Erhalten", "loaded": "Geladen", "
 
 
 @router.get("/shuttle", response_class=HTMLResponse)
-def page(request: Request):
-    return _page(request)
+def page(request: Request, c: str = ""):
+    return _page(request, c=c[:200])
+
+
+@router.post("/drop/api/groups/forget")
+def forget_group(request: Request, body: dict = Body(default_factory=dict)):
+    """A group leaves my list of conversations."""
+    closed = _closed(request)
+    if closed is not None:
+        return closed
+    try:
+        with session_scope(request.app.state.factory) as s:
+            drop.forget_group(s, str(body.get("key") or ""))
+            return {"ok": True}
+    except drop.DropError as exc:
+        return _fail(request, exc)
 
 
 @router.get("/shuttle/t/{token}", response_class=HTMLResponse)

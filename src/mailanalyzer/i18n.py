@@ -3788,3 +3788,19 @@ EN.update({
     "Immer per Shuttle": "Always by Shuttle",
     "Nur Großes": "Only large files",
 })
+
+# Shuttle as conversations
+EN.update({
+    "Unterhaltungen": "Conversations",
+    "Neue Sendung an mehrere": "New transfer to several people",
+    "Öffnen": "Open",
+    "Noch nichts gesendet": "Nothing sent yet",
+    "Noch nicht geladen": "Not downloaded yet",
+    "noch nicht geladen": "not downloaded yet",
+    "Du": "You",
+    "Gruppe aus der Liste entfernen": "Remove the group from the list",
+    "Sendungen in dieser Unterhaltung": "Transfers in this conversation",
+    "Gerade liegt hier nichts. Wähle unten Dateien, um etwas zu senden.": "There is nothing here right now. Choose files below to send something.",
+    "Dateien senden an {names}": "Send files to {names}",
+    "In dieser Unterhaltung ist jemand kein Benutzer mehr. Senden geht hier nicht mehr.": "Somebody in this conversation is no user any more. Sending is not possible here any longer.",
+})

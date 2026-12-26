@@ -7,40 +7,102 @@
 {%- endmacro %}
 {% import "_drop_files.html" as dropfiles with context %}
 {% block content %}
-<main class="page shuttle" data-chunk="{{ limits.chunk }}" data-max-file="{{ limits.max_file }}" data-max-files="{{ limits.max_files }}" data-free="{{ [limits.max_user - limits.used, 0]|max }}" data-mail="{{ 1 if can_mail else 0 }}" data-blocked='{{ limits.blocked|tojson }}' data-open='{{ open_form|tojson }}'>
+<main class="page shuttle sh-chat{% if asked %} has-conv{% endif %}" data-conv="{{ conv.key if conv else "" }}" data-chunk="{{ limits.chunk }}" data-max-file="{{ limits.max_file }}" data-max-files="{{ limits.max_files }}" data-free="{{ [limits.max_user - limits.used, 0]|max }}" data-mail="{{ 1 if can_mail else 0 }}" data-blocked='{{ limits.blocked|tojson }}' data-open='{{ open_form|tojson }}'>
   <h1>{{ icon("shuttle") }} {{ _("Shuttle") }}</h1>
   <p class="s-intro">{{ _("Gib anderen Benutzern Dateien, ohne sie an eine Mail zu hängen. Sie liegen verschlüsselt bei der App und verschwinden, wenn ihre Frist abgelaufen ist.") }} {{ help_link("shuttle") }}</p>
   {% if not found %}<p class="notice" role="alert">{{ _("Diese Sendung gibt es nicht mehr: Sie ist abgelaufen, wurde gelöscht oder war nicht für dich bestimmt.") }}</p>{% endif %}
   {% if store %}<p class="notice bad" role="alert">{{ _(store_reason) }}</p>{% endif %}
 
-  {% if peers %}
-  <section class="sh-new" aria-labelledby="sh-new-title">
-    <h2 id="sh-new-title">{{ _("Schnell teilen") }}</h2>
-    <form class="sh-form" novalidate>
-      <div class="sh-drop" role="group" aria-label="{{ _("Dateien") }}">
-        <div class="sh-stage" hidden>{% include "_shuttle_stage.html" %}</div>
-        <button type="button" class="primary sh-pick"{% if store %} disabled{% endif %}>{{ icon("upload") }} {{ _("Dateien wählen") }}</button>
-        <span class="muted sh-drop-hint">{{ _("oder Dateien in dieses Fenster ziehen") }}</span>
-        <input type="file" class="sh-input" multiple hidden>
+  {% if peers or convs %}
+  <div class="sh-layout">
+    <nav class="sh-convs" aria-label="{{ _("Unterhaltungen") }}">
+      {% if peers|length > 1 %}
+      <details class="sh-newconv">
+        <summary>{{ _("Neue Sendung an mehrere") }}</summary>
+        <form class="sh-people" method="get" action="/shuttle">
+          {% for p in peers %}<label class="sh-peer"><input type="checkbox" value="{{ p.id }}"> <span>{{ p.name }}</span></label>{% endfor %}
+          <input type="hidden" name="c" value="">
+          <button type="submit" disabled>{{ _("Öffnen") }}</button>
+        </form>
+      </details>
+      {% endif %}
+      <ul>
+        {% for x in convs %}
+        <li><a class="sh-conv{% if x.active %} active{% endif %}" href="/shuttle?c={{ x.key }}"{% if x.active %} aria-current="true"{% endif %}>
+          <span class="sh-av{% if x.group %} group{% endif %}" aria-hidden="true">{{ x.initials }}</span>
+          <span class="sh-conv-text"><span class="sh-conv-name">{{ x.names|join(", ") }}</span>
+            <span class="sh-conv-line muted small">{% if x.line %}{{ x.line }}{% else %}{{ _("Noch nichts gesendet") }}{% endif %}</span></span>
+          <span class="sh-conv-side">{% if x.at %}<span class="muted small">{{ x.at|dt(True) }}</span>{% endif %}{% if x.new %}<span class="count unseen" title="{{ _("Noch nicht geladen") }}">{{ x.new }}</span>{% endif %}</span>
+        </a></li>
+        {% endfor %}
+      </ul>
+    </nav>
+
+    {% if conv %}
+    <section class="sh-thread" aria-labelledby="sh-thread-title">
+      <header class="sh-thread-head">
+        <a class="sh-back" href="/shuttle">‹ {{ _("Unterhaltungen") }}</a>
+        <span class="sh-av{% if conv.group %} group{% endif %}" aria-hidden="true">{{ conv.initials }}</span>
+        <h2 id="sh-thread-title">{{ conv.names|join(", ") }}</h2>
+        {% if not conv.group %}
+          {% if conv.ids[0] in muted %}<button type="button" class="link sh-quiet" data-act="unmute" data-peer="{{ conv.ids[0] }}">{{ _("Wieder benachrichtigen, wenn {name} etwas sendet", name=conv.names[0]) }}</button>
+          {% else %}<button type="button" class="link sh-quiet" data-act="mute" data-peer="{{ conv.ids[0] }}">{{ _("Nicht mehr benachrichtigen, wenn {name} etwas sendet", name=conv.names[0]) }}</button>{% endif %}
+        {% elif not conv.live %}<button type="button" class="link sh-quiet" data-act="forget" data-key="{{ conv.key }}">{{ _("Gruppe aus der Liste entfernen") }}</button>
+        {% endif %}
+      </header>
+
+      <div class="sh-msgs" tabindex="0" role="log" aria-label="{{ _("Sendungen in dieser Unterhaltung") }}">
+        {% for t in conv["items"] %}
+        {% set me = t.role == "sender" %}
+        <article class="sh-card sh-bubble {{ "me" if me else "them" }}{% if t.token == focus %} focus{% endif %}" id="t-{{ t.token }}" data-token="{{ t.token }}"{% if t.token == focus %} tabindex="-1"{% endif %}>
+          <header>{% if me %}<span class="sh-who">{{ _("Du") }}</span>{% else %}<strong class="sh-who">{{ t.from }}</strong>{% endif %}
+            <span class="muted small">{{ t.created|dt(True) }} · {{ t.size|size }} · <span class="sh-left{% if t.days_left < 2 %} soon{% endif %}" title="{{ _("Verfügbar bis") }} {{ t.expires|dt }}">{{ left(t) }}</span></span></header>
+          {% if t.note %}<p class="sh-text">{{ t.note }}</p>{% endif %}
+          {{ dropfiles.files(t, preview) }}
+          {% if me %}
+          <p class="sh-receipts small">{% for p in t.to %}<span class="{{ "sh-ok" if p.loaded_at else "muted" }}">{% if p.loaded_at %}✓ {% endif %}{% if conv.group %}{{ p.name }}{% if p.loaded_at %} {{ _("geladen") }}{% endif %}{% elif p.loaded_at %}{{ _("geladen") }}{% else %}{{ _("noch nicht geladen") }}{% endif %}</span>{% if not loop.last %} · {% endif %}{% endfor %}</p>
+          <div class="sh-actions">
+            <label class="sh-more">{{ _("Frist verlängern auf") }}
+              <select class="sh-extend" aria-label="{{ _("Frist verlängern auf") }}"><option value="">–</option>{% for n in limits.days %}<option value="{{ n }}">{{ term(n) }}</option>{% endfor %}</select></label>
+            <button type="button" class="danger" data-act="remove" data-confirm="{{ _("Sendung für alle löschen? Die Empfänger können die Dateien dann nicht mehr laden. Das lässt sich nicht zurücknehmen.") }}" data-ok="{{ _("Für alle löschen") }}" data-danger="1">{{ icon("trash") }} {{ _("Für alle löschen") }}</button>
+          </div>
+          {% else %}
+          <div class="sh-actions">
+            <button type="button" data-act="hide" data-confirm="{{ _("Für dich entfernen? Beim Absender und bei anderen Empfängern bleibt die Sendung.") }}" data-ok="{{ _("Entfernen") }}">{{ icon("trash") }} {{ _("Für mich entfernen") }}</button>
+          </div>
+          {% endif %}
+        </article>
+        {% else %}
+        <p class="muted sh-empty">{{ _("Gerade liegt hier nichts. Wähle unten Dateien, um etwas zu senden.") }}</p>
+        {% endfor %}
       </div>
-      <ul class="sh-queue" aria-live="polite"></ul>
-      <fieldset class="sh-to">
-        <legend>{{ _("An") }}</legend>
-        {% for p in peers %}<label class="sh-peer"><input type="checkbox" name="to" value="{{ p.id }}"{% if peers|length == 1 %} checked{% endif %}> <span>{{ p.name }}</span></label>{% endfor %}
-      </fieldset>
-      <div class="sh-row">
-        <label>{{ _("Verfügbar für") }}
-          <select name="days">{% for n in limits.days %}<option value="{{ n }}"{% if n == limits.default_days %} selected{% endif %}>{{ term(n) }}</option>{% endfor %}</select></label>
-        <label class="sh-note">{{ _("Nachricht dazu (optional)") }}
-          <input type="text" name="note" maxlength="500" autocomplete="off"></label>
-      </div>
-      <div class="sh-send">
-        <button type="submit" class="primary" disabled>{{ _("Senden") }}</button>
+
+      {% if conv.open %}
+      <form class="sh-form" novalidate aria-label="{{ _("Dateien senden an {names}", names=conv.names|join(", ")) }}">
+        {% for uid in conv.ids %}<input type="checkbox" name="to" value="{{ uid }}" checked hidden>{% endfor %}
+        <div class="sh-drop" role="group" aria-label="{{ _("Dateien") }}">
+          <div class="sh-stage" hidden>{% include "_shuttle_stage.html" %}</div>
+          <button type="button" class="primary sh-pick"{% if store %} disabled{% endif %}>{{ icon("upload") }} {{ _("Dateien wählen") }}</button>
+          <span class="muted sh-drop-hint">{{ _("oder Dateien in dieses Fenster ziehen") }}</span>
+          <input type="file" class="sh-input" multiple hidden>
+        </div>
+        <ul class="sh-queue" aria-live="polite"></ul>
+        <div class="sh-row">
+          <label class="sh-note">{{ _("Nachricht dazu (optional)") }}
+            <input type="text" name="note" maxlength="500" autocomplete="off"></label>
+          <label>{{ _("Verfügbar für") }}
+            <select name="days">{% for n in limits.days %}<option value="{{ n }}"{% if n == limits.default_days %} selected{% endif %}>{{ term(n) }}</option>{% endfor %}</select></label>
+          <button type="submit" class="primary" disabled>{{ _("Senden") }}</button>
+        </div>
         <span class="sh-state muted" role="status" aria-live="polite"></span>
-      </div>
-      <p class="muted small">{{ _("Belegt") }}: {{ limits.used|size }} {{ _("von") }} {{ limits.max_user|size }} · {{ _("Größte Datei") }}: {{ limits.max_file|size }}{% if can_mail %} · {{ _("Die Empfänger bekommen eine Mail mit einem Link hierher.") }}{% else %} · {{ _("Die Empfänger sehen die Dateien hier und bekommen, wenn eingerichtet, eine Benachrichtigung.") }}{% endif %}</p>
-    </form>
-  </section>
+        <p class="muted small">{{ _("Belegt") }}: {{ limits.used|size }} {{ _("von") }} {{ limits.max_user|size }} · {{ _("Größte Datei") }}: {{ limits.max_file|size }}{% if can_mail %} · {{ _("Die Empfänger bekommen eine Mail mit einem Link hierher.") }}{% else %} · {{ _("Die Empfänger sehen die Dateien hier und bekommen, wenn eingerichtet, eine Benachrichtigung.") }}{% endif %}</p>
+      </form>
+      {% else %}
+      <p class="notice">{{ _("In dieser Unterhaltung ist jemand kein Benutzer mehr. Senden geht hier nicht mehr.") }}</p>
+      {% endif %}
+    </section>
+    {% endif %}
+  </div>
   {% else %}
   <p class="notice">{{ _("Auf dieser Installation gibt es noch keinen anderen Benutzer, dem du etwas senden könntest.") }}</p>
   {% endif %}
@@ -62,47 +124,6 @@
     </div>
   </section>
   {% endif %}
-
-  <section aria-labelledby="sh-got-title">
-    <h2 id="sh-got-title">{{ _("Erhalten") }}{% if got %} <span class="count">{{ got|length }}</span>{% endif %}</h2>
-    {% if got %}
-    <div class="sh-cards">
-      {% for t in got %}
-      <article class="sh-card{% if t.token == focus %} focus{% endif %}" id="t-{{ t.token }}" data-token="{{ t.token }}"{% if t.token == focus %} tabindex="-1"{% endif %}>
-        <header><strong>{{ t.from }}</strong> <span class="muted small">{{ t.created|dt(True) }} · {{ t.size|size }} · <span class="sh-left{% if t.days_left < 2 %} soon{% endif %}" title="{{ _("Verfügbar bis") }} {{ t.expires|dt }}">{{ left(t) }}</span></span></header>
-        {% if t.note %}<p class="sh-text">{{ t.note }}</p>{% endif %}
-        {{ dropfiles.files(t, preview) }}
-        <div class="sh-actions">
-          <button type="button" data-act="hide" data-confirm="{{ _("Für dich entfernen? Beim Absender und bei anderen Empfängern bleibt die Sendung.") }}" data-ok="{{ _("Entfernen") }}">{{ icon("trash") }} {{ _("Für mich entfernen") }}</button>
-          {% if t.peer_id in muted %}<button type="button" class="link sh-quiet" data-act="unmute" data-peer="{{ t.peer_id }}">{{ _("Wieder benachrichtigen, wenn {name} etwas sendet", name=t.from) }}</button>
-          {% elif t.peer_id %}<button type="button" class="link sh-quiet" data-act="mute" data-peer="{{ t.peer_id }}">{{ _("Nicht mehr benachrichtigen, wenn {name} etwas sendet", name=t.from) }}</button>{% endif %}
-        </div>
-      </article>
-      {% endfor %}
-    </div>
-    {% else %}<p class="muted">{{ _("Gerade liegt nichts für dich bereit.") }}</p>{% endif %}
-  </section>
-
-  <section aria-labelledby="sh-sent-title">
-    <h2 id="sh-sent-title">{{ _("Gesendet") }}{% if sent %} <span class="count">{{ sent|length }}</span>{% endif %}</h2>
-    {% if sent %}
-    <div class="sh-cards">
-      {% for t in sent %}
-      <article class="sh-card{% if t.token == focus %} focus{% endif %}" id="t-{{ t.token }}" data-token="{{ t.token }}"{% if t.token == focus %} tabindex="-1"{% endif %}>
-        <header><span>{{ _("An") }} {% for p in t.to %}<strong>{{ p.name }}</strong>{% if p.loaded_at %} <span class="sh-ok" title="{{ _("Geladen") }}">✓ {{ _("geladen") }}</span>{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</span>
-          <span class="muted small">{{ t.created|dt(True) }} · {{ t.size|size }} · <span class="sh-left{% if t.days_left < 2 %} soon{% endif %}" title="{{ _("Verfügbar bis") }} {{ t.expires|dt }}">{{ left(t) }}</span></span></header>
-        {% if t.note %}<p class="sh-text">{{ t.note }}</p>{% endif %}
-        {{ dropfiles.files(t, preview) }}
-        <div class="sh-actions">
-          <label class="sh-more">{{ _("Frist verlängern auf") }}
-            <select class="sh-extend" aria-label="{{ _("Frist verlängern auf") }}"><option value="">–</option>{% for n in limits.days %}<option value="{{ n }}">{{ term(n) }}</option>{% endfor %}</select></label>
-          <button type="button" class="danger" data-act="remove" data-confirm="{{ _("Sendung für alle löschen? Die Empfänger können die Dateien dann nicht mehr laden. Das lässt sich nicht zurücknehmen.") }}" data-ok="{{ _("Für alle löschen") }}" data-danger="1">{{ icon("trash") }} {{ _("Für alle löschen") }}</button>
-        </div>
-      </article>
-      {% endfor %}
-    </div>
-    {% else %}<p class="muted">{{ _("Du hast gerade nichts gesendet, das noch verfügbar ist.") }}</p>{% endif %}
-  </section>
 
   {% if can_mail %}
   <section class="sh-prefs" id="prefs" aria-labelledby="sh-prefs-title">

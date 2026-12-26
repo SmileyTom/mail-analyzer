@@ -802,6 +802,103 @@ def items(s: Session, role: str | None = None, now: datetime | None = None) -> l
     return list(s.scalars(stmt.order_by(DropItem.created_at.desc(), DropItem.id.desc())))
 
 
+# ------------------------------------------------------------ conversations
+# A conversation is the set of people of a transfer – its sender and all its receivers. The same
+# set is the same conversation, whoever sent. Nothing of it is stored: it follows from my own
+# items. Only which groups I have been in is remembered, so a group stays in my list when its
+# last transfer is over its time.
+GROUPS_KEY = "drop_groups"
+MAX_GROUPS = 40
+
+
+def parties(row: DropItem) -> tuple[int, ...]:
+    """The others of a transfer, seen from the owner of this item."""
+    ids = set()
+    for p in (row.summary or {}).get("to", []):
+        try:
+            ids.add(int(p.get("id")))
+        except (TypeError, ValueError):
+            pass
+    if row.role == "recipient" and row.peer_id:
+        ids.add(row.peer_id)
+    ids.discard(row.owner_id)
+    return tuple(sorted(ids))
+
+
+def conv_key(ids) -> str:
+    return "-".join(str(i) for i in ids)
+
+
+def conv_ids(key: str) -> tuple[int, ...] | None:
+    """The people a key names, None for what is no key."""
+    parts = (key or "").split("-")
+    if not parts or len(parts) > MAX_RECIPIENTS or not all(p.isdigit() and len(p) < 10 for p in parts):
+        return None
+    ids = tuple(sorted({int(p) for p in parts}))
+    return ids if len(ids) == len(parts) and _me() not in ids else None
+
+
+def groups(s: Session) -> list[tuple[int, ...]]:
+    row = s.get(UserSetting, (_me(), GROUPS_KEY))
+    out = []
+    for g in ((row.value or {}).get("groups") or []) if row is not None else []:
+        try:
+            ids = tuple(sorted({int(i) for i in g}))
+        except (TypeError, ValueError):
+            continue
+        if len(ids) > 1:
+            out.append(ids)
+    return out
+
+
+def _save_groups(s: Session, found: list[tuple[int, ...]]) -> None:
+    from .settings import set_user_value
+    found = found[-MAX_GROUPS:]
+    set_user_value(s, GROUPS_KEY, {"groups": [list(g) for g in found]} if found else None)
+
+
+def forget_group(s: Session, key: str) -> None:
+    """A group leaves my list (it comes back with the next transfer in it)."""
+    ids = conv_ids(key)
+    if ids is None or len(ids) < 2:
+        raise NotFound()
+    _save_groups(s, [g for g in groups(s) if g != ids])
+
+
+def conversations(s: Session, rows: list[DropItem] | None = None) -> list[dict]:
+    """My conversations: every other user (also with nothing in it), and the groups I have
+    been in – what is in each, the newest at the end. Those with something in them come first,
+    the one with the newest transfer at the top."""
+    rows = items(s) if rows is None else rows
+    people = {p["id"]: p["name"] for p in peers(s)}
+    named: dict[int, str] = dict(people)
+    by: dict[tuple[int, ...], list[DropItem]] = {}
+    for r in rows:
+        by.setdefault(parties(r), []).append(r)
+        for p in (r.summary or {}).get("to", []):       # somebody who is no user any more keeps the name they had
+            if p.get("id") is not None:
+                named.setdefault(int(p["id"]), str(p.get("name") or ""))
+        if r.peer_id:
+            named.setdefault(r.peer_id, r.peer_name or "")
+    known = groups(s)
+    live = [k for k in by if len(k) > 1]
+    if any(k not in known for k in live):
+        known = known + [k for k in live if k not in known]
+        _save_groups(s, known)
+    keys = [(uid,) for uid in people]
+    keys += [g for g in known if g in by or all(i in people for i in g)]
+    keys += [k for k in by if k and k not in keys]
+    out = []
+    for k in keys:
+        mine = sorted(by.get(k, []), key=lambda r: (_aware(r.created_at), r.id))
+        out.append({"key": conv_key(k), "ids": k, "names": [named.get(i) or "?" for i in k], "group": len(k) > 1,
+                    "rows": mine, "last": mine[-1] if mine else None,
+                    "new": sum(1 for r in mine if r.role == "recipient" and r.first_loaded_at is None),
+                    "open": all(i in people for i in k)})       # whether something can be sent into it
+    out.sort(key=lambda c: (0, -_aware(c["last"].created_at).timestamp()) if c["last"] else (1, 0))
+    return out
+
+
 def item(s: Session, token: str, now: datetime | None = None) -> DropItem:
     row = s.scalar(select(DropItem).where(DropItem.owner_id == _me(), DropItem.token == token,
                                           DropItem.hidden.is_(False), DropItem.expires_at > (now or utcnow())))
