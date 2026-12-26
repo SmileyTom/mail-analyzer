@@ -3228,7 +3228,7 @@ def _backup_password_set(config: AppConfig) -> bool:
 # --------------------------------------------------------------- login routes
 from . import aboutweb, accountsweb, assistantweb, authweb, birthdaysweb, composeweb, contactsio, contactsweb, davweb, devicesweb, dropweb, listsweb, mcpweb, previewweb, setupweb, sharingweb  # noqa: E402  (need templates & helpers defined above)
 from . import brandsweb, usersweb  # noqa: E402
-from . import helpweb, keysweb, themeweb  # noqa: E402
+from . import avatarweb, helpweb, keysweb, themeweb  # noqa: E402
 
 app.include_router(setupweb.router)
 app.include_router(aboutweb.router)
@@ -3249,6 +3249,7 @@ app.include_router(assistantweb.router)
 app.include_router(usersweb.router)
 app.include_router(brandsweb.router)
 app.include_router(themeweb.router)
+app.include_router(avatarweb.router)
 app.include_router(helpweb.router)
 app.include_router(keysweb.router)
 # user name offered to password managers next to password fields (overridden

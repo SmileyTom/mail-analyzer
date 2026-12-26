@@ -1,0 +1,211 @@
+"""Profile pictures: the ones that come with the app, own ones drawn anew, and who gets them."""
+
+from __future__ import annotations
+
+import io
+import re
+
+import pytest
+from PIL import Image
+from sqlalchemy import select, update
+
+from mailanalyzer import avatars, tenancy, users
+from mailanalyzer.models import AppUser, UserAvatar
+from test_dav import sign_in
+from test_multi_user import PG_URL, two  # noqa: F401
+
+
+def picture(size=(900, 600), fmt="PNG", colour=(200, 30, 30), mode="RGB", **save) -> bytes:
+    out = io.BytesIO()
+    Image.new(mode, size, colour).save(out, fmt, **save)
+    return out.getvalue()
+
+
+def moving(frames=4, size=(120, 80), fmt="GIF") -> bytes:
+    pics = [Image.new("RGB", size, (60 * i % 256, 200 - 30 * i % 256, 40)) for i in range(frames)]
+    out = io.BytesIO()
+    pics[0].save(out, fmt, save_all=True, append_images=pics[1:], duration=120, loop=0)
+    return out.getvalue()
+
+
+# ------------------------------------------------ the pictures that come along
+def test_the_list_matches_the_drawings_and_the_files():
+    from tools import make_avatars as drawn
+    assert [(k, drawn.PICTURES[k][0], drawn.moves(k)) for k, _, _ in avatars.BUILTIN] == list(avatars.BUILTIN)
+    assert {k for k, _, _ in avatars.BUILTIN} == set(drawn.PICTURES)
+    on_disk = {p.name: p.read_text(encoding="utf-8") for p in avatars.STATIC_DIR.glob("*")}
+    assert on_disk == drawn.files(), "run tools/make_avatars.py"
+
+
+def test_the_drawings_carry_nothing_that_runs_or_loads():
+    for path in avatars.STATIC_DIR.glob("*.svg"):
+        text = path.read_text(encoding="utf-8")
+        assert not re.search(r"<script|<style|<foreignObject|<image|<use|href=|url\(|\son\w+=|style=", text), path.name
+        assert ("<animate" in text) == (path.name.replace(".svg", "") in
+                                        {k for k, _, m in avatars.BUILTIN if m}), path.name
+
+
+def test_white_letters_read_on_every_colour():
+    def lum(c: str) -> float:
+        parts = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        r, g, b = [p / 12.92 if p <= 0.03928 else ((p + 0.055) / 1.055) ** 2.4 for p in parts]
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    for c in avatars.COLORS:
+        assert 1.05 / (lum(c) + 0.05) >= 4.5, c
+    assert len(set(avatars.COLORS)) == len(avatars.COLORS)
+    assert avatars.color(3) == avatars.color(3 + len(avatars.COLORS)) != avatars.color(4)
+
+
+def test_initials():
+    assert avatars.initials("Anna Berg") == "AB"
+    assert avatars.initials("anna.berg") == "AB"
+    assert avatars.initials("tom") == "T"
+    assert avatars.initials("Anna Maria von Berg") == "AM"
+    assert avatars.initials("") == "?" and avatars.initials(None) == "?"
+
+
+# ------------------------------------------------------------ drawing anew
+def test_a_photo_becomes_three_small_webp_pictures():
+    made = avatars.render(picture())
+    for data, side in ((made.data, 256), (made.still, 256), (made.thumb, 96)):
+        img = Image.open(io.BytesIO(data))
+        assert img.format == "WEBP" and img.size == (side, side) and getattr(img, "n_frames", 1) == 1
+    assert not made.animated and made.still == made.data and len(made.sha256) == 64
+
+
+def test_what_a_camera_wrote_into_the_file_is_gone():
+    exif = Image.Exif()
+    exif[0x010F] = "Kamera-Hersteller-XYZ"
+    raw = picture(fmt="JPEG", exif=exif)
+    assert b"Kamera-Hersteller-XYZ" in raw
+    made = avatars.render(raw)
+    for data in (made.data, made.still, made.thumb):
+        assert b"Kamera-Hersteller-XYZ" not in data and not Image.open(io.BytesIO(data)).getexif()
+
+
+def test_transparent_becomes_white():
+    made = avatars.render(picture(mode="RGBA", colour=(0, 0, 0, 0)))
+    r, g, b = Image.open(io.BytesIO(made.data)).convert("RGB").getpixel((128, 128))
+    assert min(r, g, b) > 245
+
+
+@pytest.mark.parametrize("fmt", ["GIF", "WEBP", "PNG"])
+def test_a_moving_picture_keeps_moving(fmt):
+    made = avatars.render(moving(fmt=fmt))
+    img = Image.open(io.BytesIO(made.data))
+    assert made.animated and img.format == "WEBP" and img.n_frames == 4 and img.size == (256, 256)
+    assert Image.open(io.BytesIO(made.still)).n_frames == 1 and Image.open(io.BytesIO(made.thumb)).n_frames == 1
+    assert len(made.data) <= avatars.MAX_OUT
+
+
+@pytest.mark.parametrize("raw, text", [
+    (b"", "kein Bild"), (b"<svg xmlns='http://www.w3.org/2000/svg'/>", "kein Bild"), (b"GIF89a" + b"\0" * 40, "kein Bild"),
+    (b"x" * (avatars.MAX_BYTES + 1), "zu groß"),
+])
+def test_what_is_no_picture_or_too_large_is_refused(raw, text):
+    with pytest.raises(avatars.AvatarError, match=text):
+        avatars.render(raw)
+
+
+def test_too_many_frames_or_points_are_refused(monkeypatch):
+    with pytest.raises(avatars.AvatarError, match="Einzelbilder"):
+        avatars.render(moving(frames=avatars.MAX_FRAMES + 1, size=(8, 8)))
+    monkeypatch.setattr(avatars, "MAX_PIXELS_FRAME", 100)
+    with pytest.raises(avatars.AvatarError, match="Bildpunkte"):
+        avatars.render(moving(size=(20, 20)))
+    monkeypatch.setattr(avatars, "MAX_PIXELS_OTHER", 100)
+    with pytest.raises(avatars.AvatarError, match="Bildpunkte"):
+        avatars.render(picture(size=(20, 20)))
+
+
+def test_a_moving_picture_that_stays_too_large_is_refused(monkeypatch):
+    monkeypatch.setattr(avatars, "MAX_OUT", 50)
+    with pytest.raises(avatars.AvatarError, match="zu aufwendig"):
+        avatars.render(moving())
+
+
+# ------------------------------------------------------- what a user has
+def test_choosing_uploading_and_going_back(factory):
+    with factory() as s:
+        user = s.get(AppUser, 1)
+        assert avatars.view_of(user)["kind"] == "initials"
+        avatars.set_builtin(s, user, "ampel")
+        s.commit()
+        v = avatars.view_of(user, lambda path: "/static/" + path + "?v=1")
+        assert (v["kind"], v["src"], v["still"], v["thumb"], v["animated"]) == (
+            "builtin", "/static/avatars/ampel.svg?v=1", "/static/avatars/ampel.still.svg?v=1",
+            "/static/avatars/ampel.still.svg?v=1", True)
+        assert avatars.view(1, "x", "b:maja")["src"] == avatars.view(1, "x", "b:maja")["still"] == "/static/avatars/maja.svg"
+        with pytest.raises(avatars.AvatarError):
+            avatars.set_builtin(s, user, "../app.css")
+        made = avatars.set_upload(s, user, picture())
+        s.commit()
+        assert user.avatar == "u:" + made.sha256 and s.get(UserAvatar, 1).thumb == made.thumb
+        v = avatars.view_of(user)
+        assert v["kind"] == "upload" and v["thumb"] == f"/avatar/u/{made.sha256}?s=thumb"
+        again = avatars.set_upload(s, user, picture(colour=(10, 10, 200)))
+        s.commit()
+        assert again.sha256 != made.sha256 and len(s.scalars(select(UserAvatar)).all()) == 1
+        assert avatars.find(s, made.sha256) is None and avatars.find(s, again.sha256) is not None
+        avatars.set_builtin(s, user, "maja")           # the own picture goes
+        s.commit()
+        assert s.get(UserAvatar, 1) is None
+        avatars.set_upload(s, user, picture())
+        avatars.clear(s, user)
+        s.commit()
+        assert user.avatar is None and s.get(UserAvatar, 1) is None
+
+
+def test_what_is_stored_wrong_shows_the_initials():
+    for bad in ("b:gibt-es-nicht", "u:kurz", "x:1", "b:", ""):
+        v = avatars.view(7, "Anna Berg", bad)
+        assert (v["kind"], v["initials"], v["color"], v["src"]) == ("initials", "AB", avatars.color(7), "")
+
+
+def test_a_removed_user_leaves_no_picture(two):  # noqa: F811
+    with two.app.state.factory() as s:
+        with tenancy.as_user(2):
+            sha = avatars.set_upload(s, s.get(AppUser, 2), picture()).sha256
+            s.commit()
+        users.delete_user(s, s.get(AppUser, 2))
+        s.commit()
+        assert avatars.find(s, sha) is None and s.scalars(select(UserAvatar)).all() == []
+
+
+# ------------------------------------------------------------- who gets it
+def test_every_signed_in_user_gets_a_picture_and_nobody_else(two):  # noqa: F811
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        sha = avatars.set_upload(s, s.get(AppUser, 1), moving()).sha256
+        s.commit()
+    for uid in (1, 2):                                  # the other user sees it too: it stands next to the name
+        sign_in(two, uid)
+        r = two.get(f"/avatar/u/{sha}")
+        assert r.status_code == 200 and r.headers["content-type"] == "image/webp"
+        assert "immutable" in r.headers["cache-control"] and "private" in r.headers["cache-control"]
+        assert r.headers["content-security-policy"] == "default-src 'none'"
+        sizes = {part: Image.open(io.BytesIO(two.get(f"/avatar/u/{sha}?s={part}").content)) for part in ("full", "still", "thumb")}
+        assert sizes["full"].n_frames == 4 and sizes["still"].n_frames == 1 and sizes["thumb"].size == (96, 96)
+        assert two.get(f"/avatar/u/{sha}?s=anders").content == r.content
+        assert two.get("/avatar/u/" + "0" * 64).status_code == 404
+        assert two.get("/avatar/u/nicht-so").status_code == 404
+    two.cookies.clear()
+    r = two.get(f"/avatar/u/{sha}", follow_redirects=False)
+    assert r.status_code in (303, 401) and r.content[:4] != b"RIFF"
+    assert two.get("/static/avatars/maja.svg").status_code == 200       # the ones that come along are static files
+
+
+def test_only_the_owner_writes_a_picture(two):  # noqa: F811
+    """Postgres: the database itself keeps a user from changing somebody else's picture."""
+    if not PG_URL or two.app.state.factory.kw["bind"].dialect.name != "postgresql":
+        pytest.skip("needs Postgres with row security")
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        avatars.set_upload(s, s.get(AppUser, 1), picture())
+        s.commit()
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        assert s.scalar(select(UserAvatar.user_id)) == 1                     # read: yes
+        changed = s.execute(update(UserAvatar).where(UserAvatar.user_id == 1).values(animated=True)).rowcount
+        s.commit()
+        assert changed == 0
+        made = avatars.set_upload(s, s.get(AppUser, 2), picture(colour=(1, 2, 3)))       # the own one: yes
+        s.commit()
+        assert s.get(UserAvatar, 2).sha256 == made.sha256

@@ -230,6 +230,8 @@ def delete_user(s: Session, user: AppUser) -> None:
         notify.forget_user(s, uid)
         from . import drop
         drop.forget_user(s, uid)        # the pieces in the store go with the worker's next sweep
+        from . import avatars
+        avatars.forget_user(s, uid)
         from . import loginlog
         protection = loginlog.load_protection(s)
         if any(trip.get("user") == uid for trip in protection.travel):

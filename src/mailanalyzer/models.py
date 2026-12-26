@@ -996,6 +996,9 @@ class AppUser(Base):
     # one-time setup link (only the SHA-256 is stored)
     invite_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
     invite_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # the profile picture (avatars.py): "b:<key>" one that comes with the app, "u:<sha256>" an own
+    # one (user_avatar), nothing: the initials
+    avatar: Mapped[str | None] = mapped_column(String(80))
 
     @property
     def is_admin(self) -> bool:
@@ -1004,6 +1007,22 @@ class AppUser(Base):
     @property
     def label(self) -> str:
         return self.display_name or self.username
+
+
+class UserAvatar(Base):
+    """A user's own profile picture, as the app drew it from the file that came in. Every
+    user may see it (next to the name, in Shuttle), so it is not limited to its owner; only
+    the owner and the system write it (Postgres: migration 0053)."""
+
+    __tablename__ = "user_avatar"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"), primary_key=True)
+    sha256: Mapped[str] = mapped_column(String(64), index=True)         # of ``data``: the address of the picture
+    data: Mapped[bytes] = mapped_column(LargeBinary)                    # WebP, 256 × 256, moving if the file moved
+    still: Mapped[bytes] = mapped_column(LargeBinary)                   # WebP, 256 × 256, never moving
+    thumb: Mapped[bytes] = mapped_column(LargeBinary)                   # WebP, 96 × 96, never moving
+    animated: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class HaLink(Base):
@@ -1563,6 +1582,8 @@ class SecurityAlert(Base):
 
 OWNED = OWNED + (LoginEvent, LoginDaily)
 GLOBAL = GLOBAL + ("SecurityAlert",)
+# profile pictures: seen by every user, written by their owner (avatars.py)
+GLOBAL = GLOBAL + ("UserAvatar",)
 
 
 # ------------------------------------------------- notifications (notify.py, webpush.py)
