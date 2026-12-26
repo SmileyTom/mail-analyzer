@@ -85,6 +85,20 @@ The app shows pictures, videos and PDF files itself: click the small picture or 
 The app reads the kind of a file from its content, not from its name. What only claims to be a picture is
 not shown. Viewing a file counts as having fetched it for the sender.
 
+## What Shuttle does not take {#abgelehnt}
+
+Shuttle refuses programs, scripts, shortcuts, disk images and documents with macros. The message names the
+pattern that applied, for example `*.exe`. Shuttle also tells programs by their content: a program that calls
+itself `holiday.jpg` is refused as well. Archives such as ZIP are taken and not opened.
+
+An admin decides which patterns apply.
+
+If an admin switched on the check against an online database of known malware, the app asks it about the
+checksum of each file after sending. The file itself, its name and the people involved do not leave the app.
+If the database knows a file as malware, it is blocked for everybody, and the reason is shown with the file.
+If nothing is shown, that does not mean "checked and clean": the database simply does not know most files of
+your own.
+
 ## Term {#frist}
 
 Every transfer has a term. When it is over, the app deletes the files; the mail stays, and its link then
@@ -139,6 +153,10 @@ Under [Settings → Shuttle](/settings/shuttle):
 - **Term:** the usual and the longest one.
 - **Preview:** whether the app shows pictures, videos and PDF files and makes a small picture of pictures.
   Switched off, every file is only a download.
+- **Unwanted files:** the built-in list of patterns, what is refused in addition and what is taken anyway.
+  The check can be switched off there altogether.
+- **Known malware:** the check of the checksums against an online database, off until you enter an access
+  key of your own. There you see which files were blocked (who, when, how many reports), not their names.
 - **Address in mails:** the link in the mail starts with the address an admin last set for it. It has to
   be reachable from elsewhere, too.
 

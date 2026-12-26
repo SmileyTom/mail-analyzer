@@ -527,6 +527,15 @@ class DropConfig(BaseModel):
     # pictures, films and PDF files are shown in the app; off: every file is only a download,
     # and the app reads no file to make a small picture of it
     preview: bool = True
+    # files Shuttle does not take: by the name (defaults of the app, without block_allow, plus
+    # block_extra) and by the content (programs, whatever they are called)
+    block: bool = True
+    block_extra: list[str] = Field(default_factory=list)
+    block_allow: list[str] = Field(default_factory=list)
+    # asking an online database of known malware about the checksum of each file (nothing else
+    # leaves the installation); a file that scan_min programs or more call malware is blocked
+    scan_enabled: bool = False
+    scan_min: int = Field(3, ge=1, le=50)
     user_mb: dict[int, int] = Field(default_factory=dict)     # a user's own limit instead of max_user_mb
     # A WebDAV store takes the files; the directory above then only keeps the newest ones
     # (up to cache_mb), so most downloads still come from the own disk.
@@ -537,6 +546,21 @@ class DropConfig(BaseModel):
     webdav_trash: str = ""                                    # the store's own trash folder, if it has one
     cache_mb: int = Field(10240, ge=16, le=10_485_760)
     _webdav_password: str | None = PrivateAttr(default=None)   # set in the app (encrypted in the DB)
+    _scan_key: str | None = PrivateAttr(default=None)          # likewise
+
+    @field_validator("block_extra", "block_allow", mode="before")
+    @classmethod
+    def _patterns(cls, v) -> list[str]:
+        from .dropblock import clean
+        return clean(v or [])
+
+    def scan_key(self) -> str:
+        return self._scan_key or os.environ.get("MA_DROP_SCAN_KEY", "")
+
+    @property
+    def scan(self) -> bool:
+        """Whether files are checked against the online database (switched on, with a key)."""
+        return bool(self.scan_enabled and self.scan_key())
 
     @field_validator("webdav_url")
     @classmethod

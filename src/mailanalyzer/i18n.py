@@ -3713,3 +3713,51 @@ EN.update({
     "… mit Fotos als JPG": "… with photos as JPG",
     "HEIC-Fotos liegen im Archiv als JPEG in voller Größe": "HEIC photos are in the archive as JPEG in full size",
 })
+
+# Shuttle: files it does not take, and known malware
+EN.update({
+    "Dateien dieser Art nimmt Shuttle nicht an (Muster {pattern}).": "Shuttle does not take files of this kind (pattern {pattern}).",
+    "Programme nimmt Shuttle nicht an. Diese Datei ist ihrem Inhalt nach eines ({kind}), auch wenn ihr Name etwas anderes sagt.":
+        "Shuttle does not take programs. By its content this file is one ({kind}), even if its name says something else.",
+    "Windows-Verknüpfung": "Windows shortcut",
+    "Diese Datei ist gesperrt: Eine Online-Datenbank kennt sie als Schadsoftware.": "This file is blocked: an online database knows it as malware.",
+    "Gesperrt: Eine Online-Datenbank kennt diese Datei als Schadsoftware ({n} von {total} Prüfprogrammen melden sie).":
+        "Blocked: an online database knows this file as malware ({n} of {total} scanners report it).",
+    "Gesperrt (als Schadsoftware bekannt)": "Blocked (known as malware)",
+    "Das ist kein Muster für Dateinamen: {pattern}": "This is not a pattern for file names: {pattern}",
+    "Das sind zu viele Muster.": "These are too many patterns.",
+    "Unerwünschte Dateien": "Unwanted files",
+    "Je Zeile ein Muster für den Dateinamen, zum Beispiel *.torrent. Der Stern steht für beliebige Zeichen, Groß- und Kleinschreibung zählt nicht. Archive nimmt Shuttle an und öffnet sie nicht.":
+        "One pattern for the file name per line, for example *.torrent. The star stands for any characters, upper and lower case do not matter. Shuttle takes archives and does not open them.",
+    "Programme, Skripte und Ähnliches nicht annehmen": "Do not take programs, scripts and the like",
+    "Shuttle lehnt Dateien ab, deren Name auf ein Muster der Liste passt: Programme und Skripte, Verknüpfungen, Abbilder von Datenträgern, Dokumente mit Makros. Programme erkennt es auch am Inhalt, damit Umbenennen nicht hilft. Wer sendet, erfährt, welches Muster gegriffen hat.":
+        "Shuttle refuses files whose name fits a pattern of the list: programs and scripts, shortcuts, disk images, documents with macros. It also tells programs by their content, so renaming does not help. The sender learns which pattern applied.",
+    "Zusätzlich ablehnen": "Also refuse",
+    "Trotzdem annehmen": "Take anyway",
+    "Muster aus der mitgelieferten Liste, die hier nicht gelten sollen. Genau so geschrieben wie dort.":
+        "Patterns of the built-in list that are not to apply here. Written exactly as there.",
+    "Mitgelieferte Liste": "Built-in list",
+    "Bekannte Schadsoftware": "Known malware",
+    "Dafür verlässt nur die Prüfsumme (SHA-256) einer Datei die Installation, nie die Datei, ihr Name oder wer sie gesendet hat. Eine Datei, die die Datenbank nicht kennt, gilt damit nicht als geprüft: Die App sagt dann nichts über sie. Eigene Fotos und Dokumente sind dort in aller Regel unbekannt.":
+        "For this only the checksum (SHA-256) of a file leaves the installation, never the file, its name or who sent it. A file the database does not know is not thereby checked: the app then says nothing about it. Your own photos and documents are as a rule unknown there.",
+    "Dateien gegen eine Online-Datenbank bekannter Schadsoftware prüfen": "Check files against an online database of known malware",
+    "Nach dem Senden fragt die App die Datenbank nach der Prüfsumme jeder Datei. Kennt die Datenbank die Datei als Schadsoftware, sperrt die App sie: Niemand kann sie mehr laden, Absender und Empfänger sehen den Grund.":
+        "After sending, the app asks the database about the checksum of each file. If the database knows the file as malware, the app blocks it: nobody can download it any more, sender and recipients see the reason.",
+    "Zugangsschlüssel": "Access key",
+    "Ein API-Schlüssel von VirusTotal. Der kostenlose Zugang erlaubt 500 Abfragen am Tag und ist für nicht gewerbliche Nutzung gedacht. Der Schlüssel wird verschlüsselt gespeichert und nie wieder angezeigt.":
+        "An API key from VirusTotal. The free access allows 500 lookups a day and is meant for non-commercial use. The key is stored encrypted and never shown again.",
+    "Ein Schlüssel ist gespeichert. Leer lassen, um ihn zu behalten.": "A key is stored. Leave the field empty to keep it.",
+    "Sperren ab so vielen Meldungen": "Block from this many reports",
+    "So viele Prüfprogramme der Datenbank müssen die Datei als Schadsoftware melden. Einzelne Fehlalarme kommen vor.":
+        "This many scanners of the database have to report the file as malware. Single false alarms do happen.",
+    "Ohne Zugangsschlüssel wird nichts geprüft.": "Without an access key nothing is checked.",
+    "Letzte Abfrage": "Last lookup",
+    "Abfragen heute": "Lookups today",
+    "Gesperrt am": "Blocked on",
+    "Gesendet von": "Sent by",
+    "Meldungen": "Reports",
+    "{n} von {total} Prüfprogrammen": "{n} of {total} scanners",
+    "Die Online-Datenbank lehnt den Schlüssel ab.": "The online database refuses the key.",
+    "Die Online-Datenbank nimmt gerade keine Abfragen mehr an (Grenze erreicht).": "The online database takes no more lookups right now (limit reached).",
+    "Die Online-Datenbank ist gerade nicht erreichbar.": "The online database cannot be reached right now.",
+})

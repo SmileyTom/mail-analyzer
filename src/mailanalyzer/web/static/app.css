@@ -1936,3 +1936,8 @@ dialog.sh-viewer::backdrop { background: rgba(0, 0, 0, .6); }
 .sh-viewer-pdf .pdf-bar, .sh-viewer-pdf p { padding: 6px 10px; margin: 0; }
 .sh-viewer-note { max-width: 36em; text-align: center; padding: 0 16px; }
 @media (max-width: 640px) { .sh-viewer-nav { font-size: 30px; padding: 12px 4px; } }
+
+/* Shuttle: blocked files, the admin's patterns */
+.sh-files li.sh-blocked .sh-name { text-decoration: line-through; font-weight: 400; }
+.sh-patterns { overflow-wrap: anywhere; font-family: var(--mono, ui-monospace, monospace); }
+.settings textarea[name^="block_"] { width: min(100%, 22em); font-family: var(--mono, ui-monospace, monospace); }

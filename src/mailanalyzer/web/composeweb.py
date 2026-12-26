@@ -311,7 +311,7 @@ def _shuttle_state(request: Request, s, config: AppConfig, d: Draft, addresses: 
             "mode": drop.prefs(s)["mode"], "days": lim["days"],
             "day": d.drop_days if d.drop_days in lim["days"] else lim["default_days"],
             "token": transfer.token if transfer is not None else None, "files": _shuttle_files(transfer),
-            "attachments": _attachment_list(s, d.id), "max_file": lim["max_file"]}
+            "attachments": _attachment_list(s, d.id), "max_file": lim["max_file"], "blocked": lim["blocked"]}
 
 
 @router.post("/compose/{draft_id}/shuttle")
@@ -339,7 +339,7 @@ def compose_shuttle(request: Request, draft_id: int, payload: dict = Body(defaul
                 else [d.to_addrs, d.cc_addrs, d.bcc_addrs]
             return {"shuttle": _shuttle_state(request, s, config, d, _addresses(*given))}
     except drop.DropError as exc:
-        return JSONResponse({"error": translate(str(exc), _lang_plain(request))}, status_code=400)
+        return JSONResponse({"error": drop.message(exc, _lang_plain(request))}, status_code=400)
 
 
 def _lang_plain(request: Request) -> str:
@@ -647,7 +647,7 @@ def _send(request: Request, draft_id: int, payload: dict):
             except drop.DropError as exc:
                 s.rollback()
                 applied = False
-                return err(str(exc))
+                return err(drop.message(exc, lang))
             d.drop_token = None
             s.flush()
             atts = list(s.scalars(select(DraftAttachment).where(DraftAttachment.draft_id == d.id)
@@ -661,7 +661,7 @@ def _send(request: Request, draft_id: int, payload: dict):
                     d.drop_token = transfer.token
                 days = drop._days(config, d.drop_days)
             except drop.DropError as exc:
-                return err(str(exc))
+                return err(drop.message(exc, lang))
             listed = ([{"name": f.name, "size": f.size} for f in held]
                       + [{"name": drop.clean_name(a.filename), "size": a.size} for a in atts])
             note, note_html = drop.mail_block(
@@ -700,7 +700,7 @@ def _send(request: Request, draft_id: int, payload: dict):
             except drop.DropError as exc:
                 s.rollback()
                 applied = False
-                return err(str(exc))
+                return err(drop.message(exc, lang))
         try:
             row = box.enqueue(s, acc.id, built, draft_id=d.id, ref_message_id=d.ref_message_id, ref_flag=flag)
         except SendRejected as exc:          # the same draft is already on its way (SR5 C5-02)

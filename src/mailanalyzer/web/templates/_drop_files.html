@@ -5,11 +5,16 @@
   {% for f in t.files %}
   {% set href = "/drop/t/" ~ t.token ~ "/f/" ~ f.token %}
   {% set kind = f.view if show else "" %}
+  {% if f.blocked %}
+  <li class="sh-blocked">{{ icon("clip") }} <span class="sh-name">{{ f.name }}</span> <span class="muted small">{{ f.size|size }}</span>
+    <span class="err-text small">{{ _("Gesperrt: Eine Online-Datenbank kennt diese Datei als Schadsoftware ({n} von {total} Prüfprogrammen melden sie).", n=f.blocked[0], total=f.blocked[1]) }}</span></li>
+  {% else %}
   <li{% if show and f.thumb %} class="has-thumb"{% endif %}>
     {%- if show and f.thumb %}{% if kind %}<button type="button" class="sh-thumb sh-view" data-kind="{{ kind }}" data-src="{{ href }}/view" data-href="{{ href }}" data-name="{{ f.name }}" aria-label="{{ _("Ansehen") }}: {{ f.name }}"><img src="{{ href }}/thumb" alt="" loading="lazy"></button>{% else %}<span class="sh-thumb"><img src="{{ href }}/thumb" alt="" loading="lazy"></span>{% endif %}{% endif -%}
     <a class="sh-file" href="{{ href }}" download>{{ icon("clip") }} <span class="sh-name">{{ f.name }}</span></a> <span class="muted small">{{ f.size|size }}</span>
     {%- if kind %} <button type="button" class="link sh-view" data-kind="{{ kind }}" data-src="{{ href }}/view" data-href="{{ href }}" data-name="{{ f.name }}">{{ _("Ansehen") }}</button>{% endif %}
     {%- if kind and f.mime == "image/heic" %} <a class="sh-jpg small" href="{{ href }}/jpg" download title="{{ _("Dieselbe Aufnahme als JPEG in voller Größe, für Geräte, die HEIC nicht lesen") }}">{{ _("als JPG laden") }}</a>{% endif %}</li>
+  {% endif %}
   {% endfor %}
 </ul>
 {% if t.files|length > 1 %}<span class="sh-zip small"><a href="/drop/t/{{ t.token }}/zip" download>{{ _("Alle als ZIP laden") }}</a>

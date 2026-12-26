@@ -35,6 +35,12 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   while it is sent and kept nowhere. The kind of a file is read from its content, never from its name; only
   known kinds are shown, everything else is a download. An admin can switch the preview off. New dependency:
   `pillow-heif`.
+- **Shuttle: unwanted files.** Programs, scripts, shortcuts, disk images and documents with macros are
+  refused by the name of the file – a built-in list of patterns that an admin extends or relaxes – and
+  programs also by their content, so that renaming does not help. The sender is told which pattern applied.
+  Optionally, and off until an admin enters a key of their own, the app asks an online database of known
+  malware about the checksum of each file (nothing else leaves the installation); a file known as malware is
+  blocked for everybody with the reason shown. A file the database does not know is never called clean.
 
 - **Address book: you choose which contacts go to your devices.** A switch per contact, two actions for a
   selection of contacts and two filters in the list decide what phones and tablets are given; a contact

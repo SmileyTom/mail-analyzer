@@ -89,6 +89,21 @@ Bilder, Videos und PDF zeigt die App gleich selbst: Klick auf das Vorschaubild o
 Welche Art eine Datei ist, liest die App aus ihrem Inhalt, nicht aus dem Namen. Was sich nur als Bild
 ausgibt, wird nicht gezeigt. Wer ansieht, hat die Datei für den Absender geladen.
 
+## Was Shuttle nicht annimmt {#abgelehnt}
+
+Programme, Skripte, Verknüpfungen, Abbilder von Datenträgern und Dokumente mit Makros lehnt Shuttle ab. Die
+Meldung nennt das Muster, das gegriffen hat, zum Beispiel `*.exe`. Programme erkennt Shuttle auch an ihrem
+Inhalt: Ein Programm, das sich `urlaub.jpg` nennt, wird ebenfalls abgelehnt. Archive wie ZIP nimmt Shuttle
+an und öffnet sie nicht.
+
+Welche Muster gelten, legt ein Admin fest.
+
+Hat ein Admin die Prüfung gegen eine Online-Datenbank bekannter Schadsoftware eingeschaltet, fragt die App
+nach dem Senden die Prüfsumme jeder Datei dort ab. Die Datei selbst, ihr Name und die Beteiligten verlassen
+die App dabei nicht. Kennt die Datenbank eine Datei als Schadsoftware, ist sie für alle gesperrt, und bei
+der Datei steht der Grund. Steht nichts dabei, heißt das nicht „geprüft und sauber“: Die meisten eigenen
+Dateien kennt die Datenbank schlicht nicht.
+
 ## Frist {#frist}
 
 Jede Sendung hat eine Frist. Ist sie abgelaufen, löscht die App die Dateien; die Mail dazu bleibt, ihr
@@ -145,6 +160,11 @@ Unter [Einstellungen → Shuttle](/settings/shuttle):
 - **Frist:** die übliche und die längste.
 - **Vorschau:** ob die App Bilder, Videos und PDF zeigt und von Bildern ein Vorschaubild anlegt.
   Ausgeschaltet ist jede Datei nur ein Download.
+- **Unerwünschte Dateien:** die mitgelieferte Liste von Mustern, was zusätzlich abgelehnt und was trotzdem
+  angenommen wird. Abschalten lässt sich die Prüfung dort ganz.
+- **Bekannte Schadsoftware:** die Prüfung der Prüfsummen gegen eine Online-Datenbank, ausgeschaltet, bis du
+  einen eigenen Zugangsschlüssel einträgst. Du siehst dort, welche Dateien gesperrt wurden (wer, wann, wie
+  viele Meldungen), nicht ihre Namen.
 - **Adresse in Mails:** Der Link in der Mail beginnt mit der Adresse, unter der ein Admin die App zuletzt
   dafür festgelegt hat. Sie muss auch von unterwegs erreichbar sein.
 

@@ -33,7 +33,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from . import dropremote, dropstore, dropview, secretbox, tenancy
+from . import dropblock, dropremote, dropscan, dropstore, dropview, secretbox, tenancy
 from .dropstore import CHUNK, DirStore, StoreError
 from .dropremote import LoginRefused, RemoteError
 from .models import AppUser, Draft, DropFile, DropItem, DropLog, DropTransfer, Setting, UserSetting, utcnow
@@ -77,6 +77,34 @@ class DropError(ValueError):
 class NotFound(DropError):
     def __init__(self) -> None:
         super().__init__("Nicht gefunden")
+
+
+class Refused(DropError):
+    """Shuttle does not take this file; ``params`` fill the text (what pattern, what kind)."""
+
+    def __init__(self, text: str, **params) -> None:
+        super().__init__(text)
+        self.params = params
+
+
+class Blocked(DropError):
+    """Nobody gets this file any more: an online database knows it as malware."""
+
+    def __init__(self) -> None:
+        super().__init__(BLOCKED)
+
+
+BLOCKED = "Diese Datei ist gesperrt: Eine Online-Datenbank kennt sie als Schadsoftware."
+NAME_REFUSED = "Dateien dieser Art nimmt Shuttle nicht an (Muster {pattern})."
+CONTENT_REFUSED = ("Programme nimmt Shuttle nicht an. Diese Datei ist ihrem Inhalt nach eines ({kind}), "
+                   "auch wenn ihr Name etwas anderes sagt.")
+
+
+def message(exc: Exception, lang: str) -> str:
+    """What an error says to the user, in their language."""
+    from .i18n import t
+    params = {k: (t(v, lang) if k == "kind" else v) for k, v in getattr(exc, "params", {}).items()}
+    return t(str(exc), lang, **params)
 
 
 @dataclass(frozen=True)
@@ -236,6 +264,7 @@ def limits(s: Session, config) -> dict:
             "default_days": d.default_days, "max_days": d.max_days,
             # the usual steps up to the longest term, and always that term and the usual one themselves
             "days": sorted({n for n in DAY_CHOICES if n <= d.max_days} | {d.max_days, d.default_days}),
+            "blocked": dropblock.patterns(config),
             "chunk": CHUNK, "max_files": MAX_FILES}
 
 
@@ -288,6 +317,9 @@ def add_file(s: Session, config, store: DirStore, transfer: DropTransfer, name: 
         raise DropError("Die Größe der Datei fehlt.") from None
     if size <= 0:
         raise DropError("Die Datei ist leer.")
+    pattern = dropblock.match(config, clean_name(name))
+    if pattern:
+        raise Refused(NAME_REFUSED, pattern=pattern)
     if size > d.max_file_mb * MB:
         raise DropError("Die Datei ist größer, als hier für eine Datei erlaubt ist.")
     if len(transfer.files) >= MAX_FILES:
@@ -337,6 +369,10 @@ def put_chunk(s: Session, config, store: DirStore, file: DropFile, index: int, d
         raise DropError("Das Stück hat nicht die erwartete Größe.")
     if sha256 and hashlib.sha256(data).hexdigest() != sha256.strip().lower():
         raise DropError("Das Stück ist beschädigt angekommen. Bitte noch einmal senden.")
+    if index == 0 and config.drop.block:
+        kind = dropblock.content(data[:1 << 20])
+        if kind:        # before anything of it is stored
+            raise Refused(CONTENT_REFUSED, kind=kind)
     key = _unwrap(config, file.token, file.key_box)
     try:
         store.put(file.store_id, index, dropstore.seal(key, file.token, index, file.chunks, data))
@@ -400,7 +436,8 @@ def picture(s: Session, config, store: DirStore, token: str, file_token: str, wh
 def files_of(s: Session, config, token: str) -> list[Opened]:
     """Every file of a transfer I have an item for (for "all of them as one archive")."""
     mine = item(s, token)
-    return [open_file(s, config, token, f["token"]) for f in (mine.summary or {}).get("files", [])]
+    return [open_file(s, config, token, f["token"]) for f in (mine.summary or {}).get("files", [])
+            if not f.get("blocked")]
 
 
 def drop_file(s: Session, file: DropFile) -> list[str]:
@@ -754,7 +791,7 @@ def open_file(s: Session, config, token: str, file_token: str) -> Opened:
     with tenancy.system():
         row = s.execute(select(DropFile.token, DropFile.name, DropFile.mime, DropFile.size, DropFile.key_box,
                                DropFile.store_id, DropFile.chunk_size, DropFile.chunks, DropFile.place,
-                               DropFile.read_at, DropFile.id)
+                               DropFile.read_at, DropFile.id, DropFile.scan)
                         .join(DropTransfer).where(
             DropFile.transfer_id == mine.transfer_id, DropFile.token == file_token, DropFile.state == "ready",
             DropTransfer.state == "ready")).first()
@@ -763,6 +800,8 @@ def open_file(s: Session, config, token: str, file_token: str) -> Opened:
             s.execute(update(DropFile).where(DropFile.id == row.id).values(read_at=now))    # what is fetched stays near
     if row is None:
         raise NotFound()
+    if row.scan == "bad":
+        raise Blocked()
     return Opened(token=row.token, name=row.name, mime=row.mime, size=row.size,
                   key=_unwrap(config, row.token, row.key_box), store_id=row.store_id, chunk_size=row.chunk_size,
                   chunks=row.chunks, place=row.place)
@@ -921,6 +960,91 @@ def hash_pending(s: Session, config, store: DirStore, most: int = 5) -> int:
     return n
 
 
+# ------------------------------------------- the online database of known malware
+SCAN_KEY = "drop_scan"          # Setting: how asking went last, and how often it was asked today
+SCAN_PER_DAY = 450              # the free access allows 500 questions a day
+SCAN_WAIT = {"key": 6 * 3600, "quota": 3600, "down": 600}      # seconds until the next try after an error
+SCAN_ERRORS = {"key": "Die Online-Datenbank lehnt den Schlüssel ab.",
+               "quota": "Die Online-Datenbank nimmt gerade keine Abfragen mehr an (Grenze erreicht).",
+               "down": "Die Online-Datenbank ist gerade nicht erreichbar."}
+_scan_pause: dict = {}
+
+
+def scan_status(s: Session) -> dict:
+    row = s.get(Setting, SCAN_KEY)
+    return dict(row.value or {}) if row is not None else {}
+
+
+def _scan_note(s: Session, **values) -> None:
+    row = s.get(Setting, SCAN_KEY)
+    if row is None:
+        row = Setting(key=SCAN_KEY, value={})
+        s.add(row)
+    row.value = {**(row.value or {}), **values, "at": utcnow().isoformat()}
+    row.updated_at = utcnow()
+
+
+def scan_one(s: Session, config, lookup=None, now: float | None = None) -> str | None:
+    """System context: asks the online database about the next complete file of a sent transfer
+    that was not asked about yet – by its checksum, nothing else. A file enough programs call
+    malware is blocked for everybody. Returns what came of it, None when there was nothing to
+    do (nothing waits, switched off, or a pause after an error)."""
+    d = config.drop
+    if not d.scan:
+        return None
+    key = d.scan_key()
+    mark = hashlib.sha256(key.encode()).hexdigest()
+    now = time.monotonic() if now is None else now
+    if _scan_pause.get("mark") == mark and now < _scan_pause["until"]:
+        return None
+    _scan_pause.clear()
+    f = s.scalar(select(DropFile).join(DropTransfer).where(
+        DropFile.state == "ready", DropFile.sha256.is_not(None), DropFile.scan == "",
+        DropTransfer.state == "ready").order_by(DropFile.id))
+    if f is None:
+        return None
+    today, status = utcnow().date().isoformat(), scan_status(s)
+    asked = int(status.get("count") or 0) if status.get("day") == today else 0
+    if asked >= SCAN_PER_DAY:
+        return None
+    try:
+        found = (lookup or dropscan.lookup)(key, f.sha256)
+    except dropscan.ScanError as exc:
+        log.warning("shuttle: the malware database: %s", exc)
+        _scan_pause.update(mark=mark, until=now + SCAN_WAIT.get(exc.kind, 600))
+        _scan_note(s, ok=False, error=SCAN_ERRORS.get(exc.kind, SCAN_ERRORS["down"]), day=today, count=asked + 1)
+        return exc.kind
+    f.scan_at = utcnow()
+    f.scan_bad, f.scan_total = int(found.get("bad") or 0), int(found.get("total") or 0)
+    f.scan = "unknown" if not found.get("known") else "bad" if f.scan_bad >= d.scan_min else "known"
+    _scan_note(s, ok=True, error="", day=today, count=asked + 1)
+    if f.scan == "bad":
+        _block(s, f)
+    return f.scan
+
+
+def _block(s: Session, f: DropFile) -> None:
+    """Everybody who has the transfer sees that the file is blocked, and why."""
+    log.warning("shuttle: file %s blocked (%d of %d programs call it malware)", f.id, f.scan_bad, f.scan_total)
+    for item_row in s.scalars(select(DropItem).where(DropItem.transfer_id == f.transfer_id)).all():
+        summary = dict(item_row.summary or {})
+        summary["files"] = [{**x, "blocked": [f.scan_bad, f.scan_total], "view": "", "thumb": False}
+                            if x.get("token") == f.token else x for x in summary.get("files", [])]
+        item_row.summary = summary
+        _note(s, item_row.owner_id, "blocked", item_row.token, f.name, f.size, item_row.peer_name or "")
+
+
+def blocked(s: Session) -> list[dict]:
+    """For admins: the files that are blocked – who sent them, when, what the database said.
+    No names of files."""
+    with tenancy.system():
+        rows = s.execute(select(DropFile.owner_id, DropFile.scan_at, DropFile.scan_bad, DropFile.scan_total, DropFile.size)
+                         .where(DropFile.scan == "bad").order_by(DropFile.scan_at.desc()).limit(50)).all()
+    names = _labels(s, sorted({r.owner_id for r in rows}))
+    return [{"from": names.get(r.owner_id, ""), "at": r.scan_at, "bad": r.scan_bad, "total": r.scan_total, "size": r.size}
+            for r in rows]
+
+
 def forget_user(s: Session, uid: int) -> list[str]:
     """System context: a user is deleted – their transfers go, and what they were sent."""
     ids: list[str] = []
@@ -951,7 +1075,8 @@ def overview(s: Session, config, store: DirStore) -> dict:
                                                             if k in ("ok", "error", "at", "objects")}}
     return {"remote": remote, "free_known": dropstore.free_space_known(store.root), "users": rows, "bytes": sum(v[0] for v in per.values()), "files": sum(v[1] for v in per.values()),
             "limit": config.drop.max_total_mb * MB, "free": free, "state": state,
-            "reason": STORE_REASONS.get(state or "", ""), "dir": str(store.root)}
+            "reason": STORE_REASONS.get(state or "", ""), "dir": str(store.root),
+            "scan": {**scan_status(s), "on": config.drop.scan}, "blocked": blocked(s)}
 
 
 def offload_one(s: Session, config, store: DirStore, remote) -> bool:
@@ -1102,6 +1227,13 @@ def loop(live, factory, stop: threading.Event) -> None:
             with_sweep = now - last_sweep >= SWEEP_SECONDS or not last_sweep
             if with_sweep:
                 last_sweep = now
+            if config.drop.scan:
+                # one file a round: its checksum (it is read once for that), then the question
+                with tenancy.system(), session_scope(factory) as s:
+                    if store_state(s, store) is None:
+                        hash_pending(s, config, store, most=1)
+                with tenancy.system(), session_scope(factory) as s:
+                    scan_one(s, config)
             round_remote(config, factory, store, with_sweep, stop)
         except Exception:
             log.exception("tidying shuttle failed")

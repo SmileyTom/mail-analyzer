@@ -50,6 +50,7 @@ EDITABLE: dict[str, tuple[str, ...]] = {
 SECTION_MODELS = {"compose": ComposeConfig, "upload": UploadConfig, "backup": BackupConfig}
 BACKUP_SECRET = "backup_secret"
 DROP_SECRET = "drop_webdav_secret"      # password of the WebDAV store of shared files
+SCAN_SECRET = "drop_scan_secret"        # key for the online database of known malware (Shuttle)
 # never stored in the account record (secrets / file-only settings)
 NOT_STORED = {"password_env", "password_file", "source", "owner_id"}
 
@@ -245,9 +246,23 @@ def save_drop_password(s: Session, key: bytes, password: str | None) -> None:
     bump(s)
 
 
+def save_drop_scan_key(s: Session, key: bytes, value: str | None) -> None:
+    """The key for the online database of known malware (None: forget it)."""
+    data = overlay(s)
+    if value:
+        data[SCAN_SECRET] = secretbox.encrypt(key, value, "drop-scan")
+    else:
+        data.pop(SCAN_SECRET, None)
+    row = s.get(Setting, OVERLAY_KEY) or Setting(key=OVERLAY_KEY)
+    row.value = data
+    row.updated_at = utcnow()
+    s.add(row)
+    bump(s)
+
+
 def reset_sections(s: Session) -> None:
     data = overlay(s)
-    keep = {k: v for k, v in data.items() if k in (BACKUP_SECRET, DROP_SECRET)}
+    keep = {k: v for k, v in data.items() if k in (BACKUP_SECRET, DROP_SECRET, SCAN_SECRET)}
     row = s.get(Setting, OVERLAY_KEY)
     if row is not None:
         row.value = keep
@@ -293,7 +308,7 @@ def sort_accounts_by_name(s: Session, config: AppConfig) -> None:
 # ----------------------------------------------------------- merge & live
 def needs_key(s: Session) -> bool:
     data = overlay(s)
-    return bool(s.scalar(select(AccountRecord.id).limit(1))) or BACKUP_SECRET in data or DROP_SECRET in data
+    return bool(s.scalar(select(AccountRecord.id).limit(1))) or BACKUP_SECRET in data or DROP_SECRET in data or SCAN_SECRET in data
 
 
 def effective(file_cfg: AppConfig, s: Session) -> AppConfig:
@@ -349,6 +364,13 @@ def _effective(file_cfg: AppConfig, s: Session) -> AppConfig:
             drop_cfg._webdav_password = secretbox.decrypt(key, data[DROP_SECRET], "drop-webdav")
         except secretbox.SecretError as exc:
             log.error("password of the WebDAV store: %s", exc)
+            UNREADABLE.add("drop")
+    drop_cfg._scan_key = None
+    if data.get(SCAN_SECRET) and key is not None:
+        try:
+            drop_cfg._scan_key = secretbox.decrypt(key, data[SCAN_SECRET], "drop-scan")
+        except secretbox.SecretError as exc:
+            log.error("key for the malware database: %s", exc)
             UNREADABLE.add("drop")
     update["drop"] = drop_cfg
     return file_cfg.model_copy(update=update)
@@ -440,5 +462,5 @@ SECTION_MODELS["devices"] = DevicesConfig
 from .config import DropConfig  # noqa: E402
 
 EDITABLE["drop"] = ("enabled", "max_file_mb", "max_user_mb", "max_total_mb", "min_free_mb", "default_days", "max_days",
-                    "user_mb", "preview", "webdav_enabled", "webdav_url", "webdav_user", "webdav_folder", "webdav_trash", "cache_mb")
+                    "user_mb", "preview", "block", "block_extra", "block_allow", "scan_enabled", "scan_min", "webdav_enabled", "webdav_url", "webdav_user", "webdav_folder", "webdav_trash", "cache_mb")
 SECTION_MODELS["drop"] = DropConfig

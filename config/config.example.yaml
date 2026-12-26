@@ -70,6 +70,12 @@ drop:
   min_free_mb: 5120         # stays free where the files lie (MA_DROP_DIR)
   default_days: 7           # how long a file is kept unless the sender chooses otherwise
   max_days: 30
+  preview: true             # pictures, films and PDF files are shown in the app
+  block: true               # programs, scripts and the like are refused (list in the app: Settings → Shuttle)
+  # block_extra: ["*.torrent"]
+  # block_allow: ["*.js"]
+  scan_enabled: false       # ask an online database of known malware about the checksum of each file;
+  scan_min: 3               # needs a key (in the app, or MA_DROP_SCAN_KEY); blocked from this many reports
   # A WebDAV store for the files (set up in the app: Settings → Shuttle, the password is stored
   # encrypted there). The directory then only keeps the newest files, up to cache_mb.
   # webdav_enabled: true

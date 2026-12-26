@@ -11,6 +11,7 @@
     "Entfernen": "Remove",
     "Zu groß: Eine Datei darf hier höchstens {size} haben.": "Too large: a file may have at most {size} here.",
     "Die Datei ist leer.": "The file is empty.",
+    "Dateien dieser Art nimmt Shuttle nicht an (Muster {pattern}).": "Shuttle does not take files of this kind (pattern {pattern}).",
     "So viele Dateien passen nicht in eine Sendung.": "That many files do not fit into one transfer.",
     "Dafür reicht dein Platz in Shuttle nicht.": "Your space in Shuttle is not enough for this.",
     "Bitte wähle mindestens einen Empfänger.": "Please choose at least one recipient.",
@@ -114,6 +115,17 @@
     submit.disabled = busy || !picked.length || !anyTo;
   }
 
+  // names Shuttle does not take (the server checks again, and the content too)
+  let BLOCKED = [];
+  try { BLOCKED = JSON.parse(root.dataset.blocked || "[]"); } catch (e) { BLOCKED = []; }
+  function blockedBy(name) {
+    name = String(name).trim().toLowerCase().replace(/[. ]+$/, "");
+    return BLOCKED.find(function (p) {
+      const rx = "^" + p.split("").map(function (c) { return c === "*" ? ".*" : c === "?" ? "." : c.replace(/[.+^${}()|[\]\\]/g, "\\$&"); }).join("") + "$";
+      return new RegExp(rx).test(name);
+    }) || "";
+  }
+
   function add(files) {
     if (busy) return;
     Array.prototype.forEach.call(files, function (file) {
@@ -128,7 +140,9 @@
       row.append(name, " ", meta, " ", bar, " ", note, " ", del);
       const item = { file: file, row: row, bar: bar, note: note, del: del, bad: "" };
       const total = picked.reduce(function (n, p) { return n + (p.bad ? 0 : p.file.size); }, 0);
-      if (!file.size) item.bad = T("Die Datei ist leer.");
+      const pattern = blockedBy(file.name);
+      if (pattern) item.bad = T("Dateien dieser Art nimmt Shuttle nicht an (Muster {pattern}).", { pattern: pattern });
+      else if (!file.size) item.bad = T("Die Datei ist leer.");
       else if (MAX_FILE && file.size > MAX_FILE) item.bad = T("Zu groß: Eine Datei darf hier höchstens {size} haben.", { size: size(MAX_FILE) });
       else if (picked.length >= MAX_FILES) item.bad = T("So viele Dateien passen nicht in eine Sendung.");
       else if (total + file.size > FREE) item.bad = T("Dafür reicht dein Platz in Shuttle nicht.");

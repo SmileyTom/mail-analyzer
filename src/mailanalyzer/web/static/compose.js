@@ -22,6 +22,7 @@
     "Entwurf löschen?": "Delete draft?",
     "größer, als hier für eine Datei erlaubt ist": "larger than a file may be here",
     "Die Datei ist leer.": "The file is empty.",
+    "Dateien dieser Art nimmt Shuttle nicht an (Muster {pattern}).": "Shuttle does not take files of this kind (pattern {pattern}).",
     "An Benutzer dieser Installation gehen große Dateien per Shuttle: Trage zuerst die Empfänger ein.":
       "Large files go to users of this installation by Shuttle: enter the recipients first.",
     "Die Empfänger bekommen mit der Mail einen Link statt der Dateien. Die Dateien liegen verschlüsselt bei der App und verschwinden nach der Frist.":
@@ -384,6 +385,8 @@
     files.forEach(function (file) {
       const shuttle = byShuttle();
       if (shuttle) {
+        const pattern = blockedBy(file.name);
+        if (pattern) { problems.push(file.name + ": " + T("Dateien dieser Art nimmt Shuttle nicht an (Muster {pattern}).").replace("{pattern}", pattern)); return; }
         if (file.size > sh.max_file) { problems.push(file.name + " (" + fileSize(file.size) + "): " + T("größer, als hier für eine Datei erlaubt ist")); return; }
         if (!file.size) { problems.push(file.name + ": " + T("Die Datei ist leer.")); return; }
       } else {
@@ -418,6 +421,13 @@
   let sh = null, shTimer = null;
   if (viaRow) { try { sh = JSON.parse(viaRow.dataset.state); } catch (e) { sh = null; } }
   function byShuttle() { return !!(sh && sh.allowed && sh.via === "shuttle"); }
+  function blockedBy(name) {                  // names Shuttle does not take (the server checks again)
+    name = String(name).trim().toLowerCase().replace(/[. ]+$/, "");
+    return ((sh && sh.blocked) || []).find(function (p) {
+      const rx = "^" + p.split("").map(function (c) { return c === "*" ? ".*" : c === "?" ? "." : c.replace(/[.+^${}()|[\]\\]/g, "\\$&"); }).join("") + "$";
+      return new RegExp(rx).test(name);
+    }) || "";
+  }
   function viaShow() {
     if (!viaRow || !sh) return;
     const any = attList.children.length > 0, held = sh.files.length > 0;

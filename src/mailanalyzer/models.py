@@ -1664,6 +1664,12 @@ class DropFile(Base):
     # the file exists – also when its pieces only lie in the WebDAV store.
     has_thumb: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     has_view: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # what an online database of known malware says about the checksum of the file (only where an admin
+    # switched that on): "" not asked | unknown | known | bad – then nobody gets the file any more
+    scan: Mapped[str] = mapped_column(String(8), default="", server_default="", index=True)
+    scan_bad: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    scan_total: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    scan_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     transfer: Mapped[DropTransfer] = relationship(back_populates="files")

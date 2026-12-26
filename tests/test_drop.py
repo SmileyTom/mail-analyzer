@@ -25,8 +25,8 @@ def limits(c, **over):
     """The admin's settings page, as the browser sends it."""
     sign_in(c, 1)
     data = {"enabled": "on", "max_file_gb": "1", "max_user_gb": "2", "max_total_gb": "4", "min_free_gb": "0",
-            "default_days": "7", "max_days": "30", "preview": "on", "cache_gb": "10", "webdav_folder": "mail-analyzer-shuttle", **over}
-    for key in ("enabled", "preview"):
+            "default_days": "7", "max_days": "30", "preview": "on", "block": "on", "cache_gb": "10", "webdav_folder": "mail-analyzer-shuttle", **over}
+    for key in ("enabled", "preview", "block"):
         if data.get(key) is None:
             del data[key]
     return c.post("/settings/shuttle", headers=JSON, data=data)
@@ -1122,3 +1122,156 @@ def test_pictures_films_and_pdf_are_shown_everything_else_is_a_download(two):  #
     with tenancy.system(), two.app.state.factory() as s:
         row = s.scalar(select(DropFile).where(DropFile.name == "neu.jpg"))
         assert row.mime == "image/jpeg" and not row.has_thumb and store.get_extra(row.store_id, "thumb") is None
+
+
+# ------------------------------------------- files Shuttle does not take, known malware
+PE = b"MZ" + b"\x00" * 58 + (128).to_bytes(4, "little") + b"\x00" * 64 + b"PE\x00\x00" + b"\x00" * 300
+ELF = b"\x7fELF\x02\x01\x01" + b"\x00" * 300
+MACHO = b"\xcf\xfa\xed\xfe" + b"\x00" * 300
+
+
+def test_names_and_contents_shuttle_does_not_take():
+    from mailanalyzer import dropblock
+    from mailanalyzer.config import DropConfig
+
+    class C:
+        drop = DropConfig()
+    for name in ("setup.exe", "Bild.JPG.EXE", "x.exe. ", "a.scr", "lies.docm", "start.sh", "x.lnk", "abbild.iso", "a.js", "App.dmg"):
+        assert dropblock.match(C, name), name
+    for name in ("foto.jpg", "exe.txt", "archiv.zip", "brief.docx", "film.mp4", "notes.shx", "js"):
+        assert dropblock.match(C, name) is None, name
+    C.drop = DropConfig(block_extra="*.torrent\nGeheim*, *.exe", block_allow=["*.js", "*.iso"])
+    assert C.drop.block_extra == ["*.torrent", "geheim*", "*.exe"]
+    assert dropblock.match(C, "a.js") is None and dropblock.match(C, "x.iso") is None
+    assert dropblock.match(C, "film.TORRENT") == "*.torrent" and dropblock.match(C, "Geheimnis.pdf") == "geheim*"
+    assert dropblock.patterns(C).count("*.exe") == 1
+    C.drop = DropConfig(block=False, block_extra=["*.torrent"])
+    assert dropblock.patterns(C) == [] and dropblock.match(C, "setup.exe") is None
+    for bad in ("a/b", "  \x01", "***", "x" * 90):
+        with pytest.raises(ValueError):
+            DropConfig(block_extra=[bad])
+    # programs by their first bytes, whatever they are called
+    assert dropblock.content(PE) == "Windows" and dropblock.content(ELF) == "Linux" and dropblock.content(MACHO) == "macOS"
+    assert dropblock.content(b"\xca\xfe\xba\xbe\x00\x00\x00\x02" + b"\x00" * 40) == "macOS"
+    assert dropblock.content(b"\xca\xfe\xba\xbe\x00\x00\x00\x41" + b"\x00" * 40) == "Java"
+    assert dropblock.content(b"L\x00\x00\x00\x01\x14\x02\x00" + b"\x00" * 40) == "Windows-Verknüpfung"
+    for fine in (b"MZ ist ein Kennzeichen" + b" " * 80, picture("JPEG"), PDF, b"PK\x03\x04" + b"\x00" * 80, b"", b"MZ"):
+        assert dropblock.content(fine) is None
+
+
+def test_unwanted_files_are_refused_with_the_reason(two):  # noqa: F811
+    limits(two)
+    sign_in(two, 1)
+    assert "*.exe" in two.get("/drop/api/state", headers=JSON).json()["limits"]["blocked"]
+    assert "data-blocked=" in two.get("/shuttle").text and "*.exe" in two.get("/shuttle").text
+    token = two.post("/drop/api/transfers", headers=JSON, json={"recipients": [2]}).json()["token"]
+    add = lambda name, size=400: two.post(f"/drop/api/transfers/{token}/files", headers=JSON, json={"name": name, "size": size})  # noqa: E731
+    # by the name: refused before anything is uploaded, and the pattern is named
+    r = add("Rechnung.pdf.exe")
+    assert r.status_code == 400 and "Muster *.exe" in r.json()["error"]
+    r = two.post(f"/drop/api/transfers/{token}/files", headers={**JSON, "accept-language": "en"}, json={"name": "x.docm", "size": 4})
+    assert r.status_code == 400
+    # by the content: a program called a picture is refused with the first piece, and nothing of it is kept
+    for name, body, kind in (("urlaub.jpg", PE, "Windows"), ("daten.bin", ELF, "Linux"), ("lied.mp3", MACHO, "macOS")):
+        made = add(name, len(body)).json()
+        r = two.put(f"/drop/api/files/{made['token']}/chunks/0", headers=ORIGIN, content=body)
+        assert r.status_code == 400 and f"({kind})" in r.json()["error"] and "Programme nimmt Shuttle nicht an" in r.json()["error"]
+        two.post(f"/drop/api/files/{made['token']}/remove", headers=JSON)
+    assert pieces(two) == []
+    # what only starts like one is taken
+    made = add("text.txt", 100).json()
+    assert two.put(f"/drop/api/files/{made['token']}/chunks/0", headers=ORIGIN, content=b"MZ" + b"x" * 98).status_code == 200
+    # the admin's list: more patterns, exceptions, and what is no pattern is refused in words
+    assert limits(two, block_extra="*.torrent\nGeheim*", block_allow="*.js").json() == {"ok": True}
+    sign_in(two, 1)
+    assert add("film.torrent").status_code == 400 and add("geheim.txt").status_code == 400 and add("skript.js").status_code == 200
+    r = limits(two, block_extra="a/b")
+    assert r.status_code == 400 and "kein Muster" in r.json()["error"]
+    page = two.get("/settings/shuttle").text
+    assert "Unerwünschte Dateien" in page and "*.torrent\ngeheim*</textarea>" in page and "Mitgelieferte Liste" in page
+    # switched off: everything is taken again
+    limits(two, block=None)
+    sign_in(two, 1)
+    made = add("setup.exe", len(PE))
+    assert made.status_code == 200
+    assert two.put(f"/drop/api/files/{made.json()['token']}/chunks/0", headers=ORIGIN, content=PE).status_code == 200
+    # from the mail editor: the same check when the attachments become files of the transfer
+    limits(two)
+    with_sending(two)
+    sign_in(two, 1)
+    draft = new_draft(two, to="box2@example.org", subject="x", body="y")
+    attach(two, draft, "werkzeug.exe", b"kein Programm")
+    assert "*.exe" in two.post(f"/compose/{draft}/shuttle", headers=JSON, json={}).json()["shuttle"]["blocked"]
+    r = two.post(f"/compose/{draft}/send", headers=JSON, json={"confirm": True})
+    assert r.status_code == 400 and "Muster *.exe" in r.json()["error"]
+
+
+def test_a_file_known_as_malware_is_blocked_for_everybody(two):  # noqa: F811
+    import io
+    import zipfile
+    from mailanalyzer import appconfig, dropscan
+    limits(two)
+    sign_in(two, 1)
+    token, files = upload(two, 1, [2], {"harmlos.txt": b"alles gut", "boese.bin": b"sehr boese", "neu.txt": b"nie gesehen"})
+    config, factory, store = two.app.state.config, two.app.state.factory, store_of(two)
+    asked = []
+
+    def fake(key, sha):
+        asked.append((key, sha))
+        return {hashlib.sha256(b"alles gut").hexdigest(): {"known": True, "bad": 1, "total": 70},
+                hashlib.sha256(b"sehr boese").hexdigest(): {"known": True, "bad": 41, "total": 70}}.get(sha, {"known": False})
+    # off by default, and without a key nothing is asked
+    with tenancy.system(), factory() as s:
+        drop.hash_pending(s, config, store)
+        assert drop.scan_one(s, config, fake) is None and asked == []
+        s.commit()
+    assert limits(two, scan_enabled="on").json() == {"ok": True}
+    page = two.get("/settings/shuttle").text
+    assert "Ohne Zugangsschlüssel wird nichts geprüft." in page
+    assert limits(two, scan_enabled="on", scan_key="schluessel-123", scan_min="3").json() == {"ok": True}
+    config = two.app.state.config
+    assert config.drop.scan and config.drop.scan_key() == "schluessel-123"
+    page = two.get("/settings/shuttle").text
+    assert "schluessel-123" not in page and "Ein Schlüssel ist gespeichert" in page
+    with tenancy.system(), factory() as s:
+        assert "schluessel-123" not in str(appconfig.overlay(s))            # stored encrypted
+        drop._scan_pause.clear()
+        assert [drop.scan_one(s, config, fake) for _ in range(4)] == ["known", "bad", "unknown", None]
+        s.commit()
+    # only checksums left the house
+    assert {k for k, _ in asked} == {"schluessel-123"} and all(re.fullmatch(r"[0-9a-f]{64}", sha) for _, sha in asked)
+    # the receiver: the blocked file is named with the reason and cannot be had in any way
+    sign_in(two, 2)
+    shown = {f["name"]: f for f in two.get("/drop/api/items", headers=JSON).json()["items"][0]["files"]}
+    assert shown["boese.bin"]["blocked"] == [41, 70] and "blocked" not in shown["harmlos.txt"] and "blocked" not in shown["neu.txt"]
+    page = two.get("/shuttle").text
+    assert "41 von 70 Prüfprogrammen" in page and f"/f/{files['boese.bin']}" not in page and f"/f/{files['harmlos.txt']}" in page
+    assert "geprüft" not in page.split("Verlauf")[0].lower()           # unknown or harmless is not called clean
+    r = two.get(f"/drop/t/{token}/f/{files['boese.bin']}")
+    assert r.status_code == 403 and "gesperrt" in r.text and b"sehr boese" not in r.content
+    assert two.get(f"/drop/t/{token}/f/{files['boese.bin']}/view").status_code == 403
+    assert two.get(f"/drop/t/{token}/f/{files['harmlos.txt']}").content == b"alles gut"
+    z = zipfile.ZipFile(io.BytesIO(two.get(f"/drop/t/{token}/zip").content))
+    assert sorted(z.namelist()) == ["harmlos.txt", "neu.txt"]
+    # the sender sees it too, and the admin – without the name of the file
+    sign_in(two, 1)
+    page = two.get("/shuttle").text
+    assert "41 von 70 Prüfprogrammen" in page and "Gesperrt (als Schadsoftware bekannt)" in page
+    page = two.get("/settings/shuttle").text
+    assert "41 von 70 Prüfprogrammen" in page and "Abfragen heute" in page and "boese.bin" not in page
+    # a refused key: said to the admin, and not tried again and again
+    def refused(key, sha):
+        asked.append("x")
+        raise dropscan.ScanError("key")
+    upload(two, 1, [2], {"noch.txt": b"eins mehr"})
+    before = len(asked)
+    with tenancy.system(), factory() as s:
+        drop.hash_pending(s, config, store)
+        assert [drop.scan_one(s, config, refused, now=100.0), drop.scan_one(s, config, refused, now=200.0)] == ["key", None]
+        s.commit()
+    assert len(asked) == before + 1
+    sign_in(two, 1)
+    assert "lehnt den Schlüssel ab" in two.get("/settings/shuttle").text
+    # the answer of the database, as it comes over the wire
+    with pytest.raises(ValueError):
+        dropscan.lookup("k", "kein-hash")

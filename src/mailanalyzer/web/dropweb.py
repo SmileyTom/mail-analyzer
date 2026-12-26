@@ -15,7 +15,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from pydantic import ValidationError
 
-from .. import appconfig, drop, dropstore, tenancy
+from .. import appconfig, drop, dropblock, dropstore, tenancy
 from ..db import session_scope
 from ..i18n import t as translate
 from ..settings import effective_ui
@@ -47,7 +47,7 @@ def _closed(request: Request) -> JSONResponse | None:
 def _fail(request: Request, exc: Exception) -> JSONResponse:
     if isinstance(exc, drop.NotFound):
         return _missing(request)
-    return JSONResponse({"ok": False, "error": translate(str(exc), _lang(request))}, status_code=400)
+    return JSONResponse({"ok": False, "error": drop.message(exc, _lang(request))}, status_code=400)
 
 
 def _iso(d) -> str | None:
@@ -373,7 +373,8 @@ def _page(request: Request, focus: str = ""):
 
 
 LOG_LABELS = {"sent": "Gesendet", "received": "Erhalten", "loaded": "Geladen", "fetched": "Vom Empfänger geladen",
-              "removed": "Entfernt", "withdrawn": "Vom Absender zurückgezogen", "expired": "Abgelaufen"}
+              "removed": "Entfernt", "withdrawn": "Vom Absender zurückgezogen", "expired": "Abgelaufen",
+              "blocked": "Gesperrt (als Schadsoftware bekannt)"}
 
 
 @router.get("/shuttle", response_class=HTMLResponse)
@@ -450,6 +451,8 @@ def as_jpeg(request: Request, token: str, file_token: str):
                 return Response(status_code=404)
             drop.loaded(s, token, opened)
         data = dropview.to_jpeg(b"".join(drop.read(config, store, opened)))
+    except drop.Blocked as exc:
+        return _blocked(request, exc)
     except drop.DropError:
         return Response(status_code=404)
     except dropstore.StoreError:
@@ -459,6 +462,11 @@ def as_jpeg(request: Request, token: str, file_token: str):
         return Response(status_code=415)
     return Response(data, media_type="application/octet-stream", headers={
         "Content-Disposition": content_disposition(dropview.jpeg_name(opened.name)), "X-Content-Type-Options": "nosniff"})
+
+
+def _blocked(request: Request, exc: Exception) -> Response:
+    return Response(drop.message(exc, _lang(request)), status_code=403, media_type="text/plain; charset=utf-8",
+                    headers={"X-Content-Type-Options": "nosniff"})
 
 
 def _serve(request: Request, token: str, file_token: str, shown: bool):
@@ -490,6 +498,8 @@ def _serve(request: Request, token: str, file_token: str, shown: bool):
             start, end = rng or (0, opened.size - 1)
             if start == 0:
                 drop.loaded(s, token, opened)
+    except drop.Blocked as exc:
+        return _blocked(request, exc)
     except drop.DropError:
         return Response(status_code=404)
     parts = drop.read(config, store, opened, start, end)
@@ -638,6 +648,7 @@ def settings_page(request: Request, saved: int = 0, error: str = "", checked: st
         "own": {uid: _gb(mb) for uid, mb in d.user_mb.items()},
         "base": base, "here": str(request.base_url).rstrip("/"),
         "cache_gb": _gb(d.cache_mb), "password_set": bool(d.webdav_password()),
+        "scan_key_set": bool(d.scan_key()), "block_defaults": dropblock.DEFAULTS,
         "password_unreadable": "drop" in appconfig.UNREADABLE,
         "checked": checked if checked in ("ok", "trash") else "", "ranges": bool(ranges),
     })
@@ -706,6 +717,9 @@ async def settings_save(request: Request):
             "default_days": int(form.get("default_days") or 0),
             "max_days": int(form.get("max_days") or 0),
             "preview": form.get("preview") == "on",
+            "block": form.get("block") == "on",
+            "block_extra": str(form.get("block_extra") or ""), "block_allow": str(form.get("block_allow") or ""),
+            "scan_enabled": form.get("scan_enabled") == "on", "scan_min": int(form.get("scan_min") or request.app.state.config.drop.scan_min),
             "user_mb": {int(k[5:]): _mb(v) for k, v in form.items()
                         if k.startswith("user_") and k[5:].isdigit() and str(v).strip()},
             "webdav_enabled": form.get("webdav_enabled") == "on",
@@ -713,6 +727,7 @@ async def settings_save(request: Request):
             "webdav_folder": str(form.get("webdav_folder") or ""), "webdav_trash": str(form.get("webdav_trash") or ""),
             "cache_mb": _mb(form.get("cache_gb")),
         }
+        scan_key = str(form.get("scan_key") or "").strip()
         password = str(form.get("webdav_password") or "")
         config = request.app.state.config
         if values["webdav_enabled"] and not (values["webdav_url"] and values["webdav_user"] and values["webdav_folder"]
@@ -721,6 +736,8 @@ async def settings_save(request: Request):
         with tenancy.system(), session_scope(request.app.state.factory) as s:
             if password:
                 appconfig.save_drop_password(s, appconfig.key_for(config), password)
+            if scan_key:
+                appconfig.save_drop_scan_key(s, appconfig.key_for(config), scan_key)
             appconfig.save_sections(s, request.app.state.live.file_cfg, {"drop": values})
     except ValidationError as exc:
         message = "; ".join(translate(str(e.get("msg", "")).removeprefix("Value error, "), lang) for e in exc.errors())

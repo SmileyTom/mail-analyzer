@@ -7,7 +7,7 @@
 {%- endmacro %}
 {% import "_drop_files.html" as dropfiles with context %}
 {% block content %}
-<main class="page shuttle" data-chunk="{{ limits.chunk }}" data-max-file="{{ limits.max_file }}" data-max-files="{{ limits.max_files }}" data-free="{{ [limits.max_user - limits.used, 0]|max }}" data-mail="{{ 1 if can_mail else 0 }}">
+<main class="page shuttle" data-chunk="{{ limits.chunk }}" data-max-file="{{ limits.max_file }}" data-max-files="{{ limits.max_files }}" data-free="{{ [limits.max_user - limits.used, 0]|max }}" data-mail="{{ 1 if can_mail else 0 }}" data-blocked='{{ limits.blocked|tojson }}'>
   <h1>{{ icon("shuttle") }} {{ _("Shuttle") }}</h1>
   <p class="s-intro">{{ _("Gib anderen Benutzern Dateien, ohne sie an eine Mail zu hängen. Sie liegen verschlüsselt bei der App und verschwinden, wenn ihre Frist abgelaufen ist.") }} {{ help_link("shuttle") }}</p>
   {% if not found %}<p class="notice" role="alert">{{ _("Diese Sendung gibt es nicht mehr: Sie ist abgelaufen, wurde gelöscht oder war nicht für dich bestimmt.") }}</p>{% endif %}
