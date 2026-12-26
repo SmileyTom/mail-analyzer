@@ -416,11 +416,12 @@ def test_shuttle_shows_pictures_next_to_the_names(two):  # noqa: F811
         dora, _ = users.create_user(s, "dora", "Dora Engel")
         s.commit()
         cid, did = carl.id, dora.id
-        with tenancy.as_user(2):
+        with tenancy.as_user(2):                # each as its owner: the database lets nobody else write it
             avatars.set_builtin(s, s.get(AppUser, 2), "ampel")                 # a moving one
+            s.commit()
         with tenancy.as_user(cid):
             sha = avatars.set_upload(s, s.get(AppUser, cid), moving()).sha256  # an own, moving one
-        s.commit()
+            s.commit()
     upload(two, 1, [2], {"an-anna.txt": b"eins"})
     upload(two, 1, [2, cid], {"an-zwei.txt": b"zwei"})
     upload(two, 1, [2, cid, did], {"an-drei.txt": b"drei"})
@@ -480,3 +481,38 @@ def test_pictures_where_users_are_listed(two):  # noqa: F811
     assert re.search(owl + "<strong>Anna</strong>", users_page)
     assert '<span class="av av-t1 av-s" aria-hidden="true">A</span> <strong>admin</strong>' in users_page
     assert re.search(r"<h2>" + owl + "Anna", two.get("/contacts/sharing").text)
+
+
+# ------------------------------------------------------ taking it along
+def test_the_picture_travels_with_the_export_and_never_overwrites(two):  # noqa: F811
+    from mailanalyzer import transfer
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        assert "profile" not in transfer.export_data(s)                      # initials: nothing to take along
+        avatars.set_builtin(s, s.get(AppUser, 1), "kaffee")
+        s.commit()
+        chosen = transfer.export_data(s)
+        assert chosen["profile"] == {"builtin": "kaffee"}
+        made = avatars.set_upload(s, s.get(AppUser, 1), moving())
+        s.commit()
+        own = transfer.export_data(s)
+        assert set(own["profile"]) == {"picture"}
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        anna = s.get(AppUser, 2)
+        assert transfer.import_data(s, chosen)["picture"] is True and anna.avatar == "b:kaffee"
+        s.commit()
+        assert transfer.import_data(s, own)["picture"] is False and anna.avatar == "b:kaffee"     # she has one: it stays
+        avatars.clear(s, anna)
+        s.commit()
+        assert transfer.import_data(s, own)["picture"] is True
+        s.commit()
+        row = s.get(UserAvatar, 2)
+        assert anna.avatar == "u:" + row.sha256 and row.animated and Image.open(io.BytesIO(row.data)).n_frames == 4
+        assert row.user_id == 2 and s.get(UserAvatar, 1).sha256 == made.sha256                    # drawn anew, as hers
+        avatars.clear(s, anna)
+        s.commit()
+        # what is no picture, no known key or too much is left out; the rest of the import still counts
+        for bad in ({"builtin": "../x"}, {"picture": "kein base64 !!"}, {"picture": "QUJD"}, {"picture": "A" * 8_000_000},
+                    {"picture": 5}, "text", None, []):
+            stats = transfer.import_data(s, {**chosen, "profile": bad})
+            assert stats["picture"] is False and anna.avatar is None, bad
+        assert transfer.import_data(s, {k: v for k, v in chosen.items() if k != "profile"})["picture"] is False

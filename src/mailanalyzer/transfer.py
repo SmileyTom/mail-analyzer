@@ -1,5 +1,5 @@
 """Take your own data along: tags, saved searches, contacts with their
-expectations and the display settings as one JSON file.
+expectations, the display settings and the profile picture as one JSON file.
 
 Meant for moving to another installation (or another user on the same one):
 the mails themselves come again from the mail server; tags are put back on
@@ -15,10 +15,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from . import __version__
+from . import avatars, tenancy
 from . import contactfields as cf
 from . import contacts as cs
 from . import tags as tagging
-from .models import (Contact, ContactAddress, ContactDomain, ContactPhone, ContactPostal, ContactUrl, Message,
+from .models import (AppUser, Contact, ContactAddress, ContactDomain, ContactPhone, ContactPostal, ContactUrl, Message,
                      MessageTag, SavedSearch, Tag)
 from pydantic import ValidationError
 
@@ -62,9 +63,14 @@ def export_data(s: Session) -> dict:
             {"address": a.address, "label": a.label, "expect_mode": a.expect_mode, "expect_dmarc": a.expect_dmarc,
              "expect_dkim": a.expect_dkim, "expect_spf": a.expect_spf,
              "tags": _names(a), "inherit_tags": a.inherit_tags, "new": a.is_new} for a in c.addresses]})
-    return {"format": FORMAT, "version": VERSION, "app_version": __version__,
-            "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "tags": tags, "searches": searches, "contacts": people, "display": user_value(s, UI_KEY)}
+    out = {"format": FORMAT, "version": VERSION, "app_version": __version__,
+           "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+           "tags": tags, "searches": searches, "contacts": people, "display": user_value(s, UI_KEY)}
+    me = s.get(AppUser, tenancy.owner_default())
+    picture = avatars.dump(s, me) if me is not None else None
+    if picture:
+        out["profile"] = picture
+    return out
 
 
 def _names(owner) -> list[str]:
@@ -98,7 +104,8 @@ def check(data) -> dict:
 def import_data(s: Session, data: dict, display: bool = False) -> dict:
     """Adds what is missing; returns counts for the confirmation."""
     data = check(data)
-    stats = {"tags": 0, "tagged": 0, "searches": 0, "contacts": 0, "addresses": 0, "skipped": 0, "display": False}
+    stats = {"tags": 0, "tagged": 0, "searches": 0, "contacts": 0, "addresses": 0, "skipped": 0, "display": False,
+             "picture": False}
 
     existing = {t.name.lower(): t for t in s.scalars(select(Tag))}
     for item in _list(data, "tags"):
@@ -264,4 +271,7 @@ def import_data(s: Session, data: dict, display: bool = False) -> dict:
                 values[KNOWN_TABS] = tabs
             set_user_value(s, UI_KEY, values)
             stats["display"] = True
+    me = s.get(AppUser, tenancy.owner_default())
+    if me is not None and "profile" in data:
+        stats["picture"] = avatars.take_over(s, me, data["profile"])
     return stats

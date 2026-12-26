@@ -246,6 +246,44 @@ def find(s: Session, sha: str) -> UserAvatar | None:
     return s.scalar(select(UserAvatar).where(UserAvatar.sha256 == sha).limit(1))     # not limited to its owner
 
 
+# ------------------------------------------------- taking it along (transfer.py)
+def dump(s: Session, user: AppUser) -> dict | None:
+    """The user's picture for the export file: the key of one that comes with the app, or the
+    own picture as the app drew it. Nothing for the initials."""
+    kind, _, value = (user.avatar or "").partition(":")
+    if kind == "b" and value in _BUILTIN:
+        return {"builtin": value}
+    row = _row(s, user.id) if kind == "u" else None
+    if row is not None:
+        import base64
+        return {"picture": base64.b64encode(row.data).decode("ascii")}
+    return None
+
+
+def take_over(s: Session, user: AppUser, dumped) -> bool:
+    """A picture from an export file – only for a user who has chosen none (an import adds, it
+    overwrites nothing). An own picture is drawn anew like any file from outside."""
+    if user.avatar or not isinstance(dumped, dict):
+        return False
+    try:
+        if isinstance(dumped.get("builtin"), str):
+            set_builtin(s, user, dumped["builtin"])
+            return True
+        text = dumped.get("picture")
+        if isinstance(text, str) and 0 < len(text) <= MAX_BYTES * 4 // 3 + 4:
+            import base64
+            import binascii
+            try:
+                raw = base64.b64decode(text, validate=True)
+            except (binascii.Error, ValueError):
+                return False
+            set_upload(s, user, raw)
+            return True
+    except AvatarError:
+        pass
+    return False
+
+
 # ------------------------------------------------------------ how it is shown
 def view(user_id: int | None, name: str, avatar: str | None, static_url=None) -> dict:
     """What a page needs to show somebody: the picture's addresses, or the initials.

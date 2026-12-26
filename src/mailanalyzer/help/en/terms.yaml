@@ -739,3 +739,10 @@ shuttle:
     Files for other users of this installation that do not travel as mail attachments. They lie
     encrypted with the app and are deleted when their time is over.
   more: shuttle
+
+profile:
+  title: Profile
+  text: >-
+    Your picture and your display name. The picture stands in the menu bar, next to your name for other
+    users of this installation and on the sign-in page after the first step.
+  more: profile

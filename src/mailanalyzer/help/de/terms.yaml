@@ -746,3 +746,10 @@ shuttle:
     Dateien für andere Benutzer dieser Installation, die nicht als Anhang einer Mail reisen. Sie
     liegen verschlüsselt bei der App und werden gelöscht, wenn ihre Frist abgelaufen ist.
   more: shuttle
+
+profile:
+  title: Profil
+  text: >-
+    Dein Bild und dein Anzeigename. Das Bild steht in der Menüleiste, neben deinem Namen bei anderen
+    Benutzern dieser Installation und bei der Anmeldung nach dem ersten Schritt.
+  more: profile

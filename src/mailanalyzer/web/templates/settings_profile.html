@@ -16,7 +16,7 @@
     <div class="pf-who"><strong class="pf-name">{{ me.label }}</strong>
       <span class="muted">{{ _("Benutzername") }}: {{ username }}</span></div>
   </div>
-  <p class="s-intro">{{ _("Dein Bild steht oben in der Menüleiste und dort, wo andere Benutzer dieser Installation deinen Namen sehen. Bei der Anmeldung zeigt es dir nach dem ersten Schritt, dass du an der richtigen Stelle bist.") }}</p>
+  <p class="s-intro">{{ _("Dein Bild steht oben in der Menüleiste und dort, wo andere Benutzer dieser Installation deinen Namen sehen. Bei der Anmeldung zeigt es dir nach dem ersten Schritt, dass du an der richtigen Stelle bist.") }} {{ help_link("profile") }}</p>
 
   <h3 class="s-section" id="picture">{{ _("Profilbild") }}</h3>
   <form method="post" action="/settings/profile/avatar" class="pf-gallery" aria-label="{{ _("Mitgelieferte Bilder") }}">
