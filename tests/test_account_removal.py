@@ -15,7 +15,8 @@ from mailanalyzer.config import AccountConfig, AppConfig, BackupConfig
 from mailanalyzer.db import session_scope
 from mailanalyzer.models import (Account, BackupState, Folder, Location, Message, MessageAccess, Setting, SyncRun,
                                  utcnow)
-from mailanalyzer.sync import AccountSyncer
+from mailanalyzer.models import grant
+from mailanalyzer.sync import AccountSyncer, SyncStopped
 from mailanalyzer.worker_control import RETRY_PREFIX
 
 from fake_imap import FakeIMAP, make_raw
@@ -170,3 +171,109 @@ def test_backup_service_removes_only_that_mailbox_s_archives(tmp_path, factory, 
     (target / "users" / "user-7" / "gone").mkdir(parents=True)
     (target / "users" / "user-7" / "gone" / "2024.7z").write_bytes(b"x")
     assert runner.purge("gone", 7) == 1 and not (target / "users" / "user-7" / "gone").exists()
+
+
+# ------------------------------------------------- a sync that runs into a removal
+def test_worker_sync_does_not_bring_a_deleted_mailbox_back(factory, store, clock, monkeypatch):
+    """The worker learns of a removal seconds later; a sync starting in between found no row
+    and created it again – with the deleted user as its owner."""
+    monkeypatch.setenv("TEST_PW", "secret")
+    cfg = AccountConfig(id="gone", preset="gmx", username="gone@gmx.de", password_env="TEST_PW")
+    imap = FakeIMAP()
+    imap.add("INBOX", make_raw(1))
+    with pytest.raises(SyncStopped):
+        AccountSyncer(cfg, factory, store, clock=clock, create_account=False).run(imap)
+    with tenancy.system(), factory() as s:
+        assert s.get(Account, "gone") is None
+        assert s.scalar(select(Folder.id)) is None and s.scalar(select(Message.id)) is None
+
+
+def test_sync_ends_quietly_when_its_mailbox_goes_meanwhile(factory, store, clock, monkeypatch):
+    monkeypatch.setenv("TEST_PW", "secret")
+    cfg = _sync(factory, store, clock, "gone", 1)
+    syncer = AccountSyncer(cfg, factory, store, clock=clock, create_account=False)
+
+    def removed_now(client, stats):
+        with session_scope(factory) as s:
+            users.purge_account(s, "gone")
+        raise RuntimeError("write into rows that are gone")
+    monkeypatch.setattr(syncer, "_sync_folder_list", removed_now)
+    with pytest.raises(SyncStopped):
+        syncer.run(FakeIMAP())
+    with tenancy.system(), factory() as s:
+        assert s.get(Account, "gone") is None
+
+
+# --------------------------------------------------- content nobody has any more
+def _orphans(factory, store, clock, *numbers: int) -> dict[int, str]:
+    """Mails of a mailbox that was removed for good: id → sha256."""
+    _sync(factory, store, clock, "gone", *numbers)
+    with session_scope(factory) as s:
+        users.purge_account(s, "gone")
+    with tenancy.system(), factory() as s:
+        found = dict(s.execute(select(Message.id, Message.sha256)).all())
+    assert len(found) == len(numbers) and all(store.path(sha).exists() for sha in found.values())
+    return found
+
+
+def test_purge_orphans_removes_rows_and_files(factory, store, clock, monkeypatch):
+    monkeypatch.setenv("TEST_PW", "secret")
+    found = _orphans(factory, store, clock, 1, 2, 3)
+    assert users.purge_orphans(factory, store, batch=2) == 3
+    with tenancy.system(), factory() as s:
+        assert s.scalar(select(Message.id)) is None
+    assert not any(store.path(sha).exists() for sha in found.values())
+
+
+def test_purge_orphans_leaves_a_mail_somebody_got_back_meanwhile(factory, store, clock, monkeypatch):
+    """The same content arrived in another mailbox after the list was made: deleting it
+    answered with a server error, and the rows of the mails before it stayed without a file."""
+    monkeypatch.setenv("TEST_PW", "secret")
+    found = _orphans(factory, store, clock, 1, 2)
+    back = min(found)
+    listed = users.orphaned_messages
+
+    def then_it_comes_back(s):
+        ids = listed(s)
+        with tenancy.system(), session_scope(factory) as other:
+            grant(other, 1, back)
+        return ids
+    monkeypatch.setattr(users, "orphaned_messages", then_it_comes_back)
+    assert users.purge_orphans(factory, store) == 1
+    with tenancy.system(), factory() as s:
+        assert list(s.scalars(select(Message.id))) == [back]
+    assert store.path(found[back]).exists()
+    assert not store.path(found[max(found)]).exists()
+
+
+def test_purge_orphans_that_breaks_off_leaves_no_row_without_its_file(factory, store, clock, monkeypatch):
+    monkeypatch.setenv("TEST_PW", "secret")
+    found = _orphans(factory, store, clock, 1, 2, 3)
+    opened = []
+
+    def breaking():         # the list, the first batch – and then the database is away
+        opened.append(1)
+        if len(opened) > 2:
+            raise RuntimeError("database away")
+        return factory()
+    with pytest.raises(RuntimeError):
+        users.purge_orphans(breaking, store, batch=1)
+    with tenancy.system(), factory() as s:
+        left = dict(s.execute(select(Message.id, Message.sha256)).all())
+    assert len(left) == 2
+    assert all(store.path(sha).exists() for sha in left.values())
+    assert [store.path(sha).exists() for mid, sha in found.items() if mid not in left] == [False]
+    assert users.purge_orphans(factory, store) == 2         # the next run takes the rest
+
+
+def test_removing_for_good_answers_even_if_the_clean_up_fails(web, factory, monkeypatch, caplog):  # noqa: F811
+    _remove_from_config(web, "other")
+
+    def fails(*a, **k):
+        raise RuntimeError("clean-up broke")
+    monkeypatch.setattr(users, "purge_orphans", fails)
+    r = web.post("/settings/accounts/other/purge", headers=ORIGIN, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/status"
+    with tenancy.system(), factory() as s:
+        assert s.get(Account, "other") is None
+    assert "nobody has any more failed" in caplog.text

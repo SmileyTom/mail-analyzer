@@ -198,6 +198,8 @@ def _record_error(syncer: AccountSyncer, message: str) -> None:
         with session_scope(syncer.factory) as s:
             syncer._ensure_account(s)
             s.get(Account, syncer.cfg.id).last_error = message
+    except SyncStopped:
+        pass        # the mailbox is gone: nothing to show the problem on
     except Exception:
         log.exception("could not record account error")
 
@@ -320,8 +322,8 @@ class Supervisor:
             if acc_id in self.accounts:
                 continue
             ev = threading.Event()
-            thread = self._spawn(account_loop, (acc, AccountSyncer(acc, self.factory, self.store, stop=ev), ev),
-                                 f"acc-{acc_id}")
+            syncer = AccountSyncer(acc, self.factory, self.store, stop=ev, create_account=False)
+            thread = self._spawn(account_loop, (acc, syncer, ev), f"acc-{acc_id}")
             self.accounts[acc_id] = (_fingerprint(acc), ev, thread)
         if not config.accounts:
             log.info("no accounts configured – upload mode")

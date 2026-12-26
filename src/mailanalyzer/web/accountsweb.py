@@ -349,10 +349,9 @@ async def account_purge(request: Request, account_id: str):
     gone = await run_in_threadpool(work)
     if gone is None:
         raise HTTPException(404, "Konto nicht gefunden")
-    from .usersweb import _purge_orphans
-    await run_in_threadpool(_purge_orphans, request)
+    from .usersweb import purge_later
     log.info("mailbox %r removed for good (%s messages)", account_id, gone)
-    return RedirectResponse("/status", status_code=303)
+    return RedirectResponse("/status", status_code=303, background=purge_later(request))
 
 
 @router.post("/settings/accounts/{account_id}/import")

@@ -255,6 +255,11 @@ def delete_account_data(s: Session, account_ids: list[str]) -> None:
     from .worker_control import RETRY_PREFIX
     if not account_ids:
         return
+    # A sync of one of these mailboxes may be writing right now – the worker learns of the
+    # removal seconds later. Holding the rows makes it wait; afterwards its write finds them
+    # gone and the sync ends (sync.SyncStopped) instead of leaving rows behind.
+    s.execute(select(Account.id).where(Account.id.in_(account_ids)).with_for_update()).all()
+    s.execute(select(Folder.id).where(Folder.account_id.in_(account_ids)).with_for_update()).all()
     folder_ids = select(Folder.id).where(Folder.account_id.in_(account_ids))
     drafts = select(Draft.id).where(Draft.account_id.in_(account_ids))
     s.execute(delete(DraftAttachment).where(DraftAttachment.draft_id.in_(drafts)))
@@ -337,6 +342,40 @@ def purge_account(s: Session, account_id: str) -> int:
 def orphaned_messages(s: Session) -> list[int]:
     """Messages nobody may see any more (after a user was deleted)."""
     with tenancy.system():
-        return list(s.scalars(select(Message.id).where(
-            ~Message.id.in_(select(MessageAccess.message_id)),
-            ~Message.id.in_(select(Location.message_id)))))
+        return list(s.scalars(select(Message.id).where(*_ORPHAN).order_by(Message.id)))
+
+
+_ORPHAN = (~Message.id.in_(select(MessageAccess.message_id)), ~Message.id.in_(select(Location.message_id)))
+ORPHAN_BATCH = 200
+
+
+def purge_orphans(factory, store, batch: int = ORPHAN_BATCH) -> int:
+    """Remove the mail content nobody has any more: rows and raw file. Returns how many.
+
+    The worker may give a message back to somebody while this runs (the same content arrives
+    in another mailbox). So every batch holds its messages and looks again before it deletes,
+    and a raw file goes only after its rows are gone for good – a run that breaks off leaves
+    at most a file without a row, never a row without its file."""
+    from .db import session_scope
+    from .models import AnalysisResult
+    with tenancy.system():
+        with session_scope(factory) as s:
+            todo = orphaned_messages(s)
+        done = 0
+        for i in range(0, len(todo), batch):
+            part = todo[i:i + batch]
+            with session_scope(factory) as s:
+                # two statements: the second one sees what was committed while the first waited
+                s.execute(select(Message.id).where(Message.id.in_(part)).with_for_update()).all()
+                rows = s.execute(select(Message.id, Message.sha256).where(Message.id.in_(part), *_ORPHAN)).all()
+                ids = [r.id for r in rows]
+                if not ids:
+                    continue
+                for model in (AnalysisResult, Event, MessageTag, MessageUserState, AiOpinion, DecryptedText):
+                    s.execute(delete(model).where(model.message_id.in_(ids)))
+                s.execute(update(Draft).where(Draft.ref_message_id.in_(ids)).values(ref_message_id=None))
+                s.execute(delete(Message).where(Message.id.in_(ids)))
+            for r in rows:      # committed
+                store.path(r.sha256).unlink(missing_ok=True)
+            done += len(ids)
+    return done

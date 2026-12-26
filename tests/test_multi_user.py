@@ -568,6 +568,20 @@ def _mcp_call(app, uid: int) -> dict:
                           "params": {"name": "search_messages", "arguments": {"query": "Betreff"}}})["result"]
 
 
+def test_deleting_a_user_answers_even_if_the_clean_up_fails(two, monkeypatch):
+    """The user is gone before the mail content is cleaned up: a failure there is for the
+    log, not a server error on a page that did its work."""
+    from mailanalyzer import users
+
+    def fails(*a, **k):
+        raise RuntimeError("clean-up broke")
+    monkeypatch.setattr(users, "purge_orphans", fails)
+    r = two.post("/settings/users/2/delete", headers=ORIGIN, follow_redirects=False, data={"confirm": "anna"})
+    assert r.status_code == 303 and "saved=deleted" in r.headers["location"]
+    with two.app.state.factory() as s:
+        assert s.get(AppUser, 2) is None
+
+
 def test_mcp_needs_the_installation_switch_and_the_users_own(two):
     from mailanalyzer.mcptools import save_settings
     with two.app.state.factory() as s:

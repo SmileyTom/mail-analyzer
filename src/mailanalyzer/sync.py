@@ -85,7 +85,12 @@ class AccountSyncer:
         store: RawStore,
         clock: Callable[[], datetime] = utcnow,
         stop: threading.Event | None = None,
+        create_account: bool = True,
     ):
+        # The worker passes False: the rows of the mailboxes that are set up come with the
+        # configuration (appconfig.sync_accounts). A missing row then means the mailbox – or
+        # its user – was deleted a moment ago, and a sync must not bring it back.
+        self.create_account = create_account
         self.cfg = cfg
         self.factory = session_factory
         self.store = store
@@ -133,18 +138,23 @@ class AccountSyncer:
         except SyncStopped:
             with session_scope(self.factory) as s:
                 run = s.get(SyncRun, run_id)
-                run.finished_at = self.clock()
-                run.status = "stopped"
-                run.stats = dict(stats)
+                if run is not None:         # gone with the mailbox
+                    run.finished_at = self.clock()
+                    run.status = "stopped"
+                    run.stats = dict(stats)
             raise
         except Exception as exc:
             with session_scope(self.factory) as s:
+                acc = s.get(Account, self.cfg.id)
                 run = s.get(SyncRun, run_id)
+                if acc is None or run is None:
+                    # deleted while it synced: what failed is the write into rows that are gone
+                    raise SyncStopped(self.cfg.id) from exc
                 run.finished_at = self.clock()
                 run.status = "error"
                 run.error = f"{type(exc).__name__}: {exc}"
                 run.stats = dict(stats)
-                s.get(Account, self.cfg.id).last_error = run.error
+                acc.last_error = run.error
             raise
         if any(stats.values()):
             log.info("[%s] sync done: %s", self.cfg.id, dict(stats))
@@ -160,6 +170,8 @@ class AccountSyncer:
         """Create/update the account row. True if it never synced successfully."""
         acc = s.get(Account, self.cfg.id)
         if acc is None:
+            if not self.create_account:
+                raise SyncStopped(self.cfg.id)
             acc = Account(id=self.cfg.id, owner_id=self.cfg.owner_id)
             s.add(acc)
         acc.owner_id = self.cfg.owner_id

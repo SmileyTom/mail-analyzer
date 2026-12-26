@@ -17,6 +17,7 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, Body, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
 from .. import auth, tenancy, users
@@ -195,27 +196,24 @@ async def users_delete(request: Request, user_id: int):
     except users.UserError as exc:
         return _back(error=str(exc))
     _webapp().auth_log.info("user %r deleted", name)
-    await run_in_threadpool(_purge_orphans, request)
-    return _back(saved="deleted")
+    response = _back(saved="deleted")
+    response.background = purge_later(request)
+    return response
 
 
-def _purge_orphans(request: Request) -> None:
-    """Mail content nobody has any more: database rows and raw file."""
-    from sqlalchemy import delete, update
+def purge_later(request: Request) -> BackgroundTask:
+    """Mail content nobody has any more goes after the answer: the user or mailbox is already
+    gone by then, and tens of thousands of mails take longer than a page should."""
+    factory, store = _factory(request), request.app.state.store
 
-    from ..models import (AiOpinion, AnalysisResult, DecryptedText, Draft, Event, Message, MessageTag,
-                          MessageUserState)
-    store = request.app.state.store
-    with tenancy.system(), session_scope(_factory(request)) as s:
-        for mid in users.orphaned_messages(s):
-            for model in (AnalysisResult, Event, MessageTag, MessageUserState, AiOpinion, DecryptedText):
-                s.execute(delete(model).where(model.message_id == mid))
-            s.execute(update(Draft).where(Draft.ref_message_id == mid).values(ref_message_id=None))
-            msg = s.get(Message, mid)
-            sha = msg.sha256
-            s.delete(msg)
-            s.flush()
-            store.path(sha).unlink(missing_ok=True)
+    def work() -> None:
+        try:
+            n = users.purge_orphans(factory, store)
+            if n:
+                log.info("%s messages nobody has any more removed", n)
+        except Exception:       # the next removal of a user or mailbox takes the rest along
+            log.exception("removing the mail content nobody has any more failed")
+    return BackgroundTask(work)
 
 
 # ---------------------------------------------------------- invitation page
