@@ -20,6 +20,20 @@
     "Zu spät – die Mail ist schon unterwegs": "Too late – the mail is already on its way",
     "anklicken zum Ändern": "click to change", "Diese Adresse stimmt nicht": "This address is not right",
     "Entwurf löschen?": "Delete draft?",
+    "größer, als hier für eine Datei erlaubt ist": "larger than a file may be here",
+    "Die Datei ist leer.": "The file is empty.",
+    "An Benutzer dieser Installation gehen große Dateien per Shuttle: Trage zuerst die Empfänger ein.":
+      "Large files go to users of this installation by Shuttle: enter the recipients first.",
+    "Die Empfänger bekommen mit der Mail einen Link statt der Dateien. Die Dateien liegen verschlüsselt bei der App und verschwinden nach der Frist.":
+      "With the mail the recipients get a link instead of the files. The files lie encrypted with the app and disappear when their time is up.",
+    "Per Shuttle gehen Dateien nur an Benutzer dieser Installation: Trage die Empfänger ein.":
+      "Files go by Shuttle only to users of this installation: enter the recipients.",
+    "Nicht vollständig hochgeladen": "Not uploaded completely",
+    "Zu groß für eine Mail": "Too large for a mail",
+    "Als Anhang sind die Dateien zusammen zu groß für eine Mail.": "As attachments the files are together too large for a mail.",
+    "Per Shuttle senden? Dann reisen alle Dateien dieser Mail per Shuttle: Die Empfänger bekommen einen Link statt der Anhänge.":
+      "Send by Shuttle? Then all files of this mail travel by Shuttle: the recipients get a link instead of the attachments.",
+    "Per Shuttle senden": "Send by Shuttle",
     "Unklar, ob die Mail angekommen ist": "Unclear whether the mail arrived",
     "Die Verbindung brach beim Senden ab. Der Postausgang zeigt, was du tun kannst.":
       "The connection broke while sending. The outbox shows what you can do.",
@@ -324,6 +338,7 @@
     up.li.querySelector(".att-remove").disabled = false;
   }
   function uploadOne(up) {
+    if (up.shuttle) return uploadShuttle(up);
     return new Promise(function (resolve) {
       const xhr = new XMLHttpRequest(), fd = new FormData();
       const bar = up.li.querySelector("progress"), rm = up.li.querySelector(".att-remove");
@@ -362,28 +377,157 @@
   }
   function addFiles(files) {
     if (busy) return;
-    const problems = [];
-    let count = attList.querySelectorAll("li[data-id]").length + uploads.length;
-    let used = uploads.reduce(function (n, up) { return n + up.file.size; }, 0);
+    const problems = [], big = [];
+    let count = attList.querySelectorAll("li[data-id]").length + uploads.filter(function (up) { return !up.shuttle; }).length;
+    let used = uploads.reduce(function (n, up) { return n + (up.shuttle ? 0 : up.file.size); }, 0);
     attList.querySelectorAll("li[data-id]").forEach(function (li) { used += Number(li.dataset.size) || 0; });
     files.forEach(function (file) {
-      if (count >= MAX_FILES) { problems.push(file.name + ": " + T("höchstens so viele Dateien") + ": " + MAX_FILES); return; }
-      if (used + file.size > MAX_BYTES) {
-        problems.push(file.name + " (" + fileSize(file.size) + "): " + T("Alle Anhänge zusammen dürfen höchstens so groß sein") +
-          ": " + (MAX_BYTES / 1024 / 1024).toFixed(1).replace(/\.0$/, "") + " MB");
-        return;
+      const shuttle = byShuttle();
+      if (shuttle) {
+        if (file.size > sh.max_file) { problems.push(file.name + " (" + fileSize(file.size) + "): " + T("größer, als hier für eine Datei erlaubt ist")); return; }
+        if (!file.size) { problems.push(file.name + ": " + T("Die Datei ist leer.")); return; }
+      } else {
+        if (count >= MAX_FILES) { problems.push(file.name + ": " + T("höchstens so viele Dateien") + ": " + MAX_FILES); return; }
+        if (used + file.size > MAX_BYTES) {
+          if (sh && sh.allowed) { big.push(file); return; }      // offered below: by Shuttle instead
+          problems.push(file.name + " (" + fileSize(file.size) + "): " + T("Alle Anhänge zusammen dürfen höchstens so groß sein") +
+            ": " + (MAX_BYTES / 1024 / 1024).toFixed(1).replace(/\.0$/, "") + " MB" +
+            (sh && sh.why ? ". " + sh.why : sh && !sh.recipients ? ". " + T("An Benutzer dieser Installation gehen große Dateien per Shuttle: Trage zuerst die Empfänger ein.") : ""));
+          return;
+        }
+        count += 1; used += file.size;
       }
-      count += 1; used += file.size;
       const li = attRow(file.name, fileSize(file.size));
       const bar = document.createElement("progress");
       bar.max = file.size || 1; bar.value = 0; bar.setAttribute("aria-label", T("Anhang wird hochgeladen …") + " " + file.name);
       li.insertBefore(bar, li.lastChild);
       li.querySelector(".att-remove").title = T("Hochladen abbrechen");
       attList.append(li);
-      uploads.push({ file: file, li: li });
+      uploads.push({ file: file, li: li, shuttle: shuttle });
     });
     showError(problems.length ? T("Nicht angehängt") + " – " + problems.join("; ") : "");
     if (uploads.length && !uploading) uploading = runUploads();
+    if (big.length) offerShuttle(big);
+  }
+
+  // ------------------------------------------------------------- Shuttle
+  // Where every recipient is a user of this installation, the files of a mail can travel by
+  // Shuttle: uploaded in pieces into a transfer that belongs to the draft, and sent with the
+  // mail. The server says whether that is possible and how the files will go.
+  const viaRow = $(".att-via");
+  let sh = null, shTimer = null;
+  if (viaRow) { try { sh = JSON.parse(viaRow.dataset.state); } catch (e) { sh = null; } }
+  function byShuttle() { return !!(sh && sh.allowed && sh.via === "shuttle"); }
+  function viaShow() {
+    if (!viaRow || !sh) return;
+    const any = attList.children.length > 0, held = sh.files.length > 0;
+    viaRow.hidden = !(any && (sh.allowed || held));
+    viaRow.querySelector(".att-via-choice").hidden = !sh.allowed;
+    viaRow.querySelector(".att-days").hidden = !byShuttle();
+    viaRow.querySelectorAll("input[name=via]").forEach(function (el) { el.checked = el.value === sh.via; });
+    viaRow.querySelector(".att-via-note").textContent = byShuttle()
+      ? T("Die Empfänger bekommen mit der Mail einen Link statt der Dateien. Die Dateien liegen verschlüsselt bei der App und verschwinden nach der Frist.")
+      : !sh.allowed && held ? (sh.why || T("Per Shuttle gehen Dateien nur an Benutzer dieser Installation: Trage die Empfänger ein."))
+      : held && sh.files.concat(sh.attachments).reduce(function (n, f) { return n + f.size; }, 0) > MAX_BYTES
+        ? T("Als Anhang sind die Dateien zusammen zu groß für eine Mail.") : "";
+  }
+  function renderShuttle() {                  // the files that wait in Shuttle for this draft
+    if (!viaRow || !sh) return;
+    attList.querySelectorAll("li[data-file]").forEach(function (li) { li.remove(); });
+    const before = attList.querySelector("li:not([data-id])");
+    sh.files.forEach(function (f) {
+      const li = attRow(f.filename, f.size_label);
+      li.dataset.file = f.token;
+      const tag = document.createElement("span");
+      tag.className = f.ready ? "att-tag" : "att-why";
+      tag.textContent = f.ready ? "Shuttle" : T("Nicht vollständig hochgeladen");
+      if (!f.ready) li.classList.add("failed");
+      li.insertBefore(tag, li.lastChild);
+      attList.insertBefore(li, before);
+    });
+    viaShow();
+  }
+  async function shuttleSync(extra) {
+    if (!viaRow) return false;
+    const f = fields();
+    let res, data;
+    try { ({ res, data } = await post("/compose/" + draft + "/shuttle", Object.assign({ to: f.to, cc: f.cc, bcc: f.bcc }, extra || {}))); }
+    catch (e) { return false; }
+    if (!res.ok) { showError(data.error || ("HTTP " + res.status)); return false; }
+    if (!data.shuttle) return false;
+    sh = data.shuttle;
+    renderAttachments(sh.attachments);
+    renderShuttle();
+    return true;
+  }
+  function shuttleSoon() { if (!viaRow) return; clearTimeout(shTimer); shTimer = setTimeout(shuttleSync, 600); }
+  async function offerShuttle(files) {
+    if (sh.mode !== "large" && sh.via !== "shuttle" && !await window.maAsk({
+      title: T("Zu groß für eine Mail"),
+      text: T("Per Shuttle senden? Dann reisen alle Dateien dieser Mail per Shuttle: Die Empfänger bekommen einen Link statt der Anhänge."),
+      ok: T("Per Shuttle senden") })) return;
+    if (!await shuttleSync({ via: "shuttle" })) return;
+    if (byShuttle()) addFiles(files);
+  }
+  if (viaRow) {
+    viaRow.addEventListener("change", function (ev) {
+      if (ev.target.name === "via") shuttleSync({ via: ev.target.value });
+      else if (ev.target.name === "drop_days") shuttleSync({ days: Number(ev.target.value) });
+    });
+    new MutationObserver(viaShow).observe(attList, { childList: true });
+    renderShuttle();
+  }
+  const pause = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  async function dropApi(url, body, method) {
+    const opts = { method: method || "POST", credentials: "same-origin", headers: { "Accept": "application/json" } };
+    if (body instanceof ArrayBuffer) { opts.headers["Content-Type"] = "application/octet-stream"; opts.body = body; }
+    else if (opts.method !== "GET") { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body || {}); }
+    const res = await fetch(url, opts);
+    let data = {};
+    try { data = await res.json(); } catch (e) { /* not JSON */ }
+    if (res.status === 401 && (data.reauth || data.login)) { leaving = true; window.location.href = data.reauth || data.login; throw new Error("reauth"); }
+    if (!res.ok || data.ok === false) {
+      const err = new Error(data.error || String(res.status));
+      err.server = res.status >= 400 && res.status < 500;
+      throw err;
+    }
+    return data;
+  }
+  async function uploadShuttle(up) {          // in pieces; a lost connection goes on where the server stands
+    const bar = up.li.querySelector("progress");
+    try {
+      if (!sh.token && !await shuttleSync({ open: true })) throw new Error(T("Hochladen fehlgeschlagen"));
+      const made = await dropApi("/drop/api/transfers/" + sh.token + "/files", { name: up.file.name, size: up.file.size });
+      up.token = made.token;
+      bar.max = made.chunks; bar.value = 0;
+      let next = 0, tries = 0;
+      while (next < made.chunks && !up.cancelled) {
+        try {
+          const piece = await up.file.slice(next * made.chunk, (next + 1) * made.chunk).arrayBuffer();
+          next = (await dropApi("/drop/api/files/" + made.token + "/chunks/" + next, piece, "PUT")).received;
+          tries = 0; bar.value = next;
+        } catch (e) {
+          if (e.server || e.message === "reauth" || tries >= 8) throw e;
+          tries += 1;
+          await pause(Math.min(1000 * Math.pow(2, tries), 30000));
+          try { next = (await dropApi("/drop/api/files/" + made.token, null, "GET")).received; } catch (e2) { /* still away */ }
+        }
+      }
+      if (up.cancelled) {
+        try { await dropApi("/drop/api/files/" + made.token + "/remove"); } catch (e) { /* the app discards it with the draft */ }
+        up.li.remove();
+        return true;
+      }
+      await dropApi("/drop/api/files/" + made.token + "/finish");
+      up.li.remove();
+      await shuttleSync();
+      return true;
+    } catch (e) {
+      if (e.message === "reauth") return false;
+      if (up.token) { try { await dropApi("/drop/api/files/" + up.token + "/remove"); } catch (e2) { /* see above */ } }
+      rowFailed(up, e.server ? e.message : T("Hochladen fehlgeschlagen"));
+      return false;
+    }
   }
   $(".att-add").addEventListener("click", function () { attInput.click(); });
   attInput.addEventListener("change", function () { addFiles(Array.from(attInput.files)); attInput.value = ""; });
@@ -391,8 +535,15 @@
     const btn = ev.target.closest(".att-remove");
     if (!btn) return;
     const li = btn.closest("li");
+    if (li.dataset.file) {                    // a file that waits in Shuttle for this draft
+      try { await dropApi("/drop/api/files/" + li.dataset.file + "/remove"); }
+      catch (e) { if (e.message !== "reauth") showError(e.server ? e.message : T("Fehlgeschlagen")); return; }
+      await shuttleSync();
+      return;
+    }
     if (!li.dataset.id) {                     // not stored: waiting, running or failed
       const i = uploads.findIndex(function (up) { return up.li === li; });
+      if (i === 0 && uploads[0].shuttle) { uploads[0].cancelled = true; btn.disabled = true; return; }
       if (i === 0 && uploads[0].xhr) uploads[0].xhr.abort();
       else { if (i > 0) uploads.splice(i, 1); li.remove(); }
       return;
@@ -570,6 +721,7 @@
     sent.hidden = true; form.hidden = false;
     lock(false);
     status.textContent = text ? T(text) : "";
+    shuttleSync();                      // files that went by Shuttle wait for the draft again
   }
   function startCountdown(id, seconds) {
     lock(true);
@@ -705,7 +857,7 @@
       const typed = input.value.trim();
       const text = list.cards.concat(typed ? [typed] : []).join(", ");
       if (text === store.value) return;
-      store.value = text; dirty = true; cryptoSoon();
+      store.value = text; dirty = true; cryptoSoon(); shuttleSoon();
     }
     list.draw = function () {
       wrap.querySelectorAll(".rcpt").forEach(function (el) { el.remove(); });

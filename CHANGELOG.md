@@ -20,6 +20,13 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   you set), so most downloads stay fast. New files are available at once and are copied to the store in the
   background; what was deleted or is over its time is removed there, too – also from the store's trash
   folder, which "Check the connection" finds by itself. The store sees neither names nor content.
+- **Shuttle from the mail editor.** A mail that goes only to users of the installation can take its files by
+  Shuttle instead of as attachments: a switch "As attachment / By Shuttle" with the term sits below the
+  files. The mail then carries the writer's text and a note with a link; in the receiver's app the files are
+  right under the mail. A file that is too large for a mail is offered Shuttle instead of being refused.
+  Each user sets what happens by default (always by Shuttle, only what is too large, never by itself) and
+  whether the mail names the files. Undoing the send takes the files back; with a recipient from outside the
+  files go as ordinary attachments. Terms of up to a year can be offered.
 
 - **Address book: you choose which contacts go to your devices.** A switch per contact, two actions for a
   selection of contacts and two filters in the list decide what phones and tablets are given; a contact
@@ -225,6 +232,8 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ### Fixed
 
+- **Attachments above about 36 MB were refused although an admin had raised the limit in the app.** The
+  check of a request's size only knew the limit from the configuration file.
 - Access keys for AI programs (MCP) are now checked for their purpose: a key made for something else is
   never accepted there.
 - Address book: error messages in the user's language. Errors of the address book pages (unknown contact,

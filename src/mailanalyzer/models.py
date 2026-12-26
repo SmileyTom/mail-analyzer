@@ -486,6 +486,10 @@ class Draft(Base):
     state: Mapped[str] = mapped_column(String(16), default="editing")  # editing | queued
     # OpenPGP: auto (encrypt when every recipient has a key) | encrypt | sign | off
     crypto: Mapped[str] = mapped_column(String(8), default="auto", server_default="auto")
+    # how the files of this mail travel: "" (as the user's setting says) | attach | shuttle
+    via: Mapped[str] = mapped_column(String(8), default="", server_default="")
+    drop_token: Mapped[str | None] = mapped_column(String(32))    # the transfer with the files that go by Shuttle
+    drop_days: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

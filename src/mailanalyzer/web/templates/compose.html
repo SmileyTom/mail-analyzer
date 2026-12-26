@@ -98,6 +98,18 @@
     <ul class="att-list" aria-label="{{ _("Anhänge") }}">
       {% for a in attachments %}<li data-id="{{ a.id }}" data-size="{{ a.size }}"><span class="att-name">{{ a.filename }}</span> <span class="muted">{{ a.size_label }}</span> <button type="button" class="link att-remove" title="{{ _("Anhang entfernen") }}" aria-label="{{ _("Anhang entfernen") }}: {{ a.filename }}">×</button></li>{% endfor %}
     </ul>
+    {% if shuttle %}
+    <div class="att-via" hidden data-state='{{ shuttle|tojson }}'>
+      <span class="att-via-choice" role="radiogroup" aria-label="{{ _("So reisen die Dateien") }}">
+        <label><input type="radio" name="via" value="attach"> {{ _("Als Anhang") }}</label>
+        <label><input type="radio" name="via" value="shuttle"> {{ _("Per Shuttle") }}</label>
+      </span>
+      <label class="att-days">{{ _("Verfügbar für") }}
+        <select name="drop_days">{% for n in shuttle.days %}<option value="{{ n }}"{% if n == shuttle.day %} selected{% endif %}>{% if n == 1 %}{{ _("1 Tag") }}{% elif n == 365 %}{{ _("1 Jahr") }}{% else %}{{ _("{n} Tage", n=n) }}{% endif %}</option>{% endfor %}</select></label>
+      {{ help_link("shuttle") }}
+      <p class="muted small att-via-note"></p>
+    </div>
+    {% endif %}
     <p class="muted hint">{{ _("Dateien kannst du auch ins Fenster ziehen oder einfügen – höchstens {mb} MB, {n} Dateien.", mb="%g"|format(limits.max_attachment_mb), n=limits.max_attachments) }}
       {{ _("Entwürfe werden nur in der App gespeichert, nicht auf dem Server.") }}</p>
     {# stays in view: below the text, on a phone above it (there the keyboard covers the bottom) #}

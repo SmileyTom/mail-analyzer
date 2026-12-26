@@ -118,6 +118,19 @@
     </table>
   </details>
   {% endif %}
+  {% if can_mail %}
+  <details class="sh-prefs"{% if prefs.mode != "always" or not prefs.names %} open{% endif %}>
+    <summary>{{ _("Beim Schreiben einer Mail") }} <span class="save-state muted" aria-live="polite"></span></summary>
+    <p class="muted small">{{ _("Geht eine Mail nur an Benutzer dieser Installation, können ihre Dateien per Shuttle reisen statt als Anhang. Beim Schreiben lässt sich das für jede Mail umstellen.") }}</p>
+    <form method="post" action="/drop/api/prefs" class="autosave sh-prefs-form">
+      <label class="sh-pref"><input type="radio" name="mode" value="always"{% if prefs.mode == "always" %} checked{% endif %}> <span>{{ _("Dateien immer per Shuttle senden") }}</span></label>
+      <label class="sh-pref"><input type="radio" name="mode" value="large"{% if prefs.mode == "large" %} checked{% endif %}> <span>{{ _("Nur Dateien, die für eine Mail zu groß sind") }}</span></label>
+      <label class="sh-pref"><input type="radio" name="mode" value="never"{% if prefs.mode == "never" %} checked{% endif %}> <span>{{ _("Dateien als Anhang senden; Shuttle nur, wenn ich es beim Schreiben wähle") }}</span></label>
+      <label class="sh-pref"><input type="checkbox" name="names"{% if prefs.names %} checked{% endif %}> <span>{{ _("Die Namen der Dateien in die Mail schreiben") }}</span></label>
+      <p class="muted small">{{ _("Die Mail mit dem Link läuft über Mailserver wie jede andere. Ohne die Namen nennt sie nur Anzahl und Größe der Dateien.") }}</p>
+    </form>
+  </details>
+  {% endif %}
   <div class="sh-overlay" hidden aria-hidden="true"><div>{{ icon("shuttle") }} {{ _("Dateien hier ablegen") }}</div></div>
 </main>
 {% endblock %}

@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import logging
-from datetime import timezone
+from datetime import timedelta, timezone
 
 from fastapi import APIRouter, Body, File, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from sqlalchemy import delete, exists, func, or_, select
 from starlette.concurrency import run_in_threadpool
 
-from .. import compose
+from .. import compose, drop
 from ..config import AppConfig
 from ..cryptosend import CryptoError
 from ..db import session_scope
@@ -242,12 +242,134 @@ def draft_version(d: Draft) -> str:
     return str(int(dt.timestamp() * 1_000_000))
 
 
+def _limits(request: Request, s, config: AppConfig):
+    """The limits for attachments as an admin set them – also remembered for the check of the
+    size of a request, which runs before any database is asked."""
+    lim = compose_limits(s, config)
+    request.app.state.attach_mb = lim.max_attachment_mb
+    return lim
+
+
 def _attachment_list(s, draft_id: int) -> list[dict]:
     rows = s.execute(select(DraftAttachment.id, DraftAttachment.filename, DraftAttachment.content_type,
                             DraftAttachment.size).where(DraftAttachment.draft_id == draft_id)
                      .order_by(DraftAttachment.id)).all()
     return [{"id": r.id, "filename": r.filename, "content_type": r.content_type, "size": r.size,
              "size_label": _webapp().fmt_size(r.size)} for r in rows]
+
+
+SHUTTLE_ONLY_USERS = ("Per Shuttle gehen Dateien nur, wenn alle Empfänger Benutzer dieser Installation sind. "
+                      "Sende die Dateien in einer eigenen Mail nur an die Benutzer hier.")
+TOO_LARGE_FOR_MAIL = "Die Dateien sind zusammen zu groß für eine Mail. Sende sie per Shuttle oder entferne Dateien."
+TOO_LARGE_OUTSIDE = "Die Dateien sind zusammen zu groß für eine Mail. " + SHUTTLE_ONLY_USERS
+
+
+def _shuttle_on(request: Request, config: AppConfig) -> bool:
+    return drop.why_not(config, getattr(request.state, "auth_mode", "none")) is None
+
+
+def _addresses(*texts: str) -> list[str] | None:
+    """The addresses of the recipients typed so far. None while one of them is no address."""
+    out: list[str] = []
+    for text in texts:
+        good, bad = compose.parse_addresses(text or "")
+        if bad:
+            return None
+        out += [a for _, a in good]
+    return out
+
+
+def _via(s, d: Draft, allowed: bool, large: bool) -> str:
+    """How the files of this mail travel: what was chosen for it, else what the user's
+    setting says. Never by Shuttle where that is not possible."""
+    if not allowed:
+        return "attach"
+    if d.via in ("attach", "shuttle"):
+        return d.via
+    mode = drop.prefs(s)["mode"]
+    return "shuttle" if mode == "always" or (mode == "large" and large) else "attach"
+
+
+def _shuttle_files(transfer) -> list[dict]:
+    fmt = _webapp().fmt_size
+    return [{"token": f.token, "filename": f.name, "size": f.size, "size_label": fmt(f.size),
+             "ready": f.state == "ready", "received": f.received, "chunks": f.chunks}
+            for f in (transfer.files if transfer is not None else [])]
+
+
+def _shuttle_state(request: Request, s, config: AppConfig, d: Draft, addresses: list[str] | None) -> dict | None:
+    """What the editor needs to know about Shuttle for this draft. None: no Shuttle here."""
+    if not _shuttle_on(request, config):
+        return None
+    lang = _lang(request, s)
+    transfer = drop.for_draft(s, config, d.drop_token)
+    users = drop.users_for(config, addresses) if addresses else None
+    lim = drop.limits(s, config)
+    return {"allowed": users is not None, "recipients": bool(addresses),
+            "why": "" if users is not None or not addresses else translate(SHUTTLE_ONLY_USERS, lang),
+            "via": _via(s, d, users is not None, transfer is not None and bool(transfer.files)),
+            "mode": drop.prefs(s)["mode"], "days": lim["days"],
+            "day": d.drop_days if d.drop_days in lim["days"] else lim["default_days"],
+            "token": transfer.token if transfer is not None else None, "files": _shuttle_files(transfer),
+            "attachments": _attachment_list(s, d.id), "max_file": lim["max_file"]}
+
+
+@router.post("/compose/{draft_id}/shuttle")
+def compose_shuttle(request: Request, draft_id: int, payload: dict = Body(default_factory=dict)):
+    """Shuttle for this draft: whether the files can travel that way to the recipients typed
+    so far, and how they will. ``via`` and ``days`` choose it for this mail; ``open`` makes
+    the transfer the files are uploaded into. None of it counts as an edit of the draft."""
+    config = _require(request)
+    try:
+        with session_scope(request.app.state.factory) as s:
+            d = _draft_or_404(s, draft_id)
+            if not _shuttle_on(request, config):
+                return {"shuttle": None}
+            if d.state == "editing":
+                if payload.get("via") in ("attach", "shuttle"):
+                    d.via = payload["via"]
+                if "days" in payload:
+                    try:
+                        d.drop_days = drop._days(config, payload.get("days"))
+                    except drop.DropError:
+                        d.drop_days = None
+                if payload.get("open"):
+                    d.drop_token = drop.for_draft(s, config, d.drop_token, make=True).token
+            given = [str(payload.get(k) or "")[:20_000] for k in ("to", "cc", "bcc")] if "to" in payload \
+                else [d.to_addrs, d.cc_addrs, d.bcc_addrs]
+            return {"shuttle": _shuttle_state(request, s, config, d, _addresses(*given))}
+    except drop.DropError as exc:
+        return JSONResponse({"error": translate(str(exc), _lang_plain(request))}, status_code=400)
+
+
+def _lang_plain(request: Request) -> str:
+    return _webapp().request_language(request)
+
+
+def _forget_after_commit(request: Request, s, ids: list[str]) -> None:
+    """Pieces of files no row points to any more leave the store once that is committed."""
+    if not ids:
+        return
+    from sqlalchemy import event
+    store = drop.store_for(_config(request))
+
+    def gone(_session):
+        for store_id in ids:
+            store.remove(store_id)
+    event.listen(s, "after_commit", gone, once=True)
+
+
+def _drop_transfer(request: Request, s, d: Draft) -> None:
+    """The draft goes: so do the files that waited in Shuttle for it."""
+    if not d.drop_token:
+        return
+    try:
+        row = drop.for_draft(s, _config(request), d.drop_token)
+        if row is not None:
+            _forget_after_commit(request, s, drop.remove(s, row.token))
+    except drop.DropError:
+        pass
+    d.drop_token = None
 
 
 @router.get("/compose/{draft_id}", response_class=HTMLResponse)
@@ -272,7 +394,8 @@ def compose_page(request: Request, draft_id: int):
             "ui": webapp.effective_ui(s, config), "d": d, "ref": ref, "version": draft_version(d),
             "identities": identities(config), "current_identity": f"{d.account_id}|{d.identity}",
             "body_html": body_html,
-            "attachments": _attachment_list(s, d.id), "limits": compose_limits(s, config),
+            "attachments": _attachment_list(s, d.id), "limits": _limits(request, s, config),
+            "shuttle": _shuttle_state(request, s, config, d, _addresses(d.to_addrs, d.cc_addrs, d.bcc_addrs)),
             "undo_seconds": config.compose.undo_seconds, "autosave": config.compose.draft_autosave_seconds,
             "pending": pending, "pending_left": left, "crypto_on": _crypto_on(s), "smime_on": _smime_on(s),
             "may_plain": _may_plain(s),
@@ -351,7 +474,7 @@ def compose_save(request: Request, draft_id: int, payload: dict = Body(...)):
 async def compose_attach(request: Request, draft_id: int, files: list[UploadFile] = File(...)):
     config = _require(request)
     with session_scope(request.app.state.factory) as s:
-        lim = compose_limits(s, config)
+        lim = _limits(request, s, config)
         budget = int(lim.max_attachment_mb * 1024 * 1024)
         d = _draft_or_404(s, draft_id)
         if d.state != "editing":
@@ -398,6 +521,7 @@ def compose_delete(request: Request, draft_id: int):
         problem = ("Entwurf nicht gefunden", 404) if d is None else \
             ("Mail wird gerade gesendet", 409) if d.state != "editing" else None
         if problem is None:
+            _drop_transfer(request, s, d)
             s.execute(delete(DraftAttachment).where(DraftAttachment.draft_id == draft_id))
             s.delete(d)
     if form:      # a page, not raw JSON – also for a draft gone in another tab (SR5 C5-06)
@@ -491,21 +615,68 @@ def _send(request: Request, draft_id: int, payload: dict):
         if ref is not None and ref.truncated and d.mode in ("forward_attachment", "forward_attachments"):
             # only the header section is stored (too large): the recipient would get a stub
             return err(TRUNCATED_FORWARD)
+        # Files that wait in Shuttle for this draft, and how all files of the mail travel
+        transfer = drop.for_draft(s, config, d.drop_token) if d.drop_token and _shuttle_on(request, config) else None
+        held = list(transfer.files) if transfer is not None else []
+        users = drop.users_for(config, rcpts) if (atts or held) and _shuttle_on(request, config) else None
+        by_shuttle = bool(atts or held) and _via(s, d, users is not None, bool(held)) == "shuttle"
+        if held and any(f.state != "ready" for f in held):
+            return err("Noch sind nicht alle Dateien vollständig hochgeladen.")
+        if held and not by_shuttle:
+            lim = compose_limits(s, config)
+            if (sum(a.size for a in atts) + sum(f.size for f in held) > lim.max_attachment_mb * 1024 * 1024
+                    or len(atts) + len(held) > lim.max_attachments):
+                return err(TOO_LARGE_OUTSIDE if users is None else TOO_LARGE_FOR_MAIL)
         if not payload.get("confirm"):
             warns = compose.warnings(s, config.compose, rcpts=rcpts, to_cc_count=len(to) + len(cc),
-                                     subject=d.subject, body=d.body, has_attachments=bool(atts),
+                                     subject=d.subject, body=d.body, has_attachments=bool(atts or held),
                                      mode=d.mode, ref=ref, ref_raw=ref_raw)
             if warns:
                 for w in warns:
                     w["text"] = translate(w["text"], lang)
                 return JSONResponse({"warnings": warns, "version": draft_version(d)}, status_code=409)
+        body, html, days = d.body, d.body_html or None, None
+        if held and not by_shuttle:
+            # back into the mail: they fit (checked above)
+            try:
+                store = drop.store_for(config)
+                for f in held:
+                    s.add(DraftAttachment(draft_id=d.id, filename=f.name[:255], content_type=f.mime or "application/octet-stream",
+                                          size=f.size, data=drop.content(config, store, f)))
+                _forget_after_commit(request, s, drop.remove(s, transfer.token))
+            except drop.DropError as exc:
+                s.rollback()
+                applied = False
+                return err(str(exc))
+            d.drop_token = None
+            s.flush()
+            atts = list(s.scalars(select(DraftAttachment).where(DraftAttachment.draft_id == d.id)
+                                  .order_by(DraftAttachment.id)))
+        elif by_shuttle:
+            # the mail carries a note about the files and a link, not the files
+            from . import dropweb
+            try:
+                if transfer is None:
+                    transfer = drop.for_draft(s, config, None, make=True)
+                    d.drop_token = transfer.token
+                days = drop._days(config, d.drop_days)
+            except drop.DropError as exc:
+                return err(str(exc))
+            listed = ([{"name": f.name, "size": f.size} for f in held]
+                      + [{"name": drop.clean_name(a.filename), "size": a.size} for a in atts])
+            note, note_html = drop.mail_block(
+                lang, listed, utcnow() + timedelta(days=days),
+                f"{dropweb.link_base(request, s)}/shuttle/t/{transfer.token}", _webapp().fmt_size,
+                config.site.name, names=drop.prefs(s)["names"])
+            body = (body or "").rstrip("\n") + "\n" + note
+            html = (html + note_html) if html else None
         try:
-            box.check_limits(s, acc.id, rcpts, [a.size for a in atts])
+            box.check_limits(s, acc.id, rcpts, [] if by_shuttle else [a.size for a in atts])
             built = compose.build(
-                ident, to, cc, bcc, d.subject, d.body, in_reply_to=d.in_reply_to, references=d.references,
-                attachments=[(a.filename, a.content_type, a.data) for a in atts],
+                ident, to, cc, bcc, d.subject, body, in_reply_to=d.in_reply_to, references=d.references,
+                attachments=[] if by_shuttle else [(a.filename, a.content_type, a.data) for a in atts],
                 forward_raw=ref_raw if d.mode == "forward_attachment" else None,
-                x_mailer=config.compose.x_mailer, html=d.body_html or None)
+                x_mailer=config.compose.x_mailer, html=html)
         except (SendRejected, compose.ComposeError) as exc:
             return err(str(exc))
         try:
@@ -517,12 +688,28 @@ def _send(request: Request, draft_id: int, payload: dict):
                                 status_code=409 if kind == "locked" else 400)
         flag = ("answered" if d.mode in compose.REPLY_MODES else
                 "forwarded" if d.mode in compose.FORWARD_MODES else None)
+        if by_shuttle:
+            # only now, with the mail ready to go: the attachments become files of the transfer,
+            # and the transfer goes to the users among the recipients
+            try:
+                store = drop.store_for(config)
+                for a in atts:
+                    drop.take(s, config, store, transfer, a.filename, a.data)
+                s.execute(delete(DraftAttachment).where(DraftAttachment.draft_id == d.id))
+                drop.release(s, config, transfer, users, days)
+            except drop.DropError as exc:
+                s.rollback()
+                applied = False
+                return err(str(exc))
         try:
             row = box.enqueue(s, acc.id, built, draft_id=d.id, ref_message_id=d.ref_message_id, ref_flag=flag)
         except SendRejected as exc:          # the same draft is already on its way (SR5 C5-02)
             s.rollback()
+            applied = False
             return err(str(exc), 409)
         s.flush()
+        if by_shuttle:
+            drop.set_mail(s, transfer.token, row.header_message_id)
         wait = (row.send_after.replace(tzinfo=row.send_after.tzinfo or timezone.utc) - box.clock()).total_seconds()
         return {"outgoing_id": row.id, "version": draft_version(d), "undo_seconds": max(0, round(wait)),     # what was stored
                 "send_after": row.send_after.astimezone(timezone.utc).isoformat()}
@@ -721,6 +908,11 @@ def outbox_action(request: Request, outgoing_id: int, action: str):
     wants_json = "application/json" in request.headers.get("accept", "")
     if action == "cancel":
         draft = box.cancel(outgoing_id)
+        if draft is not None and draft > 0:       # files that went by Shuttle wait for the draft again
+            with session_scope(request.app.state.factory) as s:
+                d = s.get(Draft, draft)
+                if d is not None and d.drop_token:
+                    drop.recall(s, d.drop_token)
         if not wants_json:
             return _back_to_outbox(outgoing_id, "" if draft is not None else "Zu spät – die Mail ist schon unterwegs")
         if draft is None:

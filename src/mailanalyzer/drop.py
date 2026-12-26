@@ -36,7 +36,7 @@ from sqlalchemy.orm import Session
 from . import dropremote, dropstore, secretbox, tenancy
 from .dropstore import CHUNK, DirStore, StoreError
 from .dropremote import LoginRefused, RemoteError
-from .models import AppUser, DropFile, DropItem, DropLog, DropTransfer, Setting, UserSetting, utcnow
+from .models import AppUser, Draft, DropFile, DropItem, DropLog, DropTransfer, Setting, UserSetting, utcnow
 
 log = logging.getLogger(__name__)
 
@@ -361,8 +361,9 @@ def drop_file(s: Session, file: DropFile) -> list[str]:
     return ids
 
 
-def send(s: Session, config, transfer: DropTransfer) -> DropItem:
-    """The transfer is complete: from now on its receivers see it, and its time runs."""
+def send(s: Session, config, transfer: DropTransfer, tell: bool = True) -> DropItem:
+    """The transfer is complete: from now on its receivers see it, and its time runs.
+    ``tell``: with a notification for each receiver (not where a mail of its own tells them)."""
     if not transfer.files:
         raise DropError("Die Sendung enthält noch keine Datei.")
     if any(f.state != "ready" for f in transfer.files):
@@ -393,7 +394,8 @@ def send(s: Session, config, transfer: DropTransfer) -> DropItem:
         s.flush()
         quiet = {uid for uid, value in s.execute(select(UserSetting.owner_id, UserSetting.value).where(
             UserSetting.key == MUTED_KEY, UserSetting.owner_id.in_(to))).all() if me in ((value or {}).get("ids") or [])}
-    _tell(s, [uid for uid in to if uid not in quiet], transfer.token, names.get(me, ""), len(files), label)
+    if tell:
+        _tell(s, [uid for uid in to if uid not in quiet], transfer.token, names.get(me, ""), len(files), label)
     return mine
 
 
@@ -504,10 +506,19 @@ def history(s: Session, most: int = LOG_SHOWN) -> list[DropLog]:
     return list(s.scalars(select(DropLog).where(DropLog.owner_id == _me()).order_by(DropLog.id.desc()).limit(most)))
 
 
+def draft_tokens(s: Session) -> set[str]:
+    """The transfers that hold the files of a mail being written (of every user: system context)."""
+    with tenancy.system():
+        return {x for x in s.scalars(select(Draft.drop_token).where(Draft.drop_token.is_not(None))) if x}
+
+
 def unfinished(s: Session) -> list[DropTransfer]:
-    """What I started and did not send (the page was closed while files were on their way)."""
-    return list(s.scalars(select(DropTransfer).where(DropTransfer.owner_id == _me(), DropTransfer.state == "building")
-                          .order_by(DropTransfer.id.desc())))
+    """What I started and did not send (the page was closed while files were on their way).
+    Not the files of a mail I am writing: those belong to the draft."""
+    drafts = draft_tokens(s)
+    return [row for row in s.scalars(select(DropTransfer).where(DropTransfer.owner_id == _me(),
+                                                                DropTransfer.state == "building")
+                                     .order_by(DropTransfer.id.desc())) if row.token not in drafts]
 
 
 def address_of(config, uid: int) -> str | None:
@@ -525,6 +536,136 @@ def user_of(config, address: str) -> int | None:
         if acc.enabled and any(i.address.lower() == address for i in acc.identities):
             return acc.owner_id
     return None
+
+
+# ------------------------------------------------------ from the mail editor
+PREFS_KEY = "drop_prefs"
+MODES = ("always", "large", "never")
+
+
+def prefs(s: Session) -> dict:
+    """How I want the files of my mails to travel. ``mode``: always by Shuttle where that is
+    possible | only what is too large for a mail | never by itself. ``names``: whether the
+    mail about the files lists their names."""
+    row = s.get(UserSetting, (_me(), PREFS_KEY))
+    value = (row.value or {}) if row is not None else {}
+    mode = value.get("mode")
+    return {"mode": mode if mode in MODES else "always", "names": value.get("names") is not False}
+
+
+def set_prefs(s: Session, mode: str | None = None, names: bool | None = None) -> dict:
+    from .settings import set_user_value
+    now = prefs(s)
+    if mode is not None:
+        if mode not in MODES:
+            raise DropError("Diese Auswahl gibt es nicht.")
+        now["mode"] = mode
+    if names is not None:
+        now["names"] = bool(names)
+    set_user_value(s, PREFS_KEY, None if now == {"mode": "always", "names": True} else now)
+    return now
+
+
+def users_for(config, addresses: list[str]) -> list[int] | None:
+    """The users behind the recipients of a mail, without me. None when one of the addresses
+    is nobody's mailbox here, or when nobody else is among them: then files cannot go by
+    Shuttle."""
+    me, ids = _me(), set()
+    for address in addresses:
+        uid = user_of(config, address)
+        if uid is None:
+            return None
+        ids.add(uid)
+    ids.discard(me)
+    return sorted(ids) if ids and len(ids) <= MAX_RECIPIENTS else None
+
+
+def for_draft(s: Session, config, token: str | None, make: bool = False) -> DropTransfer | None:
+    """The transfer that holds the files of a mail being written."""
+    if token:
+        row = s.scalar(select(DropTransfer).where(DropTransfer.token == token, DropTransfer.owner_id == _me(),
+                                                  DropTransfer.state == "building"))
+        if row is not None:
+            return row
+    if not make:
+        return None
+    building = s.scalar(select(func.count()).select_from(DropTransfer).where(
+        DropTransfer.owner_id == _me(), DropTransfer.state == "building")) or 0
+    if building >= MAX_BUILDING:
+        raise DropError("Du hast zu viele angefangene Sendungen. Schließe eine ab oder verwirf sie.")
+    row = DropTransfer(token=_token(), recipients=[], note="", days=config.drop.default_days)
+    s.add(row)
+    s.flush()
+    return row
+
+
+def take(s: Session, config, store: DirStore, transfer: DropTransfer, name: str, data: bytes) -> DropFile:
+    """A file the app already holds (an attachment of a draft) becomes a file of a transfer."""
+    file = add_file(s, config, store, transfer, name, len(data))
+    for index in range(file.chunks):
+        put_chunk(s, config, store, file, index, data[index * CHUNK:(index + 1) * CHUNK])
+    finish_file(s, file)
+    return file
+
+
+def content(config, store: DirStore, file: DropFile) -> bytes:
+    """A whole file of mine, in memory – only for small ones (a file that goes back into a mail)."""
+    key = _unwrap(config, file.token, file.key_box)
+    try:
+        return b"".join(dropstore.read(store, key, file.token, file.store_id, file.size, file.chunk_size,
+                                       file.chunks, 0, None, get=source(config, store, file)))
+    except (StoreError, OSError) as exc:
+        raise DropError(REMOTE_DOWN) from exc
+
+
+def release(s: Session, config, transfer: DropTransfer, recipients: list[int], days) -> DropItem:
+    """The mail the files belong to is sent: the transfer goes to the users among its
+    recipients. No notification of its own – the mail is what tells them."""
+    if set(_labels(s, recipients)) != set(recipients) or not recipients or _me() in recipients:
+        raise DropError("Empfänger nicht gefunden")
+    transfer.recipients, transfer.days = sorted(recipients), _days(config, days)
+    return send(s, config, transfer, tell=False)
+
+
+def recall(s: Session, token: str) -> bool:
+    """Sending the mail was undone: the transfer is one being put together again, and nobody
+    sees it any more."""
+    row = s.scalar(select(DropTransfer).where(DropTransfer.token == token, DropTransfer.owner_id == _me(),
+                                              DropTransfer.state == "ready"))
+    if row is None:
+        return False
+    with tenancy.system():
+        s.execute(delete(DropItem).where(DropItem.transfer_id == row.id))
+        s.execute(delete(DropLog).where(DropLog.token == token, DropLog.what.in_(("sent", "received"))))
+    row.state, row.sent_at, row.expires_at, row.mail_id, row.recipients = "building", None, None, None, []
+    return True
+
+
+def mail_block(lang: str, files: list[dict], until: datetime, url: str, fmt_size, site: str = "",
+               names: bool = True) -> tuple[str, str]:
+    """What a mail from the editor says about the files that travel by Shuttle: as text and as
+    formatted text (for a mail written with formatting)."""
+    from html import escape
+
+    from .i18n import t
+    count, total = len(files), fmt_size(sum(int(f.get("size") or 0) for f in files))
+    head = (t("Zu dieser Mail gehört eine Datei, bereitgestellt über Shuttle:", lang) if count == 1
+            else t("Zu dieser Mail gehören {n} Dateien ({size}), bereitgestellt über Shuttle:", lang, n=count, size=total))
+    if not names:
+        head = (t("Zu dieser Mail gehört eine Datei ({size}), bereitgestellt über Shuttle.", lang, size=total) if count == 1
+                else t("Zu dieser Mail gehören {n} Dateien ({size}), bereitgestellt über Shuttle.", lang, n=count, size=total))
+    listed = [f"{f['name']} ({fmt_size(int(f.get('size') or 0))})" for f in files[:50]] if names else []
+    if names and count > 50:
+        listed.append("…")
+    when = t("Verfügbar bis: {date}", lang,
+             date=_aware(until).astimezone().strftime("%d.%m.%Y" if lang == "de" else "%Y-%m-%d"))
+    foot = t("Der Link führt zu {site} und verlangt deine Anmeldung dort. Die Dateien liegen nicht in dieser Mail.",
+             lang, site=site or "mail-analyzer")
+    text = "\n".join(["", "– – –", head, *[f"  - {x}" for x in listed], "", when, t("Öffnen: {url}", lang, url=url), "", foot]) + "\n"
+    html = ("<hr><p>" + escape(head) + "</p>"
+            + ("<ul>" + "".join(f"<li>{escape(x)}</li>" for x in listed) + "</ul>" if listed else "")
+            + f'<p>{escape(when)}<br><a href="{escape(url, quote=True)}">{escape(url)}</a></p><p>{escape(foot)}</p>')
+    return text, html
 
 
 # ------------------------------------------------------------------ reading
@@ -688,9 +829,11 @@ def purge(s: Session, store: DirStore, now: datetime | None = None) -> list[str]
     for row in s.scalars(select(DropTransfer).where(DropTransfer.state == "ready",
                                                     DropTransfer.expires_at <= now)).all():
         ids += _remove(s, row, "expired")
+    drafts = draft_tokens(s)        # the files of a mail being written live as long as its draft
     for row in s.scalars(select(DropTransfer).where(DropTransfer.state == "building",
                                                     DropTransfer.created_at <= now - timedelta(hours=BUILD_HOURS))).all():
-        ids += _remove(s, row, None)
+        if row.token not in drafts:
+            ids += _remove(s, row, None)
     return ids
 
 

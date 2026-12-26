@@ -319,6 +319,21 @@ def mute(request: Request, body: dict = Body(default_factory=dict)):
         return _fail(request, exc if isinstance(exc, drop.DropError) else drop.NotFound())
 
 
+@router.post("/drop/api/prefs")
+async def prefs(request: Request):
+    """How the files of my mails travel, and what the mail says about them (saved at once)."""
+    closed = _closed(request)
+    if closed is not None:
+        return closed
+    form = await request.form()
+    try:
+        with session_scope(request.app.state.factory) as s:
+            return {"ok": True, **drop.set_prefs(s, mode=str(form.get("mode") or "always"),
+                                                 names=form.get("names") == "on")}
+    except drop.DropError as exc:
+        return _fail(request, exc)
+
+
 # ------------------------------------------------------------------ the page
 def _page(request: Request, focus: str = ""):
     from . import app as webapp
@@ -350,7 +365,7 @@ def _page(request: Request, focus: str = ""):
             "limits": drop.limits(s, config), "peers": drop.peers(s), "muted": drop.muted(s),
             "store": store, "store_reason": drop.STORE_REASONS.get(store or "", ""),
             "history": drop.history(s), "can_mail": _can_mail(request), "focus": focus, "found": found,
-            "log_labels": LOG_LABELS, "build_hours": drop.BUILD_HOURS,
+            "log_labels": LOG_LABELS, "build_hours": drop.BUILD_HOURS, "prefs": drop.prefs(s),
         }
     return webapp.templates.TemplateResponse(request, "shuttle.html", ctx, status_code=200 if found else 404)
 

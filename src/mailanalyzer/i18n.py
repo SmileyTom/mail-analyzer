@@ -3668,3 +3668,32 @@ EN.update({
     "Ausgeschaltet bleiben Kontakte, die du in der App anlegst, importierst oder geteilt bekommst, zunächst nur in der App. Du gibst sie beim Kontakt oder im Adressbuch über „Auswählen“ für deine Geräte frei. Ein Kontakt, den du am Gerät anlegst, ist von Anfang an auf deinen Geräten.":
         "Switched off, contacts you make in the app, import or are given by somebody stay in the app at first. You release them for your devices at the contact or in the address book through “Select”. A contact you make on a device is on your devices from the start.",
 })
+
+# Shuttle from the mail editor
+EN.update({
+    "Als Anhang": "As attachment",
+    "Per Shuttle": "By Shuttle",
+    "So reisen die Dateien": "How the files travel",
+    "Verfügbar für": "Available for",
+    "Beim Schreiben einer Mail": "When writing a mail",
+    "Geht eine Mail nur an Benutzer dieser Installation, können ihre Dateien per Shuttle reisen statt als Anhang. Beim Schreiben lässt sich das für jede Mail umstellen.":
+        "When a mail goes only to users of this installation, its files can travel by Shuttle instead of as attachments. While writing, this can be changed for each mail.",
+    "Dateien immer per Shuttle senden": "Always send files by Shuttle",
+    "Nur Dateien, die für eine Mail zu groß sind": "Only files that are too large for a mail",
+    "Dateien als Anhang senden; Shuttle nur, wenn ich es beim Schreiben wähle":
+        "Send files as attachments; Shuttle only when I choose it while writing",
+    "Die Namen der Dateien in die Mail schreiben": "Write the names of the files into the mail",
+    "Die Mail mit dem Link läuft über Mailserver wie jede andere. Ohne die Namen nennt sie nur Anzahl und Größe der Dateien.":
+        "The mail with the link travels over mail servers like any other. Without the names it only gives the number and size of the files.",
+    "Per Shuttle gehen Dateien nur, wenn alle Empfänger Benutzer dieser Installation sind. Sende die Dateien in einer eigenen Mail nur an die Benutzer hier.":
+        "Files go by Shuttle only when all recipients are users of this installation. Send the files in a mail of their own, only to the users here.",
+    "Die Dateien sind zusammen zu groß für eine Mail. Sende sie per Shuttle oder entferne Dateien.":
+        "Together the files are too large for a mail. Send them by Shuttle or remove files.",
+    "Die Dateien sind zusammen zu groß für eine Mail. Per Shuttle gehen Dateien nur, wenn alle Empfänger Benutzer dieser Installation sind. Sende die Dateien in einer eigenen Mail nur an die Benutzer hier.":
+        "Together the files are too large for a mail. Files go by Shuttle only when all recipients are users of this installation. Send the files in a mail of their own, only to the users here.",
+    "Diese Auswahl gibt es nicht.": "There is no such choice.",
+    "Zu dieser Mail gehört eine Datei, bereitgestellt über Shuttle:": "A file belongs to this mail, provided through Shuttle:",
+    "Zu dieser Mail gehören {n} Dateien ({size}), bereitgestellt über Shuttle:": "{n} files ({size}) belong to this mail, provided through Shuttle:",
+    "Zu dieser Mail gehört eine Datei ({size}), bereitgestellt über Shuttle.": "A file ({size}) belongs to this mail, provided through Shuttle.",
+    "Zu dieser Mail gehören {n} Dateien ({size}), bereitgestellt über Shuttle.": "{n} files ({size}) belong to this mail, provided through Shuttle.",
+})

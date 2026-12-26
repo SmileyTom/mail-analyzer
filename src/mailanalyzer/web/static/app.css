@@ -1894,3 +1894,16 @@ table.grid.alerts tr.sev-warn td:first-child { border-left: 4px solid var(--caut
 }
 .sh-actions .link { text-align: left; }
 @media (hover: none) { .sh-drop-hint { display: none; } }
+
+/* Shuttle from the editor */
+.compose .att-via { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 8px 0 2px; }
+.compose .att-via[hidden], .compose .att-via [hidden] { display: none; }
+.compose .att-via-choice { display: inline-flex; gap: 14px; }
+.compose .att-via label { display: inline-flex; align-items: center; gap: 6px; }
+.compose .att-via-note { flex-basis: 100%; margin: 0; }
+.compose .att-via-note:empty { display: none; }
+.compose .att-list .att-tag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; }
+.sh-prefs { margin-top: 22px; }
+.sh-prefs summary { cursor: pointer; font-weight: 600; }
+.sh-prefs-form { display: grid; gap: 8px; margin-top: 8px; }
+.sh-pref { display: flex; align-items: baseline; gap: 8px; }

@@ -447,13 +447,14 @@ def reload_config(request: Request, force: bool = False) -> None:
 SMALL_BODY = 10 * 1024 * 1024          # forms, JSON, drafts
 
 
-def body_limit(path: str, config: AppConfig) -> int:
-    """Largest request body a path takes – checked before it is read (and spooled to disk)."""
+def body_limit(path: str, config: AppConfig, attach_mb: float | None = None) -> int:
+    """Largest request body a path takes – checked before it is read (and spooled to disk).
+    ``attach_mb``: the limit for attachments an admin set in the app, where it is known."""
     mb = 1024 * 1024
     if path == "/upload" or path == "/settings/import":
         return 4 * config.upload.max_size_mb * mb + mb          # several files, like an unpacked zip
     if path.startswith("/compose/") and path.endswith("/attachments"):
-        return int(config.compose.limits.max_attachment_mb * mb * 1.4) + mb   # multipart overhead
+        return int((attach_mb or config.compose.limits.max_attachment_mb) * mb * 1.4) + mb   # multipart overhead
     if path == "/contacts/import":
         return 26 * mb          # vCards with photos (contactsio.MAX_FILE)
     if path == "/dav" or path.startswith("/dav/"):
@@ -471,7 +472,7 @@ class BodyLimit:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http" or scope["method"] in ("GET", "HEAD", "OPTIONS"):
             return await self.inner(scope, receive, send)
-        limit = body_limit(scope["path"], scope["app"].state.config)
+        limit = body_limit(scope["path"], scope["app"].state.config, getattr(scope["app"].state, "attach_mb", None))
         length = dict(scope["headers"]).get(b"content-length")
         if length is not None and length.isdigit() and int(length) > limit:
             response = Response("Anfrage zu groß", status_code=413)

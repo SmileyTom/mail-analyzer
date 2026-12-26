@@ -35,6 +35,28 @@ in Shuttle und bekommen eine [Benachrichtigung](notifications), wenn sie eine ei
 Was du angefangen, aber nicht abgeschickt hast, steht unter **Angefangen**. Dort sendest du es doch noch
 oder verwirfst es. Nach 24 Stunden verwirft die App es von selbst.
 
+## Beim Schreiben einer Mail {#mail}
+
+Geht eine Mail nur an Benutzer dieser Installation, können ihre Dateien per Shuttle reisen statt als
+Anhang. Sobald du Dateien anhängst, steht unter ihnen die Wahl **Als Anhang** oder **Per Shuttle**, dazu die
+Frist.
+
+- **Per Shuttle:** Die Mail enthält deinen Text und darunter einen Hinweis mit einem Link. Die Dateien
+  liegen in Shuttle und stehen beim Empfänger in der App direkt unter der Mail. Die Wahl gilt für alle
+  Dateien der Mail gemeinsam.
+- **Als Anhang:** Die Dateien reisen in der Mail, wie gewohnt, und bleiben dauerhaft bei ihr.
+- **Zu groß für eine Mail:** Die App bietet an, per Shuttle zu senden, statt die Datei abzulehnen.
+
+Steht ein Empfänger dabei, der kein Benutzer dieser Installation ist, gehen die Dateien als gewöhnliche
+Anhänge. Sind sie dafür zu groß, sende sie in einer eigenen Mail nur an die Benutzer hier.
+
+Nimmst du das Senden gleich wieder zurück, sieht niemand die Dateien; sie warten wieder beim Entwurf.
+Löschst du den Entwurf, löscht die App auch seine Dateien.
+
+Was ohne dein Zutun geschieht, stellst du auf der Seite **Shuttle** unter **Beim Schreiben einer Mail** ein:
+immer per Shuttle, nur bei Dateien, die für eine Mail zu groß sind, oder nie von selbst. Dort legst du auch
+fest, ob die Mail die Namen der Dateien nennt. Ohne die Namen stehen in ihr nur Anzahl und Größe.
+
 ## Dateien bekommen {#bekommen}
 
 Du erfährst auf drei Wegen, dass etwas für dich bereitliegt:

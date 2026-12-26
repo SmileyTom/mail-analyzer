@@ -33,6 +33,27 @@ sits with your sent mail like any other. Otherwise the recipients see the files 
 What you started but did not send is listed under **Started**. There you send it after all or discard it.
 After 24 hours the app discards it by itself.
 
+## When writing a mail {#mail}
+
+When a mail goes only to users of this installation, its files can travel by Shuttle instead of as
+attachments. As soon as you attach files, the choice **As attachment** or **By Shuttle** appears below them,
+together with the term.
+
+- **By Shuttle:** The mail holds your text and below it a note with a link. The files lie in Shuttle and
+  show right under the mail in the receiver's app. The choice holds for all files of the mail together.
+- **As attachment:** The files travel in the mail, as usual, and stay with it for good.
+- **Too large for a mail:** The app offers to send by Shuttle instead of refusing the file.
+
+If one of the recipients is not a user of this installation, the files go as ordinary attachments. If they
+are too large for that, send them in a mail of their own, only to the users here.
+
+If you undo sending right away, nobody sees the files; they wait with the draft again. If you delete the
+draft, the app deletes its files too.
+
+What happens without your doing you set on the page **Shuttle** under **When writing a mail**: always by
+Shuttle, only for files that are too large for a mail, or never by itself. There you also decide whether the
+mail gives the names of the files. Without the names it only gives their number and size.
+
 ## Getting files {#bekommen}
 
 You learn in three ways that something is waiting for you:

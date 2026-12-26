@@ -821,3 +821,168 @@ def test_a_refused_login_is_not_tried_again_and_again(two, dav):  # noqa: F811
                   webdav_folder="shuttle").json() == {"ok": True}
     assert drop.round_remote(two.app.state.config, factory, store, True) == 1
     assert place_of(two) == {"a.txt": "both"} and not drop._refused
+
+
+# ------------------------------------------------------------ from the mail editor
+def new_draft(c, **fields) -> int:
+    from test_compose import compose_url
+    r = c.get(compose_url(c), follow_redirects=False)
+    assert r.status_code in (302, 303, 307), r.text
+    draft_id = int(r.headers["location"].rsplit("/", 1)[1])
+    if fields:
+        assert c.post(f"/compose/{draft_id}/save", headers=JSON, json=fields).status_code == 200
+    return draft_id
+
+
+def attach(c, draft_id: int, name: str, data: bytes):
+    return c.post(f"/compose/{draft_id}/attachments", headers=ORIGIN, files={"files": (name, data)})
+
+
+def last_out(c, uid: int = 1):
+    from mailanalyzer.models import Message, Outgoing
+    with tenancy.as_user(uid), c.app.state.factory() as s:
+        out = s.scalars(select(Outgoing).order_by(Outgoing.id.desc())).first()
+        raw = c.app.state.store.get(s.get(Message, out.message_id).sha256).decode()
+        return out.id, out.header_message_id, list(out.rcpt_to), raw
+
+
+def test_a_mail_to_users_takes_its_files_by_shuttle(two):  # noqa: F811
+    from mailanalyzer.models import Draft, DraftAttachment
+    limits(two)
+    with_sending(two)
+    sign_in(two, 1)
+    two.post("/settings/shuttle/address", headers=ORIGIN)
+    draft = new_draft(two, to="box2@example.org", subject="Fotos", body="Hier sind sie.\n")
+    page = two.get(f"/compose/{draft}").text
+    assert 'class="att-via"' in page and "Per Shuttle" in page and "Als Anhang" in page
+    assert attach(two, draft, "klein.txt", b"kleiner Text").status_code == 200
+    # the editor asks: every recipient is a user, the setting says "always" – so by Shuttle
+    state = two.post(f"/compose/{draft}/shuttle", headers=JSON, json={}).json()["shuttle"]
+    assert state["allowed"] and state["via"] == "shuttle" and state["token"] is None and state["day"] == 7
+    assert [a["filename"] for a in state["attachments"]] == ["klein.txt"]
+    # a large file goes up in pieces, into a transfer that belongs to the draft
+    state = two.post(f"/compose/{draft}/shuttle", headers=JSON, json={"open": True, "days": 14}).json()["shuttle"]
+    token = state["token"]
+    assert token and state["day"] == 14
+    big = content(CHUNK + 5000, b"gross")
+    made = two.post(f"/drop/api/transfers/{token}/files", headers=JSON, json={"name": "gross.bin", "size": len(big)}).json()
+    for i in range(made["chunks"]):
+        assert two.put(f"/drop/api/files/{made['token']}/chunks/{i}", headers=ORIGIN, content=big[i * CHUNK:(i + 1) * CHUNK]).status_code == 200
+    # not complete yet: the mail does not go
+    r = two.post(f"/compose/{draft}/send", headers=JSON, json={"confirm": True})
+    assert r.status_code == 400 and "vollständig" in r.json()["error"]
+    two.post(f"/drop/api/files/{made['token']}/finish", headers=JSON)
+    state = two.post(f"/compose/{draft}/shuttle", headers=JSON, json={}).json()["shuttle"]
+    assert [(f["filename"], f["ready"]) for f in state["files"]] == [("gross.bin", True)]
+    # it is not one of the "started" transfers of the Shuttle page, and it outlives a day
+    assert "Angefangen" not in two.get("/shuttle").text
+    with tenancy.system(), two.app.state.factory() as s:
+        assert drop.purge(s, store_of(two), utcnow() + timedelta(days=3)) == []
+        s.rollback()
+    sign_in(two, 1)
+    r = two.post(f"/compose/{draft}/send", headers=JSON, json={"confirm": True})
+    assert r.status_code == 200, r.text
+    out_id, msgid, rcpts, raw = last_out(two)
+    assert rcpts == ["box2@example.org"] and "Hier sind sie." in raw and "filename=" not in raw
+    assert f"http://testserver/shuttle/t/{token}" in raw and "gross.bin" in raw and "klein.txt" in raw
+    assert "2 Dateien" in raw and "verlangt deine Anmeldung" in raw
+    with tenancy.system(), two.app.state.factory() as s:
+        t = s.scalar(select(DropTransfer).where(DropTransfer.token == token))
+        assert t.state == "ready" and t.recipients == [2] and t.days == 14 and t.mail_id == msgid
+        assert sorted(f.name for f in t.files) == ["gross.bin", "klein.txt"]
+        assert s.scalars(select(DraftAttachment)).all() == []
+        assert {(i.owner_id, i.role, i.mail_id) for i in s.scalars(select(DropItem))} == {(1, "sender", msgid), (2, "recipient", msgid)}
+    # the receiver has the files, whole
+    sign_in(two, 2)
+    files = {f["name"]: f["token"] for f in two.get("/drop/api/items", headers=JSON).json()["items"][0]["files"]}
+    assert two.get(f"/drop/t/{token}/f/{files['gross.bin']}").content == big
+    assert two.get(f"/drop/t/{token}/f/{files['klein.txt']}").content == b"kleiner Text"
+    # undone: nobody sees the transfer any more, the files wait for the draft again
+    sign_in(two, 1)
+    assert two.post(f"/outbox/{out_id}/cancel", headers=JSON).json()["draft_id"] == draft
+    sign_in(two, 2)
+    assert two.get("/drop/api/items", headers=JSON).json()["items"] == []
+    assert two.get(f"/drop/t/{token}/f/{files['gross.bin']}").status_code == 404
+    sign_in(two, 1)
+    state = two.post(f"/compose/{draft}/shuttle", headers=JSON, json={}).json()["shuttle"]
+    assert sorted(f["filename"] for f in state["files"]) == ["gross.bin", "klein.txt"] and state["attachments"] == []
+    # the draft is thrown away: so are its files
+    assert two.post(f"/compose/{draft}/delete", headers=JSON).json() == {"ok": True}
+    with tenancy.system(), two.app.state.factory() as s:
+        assert s.scalars(select(DropTransfer)).all() == [] and s.get(Draft, draft) is None
+    assert pieces(two) == []
+
+
+def test_how_the_files_of_a_mail_travel_is_the_writers_choice(two):  # noqa: F811
+    from mailanalyzer.models import DraftAttachment
+    limits(two)
+    with_sending(two)
+    sign_in(two, 1)
+    ask = lambda d, **body: two.post(f"/compose/{d}/shuttle", headers=JSON, json=body).json()["shuttle"]  # noqa: E731
+    # somebody outside among the recipients: no Shuttle, and the reason
+    draft = new_draft(two, to="box2@example.org, fremd@example.net", subject="x", body="y")
+    attach(two, draft, "a.txt", b"eins")
+    state = ask(draft)
+    assert not state["allowed"] and state["via"] == "attach" and "alle Empfänger Benutzer" in state["why"]
+    # … also while the editor has not saved yet: it sends what is typed
+    assert ask(draft, to="box2@example.org", cc="", bcc="")["allowed"]
+    assert not ask(draft, to="box2@example.org", cc="", bcc="jemand@example.net")["allowed"]
+    assert not ask(draft, to="", cc="", bcc="")["allowed"] and ask(draft, to="", cc="", bcc="")["why"] == ""
+    assert not ask(draft, to="box1@example.org", cc="", bcc="")["allowed"]          # only myself: nobody to hand it to
+    r = two.post(f"/compose/{draft}/send", headers=JSON, json={"confirm": True})
+    assert r.status_code == 200 and 'filename="a.txt"' in last_out(two)[3]
+    # chosen for one mail: as attachment, although the setting says Shuttle
+    draft = new_draft(two, to="box2@example.org", subject="x", body="y")
+    attach(two, draft, "b.txt", b"zwei")
+    assert ask(draft, via="attach")["via"] == "attach"
+    assert two.post(f"/compose/{draft}/send", headers=JSON, json={"confirm": True}).status_code == 200
+    raw = last_out(two)[3]
+    assert 'filename="b.txt"' in raw and "/shuttle/t/" not in raw
+    # the setting of the user: never by itself, and no names in the mail
+    assert two.post("/drop/api/prefs", headers=JSON, data={"mode": "never"}).json() == {"ok": True, "mode": "never", "names": False}
+    assert two.post("/drop/api/prefs", headers=JSON, data={"mode": "quatsch"}).status_code == 400
+    page = two.get("/shuttle").text
+    assert 'value="never" checked' in page and "Beim Schreiben einer Mail" in page
+    draft = new_draft(two, to="box2@example.org", subject="x", body="y")
+    attach(two, draft, "geheim.txt", b"drei")
+    assert ask(draft)["via"] == "attach" and ask(draft)["mode"] == "never"
+    assert ask(draft, via="shuttle")["via"] == "shuttle"
+    assert two.post(f"/compose/{draft}/send", headers=JSON, json={"confirm": True}).status_code == 200
+    raw = last_out(two)[3]
+    assert "/shuttle/t/" in raw and "geheim.txt" not in raw and "eine Datei (4 B)" in raw
+    # "only what is too large": small files stay attachments, files in Shuttle go by Shuttle
+    assert two.post("/drop/api/prefs", headers=JSON, data={"mode": "large", "names": "on"}).json()["names"] is True
+    draft = new_draft(two, to="box2@example.org", subject="x", body="y")
+    attach(two, draft, "c.txt", b"vier")
+    assert ask(draft)["via"] == "attach"
+    token = ask(draft, open=True)["token"]
+    made = two.post(f"/drop/api/transfers/{token}/files", headers=JSON, json={"name": "d.bin", "size": 5}).json()
+    two.put(f"/drop/api/files/{made['token']}/chunks/0", headers=ORIGIN, content=b"fuenf")
+    two.post(f"/drop/api/files/{made['token']}/finish", headers=JSON)
+    assert ask(draft)["via"] == "shuttle"
+    # then somebody outside is added: the files go back into the mail, as they fit
+    two.post(f"/compose/{draft}/save", headers=JSON, json={"to": "box2@example.org, fremd@example.net"})
+    assert two.post(f"/compose/{draft}/send", headers=JSON, json={"confirm": True}).status_code == 200
+    raw = last_out(two)[3]
+    assert 'filename="c.txt"' in raw and 'filename="d.bin"' in raw and "/shuttle/t/" not in raw
+    with tenancy.system(), two.app.state.factory() as s:
+        assert s.scalars(select(DropTransfer).where(DropTransfer.state == "building")).all() == []
+    # … and when they do not fit, the mail says why it does not go
+    from mailanalyzer import settings
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        settings.save_compose_limits(s, two.app.state.config, {"max_attachment_mb": 0.00001})
+        s.commit()
+    sign_in(two, 1)
+    draft = new_draft(two, to="fremd@example.net", subject="x", body="y")
+    token = ask(draft, open=True)["token"]
+    made = two.post(f"/drop/api/transfers/{token}/files", headers=JSON, json={"name": "e.bin", "size": 500}).json()
+    two.put(f"/drop/api/files/{made['token']}/chunks/0", headers=ORIGIN, content=b"x" * 500)
+    two.post(f"/drop/api/files/{made['token']}/finish", headers=JSON)
+    r = two.post(f"/compose/{draft}/send", headers=JSON, json={"confirm": True})
+    assert r.status_code == 400 and "zu groß für eine Mail" in r.json()["error"] and "alle Empfänger Benutzer" in r.json()["error"]
+    with tenancy.system(), two.app.state.factory() as s:
+        assert s.scalars(select(DraftAttachment).where(DraftAttachment.draft_id == draft)).all() == []
+    # the size of a request follows the limit set in the app, not the one of the file
+    from mailanalyzer.web import app as webapp
+    assert webapp.body_limit("/compose/1/attachments", two.app.state.config, 100) > 100 * 1024 * 1024
+    assert webapp.body_limit("/compose/1/attachments", two.app.state.config) < 40 * 1024 * 1024
