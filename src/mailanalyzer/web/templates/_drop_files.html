@@ -11,9 +11,9 @@
   {% else %}
   <li{% if show and f.thumb %} class="has-thumb"{% endif %}>
     {%- if show and f.thumb %}{% if kind %}<button type="button" class="sh-thumb sh-view" data-kind="{{ kind }}" data-src="{{ href }}/view" data-href="{{ href }}" data-name="{{ f.name }}" aria-label="{{ _("Ansehen") }}: {{ f.name }}"><img src="{{ href }}/thumb" alt="" loading="lazy"></button>{% else %}<span class="sh-thumb"><img src="{{ href }}/thumb" alt="" loading="lazy"></span>{% endif %}{% endif -%}
-    <a class="sh-file" href="{{ href }}" download>{{ icon("clip") }} <span class="sh-name">{{ f.name }}</span></a> <span class="muted small">{{ f.size|size }}</span>
+    <span class="sh-file-body"><a class="sh-file" href="{{ href }}" download>{{ icon("clip") }} <span class="sh-name">{{ f.name }}</span></a> <span class="muted small">{{ f.size|size }}</span>
     {%- if kind %} <button type="button" class="link sh-view" data-kind="{{ kind }}" data-src="{{ href }}/view" data-href="{{ href }}" data-name="{{ f.name }}">{{ _("Ansehen") }}</button>{% endif %}
-    {%- if kind and f.mime == "image/heic" %} <a class="sh-mini" href="{{ href }}/jpg" download title="{{ _("Dieselbe Aufnahme als JPEG in voller Größe, für Geräte, die HEIC nicht lesen") }}">{{ _("als JPG laden") }}</a>{% endif %}</li>
+    {%- if kind and f.mime == "image/heic" %} <a class="sh-mini" href="{{ href }}/jpg" download title="{{ _("Dieselbe Aufnahme als JPEG in voller Größe, für Geräte, die HEIC nicht lesen") }}">{{ _("als JPG laden") }}</a>{% endif %}</span></li>
   {% endif %}
   {% endfor %}
 </ul>

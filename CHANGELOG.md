@@ -51,7 +51,9 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   chosen one as boxes on the right – yours on one side, received ones on the other, the newest at the
   bottom – with the form to send right below them. Sending to several people at once makes a group, for
   everybody in it; a group stays in the list until you remove it. On a phone the list comes first, then the
-  conversation. The link of a mail opens the conversation at its transfer.
+  conversation. The link of a mail opens the conversation at its transfer. Sending no longer reloads the
+  page: the new transfer appears in the conversation when the train has left, and the list and the
+  conversation refresh by themselves while the page is open.
 
 - **Address book: a tidier page.** Birthdays, sharing, tidying up, import and export and the trash are one
   row of links above the list; nothing is left below it. "Tidy up" collects the app's suggestions (possible

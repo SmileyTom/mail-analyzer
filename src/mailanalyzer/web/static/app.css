@@ -2112,3 +2112,9 @@ html.sh-uploading .topbar::before { content: ""; position: absolute; left: 0; bo
   .sh-msgs { max-height: none; overflow: visible; }
   .sh-bubble { max-width: 94%; }
 }
+
+/* Shuttle: a file's row keeps its small picture on the left, whatever wraps beside it */
+.sh-files li { flex-wrap: nowrap; }
+.sh-file-body { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; flex: 1 1 auto; }
+.sh-files li.has-thumb .sh-file-body { align-items: center; }
+.sh-state:empty { display: none; }

@@ -40,7 +40,7 @@
   const CHUNK = Number(root.dataset.chunk) || 8388608;
   const MAX_FILE = Number(root.dataset.maxFile) || 0;
   const MAX_FILES = Number(root.dataset.maxFiles) || 200;
-  const FREE = Number(root.dataset.free) || 0;
+  let FREE = Number(root.dataset.free) || 0;
   const JSON_HEAD = { "Accept": "application/json", "Content-Type": "application/json" };
 
   function size(n) {
@@ -383,7 +383,9 @@
       if (sent.mail_error) say(T("Gesendet. Die Mail an die Empfänger konnte nicht gesendet werden:") + " " + sent.mail_error, true);
       else say(T("Gesendet."));
       await sleep(sent.mail_error ? 4000 : CALM ? 500 : 1900);
-      window.location.href = "/shuttle/t/" + transfer;
+      const token = transfer;
+      try { await arrive(token); }                 // the new transfer shows in the conversation, the page stays
+      catch (e) { window.location.href = "/shuttle/t/" + token; }
     } catch (e) {
       sending = false;
       form.classList.remove("busy");
@@ -391,6 +393,60 @@
       if (e.message !== "reauth") say(T("Nicht gespeichert:") + " " + (e.server ? e.message : T("Verbindung fehlgeschlagen")), true);
     }
   }
+  // ------------------------------------------ the page, as it is now
+  // After sending, and now and then while the page is open, the list and the conversation are
+  // fetched anew and put in place – the form and what is being uploaded stay untouched.
+  async function fresh(url) {
+    const res = await fetch(url, { credentials: "same-origin", headers: { "Accept": "text/html" } });
+    if (!res.ok || res.redirected && res.url.indexOf("/shuttle") < 0) throw new Error(String(res.status));
+    return new DOMParser().parseFromString(await res.text(), "text/html");
+  }
+  function take(doc, sel) {
+    const from = doc.querySelector(sel), to = root.querySelector(sel);
+    if (!from || !to) return false;
+    to.replaceChildren.apply(to, Array.prototype.map.call(from.childNodes, function (n) { return document.importNode(n, true); }));
+    return true;
+  }
+  const tokens = function (el) { return Array.prototype.map.call(el.querySelectorAll(".sh-bubble"), function (b) { return b.dataset.token; }).join(","); };
+  function usage(doc) {
+    const main = doc.querySelector("main.shuttle");
+    if (main && main.dataset.free !== undefined) { root.dataset.free = main.dataset.free; FREE = Number(main.dataset.free) || 0; }
+    take(doc, ".sh-usage");
+  }
+  async function arrive(token) {
+    const doc = await fresh("/shuttle/t/" + token);
+    const main = doc.querySelector("main.shuttle");
+    if (!main || main.dataset.conv !== root.dataset.conv || !take(doc, ".sh-msgs")) throw new Error("other conversation");
+    take(doc, ".sh-convs ul"); take(doc, ".sh-thread-head");
+    usage(doc);
+    // the form is empty again, the train back at its platform
+    items.splice(0).forEach(function (p) { if (p.parcel) p.parcel.remove(); p.row.remove(); });
+    transfer = ""; sending = false; armed = false;
+    form.elements.note.value = "";
+    form.classList.remove("busy", "is-leaving", "is-loading", "is-loaded");
+    refresh();
+    say(T("Gesendet."));
+    history.replaceState(null, "", "/shuttle?c=" + root.dataset.conv);
+    const box = $(".sh-msgs"), mine = box && box.querySelector(".sh-bubble.focus");
+    if (box) box.scrollTop = box.scrollHeight;
+    if (mine) mine.scrollIntoView({ block: "nearest" });
+  }
+  setInterval(async function () {         // what somebody else sent meanwhile
+    if (document.hidden || sending || !root.dataset.conv || document.querySelector("dialog[open]")) return;
+    try {
+      const doc = await fresh("/shuttle?c=" + root.dataset.conv);
+      const box = $(".sh-msgs"), there = doc.querySelector(".sh-msgs");
+      take(doc, ".sh-convs ul");
+      if (box && there && tokens(box) !== tokens(there) && !box.contains(document.activeElement)) {
+        const low = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+        take(doc, ".sh-msgs");
+        take(doc, ".sh-thread-head");
+        if (low) box.scrollTop = box.scrollHeight;
+      }
+      if (!some(["wait", "up", "ready"]).length) usage(doc);
+    } catch (e) { /* the next round */ }
+  }, 45000);
+
   form.addEventListener("submit", function (ev) {
     ev.preventDefault();
     if (sending || submit.disabled) return;

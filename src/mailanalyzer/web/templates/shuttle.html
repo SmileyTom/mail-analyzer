@@ -95,7 +95,7 @@
           <button type="submit" class="primary" disabled>{{ _("Senden") }}</button>
         </div>
         <span class="sh-state muted" role="status" aria-live="polite"></span>
-        <p class="muted small">{{ _("Belegt") }}: {{ limits.used|size }} {{ _("von") }} {{ limits.max_user|size }} · {{ _("Größte Datei") }}: {{ limits.max_file|size }}{% if can_mail %} · {{ _("Die Empfänger bekommen eine Mail mit einem Link hierher.") }}{% else %} · {{ _("Die Empfänger sehen die Dateien hier und bekommen, wenn eingerichtet, eine Benachrichtigung.") }}{% endif %}</p>
+        <p class="muted small sh-usage">{{ _("Belegt") }}: {{ limits.used|size }} {{ _("von") }} {{ limits.max_user|size }} · {{ _("Größte Datei") }}: {{ limits.max_file|size }}{% if can_mail %} · {{ _("Die Empfänger bekommen eine Mail mit einem Link hierher.") }}{% else %} · {{ _("Die Empfänger sehen die Dateien hier und bekommen, wenn eingerichtet, eine Benachrichtigung.") }}{% endif %}</p>
       </form>
       {% else %}
       <p class="notice">{{ _("In dieser Unterhaltung ist jemand kein Benutzer mehr. Senden geht hier nicht mehr.") }}</p>
