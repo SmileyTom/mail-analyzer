@@ -3,10 +3,29 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
-## Unreleased
+## 1.11.0 – 2026-12-26
+
+**Before updating:** the update changes the database (migrations 0036 to 0053) – save the database and
+`data/secret.key` first (commands in [docs/SETUP.md](docs/SETUP.md#backup)). The database is updated
+automatically when the app starts. On an archive with mail the new search index is then built in the
+background; until it is ready the search uses the old one. Mails are not checked again.
 
 ### Added
 
+- **Profile pictures.** Every user has a profile (Settings → Profile, or a click on the picture in the menu
+  bar): one of 29 pictures that come with the app, an own picture, or – with nothing chosen – the initials
+  on a colour of their own. Some pictures move; own moving pictures (GIF, WebP, PNG) keep moving. An
+  uploaded file is never kept: the app cuts a square, draws the picture anew and stores nothing else the
+  file carried. The picture stands in the menu bar in place of the name, next to names in Shuttle
+  (conversations, groups with two pictures and a count), in the admin's list of users and where contacts
+  are shared – there always still. The profile page also lets everybody set their own display name and
+  leads to password, second factor, sessions and the other settings of one's own. The picture is part of
+  the export file and of the address book backup.
+- **The login page shows who signs in.** After the first factor the login page shows the user's picture
+  and name, and now their own colour theme too (its stylesheet used to need a finished sign-in). Before a
+  factor was right it shows nobody's picture, also with a single user; a sign-in refused for its risk still
+  looks exactly like a wrong password. The picture is a sign to recognise, not a protection against a
+  forged page that passes the sign-in on – that is what passkeys are for.
 - **Shuttle: files for other users.** Users of one installation hand each other files that do not travel as
   mail attachments: choose or drag them into the Shuttle page, pick who gets them and for how long. Files are
   uploaded in pieces (an upload that broke off goes on), lie encrypted and without their names in a store of
