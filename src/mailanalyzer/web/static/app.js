@@ -3111,7 +3111,7 @@
     // Sharing this contact with another user: every choice is saved at once.
     const shareCard = $("[data-share]", page);
     if (shareCard) shareCard.addEventListener("change", async function (ev) {
-      const row = ev.target.closest(".sh-row");
+      const row = ev.target.closest(".ct-row");
       if (!row) return;
       const data = { peer: +row.dataset.peer };
       $$("[data-share-field]", row).forEach(function (el) { data[el.dataset.shareField] = el.type === "checkbox" ? el.checked : el.value; });

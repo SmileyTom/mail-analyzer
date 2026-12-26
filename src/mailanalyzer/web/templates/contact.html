@@ -29,7 +29,7 @@
     {% elif c.photo_sha %}<form method="post" action="/contacts/{{ c.id }}/photo/remove" class="ask-confirm" data-confirm="{{ _("Foto entfernen? Der Kontakt zeigt danach wieder seine Anfangsbuchstaben.") }}"><button type="submit" class="link danger">{{ _("Foto entfernen") }}</button></form>{% endif %}
     {{ help_link("contact-photo") }}
   </div>{% endif %}
-  {% if c.shared_from %}<p class="notice sh-note">{{ icon("users") }} <span>{% if ro %}{{ _("{name} teilt diesen Kontakt mit dir zum Lesen. Ändern kann ihn nur {name}; deine Notiz und deine Tags gehören dir.", name=shared_by) }}{% else %}{{ _("{name} teilt diesen Kontakt mit dir zum Bearbeiten. Was du änderst, ändert sich auch bei {name}; deine Notiz und deine Tags gehören dir.", name=shared_by) }}{% endif %}</span> {{ help_link("contact-share") }}</p>{% endif %}
+  {% if c.shared_from %}<p class="notice ct-note">{{ icon("users") }} <span>{% if ro %}{{ _("{name} teilt diesen Kontakt mit dir zum Lesen. Ändern kann ihn nur {name}; deine Notiz und deine Tags gehören dir.", name=shared_by) }}{% else %}{{ _("{name} teilt diesen Kontakt mit dir zum Bearbeiten. Was du änderst, ändert sich auch bei {name}; deine Notiz und deine Tags gehören dir.", name=shared_by) }}{% endif %}</span> {{ help_link("contact-share") }}</p>{% endif %}
   {% if merged %}<form method="post" action="/contacts/undo" class="notice ok ab-apply"><input type="hidden" name="mark" value="{{ merged.mark }}">
     <span>{{ _("Die Kontakte sind zusammengefasst.") }} ✓</span><button type="submit">{{ _("Rückgängig") }}</button></form>{% endif %}
   {% if applied is not none %}<form method="post" action="/contacts/{{ c.id }}/tag-existing" class="notice ok ab-apply">
@@ -201,10 +201,10 @@
   </form>
 
   {% if share_peers %}
-  <section class="cf-card sh-card" id="freigabe" data-share="{{ c.id }}">
+  <section class="cf-card ct-card" id="freigabe" data-share="{{ c.id }}">
     <h2>{{ icon("users") }} {{ _("Freigabe") }} {{ help_link("contact-share") }}</h2>
     {% for p in share_peers %}{% set sh = shares.get(p.id) %}
-    <div class="cf-item sh-row" data-peer="{{ p.id }}">
+    <div class="cf-item ct-row" data-peer="{{ p.id }}">
       <div class="cf-row"><span class="cf-label"><label for="sh-c{{ p.id }}">{{ p.name }}</label></span><div class="cf-field">
         <select id="sh-c{{ p.id }}" data-share-field="level">
           <option value=""{% if not sh %} selected{% endif %}>{{ _("nur über das ganze Adressbuch") if p.book else _("nicht teilen") }}</option>

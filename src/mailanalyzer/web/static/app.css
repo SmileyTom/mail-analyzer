@@ -1632,12 +1632,13 @@ h3.s-section { font-size: 1.1429rem; margin: 28px 0 6px; max-width: 760px; }
 .cf-lock { border: 0; margin: 0; padding: 0; min-width: 0; }
 .cf-lock[disabled] :is(.cf-drop, .cf-add) { display: none; }
 .contacts .cf-card :is(input, select, textarea):disabled { opacity: 1; color: var(--muted); cursor: default; }
-.sh-note { display: flex; align-items: center; gap: 8px; max-width: var(--ab-w); }
-.sh-from { display: inline-flex; align-items: center; gap: 4px; }
-.sh-card { max-width: var(--ab-w); }
-.sh-peer { max-width: 760px; }
-.sh-actions { justify-content: space-between; margin-top: 10px; }
-.sh-actions form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+/* sharing contacts: "ct-" – the names with "sh-" belong to Shuttle */
+.ct-note { display: flex; align-items: center; gap: 8px; max-width: var(--ab-w); }
+.ct-from { display: inline-flex; align-items: center; gap: 4px; }
+.ct-card { max-width: var(--ab-w); }
+.ct-peer { max-width: 760px; }
+.ct-actions { justify-content: space-between; margin-top: 10px; }
+.ct-actions form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 /* several contacts at once */
 .ab-select { margin-left: auto; }
 .ab-check { margin: 9px 0 0; flex: 0 0 auto; position: relative; z-index: 1; }   /* above the link that covers the row */

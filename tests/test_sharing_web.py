@@ -489,3 +489,24 @@ def test_a_selection_is_shared_in_one_go_and_requests_are_announced(two):  # noq
     r = two.post("/contacts/bulk", headers=ORIGIN, data={"action": "share", "peer": "1", "level": "read", "id": [str(own), str(copy_id)]}, follow_redirects=False)
     assert r.headers["location"] == "/contacts?shared=1&skipped=1"
     assert sorted(names(two, 1)) == [("Eins", None), ("Meiner", "read"), ("Zwei", None)]
+
+
+def test_style_names_of_sharing_and_of_shuttle_stay_apart():
+    """Both once began with "sh-": Shuttle's rules for a recipient chip then drew the card of a
+    connected user as a chip. Sharing contacts uses "ct-", and neither side uses the other's."""
+    import re
+    from pathlib import Path
+    web = Path(__file__).parent.parent / "src" / "mailanalyzer" / "web"
+    used = {f.name: set(re.findall(r'class="([^"]*)"', f.read_text(encoding="utf-8")))
+            for f in (web / "templates").glob("*.html")}
+
+    def classes(name: str) -> set[str]:
+        return {c for attr in used[name] for c in re.findall(r"[\w-]+", attr)}
+    for name in ("contact.html", "contacts.html", "contacts_sharing.html"):
+        assert not {c for c in classes(name) if c.startswith("sh-")}, name
+    for name in ("shuttle.html", "_drop_files.html", "_shuttle_stage.html", "settings_shuttle.html"):
+        assert not {c for c in classes(name) if c.startswith("ct-")}, name
+    css = (web / "static" / "app.css").read_text(encoding="utf-8")
+    for c in sorted(classes("contacts_sharing.html") | classes("contact.html")):
+        if c.startswith("ct-") and c != "ct-row":       # (a row of the share card: named, not styled)
+            assert re.search(r"\." + re.escape(c) + r"(?![\w-])", css), c      # every name has its rule

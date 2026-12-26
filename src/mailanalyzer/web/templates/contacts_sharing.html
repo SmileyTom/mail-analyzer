@@ -8,7 +8,7 @@
   <p class="s-intro">{{ _("Mit anderen Benutzern dieser Installation kannst du Kontakte teilen – einzelne oder dein ganzes Adressbuch, zum Lesen oder zum Bearbeiten. Zuerst fragst du einmal an; nimmt der andere an, könnt ihr beide einander freigeben.") }} {{ help_link("contact-share") }}</p>
   {% if not peers %}<p class="muted">{{ _("In dieser Installation gibt es keine weiteren Benutzer.") }}</p>{% endif %}
   {% for p in peers %}
-  <section class="cf-card sh-peer">
+  <section class="cf-card ct-peer">
     <h2>{{ icon("person") }} {{ p.name }}
       <span class="ab-label">{{ {"": _("nicht verbunden"), "asked": _("angefragt"), "invited": _("fragt an"), "accepted": _("verbunden"), "declined": _("von dir abgelehnt"), "refused": _("noch nicht angenommen"), "ended": _("von dir beendet"), "left": _("beendet")}[p.state] }}</span></h2>
     {% if p.state == "accepted" %}
@@ -27,7 +27,7 @@
       <noscript><button type="submit">{{ _("Speichern") }}</button></noscript>
     </form>
     <p class="cf-hint">{{ _("Einzelne Kontakte gibst du auf der Seite des Kontakts frei. Von dir einzeln freigegeben: {n}. Von {name} bei dir: {m}.", n=p.single, name=p.name, m=p.received) }}</p>
-    <div class="ab-review-bar sh-actions">
+    <div class="ab-review-bar ct-actions">
       <form method="post" action="/contacts/sharing/link"><input type="hidden" name="peer" value="{{ p.id }}">
         <button type="submit" name="action" value="unhide">{{ _("Ausgeblendete wieder zeigen") }}</button></form>
       <form method="post" action="/contacts/sharing/link" class="ask-confirm" data-confirm="{{ _("Teilen mit diesem Benutzer beenden? Alle Freigaben in beide Richtungen enden. Was du freigegeben hast, verschwindet aus dem anderen Adressbuch.") }}"><input type="hidden" name="peer" value="{{ p.id }}">
