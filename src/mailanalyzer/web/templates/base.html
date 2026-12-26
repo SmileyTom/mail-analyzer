@@ -35,7 +35,8 @@
         <span class="nav-gap" aria-hidden="true"></span>
         <a href="/help"{{ nav_on(here.startswith("/help")) }} title="{{ _("Hilfe und Tastaturkürzel (?)") }}">{{ icon("help") }}<span class="label">{{ _("Hilfe") }}</span></a>
         <a href="/settings"{{ nav_on(here.startswith("/settings") or here.startswith("/about")) }} title="{{ _("Einstellungen") }}">{{ icon("settings") }}<span class="label">{{ _("Einstellungen") }}</span></a>
-        {% if request.state.auth_mode == "session" %}<form method="post" action="/logout" class="logout">{% if multi_user and me %}<span class="me muted" title="{{ _("Angemeldet als") }} {{ me.username }}">{{ me.label }}</span>{% endif %}<button type="submit" title="{{ _("Abmelden") }}{% if multi_user and me %} ({{ me.label }}){% endif %}">{{ icon("logout") }}<span class="label">{{ _("Abmelden") }}</span></button></form>{% endif %}
+        {% if request.state.auth_mode == "session" and me %}<a href="/settings/profile" class="me-link{% if here.startswith("/settings/profile") %} on{% endif %}"{% if here.startswith("/settings/profile") %} aria-current="page"{% endif %} title="{{ _("Angemeldet als") }} {{ me.username }} – {{ _("Profil") }}">{{ avatar(me_avatar, "av-nav") }}<span class="me-name">{{ me.label }}</span></a>{% endif %}
+        {% if request.state.auth_mode == "session" %}<form method="post" action="/logout" class="logout"><button type="submit" title="{{ _("Abmelden") }}{% if multi_user and me %} ({{ me.label }}){% endif %}">{{ icon("logout") }}<span class="label">{{ _("Abmelden") }}</span></button></form>{% endif %}
       </nav>
     </div>{% endblock %}
   </header>

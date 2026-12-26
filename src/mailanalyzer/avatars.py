@@ -53,13 +53,27 @@ BUILTIN: tuple[tuple[str, str, bool], ...] = (
 _BUILTIN = {key: (name, moves) for key, name, moves in BUILTIN}
 
 # Behind the initials: one of these per user, always the same. White letters read on each
-# of them (contrast at least 4.5 : 1).
+# of them (contrast at least 4.5 : 1). The pages take them from app.css (.av-t0 …): the
+# content security policy allows no colour written into the page itself.
 COLORS = ("#b3261e", "#a8480c", "#7a5c00", "#3f6b12", "#0f6e4f", "#0b6b78", "#1a5fb4", "#4a50c8",
           "#7b3fb8", "#a02c8c", "#b02a5b", "#5b5f6b")
 
 
+# why a file is not taken; the pages show the text (translated), the address carries the key
+ERRORS = {
+    "unreadable": "Das ist kein Bild, das die App lesen kann.",
+    "large": "Das Bild ist zu groß (höchstens 5 MB).",
+    "points": "Das Bild hat zu viele Bildpunkte.",
+    "frames": "Das bewegte Bild hat zu viele Einzelbilder (höchstens 120).",
+    "heavy": "Das bewegte Bild ist zu aufwendig. Nimm bitte ein kürzeres oder ruhigeres.",
+    "unknown": "Dieses Bild gibt es nicht.",
+}
+
+
 class AvatarError(ValueError):
-    pass
+    def __init__(self, code: str):
+        super().__init__(ERRORS[code])
+        self.code = code
 
 
 @dataclass(frozen=True)
@@ -81,11 +95,21 @@ def initials(name: str) -> str:
     return ("".join(w[0] for w in words[:2]) or "?").upper()
 
 
+def tone(user_id: int | None) -> int:
+    """Which of COLORS a user's initials stand on."""
+    return (user_id or 0) % len(COLORS)
+
+
 def color(user_id: int | None) -> str:
-    return COLORS[(user_id or 0) % len(COLORS)]
+    return COLORS[tone(user_id)]
 
 
 # ----------------------------------------------------- drawing an own picture
+def reads_heic() -> bool:
+    """Whether photos in HEIC are read here (the reader is an optional extra of the installation)."""
+    return _heif()
+
+
 def _heif() -> bool:
     try:
         import pillow_heif
@@ -127,7 +151,7 @@ def _moving(frames: list, durations: list[int]) -> bytes:
                        quality=quality, method=4, minimize_size=True)
         if out.tell() <= MAX_OUT:
             return out.getvalue()
-    raise AvatarError("Das bewegte Bild ist zu aufwendig – bitte ein kürzeres oder ruhigeres nehmen")
+    raise AvatarError("heavy")
 
 
 def render(raw: bytes) -> Rendered:
@@ -135,9 +159,9 @@ def render(raw: bytes) -> Rendered:
     reads, or too large."""
     from PIL import Image, ImageOps, ImageSequence
     if not raw:
-        raise AvatarError("Das ist kein Bild, das die App lesen kann (JPEG, PNG, WebP, GIF oder HEIC)")
+        raise AvatarError("unreadable")
     if len(raw) > MAX_BYTES:
-        raise AvatarError("Das Bild ist zu groß (höchstens 5 MB)")
+        raise AvatarError("large")
     formats = FORMATS + (("HEIF",) if _heif() else ())
     try:
         with warnings.catch_warnings():
@@ -148,9 +172,9 @@ def render(raw: bytes) -> Rendered:
             pixels = img.width * img.height
             if moves:
                 if count > MAX_FRAMES:
-                    raise AvatarError("Das bewegte Bild hat zu viele Einzelbilder (höchstens 120)")
+                    raise AvatarError("frames")
                 if pixels > MAX_PIXELS_FRAME:
-                    raise AvatarError("Das bewegte Bild hat zu viele Bildpunkte")
+                    raise AvatarError("points")
                 frames, durations = [], []
                 for frame in ImageSequence.Iterator(img):
                     durations.append(min(max(int(frame.info.get("duration") or 100), 20), 10_000))
@@ -159,7 +183,7 @@ def render(raw: bytes) -> Rendered:
                 data = _moving(frames, durations)
             else:
                 if pixels > (MAX_PIXELS if img.format in ("JPEG", "HEIF") else MAX_PIXELS_OTHER):
-                    raise AvatarError("Das Bild hat zu viele Bildpunkte")
+                    raise AvatarError("points")
                 img.draft("RGB", (SIZE * 2, SIZE * 2))        # JPEG: decoded small right away
                 first = _square(_flat(ImageOps.exif_transpose(img)), SIZE)
                 data = _webp(first)
@@ -168,7 +192,7 @@ def render(raw: bytes) -> Rendered:
     except AvatarError:
         raise
     except Exception as exc:       # whatever the reader makes of a broken file: it is not a picture for us
-        raise AvatarError("Das ist kein Bild, das die App lesen kann (JPEG, PNG, WebP, GIF oder HEIC)") from exc
+        raise AvatarError("unreadable") from exc
     return Rendered(data=data, still=still, thumb=thumb, animated=moves)
 
 
@@ -180,7 +204,7 @@ def _row(s: Session, user_id: int) -> UserAvatar | None:
 def set_builtin(s: Session, user: AppUser, key: str) -> None:
     """One of the pictures that come with the app. An own picture the user had is removed."""
     if key not in _BUILTIN:
-        raise AvatarError("Dieses Bild gibt es nicht")
+        raise AvatarError("unknown")
     _forget(s, user.id)
     user.avatar = "b:" + key
 
@@ -230,7 +254,7 @@ def view(user_id: int | None, name: str, avatar: str | None, static_url=None) ->
     (lists and the menu use those). ``static_url`` is the app's helper that adds a version to the
     address of a static file.
     """
-    out = {"kind": "initials", "name": name or "", "initials": initials(name), "color": color(user_id),
+    out = {"kind": "initials", "name": name or "", "initials": initials(name), "color": color(user_id), "tone": tone(user_id),
            "src": "", "still": "", "thumb": "", "animated": False}
     kind, _, value = (avatar or "").partition(":")
     if kind == "b" and value in _BUILTIN:

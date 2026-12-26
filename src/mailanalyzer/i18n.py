@@ -3817,3 +3817,52 @@ EN.update({
 
 # address book: list or cards
 EN.update({"Ansicht": "View", "Liste": "List", "Visitenkarten": "Cards"})
+
+# profile pictures and the profile page
+EN.update({
+    "Profil": "Profile",
+    "Dein Bild steht oben in der Menüleiste und dort, wo andere Benutzer dieser Installation deinen Namen sehen. Bei der Anmeldung zeigt es dir nach dem ersten Schritt, dass du an der richtigen Stelle bist.":
+        "Your picture stands in the menu bar at the top and wherever other users of this installation see your name. When you sign in, it shows you after the first step that you are in the right place.",
+    "Profilbild": "Profile picture",
+    "Mitgelieferte Bilder": "Pictures that come with the app",
+    "bewegt": "moving",
+    "Ein Klick wählt das Bild. Die Bilder mit ▶ bewegen sich hier oben und bei der Anmeldung; in Listen und in der Menüleiste stehen sie still.":
+        "A click chooses the picture. The pictures with ▶ move up here and when you sign in; in lists and in the menu bar they stand still.",
+    "Eigenes Bild hochladen …": "Upload your own picture …",
+    "Kein Bild, meine Anfangsbuchstaben zeigen": "No picture, show my initials",
+    "Möglich sind JPEG, PNG, WebP, GIF und HEIC bis {n} MB, auch bewegte Bilder.":
+        "JPEG, PNG, WebP, GIF and HEIC up to {n} MB are possible, moving pictures too.",
+    "Möglich sind JPEG, PNG, WebP und GIF bis {n} MB, auch bewegte Bilder.":
+        "JPEG, PNG, WebP and GIF up to {n} MB are possible, moving pictures too.",
+    "Die App schneidet ein Quadrat aus der Mitte und zeichnet das Bild neu. Was die Datei sonst enthält, etwa Aufnahmeort und Gerät, wird nicht gespeichert.":
+        "The app cuts a square from the middle and draws the picture anew. What else the file contains, such as place and device, is not stored.",
+    "So nennt dich die App gegenüber anderen Benutzern. Leer gelassen gilt der Benutzername. Angemeldet wird weiter mit dem Benutzernamen.":
+        "This is what the app calls you towards other users. Left empty, the user name is used. You still sign in with the user name.",
+    "Anmeldung und Sicherheit": "Sign-in and security",
+    "Authenticator-App einrichten oder entfernen": "Set up or remove an authenticator app",
+    "Anmelden ohne Passwort, auf deinen Geräten": "Sign in without a password, on your devices",
+    "Für den Fall, dass dein Gerät nicht zur Hand ist": "In case your device is not at hand",
+    "Wo du gerade angemeldet bist": "Where you are signed in right now",
+    "Meine Anmeldungen": "My sign-ins",
+    "Wann und von wo dein Konto benutzt wurde": "When and from where your account was used",
+    "Mehr, das nur dich betrifft": "More that concerns only you",
+    "Farben, Thema und Sprache": "Colours, theme and language",
+    "Adressbuch auf Telefon und Tablet": "Address book on phone and tablet",
+    # why a picture is not taken (avatars.ERRORS)
+    "Das ist kein Bild, das die App lesen kann.": "This is not a picture the app can read.",
+    "Das Bild ist zu groß (höchstens 5 MB).": "The picture is too large (5 MB at most).",
+    "Das Bild hat zu viele Bildpunkte.": "The picture has too many pixels.",
+    "Das bewegte Bild hat zu viele Einzelbilder (höchstens 120).": "The moving picture has too many frames (120 at most).",
+    "Das bewegte Bild ist zu aufwendig. Nimm bitte ein kürzeres oder ruhigeres.":
+        "The moving picture is too elaborate. Please take a shorter or calmer one.",
+    "Dieses Bild gibt es nicht.": "This picture does not exist.",
+    # the pictures that come with the app (avatars.BUILTIN)
+    "Brief mit Brille": "Letter with glasses", "Ampel": "Traffic light", "Postmaster-Eule": "Postmaster owl",
+    "Brieftaube": "Carrier pigeon", "Fisch am Haken": "Fish on the hook", "Schloss": "Padlock", "Schlüssel": "Key",
+    "Wachssiegel": "Wax seal", "Mailer-Daemon": "Mailer daemon", "Briefkasten": "Mailbox", "Blechdose": "Tin can",
+    "@-Figur": "@ figure", "Roboter": "Robot", "Eingabezeile": "Command line", "Server": "Server", "Diskette": "Floppy disk",
+    "Käfer": "Bug", "Rakete": "Rocket", "Triebwagen": "Railcar", "Maja": "Maja", "Maja mit Mütze": "Maja with a hat",
+    "Maja schläft": "Maja asleep", "Maja schnuppert": "Maja sniffing", "Maja bringt Post": "Maja brings mail",
+    "Fachwerkhaus": "Half-timbered house", "Gummiente": "Rubber duck", "Katze auf der Tastatur": "Cat on the keyboard",
+    "Kaffeetasse": "Coffee cup", "Pinguin mit Mütze": "Penguin with a hat",
+})

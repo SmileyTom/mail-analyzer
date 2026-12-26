@@ -12,7 +12,8 @@ from sqlalchemy import select, update
 from mailanalyzer import avatars, tenancy, users
 from mailanalyzer.models import AppUser, UserAvatar
 from test_dav import sign_in
-from test_multi_user import PG_URL, two  # noqa: F401
+from test_multi_user import ORIGIN, PG_URL, two  # noqa: F401
+from test_web_actions import web  # noqa: F401
 
 
 def picture(size=(900, 600), fmt="PNG", colour=(200, 30, 30), mode="RGB", **save) -> bytes:
@@ -54,6 +55,18 @@ def test_white_letters_read_on_every_colour():
         assert 1.05 / (lum(c) + 0.05) >= 4.5, c
     assert len(set(avatars.COLORS)) == len(avatars.COLORS)
     assert avatars.color(3) == avatars.color(3 + len(avatars.COLORS)) != avatars.color(4)
+
+
+def test_the_stylesheet_has_the_same_colours():
+    css = (avatars.STATIC_DIR.parent / "app.css").read_text(encoding="utf-8")
+    assert re.findall(r"^\.av-t(\d+) \{ background: (#[0-9a-f]{6}); \}$", css, re.M) == [
+        (str(i), c) for i, c in enumerate(avatars.COLORS)]
+
+
+def test_names_and_reasons_have_an_english_form():
+    from mailanalyzer import i18n
+    for text in [name for _, name, _ in avatars.BUILTIN] + list(avatars.ERRORS.values()):
+        assert text in i18n.EN, text
 
 
 def test_initials():
@@ -103,8 +116,9 @@ def test_a_moving_picture_keeps_moving(fmt):
     (b"x" * (avatars.MAX_BYTES + 1), "zu groß"),
 ])
 def test_what_is_no_picture_or_too_large_is_refused(raw, text):
-    with pytest.raises(avatars.AvatarError, match=text):
+    with pytest.raises(avatars.AvatarError, match=text) as caught:
         avatars.render(raw)
+    assert avatars.ERRORS[caught.value.code] == str(caught.value)
 
 
 def test_too_many_frames_or_points_are_refused(monkeypatch):
@@ -209,3 +223,79 @@ def test_only_the_owner_writes_a_picture(two):  # noqa: F811
         made = avatars.set_upload(s, s.get(AppUser, 2), picture(colour=(1, 2, 3)))       # the own one: yes
         s.commit()
         assert s.get(UserAvatar, 2).sha256 == made.sha256
+
+
+# ------------------------------------------------------------ the profile page
+def _mine(c, uid: int) -> str | None:
+    with tenancy.as_user(uid), c.app.state.factory() as s:
+        return s.get(AppUser, uid).avatar
+
+
+def test_profile_page_chooses_uploads_and_goes_back(two):  # noqa: F811
+    sign_in(two, 2)
+    page = two.get("/settings/profile").text
+    assert 'class="av av-t2 av-xl"' in page and ">A</span>" in page            # Anna: initials on her colour
+    assert page.count('class="pf-pick') == len(avatars.BUILTIN) and "Kein Bild, meine" not in page
+    assert 'class="av av-t2 av-nav"' in page and 'href="/settings/profile" class="me-link on"' in page
+    r = two.post("/settings/profile/avatar", headers=ORIGIN, data={"choice": "maja-post"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/settings/profile?saved=1"
+    assert _mine(two, 2) == "b:maja-post"
+    page = two.get("/settings/profile?saved=1").text
+    assert "Gespeichert" in page and "Kein Bild, meine" in page
+    # where the picture is the subject it moves, unless the device asks for less motion; in the menu it stands still
+    assert re.search(r'<picture class="av av-xl"><source media="\(prefers-reduced-motion: reduce\)" '
+                     r'srcset="/static/avatars/maja-post\.still\.svg\?v=\w+"><img src="/static/avatars/maja-post\.svg\?v=', page)
+    assert re.search(r'<img class="av av-nav" src="/static/avatars/maja-post\.still\.svg\?v=', page)
+    assert re.search(r'value="maja-post" class="pf-pick on" aria-pressed="true"', page)
+    # an own picture
+    r = two.post("/settings/profile/avatar", headers=ORIGIN, files={"file": ("ich.gif", moving(), "image/gif")},
+                 follow_redirects=False)
+    assert r.headers["location"] == "/settings/profile?saved=1"
+    sha = _mine(two, 2)[2:]
+    page = two.get("/settings/profile").text
+    assert f'srcset="/avatar/u/{sha}?s=still"><img src="/avatar/u/{sha}?s=full"' in page
+    assert f'<img class="av av-nav" src="/avatar/u/{sha}?s=thumb"' in page and "pf-pick on" not in page
+    # what is no picture changes nothing and says why
+    for bad, code in ((b"<svg xmlns='http://www.w3.org/2000/svg'/>", "unreadable"), (b"x" * (avatars.MAX_BYTES + 1), "large")):
+        r = two.post("/settings/profile/avatar", headers=ORIGIN, files={"file": ("x.png", bad, "image/png")}, follow_redirects=False)
+        assert r.headers["location"].startswith(f"/settings/profile?error={code}") and _mine(two, 2) == "u:" + sha
+    assert "Das Bild ist zu groß" in two.get("/settings/profile?error=large").text
+    assert "<script>" not in two.get("/settings/profile?error=<script>").text
+    r = two.post("/settings/profile/avatar", headers=ORIGIN, data={"choice": "gibt-es-nicht"}, follow_redirects=False)
+    assert r.headers["location"].startswith("/settings/profile?error=unknown") and _mine(two, 2) == "u:" + sha
+    two.post("/settings/profile/avatar", headers=ORIGIN, data={"choice": "none"})
+    assert _mine(two, 2) is None
+    with two.app.state.factory() as s:
+        assert s.scalars(select(UserAvatar)).all() == []
+    # the other user was never touched
+    assert _mine(two, 1) is None
+
+
+def test_everybody_sets_their_own_display_name(two):  # noqa: F811
+    sign_in(two, 2)
+    r = two.post("/settings/profile/name", headers=ORIGIN, data={"display_name": "  Anna   Berg "}, follow_redirects=False)
+    assert r.headers["location"] == "/settings/profile?saved=1"
+    page = two.get("/settings/profile").text
+    assert 'value="Anna Berg"' in page and ">AB</span>" in page
+    two.post("/settings/profile/name", headers=ORIGIN, data={"display_name": ""})
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        me = s.get(AppUser, 2)
+        assert me.display_name == "" and me.label == me.username and me.role == "user"
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        assert s.get(AppUser, 1).display_name != "Anna Berg"
+
+
+def test_the_profile_needs_a_sign_in_and_a_request_from_the_app(two):  # noqa: F811
+    sign_in(two, 1)
+    assert two.post("/settings/profile/avatar", data={"choice": "maja"}, headers={"origin": "https://evil.example"}).status_code == 403
+    two.cookies.clear()
+    assert two.get("/settings/profile", follow_redirects=False).status_code in (303, 401)
+    r = two.post("/settings/profile/avatar", headers=ORIGIN, data={"choice": "maja"}, follow_redirects=False)
+    assert r.status_code in (303, 401) and _mine(two, 1) is None
+
+
+def test_without_sign_in_protection_there_is_no_profile(web):  # noqa: F811
+    assert web.get("/settings/profile").status_code == 404
+    assert web.post("/settings/profile/avatar", headers=ORIGIN, data={"choice": "maja"}).status_code == 404
+    page = web.get("/settings").text
+    assert "/settings/profile" not in page

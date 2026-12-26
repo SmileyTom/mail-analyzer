@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Profil") }} {{ _("– mail-analyzer") }}{% endblock %}
+{% block content %}
+<main class="page settings settings-wide profile">
+  <div class="settings-head"><h1>{{ _("Einstellungen") }}</h1>
+    <span class="save-state muted" aria-live="polite">{% if saved %}{{ _("Gespeichert") }} ✓{% endif %}</span></div>
+  <div class="settings-layout">
+    {% set nav_active = "profile" %}
+    {% include "_settings_nav.html" %}
+    <div class="settings-body">
+  <h2 class="settings-title">{{ _("Profil") }}</h2>
+  {% if error %}<p class="notice bad" role="alert">{{ _(error) }}</p>{% endif %}
+
+  <div class="pf-head">
+    {{ avatar(mine, "av-xl", True) }}
+    <div class="pf-who"><strong class="pf-name">{{ me.label }}</strong>
+      <span class="muted">{{ _("Benutzername") }}: {{ username }}</span></div>
+  </div>
+  <p class="s-intro">{{ _("Dein Bild steht oben in der Menüleiste und dort, wo andere Benutzer dieser Installation deinen Namen sehen. Bei der Anmeldung zeigt es dir nach dem ersten Schritt, dass du an der richtigen Stelle bist.") }}</p>
+
+  <h3 class="s-section" id="picture">{{ _("Profilbild") }}</h3>
+  <form method="post" action="/settings/profile/avatar" class="pf-gallery" aria-label="{{ _("Mitgelieferte Bilder") }}">
+    {% for g in gallery %}
+    <button name="choice" value="{{ g.key }}" class="pf-pick{% if mine.kind == "builtin" and mine.key == g.key %} on{% endif %}"{% if mine.kind == "builtin" and mine.key == g.key %} aria-pressed="true"{% else %} aria-pressed="false"{% endif %} title="{{ _(g.name) }}{% if g.animated %} ({{ _("bewegt") }}){% endif %}">
+      <img src="{{ g.still }}" alt="{{ _(g.name) }}{% if g.animated %} ({{ _("bewegt") }}){% endif %}" width="64" height="64">{% if g.animated %}<span class="pf-moves" aria-hidden="true">▶</span>{% endif %}</button>
+    {% endfor %}
+  </form>
+  <p class="muted small">{{ _("Ein Klick wählt das Bild. Die Bilder mit ▶ bewegen sich hier oben und bei der Anmeldung; in Listen und in der Menüleiste stehen sie still.") }}</p>
+
+  <div class="pf-own">
+    <form method="post" action="/settings/profile/avatar" enctype="multipart/form-data">
+      <label class="btn">{{ icon("upload") }} {{ _("Eigenes Bild hochladen …") }}<input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/gif{% if heic %},image/heic,image/heif{% endif %}" class="visually-hidden" data-submit-on-pick required></label>
+      <noscript><button type="submit">{{ _("Hochladen") }}</button></noscript>
+    </form>
+    {% if mine.kind != "initials" %}<form method="post" action="/settings/profile/avatar"><button type="submit" name="choice" value="none" class="link">{{ _("Kein Bild, meine Anfangsbuchstaben zeigen") }}</button></form>{% endif %}
+  </div>
+  <p class="muted small">{% if heic %}{{ _("Möglich sind JPEG, PNG, WebP, GIF und HEIC bis {n} MB, auch bewegte Bilder.", n=max_mb) }}{% else %}{{ _("Möglich sind JPEG, PNG, WebP und GIF bis {n} MB, auch bewegte Bilder.", n=max_mb) }}{% endif %}
+    {{ _("Die App schneidet ein Quadrat aus der Mitte und zeichnet das Bild neu. Was die Datei sonst enthält, etwa Aufnahmeort und Gerät, wird nicht gespeichert.") }}</p>
+
+  <h3 class="s-section" id="name">{{ _("Anzeigename") }}</h3>
+  <form method="post" action="/settings/profile/name" class="pf-nameform">
+    <label class="visually-hidden" for="pf-name">{{ _("Anzeigename") }}</label>
+    <input id="pf-name" name="display_name" maxlength="128" value="{{ display_name }}" placeholder="{{ username }}" autocomplete="name">
+    <button type="submit">{{ _("Speichern") }}</button>
+  </form>
+  <p class="muted small">{{ _("So nennt dich die App gegenüber anderen Benutzern. Leer gelassen gilt der Benutzername. Angemeldet wird weiter mit dem Benutzernamen.") }}</p>
+
+  <h3 class="s-section">{{ _("Anmeldung und Sicherheit") }}</h3>
+  <ul class="pf-links">
+    <li><a href="/settings/security#password">{{ icon("lock") }} <span><strong>{{ _("Passwort ändern") }}</strong></span></a></li>
+    <li><a href="/settings/security#totp">{{ icon("phone") }} <span><strong>{{ _("Einmalcode") }}</strong><small>{{ _("Authenticator-App einrichten oder entfernen") }}</small></span></a></li>
+    <li><a href="/settings/security#passkeys">{{ icon("key") }} <span><strong>{{ _("Passkeys") }}</strong><small>{{ _("Anmelden ohne Passwort, auf deinen Geräten") }}</small></span></a></li>
+    <li><a href="/settings/security#recovery">{{ icon("shield") }} <span><strong>{{ _("Wiederherstellungscodes") }}</strong><small>{{ _("Für den Fall, dass dein Gerät nicht zur Hand ist") }}</small></span></a></li>
+    <li><a href="/settings/security#sessions">{{ icon("display") }} <span><strong>{{ _("Sitzungen") }}</strong><small>{{ _("Wo du gerade angemeldet bist") }}</small></span></a></li>
+    <li><a href="/stats/logins?mine=1">{{ icon("analysis") }} <span><strong>{{ _("Meine Anmeldungen") }}</strong><small>{{ _("Wann und von wo dein Konto benutzt wurde") }}</small></span></a></li>
+  </ul>
+
+  <h3 class="s-section">{{ _("Mehr, das nur dich betrifft") }}</h3>
+  <ul class="pf-links">
+    <li><a href="/settings?tab=display">{{ icon("display") }} <span><strong>{{ _("Darstellung") }}</strong><small>{{ _("Farben, Thema und Sprache") }}</small></span></a></li>
+    <li><a href="/settings/notifications">{{ icon("bell") }} <span><strong>{{ _("Benachrichtigungen") }}</strong></span></a></li>
+    <li><a href="/settings/devices">{{ icon("phone") }} <span><strong>{{ _("Geräte") }}</strong><small>{{ _("Adressbuch auf Telefon und Tablet") }}</small></span></a></li>
+    <li><a href="/settings/encryption">{{ icon("key") }} <span><strong>{{ _("Verschlüsselung") }}</strong></span></a></li>
+  </ul>
+    </div>
+  </div>
+</main>
+{% endblock %}

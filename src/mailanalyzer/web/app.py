@@ -27,7 +27,7 @@ from markupsafe import Markup, escape
 from sqlalchemy import String, and_, case, cast, delete, exists, func, literal, or_, select, true
 from sqlalchemy.orm import Session, aliased
 
-from .. import __version__, appconfig, health, importing, search, tenancy
+from .. import __version__, appconfig, avatars, health, importing, search, tenancy
 from . import proxy
 from .. import backup as backup_mod
 from .. import drop as drop_mod
@@ -3264,6 +3264,7 @@ def _user_context(request: Request) -> dict:
     out = {"me": user, "is_admin": user is None or user.is_admin}
     if user is not None:
         out["login_user"] = user.username
+        out["me_avatar"] = avatars.view_of(user, static_url)
         with tenancy.system(), request.app.state.factory() as s:
             out["multi_user"] = auth_mod.multi_user(s)
     return out
@@ -3283,6 +3284,25 @@ def icon(name: str, cls: str = "") -> Markup:
 
 
 templates.env.globals["icon"] = icon
+
+
+def avatar(v: dict | None, cls: str = "", moving: bool = False) -> Markup:
+    """Somebody's profile picture, or their initials on their colour (avatars.view). Lists and
+    the menu show the still picture; ``moving`` lets a picture move where it is the subject –
+    unless the device asks for less motion."""
+    if not v:
+        return Markup("")
+    extra = "".join(f" {c}" for c in cls.split() if c.replace("-", "").isalnum())
+    if v["kind"] == "initials":
+        return Markup('<span class="av av-t{}{}" aria-hidden="true">{}</span>').format(int(v["tone"]), Markup(extra), v["initials"])
+    if moving and v["src"] != v["still"]:
+        return Markup('<picture class="av{}"><source media="(prefers-reduced-motion: reduce)" srcset="{}">'
+                      '<img src="{}" alt="" width="256" height="256"></picture>').format(Markup(extra), v["still"], v["src"])
+    return Markup('<img class="av{}" src="{}" alt="" width="96" height="96">').format(
+        Markup(extra), v["still"] if moving else v["thumb"])
+
+
+templates.env.globals["avatar"] = avatar
 
 
 def nav_on(active: bool) -> Markup:
