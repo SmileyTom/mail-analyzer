@@ -33,7 +33,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from . import dropremote, dropstore, secretbox, tenancy
+from . import dropremote, dropstore, dropview, secretbox, tenancy
 from .dropstore import CHUNK, DirStore, StoreError
 from .dropremote import LoginRefused, RemoteError
 from .models import AppUser, Draft, DropFile, DropItem, DropLog, DropTransfer, Setting, UserSetting, utcnow
@@ -134,7 +134,7 @@ def make_room(s: Session, config, store: DirStore, need: int) -> None:
         rows = s.scalars(select(DropFile).where(DropFile.place == "both")
                          .order_by(func.coalesce(DropFile.read_at, DropFile.created_at), DropFile.id)).all()
         for f in rows:
-            store.remove(f.store_id)
+            store.evict(f.store_id)        # the pieces; the small pictures of the file stay
             f.place = "remote"
             used -= f.size
             if used + need <= limit:
@@ -347,10 +347,60 @@ def put_chunk(s: Session, config, store: DirStore, file: DropFile, index: int, d
     return file.received
 
 
-def finish_file(s: Session, file: DropFile) -> None:
+def finish_file(s: Session, file: DropFile, config=None, store: DirStore | None = None) -> None:
     if file.received != file.chunks:
         raise DropError("Die Datei ist noch nicht vollständig angekommen.")
     file.state = "ready"
+    if config is not None and store is not None:
+        look(config, store, file)
+
+
+THUMB, VIEW = -1, -2        # what a sealed picture is bound to, in place of the number of pieces
+
+
+def look(config, store: DirStore, file: DropFile) -> None:
+    """What kind of file this is, by its first bytes – and, for a picture, a small one of it.
+    Never in the way of the upload: a file the app cannot read is a file to download."""
+    try:
+        key = _unwrap(config, file.token, file.key_box)
+        head = next(dropstore.read(store, key, file.token, file.store_id, file.size, file.chunk_size, file.chunks,
+                                   0, 63), b"")
+        file.mime = dropview.sniff(head)
+        if not config.drop.preview or not dropview.wants_picture(file.mime, file.size):
+            return
+        raw = b"".join(dropstore.read(store, key, file.token, file.store_id, file.size, file.chunk_size, file.chunks))
+        small, shown = dropview.render(raw, file.mime)
+        for name, bound, data in (("thumb", THUMB, small), ("view", VIEW, shown)):
+            if data:
+                store.put_extra(file.store_id, name, dropstore.seal(key, file.token, file.chunks, bound, data))
+        file.has_thumb, file.has_view = bool(small), bool(shown)
+    except Exception:       # noqa: BLE001
+        log.exception("shuttle: looking at a file")
+
+
+def picture(s: Session, config, store: DirStore, token: str, file_token: str, which: str) -> bytes:
+    """The small picture ("thumb") of a file of a transfer I have an item for, or the picture
+    shown instead of it ("view"). They lie in the directory, never in the WebDAV store."""
+    mine = item(s, token)
+    column, bound = (DropFile.has_thumb, THUMB) if which == "thumb" else (DropFile.has_view, VIEW)
+    with tenancy.system():
+        row = s.execute(select(column, DropFile.token, DropFile.key_box, DropFile.chunks, DropFile.store_id)
+                        .join(DropTransfer).where(
+            DropFile.transfer_id == mine.transfer_id, DropFile.token == file_token, DropFile.state == "ready",
+            DropTransfer.state == "ready")).first()
+    sealed = store.get_extra(row.store_id, "thumb" if which == "thumb" else "view") if row is not None and row[0] else None
+    if sealed is None:
+        raise NotFound()
+    try:
+        return dropstore.unseal(_unwrap(config, row.token, row.key_box), row.token, row.chunks, bound, sealed)
+    except StoreError:
+        raise NotFound() from None
+
+
+def files_of(s: Session, config, token: str) -> list[Opened]:
+    """Every file of a transfer I have an item for (for "all of them as one archive")."""
+    mine = item(s, token)
+    return [open_file(s, config, token, f["token"]) for f in (mine.summary or {}).get("files", [])]
 
 
 def drop_file(s: Session, file: DropFile) -> list[str]:
@@ -376,7 +426,10 @@ def send(s: Session, config, transfer: DropTransfer, tell: bool = True) -> DropI
     now = utcnow()
     transfer.state, transfer.sent_at = "ready", now
     transfer.expires_at = now + timedelta(days=transfer.days)
-    files = [{"token": f.token, "name": f.name, "size": f.size, "mime": f.mime} for f in transfer.files]
+    show = config.drop.preview
+    files = [{"token": f.token, "name": f.name, "size": f.size, "mime": f.mime, "thumb": bool(f.has_thumb),
+              "view": dropview.view_kind(f.mime, f.size, bool(f.has_view)) if show else ""}
+             for f in transfer.files]
     summary = {"files": files, "note": transfer.note, "to": [{"id": uid, "name": names[uid]} for uid in to],
                "from": names.get(me, "")}
     mine = DropItem(owner_id=me, transfer_id=transfer.id, token=transfer.token, role="sender", summary=summary,
@@ -492,7 +545,7 @@ def card(s: Session, config, msg, now: datetime | None = None) -> dict | None:
     left = _aware(mine.expires_at) - (now or utcnow())
     return {"token": mine.token, "role": mine.role, "from": summary.get("from", ""), "files": summary.get("files", []),
             "expires": mine.expires_at, "days_left": max(left.days, 0),
-            "hours_left": max(int(left.total_seconds() // 3600), 0)}
+            "hours_left": max(int(left.total_seconds() // 3600), 0), "preview": config.drop.preview}
 
 
 def waiting(s: Session, now: datetime | None = None) -> int:
@@ -604,7 +657,7 @@ def take(s: Session, config, store: DirStore, transfer: DropTransfer, name: str,
     file = add_file(s, config, store, transfer, name, len(data))
     for index in range(file.chunks):
         put_chunk(s, config, store, file, index, data[index * CHUNK:(index + 1) * CHUNK])
-    finish_file(s, file)
+    finish_file(s, file, config, store)
     return file
 
 

@@ -8,6 +8,7 @@ mailboxes, none of these addresses exist (404).
 from __future__ import annotations
 
 import re
+import time
 
 from fastapi import APIRouter, Body, Request
 from fastapi.concurrency import run_in_threadpool
@@ -160,7 +161,8 @@ def finish(request: Request, token: str):
         return closed
     try:
         with session_scope(request.app.state.factory) as s:
-            drop.finish_file(s, drop.my_file(s, token))
+            config = request.app.state.config
+            drop.finish_file(s, drop.my_file(s, token), config, drop.store_for(config))
             return {"ok": True}
     except drop.DropError as exc:
         return _fail(request, exc)
@@ -365,7 +367,7 @@ def _page(request: Request, focus: str = ""):
             "limits": drop.limits(s, config), "peers": drop.peers(s), "muted": drop.muted(s),
             "store": store, "store_reason": drop.STORE_REASONS.get(store or "", ""),
             "history": drop.history(s), "can_mail": _can_mail(request), "focus": focus, "found": found,
-            "log_labels": LOG_LABELS, "build_hours": drop.BUILD_HOURS, "prefs": drop.prefs(s),
+            "log_labels": LOG_LABELS, "build_hours": drop.BUILD_HOURS, "prefs": drop.prefs(s), "preview": config.drop.preview,
         }
     return webapp.templates.TemplateResponse(request, "shuttle.html", ctx, status_code=200 if found else 404)
 
@@ -401,10 +403,42 @@ def _range(header: str | None, size: int) -> tuple[int, int] | None | bool:
     return (start, end) if start <= end and start < size else False
 
 
+PICTURE_HEADERS = {"Content-Security-Policy": "default-src 'none'; sandbox", "X-Content-Type-Options": "nosniff",
+                   "Cross-Origin-Resource-Policy": "same-origin", "Cache-Control": "private, max-age=3600"}
+
+
 @router.get("/drop/t/{token}/f/{file_token}")
 def fetch(request: Request, token: str, file_token: str):
     """A file of a transfer, always as a download. Byte ranges: a download that broke off
     goes on, and a player can jump within a film."""
+    return _serve(request, token, file_token, shown=False)
+
+
+@router.get("/drop/t/{token}/f/{file_token}/view")
+def view(request: Request, token: str, file_token: str):
+    """A file as the app shows it – only kinds the app found by the content of the file: a
+    picture or a film as it is, a picture the browser cannot read as the JPEG made of it, a
+    PDF for the viewer of the app (opened by itself it is a download)."""
+    return _serve(request, token, file_token, shown=True)
+
+
+@router.get("/drop/t/{token}/f/{file_token}/thumb")
+def thumb(request: Request, token: str, file_token: str):
+    if _closed(request) is not None or not _TOKEN.fullmatch(token) or not _TOKEN.fullmatch(file_token):
+        return Response(status_code=404)
+    try:
+        with session_scope(request.app.state.factory) as s:
+            data = drop.picture(s, request.app.state.config, drop.store_for(request.app.state.config), token, file_token, "thumb")
+    except drop.DropError:
+        return Response(status_code=404)
+    return Response(data, media_type="image/jpeg", headers=PICTURE_HEADERS)
+
+
+@router.get("/drop/t/{token}/f/{file_token}/jpg")
+def as_jpeg(request: Request, token: str, file_token: str):
+    """A HEIC photo as a JPEG in its full size, made while it is fetched – for devices that do
+    not read HEIC. The file itself stays what it is."""
+    from .. import dropview
     if _closed(request) is not None or not _TOKEN.fullmatch(token) or not _TOKEN.fullmatch(file_token):
         return Response(status_code=404)
     config = request.app.state.config
@@ -412,6 +446,41 @@ def fetch(request: Request, token: str, file_token: str):
     try:
         with session_scope(request.app.state.factory) as s:
             opened = drop.open_file(s, config, token, file_token)
+            if not config.drop.preview or opened.mime != dropview.HEIC or opened.size > dropview.MAX_PICTURE:
+                return Response(status_code=404)
+            drop.loaded(s, token, opened)
+        data = dropview.to_jpeg(b"".join(drop.read(config, store, opened)))
+    except drop.DropError:
+        return Response(status_code=404)
+    except dropstore.StoreError:
+        return Response(translate(drop.REMOTE_DOWN, _lang(request)), status_code=503,
+                        media_type="text/plain; charset=utf-8", headers={"Retry-After": "300"})
+    if data is None:
+        return Response(status_code=415)
+    return Response(data, media_type="application/octet-stream", headers={
+        "Content-Disposition": content_disposition(dropview.jpeg_name(opened.name)), "X-Content-Type-Options": "nosniff"})
+
+
+def _serve(request: Request, token: str, file_token: str, shown: bool):
+    if _closed(request) is not None or not _TOKEN.fullmatch(token) or not _TOKEN.fullmatch(file_token):
+        return Response(status_code=404)
+    from .. import dropview
+    config = request.app.state.config
+    store = drop.store_for(config)
+    kind = ""
+    try:
+        with session_scope(request.app.state.factory) as s:
+            opened = drop.open_file(s, config, token, file_token)
+            if shown:
+                if not config.drop.preview:
+                    return Response(status_code=404)
+                if opened.mime == dropview.HEIC:        # not the file: the picture the app made of it
+                    data = drop.picture(s, config, store, token, file_token, "view")
+                    drop.loaded(s, token, opened)
+                    return Response(data, media_type="image/jpeg", headers=PICTURE_HEADERS)
+                kind = dropview.view_kind(opened.mime, opened.size)
+                if not kind:
+                    return Response(status_code=415)
             if drop.store_state(s, store) is not None:
                 return Response(translate(drop.STORE_REASONS["gone"], _lang(request)), status_code=503,
                                 media_type="text/plain; charset=utf-8", headers={"Retry-After": "600"})
@@ -440,10 +509,94 @@ def fetch(request: Request, token: str, file_token: str):
 
     headers = {"Content-Disposition": content_disposition(opened.name), "Accept-Ranges": "bytes",
                "Content-Length": str(end - start + 1), "X-Content-Type-Options": "nosniff"}
+    media = "application/octet-stream"
+    if kind in ("image", "video"):
+        # shown as what its content is, in a page that can do nothing
+        media = opened.mime
+        headers.update({"Content-Disposition": "inline", "Content-Security-Policy": "default-src 'none'; sandbox",
+                        "Cross-Origin-Resource-Policy": "same-origin"})
     if rng:
         headers["Content-Range"] = f"bytes {start}-{end}/{opened.size}"
-    return StreamingResponse(body(), status_code=206 if rng else 200, media_type="application/octet-stream",
-                             headers=headers)
+    return StreamingResponse(body(), status_code=206 if rng else 200, media_type=media, headers=headers)
+
+
+class _Sink:
+    """What an archive is written into while it is sent: it only ever goes forward."""
+
+    def __init__(self):
+        self.buffer, self.at = bytearray(), 0
+
+    def write(self, data) -> int:
+        self.buffer += data
+        self.at += len(data)
+        return len(data)
+
+    def tell(self) -> int:
+        return self.at
+
+    def flush(self) -> None:
+        pass
+
+    def take(self) -> bytes:
+        data = bytes(self.buffer)
+        self.buffer.clear()
+        return data
+
+
+@router.get("/drop/t/{token}/zip")
+def archive(request: Request, token: str, jpg: int = 0):
+    """Every file of a transfer as one archive – made while it is sent, nothing of it is
+    kept anywhere. The files are stored in it as they are (no compression). ``jpg``: HEIC
+    photos go into it as JPEG, for devices that do not read HEIC."""
+    import zipfile
+
+    from .. import dropview
+    if _closed(request) is not None or not _TOKEN.fullmatch(token):
+        return Response(status_code=404)
+    config = request.app.state.config
+    store = drop.store_for(config)
+    try:
+        with session_scope(request.app.state.factory) as s:
+            files = drop.files_of(s, config, token)
+            if not files:
+                return Response(status_code=404)
+            if drop.store_state(s, store) is not None:
+                return Response(translate(drop.STORE_REASONS["gone"], _lang(request)), status_code=503,
+                                media_type="text/plain; charset=utf-8", headers={"Retry-After": "600"})
+            for f in files:
+                drop.loaded(s, token, f)
+    except drop.DropError:
+        return Response(status_code=404)
+    as_jpeg = bool(jpg) and config.drop.preview
+    names: set[str] = set()
+
+    def name_of(name: str) -> str:
+        stem, dot, ext = name.rpartition(".")
+        n, out = 1, name
+        while out.lower() in names:         # the same name twice: the second gets a number
+            n += 1
+            out = f"{stem} ({n}).{ext}" if dot and stem else f"{name} ({n})"
+        names.add(out.lower())
+        return out
+
+    def body():
+        sink = _Sink()
+        with zipfile.ZipFile(sink, "w", zipfile.ZIP_STORED, allowZip64=True) as z:
+            for f in files:
+                made = None
+                if as_jpeg and f.mime == dropview.HEIC and f.size <= dropview.MAX_PICTURE:
+                    made = dropview.to_jpeg(b"".join(drop.read(config, store, f)))      # None: then the file as it is
+                info = zipfile.ZipInfo(name_of(dropview.jpeg_name(f.name) if made else f.name),
+                                       date_time=time.localtime()[:6])
+                with z.open(info, "w", force_zip64=True) as out:
+                    for part in ([made] if made else drop.read(config, store, f)):
+                        out.write(part)
+                        yield sink.take()
+                yield sink.take()
+        yield sink.take()
+
+    return StreamingResponse(body(), media_type="application/zip", headers={
+        "Content-Disposition": content_disposition(f"Shuttle-{token[:6]}.zip"), "X-Content-Type-Options": "nosniff"})
 
 
 # ---------------------------------------------------- the admin's settings
@@ -552,6 +705,7 @@ async def settings_save(request: Request):
             "min_free_mb": _mb(form.get("min_free_gb")),
             "default_days": int(form.get("default_days") or 0),
             "max_days": int(form.get("max_days") or 0),
+            "preview": form.get("preview") == "on",
             "user_mb": {int(k[5:]): _mb(v) for k, v in form.items()
                         if k.startswith("user_") and k[5:].isdigit() and str(v).strip()},
             "webdav_enabled": form.get("webdav_enabled") == "on",

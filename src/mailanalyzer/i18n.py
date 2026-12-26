@@ -3697,3 +3697,19 @@ EN.update({
     "Zu dieser Mail gehört eine Datei ({size}), bereitgestellt über Shuttle.": "A file ({size}) belongs to this mail, provided through Shuttle.",
     "Zu dieser Mail gehören {n} Dateien ({size}), bereitgestellt über Shuttle.": "{n} files ({size}) belong to this mail, provided through Shuttle.",
 })
+
+# Shuttle: looking at files
+EN.update({
+    "Ansehen": "View",
+    "Alle als ZIP laden": "Download all as ZIP",
+    "Vorschau": "Preview",
+    "Bilder, Videos und PDF in der App zeigen": "Show pictures, videos and PDF files in the app",
+    "Die App erkennt die Art einer Datei an ihrem Inhalt, nicht am Namen, und zeigt nur Arten, die sie kennt. Von Bildern legt sie ein kleines Vorschaubild an, verschlüsselt wie die Datei. Ausgeschaltet ist jede Datei nur ein Download, und die App liest keine Datei für ein Vorschaubild.":
+        "The app tells the kind of a file by its content, not by its name, and shows only kinds it knows. Of pictures it makes a small preview picture, encrypted like the file. Switched off, every file is only a download, and the app reads no file for a preview picture.",
+})
+EN.update({
+    "als JPG laden": "download as JPG",
+    "Dieselbe Aufnahme als JPEG in voller Größe, für Geräte, die HEIC nicht lesen": "The same photo as a JPEG in full size, for devices that do not read HEIC",
+    "… mit Fotos als JPG": "… with photos as JPG",
+    "HEIC-Fotos liegen im Archiv als JPEG in voller Größe": "HEIC photos are in the archive as JPEG in full size",
+})

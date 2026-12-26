@@ -1659,6 +1659,11 @@ class DropFile(Base):
     # where the pieces lie: local (the directory only) | both (also in the WebDAV store) | remote (only there)
     place: Mapped[str] = mapped_column(String(8), default="local", server_default="local", index=True)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))   # last fetched: what stays in the directory
+    # whether a small JPEG of the file was made, and one to show instead of a picture the browser
+    # cannot read. Both lie sealed next to the pieces in the directory and stay there as long as
+    # the file exists – also when its pieces only lie in the WebDAV store.
+    has_thumb: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    has_view: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     transfer: Mapped[DropTransfer] = relationship(back_populates="files")

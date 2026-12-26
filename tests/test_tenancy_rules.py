@@ -101,7 +101,7 @@ ALLOWED_BYPASSES = {
     "web/notifyweb.py": (5, "admin area: what users are told and each user's webhook (role checked by the route); "
                             "the app's own address for links (one settings row), remembered only from an admin's "
                             "request"),
-    "drop.py": (25, "files users hand each other (Shuttle) cross the line on purpose: the names of the other users "
+    "drop.py": (26, "files users hand each other (Shuttle) cross the line on purpose: the names of the other users "
                     "(whom to send to, who sent, who fetched); the receivers' own rows, written when a transfer is "
                     "sent (with whether a receiver muted the sender), tied to its mail, given more time or "
                     "removed, and a line in the sender's record when a receiver fetches; "

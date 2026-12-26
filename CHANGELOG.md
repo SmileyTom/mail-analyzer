@@ -27,6 +27,14 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   Each user sets what happens by default (always by Shuttle, only what is too large, never by itself) and
   whether the mail names the files. Undoing the send takes the files back; with a recipient from outside the
   files go as ordinary attachments. Terms of up to a year can be offered.
+- **Shuttle: looking at files.** Pictures, videos and PDF files are shown in the app: a viewer to leaf
+  through the pictures and videos of a transfer (keys, arrows, swiping), videos with jumping, PDF page by
+  page. Photos in HEIC are shown as JPEG and can be downloaded as JPEG in full size (one by one or all in
+  the ZIP), the plain download stays the unchanged file. Lists show small pictures, stored encrypted next to
+  the files in the app's own directory, also when the files themselves lie in a WebDAV store. "Download all as ZIP" fetches a transfer in one go; the archive is made
+  while it is sent and kept nowhere. The kind of a file is read from its content, never from its name; only
+  known kinds are shown, everything else is a download. An admin can switch the preview off. New dependency:
+  `pillow-heif`.
 
 - **Address book: you choose which contacts go to your devices.** A switch per contact, two actions for a
   selection of contacts and two filters in the list decide what phones and tablets are given; a contact

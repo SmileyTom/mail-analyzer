@@ -43,6 +43,8 @@ dependencies = [
     "maxminddb>=2.6",
     # photos of contacts: every picture that comes in is read with limits and written anew (contactphoto.py)
     "pillow>=10",
+    # Shuttle: reads pictures in HEIC (what phones take) to make a JPEG the browser can show (dropview.py)
+    "pillow-heif>=0.18",
 ]
 
 [project.optional-dependencies]

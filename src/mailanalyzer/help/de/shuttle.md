@@ -72,6 +72,23 @@ Ein Klick auf eine Datei lädt sie. Der Absender sieht danach, dass du sie gehol
 Die App zeigt die Dateien nur unter einer Mail, die sie selbst für diese Sendung geschrieben hat und die
 vom Absender der Sendung stammt. Eine Mail, die nur so aussieht, bekommt keine Dateien angezeigt.
 
+## Ansehen und alles auf einmal laden {#ansehen}
+
+Bilder, Videos und PDF zeigt die App gleich selbst: Klick auf das Vorschaubild oder auf **Ansehen**.
+
+- **Bilder:** groß, zum Blättern durch alle Bilder und Videos der Sendung, mit den Pfeiltasten, den Pfeilen
+  am Rand oder durch Wischen. Fotos im Format HEIC, wie Telefone sie aufnehmen, zeigt die App als JPEG; beim
+  **Laden** bekommst du die unveränderte Datei.
+- **HEIC als JPG:** Liest dein Gerät kein HEIC, lädst du die Aufnahme mit **als JPG laden** als JPEG in
+  voller Größe. **… mit Fotos als JPG** neben dem ZIP legt alle HEIC-Fotos so ins Archiv. Die App rechnet
+  dabei um, während du lädst; die Datei in Shuttle bleibt, wie sie ist.
+- **Videos:** spielen im Browser, mit Spulen. Was der Browser nicht abspielt, lädst du.
+- **PDF:** Seite für Seite als Bild. Links und Formulare darin tun nichts.
+- **Alles andere** lädst du. **Alle als ZIP laden** holt alle Dateien einer Sendung auf einmal.
+
+Welche Art eine Datei ist, liest die App aus ihrem Inhalt, nicht aus dem Namen. Was sich nur als Bild
+ausgibt, wird nicht gezeigt. Wer ansieht, hat die Datei für den Absender geladen.
+
 ## Frist {#frist}
 
 Jede Sendung hat eine Frist. Ist sie abgelaufen, löscht die App die Dateien; die Mail dazu bleibt, ihr
@@ -126,6 +143,8 @@ Unter [Einstellungen → Shuttle](/settings/shuttle):
 - **Grenzen:** größte Datei, Platz je Benutzer, Platz gesamt, und wie viel auf dem Speicher frei bleiben
   muss. Einzelne Benutzer können eine eigene Grenze bekommen.
 - **Frist:** die übliche und die längste.
+- **Vorschau:** ob die App Bilder, Videos und PDF zeigt und von Bildern ein Vorschaubild anlegt.
+  Ausgeschaltet ist jede Datei nur ein Download.
 - **Adresse in Mails:** Der Link in der Mail beginnt mit der Adresse, unter der ein Admin die App zuletzt
   dafür festgelegt hat. Sie muss auch von unterwegs erreichbar sein.
 

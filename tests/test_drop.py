@@ -25,9 +25,10 @@ def limits(c, **over):
     """The admin's settings page, as the browser sends it."""
     sign_in(c, 1)
     data = {"enabled": "on", "max_file_gb": "1", "max_user_gb": "2", "max_total_gb": "4", "min_free_gb": "0",
-            "default_days": "7", "max_days": "30", "cache_gb": "10", "webdav_folder": "mail-analyzer-shuttle", **over}
-    if data.get("enabled") is None:
-        del data["enabled"]
+            "default_days": "7", "max_days": "30", "preview": "on", "cache_gb": "10", "webdav_folder": "mail-analyzer-shuttle", **over}
+    for key in ("enabled", "preview"):
+        if data.get(key) is None:
+            del data[key]
     return c.post("/settings/shuttle", headers=JSON, data=data)
 
 
@@ -986,3 +987,138 @@ def test_how_the_files_of_a_mail_travel_is_the_writers_choice(two):  # noqa: F81
     from mailanalyzer.web import app as webapp
     assert webapp.body_limit("/compose/1/attachments", two.app.state.config, 100) > 100 * 1024 * 1024
     assert webapp.body_limit("/compose/1/attachments", two.app.state.config) < 40 * 1024 * 1024
+
+
+# ------------------------------------------------------- looking at files, archives
+def picture(fmt: str, size=(1200, 800), color=(200, 30, 30)) -> bytes:
+    import io
+    from PIL import Image
+    if fmt == "HEIF":
+        import pillow_heif
+        pillow_heif.register_heif_opener()
+    out = io.BytesIO()
+    Image.new("RGB", size, color).save(out, fmt)
+    return out.getvalue()
+
+
+MP4 = b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom" + b"\x00" * 5000
+PDF = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n" + b"1 0 obj\n<<>>\nendobj\n" * 20
+SVG = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+
+
+def test_the_kind_of_a_file_is_read_from_its_content():
+    from mailanalyzer import dropview
+    assert dropview.sniff(picture("JPEG")[:64]) == "image/jpeg" and dropview.sniff(picture("PNG")[:64]) == "image/png"
+    assert dropview.sniff(picture("HEIF")[:64]) == "image/heic" and dropview.sniff(MP4[:64]) == "video/mp4"
+    assert dropview.sniff(b"\x00\x00\x00\x14ftypqt  " + b"\x00" * 40) == "video/quicktime"
+    assert dropview.sniff(PDF[:64]) == "application/pdf" and dropview.sniff(b"PK\x03\x04" + b"\x00" * 60) == "application/zip"
+    for other in (SVG, b"<html><script>", b"MZ\x90\x00", b"", b"\x00\x00\x00\x18ftypXXXX"):
+        assert dropview.sniff(other[:64]) == "application/octet-stream"
+    # what is shown: only kinds from the list, a picture the browser cannot read only with the one made of it
+    assert dropview.view_kind("image/jpeg", 1000) == "image" and dropview.view_kind("image/svg+xml", 1000) == ""
+    assert dropview.view_kind("image/heic", 1000) == "" and dropview.view_kind("image/heic", 1000, True) == "image"
+    assert dropview.view_kind("video/mp4", 10 ** 10) == "video" and dropview.view_kind("text/html", 10) == ""
+    assert dropview.view_kind("application/pdf", 1000) == "pdf" and dropview.view_kind("application/pdf", 10 ** 9) == ""
+    # a small picture is the app's own JPEG; a broken file or one with too many points gets none
+    small, shown = dropview.render(picture("PNG"), "image/png")
+    assert small.startswith(b"\xff\xd8\xff") and shown is None and len(small) < 20_000
+    small, shown = dropview.render(picture("HEIF", (3000, 2000)), "image/heic")
+    assert small.startswith(b"\xff\xd8\xff") and shown.startswith(b"\xff\xd8\xff")
+    assert dropview.render(b"\xff\xd8\xff kaputt", "image/jpeg") == (None, None)
+    assert dropview.render(picture("PNG"), "image/jpeg") == (None, None)            # not what it says it is
+    assert dropview.render(SVG, "image/svg+xml") == (None, None)
+
+
+def test_pictures_films_and_pdf_are_shown_everything_else_is_a_download(two):  # noqa: F811
+    import io
+    import zipfile
+    from PIL import Image
+    limits(two)
+    data = {"Foto.jpg": picture("JPEG"), "Handy.HEIC": picture("HEIF", (2400, 1600), (20, 120, 220)), "Film.mp4": MP4,
+            "Brief.pdf": PDF, "bild.svg": SVG, "falsch.jpg": b"<html><script>alert(1)</script>", "Foto.JPG": b"zweites"}
+    token, files = upload(two, 1, [2], data)
+    sign_in(two, 2)
+    shown = {f["name"]: f for f in two.get("/drop/api/items", headers=JSON).json()["items"][0]["files"]}
+    assert {n: (f["mime"], f["thumb"], f["view"]) for n, f in shown.items()} == {
+        "Foto.jpg": ("image/jpeg", True, "image"), "Handy.HEIC": ("image/heic", True, "image"),
+        "Film.mp4": ("video/mp4", False, "video"), "Brief.pdf": ("application/pdf", False, "pdf"),
+        "bild.svg": ("application/octet-stream", False, ""), "falsch.jpg": ("application/octet-stream", False, ""),
+        "Foto.JPG": ("application/octet-stream", False, "")}
+    url = lambda name, what="": f"/drop/t/{token}/f/{files[name]}{what}"  # noqa: E731
+    # the small picture: a JPEG of the app, in a page that can do nothing
+    r = two.get(url("Foto.jpg", "/thumb"))
+    assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg" and "sandbox" in r.headers["content-security-policy"]
+    assert max(Image.open(io.BytesIO(r.content)).size) == 320 and r.headers["x-content-type-options"] == "nosniff"
+    assert two.get(url("Film.mp4", "/thumb")).status_code == 404 and two.get(url("bild.svg", "/thumb")).status_code == 404
+    # shown: the picture as it is; the one the browser cannot read as the JPEG made of it
+    r = two.get(url("Foto.jpg", "/view"))
+    assert r.content == data["Foto.jpg"] and r.headers["content-type"] == "image/jpeg" and r.headers["content-disposition"] == "inline"
+    r = two.get(url("Handy.HEIC", "/view"))
+    assert r.headers["content-type"] == "image/jpeg" and Image.open(io.BytesIO(r.content)).size == (2048, 1365)
+    assert two.get(url("Handy.HEIC")).content == data["Handy.HEIC"]                 # the download is the file itself
+    # … and for devices that do not read HEIC: the same photo as a JPEG in full size, made when asked for
+    r = two.get(url("Handy.HEIC", "/jpg"))
+    assert r.status_code == 200 and "Handy.jpg" in r.headers["content-disposition"] and "attachment" in r.headers["content-disposition"]
+    assert Image.open(io.BytesIO(r.content)).size == (2400, 1600) and Image.open(io.BytesIO(r.content)).format == "JPEG"
+    assert two.get(url("Foto.jpg", "/jpg")).status_code == 404 and two.get(url("bild.svg", "/jpg")).status_code == 404
+    z = zipfile.ZipFile(io.BytesIO(two.get(f"/drop/t/{token}/zip?jpg=1").content))
+    assert "Handy.jpg" in z.namelist() and "Handy.HEIC" not in z.namelist() and z.read("Foto.jpg") == data["Foto.jpg"]
+    assert Image.open(io.BytesIO(z.read("Handy.jpg"))).size == (2400, 1600)
+    # a film: as it is, also in parts (jumping in it)
+    r = two.get(url("Film.mp4", "/view"), headers={"Range": "bytes=100-199"})
+    assert r.status_code == 206 and r.content == MP4[100:200] and r.headers["content-type"] == "video/mp4"
+    # a PDF is for the viewer of the app: opened by itself it is a download
+    r = two.get(url("Brief.pdf", "/view"))
+    assert r.content == PDF and r.headers["content-type"] == "application/octet-stream" and "attachment" in r.headers["content-disposition"]
+    # never shown: what is not on the list, whatever its name says
+    for name in ("bild.svg", "falsch.jpg", "Foto.JPG"):
+        assert two.get(url(name, "/view")).status_code == 415
+        r = two.get(url(name))
+        assert r.status_code == 200 and r.headers["content-type"] == "application/octet-stream" and "attachment" in r.headers["content-disposition"]
+    # the page: small pictures, "Ansehen", everything as one archive
+    page = two.get("/shuttle").text
+    assert page.count('class="sh-thumb sh-view"') == 2 and page.count(">Ansehen</button>") == 4 and "Alle als ZIP laden" in page
+    assert page.count("als JPG laden") == 1 and f"/drop/t/{token}/zip?jpg=1" in page
+    assert f'data-src="{url("Film.mp4", "/view")}"' in page and 'data-kind="pdf"' in page and "dropview.js" in page
+    # all of it as one archive: every file whole, the same name twice told apart
+    r = two.get(f"/drop/t/{token}/zip")
+    assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    assert z.testzip() is None and len(z.namelist()) == 7 and "Foto (2).JPG" in z.namelist()
+    assert z.read("Handy.HEIC") == data["Handy.HEIC"] and z.read("Foto.jpg") == data["Foto.jpg"] and z.read("Foto (2).JPG") == b"zweites"
+    # the sender sees who fetched; nobody else gets anything
+    sign_in(two, 1)
+    assert "✓ geladen" in two.get("/shuttle").text
+    solo, sfiles = upload(two, 1, [2], {"x.jpg": picture("JPEG")}, send=False)
+    sign_in(two, 2)
+    for path in (f"/drop/t/{solo}/f/{sfiles['x.jpg']}/thumb", f"/drop/t/{solo}/f/{sfiles['x.jpg']}/view", f"/drop/t/{solo}/zip",
+                 f"/drop/t/{token}/f/{'x' * 22}/thumb", f"/drop/t/{'y' * 22}/zip"):
+        assert two.get(path).status_code == 404, path
+    # the small pictures lie sealed next to the pieces, not in the database
+    with tenancy.system(), two.app.state.factory() as s:
+        row = s.scalar(select(DropFile).where(DropFile.name == "Foto.jpg"))
+        heic = s.scalar(select(DropFile).where(DropFile.name == "Handy.HEIC"))
+        assert (row.has_thumb, row.has_view, heic.has_thumb, heic.has_view) == (True, False, True, True)
+        jpg_id, heic_id = row.store_id, heic.store_id
+    store = store_of(two)
+    sealed = store.get_extra(jpg_id, "thumb")
+    assert sealed and b"\xff\xd8\xff" not in sealed[:16] and store.get_extra(jpg_id, "view") is None
+    assert b"JFIF" not in store.get_extra(heic_id, "view")
+    # the pieces leave for the WebDAV store: the small pictures stay
+    store.evict(heic_id)
+    assert not store.has(heic_id, 0) and two.get(url("Handy.HEIC", "/thumb")).status_code == 200
+    assert Image.open(io.BytesIO(two.get(url("Handy.HEIC", "/view")).content)).size == (2048, 1365)
+    # … and when one is gone (a directory restored without it), there simply is none
+    store.remove(heic_id)
+    assert two.get(url("Handy.HEIC", "/thumb")).status_code == 404
+    # switched off by the admin: files are downloads, nothing is shown, no file is read for a picture
+    limits(two, preview=None)
+    sign_in(two, 2)
+    assert two.get(url("Foto.jpg", "/view")).status_code == 404 and two.get(url("Foto.jpg")).content == data["Foto.jpg"]
+    page = two.get("/shuttle").text
+    assert "sh-view" not in page and "Alle als ZIP laden" in page and "als JPG" not in page
+    assert two.get(url("Handy.HEIC", "/jpg")).status_code == 404
+    off, ofiles = upload(two, 1, [2], {"neu.jpg": picture("JPEG")})
+    with tenancy.system(), two.app.state.factory() as s:
+        row = s.scalar(select(DropFile).where(DropFile.name == "neu.jpg"))
+        assert row.mime == "image/jpeg" and not row.has_thumb and store.get_extra(row.store_id, "thumb") is None

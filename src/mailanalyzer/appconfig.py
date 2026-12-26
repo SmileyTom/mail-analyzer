@@ -440,5 +440,5 @@ SECTION_MODELS["devices"] = DevicesConfig
 from .config import DropConfig  # noqa: E402
 
 EDITABLE["drop"] = ("enabled", "max_file_mb", "max_user_mb", "max_total_mb", "min_free_mb", "default_days", "max_days",
-                    "user_mb", "webdav_enabled", "webdav_url", "webdav_user", "webdav_folder", "webdav_trash", "cache_mb")
+                    "user_mb", "preview", "webdav_enabled", "webdav_url", "webdav_user", "webdav_folder", "webdav_trash", "cache_mb")
 SECTION_MODELS["drop"] = DropConfig

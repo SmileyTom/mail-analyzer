@@ -68,6 +68,23 @@ A click on a file fetches it. The sender then sees that you got it.
 The app shows the files only under a mail it wrote itself for this transfer and that comes from the sender
 of the transfer. A mail that merely looks like it gets no files shown.
 
+## Viewing, and fetching everything at once {#ansehen}
+
+The app shows pictures, videos and PDF files itself: click the small picture or **View**.
+
+- **Pictures:** large, to leaf through all pictures and videos of the transfer, with the arrow keys, the
+  arrows at the edge or by swiping. Photos in HEIC, as phones take them, are shown as JPEG; **Download**
+  gives you the unchanged file.
+- **HEIC as JPG:** If your device does not read HEIC, **download as JPG** gives you the photo as a JPEG in
+  full size. **… with photos as JPG** next to the ZIP puts all HEIC photos into the archive that way. The
+  app converts while you download; the file in Shuttle stays as it is.
+- **Videos:** play in the browser, and you can jump within them. What the browser does not play you download.
+- **PDF:** page by page as a picture. Links and forms in it do nothing.
+- **Everything else** you download. **Download all as ZIP** fetches all files of a transfer at once.
+
+The app reads the kind of a file from its content, not from its name. What only claims to be a picture is
+not shown. Viewing a file counts as having fetched it for the sender.
+
 ## Term {#frist}
 
 Every transfer has a term. When it is over, the app deletes the files; the mail stays, and its link then
@@ -120,6 +137,8 @@ Under [Settings → Shuttle](/settings/shuttle):
 - **Limits:** largest file, space per user, space in total, and how much has to stay free in the store.
   Single users can get a limit of their own.
 - **Term:** the usual and the longest one.
+- **Preview:** whether the app shows pictures, videos and PDF files and makes a small picture of pictures.
+  Switched off, every file is only a download.
 - **Address in mails:** the link in the mail starts with the address an admin last set for it. It has to
   be reachable from elsewhere, too.
 

@@ -524,6 +524,9 @@ class DropConfig(BaseModel):
     min_free_mb: int = Field(5120, ge=0, le=104_857_600)      # stays free where the files lie
     default_days: int = Field(7, ge=1, le=365)
     max_days: int = Field(30, ge=1, le=365)
+    # pictures, films and PDF files are shown in the app; off: every file is only a download,
+    # and the app reads no file to make a small picture of it
+    preview: bool = True
     user_mb: dict[int, int] = Field(default_factory=dict)     # a user's own limit instead of max_user_mb
     # A WebDAV store takes the files; the directory above then only keeps the newest ones
     # (up to cache_mb), so most downloads still come from the own disk.

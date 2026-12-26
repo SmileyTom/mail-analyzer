@@ -1112,6 +1112,7 @@
     box.append(note, bar, frame);
     frame.src = "/preview/frame";
   }
+  window.maShowPdf = showPdf;          // the viewer of files in Shuttle draws a PDF the same way (dropview.js)
   window.addEventListener("resize", function () {
     pdfViews.forEach(function (v) {
       if (v.frame.isConnected && v.frame.dataset.ratio) v.frame.style.height = Math.ceil(v.frame.clientWidth * v.frame.dataset.ratio) + "px";

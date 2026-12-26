@@ -1,0 +1,17 @@
+{# The files of a transfer: a small picture where there is one, the name as a download,
+   "Ansehen" for what the app shows. `t`: token and files; `show`: whether the app shows files. #}
+{% macro files(t, show=True) -%}
+<ul class="sh-files" data-lib="{{ static_url("pdfjs/pdf.min.mjs") }}" data-worker="{{ static_url("pdfjs/pdf.worker.min.mjs") }}">
+  {% for f in t.files %}
+  {% set href = "/drop/t/" ~ t.token ~ "/f/" ~ f.token %}
+  {% set kind = f.view if show else "" %}
+  <li{% if show and f.thumb %} class="has-thumb"{% endif %}>
+    {%- if show and f.thumb %}{% if kind %}<button type="button" class="sh-thumb sh-view" data-kind="{{ kind }}" data-src="{{ href }}/view" data-href="{{ href }}" data-name="{{ f.name }}" aria-label="{{ _("Ansehen") }}: {{ f.name }}"><img src="{{ href }}/thumb" alt="" loading="lazy"></button>{% else %}<span class="sh-thumb"><img src="{{ href }}/thumb" alt="" loading="lazy"></span>{% endif %}{% endif -%}
+    <a class="sh-file" href="{{ href }}" download>{{ icon("clip") }} <span class="sh-name">{{ f.name }}</span></a> <span class="muted small">{{ f.size|size }}</span>
+    {%- if kind %} <button type="button" class="link sh-view" data-kind="{{ kind }}" data-src="{{ href }}/view" data-href="{{ href }}" data-name="{{ f.name }}">{{ _("Ansehen") }}</button>{% endif %}
+    {%- if kind and f.mime == "image/heic" %} <a class="sh-jpg small" href="{{ href }}/jpg" download title="{{ _("Dieselbe Aufnahme als JPEG in voller Größe, für Geräte, die HEIC nicht lesen") }}">{{ _("als JPG laden") }}</a>{% endif %}</li>
+  {% endfor %}
+</ul>
+{% if t.files|length > 1 %}<span class="sh-zip small"><a href="/drop/t/{{ t.token }}/zip" download>{{ _("Alle als ZIP laden") }}</a>
+  {%- if show and t.files|selectattr("mime", "equalto", "image/heic")|selectattr("view")|list %} · <a href="/drop/t/{{ t.token }}/zip?jpg=1" download title="{{ _("HEIC-Fotos liegen im Archiv als JPEG in voller Größe") }}">{{ _("… mit Fotos als JPG") }}</a>{% endif %}</span>{% endif %}
+{%- endmacro %}

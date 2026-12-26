@@ -1907,3 +1907,32 @@ table.grid.alerts tr.sev-warn td:first-child { border-left: 4px solid var(--caut
 .sh-prefs summary { cursor: pointer; font-weight: 600; }
 .sh-prefs-form { display: grid; gap: 8px; margin-top: 8px; }
 .sh-pref { display: flex; align-items: baseline; gap: 8px; }
+
+/* Shuttle: small pictures and the viewer */
+.sh-files li.has-thumb { align-items: center; }
+.sh-thumb { flex: none; width: 56px; height: 56px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-s); overflow: hidden; background: var(--bg2); display: inline-flex; }
+button.sh-thumb { cursor: zoom-in; }
+.sh-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sh-zip { display: inline-block; margin-top: 6px; }
+.sh-thumb[hidden] { display: none; }
+dialog.sh-viewer { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgba(0, 0, 0, .96); color: #fff;
+  display: grid; grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr) auto; }
+dialog.sh-viewer:not([open]) { display: none; }
+dialog.sh-viewer::backdrop { background: rgba(0, 0, 0, .6); }
+.sh-viewer header { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 8px 12px; min-width: 0; }
+.sh-viewer-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-viewer-pos { flex: none; opacity: .8; font-size: 13px; }
+.sh-viewer header .btn { flex: none; color: #fff; border: 1px solid rgba(255, 255, 255, .5); border-radius: var(--r-s); padding: 4px 12px; text-decoration: none; background: transparent; }
+.sh-viewer-close, .sh-viewer-nav { flex: none; background: transparent; color: #fff; border: 0; font-size: 30px; line-height: 1; cursor: pointer; padding: 4px 12px; border-radius: var(--r-s); }
+.sh-viewer-nav { align-self: center; font-size: 44px; padding: 16px 10px; }
+.sh-viewer-nav.prev { grid-column: 1; grid-row: 2; }
+.sh-viewer-nav.next { grid-column: 3; grid-row: 2; }
+.sh-viewer-nav[hidden] { display: block; visibility: hidden; }
+.sh-viewer-close:hover, .sh-viewer-nav:hover, .sh-viewer-close:focus-visible, .sh-viewer-nav:focus-visible { background: rgba(255, 255, 255, .16); }
+.sh-viewer-stage { grid-column: 2; grid-row: 2; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: auto; padding-bottom: 12px; }
+.sh-viewer-stage img, .sh-viewer-stage video { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.sh-viewer-pdf { width: min(900px, 100%); align-self: flex-start; background: #fff; color: #000; border-radius: var(--r-s); }
+.sh-viewer-pdf iframe { display: block; width: 100%; height: 0; border: 0; }
+.sh-viewer-pdf .pdf-bar, .sh-viewer-pdf p { padding: 6px 10px; margin: 0; }
+.sh-viewer-note { max-width: 36em; text-align: center; padding: 0 16px; }
+@media (max-width: 640px) { .sh-viewer-nav { font-size: 30px; padding: 12px 4px; } }

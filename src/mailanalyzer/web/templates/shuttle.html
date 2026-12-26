@@ -5,13 +5,7 @@
 {% macro left(t) -%}
 {% if t.days_left >= 2 %}{{ _("noch {n} Tage", n=t.days_left) }}{% elif t.hours_left >= 2 %}{{ _("noch {n} Stunden", n=t.hours_left) }}{% else %}{{ _("läuft gleich ab") }}{% endif %}
 {%- endmacro %}
-{% macro files(t) -%}
-<ul class="sh-files">
-  {% for f in t.files %}
-  <li><a class="sh-file" href="/drop/t/{{ t.token }}/f/{{ f.token }}" download>{{ icon("clip") }} <span class="sh-name">{{ f.name }}</span></a> <span class="muted small">{{ f.size|size }}</span></li>
-  {% endfor %}
-</ul>
-{%- endmacro %}
+{% import "_drop_files.html" as dropfiles with context %}
 {% block content %}
 <main class="page shuttle" data-chunk="{{ limits.chunk }}" data-max-file="{{ limits.max_file }}" data-max-files="{{ limits.max_files }}" data-free="{{ [limits.max_user - limits.used, 0]|max }}" data-mail="{{ 1 if can_mail else 0 }}">
   <h1>{{ icon("shuttle") }} {{ _("Shuttle") }}</h1>
@@ -76,7 +70,7 @@
       <article class="sh-card{% if t.token == focus %} focus{% endif %}" id="t-{{ t.token }}" data-token="{{ t.token }}"{% if t.token == focus %} tabindex="-1"{% endif %}>
         <header><strong>{{ t.from }}</strong> <span class="muted small">{{ t.created|dt(True) }} · {{ t.size|size }} · <span class="sh-left{% if t.days_left < 2 %} soon{% endif %}" title="{{ _("Verfügbar bis") }} {{ t.expires|dt }}">{{ left(t) }}</span></span></header>
         {% if t.note %}<p class="sh-text">{{ t.note }}</p>{% endif %}
-        {{ files(t) }}
+        {{ dropfiles.files(t, preview) }}
         <div class="sh-actions">
           <button type="button" data-act="hide" data-confirm="{{ _("Für dich entfernen? Beim Absender und bei anderen Empfängern bleibt die Sendung.") }}" data-ok="{{ _("Entfernen") }}">{{ icon("trash") }} {{ _("Für mich entfernen") }}</button>
           {% if t.peer_id in muted %}<button type="button" class="link" data-act="unmute" data-peer="{{ t.peer_id }}">{{ _("Wieder benachrichtigen, wenn {name} etwas sendet", name=t.from) }}</button>
@@ -97,7 +91,7 @@
         <header><span>{{ _("An") }} {% for p in t.to %}<strong>{{ p.name }}</strong>{% if p.loaded_at %} <span class="sh-ok" title="{{ _("Geladen") }}">✓ {{ _("geladen") }}</span>{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</span>
           <span class="muted small">{{ t.created|dt(True) }} · {{ t.size|size }} · <span class="sh-left{% if t.days_left < 2 %} soon{% endif %}" title="{{ _("Verfügbar bis") }} {{ t.expires|dt }}">{{ left(t) }}</span></span></header>
         {% if t.note %}<p class="sh-text">{{ t.note }}</p>{% endif %}
-        {{ files(t) }}
+        {{ dropfiles.files(t, preview) }}
         <div class="sh-actions">
           <label class="sh-more">{{ _("Frist verlängern auf") }}
             <select class="sh-extend" aria-label="{{ _("Frist verlängern auf") }}"><option value="">–</option>{% for n in limits.days %}<option value="{{ n }}">{{ term(n) }}</option>{% endfor %}</select></label>

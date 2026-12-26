@@ -30,6 +30,10 @@
       {% call kit.row(_("Längste Frist (Tage)")) %}<input type="number" name="max_days" min="1" max="365" required value="{{ d.max_days }}">{% endcall %}
     {% endcall %}
 
+    {% call kit.group(_("Vorschau")) %}
+      {{ kit.switch("preview", d.preview, _("Bilder, Videos und PDF in der App zeigen"), _("Die App erkennt die Art einer Datei an ihrem Inhalt, nicht am Namen, und zeigt nur Arten, die sie kennt. Von Bildern legt sie ein kleines Vorschaubild an, verschlüsselt wie die Datei. Ausgeschaltet ist jede Datei nur ein Download, und die App liest keine Datei für ein Vorschaubild.")) }}
+    {% endcall %}
+
     {% call kit.group(_("Cloud-Speicher (WebDAV)"), id="webdav", note=_("Mit einem WebDAV-Speicher liegen die Dateien dort, verschlüsselt und ohne ihre Namen. Auf dem Rechner der App bleiben nur die neuesten im Zwischenspeicher, damit das Laden meist schnell geht. Der Speicher sieht nur verschlüsselte Stücke.")) %}
       {{ kit.switch("webdav_enabled", d.webdav_enabled, _("Dateien in einen WebDAV-Speicher legen")) }}
       {% call kit.row(_("Adresse"), _("Beginnt mit https://")) %}<input type="url" name="webdav_url" value="{{ d.webdav_url }}" maxlength="300" autocomplete="off" spellcheck="false" placeholder="https://">{% endcall %}

@@ -174,6 +174,46 @@ class DirStore:
     def remove(self, store_id: str) -> None:
         shutil.rmtree(self._dir(store_id), ignore_errors=True)
 
+    def evict(self, store_id: str) -> None:
+        """The pieces of a file leave the directory (they lie in the WebDAV store too); what
+        else lies with them – the small pictures made of the file – stays."""
+        try:
+            for entry in self._dir(store_id).iterdir():
+                if entry.name.isdigit():
+                    entry.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+    # ------------------------------------------------- what lies with a file
+    def put_extra(self, store_id: str, name: str, sealed: bytes) -> None:
+        """Something small that belongs to a file and stays in the directory as long as the
+        file exists (``name``: letters only, so it is never taken for a piece)."""
+        if not name.isalpha():
+            raise ValueError("invalid name")
+        if not (self.root / MARKER).is_file():
+            raise OSError("the store is not there")
+        target = self._dir(store_id)
+        target.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=target, prefix=".tmp-")
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(sealed)
+            os.replace(tmp, target / name)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+
+    def get_extra(self, store_id: str, name: str) -> bytes | None:
+        if not name.isalpha():
+            raise ValueError("invalid name")
+        try:
+            return (self._dir(store_id) / name).read_bytes()
+        except OSError:
+            return None
+
     def ids(self, older_than: float = 0) -> Iterator[str]:
         """The ids something lies under – those untouched for ``older_than`` seconds."""
         limit = time.time() - older_than

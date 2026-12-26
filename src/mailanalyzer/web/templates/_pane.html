@@ -169,9 +169,8 @@
     <section class="drop-card" aria-label="{{ _("Shuttle") }}">
       <header><strong>{{ icon("shuttle") }} {{ _("Shuttle") }}</strong>
         <span class="muted small" title="{{ _("Verfügbar bis") }} {{ p.drop.expires|dt }}">{% if p.drop.days_left >= 2 %}{{ _("noch {n} Tage", n=p.drop.days_left) }}{% elif p.drop.hours_left >= 2 %}{{ _("noch {n} Stunden", n=p.drop.hours_left) }}{% else %}{{ _("läuft gleich ab") }}{% endif %}</span></header>
-      <ul class="sh-files">
-        {% for f in p.drop.files %}<li><a class="sh-file" href="/drop/t/{{ p.drop.token }}/f/{{ f.token }}" download>{{ icon("clip") }} <span class="sh-name">{{ f.name }}</span></a> <span class="muted small">{{ f.size|size }}</span></li>{% endfor %}
-      </ul>
+      {% import "_drop_files.html" as dropfiles with context %}
+      {{ dropfiles.files(p.drop, p.drop.preview) }}
       <div><a href="/shuttle/t/{{ p.drop.token }}">{{ _("In Shuttle öffnen") }}</a></div>
     </section>
     {% endif %}
