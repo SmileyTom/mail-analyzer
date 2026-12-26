@@ -26,6 +26,9 @@ The page **Shuttle** shows your conversations on the left and, on the right, wha
   the bottom. What is over its time or deleted disappears here, too.
 - **New transfer to several people:** tick the people, **Open**. If the group exists already, you land there.
 
+The gear at the top right opens your settings for Shuttle: how the files of your mails travel, from whom
+you get notifications, and the history.
+
 The number next to a conversation says how many transfers there you have not downloaded yet. On a phone you
 first see the list and, after tapping, the conversation.
 

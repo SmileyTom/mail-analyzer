@@ -2118,3 +2118,54 @@ html.sh-uploading .topbar::before { content: ""; position: absolute; left: 0; bo
 .sh-file-body { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; flex: 1 1 auto; }
 .sh-files li.has-thumb .sh-file-body { align-items: center; }
 .sh-state:empty { display: none; }
+
+/* Shuttle: the two on the platform. The dog's coat keeps its own colours in every theme; what
+   they wear follows the theme. */
+.sh-scene .s-legs { stroke: var(--fg); stroke-width: 4; stroke-linecap: round; fill: none; }
+.sh-scene .s-coat { fill: var(--muted); }
+.sh-scene .s-collar { stroke: var(--accent); stroke-width: 3.5; stroke-linecap: round; fill: none; }
+.sh-scene .s-arm { stroke: var(--muted); stroke-width: 4.5; stroke-linecap: round; fill: none; transform-box: fill-box; }
+.sh-scene .s-arm.wave { transform-origin: 0% 100%; }
+.sh-scene .s-face { fill: var(--bg); stroke: var(--fg); stroke-width: 2; }
+.sh-scene .s-hair { fill: var(--fg); }
+.sh-scene .d-white { fill: #f4efe6; }
+.sh-scene .d-black { fill: #2a2522; }
+.sh-scene .d-brown { fill: #a9693b; }
+.sh-scene .d-ear { fill: #7c4b29; }
+.sh-scene .d-ink { fill: #1d1917; }
+.sh-scene .d-blaze { stroke: #f4efe6; stroke-width: 2.2; stroke-linecap: round; fill: none; }
+.sh-scene .d-paws { stroke: #f4efe6; stroke-width: 2.5; stroke-linecap: round; }
+.sh-scene .d-tail { stroke: #2a2522; stroke-width: 3; stroke-linecap: round; fill: none; }
+.sh-scene .d-tip { stroke: #f4efe6; stroke-width: 3; stroke-linecap: round; }
+.sh-scene .d-wag { transform-box: fill-box; transform-origin: 100% 100%; }
+.sh-scene .d-head { transform-box: fill-box; transform-origin: 25% 85%; }
+.sh-scene .s-hat { display: none; }
+.sh-stage.xmas .s-hat { display: inline; }
+.sh-scene .h-cap { fill: var(--accent); }
+.sh-scene .h-brim { stroke: #f4efe6; stroke-width: 3.5; stroke-linecap: round; }
+.sh-scene .h-pom { fill: #f4efe6; }
+@keyframes sh-wag { from { transform: rotate(-16deg); } to { transform: rotate(14deg); } }
+@keyframes sh-look { from { transform: rotate(-7deg); } to { transform: rotate(6deg); } }
+@keyframes sh-run { 0% { transform: translate(0, 0); } 14% { transform: translate(8px, -9px); } 28% { transform: translate(26px, 0); }
+  42% { transform: translate(46px, -7px); } 56% { transform: translate(68px, 0); } 70% { transform: translate(90px, -6px); }
+  84% { transform: translate(110px, 0); } 100% { transform: translate(118px, 0); } }
+@keyframes sh-wave { 0%, 100% { transform: rotate(0); } 25%, 75% { transform: rotate(-38deg); } 50% { transform: rotate(8deg); } }
+.sh-form.is-loading .d-wag { animation: sh-wag .34s ease-in-out infinite alternate; }
+.sh-form.is-loading .d-head { animation: sh-look 2.6s ease-in-out infinite alternate; }
+.sh-form.is-loaded .d-wag { animation: sh-wag .8s ease-in-out infinite alternate; }
+.sh-form.is-leaving .s-dog { animation: sh-run 1.5s ease-in forwards; }
+.sh-form.is-leaving .d-wag { animation: sh-wag .2s ease-in-out infinite alternate; }
+.sh-form.is-leaving .s-arm.wave { animation: sh-wave .75s ease-in-out 2; }
+/* Shuttle: the gear – one's own settings, folded at the end of the page */
+.sh-gear-btn { margin-left: auto; display: inline-flex; padding: 6px; border-radius: var(--r-s); color: var(--muted); }
+.sh-gear-btn:hover { color: var(--fg); background: var(--bg2); }
+.shuttle > h1 { width: 100%; }
+.sh-gear { margin-top: 22px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--bg2); }
+.sh-gear > summary { cursor: pointer; padding: 11px 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.sh-gear-body { padding: 0 16px 14px; display: grid; gap: 6px; }
+.sh-gear .sh-prefs, .sh-gear .sh-log { margin-top: 4px; }
+.sh-gear h2 { font-size: var(--fs-l); margin: 10px 0 4px; }
+.sh-mute-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-width: 640px; }
+.sh-mute-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.sh-mute-list li button { margin-left: auto; }
+.sh-gear .sh-log table { width: 100%; }

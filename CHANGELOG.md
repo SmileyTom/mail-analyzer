@@ -53,7 +53,9 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   everybody in it; a group stays in the list until you remove it. On a phone the list comes first, then the
   conversation. The link of a mail opens the conversation at its transfer. Sending no longer reloads the
   page: the new transfer appears in the conversation when the train has left, and the list and the
-  conversation refresh by themselves while the page is open.
+  conversation refresh by themselves while the page is open. A gear holds one's own settings for Shuttle:
+  how the files of one's mails travel, whose transfers notify, and the history. Two more figures stand on
+  the platform of the stage.
 
 - **Address book: a tidier page.** Birthdays, sharing, tidying up, import and export and the trash are one
   row of links above the list; nothing is left below it. "Tidy up" collects the app's suggestions (possible

@@ -8,7 +8,7 @@
 {% import "_drop_files.html" as dropfiles with context %}
 {% block content %}
 <main class="page shuttle sh-chat{% if asked %} has-conv{% endif %}" data-conv="{{ conv.key if conv else "" }}" data-chunk="{{ limits.chunk }}" data-max-file="{{ limits.max_file }}" data-max-files="{{ limits.max_files }}" data-free="{{ [limits.max_user - limits.used, 0]|max }}" data-mail="{{ 1 if can_mail else 0 }}" data-blocked='{{ limits.blocked|tojson }}' data-open='{{ open_form|tojson }}'>
-  <h1>{{ icon("shuttle") }} {{ _("Shuttle") }}</h1>
+  <h1>{{ icon("shuttle") }} {{ _("Shuttle") }} <a class="sh-gear-btn" href="#sh-settings" title="{{ _("Einstellungen für Shuttle") }}" aria-label="{{ _("Einstellungen für Shuttle") }}">{{ icon("settings") }}</a></h1>
   <p class="s-intro">{{ _("Gib anderen Benutzern Dateien, ohne sie an eine Mail zu hängen. Sie liegen verschlüsselt bei der App und verschwinden, wenn ihre Frist abgelaufen ist.") }} {{ help_link("shuttle") }}</p>
   {% if not found %}<p class="notice" role="alert">{{ _("Diese Sendung gibt es nicht mehr: Sie ist abgelaufen, wurde gelöscht oder war nicht für dich bestimmt.") }}</p>{% endif %}
   {% if store %}<p class="notice bad" role="alert">{{ _(store_reason) }}</p>{% endif %}
@@ -125,6 +125,9 @@
   </section>
   {% endif %}
 
+  <details class="sh-gear" id="sh-settings">
+    <summary>{{ icon("settings") }} {{ _("Einstellungen für Shuttle") }}</summary>
+    <div class="sh-gear-body">
   {% if can_mail %}
   <section class="sh-prefs" id="prefs" aria-labelledby="sh-prefs-title">
     <h2 id="sh-prefs-title">{{ _("Beim Schreiben einer Mail") }} <span class="save-state muted" aria-live="polite"></span></h2>
@@ -141,15 +144,33 @@
   </section>
   {% endif %}
 
+
+  {% if peers %}
+  <section class="sh-mutes" aria-labelledby="sh-mutes-title">
+    <h2 id="sh-mutes-title">{{ _("Benachrichtigungen") }}</h2>
+    <p class="muted small">{{ _("Von wem du eine Benachrichtigung bekommst, wenn etwas für dich bereitliegt. Die Sendung selbst kommt in jedem Fall an.") }}</p>
+    <ul class="sh-mute-list">
+      {% for p in peers %}
+      <li><span class="sh-av" aria-hidden="true">{{ p.name[:1]|upper }}</span> <strong>{{ p.name }}</strong>
+        {% if p.id in muted %}<span class="muted small">{{ _("stumm") }}</span> <button type="button" data-act="unmute" data-peer="{{ p.id }}">{{ _("Wieder benachrichtigen") }}</button>
+        {% else %}<span class="sh-ok">✓ {{ _("benachrichtigt dich") }}</span> <button type="button" data-act="mute" data-peer="{{ p.id }}">{{ _("Stumm schalten") }}</button>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
   {% if history %}
-  <details class="sh-log">
-    <summary>{{ _("Verlauf") }}</summary>
+  <section class="sh-log" aria-labelledby="sh-log-title">
+    <h2 id="sh-log-title">{{ _("Verlauf") }}</h2>
     <table class="grid">
       <thead><tr><th>{{ _("Wann") }}</th><th>{{ _("Was") }}</th><th>{{ _("Datei") }}</th><th>{{ _("Mit") }}</th></tr></thead>
       <tbody>{% for h in history %}<tr><td>{{ h.at|dt }}</td><td>{{ _(log_labels.get(h.what, h.what)) }}</td><td>{{ h.file_name or _("mehrere Dateien") }}{% if h.size %} <span class="muted small">{{ h.size|size }}</span>{% endif %}</td><td>{{ h.peer_name }}</td></tr>{% endfor %}</tbody>
     </table>
-  </details>
+  </section>
   {% endif %}
+    </div>
+  </details>
+
   <div class="sh-overlay" hidden aria-hidden="true"><div>{{ icon("shuttle") }} {{ _("Dateien hier ablegen") }}</div></div>
 </main>
 {% endblock %}

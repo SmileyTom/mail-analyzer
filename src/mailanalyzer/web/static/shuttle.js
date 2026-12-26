@@ -87,7 +87,11 @@
       else if (act === "send") await call("/drop/api/transfers/" + card.dataset.token + "/send", { mail: root.dataset.mail === "1" });
       else await call("/drop/api/transfers/" + card.dataset.token + "/" + act);
       // back to the conversation this happened in (the transfer itself may be gone now)
-      window.location.href = act === "forget" || !root.dataset.conv ? "/shuttle" : "/shuttle?c=" + root.dataset.conv;
+      const back = (act === "forget" || !root.dataset.conv ? "/shuttle" : "/shuttle?c=" + root.dataset.conv)
+        + (btn.closest(".sh-gear") ? "#sh-settings" : "");       // changed in the settings: they stay open
+      if (window.location.pathname + window.location.search + window.location.hash === back) window.location.reload();
+      else window.location.href = back;
+      if (back.indexOf("#") >= 0 && window.location.pathname + window.location.search === back.split("#")[0]) window.location.reload();
     } catch (e) {
       btn.disabled = false;
       if (e.message !== "reauth") say(T("Nicht gespeichert:") + " " + (e.server ? e.message : T("Verbindung fehlgeschlagen")), true);
@@ -108,6 +112,18 @@
   const focus = $(".sh-card.focus"), msgs = $(".sh-msgs");
   if (msgs) msgs.scrollTop = msgs.scrollHeight;          // the newest is at the bottom, next to the form
   if (focus) { focus.scrollIntoView({ block: "center" }); focus.focus({ preventScroll: true }); }
+  // the gear: what I set for Shuttle lies folded at the end of the page
+  const gear = $(".sh-gear");
+  function openGear() {
+    if (!gear) return;
+    gear.open = true;
+    gear.scrollIntoView({ block: "start" });
+  }
+  if (gear && (window.location.hash === "#sh-settings" || window.location.hash === "#prefs")) openGear();
+  root.addEventListener("click", function (ev) {
+    if (ev.target.closest(".sh-gear-btn")) { ev.preventDefault(); openGear(); }
+  });
+  if ($(".sh-stage") && new Date().getMonth() === 11) $(".sh-stage").classList.add("xmas");      // a hat for the dog
   // several people at once: their conversation, whether there is something in it yet or not
   const people = $(".sh-people");
   if (people) {

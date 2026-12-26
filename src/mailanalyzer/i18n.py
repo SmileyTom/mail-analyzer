@@ -3804,3 +3804,13 @@ EN.update({
     "Dateien senden an {names}": "Send files to {names}",
     "In dieser Unterhaltung ist jemand kein Benutzer mehr. Senden geht hier nicht mehr.": "Somebody in this conversation is no user any more. Sending is not possible here any longer.",
 })
+EN.update({
+    "Einstellungen für Shuttle": "Settings for Shuttle",
+    "Benachrichtigungen": "Notifications",
+    "Von wem du eine Benachrichtigung bekommst, wenn etwas für dich bereitliegt. Die Sendung selbst kommt in jedem Fall an.":
+        "From whom you get a notification when something is ready for you. The transfer itself arrives in any case.",
+    "stumm": "muted",
+    "Wieder benachrichtigen": "Notify again",
+    "benachrichtigt dich": "notifies you",
+    "Stumm schalten": "Mute",
+})

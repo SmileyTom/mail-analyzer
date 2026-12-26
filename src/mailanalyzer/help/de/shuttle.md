@@ -27,6 +27,9 @@ Die Seite **Shuttle** zeigt links deine Unterhaltungen und rechts, was in der ge
   und Gelöschtes verschwindet auch hier.
 - **Neue Sendung an mehrere:** Personen ankreuzen, **Öffnen**. Gibt es die Gruppe schon, landest du dort.
 
+Das Zahnrad oben rechts öffnet deine Einstellungen für Shuttle: wie die Dateien deiner Mails reisen, von wem
+du Benachrichtigungen bekommst, und den Verlauf.
+
 Die Zahl neben einer Unterhaltung sagt, wie viele Sendungen du dort noch nicht geladen hast. Auf dem
 Telefon siehst du erst die Liste und nach dem Antippen die Unterhaltung.
 
