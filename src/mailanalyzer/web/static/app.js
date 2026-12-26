@@ -2422,7 +2422,16 @@
       el.focus({ preventScroll: true });
     })();
     const timers = new WeakMap();
-    async function save(form, field) {
+    let pending = Promise.resolve();
+    function save(form, field) { pending = send(form, field); return pending; }
+    // A form that acts on what the page shows (data-after-save) waits for a save still under way.
+    document.querySelectorAll("form[data-after-save]").forEach(function (form) {
+      form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        pending.then(function () { form.submit(); });
+      });
+    });
+    async function send(form, field) {
       say(T("Speichere …"));
       try {
         const body = field && field.type === "submit" ? new FormData(form, field) : new FormData(form);
@@ -2437,7 +2446,11 @@
           return;
         }
         form.querySelectorAll(".invalid").forEach(function (el) { el.classList.remove("invalid"); });
-        if (field && field.dataset.clear) field.value = "";
+        if (field && field.dataset.clear) {
+          // a secret is never shown again: the field empties and says that one is stored
+          if (field.value && field.dataset.saved) field.placeholder = field.dataset.saved;
+          field.value = "";
+        }
         if (field && field.dataset.reload) {
           // the page reloads with the new look; the focus comes back to the same field,
           // so a keyboard user can go on with the arrow keys (SR6 E6-06)

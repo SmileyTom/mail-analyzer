@@ -448,7 +448,8 @@ def _mb(value) -> int:
 
 
 @router.get(PAGE, response_class=HTMLResponse)
-def settings_page(request: Request, saved: int = 0, error: str = "", checked: str = "", ranges: int = 1):
+def settings_page(request: Request, saved: int = 0, error: str = "", checked: str = "", ranges: int = 1,
+                  check_error: str = ""):
     refused = authweb.require_admin(request)
     if refused is not None:
         return refused
@@ -462,7 +463,8 @@ def settings_page(request: Request, saved: int = 0, error: str = "", checked: st
     d = config.drop
     why = drop.why_not(config, getattr(request.state, "auth_mode", "none"))
     return webapp.templates.TemplateResponse(request, "settings_shuttle.html", {
-        "ui": ui, "saved": saved, "error": translate(error, ui.language) if error else "", "d": d, "over": over,
+        "ui": ui, "saved": saved, "error": translate(error, ui.language) if error else "",
+        "check_error": check_error, "d": d, "over": over,
         "why": why if why != "off" else None, "reason": drop.REASONS.get(why or "", ""),
         "gb": {k: _gb(getattr(d, k)) for k in ("max_file_mb", "max_user_mb", "max_total_mb", "min_free_mb")},
         "own": {uid: _gb(mb) for uid, mb in d.user_mb.items()},
@@ -485,13 +487,13 @@ def settings_check(request: Request):
     config = request.app.state.config
     remote = drop.remote_for(config)
     if remote is None:
-        return RedirectResponse(PAGE + "?" + urlencode({"error": translate(
+        return RedirectResponse(PAGE + "?" + urlencode({"check_error": translate(
             "Für den WebDAV-Speicher fehlen noch Adresse, Benutzername, Passwort oder Ordner.", lang)}) + "#webdav",
             status_code=303)
     try:
         found = remote.check()
     except drop.RemoteError as exc:
-        return RedirectResponse(PAGE + "?" + urlencode({"error": translate("Der WebDAV-Speicher antwortet nicht wie erwartet:", lang)
+        return RedirectResponse(PAGE + "?" + urlencode({"check_error": translate("Der WebDAV-Speicher antwortet nicht wie erwartet:", lang)
                                                         + " " + translate(str(exc), lang)}) + "#webdav", status_code=303)
     if found["trash"] and found["trash"] != config.drop.webdav_trash:
         with tenancy.system(), session_scope(request.app.state.factory) as s:

@@ -310,6 +310,20 @@ def test_the_limits_hold(two):  # noqa: F811
     sign_in(two, 1)
     for days in (0, 31, "x"):
         assert two.post("/drop/api/transfers", headers=JSON, json={"recipients": [2], "days": days}).status_code == 400
+    # a longer term set by the admin is one the sender can choose: the usual steps up to it,
+    # and the longest and the usual term themselves
+    assert limits(two, max_days="365", default_days="10").status_code == 200
+    sign_in(two, 1)
+    assert two.get("/drop/api/state", headers=JSON).json()["limits"]["days"] == [1, 3, 7, 10, 14, 30, 60, 90, 180, 365]
+    page = two.get("/shuttle").text
+    assert '<option value="365">1 Jahr</option>' in page and '<option value="10" selected>10 Tage</option>' in page
+    assert two.post("/drop/api/transfers", headers=JSON, json={"recipients": [2], "days": 365}).status_code == 200
+    assert two.post("/drop/api/transfers", headers=JSON, json={"recipients": [2], "days": 366}).status_code == 400
+    assert limits(two, max_days="45").status_code == 200
+    sign_in(two, 1)
+    assert two.get("/drop/api/state", headers=JSON).json()["limits"]["days"] == [1, 3, 7, 14, 30, 45]
+    limits(two)
+    sign_in(two, 1)
     # what does not fit together is refused, in words
     r = limits(two, default_days="40")
     assert r.status_code == 400 and "Frist" in r.json()["error"]
@@ -720,7 +734,7 @@ def test_files_go_to_the_store_and_the_newest_stay_near(two, dav):  # noqa: F811
     assert config.drop.remote and config.drop.cache_mb == 20
     sign_in(two, 1)
     page = two.get("/settings/shuttle").text
-    assert "geheim-123" not in page and 'placeholder="gespeichert"' in page and dav.url in page
+    assert "geheim-123" not in page and "•• gespeichert" in page and "Ein Passwort ist gespeichert" in page and dav.url in page
     # the check: writes, reads, deletes – and notes the trash folder it found
     r = two.post("/settings/shuttle/check", headers=ORIGIN, follow_redirects=True)
     assert "hat alles getan, was Shuttle braucht" in r.text and "„Papierkorb“" in r.text and dav.files == {}

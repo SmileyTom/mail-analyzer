@@ -47,7 +47,7 @@ MAX_NOTE = 2000
 BUILD_HOURS = 24                # an unfinished transfer is kept this long
 ORPHAN_SECONDS = 24 * 3600      # pieces nothing points to, before they are swept
 PURGE_SECONDS = 3600
-DAY_CHOICES = (1, 3, 7, 14, 30)
+DAY_CHOICES = (1, 3, 7, 14, 30, 60, 90, 180, 365)
 REMOTE_KEY = "drop_remote"      # Setting: how the WebDAV store did last (for admins)
 OFFLOAD_SECONDS = 20            # how often the worker looks for files to copy to the store
 SWEEP_SECONDS = 600             # … and for leftovers in the store
@@ -232,7 +232,8 @@ def limits(s: Session, config) -> dict:
     d = config.drop
     return {"max_file": d.max_file_mb * MB, "max_user": limit_for(config, _me()), "used": used(s),
             "default_days": d.default_days, "max_days": d.max_days,
-            "days": [n for n in DAY_CHOICES if n <= d.max_days] or [d.max_days],
+            # the usual steps up to the longest term, and always that term and the usual one themselves
+            "days": sorted({n for n in DAY_CHOICES if n <= d.max_days} | {d.max_days, d.default_days}),
             "chunk": CHUNK, "max_files": MAX_FILES}
 
 

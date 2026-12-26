@@ -34,11 +34,14 @@
       {{ kit.switch("webdav_enabled", d.webdav_enabled, _("Dateien in einen WebDAV-Speicher legen")) }}
       {% call kit.row(_("Adresse"), _("Beginnt mit https://")) %}<input type="url" name="webdav_url" value="{{ d.webdav_url }}" maxlength="300" autocomplete="off" spellcheck="false" placeholder="https://">{% endcall %}
       {% call kit.row(_("Benutzername")) %}<input type="text" name="webdav_user" value="{{ d.webdav_user }}" maxlength="200" autocomplete="off" spellcheck="false">{% endcall %}
-      {% call kit.row(_("Passwort"), _("Am besten ein eigenes Passwort nur für diese Anwendung, falls der Anbieter das vorsieht. Es wird verschlüsselt gespeichert und nie wieder angezeigt.")) %}<input type="password" name="webdav_password" autocomplete="new-password" data-clear="1" placeholder="{% if password_unreadable %}{{ _("gespeichert, aber nicht lesbar") }}{% elif password_set %}{{ _("gespeichert") }}{% endif %}">{% endcall %}
+      {% call kit.row(_("Passwort"), _("Am besten ein eigenes Passwort nur für diese Anwendung, falls der Anbieter das vorsieht. Es wird verschlüsselt gespeichert und nie wieder angezeigt.") ~ (" " ~ _("Ein Passwort ist gespeichert. Leer lassen, um es zu behalten.") if password_set else "")) %}<input type="password" name="webdav_password" autocomplete="new-password" data-clear="1" data-saved="•••••••••••• {{ _("gespeichert") }}" placeholder="{% if password_unreadable %}{{ _("gespeichert, aber nicht lesbar") }}{% elif password_set %}•••••••••••• {{ _("gespeichert") }}{% endif %}">{% endcall %}
       {% call kit.row(_("Ordner im Speicher"), _("Wird angelegt, wenn es ihn nicht gibt. Die App fasst dort nur an, was sie selbst abgelegt hat.")) %}<input type="text" name="webdav_folder" value="{{ d.webdav_folder }}" maxlength="200" autocomplete="off" spellcheck="false" required>{% endcall %}
       {% call kit.row(_("Papierkorb-Ordner des Speichers"), _("Manche Speicher heben Gelöschtes in einem Ordner auf, der weiter Platz belegt. Ist er hier eingetragen, löscht die App ihre eigenen Stücke auch dort. Leer: der Speicher hat keinen. „Verbindung prüfen“ findet ihn meist von selbst.")) %}<input type="text" name="webdav_trash" value="{{ d.webdav_trash }}" maxlength="200" autocomplete="off" spellcheck="false">{% endcall %}
       {% call kit.row(_("Zwischenspeicher auf diesem Rechner (GB)"), _("So viel bleibt höchstens hier liegen. Eine Datei kann nicht größer sein als der Zwischenspeicher.")) %}<input type="number" name="cache_gb" min="0.02" step="any" max="10240" required value="{{ cache_gb }}">{% endcall %}
+      <div class="s-actions"><button type="submit" form="shuttle-check">{{ _("Verbindung prüfen") }}</button> <span class="muted small">{{ _("Schreibt eine kleine Probe in den Ordner, liest sie und löscht sie wieder.") }}</span></div>
     {% endcall %}
+    {% if check_error %}<p class="notice bad" role="alert">{{ check_error }}</p>{% endif %}
+    {% if checked %}<p class="notice ok" role="status">{{ _("Der WebDAV-Speicher hat alles getan, was Shuttle braucht.") }}{% if checked == "trash" %} {{ _("Gelöschtes hebt er im Ordner „{name}“ auf; der ist jetzt als Papierkorb-Ordner eingetragen.", name=d.webdav_trash) }}{% endif %}{% if not ranges %} {{ _("Teile einer Datei liefert er nicht einzeln: Vorschau und Spulen in Videos werden langsamer sein.") }}{% endif %}</p>{% endif %}
 
     <h3 class="s-section">{{ _("Belegung") }}</h3>
     <table class="kv">
@@ -59,8 +62,7 @@
     {% endcall %}
     <noscript><button type="submit">{{ _("Speichern") }}</button></noscript>
   </form>
-  {% if checked %}<p class="notice ok" role="status">{{ _("Der WebDAV-Speicher hat alles getan, was Shuttle braucht.") }}{% if checked == "trash" %} {{ _("Gelöschtes hebt er im Ordner „{name}“ auf; der ist jetzt als Papierkorb-Ordner eingetragen.", name=d.webdav_trash) }}{% endif %}{% if not ranges %} {{ _("Teile einer Datei liefert er nicht einzeln: Vorschau und Spulen in Videos werden langsamer sein.") }}{% endif %}</p>{% endif %}
-  <form method="post" action="/settings/shuttle/check"><button type="submit">{{ _("Verbindung prüfen") }}</button> <span class="muted small">{{ _("Schreibt eine kleine Probe in den Ordner, liest sie und löscht sie wieder.") }}</span></form>
+  <form method="post" action="/settings/shuttle/check" id="shuttle-check" data-after-save="1"></form>
 
   <h3 class="s-section">{{ _("Adresse in Mails") }}</h3>
   <p class="s-intro">{{ _("Die Mail an die Empfänger enthält einen Link zur App. Er muss mit der Adresse beginnen, unter der die App auch von unterwegs erreichbar ist.") }}</p>

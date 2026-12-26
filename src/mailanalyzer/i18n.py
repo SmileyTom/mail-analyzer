@@ -3651,3 +3651,6 @@ EN.update({
         "The file lies in the cloud store, which cannot be reached right now. Try again later.",
 })
 EN.update({"gespeichert": "stored"})
+EN.update({
+    "Ein Passwort ist gespeichert. Leer lassen, um es zu behalten.": "A password is stored. Leave the field empty to keep it.",
+})

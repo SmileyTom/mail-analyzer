@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Shuttle") }} {{ _("– mail-analyzer") }}{% endblock %}
 {% block scripts %}<script src="{{ static_url('shuttle.js') }}" defer></script>{% endblock %}
+{% macro term(n) -%}{% if n == 1 %}{{ _("1 Tag") }}{% elif n == 365 %}{{ _("1 Jahr") }}{% else %}{{ _("{n} Tage", n=n) }}{% endif %}{%- endmacro %}
 {% macro left(t) -%}
 {% if t.days_left >= 2 %}{{ _("noch {n} Tage", n=t.days_left) }}{% elif t.hours_left >= 2 %}{{ _("noch {n} Stunden", n=t.hours_left) }}{% else %}{{ _("läuft gleich ab") }}{% endif %}
 {%- endmacro %}
@@ -34,7 +35,7 @@
       </fieldset>
       <div class="sh-row">
         <label>{{ _("Verfügbar für") }}
-          <select name="days">{% for n in limits.days %}<option value="{{ n }}"{% if n == limits.default_days %} selected{% endif %}>{% if n == 1 %}{{ _("1 Tag") }}{% else %}{{ _("{n} Tage", n=n) }}{% endif %}</option>{% endfor %}</select></label>
+          <select name="days">{% for n in limits.days %}<option value="{{ n }}"{% if n == limits.default_days %} selected{% endif %}>{{ term(n) }}</option>{% endfor %}</select></label>
         <label class="sh-note">{{ _("Nachricht dazu (optional)") }}
           <input type="text" name="note" maxlength="500" autocomplete="off"></label>
       </div>
@@ -99,7 +100,7 @@
         {{ files(t) }}
         <div class="sh-actions">
           <label class="sh-more">{{ _("Frist verlängern auf") }}
-            <select class="sh-extend" aria-label="{{ _("Frist verlängern auf") }}"><option value="">–</option>{% for n in limits.days %}<option value="{{ n }}">{% if n == 1 %}{{ _("1 Tag") }}{% else %}{{ _("{n} Tage", n=n) }}{% endif %}</option>{% endfor %}</select></label>
+            <select class="sh-extend" aria-label="{{ _("Frist verlängern auf") }}"><option value="">–</option>{% for n in limits.days %}<option value="{{ n }}">{{ term(n) }}</option>{% endfor %}</select></label>
           <button type="button" class="danger" data-act="remove" data-confirm="{{ _("Sendung für alle löschen? Die Empfänger können die Dateien dann nicht mehr laden. Das lässt sich nicht zurücknehmen.") }}" data-ok="{{ _("Für alle löschen") }}" data-danger="1">{{ icon("trash") }} {{ _("Für alle löschen") }}</button>
         </div>
       </article>
