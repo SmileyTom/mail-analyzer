@@ -40,7 +40,12 @@ Klick auf die Nummer ruft am Handy an.
 - **Anzeigen als** „Vorname Nachname“ oder „Nachname, Vorname“. Die zweite Form gilt für Kontakte,
   bei denen Vorname und Nachname eingetragen sind.
 
-Beide Einstellungen gelten nur für dich und werden sofort gespeichert.
+- **Liste oder Visitenkarten:** Die beiden Symbole daneben schalten um. Die Liste zeigt je Kontakt bis zu zehn
+  E-Mail-Adressen mit ihrer erwarteten Bestätigung. Eine Visitenkarte zeigt Bild, Name, Firma und Position,
+  die erste Telefonnummer, die erste gesichtete E-Mail-Adresse (sonst die Domain), den Ort und die Tags. Suche, Filter und **Auswählen**
+  arbeiten in beiden Ansichten gleich.
+
+Diese Einstellungen gelten nur für dich und werden sofort gespeichert.
 
 ## Einen Kontakt bearbeiten {#bearbeiten}
 
@@ -86,6 +91,11 @@ es, mit **Foto entfernen** nimmst du es weg.
   Angaben, die eine Kamera in die Datei schreibt, etwa der Aufnahmeort.
 - Fotos kommen auch aus dem [Import](#import) und von deinen [Geräten](devices). Geräte erhalten das Foto mit
   dem Kontakt.
+- Legst du einen neuen Kontakt aus einer Mail an, die das [Logo ihres Absenders](bimi) zeigt, wird
+  das Logo sein Foto – sofern es sich als Bild zeichnen lässt; ein Logo mit Schriftzug übernimmt die App
+  nicht. Es ist danach ein Bild wie jedes andere: Es ändert sich nicht mehr von selbst, und du
+  kannst es ersetzen oder entfernen. Fügst du eine Adresse einem vorhandenen Kontakt hinzu, bleibt dessen
+  Foto, wie es ist.
 - Ohne Foto zeigt die App die Anfangsbuchstaben.
 
 ## Geburtstage {#geburtstage}

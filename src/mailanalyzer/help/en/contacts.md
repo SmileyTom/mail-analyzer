@@ -39,7 +39,12 @@ on a phone.
 - **Show as** “given name family name” or “family name, given name”. The second form applies to contacts
   that have both a given name and a family name entered.
 
-Both settings apply only to you and are saved at once.
+- **List or cards:** the two symbols next to it switch. The list shows up to ten e-mail addresses of a contact
+  with their expected confirmation. A card shows picture, name, organisation and job title, the first
+  telephone number, the first reviewed e-mail address (otherwise the domain), the place and the tags. Search, filters and **Select** work
+  the same in both views.
+
+These settings apply only to you and are saved at once.
 
 ## Editing a contact {#bearbeiten}
 
@@ -84,6 +89,10 @@ On the page of the contact, **Add photo …** adds a picture, **Change photo …
   writes into the file, such as the place it was taken, are dropped.
 - Photos also come from the [import](#import) and from your [devices](devices). Devices get the photo with
   the contact.
+- If you make a new contact from a mail that shows the [logo of its sender](bimi), the logo
+  becomes its photo – provided it can be drawn as a picture; the app does not take a logo with lettering.
+  From then on it is a picture like any other: it no longer changes by itself, and you
+  can replace or remove it. If you add an address to a contact that exists, its photo stays as it is.
 - Without a photo the app shows the initials.
 
 ## Birthdays {#geburtstage}

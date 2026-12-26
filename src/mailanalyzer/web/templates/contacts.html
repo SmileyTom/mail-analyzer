@@ -26,7 +26,7 @@
       <label class="ab-row ab-all"><input type="checkbox" data-ab-all> <span class="muted">{{ _("Alle auswählen") }}</span></label>
       {% for a in review %}
       <label class="ab-row"><input type="checkbox" name="id" value="{{ a.id }}">
-        <span class="ab-main"><span class="ab-addr-text">{{ a.address }}</span>{% if a.label %} <span class="muted">{{ a.label }}</span>{% endif %}
+        <span class="ab-main"><span class="ab-addr-text">{{ a.address }}</span>{% if a.label %} <span class="ab-what">{{ a.label }}</span>{% endif %}
           <span class="ab-line"><span class="muted">{{ _("Kontakt") }}: {{ a.contact.name }}</span> {{ tagshow(inherited[a.id]) }}{{ tagshow(a.tags) }} {{ mails(a) }}</span></span></label>
       {% endfor %}
     </div>
@@ -78,6 +78,7 @@
     <label>{{ _("Sortieren nach") }} <select data-ab-view="sort"><option value="given"{% if view.sort == "given" %} selected{% endif %}>{{ _("Vorname") }}</option><option value="family"{% if view.sort == "family" %} selected{% endif %}>{{ _("Nachname") }}</option></select></label>
     <label>{{ _("Anzeigen als") }} <select data-ab-view="show"><option value="given"{% if view.show == "given" %} selected{% endif %}>{{ _("Vorname Nachname") }}</option><option value="family"{% if view.show == "family" %} selected{% endif %}>{{ _("Nachname, Vorname") }}</option></select></label>
     {{ help_link("contact-sort") }}
+    <span class="ab-layout" role="group" aria-label="{{ _("Ansicht") }}"><button type="button" data-ab-layout="list" aria-pressed="{{ "true" if view.layout == "list" else "false" }}" title="{{ _("Liste") }}" aria-label="{{ _("Liste") }}">{{ icon("rows") }}</button><button type="button" data-ab-layout="cards" aria-pressed="{{ "true" if view.layout == "cards" else "false" }}" title="{{ _("Visitenkarten") }}" aria-label="{{ _("Visitenkarten") }}">{{ icon("cards") }}</button></span>
     <button type="button" class="secondary ab-select" data-ab-select aria-pressed="false">{{ _("Auswählen") }}</button>
   </div>{% endif %}
 
@@ -96,7 +97,8 @@
     <button type="submit" name="action" value="export" data-no-confirm>{{ _("Als vCard exportieren") }}</button>
     <button type="submit" name="action" value="delete" class="danger">{{ icon("trash") }} {{ _("Löschen") }}</button>
   </div>
-  <div class="s-box ab-list{% if bar %} with-bar{% endif %}">
+  {% set cards = view.layout == "cards" %}
+  <div class="{% if cards %}ab-list ab-cards{% else %}s-box ab-list{% endif %}{% if bar %} with-bar{% endif %}">
     {% set ns = namespace(letter="") %}
     {% for c in rows %}
     {% set first = letters[c.id] %}
@@ -104,6 +106,26 @@
     {% set bad = c.addresses|selectattr("last_result", "equalto", "mismatch")|list %}
     <div class="ab-row{% if bad %} bad{% endif %}" data-ab-text="{{ ([c.name, c.given_name, c.family_name, c.nickname, c.organization]|select|join(' ') ~ ' ' ~ c.addresses|map(attribute='address')|join(' ') ~ ' ' ~ c.addresses|map(attribute='label')|select|join(' ') ~ ' ' ~ c.domains|map(attribute='domain')|join(' ') ~ ' ' ~ c.phones|map(attribute='number')|join(' ') ~ ' ' ~ c.postals|map(attribute='city')|select|join(' ') ~ ' ' ~ c.postals|map(attribute='postal_code')|select|join(' ') ~ ' ' ~ c.postals|map(attribute='street')|select|join(' '))|lower }}" data-ab-digits="{{ c.phones|map(attribute='number_norm')|join(' ')|replace('+', '') }}">
       <input type="checkbox" class="ab-check" name="id" value="{{ c.id }}" aria-label="{{ _("Auswählen") }}: {{ c.name }}" hidden>
+      {% if cards %}
+      {% set mail = (c.addresses|rejectattr("is_new")|list)[:1] %}
+      {% set place = (c.postals|selectattr("city")|list)[:1] %}
+      <div class="ab-card-head">
+        <span class="ab-avatar card{% if c.photo_sha %} has-photo{% endif %}">{% if c.photo_sha %}<img src="/contacts/photo/{{ c.photo_sha }}" alt="" loading="lazy" decoding="async" width="56" height="56">{% else %}{{ initials(c.name) }}{% endif %}</span>
+        <div class="ab-main">
+          <a class="ab-name" href="/contacts/{{ c.id }}">{{ shown[c.id] }}</a>{% if devices_on and c.on_devices %} <span class="ab-ondev" title="{{ _("auf Geräten") }}">{{ icon("device") }}<span class="visually-hidden">{{ _("auf Geräten") }}</span></span>{% endif %}
+          {% if c.organization and c.organization != c.name or c.job_title %}<div class="ab-card-org muted">{{ [c.organization if c.organization != c.name else "", c.job_title]|select|join(" · ") }}</div>{% endif %}
+          {% if c.shared_from %}<div><span class="ab-label ct-from" title="{{ _("nur lesen") if c.shared_level == "read" else _("bearbeitbar") }}">{{ icon("users") }} {{ owners.get(c.id, "") }}{% if c.shared_level == "read" %} · {{ _("nur lesen") }}{% endif %}</span></div>{% endif %}
+        </div>
+      </div>
+      {% if c.phones or mail or place or bad or c.domains %}<div class="ab-card-lines">
+        {% if c.phones %}<div class="ab-card-line"><a class="ab-phone" href="tel:{{ c.phones[0].number_norm|replace('#', '%23') }}">{{ icon("phone") }} {{ c.phones[0].number }}</a>{% if c.phones|length > 1 %} <span class="muted">+{{ c.phones|length - 1 }}</span>{% endif %}</div>{% endif %}
+        {% if mail %}<div class="ab-card-line">{{ icon("mail") }} <span class="ab-addr-text">{{ mail[0].address }}</span>{% if c.addresses|length > 1 %} <span class="muted">+{{ c.addresses|length - 1 }}</span>{% endif %}</div>{% endif %}
+        {% if not mail and c.domains %}<div class="ab-card-line">{{ icon("mail") }} <span class="ab-addr-text">@{{ c.domains[0].domain }}</span>{% if c.domains|length > 1 %} <span class="muted">+{{ c.domains|length - 1 }}</span>{% endif %}</div>{% endif %}
+        {% if place %}<div class="ab-card-line muted">{{ icon("home") }} {{ [place[0].postal_code, place[0].city]|select|join(" ") }}</div>{% endif %}
+        {% if bad %}<div class="ab-card-line ab-expect bad">⚠ {{ _("zuletzt abweichend") }}</div>{% endif %}
+      </div>{% endif %}
+      {% if c.tags %}<div class="ab-card-tags">{{ tagshow(c.tags) }}</div>{% endif %}
+      {% else %}
       {{ avatar(c) }}
       <div class="ab-main">
         <a class="ab-name" href="/contacts/{{ c.id }}">{{ shown[c.id] }}</a>{% if c.shared_from %} <span class="ab-label ct-from" title="{{ _("nur lesen") if c.shared_level == "read" else _("bearbeitbar") }}">{{ icon("users") }} {{ owners.get(c.id, "") }}{% if c.shared_level == "read" %} · {{ _("nur lesen") }}{% endif %}</span>{% endif %}{% if devices_on and c.on_devices %} <span class="ab-ondev" title="{{ _("auf Geräten") }}">{{ icon("device") }}<span class="visually-hidden">{{ _("auf Geräten") }}</span></span>{% endif %} {{ tagshow(c.tags) }}
@@ -114,13 +136,14 @@
         {% for d in c.domains %}<div class="ab-line"><span class="ab-addr-text">@{{ d.domain }}</span> <span class="ab-label">{{ _("ganze Domain") }}</span> {{ tagshow(d.tags) }}</div>{% endfor %}
         {% for a in c.addresses[:8 if c.addresses|length > 10 else 10] %}
         <div class="ab-line">
-          <span class="ab-addr-text">{{ a.address }}</span>{% if a.label %} <span class="ab-label">{{ a.label }}</span>{% endif %}{% if a.is_new %} <span class="ab-new">{{ _("neu") }}</span>{% endif %} {{ tagshow(a.tags) }}
+          <span class="ab-addr-text">{{ a.address }}</span>{% if a.label %} <span class="ab-what">{{ a.label }}</span>{% endif %}{% if a.is_new %} <span class="ab-new">{{ _("neu") }}</span>{% endif %} {{ tagshow(a.tags) }}
           <span class="ab-expect {% if a.last_result == 'mismatch' %}bad{% elif a.expect_mode == 'learned' %}ok{% else %}muted{% endif %}">{% if a.last_result == "mismatch" %}⚠ {{ _("zuletzt abweichend") }}{% elif a.expect_mode == "learned" %}✓ {{ describe_contact(a) }}{% else %}{{ describe_contact(a) }}{% endif %}</span>
           {% if counts.get(a.address) %}{{ mails(a) }}{% endif %}
         </div>
         {% endfor %}
         {% if c.addresses|length > 10 %}<div class="ab-line muted">{{ _("und {n} weitere Adressen", n=c.addresses|length - 8) }}</div>{% endif %}
       </div>
+      {% endif %}
     </div>
     {% endfor %}
     <div class="ab-none muted" hidden>{{ _("Keine Treffer.") }}</div>

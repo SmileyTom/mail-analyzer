@@ -1470,6 +1470,35 @@ h3.s-section { font-size: 1.1429rem; margin: 28px 0 6px; max-width: 760px; }
 .ab-name::after { content: ""; position: absolute; inset: 0; }   /* the whole row opens the contact */
 .ab-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 0.9286rem; margin-top: 2px; }
 .ab-addr-text { overflow-wrap: anywhere; }
+/* what an address is called ("privat", a former name): words, not a state – no capsule */
+.ab-what { color: var(--muted); font-size: 0.9286rem; }
+.ab-what::before { content: "· "; }
+/* list or cards */
+.ab-layout { display: inline-flex; margin-left: auto; border: 1px solid var(--line); border-radius: var(--r-s); overflow: hidden; }
+.ab-layout button { display: inline-flex; align-items: center; padding: 5px 9px; border: 0; border-radius: 0; background: var(--bg); color: var(--muted); cursor: pointer; }
+.ab-layout button + button { border-left: 1px solid var(--line); }
+.ab-layout button[aria-pressed=true] { background: var(--accent-bg); color: var(--accent-text); }
+.ab-layout svg { width: 16px; height: 16px; }
+.ab-layout + .ab-select { margin-left: 0; }
+.contacts .ab-list.ab-cards { max-width: 1280px; }
+.ab-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 12px; overflow: visible; }
+/* no heading per letter: it would start a new row for every letter. The bar of letters still jumps – to the first card. */
+.ab-cards .ab-letter { display: none; }
+.ab-cards .ab-row { flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--bg); min-width: 0; }
+.ab-cards .ab-row:hover { background: var(--bg2); border-color: var(--muted); }
+.ab-cards .ab-row.bad { border-color: color-mix(in srgb, var(--err) 55%, var(--line)); }
+.ab-cards .ab-none { grid-column: 1 / -1; }
+.ab-card-head { display: flex; gap: 12px; align-items: center; min-width: 0; width: 100%; }
+.ab-avatar.card { width: 56px; height: 56px; font-size: 1.3571rem; }
+.ab-card-org { font-size: 0.9286rem; overflow-wrap: anywhere; }
+.ab-card-lines { display: grid; gap: 4px; width: 100%; padding-top: 10px; border-top: 1px solid var(--line); font-size: 0.9286rem; }
+.ab-card-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ab-card-line .ab-addr-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ab-card-line svg { flex: none; width: 14px; height: 14px; color: var(--muted); }
+.ab-card-line .ab-phone { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px; }
+.ab-card-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.ab-cards .ab-check { position: absolute; top: 10px; right: 12px; margin: 0; }
+.ab-cards .ab-check:not([hidden]) ~ .ab-card-head { padding-right: 22px; }
 .ab-ondev { color: var(--muted); }
 .ab-ondev svg { width: 0.9em; height: 0.9em; vertical-align: -0.08em; }
 .ab-devnav a.ab-label { text-decoration: none; }
@@ -1535,7 +1564,7 @@ h3.s-section { font-size: 1.1429rem; margin: 28px 0 6px; max-width: 760px; }
   .ab-bar { position: fixed; top: auto; bottom: 12px; right: 2px; height: min(70vh, 520px); width: 22px; flex-direction: column; padding: 6px 0;
     border-radius: var(--r-pill); background: color-mix(in srgb, var(--bg2) 88%, transparent); touch-action: none; }
   .ab-bar a { padding: 0; line-height: 1; font-size: 0.7143rem; display: flex; align-items: center; justify-content: center; }
-  .contacts:has(.ab-bar) :is(.ab-list, .ab-add, .ab-io) { margin-right: 14px; }
+  .contacts:has(.ab-bar) :is(.ab-list, .ab-add, .ab-io, .ab-view, .ab-bulk-bar) { margin-right: 14px; }
   .ab-list.with-bar .ab-letter { top: -16px; }
 }
 

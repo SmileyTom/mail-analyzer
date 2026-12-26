@@ -57,6 +57,12 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   how the files of one's mails travel, whose transfers notify, and the history. Two more figures stand on
   the platform of the stage.
 
+- **Address book: cards.** Two symbols above the list switch between the list and cards with picture, name,
+  organisation, first number, first address, place and tags; the choice is remembered per user, and search,
+  filters and the selection work in both. What an address is called no longer looks like a state.
+- **Address book: the sender's logo as photo.** A new contact made from a mail that shows the logo of its
+  sender takes the logo as its photo where it can be drawn (not one with lettering) – drawn once, a picture like any other from then on (new dependency:
+  `resvg-py`).
 - **Address book: a tidier page.** Birthdays, sharing, tidying up, import and export and the trash are one
   row of links above the list; nothing is left below it. "Tidy up" collects the app's suggestions (possible
   duplicates, contacts of one domain, names to split) on one page, with one number for what is open. A

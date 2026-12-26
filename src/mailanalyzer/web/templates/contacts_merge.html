@@ -18,7 +18,7 @@
       <label class="ab-row"><input type="checkbox" name="id" value="{{ c.id }}"{% if not group.freemail %} checked{% endif %}>
         <span class="ab-main"><span class="ab-name-plain">{{ c.name }}</span> {{ tagshow(c.tags) }}
           {% for d in c.domains %}<span class="ab-line"><span class="ab-addr-text">@{{ d.domain }}</span> <span class="ab-label">{{ _("ganze Domain") }}</span> {{ tagshow(d.tags) }}</span>{% endfor %}
-          {% for a in c.addresses[:5] %}<span class="ab-line"><span class="ab-addr-text">{{ a.address }}</span>{% if a.label %} <span class="ab-label">{{ a.label }}</span>{% endif %} {{ tagshow(a.tags) }}</span>{% endfor %}
+          {% for a in c.addresses[:5] %}<span class="ab-line"><span class="ab-addr-text">{{ a.address }}</span>{% if a.label %} <span class="ab-what">{{ a.label }}</span>{% endif %} {{ tagshow(a.tags) }}</span>{% endfor %}
           {% if c.addresses|length > 5 %}<span class="ab-line muted">{{ _("und {n} weitere Adressen", n=c.addresses|length - 5) }}</span>{% endif %}
           {% for p in c.phones[:3] %}<span class="ab-line"><span class="ab-addr-text">{{ p.number }}</span>{% if p.label %} <span class="ab-label">{{ p.label }}</span>{% endif %}</span>{% endfor %}
           {% for p in c.postals[:2] %}<span class="ab-line muted">{{ [p.street, p.postal_code, p.city]|select|join(", ") }}</span>{% endfor %}

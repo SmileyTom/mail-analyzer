@@ -3814,3 +3814,6 @@ EN.update({
     "benachrichtigt dich": "notifies you",
     "Stumm schalten": "Mute",
 })
+
+# address book: list or cards
+EN.update({"Ansicht": "View", "Liste": "List", "Visitenkarten": "Cards"})

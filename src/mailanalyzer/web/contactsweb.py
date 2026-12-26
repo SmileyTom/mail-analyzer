@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Body, File, HTTPException, Request, UploadFile
@@ -24,6 +25,7 @@ from ..i18n import EN, t as translate
 from ..settings import effective_ui, set_user_value, user_value
 
 router = APIRouter()
+log = logging.getLogger(__name__)
 
 EXPECT_CHOICES = [  # (mode, label) – "learned" only shows when something was learned
     ("learn", "Automatisch lernen"),
@@ -69,7 +71,8 @@ VIEW_KEY = "contacts_view"      # UserSetting: {"sort": given|family, "show": gi
 def view_of(s) -> dict:
     v = user_value(s, VIEW_KEY)
     return {"sort": "family" if v.get("sort") == "family" else "given",
-            "show": "family" if v.get("show") == "family" else "given"}
+            "show": "family" if v.get("show") == "family" else "given",
+            "layout": "cards" if v.get("layout") == "cards" else "list"}
 
 
 def _shown(c: Contact, view: dict) -> str:
@@ -674,6 +677,8 @@ def contacts_view(request: Request, payload: dict = Body(...)):
         for key in ("sort", "show"):
             if payload.get(key) in ("given", "family"):
                 view[key] = payload[key]
+        if payload.get("layout") in ("list", "cards"):
+            view["layout"] = payload["layout"]
         set_user_value(s, VIEW_KEY, view)
     return {"ok": True, **view}
 
@@ -748,9 +753,22 @@ def contact_from_message(request: Request, message_id: int, payload: dict = Body
         if target and not (isinstance(target, int) or str(target).isdigit()):
             return JSONResponse({"ok": False, "error": _tr("Kontakt unbekannt", lang)}, status_code=400)
         name = payload.get("name")
+        # A new contact made from a mail that shows its sender's logo takes the logo as its photo.
+        # Looked up before the contact exists: the logo the user sees at this mail.
+        logo = None
+        if not target and cs.find_address(s, cs.norm_address(m.from_addr) or "") is None:
+            try:
+                from .. import bimilogo
+                ui = effective_ui(s, request.app.state.config)
+                logo = bimilogo.logos_for(s, [m], ui.bimi_logos, ui.simple_strict).get(m.id)
+            except Exception:           # noqa: BLE001 – the picture is an extra, the contact is what was asked for
+                log.info("logo for the contact from message %s not looked up", message_id, exc_info=True)
         try:
             ca = cs.add_from_message(s, m, name if isinstance(name, str) else None,
                                      int(target) if target else None)
+            if logo is not None and logo.svg and ca.contact.photo_sha is None:
+                from .. import contactphoto
+                contactphoto.put_logo(s, ca.contact, logo.svg)
             if payload.get("domain") is True:       # "whole domain": everybody who writes from there
                 from ..verdict import org_domain
                 cs.add_domain(s, ca.contact, org_domain(ca.address.rpartition("@")[2]))

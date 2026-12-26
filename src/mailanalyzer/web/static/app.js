@@ -3270,6 +3270,13 @@
         count();
       });
     }
+    $$("[data-ab-layout]").forEach(function (button) {       // list or cards: remembered, shown at once
+      button.addEventListener("click", async function () {
+        if (button.getAttribute("aria-pressed") === "true") return;
+        try { await postJSON("/contacts/view", { layout: button.dataset.abLayout }); window.location.reload(); }
+        catch (e) { toast(e.message, { error: true }); }
+      });
+    });
     $$("[data-ab-view]").forEach(function (sel) {
       sel.addEventListener("change", async function () {
         const data = {};

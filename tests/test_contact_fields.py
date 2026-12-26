@@ -336,7 +336,7 @@ def test_the_list_finds_numbers_places_and_organisations(client):
     assert page.index(">Anna Berg</a>") < page.index(">Carl Zeller</a>")
 
     assert client.post("/contacts/view", headers=ORIGIN, json={"sort": "family", "show": "family", "x": 1}).json() == {
-        "ok": True, "sort": "family", "show": "family"}
+        "ok": True, "sort": "family", "show": "family", "layout": "list"}
     page = client.get("/contacts").text
     assert ">Zeller, Carl</a>" in page and ">Anna Berg</a>" in page       # no stored parts: the name as it is
     assert 'data-letter="Z" id="letter-Z"' in page and 'data-letter="A" id="letter-A"' in page

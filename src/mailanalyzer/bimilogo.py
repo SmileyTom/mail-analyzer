@@ -346,6 +346,8 @@ def load_logo(domain: str, dns, allow_without_cert: bool, now: datetime | None =
         return LogoResult("ok", "self", clean_svg(fetcher(tags["l"], MAX_SVG)), record_domain=rec_domain)
     except BimiError as exc:
         return LogoResult("error", error=str(exc), record_domain=rec_domain)
+    except RecursionError:           # nested thousands deep: no logo, and the next domain still gets its turn
+        return LogoResult("error", error="SVG zu tief verschachtelt", record_domain=rec_domain)
     except (OSError, ssl.SSLError, http.client.HTTPException) as exc:
         return LogoResult("error", error=f"nicht erreichbar: {type(exc).__name__}", record_domain=rec_domain)
 

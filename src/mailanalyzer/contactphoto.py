@@ -11,12 +11,16 @@ from __future__ import annotations
 
 import hashlib
 import io
+import logging
+import re
 import warnings
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .models import Contact, ContactPhoto
+
+log = logging.getLogger(__name__)
 
 MAX_BYTES = 5_000_000          # of the file that comes in
 MAX_PIXELS = 50_000_000        # of a JPEG (a phone photo has 12 to 48 million); it is read small right away
@@ -78,6 +82,37 @@ def put(s: Session, c: Contact, raw: bytes) -> ContactPhoto:
     row.data, row.thumb, row.sha256 = data, thumb, hashlib.sha256(data).hexdigest()
     c.photo_sha = row.sha256
     return row
+
+
+MAX_LOGO = 64_000        # characters of a logo that is drawn (the logos of mail are far smaller)
+
+
+def put_logo(s: Session, c: Contact, svg: str | bytes) -> ContactPhoto | None:
+    """The logo of a sender as the photo of a contact – drawn once, a picture like any other
+    from then on. ``svg`` is a logo the app cleaned already (bimilogo.clean_svg): nothing else
+    is given to the renderer, which reads no file and no address. Returns None, and leaves the
+    contact without photo, where the logo cannot be drawn as the mail shows it: with lettering
+    (no fonts are drawn here – the picture would lack it), too large, or next to empty.
+    Whatever goes wrong stays here: the contact matters, the picture is an extra."""
+    try:
+        import resvg_py
+        from PIL import Image
+        text = svg.decode("utf-8") if isinstance(svg, bytes) else svg
+        if len(text) > MAX_LOGO or re.search(r"<(?:\w+:)?text[\s>]", text):
+            return None
+        png = bytes(resvg_py.svg_to_bytes(svg_string=text, width=SIZE, height=SIZE, background="#ffffff",
+                                          skip_system_fonts=True))
+        with Image.open(io.BytesIO(png)) as picture:
+            spans = [high - low for low, high in picture.convert("RGB").getextrema()]
+        if max(spans) < 16:              # one colour all over: nothing to see
+            return None
+        with s.begin_nested():           # a photo the database refuses takes only itself back
+            row = put(s, c, png)
+            s.flush()
+        return row
+    except Exception:                    # noqa: BLE001
+        log.info("logo of contact %s could not be drawn", c.id, exc_info=True)
+        return None
 
 
 def remove(s: Session, c: Contact) -> None:
