@@ -3378,7 +3378,9 @@ def html_look(ui) -> Markup:
     return Markup(' class="{}" data-palette="{}"').format(" ".join(classes), palette)
 
 
-def theme_link(ui) -> Markup:
+def theme_link(ui, login_page: bool = False) -> Markup:
+    """The stylesheet of an own colour theme. The login pages have their own address for it:
+    the ordinary one needs a finished sign-in."""
     palette = getattr(ui, "palette", "") or ""
     if not palette.startswith("custom:"):
         return Markup("")
@@ -3388,8 +3390,8 @@ def theme_link(ui) -> Markup:
 
     from .. import themes
     body = "".join(themes.css(t) for t in (getattr(ui, "custom_themes", None) or []) if t["id"] == palette[7:])
-    return Markup('\n  <link rel="stylesheet" href="/theme.css?v={}">').format(
-        hashlib.sha256(body.encode()).hexdigest()[:12])
+    return Markup('\n  <link rel="stylesheet" href="{}?v={}">').format(
+        "/login/theme.css" if login_page else "/theme.css", hashlib.sha256(body.encode()).hexdigest()[:12])
 
 
 templates.env.globals["html_look"] = html_look

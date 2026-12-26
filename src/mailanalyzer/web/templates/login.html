@@ -4,6 +4,7 @@
 {% block scripts %}<script src="{{ static_url('auth.js') }}" defer></script>{% endblock %}
 {% block content %}
 <main class="page login">
+  {% if who %}<div class="login-who">{{ avatar(who, "av-login", True) }}<strong>{{ who.name }}</strong></div>{% endif %}
   <h1>{{ _("Erneut anmelden") if reauth else _("Anmelden") }}</h1>
   {% if reauth %}<p class="muted">{{ _({"send": "Zum Senden ist eine erneute Anmeldung nötig.", "settings": "Für die Einstellungen ist eine erneute Anmeldung nötig.", "security": "Für die Sicherheitseinstellungen ist eine erneute Anmeldung nötig.", "actions": "Für Änderungen im Postfach ist eine erneute Anmeldung nötig."}[reauth]) }}</p>{% endif %}
   {% if error %}<div class="warn" role="alert">{{ _(error) }}</div>{% endif %}

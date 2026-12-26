@@ -12,6 +12,7 @@ from sqlalchemy import select, update
 from mailanalyzer import avatars, tenancy, users
 from mailanalyzer.models import AppUser, UserAvatar
 from test_dav import sign_in
+from test_login_risk import single  # noqa: F401
 from test_multi_user import ORIGIN, PG_URL, two  # noqa: F401
 from test_web_actions import web  # noqa: F401
 
@@ -299,3 +300,108 @@ def test_without_sign_in_protection_there_is_no_profile(web):  # noqa: F811
     assert web.post("/settings/profile/avatar", headers=ORIGIN, data={"choice": "maja"}).status_code == 404
     page = web.get("/settings").text
     assert "/settings/profile" not in page
+
+
+# ------------------------------------------------------------ the login page
+def _own_theme(c, uid: int) -> str:
+    from mailanalyzer import themes
+    from mailanalyzer.settings import effective_ui, save_ui
+    theme = themes.make("Meer", {"accent": "#0b5cad"}, {"accent": "#7fb8ff"})
+    with tenancy.as_user(uid), c.app.state.factory() as s:
+        ui = effective_ui(s, c.app.state.config)
+        save_ui(s, c.app.state.config, {**ui.model_dump(), "custom_themes": [theme], "palette": "custom:" + theme["id"]})
+        s.commit()
+    return theme["id"]
+
+
+def test_the_login_page_shows_the_picture_after_the_first_factor(two):  # noqa: F811
+    from test_multi_user import NAMES, PASSWORD
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        sha = avatars.set_upload(s, s.get(AppUser, 2), moving()).sha256
+        s.commit()
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        avatars.set_upload(s, s.get(AppUser, 1), picture())
+        s.commit()
+    theme = _own_theme(two, 2)
+    two.cookies.clear()
+    page = two.get("/login").text
+    assert "login-who" not in page and "/login/avatar" not in page and "theme.css" not in page
+    assert two.get("/login/avatar").status_code == 404
+    assert two.get("/login/theme.css").text == ""
+    # a wrong password: still nobody
+    two.post("/login/password", headers=ORIGIN, data={"username": NAMES[2], "password": "falsch-falsch", "next": "/"})
+    assert "login-who" not in two.get("/login").text and two.get("/login/avatar").status_code == 404
+    r = two.post("/login/password", headers=ORIGIN, follow_redirects=False,
+                 data={"username": NAMES[2], "password": PASSWORD[2], "next": "/"})
+    assert r.status_code == 303 and "error" not in r.headers["location"]
+    page = two.get("/login").text
+    mark = sha[:12]
+    assert '<div class="login-who"><picture class="av av-login">' in page and "<strong>Anna</strong>" in page
+    assert f'srcset="/login/avatar?s=still&amp;v={mark}"><img src="/login/avatar?s=full&amp;v={mark}"' in page
+    assert "Einmalcode" in page                                         # the second step is still to come
+    got = two.get("/login/avatar?s=full")
+    assert got.status_code == 200 and "no-store" in got.headers["cache-control"]
+    with two.app.state.factory() as s:
+        assert got.content == s.get(UserAvatar, 2).data                 # hers, not the admin's
+    assert Image.open(io.BytesIO(two.get("/login/avatar?s=still").content)).n_frames == 1
+    # her own colour theme, which the ordinary address would not hand out yet
+    assert f'data-palette="custom:{theme}"' in page and re.search(r'href="/login/theme\.css\?v=\w{12}"', page)
+    assert "--accent" in two.get("/login/theme.css").text
+    assert two.get("/theme.css", follow_redirects=False).status_code != 200
+    # nothing else opens with half a sign-in
+    assert two.get(f"/avatar/u/{sha}", follow_redirects=False).status_code != 200
+    assert two.get("/settings/profile", follow_redirects=False).status_code != 200
+    # another browser gets nothing
+    from fastapi.testclient import TestClient
+    assert TestClient(two.app).get("/login/avatar").status_code == 404
+    # a picture that comes with the app is a static file
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        avatars.set_builtin(s, s.get(AppUser, 2), "ampel")
+        s.commit()
+    page = two.get("/login").text
+    assert re.search(r'srcset="/static/avatars/ampel\.still\.svg\?v=\w+"><img src="/static/avatars/ampel\.svg\?v=', page)
+    assert two.get("/login/avatar").status_code == 404
+    # starting over forgets who it was
+    two.post("/login/restart", headers=ORIGIN, data={"next": "/"})
+    assert "login-who" not in two.get("/login").text and two.get("/login/avatar").status_code == 404
+
+
+def test_one_user_alone_shows_no_picture_before_the_password(single):  # noqa: F811
+    with tenancy.as_user(1), single.app.state.factory() as s:
+        avatars.set_upload(s, s.get(AppUser, 1), picture())
+        s.commit()
+    theme = _own_theme(single, 1)
+    page = single.get("/login").text
+    assert "login-who" not in page and "/login/avatar" not in page
+    assert single.get("/login/avatar").status_code == 404
+    # the colours were there before the password all along (the page knows its only user): now the own theme too
+    assert f'data-palette="custom:{theme}"' in page and "--accent" in single.get("/login/theme.css").text
+
+
+def test_a_refused_sign_in_shows_no_picture(single, monkeypatch):  # noqa: F811
+    from sqlalchemy import delete
+    from mailanalyzer.models import AuthCredential
+    from mailanalyzer.web import app as webapp
+    from test_login_risk import TOR, WINDOWS, _from, _password
+    with single.app.state.factory() as s:
+        with tenancy.as_user(1):
+            avatars.set_upload(s, s.get(AppUser, 1), picture())
+            s.execute(delete(AuthCredential).where(AuthCredential.kind == "totp"))       # no further factor
+        s.commit()
+    _from(monkeypatch, TOR)
+    single.headers["user-agent"] = WINDOWS
+    wrong = single.get(_password(single, "falsch-falsch-falsch").headers["location"]).text
+    webapp._failures.clear()
+    refused = _password(single)                      # the right password, refused for its risk
+    page = single.get(refused.headers["location"]).text
+    assert page == wrong and "login-who" not in page
+    assert single.get("/login/avatar").status_code == 404
+
+
+def test_signing_in_again_for_something_sensitive_shows_the_picture(two):  # noqa: F811
+    sign_in(two, 1)
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        avatars.set_builtin(s, s.get(AppUser, 1), "maja")
+        s.commit()
+    page = two.get("/login?reauth=security&next=/settings/security").text
+    assert "Erneut anmelden" in page and 'class="login-who"' in page and "/static/avatars/maja.svg" in page

@@ -2208,6 +2208,8 @@ html.sh-uploading .topbar::before { content: ""; position: absolute; left: 0; bo
 picture.av img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .av-nav { width: 26px; height: 26px; font-size: 0.7857rem; }
 .av-xl { width: 112px; height: 112px; font-size: 2.5rem; }
+.av-login { width: 88px; height: 88px; font-size: 2rem; }
+.login-who { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0 0 14px; text-align: center; overflow-wrap: anywhere; }
 .av-t0 { background: #b3261e; }
 .av-t1 { background: #a8480c; }
 .av-t2 { background: #7a5c00; }

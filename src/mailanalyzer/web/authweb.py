@@ -20,10 +20,10 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from sqlalchemy import delete, select
 from starlette.concurrency import run_in_threadpool
 
-from .. import auth, geoip, loginai, loginlog, loginrisk, loginwatch, secalerts
+from .. import auth, avatars, geoip, loginai, loginlog, loginrisk, loginwatch, secalerts
 from ..db import session_scope
 from .. import tenancy
-from ..models import AppUser, AuthCredential, AuthSession, utcnow
+from ..models import AppUser, AuthCredential, AuthSession, UserAvatar, utcnow
 from ..settings import set_user_value, user_value
 from .assets import static_url
 
@@ -278,6 +278,30 @@ def _flow_user(s, row: AuthSession | None, flow: dict) -> int | None:
     return None if auth.multi_user(s) else tenancy.ADMIN_ID
 
 
+def _proven_user(s, st: dict) -> int | None:
+    """Whose picture the login pages may show: the user of this sign-in once a factor was right,
+    or the user who is signed in (a re-login before something sensitive). Before that nobody –
+    also where there is only one user: a picture is not for everybody who reaches the page.
+    A sign-in refused for its risk leaves no factor behind, so it shows nothing either."""
+    if not (st["flow"]["done"] or st["active"]):
+        return None
+    return _flow_user(s, st["row"], st["flow"])
+
+
+def _login_picture(s, uid: int) -> dict | None:
+    """The user's name and picture for the login page. An own picture comes from /login/avatar:
+    the ordinary address needs a finished sign-in."""
+    user = s.get(AppUser, uid)          # the login pages run without a user: nothing is filtered here
+    if user is None or user.disabled_at is not None:
+        return None
+    v = avatars.view_of(user, static_url)
+    if v["kind"] == "upload":
+        mark = (user.avatar or "")[2:14]
+        v.update(src=f"/login/avatar?s=full&v={mark}", still=f"/login/avatar?s=still&v={mark}",
+                 thumb=f"/login/avatar?s=thumb&v={mark}")
+    return v
+
+
 def _login_page(request: Request, nxt: str, reauth: str, error: str = "", status: int = 200):
     webapp = _webapp()
     with _factory(request)() as s:
@@ -291,6 +315,8 @@ def _login_page(request: Request, nxt: str, reauth: str, error: str = "", status
             ui = webapp.effective_ui(s, request.app.state.config)
             has_recovery = auth.recovery_left(s) > 0
         user = s.get(AppUser, uid) if uid else None
+        proven = _proven_user(s, st)
+        who = _login_picture(s, proven) if proven else None
         alternatives = []
         for p in st["paths"]:
             if p[:len(st["flow"]["done"])] == st["flow"]["done"]:
@@ -304,8 +330,39 @@ def _login_page(request: Request, nxt: str, reauth: str, error: str = "", status
                                  and any(f in ("totp", "passkey") for f in st["next"]),
             "require_uv": _require_uv(st["settings"]),
             "ask_user": uid is None, "login_user": user.username if user else "",
-            "step_up": bool(st["flow"].get("stepup")),
+            "step_up": bool(st["flow"].get("stepup")), "who": who, "login_page": True,
         }, status_code=status)
+
+
+@router.get("/login/avatar")
+def login_avatar(request: Request, s: str = "thumb"):
+    """The own picture of the user who is signing in – for nobody before a factor was right,
+    and never another user's: the address names no user."""
+    with _factory(request)() as db:
+        st = _state(db, request)
+        uid = _proven_user(db, st) if auth.mode(db) == "session" else None
+        row = db.get(UserAvatar, uid) if uid else None
+        if row is None:
+            raise HTTPException(404)
+        data = {"full": row.data, "still": row.still}.get(s, row.thumb)
+    return Response(data, media_type="image/webp", headers={
+        "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'"})
+
+
+@router.get("/login/theme.css")
+def login_theme(request: Request):
+    """The own colour theme on the login page, for the user the page is shown for (the ordinary
+    address of the stylesheet needs a finished sign-in)."""
+    from .. import themes
+    with _factory(request)() as db:
+        st = _state(db, request)
+        uid = _flow_user(db, st["row"], st["flow"]) if auth.mode(db) == "session" else None
+        with tenancy.as_user(uid or 0):
+            ui = _webapp().effective_ui(db, request.app.state.config)
+    pid = ui.palette[7:] if ui.palette.startswith("custom:") else ""
+    body = "".join(themes.css(t) for t in ui.custom_themes if t["id"] == pid)
+    return Response(body, media_type="text/css; charset=utf-8", headers={"Cache-Control": "private, no-store"})
 
 
 def _require_uv(settings: auth.AuthSettings | None) -> bool:

@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="{{ static_url('apple-touch-icon.png') }}">
   <meta name="theme-color" content="#26264a">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="stylesheet" href="{{ static_url('app.css') }}">{{ theme_link(ui) }}
+  <link rel="stylesheet" href="{{ static_url('app.css') }}">{{ theme_link(ui, login_page|default(False)) }}
   <script src="{{ static_url('early.js') }}"></script>
   <script src="{{ static_url('dialog.js') }}" defer></script>
   <script src="{{ static_url('app.js') }}" defer></script>
