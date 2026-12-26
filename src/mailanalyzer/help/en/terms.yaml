@@ -697,6 +697,13 @@ birthday-shown:
     visible in the list of birthdays and can be switched on again there.
   more: contacts#geburtstage
 
+contact-devices:
+  title: Provide on devices
+  text: >-
+    Only contacts with this switch are on your phones and tablets. Switched off, the contact
+    disappears there with the next exchange; in the app it stays as it is.
+  more: devices#auswahl
+
 contact-photo:
   title: Photo
   text: >-

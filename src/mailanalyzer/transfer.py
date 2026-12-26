@@ -51,7 +51,7 @@ def export_data(s: Session) -> dict:
                 for x in s.scalars(select(SavedSearch).order_by(SavedSearch.position, SavedSearch.id))]
     people = []
     for c in s.scalars(select(Contact).options(selectinload(Contact.addresses)).order_by(func.lower(Contact.name))):
-        people.append({"name": c.name, "notes": c.notes, "tags": _names(c), "uid": c.uid,
+        people.append({"name": c.name, "notes": c.notes, "tags": _names(c), "uid": c.uid, "on_devices": c.on_devices,
                        **{k: getattr(c, k) for k in (*cf.NAME_PARTS, "birthday") if getattr(c, k)},
                        "phones": [{"number": p.number, "label": p.label} for p in c.phones],
                        "postals": [{"label": p.label, **{k: getattr(p, k) for k in cf.POSTAL_PARTS if getattr(p, k)}}
@@ -190,6 +190,8 @@ def import_data(s: Session, data: dict, display: bool = False) -> dict:
         for key, size in cf.NAME_PARTS.items():
             setattr(c, key, cf.clean(item.get(key), size))
         c.birthday = cf.birthday(item["birthday"]) or None if isinstance(item.get("birthday"), str) else None
+        if isinstance(item.get("on_devices"), bool):      # as it was; a file without it: as the user chose for new ones
+            c.on_devices = item["on_devices"]
         s.add(c)
         s.flush()
         for p in phones[:cf.MAX_PHONES]:

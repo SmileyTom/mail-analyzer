@@ -581,6 +581,10 @@ class Contact(Base):
     shared_rev: Mapped[int | None] = mapped_column(Integer)     # the owner's rev this copy was last made from
     # the birthday is in the list, the hint, the notification and the calendar (birthdays.py)
     birthday_in_calendar: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    # Whether phones and tablets are given the contact. Each user's own, also for a contact
+    # somebody shares. Left open when a contact is made, it follows what the user chose for
+    # new contacts (see _note_card_changes); the contacts that were there before stay on.
+    on_devices: Mapped[bool] = mapped_column(Boolean, server_default=true())
 
     addresses: Mapped[list["ContactAddress"]] = relationship(
         back_populates="contact", cascade="all, delete-orphan", order_by="ContactAddress.id")
@@ -1263,7 +1267,7 @@ def _limit_to_user(state) -> None:
 # address, when it last saw mail from it) is no change for them.
 _CARD_FIELDS = {
     "Contact": {"name", "given_name", "family_name", "prefix", "suffix", "nickname", "organization", "job_title",
-                "birthday", "notes", "extra", "photo_sha", "uid", "dav_name", "shared_level"},
+                "birthday", "notes", "extra", "photo_sha", "uid", "dav_name", "shared_level", "on_devices"},
     "ContactAddress": {"address", "label", "auto_added", "reviewed_at"},
     "ContactPhone": {"number", "label", "position"},
     "ContactPostal": {"label", "street", "extended", "postal_code", "city", "region", "country", "position"},
@@ -1276,7 +1280,15 @@ class SharedReadOnly(Exception):
 
 
 # of a contact shared for reading its receiver may still change what is theirs alone
-_OWN_FIELDS = {"notes", "extra", "dav_name", "uid"}
+_OWN_FIELDS = {"notes", "extra", "dav_name", "uid", "on_devices"}
+NEW_ON_DEVICES_KEY = "devices"      # user setting: {"new_contacts": true} – new contacts go to the devices
+
+
+def _new_on_devices(session, owner) -> bool:
+    """What the user chose for new contacts. Not chosen: they stay in the app until released."""
+    with session.no_autoflush:
+        row = session.get(UserSetting, (owner, NEW_ON_DEVICES_KEY)) if owner else None
+    return bool(row is not None and isinstance(row.value, dict) and row.value.get("new_contacts") is True)
 _SHARED_EXPECTATION = ("expect_mode", "expect_dmarc", "expect_dkim", "expect_spf")
 
 
@@ -1335,8 +1347,13 @@ def _note_card_changes(session, flush_context, instances) -> None:
                 for model, col in ((Contact, Contact.dav_name), (DavResource, DavResource.name)):
                     taken |= set(session.execute(select(model.owner_id, col).where(col.in_(part))
                                                  .execution_options(all_users=True)).all())
+        chosen: dict = {}
         for obj in new_contacts:
             owner = obj.owner_id or tenancy.owner_default()
+            if obj.on_devices is None:
+                if owner not in chosen:
+                    chosen[owner] = _new_on_devices(session, owner)
+                obj.on_devices = chosen[owner]
             if (owner, obj.dav_name) in taken:
                 obj.dav_name = dav_name_for("")
             taken.add((owner, obj.dav_name))

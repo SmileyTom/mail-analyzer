@@ -1470,6 +1470,10 @@ h3.s-section { font-size: 1.1429rem; margin: 28px 0 6px; max-width: 760px; }
 .ab-name::after { content: ""; position: absolute; inset: 0; }   /* the whole row opens the contact */
 .ab-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 0.9286rem; margin-top: 2px; }
 .ab-addr-text { overflow-wrap: anywhere; }
+.ab-ondev { color: var(--muted); }
+.ab-ondev svg { width: 0.9em; height: 0.9em; vertical-align: -0.08em; }
+.ab-devnav a.ab-label { text-decoration: none; }
+.ab-devnav a.ab-label.on { color: var(--fg); border-color: var(--muted); }
 .ab-label { font-size: 0.8214rem; padding: 0 6px; border-radius: var(--r-m); background: var(--bg2); border: 1px solid var(--line); color: var(--muted); }
 .ab-expect { font-size: 0.8571rem; }
 .ab-expect.ok { color: var(--good-text); }

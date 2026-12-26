@@ -65,7 +65,8 @@
   book with dated archives.
 * **The address book on your devices** – phones and tablets exchange contacts
   with the app directly (CardDAV), with a password per device. Off by default;
-  while it is off, or without HTTPS, its addresses do not exist.
+  while it is off, or without HTTPS, its addresses do not exist. You choose which
+  contacts go to the devices: per contact, for a selection, and for new ones.
 * **Birthdays** – list of the next ones, optional hint and notification, and a
   calendar to subscribe to (iCalendar) with the age in the title.
 * **Sharing contacts between users** – after agreeing once, users share single

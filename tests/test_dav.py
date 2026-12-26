@@ -58,6 +58,14 @@ def switch(c, on: bool = True) -> None:
     assert r.json() == {"ok": True, "enabled": on}
 
 
+def provide_new(c, on: bool = True, uids=(1, 2)) -> None:
+    """New contacts go to the devices right away (the app's own default is: they do not)."""
+    for uid in uids:
+        with tenancy.as_user(uid), c.app.state.factory() as s:
+            devices.set_new_contacts_on(s, on)
+            s.commit()
+
+
 def device(c, uid: int, name: str = "Telefon") -> str:
     """A device password for a user, made on the settings page."""
     sign_in(c, uid)
@@ -253,6 +261,7 @@ def test_a_phone_finds_its_address_book(two):  # noqa: F811
 
 
 def test_cards_go_to_the_device_and_come_back_changed(two):  # noqa: F811
+    provide_new(two)
     auth, book = setup_book(two)
     cid = contact(two, 2, "Anna Berg", "anna@example.org")
     contact(two, 1, "Nur beim Admin", "admin-kontakt@example.org")
@@ -389,6 +398,7 @@ def test_groups_of_a_device_are_kept_as_they_came(two):  # noqa: F811
 
 
 def test_a_stolen_device_password_cannot_do_more_than_edit_the_book(two, monkeypatch):  # noqa: F811
+    provide_new(two)
     from mailanalyzer import contacts as cs, contacttrash
     from mailanalyzer.web import davweb
     auth, book = setup_book(two)
@@ -441,6 +451,7 @@ def test_a_stolen_device_password_cannot_do_more_than_edit_the_book(two, monkeyp
 
 
 def test_card_names_never_collide(two):  # noqa: F811
+    provide_new(two)
     from mailanalyzer import contactimport as ci, contacttrash
     auth, book = setup_book(two)
     # a device chose the name a later import would derive from its UID

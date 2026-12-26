@@ -4,12 +4,12 @@ section: contacts
 order: 20
 keywords: [device, phone, tablet, sync, synchronise, CardDAV, device password, contacts, address book, Android, iPhone, iPad]
 summary: >-
-  Phones and tablets keep the address book in step with the app directly. What you change on a device
-  is in the app and on your other devices, and the other way round.
+  Phones and tablets keep the address book in step with the app directly. You decide which contacts go
+  to the devices; what you change there is in the app and on your other devices.
 ---
 
 The app can offer your [address book](contacts) to your devices. The contacts app of the device then
-shows the same contacts as the app, and changes travel in both directions. The exchange runs directly
+shows the contacts [you provide for it](#auswahl), and changes travel in both directions. The exchange runs directly
 between device and app, using an open method called CardDAV; no other service is involved.
 
 ## Switching it on {#einschalten}
@@ -90,12 +90,37 @@ contact: if a device enters the address again, it applies again.
   and so are categories. A middle name then stands with the given name, and of an organisation with a
   department the organisation stays.
 - Groups you make on the device are kept by the app for your devices. You do not see them in the app.
-- Contacts somebody [shares with you for reading](contacts#teilen) are in a second address book
+- Contacts somebody [shares with you for reading](contacts#teilen) and that you provide are in a second address book
   “Kontakte (nur lesen)”. The device cannot change or delete them; the app refuses it.
 - Limits: 20,000 contacts per address book, 500 groups, 1 MB per card. A device can store or delete at
   most 3,000 cards in ten minutes; after that it waits.
 - If the trash is full (20,000 entries), the app refuses further deleting by a device instead of pushing
   older entries out.
+
+## Which contacts go to the devices {#auswahl}
+
+Your devices hold only the contacts you provide for them. That keeps the address book on the phone
+small, even if the app knows many contacts.
+
+- **Per contact:** the contact's page has the switch **provide on my devices**.
+- **Several at once:** in the address book, **Select**, tick contacts, then **Show on devices** or
+  **Do not show on devices**. Where there are both kinds, two filters above the list show what is on the devices and what is not.
+- **New contacts:** under **Settings → Devices** you decide whether new contacts go to your devices right
+  away. Switched off – that is the default – contacts you make in the app, import or are given by somebody
+  stay in the app at first.
+
+In addition:
+
+- A contact you make on a device is provided from the start, whatever the setting for new contacts says.
+- If you take a contact off the devices, they remove it with the next exchange. In the app it stays as it
+  is; it does not go to the trash. If a device still changes it before it has heard of that, the app
+  refuses.
+- If you merge contacts of which one is provided, the merged contact is provided, too.
+- Contacts that were in the address book when this choice was introduced are provided.
+- For a contact somebody shares with you, you decide for your own devices. That changes nothing for the
+  devices of the others.
+- A contact from **Recently deleted** comes back as it was.
+- The [birthday calendar](#kalender) and the rating of mails do not depend on it.
 
 ## Subscribing to the birthday calendar {#kalender}
 

@@ -4,12 +4,12 @@ section: contacts
 order: 20
 keywords: [Gerät, Telefon, Handy, Tablet, Abgleich, Synchronisation, synchronisieren, CardDAV, Gerätepasswort, Kontakte, Adressbuch, Android, iPhone, iPad]
 summary: >-
-  Telefone und Tablets gleichen das Adressbuch direkt mit der App ab. Was du am Gerät änderst, steht
-  in der App und auf deinen anderen Geräten, und umgekehrt.
+  Telefone und Tablets gleichen das Adressbuch direkt mit der App ab. Du bestimmst, welche Kontakte
+  auf die Geräte kommen; was du dort änderst, steht in der App und auf deinen anderen Geräten.
 ---
 
 Die App kann dein [Adressbuch](contacts) für deine Geräte bereitstellen. Die Kontakte-App des Geräts
-zeigt dann dieselben Kontakte wie die App, und Änderungen wandern in beide Richtungen. Der Abgleich
+zeigt dann die Kontakte, [die du dafür bereitstellst](#auswahl), und Änderungen wandern in beide Richtungen. Der Abgleich
 läuft direkt zwischen Gerät und App über ein offenes Verfahren namens CardDAV; kein anderer Dienst
 ist beteiligt.
 
@@ -91,12 +91,39 @@ auf: Trägt ein Gerät die Adresse wieder ein, gilt es wieder.
   zurück, ebenso Kategorien. Ein zweiter Vorname steht danach beim Vornamen, von einer Firma mit Abteilung
   bleibt die Firma.
 - Gruppen, die du am Gerät anlegst, bewahrt die App für deine Geräte auf. In der App siehst du sie nicht.
-- Kontakte, die jemand [zum Lesen mit dir teilt](contacts#teilen), stehen in einem zweiten Adressbuch
+- Kontakte, die jemand [zum Lesen mit dir teilt](contacts#teilen) und die du bereitstellst, stehen in einem zweiten Adressbuch
   „Kontakte (nur lesen)“. Das Gerät kann sie nicht ändern oder löschen; die App lehnt es ab.
 - Grenzen: 20 000 Kontakte je Adressbuch, 500 Gruppen, 1 MB je Karte. Ein Gerät kann in zehn Minuten
   höchstens 3 000 Karten speichern oder löschen; danach wartet es.
 - Ist der Papierkorb voll (20 000 Einträge), lehnt die App weiteres Löschen durch ein Gerät ab, statt
   ältere Einträge zu verdrängen.
+
+## Welche Kontakte auf die Geräte kommen {#auswahl}
+
+Auf deinen Geräten stehen nur die Kontakte, die du dafür bereitstellst. So bleibt das Adressbuch am
+Telefon klein, auch wenn die App viele Kontakte kennt.
+
+- **Je Kontakt:** Auf der Seite des Kontakts steht der Schalter **auf meinen Geräten bereitstellen**.
+- **Mehrere auf einmal:** Im Adressbuch **Auswählen**, Kontakte ankreuzen, dann **Auf Geräten zeigen**
+  oder **Nicht auf Geräten zeigen**. Gibt es beides, zeigen zwei Filter über der Liste, was auf den
+  Geräten steht und was nicht.
+- **Neue Kontakte:** Unter **Einstellungen → Geräte** legst du fest, ob neue Kontakte gleich auf deine
+  Geräte kommen. Ausgeschaltet – so ist es voreingestellt – bleiben Kontakte, die du in der App anlegst,
+  importierst oder geteilt bekommst, zunächst nur in der App.
+
+Dazu gilt:
+
+- Ein Kontakt, den du am Gerät anlegst, ist von Anfang an bereitgestellt, unabhängig von der Einstellung
+  für neue Kontakte.
+- Nimmst du einen Kontakt von den Geräten, entfernen ihn die Geräte beim nächsten Abgleich. In der App
+  bleibt er, wie er ist; er kommt nicht in den Papierkorb. Ändert ein Gerät ihn noch, bevor es davon
+  erfahren hat, lehnt die App das ab.
+- Fasst du Kontakte zusammen, von denen einer bereitgestellt ist, ist es auch der zusammengefasste.
+- Kontakte, die beim Einführen dieser Auswahl schon im Adressbuch standen, sind bereitgestellt.
+- Bei einem Kontakt, den jemand mit dir teilt, entscheidest du für deine Geräte selbst. Für die Geräte
+  der anderen ändert das nichts.
+- Ein Kontakt aus **Zuletzt gelöscht** kommt so zurück, wie er war.
+- Der [Geburtstagskalender](#kalender) und die Bewertung von Mails hängen nicht davon ab.
 
 ## Geburtstagskalender abonnieren {#kalender}
 

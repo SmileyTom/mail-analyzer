@@ -10,7 +10,7 @@
     <div class="settings-body">
   <h2 class="settings-title">{{ _("Geräte") }}</h2>
   {% if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
-  <p class="s-intro">{{ _("Telefone und Tablets können das Adressbuch direkt mit der App abgleichen: Kontakte, die du am Gerät anlegst oder änderst, stehen in der App und auf deinen anderen Geräten – und umgekehrt. Niemand sonst ist beteiligt.") }} {{ help_link("devices") }}</p>
+  <p class="s-intro">{{ _("Telefone und Tablets können das Adressbuch direkt mit der App abgleichen: Kontakte, die du am Gerät anlegst oder änderst, stehen in der App und auf deinen anderen Geräten. Welche Kontakte der App auf die Geräte kommen, bestimmst du. Niemand sonst ist beteiligt.") }} {{ help_link("devices") }}</p>
 
   {% if is_admin %}
   <h3 class="s-section">{{ _("Abgleich mit Geräten") }}</h3>
@@ -50,6 +50,13 @@
       <button type="submit" class="primary">{{ _("Passwort erzeugen") }}</button>
     </form>
   </div>
+
+  <h3 class="s-section" id="neue-kontakte">{{ _("Welche Kontakte auf die Geräte kommen") }}</h3>
+  <form method="post" action="/settings/devices/new-contacts" class="autosave s-group">
+    <div class="setting-row"><label class="cf-switch"><input type="checkbox" class="switch" role="switch" name="new_contacts"{% if new_on %} checked{% endif %}> <span>{{ _("Neue Kontakte gleich auf meinen Geräten bereitstellen") }}</span></label> {{ help_link("contact-devices") }}</div>
+    <noscript><button type="submit">{{ _("Speichern") }}</button></noscript>
+  </form>
+  <p class="muted small">{{ _("Ausgeschaltet bleiben Kontakte, die du in der App anlegst, importierst oder geteilt bekommst, zunächst nur in der App. Du gibst sie beim Kontakt oder im Adressbuch über „Auswählen“ für deine Geräte frei. Ein Kontakt, den du am Gerät anlegst, ist von Anfang an auf deinen Geräten.") }}</p>
 
   <h3 class="s-section">{{ _("Am Gerät eintragen") }}</h3>
   <table class="kv dev-kv">

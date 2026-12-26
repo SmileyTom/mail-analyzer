@@ -115,6 +115,8 @@ def test_asking_accepting_sharing_and_ending_on_the_pages(two):  # noqa: F811
 
 
 def test_devices_get_what_is_shared_for_reading_in_a_book_they_cannot_change(two):  # noqa: F811
+    from test_dav import provide_new
+    provide_new(two)
     empty(two)
     switch(two)
     secret = device(two, 2)
@@ -348,6 +350,8 @@ def test_the_whole_address_book_is_shared_once_per_pair(two):  # noqa: F811
 
 
 def test_devices_learn_that_a_card_changed_its_address_book(two):  # noqa: F811
+    from test_dav import provide_new
+    provide_new(two)
     from mailanalyzer import dav
     empty(two)
     connect(two)

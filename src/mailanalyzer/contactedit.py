@@ -93,7 +93,7 @@ def _flag(value) -> bool:
 
 # what the receiver of a contact shared for reading may still do: their own notes and tags
 # and whether the birthday is in their own calendar
-READ_ONLY_OPS = {"notes", "tag_add", "tag_remove", "inherit", "birthday_shown"}
+READ_ONLY_OPS = {"notes", "tag_add", "tag_remove", "inherit", "birthday_shown", "on_devices"}
 
 
 def entries(c: Contact) -> int:
@@ -169,6 +169,8 @@ def _more(s: Session, c: Contact, op: str, ident, value, data: dict) -> str | No
         set_part(c, data.get("field"), value)
     elif op == "birthday_shown":
         c.birthday_in_calendar = value is True or value == "on"
+    elif op == "on_devices":
+        c.on_devices = value is True or value == "on"
     elif op == "birthday":
         when = cf.birthday(value)
         if when is None:
@@ -336,6 +338,8 @@ def _load(model, data: dict):
         if col.key in data:
             v = data[col.key]
             values[col.key] = datetime.fromisoformat(v) if v and isinstance(col.type, DateTime) else v
+    if model is Contact and not isinstance(values.get("on_devices"), bool):
+        values["on_devices"] = True     # kept from before contacts could be taken off the devices: it was on them
     return model(**values)
 
 
@@ -532,6 +536,7 @@ def merge(s: Session, ids: list[int], name: str = "", whole: str = "", person: b
     if any(c.shared_from for c in rows):
         raise EditError("shared_merge")
     target, others = rows[0], rows[1:]
+    on_devices = any(c.on_devices for c in rows)     # what was on the devices stays there
     if sum(len(c.domains) for c in rows) > cs.MAX_DOMAINS:
         raise EditError("domains")
     name = " ".join(name.replace("\x00", "").split())[:256] or target.name
@@ -623,6 +628,7 @@ def merge(s: Session, ids: list[int], name: str = "", whole: str = "", person: b
         else:
             own("a", a, {t: 1 for t in old if t not in now})
     target.name, target.notes, target.updated_at = name, notes or None, utcnow()
+    target.on_devices = on_devices
     if whole and cs.norm_domain(whole) not in {d.domain for d in target.domains}:
         _add_domain(s, target, whole)
     s.flush()
@@ -655,6 +661,8 @@ def _undo_merge(s: Session, c: Contact, data: dict) -> None:
             s.add(contacts[x["row"]["id"]])
         else:
             c.name, c.notes = x["row"]["name"], x["row"]["notes"]
+            if isinstance(x["row"].get("on_devices"), bool):
+                c.on_devices = x["row"]["on_devices"]
             for key in _PERSON:
                 if key in x["row"]:
                     setattr(c, key, x["row"][key])

@@ -33,6 +33,7 @@ def _page(request: Request, new_secret: str | None = None, new_name: str = "", s
     with session_scope(request.app.state.factory) as s:
         ui = effective_ui(s, config)
         rows, feeds = devices.active(s, devices.CARDDAV), devices.active(s, devices.ICAL)
+        new_on = devices.new_contacts_on(s)
         for row in (*rows, *feeds):
             s.expunge(row)
     why = devices.why_not(config, mode)
@@ -41,7 +42,7 @@ def _page(request: Request, new_secret: str | None = None, new_name: str = "", s
         "ui": ui, "rows": rows, "feeds": feeds, "new_secret": new_secret, "new_name": new_name, "saved": saved,
         "new_feed": new_feed and f"https://{request.headers.get('host', '')}/cal/{new_feed}/geburtstage.ics",
         "error": translate(error, ui.language) if error else "",
-        "enabled": config.devices.enabled, "why": why, "reason": devices.REASONS.get(why or "", ""),
+        "enabled": config.devices.enabled, "new_on": new_on, "why": why, "reason": devices.REASONS.get(why or "", ""),
         "https": https, "server": request.headers.get("host", ""),
         "address": f"https://{request.headers.get('host', '')}/dav/", "max": devices.MAX_PER_USER,
     })
@@ -72,6 +73,22 @@ async def devices_switch(request: Request):
     from . import app as webapp
     webapp.reload_config(request, force=True)       # at once: "off" must not wait for the next look
     return {"ok": True, "enabled": on} if as_json else RedirectResponse(PAGE + "?saved=1", status_code=303)
+
+
+@router.post(PAGE + "/new-contacts")
+async def devices_new_contacts(request: Request):
+    """Whether contacts the user makes in the app go to their devices by themselves; saved at once."""
+    as_json = "application/json" in request.headers.get("accept", "")
+    if _gate(request) is not None:
+        url = "/login?reauth=security&next=" + PAGE
+        return JSONResponse({"ok": False, "reauth": url}, status_code=401) if as_json else RedirectResponse(url, status_code=303)
+    if _off(request):
+        return JSONResponse({"ok": False}, status_code=404) if as_json else RedirectResponse(PAGE, status_code=303)
+    form = await request.form()
+    on = form.get("new_contacts") == "on"
+    with session_scope(request.app.state.factory) as s:
+        devices.set_new_contacts_on(s, on)
+    return {"ok": True, "new_contacts": on} if as_json else RedirectResponse(PAGE + "?saved=1", status_code=303)
 
 
 @router.post(PAGE, response_class=HTMLResponse)

@@ -49,6 +49,20 @@ def why_not(config, mode: str) -> str | None:
     return None
 
 
+def new_contacts_on(s: Session) -> bool:
+    """Whether contacts the user makes in the app, imports or is given by somebody go to
+    their devices by themselves. Not chosen: no – they stay in the app until released."""
+    from .models import NEW_ON_DEVICES_KEY
+    from .settings import user_value
+    return user_value(s, NEW_ON_DEVICES_KEY).get("new_contacts") is True
+
+
+def set_new_contacts_on(s: Session, on: bool) -> None:
+    from .models import NEW_ON_DEVICES_KEY
+    from .settings import set_user_value
+    set_user_value(s, NEW_ON_DEVICES_KEY, {"new_contacts": bool(on)})
+
+
 def _hash(secret: str) -> str:
     return hashlib.sha256(secret.strip().lower().encode()).hexdigest()
 

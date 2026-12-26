@@ -3309,8 +3309,8 @@ EN.update({
     "Passwort erzeugen": "Create password",
     "Passwort für „{name}“ – nur jetzt sichtbar:": "Password for “{name}” – visible only now:",
     "Schritt für Schritt für Telefone und Tablets:": "Step by step for phones and tablets:",
-    "Telefone und Tablets können das Adressbuch direkt mit der App abgleichen: Kontakte, die du am Gerät anlegst oder änderst, stehen in der App und auf deinen anderen Geräten – und umgekehrt. Niemand sonst ist beteiligt.":
-        "Phones and tablets can keep the address book in step with the app directly: contacts you add or change on a device are in the app and on your other devices – and the other way round. Nobody else is involved.",
+    "Telefone und Tablets können das Adressbuch direkt mit der App abgleichen: Kontakte, die du am Gerät anlegst oder änderst, stehen in der App und auf deinen anderen Geräten. Welche Kontakte der App auf die Geräte kommen, bestimmst du. Niemand sonst ist beteiligt.":
+        "Phones and tablets can keep the address book in step with the app directly: contacts you add or change on a device are in the app and on your other devices. Which contacts of the app go to the devices is up to you. Nobody else is involved.",
     "Trage es am Gerät ein. Die App speichert es nicht lesbar; geht es verloren, entfernst du das Gerät hier und legst es neu an.":
         "Enter it on the device. The app does not store it readably; if it gets lost, you remove the device here and add it again.",
     "das Passwort des Geräts von oben": "the password of the device from above",
@@ -3653,4 +3653,18 @@ EN.update({
 EN.update({"gespeichert": "stored"})
 EN.update({
     "Ein Passwort ist gespeichert. Leer lassen, um es zu behalten.": "A password is stored. Leave the field empty to keep it.",
+})
+
+# address book: which contacts go to the devices
+EN.update({
+    "auf meinen Geräten bereitstellen": "provide on my devices",
+    "Nach Geräten filtern": "Filter by devices",
+    "auf Geräten": "on devices",
+    "nicht auf Geräten": "not on devices",
+    "Auf Geräten zeigen": "Show on devices",
+    "Nicht auf Geräten zeigen": "Do not show on devices",
+    "Welche Kontakte auf die Geräte kommen": "Which contacts go to the devices",
+    "Neue Kontakte gleich auf meinen Geräten bereitstellen": "Provide new contacts on my devices right away",
+    "Ausgeschaltet bleiben Kontakte, die du in der App anlegst, importierst oder geteilt bekommst, zunächst nur in der App. Du gibst sie beim Kontakt oder im Adressbuch über „Auswählen“ für deine Geräte frei. Ein Kontakt, den du am Gerät anlegst, ist von Anfang an auf deinen Geräten.":
+        "Switched off, contacts you make in the app, import or are given by somebody stay in the app at first. You release them for your devices at the contact or in the address book through “Select”. A contact you make on a device is on your devices from the start.",
 })

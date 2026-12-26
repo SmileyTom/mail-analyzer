@@ -21,6 +21,12 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   background; what was deleted or is over its time is removed there, too – also from the store's trash
   folder, which "Check the connection" finds by itself. The store sees neither names nor content.
 
+- **Address book: you choose which contacts go to your devices.** A switch per contact, two actions for a
+  selection of contacts and two filters in the list decide what phones and tablets are given; a contact
+  taken off the devices disappears there with the next exchange and stays in the app as it is. Each user
+  decides whether new contacts go to the devices right away. **By default they do not:** a contact made
+  in the app, imported or shared by somebody stays in the app until you release it. Contacts that are in
+  the address book at the update stay on the devices, and a contact made on a device is there from the start.
 - **Address book: birthdays.** A list of the next birthdays with the age the person reaches; if you wish,
   a hint in the app and a notification (each with its own setting, off by default; quiet hours apply), and a
   calendar that calendar programs subscribe to through an address with a secret key – with the age in the

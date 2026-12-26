@@ -353,13 +353,14 @@ What this means for how mail is rated:
 - In a selection of several contacts the app deletes none that somebody shares with you for editing; that is
   done one at a time on the page of the contact. Those shared for reading are hidden.
 
-On [devices](devices), contacts shared for reading are in a second address book that the device cannot
+On [devices](devices), contacts shared for reading that you [provide for them](devices#auswahl) are in a second address book that the device cannot
 change. Their note says “Nur lesen / read only” there.
 
 ## Several contacts at once {#auswahl}
 
 **Select** above the list shows boxes. For the selected contacts you can set a tag, export them as a vCard
-file or delete them, at most 5,000 at once. **All** selects the contacts the search field currently shows;
+file or delete them, at most 5,000 at once. While the exchange with devices is switched on, you also decide
+here [which contacts go to your devices](devices#auswahl). **All** selects the contacts the search field currently shows;
 what you filter away afterwards is no longer selected.
 
 ## Deleting and the trash {#papierkorb}

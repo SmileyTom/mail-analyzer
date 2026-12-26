@@ -125,10 +125,16 @@ def _mail_counts(s, addresses: list[str]) -> dict[str, int]:
     return out
 
 
+def _devices_on(request: Request) -> bool:
+    """Whether the installation gives the address book to devices – only then the pages speak of it."""
+    from .. import devices
+    return devices.why_not(request.app.state.config, getattr(request.state, "auth_mode", "none")) is None
+
+
 @router.get("/contacts")
 def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = "", imported: int | None = None,
                   tag: str = "", new: int = 0, added: int = 0, imp: int = 0, undone: int = 0, kept: int = 0,
-                  deleted: int = 0, trashed: int = 0, shared: int | None = None, skipped: int = 0):
+                  deleted: int = 0, trashed: int = 0, shared: int | None = None, skipped: int = 0, dev: str = ""):
     with request.app.state.factory() as s:
         fresh = cs.new_addresses(s)
         from . import contactsio
@@ -171,6 +177,12 @@ def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = ""
         chosen = int(tag) if tag.isdigit() and len(tag) < 10 else None
         if chosen is not None:
             rows = [c for c in rows if chosen in cs.tag_ids_of(c)]
+        devices_on = _devices_on(request)
+        dev = dev if devices_on and dev in ("on", "off") else ""
+        on_devices = sum(1 for c in rows if c.on_devices)
+        dev_counts = {"on": on_devices, "off": len(rows) - on_devices}
+        if dev:
+            rows = [c for c in rows if c.on_devices == (dev == "on")]
         peers = sharing.peers(s)
         return _templates().TemplateResponse(request, "contacts.html", {
             **base, "rows": rows, "counts": _mail_counts(s, [a.address for c in rows for a in c.addresses]),
@@ -182,6 +194,7 @@ def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = ""
             "share_requests": sum(p["state"] == "invited" for p in peers), "has_peers": bool(peers),
             "share_with": [p for p in peers if p["state"] == "accepted"], "shared": shared, "skipped": skipped,
             "birthday_hint": _birthday_hint(s, ui.language), "has_birthdays": _has_birthdays(s),
+            "devices_on": devices_on, "dev": dev, "dev_counts": dev_counts,
             "owners": {c.id: sharing.owner_name(s, c) for c in rows if c.shared_from},
             "all_tags": list(s.scalars(select(Tag).order_by(func.lower(Tag.name)))),
             "imports": ci.recent(s), "doubles": len(ci.duplicates(s)), "nameless": len(ci.name_suggestions(s)),
@@ -225,6 +238,7 @@ def contact_edit(request: Request, contact_id: int, saved: int = 0, error: str =
             "all_tags": list(s.scalars(select(Tag).order_by(func.lower(Tag.name)))),
             "untagged": cs.untagged_mail(s, c), "applied": applied, "mark": mark, "undone": undone,
             "ui": ui, "ro": c.shared_level == "read", "shared_by": sharing.owner_name(s, c),
+            "devices_on": _devices_on(request),
             "photo": request.query_params.get("photo", ""),
             "share_peers": [p for p in sharing.peers(s) if p["state"] == "accepted"] if not c.shared_from else [],
             "shares": sharing.shares_of(s, c) if not c.shared_from else {},
@@ -353,6 +367,8 @@ class _Refused(Exception):
 
 def _plain_fields(c: Contact, form) -> None:
     """The page without scripts: the fields of the form that it sends as a whole."""
+    if "devices_field" in form:           # sent only where the page shows the switch
+        c.on_devices = form.get("on_devices") == "on"
     try:
         for field in cf.NAME_PARTS:
             if field in form:
@@ -558,6 +574,11 @@ async def contacts_bulk(request: Request):
                 s.rollback()
                 return _back(None, error=str(exc))
             return _back(None, shared=len(mine), skipped=(len(rows) - len(mine)) or None)
+        if action in ("devices_on", "devices_off"):
+            # each user's own, also for what somebody shares: nothing of it reaches anybody else
+            for c in rows:
+                c.on_devices = action == "devices_on"
+            return _back(None, saved=1)
         if action == "tag":
             names = [str(v) for v in form.getlist("tags") if str(v).strip()]
             if not names:

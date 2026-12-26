@@ -363,13 +363,14 @@ Was das für die Bewertung von Mails heißt:
 - In einer Auswahl mehrerer Kontakte löscht die App keine, die jemand zum Bearbeiten mit dir teilt; das geht
   nur einzeln auf der Seite des Kontakts. Zum Lesen geteilte werden ausgeblendet.
 
-Auf [Geräten](devices) stehen zum Lesen geteilte Kontakte in einem zweiten Adressbuch, das das Gerät nicht
+Auf [Geräten](devices) stehen zum Lesen geteilte Kontakte, die du [dafür bereitstellst](devices#auswahl), in einem zweiten Adressbuch, das das Gerät nicht
 ändern kann. In ihrer Notiz steht dort „Nur lesen / read only“.
 
 ## Mehrere Kontakte auf einmal {#auswahl}
 
 **Auswählen** über der Liste blendet Kästchen ein. Für die ausgewählten Kontakte kannst du einen Tag
-vergeben, sie als vCard-Datei exportieren oder löschen, höchstens 5 000 auf einmal. **Alle** wählt die
+vergeben, sie als vCard-Datei exportieren oder löschen, höchstens 5 000 auf einmal. Ist der Abgleich mit
+Geräten eingeschaltet, legst du hier auch fest, [welche Kontakte auf deine Geräte kommen](devices#auswahl). **Alle** wählt die
 Kontakte, die das Suchfeld gerade zeigt; was du danach wegfilterst, ist nicht mehr ausgewählt.
 
 ## Löschen und der Papierkorb {#papierkorb}

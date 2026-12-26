@@ -704,6 +704,13 @@ birthday-shown:
     In der Liste der Geburtstage bleibt er sichtbar und lässt sich dort wieder einschalten.
   more: contacts#geburtstage
 
+contact-devices:
+  title: Auf Geräten bereitstellen
+  text: >-
+    Nur Kontakte mit diesem Schalter stehen auf deinen Telefonen und Tablets. Ausgeschaltet
+    verschwindet der Kontakt dort beim nächsten Abgleich; in der App bleibt er unverändert.
+  more: devices#auswahl
+
 contact-photo:
   title: Foto
   text: >-

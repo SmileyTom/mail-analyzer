@@ -93,9 +93,10 @@ def _loaded():
 
 
 def _in_book(book: str):
-    """Which contacts an address book holds."""
-    return Contact.shared_level == "read" if book == READ_BOOK else \
-        ((Contact.shared_level.is_(None)) | (Contact.shared_level != "read"))
+    """Which contacts an address book holds: those the user gives to devices – what
+    somebody shares for reading in the one, everything else in the other."""
+    return Contact.on_devices.is_(True) & (Contact.shared_level == "read" if book == READ_BOOK else
+                                           ((Contact.shared_level.is_(None)) | (Contact.shared_level != "read")))
 
 
 def has_read_book(s: Session) -> bool:
@@ -191,8 +192,16 @@ def put(s: Session, name: str, text: str, if_match: str | None, if_none_match: s
     if "\x00" in text:
         raise DavError(400, "not a card")
     c, res = contact_named(s, name), resource_named(s, name)
-    if c is None and res is None and s.scalar(select(Contact.id).where(Contact.dav_name == name)) is not None:
-        raise DavError(403, "read only")          # the name of a contact shared for reading
+    if c is None and res is None:
+        other = s.execute(select(Contact.shared_level, Contact.on_devices).where(Contact.dav_name == name)).first()
+        if other is not None and other[0] == "read" and other[1]:
+            raise DavError(403, "read only")      # the name of a contact shared for reading
+        if other is not None:
+            # The user took the contact off the devices, and this one still has its card and
+            # stores it. What the app holds stands – the device's state is older than the user's
+            # choice, and a device password must not reach what the address book does not hold.
+            # No second contact either; the device hears with its next look that the card is gone.
+            raise DavError(412 if if_match is not None or if_none_match is not None else 403, "not in this address book")
     current = etag(c) if c is not None else f'"{res.etag}"' if res is not None else None
     if if_none_match == "*" and current is not None:
         raise DavError(412)
@@ -224,7 +233,8 @@ def put(s: Session, name: str, text: str, if_match: str | None, if_none_match: s
             raise DavError(507, "address book full")
         uid = card.uid if card.uid and len(card.uid) <= 64 and \
             s.scalar(select(Contact.id).where(Contact.uid == card.uid)) is None else None
-        c = Contact(name="", source="device", dav_name=name, **({"uid": uid} if uid else {}))
+        # made on a device: it is there, whatever the user chose for new contacts
+        c = Contact(name="", source="device", dav_name=name, on_devices=True, **({"uid": uid} if uid else {}))
         s.add(c)
     _apply(s, c, card, created)
     s.flush()
