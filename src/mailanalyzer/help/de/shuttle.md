@@ -19,10 +19,12 @@ eine Mail.
 
 Öffne **Shuttle** in der Seitenleiste.
 
-1. Wähle unter **Schnell teilen** die Dateien aus, oder ziehe sie irgendwo in das Fenster.
-2. Wähle, wer sie bekommen soll.
-3. Wähle, wie lange sie verfügbar sind, und schreib, wenn du magst, einen Satz dazu.
-4. **Senden.**
+1. Wähle unter **Schnell teilen** die Dateien aus, oder ziehe sie irgendwo in das Fenster. Das Hochladen
+   beginnt sofort.
+2. Wähle währenddessen, wer sie bekommen soll und wie lange sie verfügbar sind, und schreib, wenn du magst,
+   einen Satz dazu. Weitere Dateien kannst du jederzeit dazunehmen.
+3. **Senden.** Drückst du es, während noch hochgeladen wird, geht die Sendung von selbst hinaus, sobald
+   alles oben ist.
 
 Die Dateien werden in Stücken hochgeladen. Bricht die Verbindung ab, macht die App dort weiter, wo sie
 war. Lass die Seite offen, bis alles hochgeladen ist. Auf Telefon und Tablet hält das Hochladen an, sobald
@@ -32,8 +34,8 @@ Kannst du mit einem deiner Postfächer senden, schreibt die App den Empfängern 
 Link. Sie steht danach wie jede andere unter deinen gesendeten Mails. Sonst sehen die Empfänger die Dateien
 in Shuttle und bekommen eine [Benachrichtigung](notifications), wenn sie eine eingerichtet haben.
 
-Was du angefangen, aber nicht abgeschickt hast, steht unter **Angefangen**. Dort sendest du es doch noch
-oder verwirfst es. Nach 24 Stunden verwirft die App es von selbst.
+Was du hochgeladen, aber noch nicht abgeschickt hast, wartet im Formular, auch wenn du die Seite
+zwischendurch schließt. Nach 24 Stunden verwirft die App es von selbst.
 
 ## Beim Schreiben einer Mail {#mail}
 

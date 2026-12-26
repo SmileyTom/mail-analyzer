@@ -3783,3 +3783,8 @@ EN.update({
     "Keine möglichen Dubletten offen.": "No possible duplicates open.",
     "Keine Domain mit mehreren Kontakten offen.": "No domain with several contacts open.",
 })
+EN.update({
+    "Voreinstellung ändern": "Change the default",
+    "Immer per Shuttle": "Always by Shuttle",
+    "Nur Großes": "Only large files",
+})

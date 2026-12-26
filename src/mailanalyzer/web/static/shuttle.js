@@ -7,6 +7,10 @@
   const LANG = document.documentElement.lang || "de";
   const EN = {
     "Bereit": "Ready",
+    "Wird gesendet, sobald alles oben ist": "Sends as soon as everything is up",
+    "Alles hochgeladen. Bereit zum Senden.": "Everything is uploaded. Ready to send.",
+    "Alles hochgeladen. Wähle noch, wer es bekommen soll.": "Everything is uploaded. Choose who is to get it.",
+    "Eine Datei wurde nicht hochgeladen. Entferne sie (×) oder wähle sie noch einmal.": "One file was not uploaded. Remove it (×) or choose it again.",
     "Wartet": "Waiting",
     "Entfernen": "Remove",
     "Zu groß: Eine Datei darf hier höchstens {size} haben.": "Too large: a file may have at most {size} here.",
@@ -103,17 +107,17 @@
   if (focus) { focus.scrollIntoView({ block: "center" }); focus.focus({ preventScroll: true }); }
 
   // ------------------------------------------------------- quick sharing
+  // Files go up as soon as they are chosen, into a transfer of the page's own; the form can be
+  // filled in meanwhile, and more files can follow. "Senden" names the receivers and sends –
+  // pressed while files are still on their way, it sends as soon as all of them are there.
   const form = $(".sh-form");
   if (!form) return;
   const input = $(".sh-input"), queue = $(".sh-queue"), submit = $("button[type=submit]", form);
-  const overlay = $(".sh-overlay");
-  const picked = [];       // { file, row, bar, note, token, done }
-  let busy = false;
-
-  function refresh() {
-    const anyTo = !!form.querySelector("input[name=to]:checked");
-    submit.disabled = busy || !picked.length || !anyTo;
-  }
+  const overlay = $(".sh-overlay"), stage = $(".sh-stage"), layer = $(".s-parcels"), count = $(".s-count");
+  const SEND = submit.textContent, MB = 1024 * 1024, NS = "http://www.w3.org/2000/svg";
+  const CALM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const items = [];        // { file, name, size, row, bar, note, del, state, token, parcel, done, cancelled }
+  let transfer = "", opening = null, running = false, armed = false, sending = false, lock = null;
 
   // names Shuttle does not take (the server checks again, and the content too)
   let BLOCKED = [];
@@ -125,39 +129,130 @@
       return new RegExp(rx).test(name);
     }) || "";
   }
+  const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  const some = function (states) { return items.filter(function (p) { return states.indexOf(p.state) >= 0; }); };
 
-  function add(files) {
-    if (busy) return;
-    Array.prototype.forEach.call(files, function (file) {
-      if (picked.some(function (p) { return p.file.name === file.name && p.file.size === file.size && p.file.lastModified === file.lastModified; })) return;
-      const row = document.createElement("li");
-      const name = document.createElement("span"); name.className = "sh-name"; name.textContent = file.name;
-      const meta = document.createElement("span"); meta.className = "muted small"; meta.textContent = size(file.size);
-      const bar = document.createElement("progress"); bar.max = 1; bar.value = 0; bar.hidden = true;
-      const note = document.createElement("span"); note.className = "sh-note small";
-      const del = document.createElement("button"); del.type = "button"; del.className = "link sh-del"; del.textContent = "×";
-      del.setAttribute("aria-label", T("Entfernen") + ": " + file.name);
-      row.append(name, " ", meta, " ", bar, " ", note, " ", del);
-      const item = { file: file, row: row, bar: bar, note: note, del: del, bad: "" };
-      const total = picked.reduce(function (n, p) { return n + (p.bad ? 0 : p.file.size); }, 0);
-      const pattern = blockedBy(file.name);
-      if (pattern) item.bad = T("Dateien dieser Art nimmt Shuttle nicht an (Muster {pattern}).", { pattern: pattern });
-      else if (!file.size) item.bad = T("Die Datei ist leer.");
-      else if (MAX_FILE && file.size > MAX_FILE) item.bad = T("Zu groß: Eine Datei darf hier höchstens {size} haben.", { size: size(MAX_FILE) });
-      else if (picked.length >= MAX_FILES) item.bad = T("So viele Dateien passen nicht in eine Sendung.");
-      else if (total + file.size > FREE) item.bad = T("Dafür reicht dein Platz in Shuttle nicht.");
-      if (item.bad) { row.classList.add("bad"); note.textContent = item.bad; }
-      del.addEventListener("click", function () {
-        if (busy) return;
-        picked.splice(picked.indexOf(item), 1);
-        row.remove();
-        refresh();
-      });
-      picked.push(item);
-      queue.appendChild(row);
+  // ----------------------------------------------------- the stage
+  function parcelFor(item) {
+    if (!layer) return;
+    const s = item.size > 200 * MB ? 30 : item.size > 10 * MB ? 23 : 16;
+    const g = document.createElementNS(NS, "g"), box = document.createElementNS(NS, "rect"), band = document.createElementNS(NS, "path");
+    g.setAttribute("class", "s-parcel");
+    box.setAttribute("x", 0); box.setAttribute("y", -s); box.setAttribute("width", s); box.setAttribute("height", s); box.setAttribute("rx", 3);
+    band.setAttribute("d", "M0 " + (-s / 2) + "h" + s + "M" + (s / 2) + " " + (-s) + "v" + s);
+    g.append(box, band);
+    layer.append(g);
+    item.parcel = g;
+  }
+  function scene() {       // where every parcel stands, what the sign says, what the train does
+    if (!stage) return;
+    const waiting = some(["wait"]), up = some(["up"]), ready = some(["ready"]);
+    stage.hidden = !(waiting.length || up.length || ready.length) && !sending;
+    waiting.forEach(function (p, i) {
+      if (p.parcel) { p.parcel.style.transform = "translate(" + (8 + Math.min(i, 4) * 20) + "px, 184px)"; p.parcel.style.opacity = i > 4 ? "0" : "1"; }
     });
+    up.forEach(function (p) {
+      if (p.parcel) { p.parcel.style.transform = "translate(" + Math.round(118 + 196 * (p.done || 0)) + "px, 184px)"; p.parcel.style.opacity = "1"; }
+    });
+    if (count) count.textContent = ready.length + " / " + (ready.length + up.length + waiting.length);
+    form.classList.toggle("is-loading", !sending && (waiting.length + up.length > 0));
+    form.classList.toggle("is-loaded", !sending && !waiting.length && !up.length && ready.length > 0);
+  }
+  function aboard(item) {  // the parcel hops into the train
+    const g = item.parcel;
+    if (!g) return;
+    item.parcel = null;
+    g.style.transform = "translate(346px, 168px) scale(.55)";
+    g.style.opacity = "0";
+    setTimeout(function () { g.remove(); }, 700);
+  }
+
+  // ------------------------------------------------------ the queue
+  function refresh() {
+    const waiting = some(["wait", "up"]), ready = some(["ready"]), failed = some(["failed"]);
+    const anyTo = !!form.querySelector("input[name=to]:checked");
+    submit.disabled = sending || !(waiting.length + ready.length) || !anyTo || failed.length > 0;
+    if (submit.disabled || !waiting.length) armed = false;
+    submit.textContent = armed ? T("Wird gesendet, sobald alles oben ist") : SEND;
+    submit.setAttribute("aria-pressed", armed ? "true" : "false");
+    if (!sending) {
+      if (waiting.length) {
+        const all = waiting.concat(ready).reduce(function (n, p) { return n + p.size; }, 0);
+        const done = ready.reduce(function (n, p) { return n + p.size; }, 0) + waiting.reduce(function (n, p) { return n + p.size * (p.done || 0); }, 0);
+        say(T("Wird hochgeladen … {done} von {all}", { done: size(done), all: size(all) }) + " – " + T("Lass diese Seite offen, bis alles hochgeladen ist."));
+      } else if (failed.length) say(T("Eine Datei wurde nicht hochgeladen. Entferne sie (×) oder wähle sie noch einmal."), true);
+      else if (ready.length) say(anyTo ? T("Alles hochgeladen. Bereit zum Senden.") : T("Alles hochgeladen. Wähle noch, wer es bekommen soll."));
+      else say("");
+    }
+    document.documentElement.classList.toggle("sh-uploading", waiting.length > 0);
+    scene();
+  }
+  function rowFor(name, bytes) {
+    const row = document.createElement("li");
+    const label = document.createElement("span"); label.className = "sh-name"; label.textContent = name;
+    const meta = document.createElement("span"); meta.className = "muted small"; meta.textContent = size(bytes);
+    const bar = document.createElement("progress"); bar.max = 1; bar.value = 0; bar.hidden = true;
+    const note = document.createElement("span"); note.className = "sh-note small";
+    const del = document.createElement("button"); del.type = "button"; del.className = "link sh-del"; del.textContent = "×";
+    del.setAttribute("aria-label", T("Entfernen") + ": " + name);
+    row.append(label, " ", meta, " ", bar, " ", note, " ", del);
+    queue.appendChild(row);
+    return { name: name, size: bytes, row: row, bar: bar, note: note, del: del, state: "wait", done: 0 };
+  }
+  function drop(item) {
+    const i = items.indexOf(item);
+    if (i >= 0) items.splice(i, 1);
+    if (item.parcel) item.parcel.remove();
+    item.row.remove();
     refresh();
   }
+  function wire(item) {
+    item.del.addEventListener("click", async function () {
+      if (sending) return;
+      if (item.state === "up") { item.cancelled = true; item.del.disabled = true; return; }     // the upload loop takes it out
+      if (item.state === "ready") {
+        item.del.disabled = true;
+        try { await call("/drop/api/files/" + item.token + "/remove"); }
+        catch (e) { item.del.disabled = false; if (e.message !== "reauth") say(T("Nicht gespeichert:") + " " + (e.server ? e.message : T("Verbindung fehlgeschlagen")), true); return; }
+      }
+      drop(item);
+    });
+  }
+  function add(files) {
+    if (sending) return;
+    Array.prototype.forEach.call(files, function (file) {
+      if (items.some(function (p) { return p.file && p.file.name === file.name && p.file.size === file.size && p.file.lastModified === file.lastModified; })) return;
+      const item = rowFor(file.name, file.size);
+      item.file = file;
+      const total = items.reduce(function (n, p) { return n + (p.state === "bad" || p.state === "failed" ? 0 : p.size); }, 0);
+      const pattern = blockedBy(file.name);
+      let bad = "";
+      if (pattern) bad = T("Dateien dieser Art nimmt Shuttle nicht an (Muster {pattern}).", { pattern: pattern });
+      else if (!file.size) bad = T("Die Datei ist leer.");
+      else if (MAX_FILE && file.size > MAX_FILE) bad = T("Zu groß: Eine Datei darf hier höchstens {size} haben.", { size: size(MAX_FILE) });
+      else if (items.length >= MAX_FILES) bad = T("So viele Dateien passen nicht in eine Sendung.");
+      else if (total + file.size > FREE) bad = T("Dafür reicht dein Platz in Shuttle nicht.");
+      if (bad) { item.state = "bad"; item.row.classList.add("bad"); item.note.textContent = bad; }
+      else { item.note.textContent = T("Wartet"); parcelFor(item); }
+      wire(item);
+      items.push(item);
+    });
+    refresh();
+    pump();
+  }
+  // what a page that was closed left behind: complete files wait in the form again
+  try {
+    const left = JSON.parse(root.dataset.open || "null");
+    if (left && left.token && left.files && left.files.length) {
+      transfer = left.token;
+      left.files.forEach(function (f) {
+        const item = rowFor(f.name, f.size);
+        item.state = "ready"; item.token = f.token; item.done = 1; item.note.textContent = T("Bereit");
+        wire(item);
+        items.push(item);
+      });
+    }
+  } catch (e) { /* nothing left */ }
 
   $(".sh-pick").addEventListener("click", function () { input.click(); });
   input.addEventListener("change", function () { add(input.files); input.value = ""; });
@@ -178,14 +273,12 @@
     form.scrollIntoView({ block: "nearest" });
   });
 
-  const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
-
+  // ---------------------------------------------------- uploading
   async function digest(buffer) {
     if (!window.crypto || !window.crypto.subtle) return "";
     const hash = new Uint8Array(await window.crypto.subtle.digest("SHA-256", buffer));
     return Array.prototype.map.call(hash, function (b) { return b.toString(16).padStart(2, "0"); }).join("");
   }
-
   async function sendPiece(token, index, blob) {
     const buffer = await blob.arrayBuffer();
     const headers = { "Accept": "application/json", "Content-Type": "application/octet-stream" };
@@ -194,77 +287,102 @@
     const res = await fetch("/drop/api/files/" + token + "/chunks/" + index, { method: "PUT", credentials: "same-origin", headers: headers, body: buffer });
     let data = {};
     try { data = await res.json(); } catch (e) { /* not JSON */ }
+    if (res.status === 401 && data.reauth) { window.location.href = data.reauth; throw new Error("reauth"); }
     if (!res.ok || data.ok === false) { const err = new Error(data.error || String(res.status)); err.server = res.status >= 400 && res.status < 500; throw err; }
     return data.received;
   }
-
-  async function upload(transfer, item, onBytes) {
-    const made = await call("/drop/api/transfers/" + transfer + "/files", { name: item.file.name, size: item.file.size });
-    item.token = made.token;
-    let next = 0, tries = 0;
-    while (next < made.chunks) {
-      try {
-        next = await sendPiece(made.token, next, item.file.slice(next * made.chunk, (next + 1) * made.chunk));
-        tries = 0;
-        item.bar.value = next / made.chunks;
-        onBytes(Math.min(next * made.chunk, item.file.size));
-      } catch (e) {
-        if (e.server || tries >= 8) throw e;
-        tries += 1;
-        item.note.textContent = T("Verbindung unterbrochen. Neuer Versuch …");
-        await sleep(Math.min(1000 * Math.pow(2, tries), 30000));
-        try {      // where does the server stand? a piece may have arrived although the answer did not
-          const at = await call("/drop/api/files/" + made.token, undefined, "GET");
-          next = at.received;
-        } catch (e2) { /* still away: the next round tries again */ }
-        item.note.textContent = "";
-      }
+  function ensure() {       // the page's own transfer, made with the first file
+    if (transfer) return Promise.resolve(transfer);
+    if (!opening) {
+      opening = call("/drop/api/transfers", { open: true }).then(function (d) { transfer = d.token; return transfer; })
+        .finally(function () { opening = null; });
     }
-    await call("/drop/api/files/" + made.token + "/finish");
-    item.note.textContent = T("Bereit");
+    return opening;
   }
-
-  window.addEventListener("beforeunload", function (ev) { if (busy) { ev.preventDefault(); ev.returnValue = ""; } });
-
-  form.addEventListener("submit", async function (ev) {
-    ev.preventDefault();
-    if (busy) return;
-    const to = Array.prototype.map.call(form.querySelectorAll("input[name=to]:checked"), function (el) { return Number(el.value); });
-    if (!to.length) { say(T("Bitte wähle mindestens einen Empfänger."), true); return; }
-    const good = picked.filter(function (p) { return !p.bad; });
-    if (!good.length) return;
-    busy = true; refresh();
-    form.classList.add("busy");
-    let lock = null;
-    try { if (navigator.wakeLock) lock = await navigator.wakeLock.request("screen"); } catch (e) { lock = null; }
-    const all = good.reduce(function (n, p) { return n + p.file.size; }, 0);
-    let before = 0, transfer = "";
+  async function upload(item) {
+    item.state = "up"; item.bar.hidden = false; item.note.textContent = "";
+    refresh();
     try {
-      transfer = (await call("/drop/api/transfers", { recipients: to, note: form.elements.note.value, days: Number(form.elements.days.value) })).token;
-      for (const item of good) {
-        item.bar.hidden = false; item.del.hidden = true;
-        await upload(transfer, item, function (bytes) {
-          say(T("Wird hochgeladen … {done} von {all}", { done: size(before + bytes), all: size(all) }) + " – " + T("Lass diese Seite offen, bis alles hochgeladen ist."));
-        });
-        before += item.file.size;
+      const made = await call("/drop/api/transfers/" + (await ensure()) + "/files", { name: item.file.name, size: item.file.size });
+      item.token = made.token;
+      let next = 0, tries = 0;
+      while (next < made.chunks && !item.cancelled) {
+        try {
+          next = await sendPiece(made.token, next, item.file.slice(next * made.chunk, (next + 1) * made.chunk));
+          tries = 0;
+          item.done = next / made.chunks; item.bar.value = item.done;
+          item.note.textContent = "";
+          refresh();
+        } catch (e) {
+          if (e.server || e.message === "reauth" || tries >= 8) throw e;
+          tries += 1;
+          item.note.textContent = T("Verbindung unterbrochen. Neuer Versuch …");
+          await sleep(Math.min(1000 * Math.pow(2, tries), 30000));
+          try {      // where does the server stand? a piece may have arrived although the answer did not
+            next = (await call("/drop/api/files/" + made.token, undefined, "GET")).received;
+          } catch (e2) { /* still away: the next round tries again */ }
+        }
       }
-      const sent = await call("/drop/api/transfers/" + transfer + "/send", { mail: root.dataset.mail === "1" });
-      busy = false;
-      if (sent.mail_error) {
-        say(T("Gesendet. Die Mail an die Empfänger konnte nicht gesendet werden:") + " " + sent.mail_error, true);
-        await sleep(4000);
-      } else say(T("Gesendet."));
+      if (item.cancelled) {
+        try { await call("/drop/api/files/" + made.token + "/remove"); } catch (e) { /* the app discards it after a day */ }
+        drop(item);
+        return;
+      }
+      await call("/drop/api/files/" + made.token + "/finish");
+      item.state = "ready"; item.done = 1; item.bar.hidden = true; item.note.textContent = T("Bereit");
+      aboard(item);
+    } catch (e) {
+      if (e.message === "reauth") return;      // complete files wait in the form after the sign-in
+      if (item.token) { try { await call("/drop/api/files/" + item.token + "/remove"); } catch (e2) { /* see above */ } }
+      item.state = "failed"; item.bar.hidden = true;
+      item.row.classList.add("bad");
+      item.note.textContent = T("Hochladen fehlgeschlagen:") + " " + (e.server ? e.message : T("Verbindung fehlgeschlagen"));
+      if (item.parcel) { item.parcel.remove(); item.parcel = null; }
+    }
+  }
+  async function pump() {
+    if (running) return;
+    running = true;
+    try { if (navigator.wakeLock) lock = await navigator.wakeLock.request("screen"); } catch (e) { lock = null; }
+    try {
+      for (let next = some(["wait"])[0]; next; next = some(["wait"])[0]) await upload(next);
+    } finally {
+      running = false;
+      if (lock) { try { await lock.release(); } catch (e) { /* gone already */ } lock = null; }
+      refresh();
+    }
+    if (armed) go();
+  }
+  window.addEventListener("beforeunload", function (ev) { if (some(["wait", "up"]).length && !sending) { ev.preventDefault(); ev.returnValue = ""; } });
+
+  // ------------------------------------------------------- sending
+  async function go() {
+    const to = Array.prototype.map.call(form.querySelectorAll("input[name=to]:checked"), function (el) { return Number(el.value); });
+    if (sending || !to.length || !some(["ready"]).length || some(["wait", "up", "failed"]).length) { armed = false; refresh(); return; }
+    sending = true; armed = false;
+    form.classList.add("busy");
+    refresh();
+    try {
+      const sent = await call("/drop/api/transfers/" + transfer + "/send",
+                              { recipients: to, note: form.elements.note.value, days: Number(form.elements.days.value), mail: root.dataset.mail === "1" });
+      form.classList.remove("is-loading", "is-loaded");
+      form.classList.add("is-leaving");            // the train leaves
+      if (sent.mail_error) say(T("Gesendet. Die Mail an die Empfänger konnte nicht gesendet werden:") + " " + sent.mail_error, true);
+      else say(T("Gesendet."));
+      await sleep(sent.mail_error ? 4000 : CALM ? 500 : 1900);
       window.location.href = "/shuttle/t/" + transfer;
     } catch (e) {
-      busy = false; refresh();
+      sending = false;
       form.classList.remove("busy");
-      good.forEach(function (p) { p.del.hidden = false; });
-      if (e.message === "reauth") return;      // what is uploaded waits under "Angefangen" until the sign-in is done
-      say(T("Hochladen fehlgeschlagen:") + " " + (e.server ? e.message : T("Verbindung fehlgeschlagen")), true);
-      if (transfer) { try { await call("/drop/api/transfers/" + transfer + "/remove"); } catch (e2) { /* the app discards it after a day */ } }
-    } finally {
-      if (lock) { try { await lock.release(); } catch (e) { /* gone already */ } }
+      refresh();
+      if (e.message !== "reauth") say(T("Nicht gespeichert:") + " " + (e.server ? e.message : T("Verbindung fehlgeschlagen")), true);
     }
+  }
+  form.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    if (sending || submit.disabled) return;
+    if (some(["wait", "up"]).length) { armed = !armed; refresh(); return; }
+    go();
   });
   refresh();
 })();

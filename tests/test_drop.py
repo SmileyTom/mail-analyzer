@@ -1275,3 +1275,38 @@ def test_a_file_known_as_malware_is_blocked_for_everybody(two):  # noqa: F811
     # the answer of the database, as it comes over the wire
     with pytest.raises(ValueError):
         dropscan.lookup("k", "kein-hash")
+
+
+def test_files_go_up_while_the_form_is_filled_in(two):  # noqa: F811
+    limits(two)
+    sign_in(two, 1)
+    page = two.get("/shuttle").text
+    assert "data-open='null'" in page and 'class="sh-scene"' in page
+    # the page's own transfer: made with the first file, the same one every time, nobody named yet
+    opened = two.post("/drop/api/transfers", headers=JSON, json={"open": True}).json()
+    token = opened["token"]
+    assert opened["files"] == [] and two.post("/drop/api/transfers", headers=JSON, json={"open": True}).json()["token"] == token
+    put = lambda name, body, finish=True: (  # noqa: E731
+        lambda made: (two.put(f"/drop/api/files/{made['token']}/chunks/0", headers=ORIGIN, content=body),
+                      finish and two.post(f"/drop/api/files/{made['token']}/finish", headers=JSON), made["token"])[-1]
+    )(two.post(f"/drop/api/transfers/{token}/files", headers=JSON, json={"name": name, "size": len(body)}).json())
+    put("eins.txt", b"eins")
+    put("halb.txt", b"halb", finish=False)
+    # not under "Angefangen": it is what the form shows. A page opened again finds the complete file
+    page = two.get("/shuttle").text
+    assert "Angefangen" not in page and f'"token": "{token}"' in page.replace('":"', '": "') and "eins.txt" in page
+    again = two.post("/drop/api/transfers", headers=JSON, json={"open": True}).json()
+    assert [f["name"] for f in again["files"]] == ["eins.txt"]               # what was left half-way is gone
+    # sending names the receivers, the sentence and the term
+    assert two.post(f"/drop/api/transfers/{token}/send", headers=JSON, json={"recipients": [], "days": 3}).status_code == 400
+    assert two.post(f"/drop/api/transfers/{token}/send", headers=JSON, json={"recipients": [1]}).status_code == 400
+    r = two.post(f"/drop/api/transfers/{token}/send", headers=JSON, json={"recipients": [2], "note": "Bitte sehr", "days": 3})
+    assert r.status_code == 200 and r.json()["item"]["note"] == "Bitte sehr"
+    with tenancy.system(), two.app.state.factory() as s:
+        t = s.scalar(select(DropTransfer).where(DropTransfer.token == token))
+        assert t.state == "ready" and t.recipients == [2] and t.days == 3 and [f.name for f in t.files] == ["eins.txt"]
+    sign_in(two, 2)
+    assert two.get("/drop/api/items", headers=JSON).json()["items"][0]["note"] == "Bitte sehr"
+    # the next file opens a new transfer
+    sign_in(two, 1)
+    assert two.post("/drop/api/transfers", headers=JSON, json={"open": True}).json()["token"] != token

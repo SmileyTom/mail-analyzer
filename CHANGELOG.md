@@ -41,6 +41,12 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   Optionally, and off until an admin enters a key of their own, the app asks an online database of known
   malware about the checksum of each file (nothing else leaves the installation); a file known as malware is
   blocked for everybody with the reason shown. A file the database does not know is never called clean.
+- **Shuttle: uploading starts when files are chosen.** On the Shuttle page files go up at once, while the
+  form is still being filled in and more files are added; "Send" names the recipients and sends – pressed
+  early, it sends as soon as everything is up. What was uploaded but not sent waits in the form. A stage in
+  the colours of the theme shows it: an electric train at its platform takes one parcel per file and leaves
+  when the transfer is sent; the line under the menu carries a light while files go up. The switch
+  "As attachment / By Shuttle" in the editor is a two-part button, Shuttle has a train as its icon.
 
 - **Address book: a tidier page.** Birthdays, sharing, tidying up, import and export and the trash are one
   row of links above the list; nothing is left below it. "Tidy up" collects the app's suggestions (possible

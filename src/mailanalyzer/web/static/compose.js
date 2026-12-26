@@ -367,6 +367,7 @@
     });
   }
   async function runUploads() {               // true: every file is stored (or was taken back)
+    document.documentElement.classList.add("sh-uploading");       // the line under the menu shows it
     while (uploads.length) {
       const up = uploads[0];
       status.textContent = T("Anhang wird hochgeladen …");
@@ -374,6 +375,7 @@
       uploads.shift();
     }
     status.textContent = "";
+    document.documentElement.classList.remove("sh-uploading");
     uploading = null;
   }
   function addFiles(files) {
@@ -435,6 +437,8 @@
     viaRow.querySelector(".att-via-choice").hidden = !sh.allowed;
     viaRow.querySelector(".att-days").hidden = !byShuttle();
     viaRow.querySelectorAll("input[name=via]").forEach(function (el) { el.checked = el.value === sh.via; });
+    attList.classList.toggle("via-shuttle", byShuttle());       // the files show how they will travel
+    viaRow.classList.toggle("via-shuttle", byShuttle());
     viaRow.querySelector(".att-via-note").textContent = byShuttle()
       ? T("Die Empfänger bekommen mit der Mail einen Link statt der Dateien. Die Dateien liegen verschlüsselt bei der App und verschwinden nach der Frist.")
       : !sh.allowed && held ? (sh.why || T("Per Shuttle gehen Dateien nur an Benutzer dieser Installation: Trage die Empfänger ein."))
@@ -451,6 +455,7 @@
       const tag = document.createElement("span");
       tag.className = f.ready ? "att-tag" : "att-why";
       tag.textContent = f.ready ? "Shuttle" : T("Nicht vollständig hochgeladen");
+      li.classList.add("in-shuttle");
       if (!f.ready) li.classList.add("failed");
       li.insertBefore(tag, li.lastChild);
       attList.insertBefore(li, before);

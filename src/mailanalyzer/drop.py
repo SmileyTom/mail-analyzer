@@ -608,7 +608,8 @@ def unfinished(s: Session) -> list[DropTransfer]:
     drafts = draft_tokens(s)
     return [row for row in s.scalars(select(DropTransfer).where(DropTransfer.owner_id == _me(),
                                                                 DropTransfer.state == "building")
-                                     .order_by(DropTransfer.id.desc())) if row.token not in drafts]
+                                     .order_by(DropTransfer.id.desc()))
+            if row.token not in drafts and row.recipients]       # without receivers: the one the form fills
 
 
 def address_of(config, uid: int) -> str | None:
@@ -668,6 +669,39 @@ def users_for(config, addresses: list[str]) -> list[int] | None:
         ids.add(uid)
     ids.discard(me)
     return sorted(ids) if ids and len(ids) <= MAX_RECIPIENTS else None
+
+
+def form_transfer(s: Session) -> DropTransfer | None:
+    """The transfer my Shuttle page fills, if there is one."""
+    drafts = draft_tokens(s)
+    return next((t for t in s.scalars(select(DropTransfer).where(
+        DropTransfer.owner_id == _me(), DropTransfer.state == "building").order_by(DropTransfer.id.desc()))
+        if not t.recipients and t.token not in drafts), None)
+
+
+def open_form(s: Session, config) -> DropTransfer:
+    """The transfer the Shuttle page uploads into while its form is still being filled in:
+    one per user, without receivers yet (they are named when it is sent). What is left in it
+    from a page that was closed in the middle of an upload goes; complete files stay."""
+    row = form_transfer(s)
+    if row is None:
+        return for_draft(s, config, None, make=True)
+    row.created_at = utcnow()           # in use: a day from now, not from when it was first opened
+    return row
+
+
+def address(s: Session, config, transfer: DropTransfer, recipients, note: str = "", days=None) -> None:
+    """Who gets a transfer, the sentence that goes with it and its term – named when it is sent."""
+    me = _me()
+    try:
+        ids = sorted({int(r) for r in recipients or []})
+    except (TypeError, ValueError):
+        raise DropError("Empfänger nicht gefunden") from None
+    if not ids:
+        raise DropError("Bitte wähle mindestens einen Empfänger.")
+    if me in ids or len(ids) > MAX_RECIPIENTS or set(_labels(s, ids)) != set(ids):
+        raise DropError("Empfänger nicht gefunden")
+    transfer.recipients, transfer.note, transfer.days = ids, str(note or "").strip()[:MAX_NOTE], _days(config, days)
 
 
 def for_draft(s: Session, config, token: str | None, make: bool = False) -> DropTransfer | None:

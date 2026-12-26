@@ -93,13 +93,25 @@ def create(request: Request, body: dict = Body(default_factory=dict)):
     closed = _closed(request)
     if closed is not None:
         return closed
+    ids: list[str] = []
     try:
         with session_scope(request.app.state.factory) as s:
-            row = drop.create(s, request.app.state.config, body.get("recipients") or [], body.get("note") or "",
-                              body.get("days"))
-            return {"ok": True, "token": row.token, "days": row.days}
+            if body.get("open"):
+                # the page's own transfer: files go up while the form is still being filled in
+                row = drop.open_form(s, request.app.state.config)
+                for f in [f for f in row.files if f.state != "ready"]:
+                    ids += drop.drop_file(s, f)
+                s.flush()
+                out = {"ok": True, "token": row.token, "days": row.days,
+                       "files": [{"token": f.token, "name": f.name, "size": f.size} for f in row.files]}
+            else:
+                row = drop.create(s, request.app.state.config, body.get("recipients") or [], body.get("note") or "",
+                                  body.get("days"))
+                out = {"ok": True, "token": row.token, "days": row.days}
     except drop.DropError as exc:
         return _fail(request, exc)
+    _forget(request, ids)
+    return out
 
 
 @router.post("/drop/api/transfers/{token}/files")
@@ -194,7 +206,11 @@ def send(request: Request, token: str, body: dict = Body(default_factory=dict)):
         return JSONResponse({"ok": False, "reauth": "/login?reauth=send&next=/shuttle"}, status_code=401)
     try:
         with session_scope(request.app.state.factory) as s:
-            shown = _show(drop.send(s, request.app.state.config, drop.building(s, token)))
+            row = drop.building(s, token)
+            if "recipients" in body:        # named only now: the files went up while the form was filled in
+                drop.address(s, request.app.state.config, row, body.get("recipients"), body.get("note") or "",
+                             body.get("days"))
+            shown = _show(drop.send(s, request.app.state.config, row))
     except drop.DropError as exc:
         return _fail(request, exc)
     out = {"ok": True, "item": shown, "mail": False}
@@ -358,7 +374,10 @@ def _page(request: Request, focus: str = ""):
                      days_left=max(left.days, 0), hours_left=max(int(left.total_seconds() // 3600), 0),
                      size=sum(int(f.get("size") or 0) for f in d["files"]))
             return d
+        mine = drop.form_transfer(s)
         ctx = {
+            "open_form": {"token": mine.token, "files": [{"token": f.token, "name": f.name, "size": f.size}
+                                                         for f in mine.files if f.state == "ready"]} if mine else None,
             "ui": ui, "got": [view(r) for r in rows if r.role == "recipient"],
             "sent": [view(r) for r in rows if r.role == "sender"],
             "unfinished": [{"token": t.token, "files": [{"name": f.name, "size": f.size, "state": f.state} for f in t.files],

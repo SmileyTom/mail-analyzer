@@ -100,14 +100,15 @@
     </ul>
     {% if shuttle %}
     <div class="att-via" hidden data-state='{{ shuttle|tojson }}'>
-      <span class="att-via-choice" role="radiogroup" aria-label="{{ _("So reisen die Dateien") }}">
-        <label><input type="radio" name="via" value="attach"> {{ _("Als Anhang") }}</label>
-        <label><input type="radio" name="via" value="shuttle"> {{ _("Per Shuttle") }}</label>
+      <span class="att-via-choice seg" role="radiogroup" aria-label="{{ _("So reisen die Dateien") }}">
+        <label class="seg-opt"><input type="radio" name="via" value="attach">{{ icon("clip") }} <span>{{ _("Als Anhang") }}</span></label>
+        <label class="seg-opt"><input type="radio" name="via" value="shuttle">{{ icon("shuttle") }} <span>{{ _("Per Shuttle") }}</span></label>
       </span>
       <label class="att-days">{{ _("Verfügbar für") }}
         <select name="drop_days">{% for n in shuttle.days %}<option value="{{ n }}"{% if n == shuttle.day %} selected{% endif %}>{% if n == 1 %}{{ _("1 Tag") }}{% elif n == 365 %}{{ _("1 Jahr") }}{% else %}{{ _("{n} Tage", n=n) }}{% endif %}</option>{% endfor %}</select></label>
       {{ help_link("shuttle") }}
-      <p class="muted small att-via-note"></p>
+      <a class="small att-via-prefs" href="/shuttle#prefs">{{ _("Voreinstellung ändern") }}</a>
+      <p class="small att-via-note"></p>
     </div>
     {% endif %}
     <p class="muted hint">{{ _("Dateien kannst du auch ins Fenster ziehen oder einfügen – höchstens {mb} MB, {n} Dateien.", mb="%g"|format(limits.max_attachment_mb), n=limits.max_attachments) }}

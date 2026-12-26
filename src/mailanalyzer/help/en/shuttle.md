@@ -18,20 +18,21 @@ Shuttle works between the users of one installation. To addresses outside you se
 
 Open **Shuttle** in the sidebar.
 
-1. Under **Quick sharing**, choose the files, or drag them anywhere into the window.
-2. Choose who gets them.
-3. Choose how long they are available and, if you like, add a sentence.
-4. **Send.**
+1. Under **Quick sharing**, choose the files or drag them anywhere into the window. The upload starts at once.
+2. Meanwhile choose who gets them and how long they stay available, and add a sentence if you like. You can
+   add more files at any time.
+3. **Send.** If you press it while files are still going up, the transfer goes out by itself as soon as
+   everything is there.
 
-The files are uploaded in pieces. If the connection breaks, the app goes on where it was. Keep the page
-open until everything is uploaded. On a phone or tablet the upload stops as soon as you leave the app.
+Files are uploaded in pieces. If the connection breaks, the app goes on where it was. Keep the page open
+until everything is uploaded. On phones and tablets the upload stops as soon as you leave the app.
 
 If one of your mailboxes can send, the app writes the recipients a mail with a link from there. It then
 sits with your sent mail like any other. Otherwise the recipients see the files in Shuttle and get a
 [notification](notifications), if they set one up.
 
-What you started but did not send is listed under **Started**. There you send it after all or discard it.
-After 24 hours the app discards it by itself.
+What you uploaded but did not send yet waits in the form, also when you close the page in between. After
+24 hours the app discards it by itself.
 
 ## When writing a mail {#mail}
 

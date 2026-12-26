@@ -1,0 +1,69 @@
+{# The stage of the Shuttle page: an electric train at its platform. While files go up, the doors
+   are open and one parcel per file travels along the platform (the script places them by how far
+   each upload is); when the transfer is sent, the train leaves. Colours come from the theme
+   (classes, set in app.css); only positions and opacity ever move. Decoration: hidden from
+   screen readers, the status line next to it says the same in words. #}
+<svg class="sh-scene" viewBox="0 0 800 240" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
+  <path class="s-hill" d="M0 204V182Q110 148 250 172T520 162T800 176V204Z"/>
+  <g class="s-clouds">
+    <g class="s-cloud c1"><rect x="70" y="34" width="84" height="16" rx="8"/><rect x="94" y="24" width="40" height="16" rx="8"/></g>
+    <g class="s-cloud c2"><rect x="420" y="62" width="110" height="18" rx="9"/><rect x="448" y="51" width="50" height="17" rx="8"/></g>
+    <g class="s-cloud c3"><rect x="660" y="28" width="70" height="14" rx="7"/><rect x="678" y="20" width="32" height="13" rx="6"/></g>
+  </g>
+  {# overhead line and its masts #}
+  <path class="s-wire" d="M0 52H800"/>
+  <path class="s-mast" d="M236 204V40M236 46h26v8M560 204V40M560 46h26v8"/>
+  {# track #}
+  <path class="s-sleepers" d="M0 207H800"/>
+  <path class="s-rail" d="M0 201H800"/>
+  {# signal #}
+  <path class="s-mast" d="M766 201V128"/>
+  <rect class="s-sigbox" x="756" y="96" width="20" height="36" rx="5"/>
+  <circle class="s-sig red" cx="766" cy="106" r="5"/><circle class="s-sig green" cx="766" cy="122" r="5"/>
+  <g class="s-train">
+    {# current collector #}
+    <path class="s-panto" d="M470 104l18-26-16-24M506 104l-18-26 16-24M458 54h60"/>
+    <rect class="s-roofbox" x="380" y="96" width="64" height="9" rx="3"/>
+    <rect class="s-roofbox" x="560" y="97" width="44" height="8" rx="3"/>
+    {# wheels #}
+    <g class="s-wheel w1"><circle cx="338" cy="191" r="9"/><path d="M338 182v18M329 191h18"/></g>
+    <g class="s-wheel w2"><circle cx="376" cy="191" r="9"/><path d="M376 182v18M367 191h18"/></g>
+    <g class="s-wheel w3"><circle cx="612" cy="191" r="9"/><path d="M612 182v18M603 191h18"/></g>
+    <g class="s-wheel w4"><circle cx="650" cy="191" r="9"/><path d="M650 182v18M641 191h18"/></g>
+    <path class="s-bogie" d="M322 184h70M596 184h70"/>
+    {# body #}
+    <path class="s-body" d="M300 182V120Q300 104 316 104H640Q690 104 722 150Q734 168 734 182Z"/>
+    <path class="s-skirt" d="M300 170H732Q734 176 734 182H300Z"/>
+    <path class="s-under" d="M408 182h46v9h-46zM470 182h30v7h-30zM520 182h52v9h-52z"/>
+    <path class="s-step" d="M326 172h64"/>
+    <path class="s-stripe" d="M300 159H727"/>
+    <path class="s-roofline" d="M318 110H636"/>
+    {# doorway (dark inside) and its two leaves #}
+    <rect class="s-doorway" x="330" y="114" width="56" height="56" rx="3"/>
+    <g class="s-leaf left"><rect x="330" y="114" width="28" height="56" rx="2"/><rect class="s-pane" x="336" y="120" width="16" height="22" rx="2"/></g>
+    <g class="s-leaf right"><rect x="358" y="114" width="28" height="56" rx="2"/><rect class="s-pane" x="364" y="120" width="16" height="22" rx="2"/></g>
+    {# windows #}
+    <g class="s-window"><rect x="404" y="118" width="40" height="28" rx="5"/><rect x="452" y="118" width="40" height="28" rx="5"/><rect x="500" y="118" width="40" height="28" rx="5"/><rect x="548" y="118" width="40" height="28" rx="5"/><rect x="596" y="118" width="40" height="28" rx="5"/></g>
+    <path class="s-window" d="M648 118H662Q686 122 704 150H648Z"/>
+    <path class="s-glint" d="M412 124l10 16M460 124l10 16M508 124l10 16M556 124l10 16M604 124l10 16"/>
+    <path class="s-vent" d="M388 100h48M566 101h32"/>
+    <rect class="s-dest" x="644" y="108" width="26" height="7" rx="2"/>
+    <path class="s-handle" d="M394 138v20"/>
+    <circle class="s-head" cx="725" cy="165" r="4.5"/>
+    <circle class="s-tail" cx="305" cy="165" r="3"/>
+    <path class="s-coupler" d="M734 178h8M292 178h8"/>
+  </g>
+  {# platform, in front of the train's wheels #}
+  <path class="s-platform" d="M0 184H410V204H0Z"/>
+  <path class="s-edge" d="M0 186H410"/>
+  <path class="s-mast" d="M40 184V104M40 104h22"/>
+  <circle class="s-lamp" cx="64" cy="106" r="5"/>
+  {# a clock on the mast, a bench #}
+  <circle class="s-clock" cx="236" cy="96" r="13"/><path class="s-hands" d="M236 96V87M236 96l7 4"/>
+  <path class="s-bench" d="M250 172h52M256 172v12M296 172v12M250 160v12"/>
+  <path class="s-mast" d="M150 184V150"/>
+  <rect class="s-sign" x="112" y="118" width="76" height="32" rx="6"/>
+  <text class="s-count" x="150" y="140" text-anchor="middle"></text>
+  <g class="s-parcels"></g>
+  <g class="s-done"><circle cx="400" cy="120" r="34"/><path d="M382 120l13 13 24-27"/></g>
+</svg>
