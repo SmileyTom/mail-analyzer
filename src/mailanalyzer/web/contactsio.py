@@ -18,6 +18,7 @@ from sqlalchemy.orm import selectinload
 from starlette.concurrency import run_in_threadpool
 
 from .. import contactcsv, contactedit as ce, contactimport as ci, contactphoto as photos, contacts as cs, tenancy, vcard
+from .. import contacttidy as tidying
 from ..db import session_scope
 from ..i18n import t as translate
 from ..models import Contact, ContactAddress, ContactDomain, ContactImport, ContactPhoto, Tag, utcnow
@@ -265,19 +266,66 @@ def contact_photo_remove(request: Request, contact_id: int):
 @router.get("/contacts/duplicates")
 def duplicates_page(request: Request):
     with request.app.state.factory() as s:
-        groups = ci.duplicates(s)
+        still, left = tidying.suggestions(s)
+        groups = [{**g, "mark": mark} for mark, g in still["duplicates"]]
         names = dict(s.execute(select(Contact.id, Contact.name)).all())
         return _templates().TemplateResponse(request, "contacts_duplicates.html", {
-            "groups": groups, "names": names, "last": ce.last_merge(s),
+            "groups": groups, "names": names, "last": ce.last_merge(s), "left": left["duplicates"],
             "ui": effective_ui(s, request.app.state.config)})
+
+
+# ------------------------------------------------------------------ tidying
+TIDY_PAGES = {"domains": "/contacts/merge", "duplicates": "/contacts/duplicates", "names": "/contacts/names"}
+
+
+@router.get("/contacts/tidy")
+def tidy_page(request: Request):
+    """What the app suggests for the address book, in one place – and what was left as it is."""
+    with request.app.state.factory() as s:
+        still, left = tidying.suggestions(s)
+        return _templates().TemplateResponse(request, "contacts_tidy.html", {
+            "open": {k: len(v) for k, v in still.items()}, "left": left, "last": ce.last_merge(s),
+            "ui": effective_ui(s, request.app.state.config)})
+
+
+@router.post("/contacts/tidy/leave")
+async def tidy_leave(request: Request):
+    form = await request.form(max_fields=5000)
+    kind = str(form.get("kind") or "")
+    if kind not in tidying.KINDS:
+        return _back(None, error="Ungültige Angabe")
+    with session_scope(request.app.state.factory) as s:
+        tidying.leave(s, kind, [str(m)[:32] for m in form.getlist("mark")])
+    return RedirectResponse(TIDY_PAGES[kind], status_code=303)
+
+
+@router.post("/contacts/tidy/again")
+async def tidy_again(request: Request):
+    form = await request.form()
+    kind = str(form.get("kind") or "")
+    if kind not in tidying.KINDS:
+        return _back(None, error="Ungültige Angabe")
+    with session_scope(request.app.state.factory) as s:
+        tidying.suggest_again(s, kind)
+    return RedirectResponse(TIDY_PAGES[kind], status_code=303)
+
+
+# -------------------------------------------------------- import and export
+@router.get("/contacts/io")
+def io_page(request: Request, tag: str = ""):
+    with request.app.state.factory() as s:
+        chosen = s.get(Tag, int(tag)) if tag.isdigit() and len(tag) < 10 else None
+        return _templates().TemplateResponse(request, "contacts_io.html", {
+            "imports": ci.recent(s), "tag": chosen, "ui": effective_ui(s, request.app.state.config)})
 
 
 # --------------------------------------------------------------- name parts
 @router.get("/contacts/names")
 def names_page(request: Request, saved: int = 0):
     with request.app.state.factory() as s:
+        still, left = tidying.suggestions(s)
         return _templates().TemplateResponse(request, "contacts_names.html", {
-            "rows": ci.name_suggestions(s)[:1000], "saved": saved,
+            "rows": [row for _, row in still["names"]][:1000], "saved": saved, "left": left["names"],
             "ui": effective_ui(s, request.app.state.config)})
 
 
@@ -287,6 +335,9 @@ async def names_save(request: Request):
     ids = {int(x) for x in form.getlist("id") if str(x).isdigit() and len(str(x)) < 12}
     done = 0
     with session_scope(request.app.state.factory) as s:
+        if form.get("action") == "leave":       # these names are meant as they are: not suggested again
+            tidying.leave(s, "names", [tidying.name_mark(c) for c, _, _ in ci.name_suggestions(s) if c.id in ids])
+            return RedirectResponse("/contacts/names", status_code=303)
         for c, given, family in ci.name_suggestions(s):
             if c.id in ids:
                 c.given_name, c.family_name, c.updated_at = given[:128], family[:128], utcnow()

@@ -620,6 +620,13 @@ contact-import-tags:
     App deshalb nur auf Wunsch als Tags.
   more: contacts#import
 
+contact-tidy:
+  title: Aufräumen
+  text: >-
+    Sammelt die Vorschläge der App: mögliche Dubletten, Kontakte derselben Domain, Namen ohne
+    Vor- und Nachname. Mit „So lassen“ schlägt die App etwas nicht wieder vor.
+  more: contacts#aufraeumen
+
 contact-duplicates:
   title: Mögliche Dubletten
   text: >-

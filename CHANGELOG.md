@@ -42,6 +42,11 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   malware about the checksum of each file (nothing else leaves the installation); a file known as malware is
   blocked for everybody with the reason shown. A file the database does not know is never called clean.
 
+- **Address book: a tidier page.** Birthdays, sharing, tidying up, import and export and the trash are one
+  row of links above the list; nothing is left below it. "Tidy up" collects the app's suggestions (possible
+  duplicates, contacts of one domain, names to split) on one page, with one number for what is open. A
+  suggestion that is meant as it is can be left: it is not made again and not counted, until it changes.
+  Import and export have a page of their own.
 - **Address book: you choose which contacts go to your devices.** A switch per contact, two actions for a
   selection of contacts and two filters in the list decide what phones and tablets are given; a contact
   taken off the devices disappears there with the next exchange and stays in the app as it is. Each user

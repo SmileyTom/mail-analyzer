@@ -396,7 +396,8 @@ def test_import_with_preview_and_undo_in_the_browser(client):
     assert "imported=1&added=1" in done
     assert client.get(where, follow_redirects=False).status_code == 303          # the file is gone
     page = client.get(done).text
-    assert "Import abgeschlossen. Neu: 1, ergänzt: 1." in page and "Import rückgängig" in page and "telefon.vcf" in page
+    assert "Import abgeschlossen. Neu: 1, ergänzt: 1." in page and "Import rückgängig" in page
+    assert "telefon.vcf" in client.get("/contacts/io").text          # the recent imports are with import and export
     with client.app.state.factory() as s:
         anna = s.scalar(select(Contact).where(Contact.name == "Anna Berg"))
         assert anna.photo_sha and anna.birthday == "--05-17"
@@ -468,7 +469,7 @@ def test_possible_duplicates_and_the_same_person_as_one(client):
         assert [(g["why"], set(g["ids"])) for g in groups] == [("name", {a.id, b.id}), ("number", {b.id, c.id})]
     page = client.get("/contacts/duplicates").text
     assert "gleicher Name" in page and "gleiche Nummer" in page and f"/contacts/merge?ids={ids[0]},{ids[1]}" in page
-    assert "Mögliche Dubletten" in client.get("/contacts").text
+    assert "Mögliche Dubletten" in client.get("/contacts/tidy").text and "/contacts/tidy" in client.get("/contacts").text
     page = client.get(f"/contacts/merge?ids={ids[0]},{ids[1]}").text
     assert "Dieselbe Person?" in page and 'name="person" value="1"' in page
     r = client.post("/contacts/merge", headers=ORIGIN, follow_redirects=False,

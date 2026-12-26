@@ -90,7 +90,7 @@ es, mit **Foto entfernen** nimmst du es weg.
 
 ## Geburtstage {#geburtstage}
 
-Den Geburtstag trägst du beim Kontakt ein, mit Jahr oder ohne. **Geburtstage …** im Adressbuch zeigt die
+Den Geburtstag trägst du beim Kontakt ein, mit Jahr oder ohne. **Geburtstage** im Adressbuch zeigt die
 Liste: der nächste zuerst, mit Datum und – wenn das Jahr bekannt ist – dem Alter, das die Person erreicht.
 
 Unter **Erinnern** stellst du ein, was die App tut. Beides ist anfangs aus:
@@ -115,8 +115,8 @@ Die Geburtstage lassen sich auch als [Kalender abonnieren](devices#kalender).
 
 ## Kontakte zusammenfassen {#zusammenfassen}
 
-Stehen mehrere Kontakte mit derselben Domain im Adressbuch, machst du daraus einen: im Adressbuch über
-**Kontakte zusammenfassen …** oder beim Kontakt selbst. Die App zeigt vorher alle Kontakte, die zusammenkommen.
+Stehen mehrere Kontakte mit derselben Domain im Adressbuch, machst du daraus einen: im Adressbuch unter
+[Aufräumen](#aufraeumen) oder beim Kontakt selbst. Die App zeigt vorher alle Kontakte, die zusammenkommen.
 Du kannst einzelne abwählen und den Namen festlegen. Unterdomains zählen zur Hauptdomain.
 
 - **Adressen** behalten ihre erwartete Bestätigung. Der bisherige Name des Kontakts steht danach als
@@ -238,7 +238,7 @@ Eine entfernte Adresse nimmt die App nicht wieder auf, bis du sie bei der Domain
 
 ## Import {#import}
 
-Unten im Adressbuch unter **Import und Export** wählst du eine Datei und klickst auf **Prüfen …**.
+Im Adressbuch unter **Import und Export** wählst du eine Datei und klickst auf **Prüfen …**.
 Die App liest zwei Arten von Dateien, wie Adressbuch-Programme, Mail-Dienste und Telefone sie
 exportieren:
 
@@ -277,15 +277,32 @@ und auch ein neu angelegter Kontakt, den du bearbeitet oder mit einem anderen zu
 
 ## Mögliche Dubletten {#dubletten}
 
-Gibt es Kontakte mit demselben Namen oder einer gemeinsamen Telefonnummer, steht im Adressbuch
-**Mögliche Dubletten …** – typischerweise nach einem Import. Die App fasst nichts von selbst zusammen: Du öffnest eine Gruppe, wählst die Kontakte und
+Gibt es Kontakte mit demselben Namen oder einer gemeinsamen Telefonnummer, stehen sie im Adressbuch unter
+[Aufräumen](#aufraeumen) bei **Mögliche Dubletten** – typischerweise nach einem Import. Die App fasst nichts von selbst zusammen: Du öffnest eine Gruppe, wählst die Kontakte und
 den Namen und klickst auf **Zusammenfassen**. Anders als beim [Zusammenfassen einer Domain](#zusammenfassen)
 gelten die Kontakte hier als dieselbe Person: Vorname, Nachname, Firma, Geburtstag und Foto übernimmt
 der Kontakt, der bleibt, wo sie ihm fehlen, und keine Angabe bekommt einen früheren Namen als
 Bezeichnung. **Rückgängig** geht für das letzte Zusammenfassen.
 
-Sortierst du nach Nachname, bietet **Vor- und Nachnamen übernehmen …** für Kontakte mit einem Namen aus
+Unter [Aufräumen](#aufraeumen) bietet **Vor- und Nachnamen übernehmen** für Kontakte mit einem Namen aus
 zwei oder drei Wörtern eine Aufteilung an. Du kreuzt an, wo sie stimmt; bei einer Firma lässt du sie weg.
+
+## Aufräumen {#aufraeumen}
+
+**Aufräumen** über der Liste sammelt, was die App für dein Adressbuch vorschlägt: mögliche Dubletten,
+Kontakte mit derselben Domain und Namen, die sich in Vor- und Nachname teilen lassen. Die Zahl daneben
+zählt die offenen Vorschläge. Die App ändert nichts von selbst.
+
+Ist etwas so gewollt – zwei Personen heißen gleich, zwei Kontakte einer Firma sollen getrennt bleiben, ein
+Name soll nicht geteilt werden –, klickst du beim Vorschlag auf **So lassen**. Die App schlägt es dann nicht
+wieder vor und zählt es nicht mehr mit; beim Kontakt selbst entfällt auch der Hinweis auf weitere Kontakte
+der Domain. Das gilt nur für dich.
+
+- Ändert sich ein Vorschlag, ist er neu: Kommt ein weiterer Kontakt mit demselben Namen, derselben Nummer
+  oder derselben Domain dazu, oder änderst du den Namen, schlägt die App ihn wieder vor.
+- Bei einem Anbieter von Postfächern für viele gilt **So lassen** für die ganze Domain, auch wenn später
+  weitere Kontakte dazukommen.
+- **Wieder vorschlagen** unter der jeweiligen Liste holt alles zurück, was du dort so gelassen hast.
 
 ## Export (vCard) {#vcard}
 
@@ -301,7 +318,7 @@ andere Installation bringt.
 ## Kontakte teilen {#teilen}
 
 Nutzen mehrere Personen die Installation, können sie einander Kontakte freigeben. Im Adressbuch führt
-**Kontakte teilen …** zur Übersicht.
+**Teilen** zur Übersicht.
 
 **Zuerst die Verbindung, einmal:** Du klickst bei einem Benutzer auf **Teilen anfragen**. Nimmt er an,
 könnt ihr beide einander freigeben, ohne weitere Rückfrage.
@@ -321,7 +338,7 @@ könnt ihr beide einander freigeben, ohne weitere Rückfrage.
 |---|---|
 | ein einzelner Kontakt | auf der Seite des Kontakts unter **Freigabe** |
 | mehrere Kontakte | im Adressbuch **Auswählen**, die Kontakte ankreuzen, Benutzer und Art wählen, **Teilen** |
-| das ganze Adressbuch | unter **Kontakte teilen …** beim Benutzer; neue Kontakte sind dann von selbst geteilt |
+| das ganze Adressbuch | unter **Teilen** beim Benutzer; neue Kontakte sind dann von selbst geteilt |
 
 Jeweils **zum Lesen** oder **zum Bearbeiten**. Eine Angabe am einzelnen Kontakt gilt für ihn anstelle der
 Angabe für das ganze Adressbuch. Was du freigibst, steht sofort im Adressbuch des anderen.
@@ -378,7 +395,7 @@ Kontakte, die das Suchfeld gerade zeigt; was du danach wegfilterst, ist nicht me
 Einen Kontakt zu löschen entfernt nur den Eintrag – die Mails bleiben. Der Kontakt verschwindet sofort
 aus dem Adressbuch, aus den Vorschlägen beim Schreiben und aus der Bewertung neuer Mails.
 
-Er liegt dann 30 Tage unter **Zuletzt gelöscht** unten im Adressbuch. Von dort holst du ihn mit
+Er liegt dann 30 Tage unter **Zuletzt gelöscht** im Adressbuch. Von dort holst du ihn mit
 **Wiederherstellen** zurück, mit allem, was er hatte: Adressen mit ihrer erwarteten Bestätigung, Tags,
 Domains, Nummern, Anschriften und Foto. Steht eine seiner Adressen oder Domains inzwischen bei einem
 anderen Kontakt, bleibt sie dort; die App nennt sie dir.

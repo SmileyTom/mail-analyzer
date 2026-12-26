@@ -88,7 +88,7 @@ On the page of the contact, **Add photo …** adds a picture, **Change photo …
 
 ## Birthdays {#geburtstage}
 
-You enter the birthday at the contact, with or without the year. **Birthdays …** in the address book shows
+You enter the birthday at the contact, with or without the year. **Birthdays** in the address book shows
 the list: the next one first, with the date and – where the year is known – the age the person reaches.
 
 Under **Remind** you choose what the app does. Both are off at first:
@@ -112,7 +112,7 @@ The birthdays can also be [subscribed to as a calendar](devices#kalender).
 
 ## Merging contacts {#zusammenfassen}
 
-If several contacts share a domain, you can make one of them: in the address book with **Merge contacts …**, or
+If several contacts share a domain, you can make one of them: in the address book under [Tidy up](#aufraeumen), or
 on the page of a contact. The app first shows all contacts that come together. You can untick some and
 choose the name. Subdomains count to the main domain.
 
@@ -231,7 +231,7 @@ The app doesn't add a removed address again until you allow it again at the doma
 
 ## Import {#import}
 
-At the bottom of the address book, under **Import and export**, choose a file and click **Check …**.
+In the address book, under **Import and export**, choose a file and click **Check …**.
 The app reads two kinds of files as address book programs, mail services and phones export them:
 
 | File | What the app reads from it |
@@ -268,14 +268,31 @@ contact that you have edited or merged with another one.
 
 ## Possible duplicates {#dubletten}
 
-If there are contacts with the same name or a telephone number in common, the address book shows
-**Possible duplicates …** – typically after an import. The app merges nothing by itself: you open a group, choose the contacts and the name and click
+If there are contacts with the same name or a telephone number in common, they are in the address book under
+[Tidy up](#aufraeumen) at **Possible duplicates** – typically after an import. The app merges nothing by itself: you open a group, choose the contacts and the name and click
 **Merge**. Unlike [merging a domain](#zusammenfassen), the contacts count as the same person here: the
 contact that stays takes given name, family name, organisation, birthday and photo where it lacks them,
 and no detail gets a former name as its label. **Undo** works for the last merge.
 
-If you sort by family name, **Take over given and family names …** offers a split for contacts with a name
+Under [Tidy up](#aufraeumen), **Take over given and family names** offers a split for contacts with a name
 of two or three words. You tick where it is right; for a company you leave it out.
+
+## Tidying up {#aufraeumen}
+
+**Tidy up** above the list collects what the app suggests for your address book: possible duplicates,
+contacts that share a domain, and names that can be split into given and family name. The number next to
+it counts the open suggestions. The app changes nothing by itself.
+
+If something is meant as it is – two people have the same name, two contacts of a company are to stay
+apart, a name is not to be split – click **Leave as it is** at the suggestion. The app then does not suggest
+it again and no longer counts it; on the contact's own page the hint on other contacts of the domain is
+gone, too. This applies to you only.
+
+- A suggestion that changes is a new one: if another contact with the same name, the same number or the
+  same domain joins, or you change the name, the app suggests it again.
+- For a provider of mailboxes for many people, **Leave as it is** applies to the whole domain, even if
+  more contacts join later.
+- **Suggest again** below each list brings back everything you left as it is there.
 
 ## Export (vCard) {#vcard}
 
@@ -291,7 +308,7 @@ to another installation.
 ## Sharing contacts {#teilen}
 
 If several people use the installation, they can share contacts with each other. In the address book,
-**Sharing contacts …** leads to the overview.
+**Sharing** leads to the overview.
 
 **First the connection, once:** you click **Ask to share** at a user. If they accept, both of you can
 share with each other, without any further question.
@@ -310,7 +327,7 @@ share with each other, without any further question.
 |---|---|
 | a single contact | on the page of the contact under **Sharing** |
 | several contacts | in the address book **Select**, tick the contacts, choose user and kind, **Share** |
-| the whole address book | under **Sharing contacts …** at the user; new contacts are then shared by themselves |
+| the whole address book | under **Sharing** at the user; new contacts are then shared by themselves |
 
 Each **for reading** or **for editing**. A choice at the single contact applies to it instead of the choice
 for the whole address book. What you share is in the other one's address book at once.
@@ -368,7 +385,7 @@ what you filter away afterwards is no longer selected.
 Deleting a contact only removes the entry – the messages stay. The contact disappears at once from the
 address book, from the suggestions when writing and from the rating of new mail.
 
-It then stays under **Recently deleted** at the bottom of the address book for 30 days. From there
+It then stays under **Recently deleted** in the address book for 30 days. From there
 **Restore** brings it back with everything it had: addresses with their expected authentication, tags,
 domains, numbers, postal addresses and photo. If one of its addresses or domains belongs to another
 contact by now, it stays there; the app tells you which.

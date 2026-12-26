@@ -256,7 +256,7 @@ def test_merge_page(client):  # noqa: F811
             person(s, f"G{i}", f"g{i}@gmail.com")
         s.commit()
         was = picture(s)
-    assert "/contacts/merge" in client.get("/contacts").text
+    assert "/contacts/tidy" in client.get("/contacts").text and "/contacts/merge" in client.get("/contacts/tidy").text
     page = client.get("/contacts/merge").text
     assert page.index("firma.example") < page.index("gmail.com")
     page = client.get("/contacts/merge?domain=firma.example").text

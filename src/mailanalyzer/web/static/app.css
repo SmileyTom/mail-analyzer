@@ -1442,7 +1442,7 @@ h3.s-section { font-size: 1.1429rem; margin: 28px 0 6px; max-width: 760px; }
 .contacts { --ab-w: 820px; }
 .contacts .notice, .contacts .s-intro, .contacts .s-group, .contacts .s-panel, .contacts .ab-head, .contacts .ab-list,
 .contacts .ab-view, .contacts .ab-bulk-bar { max-width: var(--ab-w); }
-.ab-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.ab-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .ab-head h1 { margin: 0; }
 .ab-total { font-size: 1.0714rem; font-weight: normal; }
 .ab-search { flex: 0 1 320px; }
@@ -1514,6 +1514,11 @@ h3.s-section { font-size: 1.1429rem; margin: 28px 0 6px; max-width: 760px; }
   .contacts .ab-addr .sr-control { justify-content: flex-start; }
   .ab-addr-fields input[type=text], .ab-addr-fields input[type=email], .ab-addr-fields select { width: 100%; }
 }
+.ab-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; margin: 0 0 12px; max-width: var(--ab-w); }
+.ab-link { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.ab-count { font-size: 0.8214rem; padding: 0 7px; border-radius: 999px; background: var(--bg2); border: 1px solid var(--line); color: var(--fg); white-space: nowrap; }
+.ab-tidy .ab-row, .ab-list .ab-row form { align-items: center; }
+.ab-left { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; }
 .ab-merge { margin: 0 0 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .ab-name-plain { font-weight: 600; }
 .contacts .ab-main .tag + .tag { margin-left: 4px; }

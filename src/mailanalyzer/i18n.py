@@ -3761,3 +3761,25 @@ EN.update({
     "Die Online-Datenbank nimmt gerade keine Abfragen mehr an (Grenze erreicht).": "The online database takes no more lookups right now (limit reached).",
     "Die Online-Datenbank ist gerade nicht erreichbar.": "The online database cannot be reached right now.",
 })
+
+# address book: one row of links above the list, tidying up in one place
+EN.update({
+    "Weitere Funktionen des Adressbuchs": "More functions of the address book",
+    "Aufräumen": "Tidy up", "Vorschläge: {n}": "Suggestions: {n}", "nichts offen": "nothing open",
+    "Import": "Import", "Export": "Export",
+    "Kontakte mit dem Tag „{name}“ als vCard exportieren": "Export contacts with the tag “{name}” as vCard",
+    "Einzelne Kontakte exportierst du im Adressbuch über „Auswählen“.": "You export single contacts in the address book through “Select”.",
+    "Hier steht, was die App für dein Adressbuch vorschlägt. Sie ändert nichts von selbst. Was so gewollt ist, lässt du bei dem Vorschlag mit „So lassen“ stehen – dann schlägt die App es nicht wieder vor.":
+        "This is what the app suggests for your address book. It changes nothing by itself. What is meant as it is, you leave with “Leave as it is” at the suggestion – the app then does not suggest it again.",
+    "Kontakte mit demselben Namen oder einer gemeinsamen Telefonnummer.": "Contacts with the same name or a telephone number in common.",
+    "Mehrere Kontakte mit Adressen derselben Domain, zum Beispiel einer Firma.": "Several contacts with addresses of the same domain, for example a company.",
+    "Kontakte, bei denen nur ein Name eingetragen ist. Mit Vor- und Nachname lassen sie sich nach Nachname sortieren.":
+        "Contacts with only one name entered. With given and family name they can be sorted by family name.",
+    "So gelassen: {n}": "Left as it is: {n}", "So lassen": "Leave as it is", "Wieder vorschlagen": "Suggest again",
+    "Ausgewählte so lassen": "Leave selected as they are",
+    "Diese Kontakte sind verschieden: nicht wieder vorschlagen": "These contacts are different: do not suggest again",
+    "Diese Kontakte bleiben getrennt: nicht wieder vorschlagen": "These contacts stay apart: do not suggest again",
+    "Diese Namen sind so gewollt: nicht wieder vorschlagen": "These names are meant as they are: do not suggest again",
+    "Keine möglichen Dubletten offen.": "No possible duplicates open.",
+    "Keine Domain mit mehreren Kontakten offen.": "No domain with several contacts open.",
+})

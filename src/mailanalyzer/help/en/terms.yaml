@@ -613,6 +613,13 @@ contact-import-tags:
     categories of a file over as tags only on request.
   more: contacts#import
 
+contact-tidy:
+  title: Tidy up
+  text: >-
+    Collects what the app suggests: possible duplicates, contacts of the same domain, names without
+    given and family name. With “Leave as it is” the app does not suggest something again.
+  more: contacts#aufraeumen
+
 contact-duplicates:
   title: Possible duplicates
   text: >-

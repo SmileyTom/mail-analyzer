@@ -3,7 +3,7 @@
 {% block title %}{{ _("Kontakte zusammenfassen") }} – {{ _("Adressbuch") }}{% endblock %}
 {% block content %}
 <main class="page contacts">
-  <p class="ab-back">{% if group and group.person %}<a href="/contacts/duplicates">← {{ _("Mögliche Dubletten") }}</a>{% else %}<a href="{{ "/contacts/merge" if group else "/contacts" }}">← {{ _("Kontakte zusammenfassen") if group else _("Adressbuch") }}</a>{% endif %}</p>
+  <p class="ab-back">{% if group and group.person %}<a href="/contacts/duplicates">← {{ _("Mögliche Dubletten") }}</a>{% else %}<a href="{{ "/contacts/merge" if group else "/contacts/tidy" }}">← {{ _("Kontakte zusammenfassen") if group else _("Aufräumen") }}</a>{% endif %}</p>
   {% if error %}<p class="notice bad" role="alert">{{ _(error) }}</p>{% endif %}
   {% if group %}
   {% if group.person %}<h1>{{ _("Dieselbe Person?") }}</h1>
@@ -40,8 +40,10 @@
   {% if last %}<form method="post" action="/contacts/undo" class="notice ab-apply"><input type="hidden" name="mark" value="{{ last.mark }}">
     <span>{{ _("Zuletzt zusammengefasst: {name}", name=last.name) }}</span><button type="submit">{{ _("Rückgängig") }}</button></form>{% endif %}
   {% if groups %}<div class="s-box ab-list">{% for g in groups %}
-    <div class="ab-row"><span class="ab-main"><a class="ab-name" href="/contacts/merge?domain={{ g.domain|urlencode }}">@{{ g.domain }}</a>{% if g.freemail %} <span class="ab-label">{{ _("Freemail") }}</span>{% endif %}</span> <span class="muted">{{ _("Kontakte: {n}", n=g.ids|length) }}</span></div>{% endfor %}
-  </div>{% else %}<p class="muted">{{ _("Zu keiner Domain gibt es mehrere Kontakte.") }}</p>{% endif %}
+    <div class="ab-row"><span class="ab-main"><a class="ab-name" href="/contacts/merge?domain={{ g.domain|urlencode }}">@{{ g.domain }}</a>{% if g.freemail %} <span class="ab-label">{{ _("Freemail") }}</span>{% endif %}</span> <span class="muted">{{ _("Kontakte: {n}", n=g.ids|length) }}</span>
+      <form method="post" action="/contacts/tidy/leave"><input type="hidden" name="kind" value="domains"><input type="hidden" name="mark" value="{{ g.mark }}"><button type="submit" title="{{ _("Diese Kontakte bleiben getrennt: nicht wieder vorschlagen") }}">{{ _("So lassen") }}</button></form></div>{% endfor %}
+  </div>{% else %}<p class="muted">{{ _("Keine Domain mit mehreren Kontakten offen.") }}</p>{% endif %}
+  {% if left %}<form method="post" action="/contacts/tidy/again" class="ab-left"><input type="hidden" name="kind" value="domains"><span class="muted">{{ _("So gelassen: {n}", n=left) }}</span> <button type="submit" class="link">{{ _("Wieder vorschlagen") }}</button></form>{% endif %}
   {% endif %}
 </main>
 {% endblock %}

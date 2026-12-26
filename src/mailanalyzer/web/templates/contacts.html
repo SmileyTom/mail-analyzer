@@ -49,7 +49,6 @@
       <input type="search" name="q" value="{{ q }}" placeholder="{{ _("Name, Adresse, Nummer oder Ort suchen") }}" aria-label="{{ _("Name, Adresse, Nummer oder Ort suchen") }}" data-ab-filter>
     </form>
   </div>
-  <p class="s-intro">{{ _("Kontakte liegen nur in der App. Für jede E-Mail-Adresse merkt sich die App, wie ihre Mails normalerweise bestätigt sind – eine Mail, die sich als Kontakt ausgibt, aber anders bestätigt ist, wird rot markiert.") }}</p>
 
   {% if share_requests %}<p class="notice ab-apply"><span>{{ _("Jemand möchte Kontakte mit dir teilen.") }}</span> <a class="btn" href="/contacts/sharing">{{ _("Ansehen") }}</a></p>{% endif %}
   {% if fresh %}<p class="notice ab-apply"><span>{{ _("Automatisch dazugekommene neue Adressen: {n}", n=fresh) }}</span> <a class="btn" href="/contacts?new=1">{{ _("Sichten") }}</a></p>{% endif %}
@@ -68,6 +67,13 @@
     </form>
     <p class="muted small">{{ _("Eines davon genügt: Name, E-Mail-Adresse, Domain oder Telefonnummer. Alles Weitere trägst du danach beim Kontakt ein.") }}</p>
   </details>
+  <nav class="ab-links" aria-label="{{ _("Weitere Funktionen des Adressbuchs") }}">
+    {% if has_birthdays %}<span class="ab-link"><a href="/contacts/birthdays">{{ icon("cake") }} {{ _("Geburtstage") }}</a>{% for b in birthday_hint[:3] %} <span class="ab-label{% if b.today %} bd-today{% endif %}">{{ b.when }}: {{ b.name }}{% if b.age is not none %} ({{ b.age }}){% endif %}</span>{% endfor %}{% if birthday_hint|length > 3 %} <span class="muted">+{{ birthday_hint|length - 3 }}</span>{% endif %}</span>{% endif %}
+    {% if has_peers %}<span class="ab-link"><a href="/contacts/sharing">{{ icon("users") }} {{ _("Teilen") }}</a>{% if share_requests %} <span class="ab-new">{{ _("Anfragen: {n}", n=share_requests) }}</span>{% endif %}</span>{% endif %}
+    <span class="ab-link"><a href="/contacts/tidy">{{ icon("merge") }} {{ _("Aufräumen") }}</a>{% if tidy %} <span class="ab-count" title="{{ _("Vorschläge: {n}", n=tidy) }}">{{ tidy }}</span>{% endif %}</span>
+    <span class="ab-link"><a href="/contacts/io{% if tag %}?tag={{ tag }}{% endif %}">{{ icon("upload") }} {{ _("Import und Export") }}</a></span>
+    {% if in_trash %}<span class="ab-link"><a href="/contacts/trash">{{ icon("trash") }} {{ _("Zuletzt gelöscht") }}</a> <span class="ab-count">{{ in_trash }}</span></span>{% endif %}
+  </nav>
   {% if rows|length > 1 %}<div class="ab-view">
     <label>{{ _("Sortieren nach") }} <select data-ab-view="sort"><option value="given"{% if view.sort == "given" %} selected{% endif %}>{{ _("Vorname") }}</option><option value="family"{% if view.sort == "family" %} selected{% endif %}>{{ _("Nachname") }}</option></select></label>
     <label>{{ _("Anzeigen als") }} <select data-ab-view="show"><option value="given"{% if view.show == "given" %} selected{% endif %}>{{ _("Vorname Nachname") }}</option><option value="family"{% if view.show == "family" %} selected{% endif %}>{{ _("Nachname, Vorname") }}</option></select></label>
@@ -75,9 +81,6 @@
     <button type="button" class="secondary ab-select" data-ab-select aria-pressed="false">{{ _("Auswählen") }}</button>
   </div>{% endif %}
 
-  {% if same %}<p class="ab-merge"><a href="/contacts/merge">{{ icon("merge") }} {{ _("Kontakte zusammenfassen …") }}</a> <span class="muted">{{ _("Domains mit mehreren Kontakten: {n}", n=same) }}</span> {{ help_link("contact-merge") }}</p>{% endif %}
-  {% if doubles %}<p class="ab-merge"><a href="/contacts/duplicates">{{ icon("merge") }} {{ _("Mögliche Dubletten …") }}</a> <span class="muted">{{ doubles }}</span> {{ help_link("contact-duplicates") }}</p>{% endif %}
-  {% if nameless and view.sort == "family" %}<p class="ab-merge"><a href="/contacts/names">{{ icon("person") }} {{ _("Vor- und Nachnamen übernehmen …") }}</a> <span class="muted">{{ _("Kontakte ohne eingetragenen Nachnamen: {n}", n=nameless) }}</span></p>{% endif %}
   {% if rows %}
   {% if bar %}<nav class="ab-bar" aria-label="{{ _("Zu einem Buchstaben springen") }}">{% for l, on in bar %}{% if on %}<a href="#letter-{{ l|replace('#', '0') }}" data-letter="{{ l }}">{{ l }}</a>{% else %}<a data-letter="{{ l }}" aria-disabled="true">{{ l }}</a>{% endif %}{% endfor %}</nav>{% endif %}
   <form method="post" action="/contacts/bulk" class="ab-bulk ask-confirm" data-confirm="{{ _("Die ausgewählten Kontakte löschen? Sie liegen danach 30 Tage unter „Zuletzt gelöscht“. Die Mails bleiben erhalten.") }}">
@@ -126,25 +129,6 @@
   {% elif q or tag or dev %}<p class="muted">{{ _("Keine Treffer.") }}</p>
   {% else %}<p class="muted">{{ _("Noch keine Kontakte. Im Lesebereich einer Mail fügst du den Absender mit „+ Ins Adressbuch“ hinzu.") }}</p>{% endif %}
 
-  {% if has_birthdays %}<p class="ab-merge"><a href="/contacts/birthdays">{{ icon("cake") }} {{ _("Geburtstage …") }}</a>{% for b in birthday_hint[:3] %} <span class="ab-label{% if b.today %} bd-today{% endif %}">{{ b.when }}: {{ b.name }}{% if b.age is not none %} ({{ b.age }}){% endif %}</span>{% endfor %}{% if birthday_hint|length > 3 %} <span class="muted">{{ _("und {n} weitere", n=birthday_hint|length - 3) }}</span>{% endif %} {{ help_link("birthdays") }}</p>{% endif %}
-  {% if has_peers %}<p class="ab-merge"><a href="/contacts/sharing">{{ icon("users") }} {{ _("Kontakte teilen …") }}</a>{% if share_requests %} <span class="ab-new">{{ _("Anfragen: {n}", n=share_requests) }}</span>{% endif %} {{ help_link("contact-share") }}</p>{% endif %}
-  {% if in_trash %}<p class="ab-merge"><a href="/contacts/trash">{{ icon("trash") }} {{ _("Zuletzt gelöscht") }}</a> <span class="muted">{{ in_trash }}</span> {{ help_link("contact-trash") }}</p>{% endif %}
-  <details class="s-panel ab-io">
-    <summary>{{ _("Import und Export") }}</summary>
-    <div class="vcard-io">
-      <form method="post" action="/contacts/import" enctype="multipart/form-data" class="inline-form">
-        <label>{{ _("Datei importieren (.vcf oder .csv)") }} <input type="file" name="file" accept=".vcf,.csv,text/vcard,text/csv" required></label>
-        <button type="submit">{{ _("Prüfen …") }}</button>
-      </form>
-      <a class="btn" href="/contacts/export.vcf{% if tag %}?tag={{ tag }}{% endif %}">{{ _("Kontakte mit diesem Tag als vCard exportieren") if tag else _("Alle als vCard exportieren") }}</a>
-    </div>
-    <p class="muted small">{{ _("Für vCard- und CSV-Dateien, wie Adressbuch-Programme und Telefone sie exportieren. Vor dem Speichern zeigt die App, was der Import tun würde.") }} {{ help_link("contact-import") }}</p>
-    {% if imports %}<div class="im-recent"><h3>{{ _("Letzte Importe") }}</h3>
-      {% for r in imports %}<form method="post" action="/contacts/imports/{{ r.id }}/undo" class="im-line ask-confirm" data-confirm="{{ _("Diesen Import rückgängig machen? Die dabei angelegten Kontakte werden entfernt, Ergänzungen zurückgenommen.") }}">
-        <span>{{ r.created_at|dt }}{% if r.filename %} · {{ r.filename }}{% endif %} · {{ _("neu: {n}", n=r.stats.new) }}, {{ _("ergänzt: {n}", n=r.stats.add) }}</span>
-        {% if r.undone_at %}<span class="muted">{{ _("zurückgenommen") }}</span>{% else %}<button type="submit">{{ _("Rückgängig") }}</button>{% endif %}</form>{% endfor %}
-    </div>{% endif %}
-  </details>
   {% endif %}
 </main>
 {% endblock %}

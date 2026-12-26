@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Aufräumen") }} – {{ _("Adressbuch") }}{% endblock %}
+{% block content %}
+<main class="page contacts">
+  <p class="ab-back"><a href="/contacts">← {{ _("Adressbuch") }}</a></p>
+  <h1>{{ _("Aufräumen") }}</h1>
+  <p class="s-intro">{{ _("Hier steht, was die App für dein Adressbuch vorschlägt. Sie ändert nichts von selbst. Was so gewollt ist, lässt du bei dem Vorschlag mit „So lassen“ stehen – dann schlägt die App es nicht wieder vor.") }} {{ help_link("contact-tidy") }}</p>
+  {% if last %}<form method="post" action="/contacts/undo" class="notice ab-apply"><input type="hidden" name="mark" value="{{ last.mark }}">
+    <span>{{ _("Zuletzt zusammengefasst: {name}", name=last.name) }}</span><button type="submit">{{ _("Rückgängig") }}</button></form>{% endif %}
+  <div class="s-box ab-list ab-tidy">
+    {% for kind, href, name, text in (
+      ("duplicates", "/contacts/duplicates", _("Mögliche Dubletten"), _("Kontakte mit demselben Namen oder einer gemeinsamen Telefonnummer.")),
+      ("domains", "/contacts/merge", _("Kontakte zusammenfassen"), _("Mehrere Kontakte mit Adressen derselben Domain, zum Beispiel einer Firma.")),
+      ("names", "/contacts/names", _("Vor- und Nachnamen übernehmen"), _("Kontakte, bei denen nur ein Name eingetragen ist. Mit Vor- und Nachname lassen sie sich nach Nachname sortieren."))) %}
+    <div class="ab-row"><span class="ab-main"><a class="ab-name" href="{{ href }}">{{ name }}</a>
+      <span class="ab-line muted">{{ text }}</span>
+      {% if left[kind] %}<span class="ab-line muted">{{ _("So gelassen: {n}", n=left[kind]) }}</span>{% endif %}</span>
+      <span class="{% if open[kind] %}ab-count{% else %}muted{% endif %}">{{ _("Vorschläge: {n}", n=open[kind]) if open[kind] else _("nichts offen") }}</span></div>
+    {% endfor %}
+  </div>
+</main>
+{% endblock %}

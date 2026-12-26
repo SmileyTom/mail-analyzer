@@ -184,12 +184,13 @@ def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = ""
         if dev:
             rows = [c for c in rows if c.on_devices == (dev == "on")]
         peers = sharing.peers(s)
+        from .. import contacttidy as tidying
         return _templates().TemplateResponse(request, "contacts.html", {
             **base, "rows": rows, "counts": _mail_counts(s, [a.address for c in rows for a in c.addresses]),
             "letters": {c.id: _letter(_sorted_by(c, view)) for c in rows}, "tag": chosen,
             "shown": {c.id: _shown(c, view) for c in rows},
             "bar": _letter_bar({_letter(_sorted_by(c, view)) for c in rows}) if len(rows) >= BAR_FROM else [],
-            "same": len(ce.same_domain(s)), "added": added, "imp": imp, "undone": undone, "kept": kept,
+            "tidy": tidying.count(s), "added": added, "imp": imp, "undone": undone, "kept": kept,
             "deleted": deleted, "trashed": trashed, "in_trash": trash.count(s),
             "share_requests": sum(p["state"] == "invited" for p in peers), "has_peers": bool(peers),
             "share_with": [p for p in peers if p["state"] == "accepted"], "shared": shared, "skipped": skipped,
@@ -197,7 +198,6 @@ def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = ""
             "devices_on": devices_on, "dev": dev, "dev_counts": dev_counts,
             "owners": {c.id: sharing.owner_name(s, c) for c in rows if c.shared_from},
             "all_tags": list(s.scalars(select(Tag).order_by(func.lower(Tag.name)))),
-            "imports": ci.recent(s), "doubles": len(ci.duplicates(s)), "nameless": len(ci.name_suggestions(s)),
             "book_tags": [t for t in s.scalars(select(Tag).order_by(func.lower(Tag.name))) if t.id in used],
         })
 
@@ -216,6 +216,7 @@ def contact_edit(request: Request, contact_id: int, saved: int = 0, error: str =
         if c is None:
             raise _unknown(request, s)
         ui = effective_ui(s, request.app.state.config)
+        from .. import contacttidy as tidying
         addrs = [a.address for a in c.addresses]
         covered = {a: cs.find_domain(s, a) for a in addrs}
         orgs = {org_domain(a.rpartition("@")[2]) for a in addrs}
@@ -223,7 +224,8 @@ def contact_edit(request: Request, contact_id: int, saved: int = 0, error: str =
         orgs |= {org_domain(d.domain) for d in c.domains}
         counts = _mail_counts(s, addrs)
         return _templates().TemplateResponse(request, "contact.html", {
-            "same": [g for g in ce.same_domain(s) if c.id in g["ids"] and not g["freemail"]],
+            # the hint on other contacts of the domain: not for what the user left as it is
+            "same": [g for g in tidying.open_domains(s) if c.id in g["ids"] and not g["freemail"]],
             "merged": ce.last_merge(s) if merged else None, "total": sum(counts.values()), "max_notes": ce.MAX_NOTES,
             "c": c, "addresses": list(c.addresses), "counts": counts, "saved": saved, "error": _tr(error, ui.language),
             "birthday": cf.birthday_text(c.birthday, ui.language), "phone_labels": cf.PHONE_LABELS,
@@ -696,8 +698,11 @@ def merge_page(request: Request, domain: str = "", error: str = "", ids: str = "
     """Contacts of one domain become one: first the domains, then what belongs to the chosen one.
     With ``ids``: contacts that are the same person (from the page of possible duplicates)."""
     with request.app.state.factory() as s:
-        groups = ce.same_domain(s)
-        group = next((g for g in groups if g["domain"] == domain), None)
+        from .. import contacttidy as tidying
+        every = ce.same_domain(s)
+        still, left = tidying.suggestions(s)
+        groups = [{**g, "mark": mark} for mark, g in still["domains"]]      # the list: without what was left as it is
+        group = next((g for g in every if g["domain"] == domain), None)
         chosen = [int(x) for x in ids.split(",") if x.isdigit() and len(x) < 10][:ce.MAX_MERGE]
         rows = ce.load(s, group["ids"]) if group else []
         if chosen and not group:
@@ -708,6 +713,7 @@ def merge_page(request: Request, domain: str = "", error: str = "", ids: str = "
                 rows = []
         return _templates().TemplateResponse(request, "contacts_merge.html", {
             "groups": groups, "group": group, "rows": rows, "error": _tr(error, _lang(request, s)), "last": ce.last_merge(s),
+            "left": left["domains"],
             "has_domain": group is not None and s.scalar(select(ContactDomain.id).where(
                 ContactDomain.domain == group["domain"])) is not None,
             "counts": _mail_counts(s, [a.address for c in rows for a in c.addresses]),

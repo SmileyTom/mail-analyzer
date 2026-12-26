@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Import und Export") }} – {{ _("Adressbuch") }}{% endblock %}
+{% block content %}
+<main class="page contacts">
+  <p class="ab-back"><a href="/contacts">← {{ _("Adressbuch") }}</a></p>
+  <h1>{{ _("Import und Export") }}</h1>
+  <section class="cf-card">
+    <h2>{{ _("Import") }}</h2>
+    <form method="post" action="/contacts/import" enctype="multipart/form-data" class="inline-form">
+      <label>{{ _("Datei importieren (.vcf oder .csv)") }} <input type="file" name="file" accept=".vcf,.csv,text/vcard,text/csv" required></label>
+      <button type="submit">{{ _("Prüfen …") }}</button>
+    </form>
+    <p class="muted small">{{ _("Für vCard- und CSV-Dateien, wie Adressbuch-Programme und Telefone sie exportieren. Vor dem Speichern zeigt die App, was der Import tun würde.") }} {{ help_link("contact-import") }}</p>
+    {% if imports %}<div class="im-recent"><h3>{{ _("Letzte Importe") }}</h3>
+      {% for r in imports %}<form method="post" action="/contacts/imports/{{ r.id }}/undo" class="im-line ask-confirm" data-confirm="{{ _("Diesen Import rückgängig machen? Die dabei angelegten Kontakte werden entfernt, Ergänzungen zurückgenommen.") }}">
+        <span>{{ r.created_at|dt }}{% if r.filename %} · {{ r.filename }}{% endif %} · {{ _("neu: {n}", n=r.stats.new) }}, {{ _("ergänzt: {n}", n=r.stats.add) }}</span>
+        {% if r.undone_at %}<span class="muted">{{ _("zurückgenommen") }}</span>{% else %}<button type="submit">{{ _("Rückgängig") }}</button>{% endif %}</form>{% endfor %}
+    </div>{% endif %}
+  </section>
+  <section class="cf-card">
+    <h2>{{ _("Export") }}</h2>
+    <p class="vcard-io"><a class="btn" href="/contacts/export.vcf">{{ _("Alle als vCard exportieren") }}</a>
+      {% if tag %}<a class="btn" href="/contacts/export.vcf?tag={{ tag.id }}">{{ _("Kontakte mit dem Tag „{name}“ als vCard exportieren", name=tag.name) }}</a>{% endif %}</p>
+    <p class="muted small">{{ _("Einzelne Kontakte exportierst du im Adressbuch über „Auswählen“.") }}</p>
+  </section>
+</main>
+{% endblock %}
