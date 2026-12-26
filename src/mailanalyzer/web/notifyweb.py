@@ -77,6 +77,11 @@ def manifest(request: Request) -> Response:
             {"src": "/static/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
         ],
     }
+    if request.app.state.config.drop.enabled:
+        # the installed app stands in the share menu of the device, for files only; the service
+        # worker takes them (see sw.js), the Shuttle page sends them like files chosen there
+        data["share_target"] = {"action": "/shuttle/share", "method": "POST", "enctype": "multipart/form-data",
+                                "params": {"files": [{"name": "files", "accept": ["*/*"]}]}}
     return Response(json.dumps(data), media_type="application/manifest+json",
                     headers={"Cache-Control": "public, max-age=3600"})
 

@@ -457,6 +457,8 @@ def body_limit(path: str, config: AppConfig, attach_mb: float | None = None) -> 
         return int((attach_mb or config.compose.limits.max_attachment_mb) * mb * 1.4) + mb   # multipart overhead
     if path == "/contacts/import":
         return 26 * mb          # vCards with photos (contactsio.MAX_FILE)
+    if path == "/shuttle/share":
+        return 1 << 62          # never read: the answer is a redirect (the service worker takes the files)
     if path == "/dav" or path.startswith("/dav/"):
         return mb + 64 * 1024   # one card with its photo (dav.MAX_CARD)
     return SMALL_BODY

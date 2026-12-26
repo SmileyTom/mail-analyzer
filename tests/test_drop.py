@@ -1480,3 +1480,23 @@ def test_no_reminder_in_quiet_hours(two):  # noqa: F811
         s.commit()
     assert _remind(two, 5.1) == 1 and [r.owner_id for r in _ends(two)] == [1]
     assert _remind(two, 5.1 + 1 / 24) == 1 and [r.owner_id for r in _ends(two)] == [1, 2]     # after them
+
+
+# ------------------------------------------------------------------ the share menu of a device
+def test_the_installed_app_stands_in_the_share_menu(two):  # noqa: F811
+    limits(two)
+    target = two.get("/manifest.webmanifest").json()["share_target"]
+    assert target == {"action": "/shuttle/share", "method": "POST", "enctype": "multipart/form-data",
+                      "params": {"files": [{"name": "files", "accept": ["*/*"]}]}}
+    # the service worker takes the files; a request that reaches the app found none at work
+    sign_in(two, 2)
+    r = two.post("/shuttle/share", headers=ORIGIN, files={"files": ("a.txt", b"eins")}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/shuttle?shared=0"
+    big = two.post("/shuttle/share", headers={**ORIGIN, "content-length": str(3 * 1024 ** 3)}, content=b"x", follow_redirects=False)
+    assert big.status_code == 303                                               # the body is not read, however large
+    assert two.get("/shuttle/share", follow_redirects=False).headers["location"] == "/shuttle"
+    assert two.get("/shuttle?shared=0").status_code == 200
+    with tenancy.system(), two.app.state.factory() as s:
+        assert s.scalar(select(DropTransfer.id)) is None                        # nothing was taken
+    limits(two, enabled=None)
+    assert "share_target" not in two.get("/manifest.webmanifest").json()

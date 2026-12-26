@@ -41,7 +41,8 @@ def test_service_worker_and_manifest_need_no_session(two):
     sw = two.get("/sw.js")
     assert sw.status_code == 200 and "javascript" in sw.headers["content-type"]
     assert sw.headers["cache-control"] == "no-cache" and "showNotification" in sw.text
-    assert "caches" not in sw.text and "fetch" not in sw.text          # it stores and answers nothing
+    # it answers one request only (files from the share menu), and caches no page
+    assert "caches" not in sw.text and sw.text.count('addEventListener("fetch"') == 1 and '"/shuttle/share"' in sw.text
     m = two.get("/manifest.webmanifest")
     assert m.status_code == 200 and m.json()["display"] == "standalone"
     for icon in m.json()["icons"]:

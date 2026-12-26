@@ -337,6 +337,13 @@ def mute(request: Request, body: dict = Body(default_factory=dict)):
         return _fail(request, exc if isinstance(exc, drop.DropError) else drop.NotFound())
 
 
+@router.api_route("/shuttle/share", methods=["GET", "POST"])
+def share(request: Request):
+    """Files from the share menu of a device are taken by the service worker, in the device.
+    A request that gets here found none at work: its body is not read, the page says so."""
+    return RedirectResponse("/shuttle?shared=0" if request.method == "POST" else "/shuttle", status_code=303)
+
+
 @router.post("/drop/api/prefs")
 async def prefs(request: Request):
     """How the files of my mails travel, and what the mail says about them (saved at once)."""

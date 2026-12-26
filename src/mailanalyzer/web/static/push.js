@@ -1,11 +1,16 @@
 // mail-analyzer: notifications in the browser (web push).
-// On every page: signing out removes this browser's web push first (unless the user keeps it).
+// On every page: the service worker is registered; signing out removes this browser's web
+// push first (unless the user keeps it).
 // On Settings → Benachrichtigungen: switch web push on or off for this browser.
 // No inline scripts (CSP script-src 'self'); texts come from data attributes of the page.
 (function () {
   "use strict";
 
   const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
+  // The worker also takes the files another app hands over through the share menu of the
+  // device (see sw.js). It has to be in place before somebody shares, so every page asks for it.
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(function () { /* not here */ });
 
   function post(url, body) {
     return fetch(url, { method: "POST", credentials: "same-origin",
@@ -32,6 +37,8 @@
   document.addEventListener("submit", function (event) {
     const form = event.target;
     if (!(form instanceof HTMLFormElement) || form.getAttribute("action") !== "/logout" || form.dataset.pushDone) return;
+    // shared files that still wait in this device belong to who is signing out, not to the next user
+    try { if (window.indexedDB) indexedDB.deleteDatabase("ma-share"); } catch (e) { /* nothing there */ }
     if (!supported) return;
     event.preventDefault();
     const go = function () { form.dataset.pushDone = "1"; form.submit(); };

@@ -30,6 +30,10 @@
     "Abbrechen": "Cancel",
     "Noch nicht fertig": "Not finished yet",
     "Es wird noch hochgeladen. Wenn du die Seite verlässt, bricht das ab.": "Files are still being uploaded. Leaving the page stops that.",
+    "Eine geteilte Datei wartet. Wähle, an wen sie gehen soll – dann wird sie hochgeladen.": "One shared file is waiting. Choose who it is for – then it is uploaded.",
+    "{n} geteilte Dateien warten. Wähle, an wen sie gehen sollen – dann werden sie hochgeladen.": "{n} shared files are waiting. Choose who they are for – then they are uploaded.",
+    "Verwerfen": "Discard",
+    "Die geteilten Dateien sind nicht angekommen. Bitte teile sie noch einmal.": "The shared files did not arrive. Please share them again.",
   };
   const T = function (t, vars) {
     let out = (LANG === "en" && EN[t]) || t;
@@ -228,7 +232,51 @@
     queue.appendChild(row);
     return { name: name, size: bytes, row: row, bar: bar, note: note, del: del, state: "wait", done: 0 };
   }
+  // ---- files another app handed over through the share menu of the device: the service
+  // worker put them into this device's store (see sw.js); here they join the queue
+  const SHARE_DB = "ma-share", SHARE_STORE = "files";
+  function shareStore(mode, work) {
+    return new Promise(function (resolve) {
+      if (!window.indexedDB) { resolve(null); return; }
+      let open;
+      try { open = indexedDB.open(SHARE_DB, 1); } catch (e) { resolve(null); return; }
+      open.onupgradeneeded = function () { open.result.createObjectStore(SHARE_STORE, { autoIncrement: true }); };
+      open.onerror = function () { resolve(null); };
+      open.onsuccess = function () {
+        const db = open.result;
+        let out = null;
+        try {
+          const tx = db.transaction(SHARE_STORE, mode);
+          out = work(tx.objectStore(SHARE_STORE));
+          tx.oncomplete = function () { db.close(); resolve(out); };
+          tx.onerror = tx.onabort = function () { db.close(); resolve(null); };
+        } catch (e) { db.close(); resolve(null); }
+      };
+    });
+  }
+  function sharedFiles() {
+    return shareStore("readonly", function (store) {
+      const list = [];
+      store.openCursor().onsuccess = function (ev) {
+        const cursor = ev.target.result;
+        if (!cursor) return;
+        if (cursor.value && cursor.value.file) list.push({ id: cursor.key, file: cursor.value.file });
+        cursor.continue();
+      };
+      return list;
+    }).then(function (list) { return list || []; });
+  }
+  function forgetShared(ids) {
+    return shareStore("readwrite", function (store) { ids.forEach(function (id) { store.delete(id); }); });
+  }
+  function settled(item) {       // up, refused or taken out: the copy in the device is not needed any more
+    if (item.shared === undefined) return;
+    forgetShared([item.shared]);
+    item.shared = undefined;
+  }
+
   function drop(item) {
+    settled(item);
     const i = items.indexOf(item);
     if (i >= 0) items.splice(i, 1);
     if (item.parcel) item.parcel.remove();
@@ -247,12 +295,13 @@
       drop(item);
     });
   }
-  function add(files) {
+  function add(files, ids) {
     if (sending) return;
-    Array.prototype.forEach.call(files, function (file) {
+    Array.prototype.forEach.call(files, function (file, n) {
       if (items.some(function (p) { return p.file && p.file.name === file.name && p.file.size === file.size && p.file.lastModified === file.lastModified; })) return;
       const item = rowFor(file.name, file.size);
       item.file = file;
+      if (ids) item.shared = ids[n];
       const total = items.reduce(function (n, p) { return n + (p.state === "bad" || p.state === "failed" ? 0 : p.size); }, 0);
       const pattern = blockedBy(file.name);
       let bad = "";
@@ -261,7 +310,7 @@
       else if (MAX_FILE && file.size > MAX_FILE) bad = T("Zu groß: Eine Datei darf hier höchstens {size} haben.", { size: size(MAX_FILE) });
       else if (items.length >= MAX_FILES) bad = T("So viele Dateien passen nicht in eine Sendung.");
       else if (total + file.size > FREE) bad = T("Dafür reicht dein Platz in Shuttle nicht.");
-      if (bad) { item.state = "bad"; item.row.classList.add("bad"); item.note.textContent = bad; }
+      if (bad) { item.state = "bad"; item.row.classList.add("bad"); item.note.textContent = bad; settled(item); }
       else { item.note.textContent = T("Wartet"); parcelFor(item); }
       wire(item);
       items.push(item);
@@ -282,6 +331,37 @@
       });
     }
   } catch (e) { /* nothing left */ }
+
+  // shared files: into the queue where a conversation was chosen, else a line that asks for one
+  (function () {
+    const failed = /[?&]shared=0(&|$)/.test(window.location.search);
+    if (/[?&]shared=/.test(window.location.search) && window.history.replaceState) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("shared");
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    }
+    sharedFiles().then(function (list) {
+      if (!list.length) {
+        if (failed) say(T("Die geteilten Dateien sind nicht angekommen. Bitte teile sie noch einmal."), true);
+        return;
+      }
+      const ids = list.map(function (x) { return x.id; });
+      if (root.classList.contains("has-conv")) {
+        add(list.map(function (x) { return x.file; }), ids);
+        return;
+      }
+      const line = document.createElement("p"), text = document.createElement("span"), away = document.createElement("button");
+      line.className = "notice sh-shared";
+      line.setAttribute("role", "status");
+      text.textContent = list.length === 1 ? T("Eine geteilte Datei wartet. Wähle, an wen sie gehen soll – dann wird sie hochgeladen.")
+        : T("{n} geteilte Dateien warten. Wähle, an wen sie gehen sollen – dann werden sie hochgeladen.", { n: String(list.length) });
+      away.type = "button"; away.className = "link"; away.textContent = T("Verwerfen");
+      away.addEventListener("click", function () { forgetShared(ids).then(function () { line.remove(); }); });
+      line.append(text, " ", away);
+      const layout = $(".sh-layout");
+      layout.parentNode.insertBefore(line, layout);
+    });
+  })();
 
   $(".sh-pick").addEventListener("click", function () { input.click(); });
   input.addEventListener("change", function () { add(input.files); input.value = ""; });
@@ -359,11 +439,13 @@
       }
       await call("/drop/api/files/" + made.token + "/finish");
       item.state = "ready"; item.done = 1; item.bar.hidden = true; item.note.textContent = T("Bereit");
+      settled(item);
       aboard(item);
     } catch (e) {
       if (e.message === "reauth") return;      // complete files wait in the form after the sign-in
       if (item.token) { try { await call("/drop/api/files/" + item.token + "/remove"); } catch (e2) { /* see above */ } }
       item.state = "failed"; item.bar.hidden = true;
+      settled(item);
       item.row.classList.add("bad");
       item.note.textContent = T("Hochladen fehlgeschlagen:") + " " + (e.server ? e.message : T("Verbindung fehlgeschlagen"));
       if (item.parcel) { item.parcel.remove(); item.parcel = null; }

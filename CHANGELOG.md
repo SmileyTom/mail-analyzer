@@ -5,6 +5,10 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Shuttle: in the share menu on Android.** The installed web app stands in the share menu of the
+  device: files shared from the gallery or a file manager wait in the device, and are uploaded like
+  files chosen on the page as soon as a conversation is picked. For this the service worker is now
+  registered on every page and answers one request, the share menu's.
 - **Shuttle: a reminder before files end.** A receiver who has not fetched every file, and the sender
   while a receiver has fetched nothing, get a notification before a transfer ends. Each user turns it
   off or chooses 1 to 7 days ahead behind the gear on the Shuttle page (on, 2 days by default); from

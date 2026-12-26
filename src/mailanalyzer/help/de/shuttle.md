@@ -143,6 +143,23 @@ Unter einer erhaltenen Sendung stellst du ab, dass du benachrichtigt wirst, wenn
 sendet. Seine Sendungen kommen weiter an, nur ohne Benachrichtigung. An derselben Stelle stellst du sie
 wieder an.
 
+## Aus anderen Apps teilen (Android) {#teilen}
+
+Ist die App auf einem Android-Gerät installiert (im Browser: **App installieren** oder **Zum Startbildschirm
+hinzufügen**), steht sie im Teilen-Menü des Geräts. So gibst du Fotos, Videos und andere Dateien direkt aus
+der Galerie oder der Dateiverwaltung an Shuttle:
+
+1. Dateien auswählen, **Teilen** antippen, die App wählen.
+2. Shuttle öffnet sich. Wähle, an wen die Dateien gehen sollen – dann werden sie hochgeladen.
+3. **Senden**.
+
+- Es gelten dieselben Grenzen und Regeln wie für Dateien, die du auf der Seite auswählst.
+- Die geteilten Dateien warten im Gerät, bis du eine Unterhaltung gewählt hast, höchstens einen Tag.
+  **Verwerfen** nimmt sie sofort wieder weg; beim Abmelden werden sie ebenfalls gelöscht.
+- War die App schon installiert, kann es einen Tag oder länger dauern, bis das Gerät den Eintrag im
+  Teilen-Menü zeigt. Öffne die App in der Zwischenzeit einmal.
+- Geteilt werden können Dateien, kein reiner Text und keine Links.
+
 ## Erinnerung vor Ablauf {#erinnerung}
 
 Bevor Dateien ablaufen, erinnert dich die App mit einer [Benachrichtigung](notifications), wenn du eine

@@ -138,6 +138,23 @@ If an attachment should stay with the mail for good, send it as an ordinary atta
 Under a received transfer you turn off being notified when this sender sends something. Their transfers
 still arrive, only without a notification. You turn it back on in the same place.
 
+## Sharing from other apps (Android) {#teilen}
+
+Once the app is installed on an Android device (in the browser: **Install app** or **Add to Home screen**),
+it stands in the share menu of the device. That way photos, videos and other files go to Shuttle straight
+from the gallery or the file manager:
+
+1. Select files, tap **Share**, choose the app.
+2. Shuttle opens. Choose who the files are for – then they are uploaded.
+3. **Send**.
+
+- The same limits and rules apply as for files you choose on the page.
+- The shared files wait in the device until you have chosen a conversation, for a day at most. **Discard**
+  takes them away at once; signing out deletes them as well.
+- If the app was installed before, it can take a day or longer until the device shows the entry in the
+  share menu. Open the app once in the meantime.
+- Files can be shared, not plain text and not links.
+
 ## Reminder before files end {#erinnerung}
 
 Before files end, the app reminds you with a [notification](notifications), if you have set one up:
