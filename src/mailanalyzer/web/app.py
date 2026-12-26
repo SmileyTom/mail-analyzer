@@ -457,6 +457,9 @@ def body_limit(path: str, config: AppConfig, attach_mb: float | None = None) -> 
         return int((attach_mb or config.compose.limits.max_attachment_mb) * mb * 1.4) + mb   # multipart overhead
     if path == "/contacts/import":
         return 26 * mb          # vCards with photos (contactsio.MAX_FILE)
+    if path == "/shuttle/in/files":
+        from . import dropin
+        return dropin.max_body(config) + mb                     # one file, cut and sealed while it arrives
     if path == "/shuttle/share":
         return 1 << 62          # never read: the answer is a redirect (the service worker takes the files)
     if path == "/dav" or path.startswith("/dav/"):
@@ -585,7 +588,7 @@ UPLOAD_SLOTS = asyncio.Semaphore(2)    # uploads unpacked at the same time (each
 
 @app.middleware("http")
 async def security(request: Request, call_next):
-    from . import authweb, birthdaysweb, davweb
+    from . import authweb, birthdaysweb, davweb, dropin
     path = request.url.path
     if path != "/healthz":
         await run_in_threadpool(reload_config, request)
@@ -608,6 +611,15 @@ async def security(request: Request, call_next):
         if origin and origin.split("://", 1)[-1].split("/", 1)[0] != request.headers.get("host", ""):
             return _with_security_headers(Response("Cross-origin request blocked", status_code=403))
         request.state.dav_ok = True      # davweb answers only with this; without it its routes are not there
+        return _with_security_headers(await call_next(request))
+    if dropin.is_path(path) and await run_in_threadpool(dropin.reachable, request, mode):
+        # A shortcut on a device hands files to Shuttle with a device password of its own (dropin).
+        # While that is not there – switched off, nobody has such a password, no HTTPS – the
+        # request goes on like any other.
+        origin = request.headers.get("origin")
+        if origin and origin.split("://", 1)[-1].split("/", 1)[0] != request.headers.get("host", ""):
+            return _with_security_headers(Response("Cross-origin request blocked", status_code=403))
+        request.state.dropin_ok = True
         return _with_security_headers(await call_next(request))
     if birthdaysweb.is_cal_path(path) and request.method in ("GET", "HEAD") \
             and await run_in_threadpool(birthdaysweb.reachable, request, mode):
@@ -3246,6 +3258,8 @@ app.include_router(contactsweb.router)
 app.include_router(listsweb.router)
 app.include_router(previewweb.router)
 app.include_router(dropweb.router)
+from . import dropin  # noqa: E402
+app.include_router(dropin.router)
 app.include_router(mcpweb.router)
 app.include_router(assistantweb.router)
 app.include_router(usersweb.router)

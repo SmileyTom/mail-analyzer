@@ -93,6 +93,36 @@
     </form>
   </div>
   <p class="muted small">{{ _("Was im Kalender steht und wie die Einträge heißen:") }} <a href="/contacts/birthdays">{{ _("Geburtstage") }}</a></p>
+
+  {% if drop_on %}
+  <h3 class="s-section" id="shuttle">{{ _("Shuttle: Dateien vom Gerät teilen") }}</h3>
+  <p class="s-intro">{{ _("Ein Kurzbefehl auf dem Telefon oder Tablet kann Dateien aus dem Teilen-Menü an Shuttle geben und senden. Er meldet sich mit einem eigenen Passwort an. Dieses Passwort kann Dateien hochladen, die Namen der Benutzer und deiner Gruppen lesen und Sendungen abschicken – Sendungen lesen oder Dateien laden kann es nicht, und die App öffnet es nicht.") }} {{ help_link("shuttle") }}</p>
+  {% if new_drop %}
+  <div class="notice ok token-once s-group">
+    <div><strong>{{ _("Passwort für „{name}“ – nur jetzt sichtbar:", name=new_name) }}</strong></div>
+    <code class="token">{{ new_drop }}</code>
+    <div class="muted small">{{ _("Trage es im Kurzbefehl ein. Die App speichert es nicht lesbar; geht es verloren, entfernst du den Eintrag hier und legst ihn neu an.") }}</div>
+  </div>
+  {% endif %}
+  <div class="s-cards">
+    {% for t in shuttles %}
+    <div class="s-card">
+      <div class="sc-title"><strong>{{ t.name }}</strong> <code class="muted small">{{ t.prefix }}…</code></div>
+      <div class="sc-meta">{{ _("Erstellt") }}: {{ t.created_at|dt }}</div>
+      <div class="sc-meta">{{ _("Zuletzt benutzt") }}: {{ t.last_used_at|dt if t.last_used_at else "–" }}</div>
+      <div class="sc-actions"><form method="post" action="/settings/devices/{{ t.id }}/remove" class="ask-confirm" data-confirm="{{ _("Eintrag entfernen? Der Kurzbefehl mit diesem Passwort kann sofort nichts mehr an Shuttle geben. Was schon gesendet wurde, bleibt.") }}"><button type="submit" class="link danger">{{ _("Entfernen") }}</button></form></div>
+    </div>
+    {% endfor %}
+    <form method="post" action="/settings/devices/shuttle" class="s-card add dev-new">
+      <label for="drop-name"><strong>{{ _("Kurzbefehl hinzufügen") }}</strong></label>
+      <input type="text" id="drop-name" name="name" maxlength="64" required placeholder="{{ _("zum Beispiel: Teilen am Telefon") }}" autocomplete="off">
+      <button type="submit" class="primary">{{ _("Passwort erzeugen") }}</button>
+    </form>
+  </div>
+  <table class="kv dev-kv">
+    <tr><th>{{ _("Adresse für den Kurzbefehl") }}</th><td><code>{{ drop_address }}</code></td></tr>
+  </table>
+  {% endif %}
   {% endif %}
     </div>
   </div>

@@ -1500,3 +1500,99 @@ def test_the_installed_app_stands_in_the_share_menu(two):  # noqa: F811
         assert s.scalar(select(DropTransfer.id)) is None                        # nothing was taken
     limits(two, enabled=None)
     assert "share_target" not in two.get("/manifest.webmanifest").json()
+
+
+# ------------------------------------------------------------------ the way in for a shortcut on a device
+def _shortcut(c, uid: int, name: str = "Teilen am Telefon") -> dict:
+    """A password for a shortcut, made on the settings page; as the header a device sends."""
+    sign_in(c, uid)
+    page = c.post("/settings/devices/shuttle", headers=ORIGIN, data={"name": name}).text
+    secret = re.search(r'<code class="token">([a-z0-9-]+)</code>', page).group(1)
+    c.cookies.clear()
+    return {"authorization": f"Bearer {secret}"}
+
+
+def _in(c, method: str, path: str, auth: dict | None = None, body: bytes = b"", **headers):
+    return c.request(method, "https://testserver/shuttle/in/" + path, headers={**(auth or {}), **headers}, content=body,
+                     follow_redirects=False)
+
+
+def test_a_shortcut_hands_files_to_shuttle_and_sends_them(two):  # noqa: F811
+    from test_dav import switch
+    limits(two)
+    # not there while devices are switched off, and while nobody has such a password
+    assert _in(two, "GET", "people", {"authorization": "Bearer abcde-fghij-kmnop-qrstu"}).status_code in (303, 401, 404)
+    switch(two)
+    sign_in(two, 1)
+    page = two.get("/settings/devices").text
+    assert "Shuttle: Dateien vom Gerät teilen" in page and "https://testserver/shuttle/in/" in page
+    two.cookies.clear()
+    assert _in(two, "GET", "people", {"authorization": "Bearer abcde-fghij-kmnop-qrstu"}).status_code in (303, 401, 404)
+    auth = _shortcut(two, 1)
+    sign_in(two, 1)
+    assert "Teilen am Telefon" in two.get("/settings/devices").text
+    two.cookies.clear()
+    # whom
+    assert _in(two, "GET", "people").status_code == 401
+    assert _in(two, "GET", "people", {"authorization": "Bearer abcde-fghij-kmnop-qrstu"}).status_code == 401
+    assert _in(two, "GET", "people", auth, origin="https://evil.example").status_code == 403
+    assert two.get("http://testserver/shuttle/in/people", headers=auth, follow_redirects=False).status_code != 200   # HTTPS only
+    r = _in(two, "GET", "people", auth)
+    assert r.status_code == 200 and r.json()["people"] == [{"to": "2", "name": "Anna"}] and r.json()["choose"] == {"Anna": "2"}
+    # a transfer, two files (one larger than a piece, one without a name), sent
+    assert _in(two, "POST", "open?to=9", auth).status_code == 400
+    assert _in(two, "POST", "open?to=1", auth).status_code == 400              # not to myself
+    t = _in(two, "POST", "open?to=2", auth).json()["t"]
+    big = content(CHUNK + 1234, b"film")
+    r = _in(two, "POST", f"files?t={t}&name=Urlaub%20am%20See.mov", auth, big)
+    assert r.status_code == 200 and r.json() == {"ok": True, "t": t, "name": "Urlaub am See.mov", "size": len(big)}, r.text
+    r = _in(two, "POST", f"files?t={t}", auth, b"\xff\xd8\xff\xe0" + b"bild" * 50)
+    assert r.status_code == 200 and re.fullmatch(r"Datei \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.jpg", r.json()["name"])
+    # what Shuttle does not take is refused here too, and nothing of it stays
+    r = _in(two, "POST", f"files?t={t}&name=setup.exe", auth, b"MZ" + b"\0" * 100)
+    assert r.status_code == 400 and "*.exe" in r.json()["error"]
+    r = _in(two, "POST", f"files?t={t}&name=harmlos.txt", auth, b"\x7fELF" + b"\0" * 200)
+    assert r.status_code == 400 and "Linux" in r.json()["error"]
+    assert _in(two, "POST", f"files?t={t}&name=leer.txt", auth, b"").status_code == 400
+    assert _in(two, "POST", "files?t=gibtsnicht&name=a.txt", auth, b"eins").status_code == 404
+    with tenancy.system(), two.app.state.factory() as s:
+        assert sorted(s.scalars(select(DropFile.state)).all()) == ["ready", "ready"]
+        assert s.scalar(select(DropTransfer.state)) == "building"
+    r = _in(two, "POST", f"send?t={t}", auth)
+    assert r.status_code == 200 and r.json()["files"] == 2 and r.json()["text"] == "2 Dateien an Anna gesendet.", r.text
+    assert _in(two, "POST", f"send?t={t}", auth).status_code == 404            # once
+    # the receiver has them, whole
+    sign_in(two, 2)
+    page = two.get("/shuttle").text
+    assert "Urlaub am See.mov" in page
+    with tenancy.system(), two.app.state.factory() as s:
+        ftoken = s.scalar(select(DropFile.token).where(DropFile.name == "Urlaub am See.mov"))
+    assert two.get(f"/drop/t/{t}/f/{ftoken}").content == big
+    two.cookies.clear()
+    # the password opens nothing else: not the pages, not the files, not another user's way in
+    assert two.get(f"https://testserver/drop/t/{t}/f/{ftoken}", headers=auth, follow_redirects=False).status_code != 200
+    assert two.get("https://testserver/shuttle", headers=auth, follow_redirects=False).status_code != 200
+    assert two.request("PROPFIND", "https://testserver/dav/", headers=auth).status_code != 207
+    # taken back: at once
+    sign_in(two, 1)
+    with tenancy.system(), two.app.state.factory() as s:
+        from mailanalyzer.models import ApiToken
+        tid = s.scalar(select(ApiToken.id).where(ApiToken.scope == "drop"))
+    two.post(f"/settings/devices/{tid}/remove", headers=ORIGIN)
+    two.cookies.clear()
+    assert _in(two, "GET", "people", auth).status_code in (303, 401, 404)
+
+
+def test_a_file_from_a_shortcut_that_breaks_off_leaves_nothing(two):  # noqa: F811
+    from test_dav import switch
+    limits(two)
+    switch(two)
+    auth = _shortcut(two, 1)
+    t = _in(two, "POST", "open?to=2", auth).json()["t"]
+    assert _in(two, "POST", f"send?t={t}", auth).status_code == 400            # nothing in it yet
+    # larger than one request may be
+    assert _in(two, "POST", f"files?t={t}&name=a.bin", auth, b"x", **{"content-length": str(3 * 1024 ** 3)}).status_code == 413
+    with tenancy.system(), two.app.state.factory() as s:
+        assert s.scalar(select(DropFile.id)) is None
+    store = drop.store_for(two.app.state.config)
+    assert list(store.ids()) == []

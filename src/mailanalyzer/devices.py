@@ -26,7 +26,8 @@ from .models import ApiToken, AppUser, utcnow
 
 CARDDAV = "carddav"
 ICAL = "ical"
-SCOPES = (CARDDAV, ICAL)
+DROP = "drop"               # Shuttle's way in for a shortcut on a device (web/dropin.py)
+SCOPES = (CARDDAV, ICAL, DROP)
 MAX_PER_USER = 20
 # no 0/O, 1/l/I: a password is typed on a phone once
 _ALPHABET = "abcdefghijkmnopqrstuvwxyz23456789"

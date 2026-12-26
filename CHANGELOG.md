@@ -5,6 +5,10 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Shuttle: a way in for a shortcut on a phone or tablet** (first part). Under Settings → Devices a user
+  makes a password for a shortcut. With it a device asks whom it can send to, hands over files (one
+  request per file, cut and sealed while it arrives, 2 GB at most) and sends the transfer – it reads no
+  transfer and fetches no file. Only while devices are switched on, over HTTPS.
 - **Shuttle: in the share menu on Android.** The installed web app stands in the share menu of the
   device: files shared from the gallery or a file manager wait in the device, and are uploaded like
   files chosen on the page as soon as a conversation is picked. For this the service worker is now

@@ -6,7 +6,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
-from .. import appconfig, devices, tenancy
+from .. import appconfig, devices, drop, tenancy
 from ..db import session_scope
 from ..i18n import t as translate
 from ..settings import effective_ui
@@ -26,20 +26,23 @@ def _off(request: Request) -> bool:
 
 
 def _page(request: Request, new_secret: str | None = None, new_name: str = "", saved: int = 0, error: str = "",
-          new_feed: str | None = None):
+          new_feed: str | None = None, new_drop: str | None = None):
     from . import app as webapp
     config = request.app.state.config
     mode = getattr(request.state, "auth_mode", "none")
     with session_scope(request.app.state.factory) as s:
         ui = effective_ui(s, config)
         rows, feeds = devices.active(s, devices.CARDDAV), devices.active(s, devices.ICAL)
+        shuttles = devices.active(s, devices.DROP)
         new_on = devices.new_contacts_on(s)
-        for row in (*rows, *feeds):
+        for row in (*rows, *feeds, *shuttles):
             s.expunge(row)
     why = devices.why_not(config, mode)
     https = request.url.scheme == "https"
     return webapp.templates.TemplateResponse(request, "settings_devices.html", {
-        "ui": ui, "rows": rows, "feeds": feeds, "new_secret": new_secret, "new_name": new_name, "saved": saved,
+        "ui": ui, "rows": rows, "feeds": feeds, "shuttles": shuttles, "new_drop": new_drop,
+        "drop_on": drop.why_not(config, mode) is None,
+        "drop_address": f"https://{request.headers.get('host', '')}/shuttle/in/", "new_secret": new_secret, "new_name": new_name, "saved": saved,
         "new_feed": new_feed and f"https://{request.headers.get('host', '')}/cal/{new_feed}/geburtstage.ics",
         "error": translate(error, ui.language) if error else "",
         "enabled": config.devices.enabled, "new_on": new_on, "why": why, "reason": devices.REASONS.get(why or "", ""),
@@ -130,6 +133,27 @@ async def calendar_add(request: Request):
     except ValueError as exc:
         return RedirectResponse(PAGE + "?" + _query(error=str(exc)) + "#kalender", status_code=303)
     return _page(request, new_feed=secret, new_name=name)
+
+
+@router.post(PAGE + "/shuttle", response_class=HTMLResponse)
+async def shuttle_add(request: Request):
+    """A password for a shortcut that hands files to Shuttle; shown once."""
+    gate = _gate(request)
+    if gate is not None:
+        return gate
+    if _off(request) or drop.why_not(request.app.state.config, getattr(request.state, "auth_mode", "none")) is not None:
+        return RedirectResponse(PAGE, status_code=303)
+    form = await request.form()
+    try:
+        with session_scope(request.app.state.factory) as s:
+            row, secret = devices.create(s, str(form.get("name") or ""), devices.DROP)
+            name = row.name
+            from .. import notify
+            notify.account_event(s, getattr(request.state, "user_id", None) or tenancy.owner_default(), "token",
+                                 getattr(request.state, "auth_session", None) or "")
+    except ValueError as exc:
+        return RedirectResponse(PAGE + "?" + _query(error=str(exc)) + "#shuttle", status_code=303)
+    return _page(request, new_drop=secret, new_name=name)
 
 
 @router.post(PAGE + "/{token_id:int}/remove")
