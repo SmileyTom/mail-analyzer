@@ -34,6 +34,11 @@ class RemoteError(Exception):
     """The store did not do what was asked (not reachable, refused, an odd answer)."""
 
 
+class LoginRefused(RemoteError):
+    """The store does not accept user name and password. Asking again with the same ones
+    helps nobody – and many refused logins in a row can get an account locked."""
+
+
 def object_name(store_id: str, number: int) -> str:
     return f"{store_id}-{number:05d}"
 
@@ -90,7 +95,7 @@ class WebDav:
 
     def _fail(self, what: str, status: int) -> RemoteError:
         if status in (401, 403):
-            return RemoteError("Der WebDAV-Speicher lehnt die Anmeldung ab.")
+            return LoginRefused("Der WebDAV-Speicher lehnt die Anmeldung ab.")
         if status == 507:
             return RemoteError("Der WebDAV-Speicher ist voll.")
         return RemoteError(f"{what}: HTTP {status}")

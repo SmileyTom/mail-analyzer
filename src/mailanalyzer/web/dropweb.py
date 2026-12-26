@@ -495,6 +495,8 @@ def settings_check(request: Request):
     except drop.RemoteError as exc:
         return RedirectResponse(PAGE + "?" + urlencode({"check_error": translate("Der WebDAV-Speicher antwortet nicht wie erwartet:", lang)
                                                         + " " + translate(str(exc), lang)}) + "#webdav", status_code=303)
+    with tenancy.system(), session_scope(request.app.state.factory) as s:
+        drop._status(s, ok=True, error="")      # the worker takes this as the sign to go on
     if found["trash"] and found["trash"] != config.drop.webdav_trash:
         with tenancy.system(), session_scope(request.app.state.factory) as s:
             appconfig.save_sections(s, request.app.state.live.file_cfg, {"drop": {"webdav_trash": found["trash"]}})

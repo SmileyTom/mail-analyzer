@@ -798,3 +798,26 @@ def test_files_go_to_the_store_and_the_newest_stay_near(two, dav):  # noqa: F811
     r = limits(two, webdav_enabled="on", webdav_url="", webdav_user="u")
     assert r.status_code == 400 and "fehlen noch" in r.json()["error"]
     assert limits(two, webdav_enabled="on", webdav_url="http://dav.example.org", webdav_user="u").status_code == 400
+
+
+def test_a_refused_login_is_not_tried_again_and_again(two, dav):  # noqa: F811
+    r = limits(two, webdav_enabled="on", webdav_url=dav.url, webdav_user="u", webdav_password="falsch",
+               webdav_folder="shuttle")
+    assert r.json() == {"ok": True}, r.text
+    config, factory, store = two.app.state.config, two.app.state.factory, store_of(two)
+    drop._refused.clear()
+    upload(two, 1, [2], {"a.txt": b"eins"})
+    assert drop.round_remote(config, factory, store, True) == 0
+    asked = len(dav.calls)
+    assert asked >= 1 and place_of(two) == {"a.txt": "local"}
+    # round after round: the store is not asked again with the same login data
+    for _ in range(3):
+        assert drop.round_remote(config, factory, store, True) == 0
+    assert len(dav.calls) == asked
+    sign_in(two, 1)
+    assert "lehnt die Anmeldung ab" in two.get("/settings/shuttle").text
+    # the right password: the next round goes on by itself
+    assert limits(two, webdav_enabled="on", webdav_url=dav.url, webdav_user="u", webdav_password="geheim-123",
+                  webdav_folder="shuttle").json() == {"ok": True}
+    assert drop.round_remote(two.app.state.config, factory, store, True) == 1
+    assert place_of(two) == {"a.txt": "both"} and not drop._refused

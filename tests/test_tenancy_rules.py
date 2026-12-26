@@ -101,7 +101,7 @@ ALLOWED_BYPASSES = {
     "web/notifyweb.py": (5, "admin area: what users are told and each user's webhook (role checked by the route); "
                             "the app's own address for links (one settings row), remembered only from an admin's "
                             "request"),
-    "drop.py": (22, "files users hand each other (Shuttle) cross the line on purpose: the names of the other users "
+    "drop.py": (23, "files users hand each other (Shuttle) cross the line on purpose: the names of the other users "
                     "(whom to send to, who sent, who fetched); the receivers' own rows, written when a transfer is "
                     "sent (with whether a receiver muted the sender), tied to its mail, given more time or "
                     "removed, and a line in the sender's record when a receiver fetches; "
@@ -110,7 +110,7 @@ ALLOWED_BYPASSES = {
                     "what lies in the directory and what has to leave it for a newcomer, overview for admins – "
                     "amounts, no names); whether the store ever held files; and the worker's rounds (what is "
                     "over its time, copying to the WebDAV store, sweeping there, how the store did)"),
-    "web/dropweb.py": (3, "admin area: the limits of Shuttle, its WebDAV store (with the trash folder a check "
+    "web/dropweb.py": (4, "admin area: the limits of Shuttle, its WebDAV store (with the trash folder a check "
                           "found) and the address links in its mails start with are saved as installation "
                           "settings (role checked by the route)"),
     "secalerts.py": (5, "warnings belong to the installation: raised during a sign-in or by a user, settled "

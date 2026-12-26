@@ -25,6 +25,7 @@ import hashlib
 import logging
 import secrets
 import threading
+import time
 import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -34,7 +35,7 @@ from sqlalchemy.orm import Session
 
 from . import dropremote, dropstore, secretbox, tenancy
 from .dropstore import CHUNK, DirStore, StoreError
-from .dropremote import RemoteError
+from .dropremote import LoginRefused, RemoteError
 from .models import AppUser, DropFile, DropItem, DropLog, DropTransfer, Setting, UserSetting, utcnow
 
 log = logging.getLogger(__name__)
@@ -50,6 +51,7 @@ PURGE_SECONDS = 3600
 DAY_CHOICES = (1, 3, 7, 14, 30, 60, 90, 180, 365)
 REMOTE_KEY = "drop_remote"      # Setting: how the WebDAV store did last (for admins)
 OFFLOAD_SECONDS = 20            # how often the worker looks for files to copy to the store
+REFUSED_SECONDS = 6 * 3600      # a refused login is tried again by itself only this rarely
 SWEEP_SECONDS = 600             # … and for leftovers in the store
 PARALLEL = 4                    # objects on their way to the store at one time
 READ_STEP = timedelta(hours=1)  # "last fetched" is written down at most this often
@@ -825,6 +827,14 @@ def tidy(s: Session, config, store: DirStore) -> tuple[list[str], int]:
     return purge(s, store), hash_pending(s, config, store)
 
 
+_refused: dict = {}
+
+
+def _login_mark(config) -> str:
+    d = config.drop
+    return hashlib.sha256("\0".join((d.webdav_url, d.webdav_user, d.webdav_password() or "")).encode()).hexdigest()
+
+
 def round_remote(config, factory, store: DirStore, with_sweep: bool, stop: threading.Event | None = None) -> int:
     """The worker's work with the WebDAV store: copy what waits (one file per transaction, so
     each one counts as soon as it is there), now and then sweep. Returns files copied."""
@@ -832,6 +842,12 @@ def round_remote(config, factory, store: DirStore, with_sweep: bool, stop: threa
     if not config.drop.remote:
         return 0
     remote = remote_for(config)
+    mark = _login_mark(config)
+    if _refused.get("mark") == mark and time.monotonic() - _refused["at"] < REFUSED_SECONDS:
+        with tenancy.system(), session_scope(factory) as s:
+            if remote_status(s).get("ok") is not True:      # "check the connection" worked: go on
+                return 0
+    _refused.clear()
     copied = 0
     try:
         with tenancy.system(), session_scope(factory) as s:
@@ -855,6 +871,11 @@ def round_remote(config, factory, store: DirStore, with_sweep: bool, stop: threa
                 _status(s, **values)
     except (RemoteError, StoreError, OSError) as exc:
         log.warning("shuttle: the WebDAV store: %s", exc)
+        if isinstance(exc, LoginRefused):
+            # not again every few seconds: only with other login data, after a check that
+            # worked, or after a long while
+            _refused.update(mark=mark, at=time.monotonic())
+            log.warning("shuttle: the login is not tried again until the settings change or a check works")
         with tenancy.system(), session_scope(factory) as s:
             _status(s, ok=False, error=str(exc)[:300])
     return copied
