@@ -516,3 +516,27 @@ def test_the_picture_travels_with_the_export_and_never_overwrites(two):  # noqa:
             stats = transfer.import_data(s, {**chosen, "profile": bad})
             assert stats["picture"] is False and anna.avatar is None, bad
         assert transfer.import_data(s, {k: v for k, v in chosen.items() if k != "profile"})["picture"] is False
+
+
+def test_the_address_book_keeps_the_picture_in_the_menu_bar(two):  # noqa: F811
+    """Its own macro for a contact's photo was called `avatar` too and took the place of the
+    user's picture in the menu bar, on the address book pages only."""
+    sign_in(two, 2)
+    assert 'class="av av-t2 av-nav"' in two.get("/contacts").text
+
+
+def test_no_page_names_something_of_its_own_like_a_helper_of_every_page():
+    """What a page imports or defines at its top is also seen by base.html."""
+    from pathlib import Path
+
+    from mailanalyzer.web.app import templates
+
+    taken = set(templates.env.globals)
+    folder = Path(templates.env.loader.searchpath[0])
+    for page in sorted(folder.glob("*.html")):
+        text = page.read_text(encoding="utf-8")
+        names = set(re.findall(r"{%-?\s*macro\s+(\w+)", text))
+        for line in re.findall(r"{%-?\s*from\s+\S+\s+import\s+(.*?)\s*-?%}", text):
+            for part in line.replace("with context", "").split(","):
+                names.add(part.split(" as ")[-1].strip())
+        assert not names & taken, (page.name, sorted(names & taken))

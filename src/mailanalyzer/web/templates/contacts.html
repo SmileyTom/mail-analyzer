@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Adressbuch – mail-analyzer") }}{% endblock %}
-{% from "_book.html" import avatar, initials, mails, tagfield, tagshow with context %}
+{% from "_book.html" import ab_avatar, initials, mails, tagfield, tagshow with context %}
 {% block content %}
 <main class="page contacts">
   {% if saved %}<p class="notice ok">{{ _("Gespeichert") }} ✓</p>{% endif %}
@@ -136,7 +136,7 @@
       </div>{% endif %}
       {% if c.tags %}<div class="ab-card-tags">{{ tagshow(c.tags) }}</div>{% endif %}
       {% else %}
-      {{ avatar(c) }}
+      {{ ab_avatar(c) }}
       <div class="ab-main">
         <a class="ab-name" href="/contacts/{{ c.id }}">{{ shown[c.id] }}</a>{% if c.shared_from %} <span class="ab-label ct-from" title="{{ _("nur lesen") if c.shared_level == "read" else _("bearbeitbar") }}">{{ icon("users") }} {{ owners.get(c.id, "") }}{% if c.shared_level == "read" %} · {{ _("nur lesen") }}{% endif %}</span>{% endif %}{% if devices_on and c.on_devices %} <span class="ab-ondev" title="{{ _("auf Geräten") }}">{{ icon("device") }}<span class="visually-hidden">{{ _("auf Geräten") }}</span></span>{% endif %} {{ tagshow(c.tags) }}
         {% if c.organization and c.organization != c.name or c.phones %}<div class="ab-line ab-facts">

@@ -7,6 +7,8 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 - Address book: the row of links above the list is now a **More** menu next to **Add contact**.
   **Recently deleted** stays visible beside it while it holds something.
+- Fixed: on the address book's list and on a contact's page the menu bar showed no profile
+  picture.
 
 ## 1.11.0 – 2026-12-26
 
