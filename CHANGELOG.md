@@ -5,6 +5,10 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- Fixed: **mails written in the app were missing from the backup.** When the server filed the very
+  same copy under "Sent", the app kept counting the mail as "sent from here" and the backup left it
+  out, although it lay in a folder. The backup now takes every mail that lies or lay in a folder of
+  the mailbox. The next run writes the archives concerned anew.
 - **Shuttle: the page keeps up.** It looks for new transfers when it comes back to the front, when a
   notification about Shuttle arrives, in the list of conversations too (so far only inside one), with
   a refresh button, and on touch devices by pulling down at the top. Nothing is loaded anew, so files

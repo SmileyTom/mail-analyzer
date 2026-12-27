@@ -266,12 +266,14 @@ def period_of(dt: datetime, current_year: int) -> str:
 
 
 def collect(s: Session, account_id: str, now: datetime) -> dict[str, list[Entry]]:
-    """All messages of an account, grouped by backup period."""
+    """All messages of an account, grouped by backup period: every mail that lies or lay in one
+    of its folders, wherever the app first got it from. A mail written in the app keeps the
+    source "sent" when the server files the very same bytes under "Sent" – it belongs here too."""
     rows = s.execute(
         select(Message, Location, Folder)
         .join(Location, Location.message_id == Message.id)
         .join(Folder, Location.folder_id == Folder.id)
-        .where(Folder.account_id == account_id, Message.source == "imap")
+        .where(Folder.account_id == account_id)
         .order_by(Message.id, Location.id)
     ).all()
     by_msg: dict[int, tuple[Message, list[tuple[Location, Folder]]]] = {}

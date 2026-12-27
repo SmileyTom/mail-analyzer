@@ -48,6 +48,32 @@ def test_collect_groups_and_marks_deleted(syncer, factory, clock):
     assert len(paths) == 3
 
 
+def test_mail_sent_from_the_app_is_in_the_backup_once_it_lies_in_a_folder(syncer, factory, clock):
+    """The copy the server files under "Sent" is the same message row, and that row keeps the
+    source "sent": the backup goes by where a mail lies, not by where the app got it from."""
+    from mailanalyzer.models import Message
+    imap = FakeIMAP()
+    imap.add("INBOX", make_raw(1))
+    imap.add("Sent", make_raw(2))
+    syncer.run(imap)
+    with factory() as s:
+        sent = [m for m in s.query(Message) if "Sent" in {loc.folder.name for loc in m.locations}]
+        assert len(sent) == 1
+        sent[0].source = "sent"
+        sha = sent[0].sha256
+        s.commit()
+    with factory() as s:
+        entries = [e for es in collect(s, "test", clock()).values() for e in es]
+    assert len(entries) == 2
+    assert [e.path.split("/")[0] for e in entries if e.sha256 == sha] == ["Sent"]
+    # deleted on the server later: it stays in the backup like any other mail
+    imap.delete("Sent", 1)
+    clock.advance(700); syncer.run(imap); clock.advance(700); syncer.run(imap)
+    with factory() as s:
+        entries = [e for es in collect(s, "test", clock()).values() for e in es]
+    assert [e.status for e in entries if e.sha256 == sha] == ["deleted"]
+
+
 def test_headers_only_mail_is_marked_in_the_manifest(syncer, factory, clock):
     imap = FakeIMAP()
     imap.add("INBOX", make_raw(1))
