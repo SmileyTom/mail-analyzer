@@ -32,6 +32,9 @@ you get notifications, and the history.
 The number next to a conversation says how many transfers there you have not downloaded yet. On a phone you
 first see the list and, after tapping, the conversation.
 
+The page looks by itself whether something new is there – also when you come back to it. To have it look
+at once, use **Refresh** (the round arrow) or, on a phone, pull the page down at its top.
+
 ## Sending files {#senden}
 
 Open **Shuttle** in the sidebar.

@@ -63,7 +63,11 @@ self.addEventListener("push", function (event) {
     data: { url: String(d.url || "/") },
   };
   if (d.tag) { options.tag = String(d.tag); options.renotify = true; }
-  event.waitUntil(self.registration.showNotification(String(d.title || "mail-analyzer"), options));
+  // open pages hear of it too: a page that shows what the notification is about looks it up at once
+  const tell = self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
+    list.forEach(function (c) { c.postMessage({ type: "ma-push", url: options.data.url }); });
+  }).catch(function () { /* the notification is what counts */ });
+  event.waitUntil(Promise.all([self.registration.showNotification(String(d.title || "mail-analyzer"), options), tell]));
 });
 
 self.addEventListener("notificationclick", function (event) {

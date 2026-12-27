@@ -2129,6 +2129,19 @@ html.sh-uploading .topbar::before { content: ""; position: absolute; left: 0; bo
 .sh-thread-head h2 { margin: 0; font-size: var(--fs-l); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sh-thread-head .sh-quiet { margin-left: auto; font-size: var(--fs-s); color: var(--muted); }
 .sh-back { display: none; text-decoration: none; }
+.sh-sync { border: 0; background: none; color: var(--muted); padding: 4px; border-radius: var(--r-s); cursor: pointer; line-height: 0; }
+.sh-sync:hover { color: var(--fg); }
+.sh-sync .ic { width: 18px; height: 18px; }
+.sh-chat > h1 .sh-sync-top { vertical-align: middle; }
+.sh-syncing .sh-sync .ic { animation: sh-turn 0.9s linear infinite; }
+@keyframes sh-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sh-syncing .sh-sync .ic { animation: none; opacity: 0.5; } }
+html:has(main.shuttle) { overscroll-behavior-y: contain; }
+.sh-pull { position: fixed; left: 50%; top: 10px; transform: translate(-50%, -60px); z-index: 50; padding: 6px 14px; border-radius: 999px;
+  background: var(--bg2); border: 1px solid var(--line); color: var(--muted); font-size: var(--fs-s); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  transition: transform 0.15s ease; pointer-events: none; }
+.sh-pull.on { transform: translate(-50%, 0); }
+.sh-pull.far { color: var(--fg); border-color: var(--accent); }
 .sh-msgs { display: flex; flex-direction: column; gap: 10px; padding: 14px; max-height: max(260px, calc(100vh - 470px)); overflow-y: auto; }
 .sh-empty { margin: 18px auto; text-align: center; }
 .sh-bubble { max-width: min(86%, 640px); width: fit-content; min-width: min(100%, 260px); border-radius: var(--r-l); }

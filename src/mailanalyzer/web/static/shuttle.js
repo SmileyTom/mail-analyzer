@@ -7,6 +7,10 @@
   const LANG = document.documentElement.lang || "de";
   const EN = {
     "Bereit": "Ready",
+    "Aktualisieren fehlgeschlagen. Bitte versuche es noch einmal.": "Refreshing failed. Please try again.",
+    "Loslassen zum Aktualisieren": "Release to refresh",
+    "Zum Aktualisieren ziehen": "Pull to refresh",
+    "Wird aktualisiert …": "Refreshing …",
     "Wird gesendet, sobald alles oben ist": "Sends as soon as everything is up",
     "Alles hochgeladen. Bereit zum Senden.": "Everything is uploaded. Ready to send.",
     "Alles hochgeladen. Wähle noch, wer es bekommen soll.": "Everything is uploaded. Choose who is to get it.",
@@ -529,21 +533,82 @@
     if (box) box.scrollTop = box.scrollHeight;
     if (mine) mine.scrollIntoView({ block: "nearest" });
   }
-  setInterval(async function () {         // what somebody else sent meanwhile
-    if (document.hidden || sending || !root.dataset.conv || document.querySelector("dialog[open]")) return;
+  // ---- what somebody else sent meanwhile: looked up now and then, when the page comes back to the
+  // front, when a notification arrives, and by hand (button, pulling down). Nothing is loaded anew:
+  // files that are being uploaded stay.
+  let synced = Date.now(), syncing = false;
+  async function sync(byHand) {
+    if (syncing || sending || document.querySelector("dialog[open]")) return false;
+    if (!byHand && (document.hidden || Date.now() - synced < 3000)) return false;
+    syncing = true;
+    root.classList.add("sh-syncing");
     try {
-      const doc = await fresh("/shuttle?c=" + root.dataset.conv);
+      const doc = await fresh(root.dataset.conv ? "/shuttle?c=" + root.dataset.conv : "/shuttle");
       const box = $(".sh-msgs"), there = doc.querySelector(".sh-msgs");
       take(doc, ".sh-convs ul");
-      if (box && there && tokens(box) !== tokens(there) && !box.contains(document.activeElement)) {
+      if (box && there && (byHand ? box.innerHTML !== there.innerHTML : tokens(box) !== tokens(there) && !box.contains(document.activeElement))) {
         const low = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
         take(doc, ".sh-msgs");
         take(doc, ".sh-thread-head");
         if (low) box.scrollTop = box.scrollHeight;
       }
       if (!some(["wait", "up", "ready"]).length) usage(doc);
-    } catch (e) { /* the next round */ }
-  }, 45000);
+      synced = Date.now();
+      return true;
+    } catch (e) {
+      if (byHand) say(T("Aktualisieren fehlgeschlagen. Bitte versuche es noch einmal."), true);
+      return false;
+    } finally { syncing = false; root.classList.remove("sh-syncing"); }
+  }
+  setInterval(function () { sync(false); }, 45000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) sync(false); });
+  window.addEventListener("pageshow", function (ev) { if (ev.persisted) sync(false); });
+  window.addEventListener("focus", function () { sync(false); });
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", function (ev) {       // a notification about Shuttle arrived
+      const d = ev.data || {};
+      if (d.type === "ma-push" && String(d.url || "").indexOf("/shuttle") === 0) { synced = 0; sync(false); }
+    });
+  }
+  root.addEventListener("click", function (ev) {
+    if (ev.target.closest(".sh-sync")) { ev.preventDefault(); sync(true); }
+  });
+  // pulling down at the top of the page (touch): the same as the button
+  (function () {
+    const NEED = 80;
+    let startY = null, far = false, tip = null;
+    const top = function (el) {            // nothing above: neither in the page nor in a list that scrolls itself
+      if ((window.scrollY || document.documentElement.scrollTop) > 0) return false;
+      for (let n = el; n && n !== document.body; n = n.parentElement) if (n.scrollTop > 0) return false;
+      return true;
+    };
+    const show = function (cls, text) {
+      if (!tip) { tip = document.createElement("div"); tip.setAttribute("role", "status"); document.body.appendChild(tip); }
+      tip.className = "sh-pull " + cls; tip.textContent = text;
+    };
+    const hide = function () { if (tip) tip.className = "sh-pull"; };
+    root.addEventListener("touchstart", function (ev) {
+      startY = ev.touches.length === 1 && !document.querySelector("dialog[open]") && top(ev.target) ? ev.touches[0].clientY : null;
+      far = false;
+    }, { passive: true });
+    root.addEventListener("touchmove", function (ev) {
+      if (startY === null) return;
+      const by = ev.touches[0].clientY - startY;
+      if (by < 0) { startY = null; hide(); return; }
+      far = by >= NEED;
+      if (by > 24) show(far ? "on far" : "on", far ? T("Loslassen zum Aktualisieren") : T("Zum Aktualisieren ziehen"));
+    }, { passive: true });
+    const end = async function () {
+      if (startY === null) return;
+      startY = null;
+      if (!far) { hide(); return; }
+      show("on far busy", T("Wird aktualisiert …"));
+      await sync(true);
+      hide();
+    };
+    root.addEventListener("touchend", end);
+    root.addEventListener("touchcancel", function () { startY = null; hide(); });
+  })();
 
   form.addEventListener("submit", function (ev) {
     ev.preventDefault();

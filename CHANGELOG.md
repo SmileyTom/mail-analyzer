@@ -5,6 +5,10 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Shuttle: the page keeps up.** It looks for new transfers when it comes back to the front, when a
+  notification about Shuttle arrives, in the list of conversations too (so far only inside one), with
+  a refresh button, and on touch devices by pulling down at the top. Nothing is loaded anew, so files
+  that are being uploaded stay.
 - **Shuttle: the shortcut for iPhone and iPad, ready to add.** Settings → Devices offers the shortcut as a
   file and, right after a password is made, a set-up code (address and password in one) with a copy
   button. The shortcut asks for that code once while it is added; the file itself holds neither. It is

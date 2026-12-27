@@ -3602,6 +3602,7 @@ EN.update({
     "Einrichtungscode für „{name}“ – nur jetzt sichtbar:": "Set-up code for “{name}” – visible only now:",
     "Code kopieren": "Copy the code",
     "Kurzbefehl laden": "Get the shortcut",
+    "Aktualisieren": "Refresh",
     "Kurzbefehl": "Shortcut",
     "Lade den Kurzbefehl auf dem Gerät und füge ihn hinzu. Er fragt dabei einmal nach diesem Code. Der Code besteht aus der Adresse und dem Passwort, getrennt durch #. Die App speichert das Passwort nicht lesbar; geht der Code verloren, entfernst du den Eintrag hier und legst ihn neu an.":
         "Get the shortcut on the device and add it. While you add it, it asks once for this code. The code is the address and the password, separated by #. The app does not store the password readably; if the code is lost, remove the entry here and make a new one.",

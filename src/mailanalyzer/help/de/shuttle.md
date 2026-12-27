@@ -33,6 +33,9 @@ du Benachrichtigungen bekommst, und den Verlauf.
 Die Zahl neben einer Unterhaltung sagt, wie viele Sendungen du dort noch nicht geladen hast. Auf dem
 Telefon siehst du erst die Liste und nach dem Antippen die Unterhaltung.
 
+Die Seite sieht von selbst nach, ob etwas Neues da ist – auch wenn du zu ihr zurückkehrst. Sofort nachsehen
+lässt du sie mit **Aktualisieren** (der runde Pfeil) oder am Telefon, indem du die Seite oben nach unten ziehst.
+
 ## Dateien senden {#senden}
 
 Öffne **Shuttle** in der Seitenleiste.
