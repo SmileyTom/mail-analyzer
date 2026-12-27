@@ -153,7 +153,7 @@ def _result_page(st: dict) -> HTMLResponse:
     steps = [
         t("Starte die App einmal neu (docker compose restart), damit alle Dienste mit dem wiederhergestellten Stand arbeiten."),
         t("Melde dich mit den Anmeldedaten der alten Installation an. Passkeys funktionieren nur, wenn die App wieder unter derselben Adresse läuft; Passwort, Einmalcode und Wiederherstellungscodes gehen immer."),
-        t("Die App kennt wieder alle Mails. Ihre Originale – für Anhänge, Quelltext und erneute Analyse – stehen in den Archiven der Postfächer und sind noch nicht zurückgeholt."),
+        t("Die App kennt wieder alle Mails. Ihre Originale – für Anhänge, Quelltext und erneute Analyse – stehen in den Archiven der Postfächer. Hole sie zurück: Status → Backup → „Originale zurückholen“. Der Backup-Ordner muss dafür eingebunden sein und vollständig auf diesem Rechner liegen."),
         t("Mails, die seit dem Backup auf dem Mailserver gelöscht wurden, erscheinen nach dem nächsten Abgleich unter „Auf Server gelöscht“."),
     ]
     env_old = (st.get("extras") or {}).get("environment") or {}

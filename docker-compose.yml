@@ -81,6 +81,9 @@ services:
     volumes:
       - ./config:/config:ro
       - ${MA_DATA_DIR:-./data}:/data:ro
+      # the originals of the mails, writable: "Bring originals back" puts them back from the
+      # archives after a full backup was read into a new installation. The rest stays read-only.
+      - ${MA_DATA_DIR:-./data}/raw:/data/raw
       - ${MA_BACKUP_DIR:-./backup}:/backup
 
   db:

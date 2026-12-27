@@ -147,3 +147,21 @@ def test_status_page_shows_the_full_backup(client):
     page = client.get("/status").text
     assert "2026-12-27_0300.7z" in page and "3 vorhanden" in page and "Archiv geprüft: lesbar, vollständig, unverändert" in page
     assert "Wiederherstellungstest" not in page.split('id="backup-full"')[1].split("</div>\n    </div>")[0]
+
+
+def test_status_page_offers_to_bring_originals_back(client):
+    from mailanalyzer.backup import REFILL_KEY, REQUEST_KEY, get_setting, update_setting
+    client.post("/settings", headers=JSON, data={"group": "backup", "backup_enabled": "on"})
+    page = client.get("/status").text
+    assert "Originale zurückholen" in page and 'id="backup-refill"' not in page
+    r = client.post("/backup/request", headers={"origin": "http://testserver"}, data={"kind": "refill"},
+                    follow_redirects=False)
+    assert r.status_code == 303 and get_setting(client.app.state.factory, REQUEST_KEY)["kind"] == "refill"
+    update_setting(client.app.state.factory, REFILL_KEY, at="2026-12-27T10:00:00+00:00", running=False, ok=True,
+                   restored=96000, missing=12, differs=0, archives=300, of=300, failed={}, error=None,
+                   skipped=["gmx/2026-11.7z"])
+    page = client.get("/status").text
+    assert "96000 Originale zurückgeholt." in page and "12 Originale fehlen weiterhin." in page
+    assert "gmx/2026-11.7z" in page and "nur im Cloud-Speicher" in page
+    update_setting(client.app.state.factory, REFILL_KEY, running=True, archives=3)
+    assert "Archiv 3 von 300" in client.get("/status").text

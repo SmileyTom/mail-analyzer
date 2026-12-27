@@ -192,14 +192,35 @@ Was du wissen solltest:
 - **Seither gelöschte Mails** erscheinen nach dem nächsten Abgleich unter „Auf Server gelöscht“.
 - **Die Originale der Mails** sind nicht im Vollbackup. Die App kennt nach dem Zurückspielen alle
   Mails mit Text, Analyse und Tags; für Anhänge, Quelltext und eine erneute Analyse braucht sie die
-  Originale aus den Archiven der Postfächer. Solange sie fehlen, lässt die App die vorhandenen
-  Archive unverändert und meldet die Postfächer als nicht gesichert.
+  Originale aus den Archiven der Postfächer – siehe [Originale zurückholen](#originale). Solange
+  sie fehlen, lässt die App die vorhandenen Archive unverändert und meldet die Postfächer als
+  nicht gesichert.
 - **Dateien von Shuttle** sind nicht im Backup. Übertragungen, deren Dateien fehlen, entfernt die
   App und vermerkt das im Verlauf.
 - Läuft die neue Installation mit einem Schlüssel aus der Umgebung (`MA_SECRET_KEY`), muss es
   der der alten sein; sonst lehnt die App das Backup ab.
 - Hinter einem Reverse Proxy mit Größengrenze schlägt das Hochladen fehl. Öffne die App dann
   direkt auf dem Rechner, auf dem sie läuft.
+
+### Originale zurückholen {#originale}
+
+**Originale zurückholen** auf der [Statusseite](status#backup) holt die Originale der Mails aus
+den Archiven der Postfächer zurück in die App. Gedacht ist das für die Zeit nach dem
+Zurückspielen eines Vollbackups oder nach dem Verlust des Datenordners.
+
+- Geholt wird nur, was die App kennt und was ihr fehlt. Was schon da ist, bleibt unberührt; der
+  Lauf lässt sich beliebig oft wiederholen.
+- Jede Mail wird mit ihrer Prüfsumme verglichen, bevor sie abgelegt wird. Was nicht passt, wird
+  nicht übernommen und gezählt.
+- Der Backup-Ordner muss in der neuen Installation eingebunden sein und **vollständig auf dem
+  Rechner liegen**. Archive, die nur im Cloud-Speicher liegen, überspringt der Lauf und nennt sie;
+  lade den Ordner auf den Rechner und starte ihn noch einmal.
+- Die Passwörter der Archive kommen mit dem Vollbackup zurück, auch eigene Backup-Passwörter von
+  Benutzern. Eingeben musst du nichts.
+- Hochgeladene Mails sind in keinem Archiv und kommen so nicht zurück.
+- Im Aufbau mit getrennten Containern braucht der Backup-Dienst dafür Schreibrecht auf den Ordner
+  der Originale (`data/raw`); die mitgelieferte `docker-compose.yml` gibt es ihm. Sonst meldet der
+  Lauf, dass er nicht schreiben darf.
 
 ## Backup-Ordner in einem Cloud-Speicher {#cloud}
 

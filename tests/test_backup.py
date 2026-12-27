@@ -232,3 +232,90 @@ def test_missing_originals_never_shrink_or_remove_an_archive(syncer, factory, st
     assert stats["failed"] == {} and stats["written"] == 1 and stats["removed"] == 1
     assert (folder / "2025.7z").exists() and not month.exists()
     assert get_setting(factory, STATUS_KEY)["ok"] is True
+
+
+@pytest.mark.skipif(not HAS_7Z, reason="7-Zip not installed")
+def test_originals_come_back_from_the_archives(syncer, factory, store, clock, tmp_path, monkeypatch, account_cfg):
+    """After a full backup was read into a new installation the database knows the mails, the
+    data folder is empty: the archives of the mailboxes hold the originals."""
+    from mailanalyzer.backup import MISSING_ORIGINALS, REFILL_KEY
+    from mailanalyzer.models import Message
+    imap = FakeIMAP()
+    for i in range(1, 5):
+        imap.add("INBOX", make_raw(i))
+    imap.add("Archiv/Ärger & Co", make_raw(5))
+    syncer.run(imap)
+    monkeypatch.setenv("MA_BACKUP_PASSWORD", PW)
+    cfg = AppConfig(accounts=[account_cfg], backup=BackupConfig(enabled=True, target_dir=str(tmp_path / "bk")))
+    fixed = lambda: datetime(2026, 6, 1, tzinfo=timezone.utc)  # noqa: E731
+    runner = BackupRunner(cfg, factory, store, clock=fixed)
+    assert runner.run()["failed"] == {}
+    originals = {f.name: f.read_bytes() for f in store.root.rglob("*.eml")}
+    assert len(originals) == 5
+    # an uploaded mail is in no archive: it is neither looked for nor counted
+    with factory() as s:
+        s.add(Message(sha256="e" * 64, size=1, source="upload"))
+        s.commit()
+
+    shutil.rmtree(store.root)                               # the new installation: no original at all
+    assert runner.run()["failed"] == {"test": MISSING_ORIGINALS}
+    result = runner.refill()
+    assert result["ok"] and result["restored"] == 5 and result["missing"] == 0 and result["differs"] == 0
+    assert result["of"] == result["archives"] == 1 and result["skipped"] == [] and result["running"] is False
+    assert {f.name: f.read_bytes() for f in store.root.rglob("*.eml")} == originals
+    assert not (store.root / ".refill").exists()
+    assert get_setting(factory, REFILL_KEY)["restored"] == 5
+    assert runner.run()["failed"] == {}                     # the backup is content again
+    # a second time: nothing to do
+    again = runner.refill()
+    assert again["ok"] and again["restored"] == 0 and again["missing"] == 0
+
+    # one original gone, and the archive holds something else under its name: not stored
+    victim = next(iter(store.root.rglob("*.eml")))
+    sha = victim.stem
+    victim.unlink()
+    archive = tmp_path / "bk" / "test" / "2025.7z"
+    exe = shutil.which("7zz") or shutil.which("7z")
+    out = subprocess.run([exe, "x", f"-p{PW}", "-so", str(archive), "manifest.csv"], capture_output=True, check=True)
+    rows = list(csv.DictReader(io.StringIO(out.stdout.decode())))
+    rel = next(r["path"] for r in rows if r["sha256"] == sha)
+    fake = tmp_path / "fake"
+    (fake / rel).parent.mkdir(parents=True)
+    (fake / rel).write_bytes(b"not the mail")
+    (fake / "manifest.csv").write_bytes(out.stdout)
+    from mailanalyzer.backup import pack_dir
+    pack_dir(fake, archive, PW, 1)
+    result = runner.refill()
+    assert result["ok"] is False and result["differs"] == 1 and result["restored"] == 0 and result["missing"] == 1
+    assert not store.exists(sha)
+
+
+@pytest.mark.skipif(not HAS_7Z, reason="7-Zip not installed")
+def test_bringing_originals_back_says_what_it_could_not_do(syncer, factory, store, clock, tmp_path, monkeypatch,
+                                                            account_cfg):
+    from mailanalyzer import backup as backup_mod
+    from mailanalyzer.backup import RAW_READ_ONLY
+    imap = FakeIMAP()
+    imap.add("INBOX", make_raw(1))
+    syncer.run(imap)
+    monkeypatch.setenv("MA_BACKUP_PASSWORD", PW)
+    cfg = AppConfig(accounts=[account_cfg], backup=BackupConfig(enabled=True, target_dir=str(tmp_path / "bk")))
+    runner = BackupRunner(cfg, factory, store, clock=lambda: datetime(2026, 6, 1, tzinfo=timezone.utc))
+    runner.run()
+    shutil.rmtree(store.root)
+    # the archive lies only in the cloud: skipped and named, not an error – and it can be done later
+    monkeypatch.setattr(backup_mod, "not_local", lambda p: p.name == "2025.7z")
+    result = runner.refill()
+    assert result["skipped"] == ["test/2025.7z"] and result["restored"] == 0 and result["missing"] == 1
+    assert result["failed"] == {} and result["ok"]
+    monkeypatch.setattr(backup_mod, "not_local", lambda p: False)
+    # the service may not write into the folder of the originals
+    monkeypatch.setattr(BackupRunner, "_writable", lambda self: False)
+    result = runner.refill()
+    assert result["ok"] is False and result["error"] == RAW_READ_ONLY and result["running"] is False
+    monkeypatch.undo()
+    monkeypatch.setenv("MA_BACKUP_PASSWORD", PW)
+    assert runner.refill()["restored"] == 1
+    # asked for through the app, like "back up now"
+    update_setting(factory, REQUEST_KEY, kind="refill")
+    assert backup_mod.take_request(factory) == "refill"

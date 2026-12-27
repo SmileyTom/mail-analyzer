@@ -2179,6 +2179,9 @@ def _backup_overview(s: Session, config: AppConfig) -> dict:
             warnings.append("Das letzte erfolgreiche Backup ist älter als einen Tag.")
         if verify.get("ok") is False:
             warnings.append("Die letzte Backup-Prüfung hat Fehler gefunden (Details unten).")
+    refill = setting(backup_mod.REFILL_KEY)
+    for k in ("at", "finished_at"):
+        refill[k] = _parse_ts(refill.get(k))
     full = setting(fullbackup_mod.STATUS_KEY)
     last = dict(full.get("last") or {})
     last["at"] = _parse_ts(last.get("at"))
@@ -2191,6 +2194,7 @@ def _backup_overview(s: Session, config: AppConfig) -> dict:
         warnings.append("Das letzte Vollbackup der Installation ist älter als 2 Tage.")
     return {
         "full": {"on": full_on, "last": last, "check": check, "count": int(full.get("count") or 0)},
+        "refill": refill,
         "accounts": list(per_acc.values()),
         "total": {"archives": len(rows), "messages": sum(a["messages"] for a in per_acc.values()),
                   "size": sum(a["size"] for a in per_acc.values())},
@@ -2247,7 +2251,7 @@ async def backup_request(request: Request):
         return gate
     form = await request.form()
     kind = form.get("kind")
-    if kind not in ("run", "verify"):
+    if kind not in ("run", "verify", "refill"):
         raise HTTPException(400, "unknown request")
     if not request.app.state.config.backup.enabled:
         raise HTTPException(400, "backup disabled")

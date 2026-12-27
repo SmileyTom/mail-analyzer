@@ -70,6 +70,7 @@ REQUEST_KEY = "backup:request"   # {"kind": "run"|"verify"} (written by the web 
 CONTACTS_DIR = "_contacts"          # in the folder of each user: their address book, one archive per day of change
 CONTACTS_STATE = "backup:contacts:"  # + owner id, {"hash": …}: what the newest archive holds
 CONTACTS_DAYS = 30
+REFILL_KEY = "backup:refill"     # state and result of bringing originals back from the archives
 PURGE_PREFIX = "backup:purge:"   # + account id, {"owner_id": n}: remove a removed mailbox's archives
 USER_KEY = "backup"              # UserSetting: {"password": encrypted} – the user's own password
 USERS_DIR = "users"
@@ -170,6 +171,8 @@ the folders of the mailboxes.
 # make the client fetch it. Renaming over it and deleting it work.
 NOT_LOCAL = ("Die Datei liegt gerade nicht auf diesem Rechner, sondern nur im Cloud-Speicher, "
              "und lässt sich deshalb nicht lesen: ")
+RAW_READ_ONLY = ("Der Backup-Dienst darf nicht in den Ordner der Originale schreiben. In docker-compose.yml "
+                 "braucht der Dienst „backup“ den Ordner data/raw mit Schreibrecht")
 MISSING_ORIGINALS = ("Originale von Mails fehlen in der App – die vorhandenen Archive dieses Postfachs bleiben, "
                      "wie sie sind")
 NOT_CHECKED = "Nicht geprüft – die Archive liegen gerade nicht auf diesem Rechner, sondern nur im Cloud-Speicher"
@@ -465,7 +468,7 @@ def take_request(factory: sessionmaker[Session]) -> str | None:
             return None
         kind = (row.value or {}).get("kind")
         s.delete(row)
-        return kind if kind in ("run", "verify") else None
+        return kind if kind in ("run", "verify", "refill") else None
 
 
 def take_purges(factory: sessionmaker[Session]) -> list[tuple[str, int]]:
@@ -720,6 +723,115 @@ class BackupRunner:
         self._note_offloaded()
         log.info("backup verification: %s", "ok" if result["ok"] else result)
         return result
+
+    # ------------------------------------------------ originals back from the archives
+    def refill(self) -> dict:
+        """Bring the originals of mails back from the archives of the mailboxes – after a full
+        backup was read into a new installation, or when the data folder was lost. Only mails
+        the database knows and whose original is missing are taken; every one is compared with
+        its checksum before it is stored. Archives that lie only in the cloud are skipped and
+        named: the run can be repeated as often as needed."""
+        started = self.clock()
+        self.refresh()
+        result = {"at": started.isoformat(), "running": True, "ok": False, "restored": 0, "differs": 0,
+                  "archives": 0, "of": 0, "skipped": [], "failed": {}, "missing": None, "error": None}
+        update_setting(self.factory, REFILL_KEY, **result)
+        try:
+            self._refill(result)
+            result["ok"] = not result["failed"] and not result["differs"]
+        except Exception as exc:
+            log.exception("bringing originals back failed")
+            result["error"] = str(exc)[:400] if isinstance(exc, RuntimeError) else describe(exc)[:400]
+        result.update(running=False, finished_at=self.clock().isoformat())
+        update_setting(self.factory, REFILL_KEY, **result)
+        log.info("originals brought back: %s", {k: v for k, v in result.items() if k != "skipped"})
+        return result
+
+    def _writable(self) -> bool:
+        try:
+            self.store.root.mkdir(parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=self.store.root, prefix=".probe-")
+            os.close(fd)
+            os.unlink(tmp)
+            return True
+        except OSError:
+            return False
+
+    def _refill(self, result: dict) -> None:
+        from .models import Account
+        exe = seven_zip()
+        if not self._writable():
+            raise RuntimeError(RAW_READ_ONLY)
+        default = self.bcfg.password()
+        with tenancy.system(), self.factory() as s:
+            # every mail that lies or lay in a mailbox, also one that is no longer set up
+            # (an uploaded mail is in no archive: it is not looked for and not counted as missing)
+            known = set(s.scalars(select(Message.sha256).where(Message.id.in_(select(Location.message_id)))))
+            accounts = [(a.id, a.owner_id or tenancy.ADMIN_ID) for a in s.scalars(select(Account))]
+        todo: list[tuple[str, Path, str]] = []
+        for account_id, owner in sorted(accounts):
+            folder = self.owner_root(owner) / dir_name(owner, account_id)
+            if not folder.is_dir() or folder.is_symlink():
+                continue
+            password, _ = self.password_for(owner, default)
+            todo += [(account_id, f, password) for f in sorted(folder.iterdir())
+                     if ARCHIVE_RE.match(f.name) and f.is_file() and not f.is_symlink()]
+        result["of"] = len(todo)
+        work = self.store.root / ".refill"
+        shutil.rmtree(work, ignore_errors=True)
+        try:
+            for account_id, archive, password in todo:
+                label = f"{account_id}/{archive.name}"
+                if not_local(archive):
+                    result["skipped"].append(label)
+                else:
+                    try:
+                        self._refill_archive(exe, archive, password, known, work, result)
+                    except Exception as exc:
+                        if not_local(archive):          # moved to the cloud meanwhile
+                            result["skipped"].append(label)
+                        else:
+                            log.warning("[%s] %s: %s", account_id, archive.name, exc)
+                            result["failed"][label] = str(exc)[:200]
+                result["archives"] += 1
+                update_setting(self.factory, REFILL_KEY, **result)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        result["missing"] = sum(1 for sha in known if not self.store.exists(sha))
+
+    def _refill_archive(self, exe: str, archive: Path, password: str, known: set[str], work: Path,
+                        result: dict) -> None:
+        manifest = list(csv.DictReader(io.StringIO(_extract(exe, archive, "manifest.csv", password).decode("utf-8"))))
+        need: dict[str, str] = {}
+        for m in manifest:
+            sha, rel = m.get("sha256") or "", _uncell(m.get("path") or "")
+            if sha in known and sha not in need and not self.store.exists(sha):
+                need[sha] = rel
+        if not need:
+            return
+        shutil.rmtree(work, ignore_errors=True)
+        work.mkdir(parents=True)
+        try:
+            names = work / ".names"
+            names.write_text("".join(rel + "\n" for rel in need.values()), encoding="utf-8")
+            out = work / "x"
+            proc = subprocess.run([exe, "x", f"-o{out}", f"-i@{names}", "-scsUTF-8", "-bd", "-bso0", "-bsp0", "-y",
+                                   "--", str(archive)], input=f"{password}\n", text=True, capture_output=True)
+            if proc.returncode != 0:
+                raise RuntimeError(f"7z: {proc.stderr.strip()[:300]}")
+            for sha, rel in need.items():
+                path = out / rel
+                if not inside(out, rel) or not path.is_file() or path.is_symlink():
+                    result["differs"] += 1
+                    continue
+                data = path.read_bytes()
+                if hashlib.sha256(data).hexdigest() != sha:     # never stored under a name it does not have
+                    result["differs"] += 1
+                    continue
+                self.store.put(data)
+                result["restored"] += 1
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
 
     def _has_content(self, account_id: str) -> bool:
         """Is there anything to back up: a mail of the mailbox whose original is stored."""
@@ -1055,7 +1167,7 @@ def serve(runner: BackupRunner, run_at: str, stop: threading.Event, run_now: boo
             kind = "run"
         if kind:
             try:
-                runner.run() if kind == "run" else runner.verify()
+                {"run": runner.run, "verify": runner.verify, "refill": runner.refill}[kind]()
             except Exception:
                 log.exception("backup %s failed", kind)
             if datetime.now().astimezone() >= nxt:

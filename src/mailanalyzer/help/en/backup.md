@@ -186,14 +186,35 @@ What you should know:
 - **Mails deleted since then** appear under “Deleted on server” after the next synchronisation.
 - **The originals of the mails** are not in the full backup. After reading it in, the app knows all
   mails with text, analysis and tags; for attachments, source and a new analysis it needs the
-  originals from the archives of the mailboxes. While they are missing, the app leaves the existing
-  archives unchanged and reports the mailboxes as not backed up.
+  originals from the archives of the mailboxes – see [Bring originals back](#originale). While they
+  are missing, the app leaves the existing archives unchanged and reports the mailboxes as not
+  backed up.
 - **Shuttle files** are not in the backup. The app removes transfers whose files are missing and
   notes that in the record.
 - If the new installation runs with a key from the environment (`MA_SECRET_KEY`), it has to be the
   one of the old installation; otherwise the app refuses the backup.
 - Behind a reverse proxy with a size limit the upload fails. Then open the app directly on the
   computer it runs on.
+
+### Bring originals back {#originale}
+
+**Bring originals back** on the [status page](status#backup) brings the originals of the mails back
+from the archives of the mailboxes into the app. It is meant for the time after a full backup was
+read in, or after the data folder was lost.
+
+- Only what the app knows and lacks is fetched. What is there already stays untouched; the run can
+  be repeated as often as needed.
+- Every mail is compared with its checksum before it is stored. What does not match is not taken,
+  and counted.
+- The backup folder has to be mounted in the new installation and **lie completely on the
+  computer**. The run skips archives that are only in the cloud storage and names them; load the
+  folder onto the computer and start it again.
+- The passwords of the archives come back with the full backup, also backup passwords of users'
+  own. You do not have to enter anything.
+- Uploaded mails are in no archive and do not come back this way.
+- In the setup with separate containers the backup service needs write access to the folder of the
+  originals (`data/raw`) for this; the `docker-compose.yml` that comes with the app gives it. Otherwise
+  the run reports that it may not write.
 
 ## Backup folder in a cloud storage {#cloud}
 

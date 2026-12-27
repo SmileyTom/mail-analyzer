@@ -99,12 +99,27 @@
     {% endif %}
   </div>
   <div class="backup-actions">
-    {% if backup.pending %}<span class="muted">{{ _("Angefordert:") }} {{ _("Jetzt sichern") if backup.pending == "run" else _("Backup prüfen") }} – {{ _("der Backup-Dienst startet innerhalb von 10 Sekunden. Seite neu laden für das Ergebnis.") }}</span>
+    {% if backup.pending %}<span class="muted">{{ _("Angefordert:") }} {{ _("Jetzt sichern") if backup.pending == "run" else (_("Originale zurückholen") if backup.pending == "refill" else _("Backup prüfen")) }} – {{ _("der Backup-Dienst startet innerhalb von 10 Sekunden. Seite neu laden für das Ergebnis.") }}</span>
     {% else %}
     <form method="post" action="/backup/request"><input type="hidden" name="kind" value="run"><button type="submit">{{ _("Jetzt sichern") }}</button></form>
     <form method="post" action="/backup/request"><input type="hidden" name="kind" value="verify"><button type="submit" title="{{ _("Pro Postfach ein zufälliges Archiv komplett testen und einige Mails entschlüsseln und mit den Originalen vergleichen") }}{% if backup.full.on %} – {{ _("dazu das neueste Vollbackup: lesbar, vollständig, unverändert") }}{% endif %}">{{ _("Backup prüfen") }}</button></form>
+    <form method="post" action="/backup/request"><input type="hidden" name="kind" value="refill"><button type="submit" title="{{ _("Originale von Mails, die in der App fehlen, aus den Archiven der Postfächer zurückholen – etwa nachdem ein Vollbackup in eine neue Installation zurückgespielt wurde. Was schon da ist, bleibt unberührt.") }}">{{ _("Originale zurückholen") }}</button></form>
     {% endif %}
   </div>
+  {% set rf = backup.refill %}
+  {% if rf.at %}
+  <div class="{% if rf.running %}muted{% elif rf.error or rf.failed or rf.differs %}warn{% else %}notice info{% endif %}" id="backup-refill">
+    <strong>{{ _("Originale zurückholen") }}</strong> ({{ rf.at|dt }}):
+    {% if rf.running %}{{ _("läuft – Archiv {n} von {of}. Seite neu laden für den Stand.", n=rf.archives, of=rf.of) }}
+    {% elif rf.error %}{{ _(rf.error) }}
+    {% else %}{{ _("{n} Originale zurückgeholt.", n=rf.restored) }}
+      {% if rf.missing %}{{ _("{n} Originale fehlen weiterhin.", n=rf.missing) }}{% elif rf.missing == 0 %}{{ _("Es fehlt keines mehr.") }}{% endif %}
+      {% if rf.differs %}<br>{{ _("{n} Mails im Archiv passten nicht zu ihrer Prüfsumme und wurden nicht übernommen.", n=rf.differs) }}{% endif %}
+      {% if rf.skipped %}<br>{{ _("{n} Archive liegen gerade nicht auf diesem Rechner, sondern nur im Cloud-Speicher, und wurden übersprungen. Lade den Backup-Ordner auf diesen Rechner und starte den Lauf noch einmal.", n=rf.skipped|length) }} <span class="mono small">{{ rf.skipped[:8]|join(" · ") }}{% if rf.skipped|length > 8 %} …{% endif %}</span>{% endif %}
+      {% for name, why in (rf.failed or {}).items() %}<br><span class="mono small">{{ name }}</span>: {{ why }}{% endfor %}
+    {% endif %}
+  </div>
+  {% endif %}
   {% if vf.accounts %}
   <table class="grid">
     <tr><th>{{ _("Postfach") }}</th><th>{{ _("Geprüftes Archiv") }}</th><th>{{ _("Mails verglichen") }}</th><th>{{ _("Ergebnis") }}</th></tr>

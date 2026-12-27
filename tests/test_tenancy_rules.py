@@ -32,8 +32,9 @@ def test_every_table_is_filtered_or_shared_on_purpose():
 ALLOWED_BYPASSES = {
     "sync.py": (2, "content dedup by SHA-256 across users (worker); is the mail new for the mailbox's owner "
                    "(a notification) – asked about that owner's mailboxes only"),
-    "backup.py": (3, "backup service: user name for the folder, the user's own password; which users have an "
-                     "address book or a trash (only their ids – each book is then read as its user)"),
+    "backup.py": (4, "backup service: user name for the folder, the user's own password; which users have an "
+                     "address book or a trash (only their ids – each book is then read as its user); bringing "
+                     "originals back from the archives: the checksums of all mails and which mailboxes exist"),
     "fullrestore.py": (1, "a full backup is read into an empty installation: what was under way for any user "
                           "when it was written (sends, sessions, one-time values) is settled for all of them"),
     "web/restoreweb.py": (1, "after a full backup was read in during the first setup: Shuttle transfers of any "

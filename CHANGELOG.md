@@ -5,6 +5,12 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Bring originals back.** After a full backup was read into a new installation the app knows all
+  mails, but their originals are in the archives of the mailboxes. “Bring originals back” on the status
+  page puts them back: only what is missing, each one compared with its checksum, as often as needed.
+  Archives that lie only in a cloud storage are skipped and named. In the setup with separate
+  containers the backup service now gets write access to `data/raw` (and nothing else) for this –
+  `docker-compose.yml` changed.
 - **Full backup of the installation.** Next to the archives of the mailboxes the backup can now write
   one encrypted archive per run with the whole database, the app key, `config.yaml` and the settings
   of the environment that are no secrets (backup folder, `_installation/`). An admin switches it on
