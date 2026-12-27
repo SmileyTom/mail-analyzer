@@ -146,7 +146,13 @@ def test_status_page_shows_the_full_backup(client):
                    check={"at": "2026-12-27T02:05:00+00:00", "ok": True, "archive": "2026-12-27_0300.7z", "files": 63})
     page = client.get("/status").text
     assert "2026-12-27_0300.7z" in page and "3 vorhanden" in page and "Archiv geprüft: lesbar, vollständig, unverändert" in page
-    assert "Wiederherstellungstest" not in page.split('id="backup-full"')[1].split("</div>\n    </div>")[0]
+    # the check of the archive is not called a restore test; that word is for reading it in for real
+    card = page.split('id="backup-full"')[1].split('class="backup-actions"')[0]
+    assert "Wiederherstellungstest" not in card
+    update_setting(client.app.state.factory, fullbackup.STATUS_KEY,
+                   restore_test={"at": "2026-12-27T03:00:00+00:00", "ok": True, "rows": 1523786, "tables": 63})
+    card = client.get("/status").text.split('id="backup-full"')[1].split('class="backup-actions"')[0]
+    assert "Wiederherstellungstest bestanden: 1523786 Zeilen in 63 Tabellen" in card
 
 
 def test_status_page_offers_to_bring_originals_back(client):

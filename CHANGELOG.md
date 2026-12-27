@@ -5,6 +5,9 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Restore test for the full backup.** A button on the status page reads the newest full backup in
+  completely – into a place of its own in the database, which is removed again. It shows that the
+  archive really goes back into a database; nothing of the installation changes.
 - **Bring originals back.** After a full backup was read into a new installation the app knows all
   mails, but their originals are in the archives of the mailboxes. “Bring originals back” on the status
   page puts them back: only what is missing, each one compared with its checksum, as often as needed.

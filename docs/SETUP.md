@@ -237,10 +237,20 @@ deleted, or its mails are moved to the trash first.
 
 ## Backup
 
-The backup below saves the **mailboxes** (as encrypted archives). The database –
-settings, users, contacts, tags, analysis results – and `data/secret.key` (it
-decrypts the passwords stored in the app) are not part of it. Before an update
-that changes the database, save both:
+The backup has two parts, both encrypted 7z archives in the backup folder:
+
+- the **mailbox archives** save the mails, byte for byte (below);
+- the **full backup of the installation** saves everything else: the database – settings, users and
+  their sign-in factors, mailboxes with their passwords, contacts, tags, keys, analysis results – and
+  `data/secret.key`, which decrypts the passwords stored in the app. It is off until an admin
+  switches it on under Settings → Backup, because it holds the data of all users, and it has a
+  password of its own. See [Full backup](#full-backup-of-the-installation).
+
+Without the full backup the database and `data/secret.key` are in no backup.
+
+### By hand
+
+A database dump works at any time, also in addition to the full backup:
 
 ```bash
 docker compose exec -T db pg_dump -U mailanalyzer -d mailanalyzer -Fc > mail-analyzer-db.dump
@@ -273,10 +283,43 @@ backup cannot be opened – not even the file names are visible.
 With several users, the mailboxes of further users go to `users/<name>/<account>`
 in the backup folder (the first admin's stay at the top level). A user can set
 an own backup password under Settings → Backup; their archives are then
-encrypted with it, and only who knows it can open them.
+encrypted with it, and only who knows it can open them. That protects these
+archives, not the full backup of the installation: if an admin switched it on,
+it holds the data of all users and opens with its own password.
 
 The status page shows the target folder, the last and next run and warnings
 (service not reporting, failed run, suspicious path). **Back up now** starts a
 run, **Verify backup** is a restore test: per account one random archive is
 tested completely and a few messages are decrypted and compared with the
 originals (SHA-256).
+
+### Full backup of the installation
+
+Switch it on under Settings → Backup → **Full backup of the installation**, and set its password
+there: **Create password** makes one with 64 characters; store it in your password manager and
+confirm it. From then on every backup run writes `_installation/YYYY-MM-DD_HHMM.7z` into the backup
+folder. Kept are the newest of each of the last 7 days, 4 weeks and 3 months (adjustable).
+
+What it holds: the whole database, `data/secret.key`, `config.yaml` and the settings from the
+environment that are no secrets. What it does not hold: the originals of the mails (they are in the
+mailbox archives), the Shuttle files, the country and network data.
+
+On the status page **Verify backup** also checks the newest full backup (readable, complete,
+unchanged), and **Restore test** reads it in completely as a trial, into a place of its own in the
+database that is removed again.
+
+**After a failure**
+
+1. Install the app anew – the same or a newer version – and mount the backup folder as before.
+2. Open the setup wizard, choose **Restore from a full backup**, upload the archive and enter the
+   password of the full backup. Behind a reverse proxy with a size limit, open the app directly on
+   the computer it runs on (`http://localhost:8080`).
+3. After the restore the app shows the settings of the old environment (`.env`) to set again.
+   Restart once (`docker compose restart`) and sign in with the old sign-in data.
+4. On the status page, **Bring originals back** puts the originals of the mails back from the
+   mailbox archives. The backup folder has to lie completely on the computer: archives a cloud
+   storage keeps only online are skipped and named. What the archives do not hold is then fetched
+   again from the mail server by the next synchronisation.
+
+In the setup with separate containers the backup service has write access to `data/raw` for step 4
+(see `docker-compose.yml`); the rest of `data/` stays read-only for it.

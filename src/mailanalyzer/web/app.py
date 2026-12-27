@@ -2200,7 +2200,9 @@ def _backup_overview(s: Session, config: AppConfig) -> dict:
     if full_on and last.get("at") and now - last["at"] > timedelta(hours=50):
         warnings.append("Das letzte Vollbackup der Installation ist älter als 2 Tage.")
     return {
-        "full": {"on": full_on, "last": last, "check": check, "count": int(full.get("count") or 0)},
+        "full": {"on": full_on, "last": last, "check": check, "count": int(full.get("count") or 0),
+                 "test": {**dict(full.get("restore_test") or {}),
+                          "at": _parse_ts((full.get("restore_test") or {}).get("at"))}},
         "refill": refill,
         "accounts": list(per_acc.values()),
         "total": {"archives": len(rows), "messages": sum(a["messages"] for a in per_acc.values()),
@@ -2258,7 +2260,7 @@ async def backup_request(request: Request):
         return gate
     form = await request.form()
     kind = form.get("kind")
-    if kind not in ("run", "verify", "refill"):
+    if kind not in ("run", "verify", "refill", "restoretest"):
         raise HTTPException(400, "unknown request")
     if not request.app.state.config.backup.enabled:
         raise HTTPException(400, "backup disabled")

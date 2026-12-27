@@ -468,7 +468,7 @@ def take_request(factory: sessionmaker[Session]) -> str | None:
             return None
         kind = (row.value or {}).get("kind")
         s.delete(row)
-        return kind if kind in ("run", "verify", "refill") else None
+        return kind if kind in ("run", "verify", "refill", "restoretest") else None
 
 
 def take_purges(factory: sessionmaker[Session]) -> list[tuple[str, int]]:
@@ -916,6 +916,36 @@ class BackupRunner:
         log.info("%s full backups removed", gone)
         return gone
 
+    def restore_test(self) -> dict:
+        """The newest full backup is read in for real, into a place of its own that is removed
+        again (fullrestore.restore_test). The result goes to the status page."""
+        from . import fullbackup, fullrestore
+        self.refresh()
+        bcfg = self.config.backup
+        entry = {"at": self.clock().isoformat(), "running": True, "ok": False, "error": None, "archive": None}
+        update_setting(self.factory, fullbackup.STATUS_KEY, restore_test=entry)
+        try:
+            found = [p for p in fullbackup.archives(self.full_dir()) if not not_local(p)]
+            password = bcfg.full_password()
+            if not bcfg.full:
+                entry["error"] = "Das Vollbackup der Installation ist ausgeschaltet"
+            elif not password:
+                entry["error"] = fullbackup.NO_PASSWORD
+            elif not found:
+                entry["error"] = ("Kein Vollbackup auf diesem Rechner gefunden"
+                                  if fullbackup.archives(self.full_dir()) else "Noch kein Vollbackup vorhanden")
+            else:
+                entry["archive"] = found[-1].name
+                done = fullrestore.restore_test(self.factory.kw["bind"].url, found[-1], password, self.clock())
+                entry.update(ok=True, rows=done["rows"], tables=done["tables"], seconds=done["seconds"],
+                             revision=done["revision"], from_revision=done["from_revision"])
+        except Exception as exc:
+            log.exception("restore test of the full backup failed")
+            entry["error"] = str(exc)[:400] if isinstance(exc, fullbackup.FullBackupError) else describe(exc)[:400]
+        entry["running"] = False
+        update_setting(self.factory, fullbackup.STATUS_KEY, restore_test=entry)
+        return entry
+
     def _verify_full(self, result: dict) -> None:
         """The newest full backup: readable, complete, unchanged (fullbackup.check). Not a restore test."""
         from . import fullbackup
@@ -1172,7 +1202,8 @@ def serve(runner: BackupRunner, run_at: str, stop: threading.Event, run_now: boo
             kind = "run"
         if kind:
             try:
-                {"run": runner.run, "verify": runner.verify, "refill": runner.refill}[kind]()
+                {"run": runner.run, "verify": runner.verify, "refill": runner.refill,
+                 "restoretest": runner.restore_test}[kind]()
             except Exception:
                 log.exception("backup %s failed", kind)
             if datetime.now().astimezone() >= nxt:

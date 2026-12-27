@@ -77,15 +77,20 @@ def make_engine(url: str | URL | None = None) -> Engine:
     return engine
 
 
-def plain_engine(url: str | URL | None = None) -> Engine:
+def plain_engine(url: str | URL | None = None, schema: str | None = None) -> Engine:
     """An engine of its own for work on the whole database (full backup and its restore): every
     connection is new and stays the database owner – no per-user role, no pool that could hand
-    out a connection a request left in that role."""
+    out a connection a request left in that role. ``schema`` (PostgreSQL): every connection
+    sees this schema and no other – the restore test works in one of its own."""
     from sqlalchemy.pool import NullPool
     url = url or database_url()
     kwargs: dict = {"future": True, "hide_parameters": True, "poolclass": NullPool}
     if str(url).startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False}
+    elif schema:
+        if not schema.replace("_", "").isalnum():
+            raise ValueError("schema name")
+        kwargs["connect_args"] = {"options": f"-csearch_path={schema}"}
     return create_engine(url, **kwargs)
 
 

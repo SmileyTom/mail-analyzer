@@ -159,6 +159,12 @@ tests the archive as a whole and compares every table in it with the checksum an
 rows the archive itself states. That shows it is readable, complete and unchanged. It is not a
 restore test: whether the state can be read into a database is not checked by this step.
 
+That is what the **restore test** on the status page checks: the app reads the newest full backup
+in completely as a trial – schema, every row, counters, the steps up to the state of this version –
+into a place of its own in the database, and removes it again afterwards. Nothing changes in the
+installation, and no key is written. The test takes a few minutes and needs about as much room as
+the database for a while. It only takes a full backup that is on the computer.
+
 ### After a failure: reading it in {#ausfall}
 
 A full backup can be read into a **new, empty installation** – not into one that already has

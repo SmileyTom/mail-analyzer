@@ -768,3 +768,97 @@ def test_preview_and_extras_of_an_uploaded_archive(db, tmp_path, monkeypatch):
     fr.restore(engine, archive, PW, tmp_path / "new", LATER, progress=lambda step, done, of: seen.append(step))
     engine.dispose()
     assert seen[0] == "check" and seen[-1] == "finish" or db.kind == "sqlite"
+
+
+# ------------------------------------------------------------------ restore test
+@needs_7z
+def test_the_restore_test_reads_the_archive_in_and_leaves_no_trace(db, tmp_path, monkeypatch):
+    monkeypatch.delenv("MA_SECRET_KEY", raising=False)
+    secretbox.clear_cache()
+    old = tmp_path / "old"
+    old.mkdir()
+    secretbox.load_key(old)
+    _in_flight(db.url)                       # an installation in use: the test never asks for an empty one
+    archive, header = _write(db, tmp_path, old)
+    before = _snapshot(db.url)
+    result = fr.restore_test(db.url, archive, PW, LATER, tmp_dir=tmp_path)
+    assert result["ok"] and result["from_revision"] == header["revision"] == result["revision"]
+    assert _snapshot(db.url) == before                              # the installation: every row as it was
+    assert not list(old.parent.glob("**/secret.key.*")) and not (tmp_path / "new").exists()
+    if db.kind == "postgres":
+        assert result["rows"] == sum(t["rows"] for t in header["tables"])
+        engine = plain_engine(db.url)
+        with engine.connect() as c:
+            assert c.execute(text("SELECT count(*) FROM pg_namespace WHERE nspname = :n"),
+                             {"n": fr.TEST_SCHEMA}).scalar() == 0
+            # nothing of the test is left in the catalogue of the app's schema either
+            assert c.execute(text("SELECT count(*) FROM pg_tables WHERE schemaname = :n"),
+                             {"n": fr.TEST_SCHEMA}).scalar() == 0
+        engine.dispose()
+    secretbox.clear_cache()
+
+
+@needs_7z
+def test_the_restore_test_finds_an_archive_that_cannot_be_read_in(db, tmp_path):
+    if db.kind != "postgres":
+        pytest.skip("tables are read in one by one on PostgreSQL only")
+    import hashlib
+    dest = tmp_path / "out"
+    dest.mkdir()
+    engine = plain_engine(db.url)
+    header = fb.export(engine, dest, tmp_path, NOW, config_file=tmp_path / "none.yaml")
+    engine.dispose()
+    garbage = b"not\ta\trow\n"
+    (dest / fb.TABLES / "tag.copy").write_bytes(garbage)
+    tag = next(t for t in header["tables"] if t["name"] == "tag")
+    tag.update(rows=1, bytes=len(garbage), sha256=hashlib.sha256(garbage).hexdigest())
+    (dest / fb.HEADER).write_text(json.dumps(header))
+    pack_dir(dest, tmp_path / "bad.7z", PW, 1)
+    assert fb.check(tmp_path / "bad.7z", PW)["ok"]                  # readable, complete, unchanged – and still no good
+    before = _snapshot(db.url)
+    with pytest.raises(Exception):
+        fr.restore_test(db.url, tmp_path / "bad.7z", PW, LATER)
+    assert _snapshot(db.url) == before
+    engine = plain_engine(db.url)
+    with engine.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM pg_namespace WHERE nspname = :n"), {"n": fr.TEST_SCHEMA}).scalar() == 0
+    engine.dispose()
+
+
+def test_the_restore_never_empties_another_schema_than_the_one_named(db, tmp_path):
+    """The safety net of the restore test: its connection must work in the test schema."""
+    if db.kind != "postgres" or not HAS_7Z:
+        pytest.skip("PostgreSQL with 7-Zip")
+    archive, _ = _write(db, tmp_path)
+    before = _snapshot(db.url)
+    engine = plain_engine(db.url)              # works in the app's schema
+    with pytest.raises(fb.FullBackupError):
+        fr.restore(engine, archive, PW, None, LATER, allow_in_use=True, only_schema=fr.TEST_SCHEMA)
+    engine.dispose()
+    # the test schema does not exist: the connection has no schema at all – refused as well
+    engine = plain_engine(db.url, schema=fr.TEST_SCHEMA)
+    with pytest.raises(fb.FullBackupError):
+        fr.restore(engine, archive, PW, None, LATER, allow_in_use=True, only_schema=fr.TEST_SCHEMA)
+    engine.dispose()
+    assert _snapshot(db.url) == before
+
+
+@needs_7z
+def test_the_backup_service_runs_the_restore_test_on_request(db, tmp_path, monkeypatch):
+    from mailanalyzer.backup import REQUEST_KEY, get_setting, take_request, update_setting
+    runner, factory = _runner(db, tmp_path, monkeypatch, password=None)
+    assert runner.restore_test()["error"] == fb.NO_PASSWORD
+    runner, factory = _runner(db, tmp_path, monkeypatch)
+    assert runner.restore_test()["error"] == "Noch kein Vollbackup vorhanden"
+    runner.run()
+    before = _snapshot(db.url)
+    entry = runner.restore_test()
+    assert entry["ok"] and entry["archive"] == fb.archives(tmp_path / "bk" / fb.DIR)[-1].name and not entry["running"]
+    stored = get_setting(factory, fb.STATUS_KEY)["restore_test"]
+    assert stored["ok"] is True and stored["revision"]
+    after = _snapshot(db.url)
+    after["setting"] = before["setting"] = []           # the result itself is written there
+    assert after == before
+    update_setting(factory, REQUEST_KEY, kind="restoretest")
+    assert take_request(factory) == "restoretest"
+    factory.kw["bind"].dispose()

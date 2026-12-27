@@ -226,13 +226,18 @@ def _order(conn: Connection, schema: str, tables: list[str]) -> list[str]:
 
 
 def _restore_postgres(engine: Engine, archive: Path, password: str, header: dict, now: datetime,
-                      progress=None) -> dict:
+                      progress=None, only_schema: str | None = None) -> dict:
     tell = progress or (lambda *a: None)
     cfg = alembic_config()
     with engine.connect() as conn:
         conn.exec_driver_sql(f"SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'")
-        conn.exec_driver_sql(f"SELECT pg_advisory_xact_lock({_MIGRATION_LOCK})")
+        if only_schema is None:         # the restore test must not hold up a start of the app
+            conn.exec_driver_sql(f"SELECT pg_advisory_xact_lock({_MIGRATION_LOCK})")
         schema = conn.exec_driver_sql("SELECT current_schema()").scalar()
+        if only_schema is not None and schema != only_schema:
+            # the schema that is emptied below is the one the connection works in: never another
+            # one than the caller named
+            raise RestoreError("Der getrennte Bereich für den Wiederherstellungstest ist nicht eingerichtet")
         # the schema goes and comes back as it was: its owner and what everybody may do in it
         owner, usage, create = conn.execute(text(
             "SELECT pg_get_userbyid(nspowner), has_schema_privilege('public', oid, 'USAGE'), "
@@ -295,8 +300,9 @@ def _restore_postgres(engine: Engine, archive: Path, password: str, header: dict
             s.commit()          # ends the session's part only: the connection's transaction is ours
         tell("finish", 0, 0)
         conn.commit()
-    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-        conn.exec_driver_sql("ANALYZE")          # the planner knows nothing about the new rows yet
+    if only_schema is None:
+        with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+            conn.exec_driver_sql("ANALYZE")          # the planner knows nothing about the new rows yet
     return {"tables": len(by_name), "rows": rows, **settled}
 
 
@@ -344,8 +350,9 @@ def _restore_sqlite(engine: Engine, archive: Path, password: str, header: dict, 
 
 
 # ---------------------------------------------------------------------- whole
-def restore(engine: Engine, archive: Path, password: str, data_dir: str | os.PathLike, now: datetime,
-            tmp_dir: str | os.PathLike | None = None, allow_in_use: bool = False, progress=None) -> dict:
+def restore(engine: Engine, archive: Path, password: str, data_dir: str | os.PathLike | None, now: datetime,
+            tmp_dir: str | os.PathLike | None = None, allow_in_use: bool = False, progress=None,
+            only_schema: str | None = None) -> dict:
     """Read the archive into the installation. ``engine``: db.plain_engine(). Raises
     FullBackupError with a reason for the user; then nothing was changed. ``progress`` is
     called with (step, done, of): "check", "schema", "tables" with bytes, "migrate", "finish"."""
@@ -360,12 +367,75 @@ def restore(engine: Engine, archive: Path, password: str, data_dir: str | os.Pat
     if not allow_in_use and in_use(engine):
         raise RestoreError(NOT_EMPTY)
     if engine.dialect.name == "postgresql":
-        result = _restore_postgres(engine, archive, password, header, now, progress)
+        result = _restore_postgres(engine, archive, password, header, now, progress, only_schema)
     else:
         result = _restore_sqlite(engine, archive, password, header, now, tmp_dir)
-    if key is not None and not os.environ.get("MA_SECRET_KEY"):
+    if key is not None and data_dir is not None and not os.environ.get("MA_SECRET_KEY"):
         write_key(data_dir, key)
     log.warning("full backup of %s (version %s, revision %s) read in: %s", header.get("created_at"),
                 header.get("app_version"), header.get("revision"), result)
     return {"created_at": header.get("created_at"), "app_version": header.get("app_version"),
             "revision": header.get("revision"), "counts": header.get("counts") or {}, "key": key is not None, **result}
+
+
+# ------------------------------------------------------------------ restore test
+TEST_SCHEMA = "ma_restore_test"
+
+
+def _head() -> str:
+    return ScriptDirectory.from_config(alembic_config()).get_current_head()
+
+
+def restore_test(url, archive: Path, password: str, now: datetime, tmp_dir: str | os.PathLike | None = None) -> dict:
+    """Does this archive really go back into a database? It is read in – schema by the
+    migrations, every row, counters, migrations up to this version, what was under way settled
+    – into a place of its own, which is removed again: on PostgreSQL a schema of its own in the
+    same database (the app's schema is not touched: the connection sees only the other one, and
+    the restore refuses to work anywhere else), on SQLite a file of its own. Nothing of the
+    installation changes; no key is written. Needs about as much room as the database for a
+    while. Raises FullBackupError with the reason if the archive cannot be read in."""
+    from .db import plain_engine
+    started = datetime.now()
+    admin = plain_engine(url)
+    try:
+        if admin.dialect.name == "postgresql":
+            with admin.connect() as c:
+                if c.exec_driver_sql("SELECT current_schema()").scalar() == TEST_SCHEMA:
+                    raise RestoreError("Der Wiederherstellungstest kann nicht im Bereich der App selbst laufen")
+
+            def drop() -> None:
+                with admin.begin() as c:
+                    c.exec_driver_sql(f"DROP SCHEMA IF EXISTS {fb.ident(TEST_SCHEMA)} CASCADE")
+            drop()
+            with admin.begin() as c:
+                c.exec_driver_sql(f"CREATE SCHEMA {fb.ident(TEST_SCHEMA)}")
+            engine = plain_engine(url, schema=TEST_SCHEMA)
+            try:
+                result = restore(engine, archive, password, None, now, allow_in_use=True, only_schema=TEST_SCHEMA)
+                with engine.connect() as c:
+                    revision = c.exec_driver_sql(f"SELECT version_num FROM {fb.VERSION_TABLE}").scalar()
+            finally:
+                engine.dispose()
+                drop()
+        else:
+            with tempfile.TemporaryDirectory(prefix="ma-restore-test-", dir=tmp_dir) as tmp:
+                engine = plain_engine(f"sqlite:///{tmp}/test.db")
+                try:
+                    full = make_engine(engine.url)          # an empty database of this version to read into
+                    try:
+                        with full.begin() as c:
+                            command.upgrade(alembic_config(c.execution_options(no_rls=True)), "head")
+                    finally:
+                        full.dispose()
+                    result = restore(engine, archive, password, None, now, tmp_dir=tmp, allow_in_use=True)
+                    with engine.connect() as c:
+                        revision = c.exec_driver_sql(f"SELECT version_num FROM {fb.VERSION_TABLE}").scalar()
+                finally:
+                    engine.dispose()
+    finally:
+        admin.dispose()
+    if revision != _head():
+        raise RestoreError("Nach dem Einspielen steht die Datenbank nicht auf dem Stand dieser Version")
+    return {"ok": True, "created_at": result.get("created_at"), "app_version": result.get("app_version"),
+            "from_revision": result.get("revision"), "revision": revision, "tables": result.get("tables"),
+            "rows": result.get("rows"), "seconds": int((datetime.now() - started).total_seconds())}

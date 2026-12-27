@@ -163,6 +163,13 @@ dem Archiv selbst. Das zeigt, dass es lesbar, vollständig und unverändert ist.
 Wiederherstellungstest ist das nicht: Ob sich der Stand in eine Datenbank einspielen lässt, prüft
 dieser Schritt nicht.
 
+Das prüft der **Wiederherstellungstest** auf der Statusseite: Die App spielt das neueste
+Vollbackup zur Probe vollständig ein – Schema, jede Zeile, Zähler, die Schritte bis zum Stand
+dieser Version – in einen eigenen Bereich der Datenbank und entfernt ihn danach wieder. An der
+Installation ändert sich nichts, und es wird kein Schlüssel geschrieben. Der Test dauert einige
+Minuten und braucht vorübergehend etwa so viel Platz wie die Datenbank. Er nimmt nur ein
+Vollbackup, das auf dem Rechner liegt.
+
 ### Nach einem Ausfall: zurückspielen {#ausfall}
 
 Ein Vollbackup lässt sich in eine **neue, leere Installation** zurückspielen – nicht in eine, die

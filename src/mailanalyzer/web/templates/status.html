@@ -95,15 +95,20 @@
       {% if fc.at and fc.skipped %}<div class="warn-text small">– {{ _(fc.error or "") }}</div>
       {% elif fc.at %}<div class="small {% if fc.ok %}ok-text{% else %}err-text{% endif %}">{{ "✓" if fc.ok else "✗" }} {% if fc.ok %}{{ _("Archiv geprüft: lesbar, vollständig, unverändert") }} ({{ fc.at|dt }}){% else %}{{ _(fc.error or "") }}{% endif %}</div>
       {% else %}<div class="muted small">{{ _("noch nicht geprüft") }}</div>{% endif %}
+      {% set ft = backup.full.test %}
+      {% if ft.at and ft.running %}<div class="muted small">{{ _("Wiederherstellungstest läuft – Seite neu laden für das Ergebnis.") }}</div>
+      {% elif ft.at and ft.ok %}<div class="small ok-text">✓ {{ _("Wiederherstellungstest bestanden: {rows} Zeilen in {tables} Tabellen eingespielt und wieder entfernt", rows=ft.rows or 0, tables=ft.tables or 0) }} ({{ ft.at|dt }})</div>
+      {% elif ft.at %}<div class="small err-text">✗ {{ _("Wiederherstellungstest:") }} {{ _(ft.error or "") }} ({{ ft.at|dt }})</div>{% endif %}
     </div>
     {% endif %}
   </div>
   <div class="backup-actions">
-    {% if backup.pending %}<span class="muted">{{ _("Angefordert:") }} {{ _("Jetzt sichern") if backup.pending == "run" else (_("Originale zurückholen") if backup.pending == "refill" else _("Backup prüfen")) }} – {{ _("der Backup-Dienst startet innerhalb von 10 Sekunden. Seite neu laden für das Ergebnis.") }}</span>
+    {% if backup.pending %}<span class="muted">{{ _("Angefordert:") }} {{ {"run": _("Jetzt sichern"), "refill": _("Originale zurückholen"), "restoretest": _("Wiederherstellungstest")}.get(backup.pending, _("Backup prüfen")) }} – {{ _("der Backup-Dienst startet innerhalb von 10 Sekunden. Seite neu laden für das Ergebnis.") }}</span>
     {% else %}
     <form method="post" action="/backup/request"><input type="hidden" name="kind" value="run"><button type="submit">{{ _("Jetzt sichern") }}</button></form>
     <form method="post" action="/backup/request"><input type="hidden" name="kind" value="verify"><button type="submit" title="{{ _("Pro Postfach ein zufälliges Archiv komplett testen und einige Mails entschlüsseln und mit den Originalen vergleichen") }}{% if backup.full.on %} – {{ _("dazu das neueste Vollbackup: lesbar, vollständig, unverändert") }}{% endif %}">{{ _("Backup prüfen") }}</button></form>
     <form method="post" action="/backup/request"><input type="hidden" name="kind" value="refill"><button type="submit" title="{{ _("Originale von Mails, die in der App fehlen, aus den Archiven der Postfächer zurückholen – etwa nachdem ein Vollbackup in eine neue Installation zurückgespielt wurde. Was schon da ist, bleibt unberührt.") }}">{{ _("Originale zurückholen") }}</button></form>
+    {% if backup.full.on %}<form method="post" action="/backup/request" class="ask-confirm" data-confirm="{{ _("Wiederherstellungstest starten? Er dauert einige Minuten und braucht vorübergehend etwa so viel Platz wie die Datenbank.") }}"><input type="hidden" name="kind" value="restoretest"><button type="submit" title="{{ _("Das neueste Vollbackup zur Probe vollständig einspielen – in einen eigenen Bereich der Datenbank, der danach wieder entfernt wird. An der Installation ändert sich nichts.") }}">{{ _("Wiederherstellungstest") }}</button></form>{% endif %}
     {% endif %}
   </div>
   {% set rf = backup.refill %}
