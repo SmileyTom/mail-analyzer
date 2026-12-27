@@ -704,6 +704,14 @@ birthday-shown:
     visible in the list of birthdays and can be switched on again there.
   more: contacts#geburtstage
 
+contact-filter:
+  title: Filters of the contact list
+  text: >-
+    One click shows only contacts with this property, a second one turns the filter round
+    (“without”), a third switches it off. All filters that are on apply together. A pale filter
+    would change nothing or leave nothing with the current choice.
+  more: contacts#filter
+
 contact-devices:
   title: Provide on devices
   text: >-

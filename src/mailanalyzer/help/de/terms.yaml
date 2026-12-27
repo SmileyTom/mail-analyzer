@@ -711,6 +711,14 @@ birthday-shown:
     In der Liste der Geburtstage bleibt er sichtbar und lässt sich dort wieder einschalten.
   more: contacts#geburtstage
 
+contact-filter:
+  title: Filter der Kontaktliste
+  text: >-
+    Ein Klick zeigt nur Kontakte mit diesem Merkmal, ein zweiter kehrt den Filter um („ohne“), ein
+    dritter schaltet ihn aus. Alle eingeschalteten Filter gelten zusammen. Ein blasser Filter würde
+    zur aktuellen Auswahl nichts ändern oder nichts übrig lassen.
+  more: contacts#filter
+
 contact-devices:
   title: Auf Geräten bereitstellen
   text: >-

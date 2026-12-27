@@ -5,6 +5,16 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Address book: filters with three states.** Every filter above the list is off, “with” or
+  “without” – one click moves on – and all that are on apply together. Besides the tags and “on my
+  devices” there are filters for telephone number, e-mail address, postal address, birthday and photo,
+  and for what is shared by you, with you, and with each person. A filter that would change nothing
+  or leave nothing goes pale. The choice is in the address of the page; the older links still work.
+  On a phone the filters are behind one button.
+- **Address book: shares are seen in the list.** A contact you share shows the profile picture of the
+  person, with an eye (read only) or a pencil (edit) below; several people overlap. A contact shared
+  with you shows the giver's picture and what you may do. A whole address book that is shared is said
+  once above the list.
 - **Restore test for the full backup.** A button on the status page reads the newest full backup in
   completely – into a place of its own in the database, which is removed again. It shows that the
   archive really goes back into a database; nothing of the installation changes.

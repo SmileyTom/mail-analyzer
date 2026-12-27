@@ -47,6 +47,31 @@ Klick auf die Nummer ruft am Handy an.
 
 Diese Einstellungen gelten nur für dich und werden sofort gespeichert.
 
+### Filter {#filter}
+
+Über der Liste stehen die Filter. Jeder hat drei Zustände, ein Klick schaltet weiter:
+
+| Zustand | Aussehen | Zeigt |
+|---|---|---|
+| aus | Umriss | alle Kontakte |
+| mit | gefüllt | nur Kontakte mit diesem Merkmal |
+| ohne | dunkel gefüllt, mit „ohne“ davor | nur Kontakte ohne dieses Merkmal |
+
+- **Filter gibt es für** jedes Tag, **Auf meinen Geräten**, **Telefonnummer**, **E-Mail-Adresse**,
+  **Postanschrift**, **Geburtstag** und **Foto**, dazu **Von mir freigegeben** und **Für mich
+  freigegeben**. Teilst du mit mehreren Personen, gibt es auch einen Filter je Person. Die selteneren
+  stehen hinter **Mehr Filter**; was eingeschaltet ist, steht immer vorn.
+- **Alle eingeschalteten Filter gelten zusammen.** „Familie“ und „ohne Telefonnummer“ zeigt, wem in
+  der Familie noch eine Nummer fehlt. Zwei Tags zusammen zeigen Kontakte, die beide tragen.
+- **Die Zahl an einem Filter** sagt, wie viele Kontakte blieben, wenn du ihn dazuschaltest.
+- **Ein blasser Filter** würde zur aktuellen Auswahl nichts ändern oder nichts übrig lassen; er lässt
+  sich dann nicht anklicken.
+- Über der Liste steht, wie viele Kontakte die Auswahl zeigt, und **Filter zurücksetzen**.
+- Die Auswahl steht in der Adresse der Seite: Zurück, Neuladen und Lesezeichen behalten sie. Die
+  Suche wirkt zusätzlich, und **Auswählen** trifft genau die gefilterten Kontakte.
+- Am Handy stehen die Filter hinter dem Knopf **Filter**; die Zahl daran sagt, wie viele
+  eingeschaltet sind.
+
 ## Einen Kontakt bearbeiten {#bearbeiten}
 
 Klicke im Adressbuch auf den Kontakt. **Jede Änderung wird sofort gespeichert**, oben steht dann
@@ -392,6 +417,21 @@ Was das für die Bewertung von Mails heißt:
 
 Auf [Geräten](devices) stehen zum Lesen geteilte Kontakte, die du [dafür bereitstellst](devices#auswahl), in einem zweiten Adressbuch, das das Gerät nicht
 ändern kann. In ihrer Notiz steht dort „Nur lesen / read only“.
+
+
+### Freigaben in der Liste erkennen {#teilen-liste}
+
+Die Liste und die Visitenkarten zeigen, was geteilt ist, mit wem und wie:
+
+- **Von dir freigegeben:** Neben dem Namen steht klein das Profilbild der Person, darunter ein
+  **Auge** (nur lesen) oder ein **Stift** (bearbeiten). Bei mehreren Personen überlappen die Bilder;
+  ab der vierten steht eine Zahl. Fährst du darüber, stehen die Namen mit ihrer Berechtigung da.
+- **Für dich freigegeben:** Dort steht das Profilbild der Person, die den Kontakt mit dir teilt, mit
+  Auge oder Stift für das, was du darfst, und ihr Name.
+- **Ganzes Adressbuch freigegeben:** Das steht einmal über der Liste. An den einzelnen Kontakten
+  steht dann nur, was davon abweicht – etwa ein Kontakt, den jemand zusätzlich bearbeiten darf.
+- Mit den [Filtern](#filter) **Von mir freigegeben** und **Für mich freigegeben** grenzt du die Liste
+  darauf ein oder blendest Geteiltes aus.
 
 ## Mehrere Kontakte auf einmal {#auswahl}
 

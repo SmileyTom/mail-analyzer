@@ -179,7 +179,7 @@ def test_the_switch_on_the_pages(two):  # noqa: F811
     assert on_devices(two, 2, b) is False
     sign_in(two, 2)
     page = two.get("/contacts").text
-    assert 'value="devices_on"' in page and "dev=off" in page and page.count('class="ab-ondev"') == 1
+    assert 'value="devices_on"' in page and 'href="/contacts?f=dev"' in page and page.count('class="ab-ondev"') == 1
     only = two.get("/contacts?dev=off").text
     assert f'href="/contacts/{b}"' in only and f'href="/contacts/{a}"' not in only
     # the user's choice for new contacts, saved at once

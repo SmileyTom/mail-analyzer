@@ -2649,6 +2649,17 @@
     }).observe($("#pane"));
   }
 
+  // Address book on a phone: the filters behind one button
+  document.addEventListener("click", function (ev) {
+    const btn = ev.target.closest(".ab-filter-toggle");
+    if (!btn) return;
+    const box = document.getElementById(btn.getAttribute("aria-controls"));
+    if (!box) return;
+    const open = !box.classList.contains("open");
+    box.classList.toggle("open", open);
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+
   // Phone header: the links behind "⋯"
   document.addEventListener("click", function (ev) {
     const nav = $("#topnav");

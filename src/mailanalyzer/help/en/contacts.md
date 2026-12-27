@@ -46,6 +46,30 @@ on a phone.
 
 These settings apply only to you and are saved at once.
 
+### Filters {#filter}
+
+The filters are above the list. Each has three states, one click moves on:
+
+| State | Looks | Shows |
+|---|---|---|
+| off | outline | all contacts |
+| with | filled | only contacts with this property |
+| without | filled dark, with “without” before it | only contacts without this property |
+
+- **There are filters for** every tag, **On my devices**, **Telephone number**, **E-mail address**,
+  **Postal address**, **Birthday** and **Photo**, plus **Shared by me** and **Shared with me**. If you
+  share with several people, there is a filter for each of them too. The rarer ones are behind **More
+  filters**; what is switched on is always in front.
+- **All filters that are on apply together.** “Family” and “without telephone number” shows who in
+  the family still lacks a number. Two tags together show contacts that carry both.
+- **The number at a filter** says how many contacts would be left if you added it.
+- **A pale filter** would change nothing or leave nothing with the current choice; it cannot be
+  clicked then.
+- Above the list it says how many contacts the choice shows, and **Reset filters**.
+- The choice is in the address of the page: back, reload and bookmarks keep it. The search applies in
+  addition, and **Select** takes exactly the filtered contacts.
+- On a phone the filters are behind the button **Filters**; the number at it says how many are on.
+
 ## Editing a contact {#bearbeiten}
 
 Click the contact in the address book. **Every change is saved at once**; the top of the page then says
@@ -381,6 +405,21 @@ What this means for how mail is rated:
 
 On [devices](devices), contacts shared for reading that you [provide for them](devices#auswahl) are in a second address book that the device cannot
 change. Their note says “Nur lesen / read only” there.
+
+
+### Seeing shares in the list {#teilen-liste}
+
+The list and the cards show what is shared, with whom and how:
+
+- **Shared by you:** next to the name is the small profile picture of the person, below it an
+  **eye** (read only) or a **pencil** (edit). With several people the pictures overlap; from the
+  fourth on there is a number. Hover over them for the names with their right.
+- **Shared with you:** there is the profile picture of the person who shares the contact with you,
+  with an eye or a pencil for what you may do, and their name.
+- **Whole address book shared:** that is said once above the list. The single contacts then only show
+  what differs from it – for example a contact somebody may edit in addition.
+- With the [filters](#filter) **Shared by me** and **Shared with me** you narrow the list down to
+  these or hide what is shared.
 
 ## Several contacts at once {#auswahl}
 

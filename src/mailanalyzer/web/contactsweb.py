@@ -15,6 +15,7 @@ from .. import contactedit as ce
 from .. import contactfields as cf
 from .. import contactimport as ci
 from .. import contacts as cs
+from .. import contactfilter as flt
 from .. import contacttrash as trash
 from .. import sharing
 from ..db import session_scope
@@ -137,7 +138,8 @@ def _devices_on(request: Request) -> bool:
 @router.get("/contacts")
 def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = "", imported: int | None = None,
                   tag: str = "", new: int = 0, added: int = 0, imp: int = 0, undone: int = 0, kept: int = 0,
-                  deleted: int = 0, trashed: int = 0, shared: int | None = None, skipped: int = 0, dev: str = ""):
+                  deleted: int = 0, trashed: int = 0, shared: int | None = None, skipped: int = 0, dev: str = "",
+                  f: str = ""):
     with request.app.state.factory() as s:
         fresh = cs.new_addresses(s)
         from . import contactsio
@@ -176,17 +178,35 @@ def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = ""
                                   Contact.id.in_(select(ContactAddress.contact_id)
                                                  .where(ContactAddress.address.like(like, escape=ESC)))))
         rows = sorted(s.scalars(stmt), key=lambda c: _sort_key(_sorted_by(c, view)))
-        used = {tid for c in rows for tid in cs.tag_ids_of(c)}
-        chosen = int(tag) if tag.isdigit() and len(tag) < 10 else None
-        if chosen is not None:
-            rows = [c for c in rows if chosen in cs.tag_ids_of(c)]
         devices_on = _devices_on(request)
-        dev = dev if devices_on and dev in ("on", "off") else ""
-        on_devices = sum(1 for c in rows if c.on_devices)
-        dev_counts = {"on": on_devices, "off": len(rows) - on_devices}
-        if dev:
-            rows = [c for c in rows if c.on_devices == (dev == "on")]
         peers = sharing.peers(s)
+        linked = [p for p in peers if p["state"] == "accepted"]
+        shares = _my_shares(s, {p["id"] for p in linked})
+        tags_of = {c.id: cs.tag_ids_of(c) for c in rows}
+        found = {c.id: flt.facts(c, shares, tags_of[c.id]) for c in rows}
+        sel = flt.parse(f, tag, dev)
+        if not devices_on:
+            sel.pop("dev", None)
+        used = {tid for ids in tags_of.values() for tid in ids} | {
+            int(k[4:]) for k in sel if k.startswith("tag:")}
+        all_tags = list(s.scalars(select(Tag).order_by(func.lower(Tag.name))))
+        faces = _faces(request, peers)
+        offered = [(f"tag:{t.id}", t.name, {"color": t.color, "first": True}) for t in all_tags if t.id in used]
+        offered += [(k, flt.LABELS[k], {}) for k in ("dev", "phone") if k != "dev" or devices_on]
+        if peers or any("in" in x for x in found.values()):
+            offered += [(k, flt.LABELS[k], {}) for k in ("out", "in")]
+            given_to = [p for p in linked if p["id"] in shares.book or any(p["id"] in v for v in shares.single.values())]
+            if len(given_to) > 1 or any(k.startswith("to:") for k in sel):
+                offered += [(f"to:{p['id']}", p["name"], {"face": faces(p["id"]), "first": False}) for p in linked
+                            if p in given_to or f"to:{p['id']}" in sel]
+        offered += [(k, flt.LABELS[k], {}) for k in ("mail", "post", "bday", "photo")]
+        total = len(rows)
+        chip_list = flt.chips(offered, list(found.values()), sel, q)
+        rows = [c for c in rows if flt.keep(found[c.id], sel)]
+        # the one tag and the device choice the older links and the export know
+        with_tags = [int(k[4:]) for k, v in sel.items() if k.startswith("tag:") and v]
+        chosen = with_tags[0] if len(with_tags) == 1 else None
+        dev = {True: "on", False: "off"}.get(sel.get("dev"), "")
         from .. import contacttidy as tidying
         return _templates().TemplateResponse(request, "contacts.html", {
             **base, "rows": rows, "counts": _mail_counts(s, [a.address for c in rows for a in c.addresses]),
@@ -198,11 +218,55 @@ def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = ""
             "share_requests": sum(p["state"] == "invited" for p in peers), "has_peers": bool(peers),
             "share_with": [p for p in peers if p["state"] == "accepted"], "shared": shared, "skipped": skipped,
             "birthday_hint": _birthday_hint(s, ui.language), "has_birthdays": _has_birthdays(s),
-            "devices_on": devices_on, "dev": dev, "dev_counts": dev_counts,
+            "devices_on": devices_on, "dev": dev,
             "owners": {c.id: sharing.owner_name(s, c) for c in rows if c.shared_from},
-            "all_tags": list(s.scalars(select(Tag).order_by(func.lower(Tag.name)))),
-            "book_tags": [t for t in s.scalars(select(Tag).order_by(func.lower(Tag.name))) if t.id in used],
+            "all_tags": all_tags,
+            "chips": chip_list, "filters_on": bool(sel), "total": total, "f": flt.encode(sel),
+            "reset_link": flt.link({}, q),
+            "share_faces": _share_faces(rows, shares, linked, faces),
+            "book_shared": [{"face": faces(p["id"]), "name": p["name"], "level": shares.book[p["id"]]}
+                            for p in linked if p["id"] in shares.book],
+            "from_faces": {c.id: faces(c.shared_owner) for c in rows if c.shared_from},
         })
+
+
+def _my_shares(s, linked: set[int]) -> "flt.Shares":
+    """What the current user shares with users the sharing is agreed with (one query for the list)."""
+    from ..models import ContactShare
+    book: dict[int, str] = {}
+    single: dict[int, dict[int, str]] = {}
+    for cid, uid, level in s.execute(select(ContactShare.contact_id, ContactShare.grantee_id, ContactShare.level)):
+        if uid not in linked:
+            continue
+        if cid is None:
+            book[uid] = level
+        else:
+            single.setdefault(cid, {})[uid] = level
+    return flt.Shares(book=book, single=single)
+
+
+def _faces(request: Request, peers: list[dict]):
+    """user id -> what to draw for them: the profile picture, or the initials."""
+    from .. import avatars
+    from . import app as webapp
+    known = {p["id"]: avatars.view(p["id"], p["name"], p.get("avatar"), webapp.static_url) for p in peers}
+    return lambda uid: known.get(uid) or avatars.view(uid, "", None)
+
+
+def _share_faces(rows, shares: "flt.Shares", linked: list[dict], faces) -> dict[int, list[dict]]:
+    """Per contact: whom it is shared with and how – only what the line about the whole address
+    book above the list does not say already (another person, or another right)."""
+    names = {p["id"]: p["name"] for p in linked}
+    out: dict[int, list[dict]] = {}
+    for c in rows:
+        if c.shared_from:
+            continue
+        people = [{"face": faces(uid), "name": names.get(uid, ""), "level": level}
+                  for uid, level in sorted(shares.single.get(c.id, {}).items(), key=lambda x: names.get(x[0], "").lower())
+                  if shares.book.get(uid) != level]
+        if people:
+            out[c.id] = people
+    return out
 
 
 REVIEW_PAGE = 300       # new addresses shown at once

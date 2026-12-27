@@ -52,12 +52,37 @@
 
   {% if share_requests %}<p class="notice ab-apply"><span>{{ _("Jemand möchte Kontakte mit dir teilen.") }}</span> <a class="btn" href="/contacts/sharing">{{ _("Ansehen") }}</a></p>{% endif %}
   {% if fresh %}<p class="notice ab-apply"><span>{{ _("Automatisch dazugekommene neue Adressen: {n}", n=fresh) }}</span> <a class="btn" href="/contacts?new=1">{{ _("Sichten") }}</a></p>{% endif %}
-  {% if book_tags %}<nav class="ab-tagnav" aria-label="{{ _("Nach Tag filtern") }}">{% for t in book_tags %}<a class="tag{% if tag == t.id %} on{% endif %}" data-tag-color="{{ t.color }}" href="/contacts{% if tag != t.id %}?tag={{ t.id }}{% endif %}"{% if tag == t.id %} aria-current="true"{% endif %}>{{ t.name }}{% if tag == t.id %} ×{% endif %}</a>{% endfor %}</nav>{% endif %}
-
-  {% if devices_on and (dev or (dev_counts.on and dev_counts.off)) %}<nav class="ab-tagnav ab-devnav" aria-label="{{ _("Nach Geräten filtern") }}">{% for key, label in (("on", _("auf Geräten")), ("off", _("nicht auf Geräten"))) %}<a class="ab-label{% if dev == key %} on{% endif %}" href="/contacts?{% if tag %}tag={{ tag }}&amp;{% endif %}{% if q %}q={{ q|urlencode }}&amp;{% endif %}{% if dev != key %}dev={{ key }}{% endif %}"{% if dev == key %} aria-current="true"{% endif %}>{{ icon("device") }} {{ label }} <span class="muted">{{ dev_counts[key] }}</span>{% if dev == key %} ×{% endif %}</a>{% endfor %} {{ help_link("contact-devices") }}</nav>{% endif %}
+  {# a contact somebody shares with me: their picture, and what I may do with it #}
+  {% macro shared_in(c) -%}
+  {%- set who = owners.get(c.id, "") -%}{%- set may = _("bearbeiten") if c.shared_level == "write" else _("nur lesen") -%}
+  <span class="ab-share ct-from" title="{{ _("Freigegeben von {name}", name=who) }} – {{ may }}"><span class="ab-share-p">{{ avatar(from_faces.get(c.id)) }}{{ icon("pencil" if c.shared_level == "write" else "eye", "ab-share-r") }}</span><span class="ab-share-name">{{ who }}</span><span class="visually-hidden"> – {{ _("freigegeben von {name}", name=who) }}, {{ may }}</span></span>
+  {%- endmacro %}
+  {# a contact I share: the pictures of the people, each with its right; three at most, then the number #}
+  {% macro shared_out(people) -%}
+  <span class="ab-share ab-share-out" title="{% for p in people %}{{ _("Freigegeben an {name}", name=p.name) }} – {{ _("bearbeiten") if p.level == "write" else _("nur lesen") }}{% if not loop.last %}&#10;{% endif %}{% endfor %}">{% for p in people[:3] %}<span class="ab-share-p">{{ avatar(p.face) }}{{ icon("pencil" if p.level == "write" else "eye", "ab-share-r") }}</span>{% endfor %}{% if people|length > 3 %}<span class="av-more">+{{ people|length - 3 }}</span>{% endif %}<span class="visually-hidden">{% for p in people %}{{ _("freigegeben an {name}", name=p.name) }}, {{ _("bearbeiten") if p.level == "write" else _("nur lesen") }}{% if not loop.last %}; {% endif %}{% endfor %}</span></span>
+  {%- endmacro %}
+  {# filters: each one is off, "with" or "without"; all that are on apply together (contactfilter.py) #}
+  {% macro chip(c) -%}
+  {%- set text = (_("freigegeben an {name}", name=c.label) if c.key.startswith("to:") else (c.label if c.key.startswith("tag:") else _(c.label))) -%}
+  {%- set said = (_("ohne") ~ " " ~ text) if c.state == "without" else text -%}
+  {% if c.faded %}<span class="ab-f faded{% if c.color %} tag{% endif %}"{% if c.color %} data-tag-color="{{ c.color }}"{% endif %} aria-disabled="true" title="{{ _("Passt nicht zur aktuellen Auswahl") }}">{% if c.face %}{{ avatar(c.face) }}{% elif c.icon %}{{ icon(c.icon) }}{% endif %} {{ text }}</span>
+  {%- else %}<a class="ab-f{% if c.state %} on {{ c.state }}{% endif %}{% if c.color %} tag{% endif %}"{% if c.color %} data-tag-color="{{ c.color }}"{% endif %} href="{{ c.href }}"{% if c.state %} aria-current="true"{% endif %} title="{% if c.state == "with" %}{{ _("Eingeschaltet – noch ein Klick kehrt den Filter um") }}{% elif c.state == "without" %}{{ _("Umgekehrt – noch ein Klick schaltet den Filter aus") }}{% else %}{{ _("Nur Kontakte mit diesem Merkmal zeigen") }}{% endif %}">{% if c.face %}{{ avatar(c.face) }}{% elif c.icon %}{{ icon(c.icon) }}{% endif %} {{ said }} <span class="ab-f-n">{{ c.count }}</span>{% if c.state %}<span class="visually-hidden"> – {{ _("Filter eingeschaltet") if c.state == "with" else _("Filter umgekehrt") }}</span>{% endif %}</a>{% endif %}
+  {%- endmacro %}
+  {% if chips and (total or filters_on) %}
+  {% set first = chips|selectattr("first")|list %}{% set more = chips|rejectattr("first")|list %}
+  {% set n_on = chips|selectattr("state")|list|length %}
+  <button type="button" class="ab-filter-toggle" aria-expanded="false" aria-controls="ab-filters">{{ icon("filter") }} {{ _("Filter") }}{% if n_on %} ({{ n_on }}){% endif %}</button>
+  <nav class="ab-filters" id="ab-filters" aria-label="{{ _("Kontakte filtern") }}">
+    {% for c in first %}{{ chip(c) }}{% endfor %}
+    {% if more %}<details class="ab-f-more"><summary class="ab-f">{{ _("Mehr Filter") }}</summary><span class="ab-f-box">{% for c in more %}{{ chip(c) }}{% endfor %}</span></details>{% endif %}
+    {{ help_link("contact-filter") }}
+  </nav>
+  {% if filters_on %}<p class="ab-f-sum">{{ _("{n} von {total} Kontakten", n=rows|length, total=total) }} · <a href="{{ reset_link }}">{{ _("Filter zurücksetzen") }}</a></p>{% endif %}
+  {% endif %}
+  {% for b in book_shared %}<p class="ab-book-shared">{{ avatar(b.face) }} {{ _("Dein ganzes Adressbuch ist für {name} freigegeben", name=b.name) }} <span class="ab-right">{{ icon("pencil" if b.level == "write" else "eye") }} {{ _("bearbeiten") if b.level == "write" else _("nur lesen") }}</span></p>{% endfor %}
 
   <div class="ab-top">
-  <details class="ab-add" {% if not rows and not q and not tag and not dev %}open{% endif %}>
+  <details class="ab-add" {% if not rows and not q and not filters_on %}open{% endif %}>
     <summary class="btn"><span class="plus">＋</span> {{ _("Kontakt hinzufügen") }}</summary>
     <div class="s-panel ab-add-box">
       <form method="post" action="/contacts" class="ab-add-form">
@@ -124,7 +149,7 @@
         <div class="ab-main">
           <a class="ab-name" href="/contacts/{{ c.id }}">{{ shown[c.id] }}</a>{% if devices_on and c.on_devices %} <span class="ab-ondev" title="{{ _("auf Geräten") }}">{{ icon("device") }}<span class="visually-hidden">{{ _("auf Geräten") }}</span></span>{% endif %}
           {% if c.organization and c.organization != c.name or c.job_title %}<div class="ab-card-org muted">{{ [c.organization if c.organization != c.name else "", c.job_title]|select|join(" · ") }}</div>{% endif %}
-          {% if c.shared_from %}<div><span class="ab-label ct-from" title="{{ _("nur lesen") if c.shared_level == "read" else _("bearbeitbar") }}">{{ icon("users") }} {{ owners.get(c.id, "") }}{% if c.shared_level == "read" %} · {{ _("nur lesen") }}{% endif %}</span></div>{% endif %}
+          {% if c.shared_from %}<div>{{ shared_in(c) }}</div>{% endif %}{% if share_faces.get(c.id) %}<div>{{ shared_out(share_faces[c.id]) }}</div>{% endif %}
         </div>
       </div>
       {% if c.phones or mail or place or bad or c.domains %}<div class="ab-card-lines">
@@ -138,7 +163,7 @@
       {% else %}
       {{ ab_avatar(c) }}
       <div class="ab-main">
-        <a class="ab-name" href="/contacts/{{ c.id }}">{{ shown[c.id] }}</a>{% if c.shared_from %} <span class="ab-label ct-from" title="{{ _("nur lesen") if c.shared_level == "read" else _("bearbeitbar") }}">{{ icon("users") }} {{ owners.get(c.id, "") }}{% if c.shared_level == "read" %} · {{ _("nur lesen") }}{% endif %}</span>{% endif %}{% if devices_on and c.on_devices %} <span class="ab-ondev" title="{{ _("auf Geräten") }}">{{ icon("device") }}<span class="visually-hidden">{{ _("auf Geräten") }}</span></span>{% endif %} {{ tagshow(c.tags) }}
+        <a class="ab-name" href="/contacts/{{ c.id }}">{{ shown[c.id] }}</a>{% if c.shared_from %} {{ shared_in(c) }}{% endif %}{% if share_faces.get(c.id) %} {{ shared_out(share_faces[c.id]) }}{% endif %}{% if devices_on and c.on_devices %} <span class="ab-ondev" title="{{ _("auf Geräten") }}">{{ icon("device") }}<span class="visually-hidden">{{ _("auf Geräten") }}</span></span>{% endif %} {{ tagshow(c.tags) }}
         {% if c.organization and c.organization != c.name or c.phones %}<div class="ab-line ab-facts">
           {% if c.organization and c.organization != c.name %}<span class="muted">{{ c.organization }}</span>{% endif %}
           {% if c.phones %}<a class="ab-phone" href="tel:{{ c.phones[0].number_norm|replace('#', '%23') }}">{{ icon("phone") }} {{ c.phones[0].number }}</a>{% if c.phones[0].label %} <span class="ab-label">{{ c.phones[0].label }}</span>{% endif %}{% if c.phones|length > 1 %} <span class="muted">+{{ c.phones|length - 1 }}</span>{% endif %}{% endif %}
@@ -159,7 +184,7 @@
     <div class="ab-none muted" hidden>{{ _("Keine Treffer.") }}</div>
   </div>
   </form>
-  {% elif q or tag or dev %}<p class="muted">{{ _("Keine Treffer.") }}</p>
+  {% elif q or filters_on %}<p class="muted">{{ _("Keine Treffer.") }}</p>
   {% else %}<p class="muted">{{ _("Noch keine Kontakte. Im Lesebereich einer Mail fügst du den Absender mit „+ Ins Adressbuch“ hinzu.") }}</p>{% endif %}
 
   {% endif %}
