@@ -367,24 +367,34 @@ def write_archive(files: dict[str, bytes | Path], target: Path, password: str, l
                 shutil.copyfile(src, dest)
             else:
                 dest.write_bytes(src)
-        tmp_archive = target.parent / f".{target.name}.partial"
+        return pack_dir(root, target, password, level)
+
+
+def pack_dir(root: Path, target: Path, password: str, level: int, threads: int | None = None) -> int:
+    """Pack everything below ``root`` into an encrypted 7z at ``target`` – written next to it,
+    tested, then renamed over it; returns its size. ``threads`` caps what 7-Zip uses: with
+    large files every thread takes a dictionary of its own, and a container has a memory limit."""
+    exe = seven_zip()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp_archive = target.parent / f".{target.name}.partial"
+    tmp_archive.unlink(missing_ok=True)
+    mmt = [f"-mmt={threads}"] if threads else []
+    cmd = [exe, "a", "-t7z", f"-mx={level}", *mmt, "-mhe=on", "-ms=off", "-p", "-bd", "-bso0",
+           "-bsp0", "-y", "--", str(tmp_archive), "."]
+    # Password via stdin – never on the command line (visible in ps).
+    proc = subprocess.run(cmd, cwd=root, input=f"{password}\n", text=True,
+                          capture_output=True)
+    if proc.returncode != 0:
         tmp_archive.unlink(missing_ok=True)
-        cmd = [exe, "a", "-t7z", f"-mx={level}", "-mhe=on", "-ms=off", "-p", "-bd", "-bso0",
-               "-bsp0", "-y", "--", str(tmp_archive), "."]
-        # Password via stdin – never on the command line (visible in ps).
-        proc = subprocess.run(cmd, cwd=root, input=f"{password}\n", text=True,
-                              capture_output=True)
-        if proc.returncode != 0:
-            tmp_archive.unlink(missing_ok=True)
-            raise RuntimeError(f"7z failed ({proc.returncode}): {proc.stderr.strip()[:500]}")
-        # For reading, "-p" without value would mean "empty password"; without
-        # -p, 7-Zip prompts and reads the password from stdin.
-        test = subprocess.run([exe, "t", "-bd", "-bso0", "-bsp0", "--", str(tmp_archive)],
-                              input=f"{password}\n", text=True, capture_output=True)
-        if test.returncode != 0:
-            tmp_archive.unlink(missing_ok=True)
-            raise RuntimeError(f"7z test of {target.name} failed: {test.stderr.strip()[:500]}")
-        os.replace(tmp_archive, target)
+        raise RuntimeError(f"7z failed ({proc.returncode}): {proc.stderr.strip()[:500]}")
+    # For reading, "-p" without value would mean "empty password"; without
+    # -p, 7-Zip prompts and reads the password from stdin.
+    test = subprocess.run([exe, "t", *mmt, "-bd", "-bso0", "-bsp0", "--", str(tmp_archive)],
+                          input=f"{password}\n", text=True, capture_output=True)
+    if test.returncode != 0:
+        tmp_archive.unlink(missing_ok=True)
+        raise RuntimeError(f"7z test of {target.name} failed: {test.stderr.strip()[:500]}")
+    os.replace(tmp_archive, target)
     return target.stat().st_size
 
 

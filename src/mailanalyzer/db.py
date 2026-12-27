@@ -77,6 +77,18 @@ def make_engine(url: str | URL | None = None) -> Engine:
     return engine
 
 
+def plain_engine(url: str | URL | None = None) -> Engine:
+    """An engine of its own for work on the whole database (full backup and its restore): every
+    connection is new and stays the database owner – no per-user role, no pool that could hand
+    out a connection a request left in that role."""
+    from sqlalchemy.pool import NullPool
+    url = url or database_url()
+    kwargs: dict = {"future": True, "hide_parameters": True, "poolclass": NullPool}
+    if str(url).startswith("sqlite"):
+        kwargs["connect_args"] = {"check_same_thread": False}
+    return create_engine(url, **kwargs)
+
+
 RLS_ROLE = "ma_rls"          # created by migration 0015
 _STATE = "ma_rls_state"       # (role on, user) last set on this database connection
 
