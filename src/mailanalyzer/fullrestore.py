@@ -270,7 +270,6 @@ def _restore_postgres(engine: Engine, archive: Path, password: str, header: dict
         for name in _order(conn, schema, list(by_name)):
             t = by_name[name]
             tell("tables", read, total)
-            read += t["bytes"]
             if not t["rows"]:
                 continue
             cols = ", ".join(fb.ident(c) for c in t["columns"])
@@ -278,6 +277,8 @@ def _restore_postgres(engine: Engine, archive: Path, password: str, header: dict
                 with cur.copy(f"COPY {fb.ident(schema)}.{fb.ident(name)} ({cols}) FROM STDIN") as copy:
                     for block in fb.stream(archive, f"{fb.TABLES}/{name}.copy", password):
                         copy.write(block)
+                        read += len(block)
+                        tell("tables", read, total)
                 if cur.rowcount != t["rows"]:
                     raise RestoreError(f"Tabelle {name}: {cur.rowcount} statt {t['rows']} Zeilen gelesen")
             rows += t["rows"]

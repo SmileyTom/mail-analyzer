@@ -5,6 +5,18 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Full backup of the installation.** Next to the archives of the mailboxes the backup can now write
+  one encrypted archive per run with the whole database, the app key, `config.yaml` and the settings
+  of the environment that are no secrets (backup folder, `_installation/`). An admin switches it on
+  under Settings → Backup; it is off by default, because it holds the data of all users. It has a
+  password of its own – the app makes one with 64 characters – and keeps the newest of each of the
+  last 7 days, 4 weeks and 3 months (adjustable). “Verify backup” also checks the newest one, the
+  status page shows it, and notices warn when it is not written.
+- **Restore in the setup wizard.** A new, empty installation can read a full backup in: upload it on
+  the wizard's first page, enter its password, and users, mailboxes, settings and everything else are
+  back. An archive of an older version is brought up to date; one of a newer version is refused.
+  Nothing that was under way comes back to life: no waiting mail is sent, every session ends.
+  The originals of the mails are not part of it – they are in the archives of the mailboxes.
 - Fixed: **a backup run could shrink or remove archives when originals were missing in the app.** If
   the data folder was lost or empty while the database still knew the mails, the next run wrote the
   archives anew without those mails, or removed them as no longer needed – the only copies left. Now

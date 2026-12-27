@@ -35,6 +35,36 @@
     </fieldset>
     <div class="form-actions"><button type="submit" class="primary">{{ _("Los geht’s") }}</button></div>
   </form>
+  {% if restore_offered %}<p class="muted">{{ _("Schon eine Installation gehabt?") }} <a href="/setup?step=restore">{{ _("Aus einem Vollbackup wiederherstellen") }} ›</a></p>{% endif %}
+
+  {% elif step == "restore" %}
+  <h1>{{ _("Aus einem Vollbackup wiederherstellen") }}</h1>
+  {% if restore.state == "found" %}
+  <p>{{ _("Dieses Vollbackup hat die App gelesen:") }}</p>
+  <table class="grid">
+    <tr><th>{{ _("Datei") }}</th><td><span class="mono">{{ restore.name }}</span> ({{ restore.size|size }})</td></tr>
+    <tr><th>{{ _("Stand vom") }}</th><td>{{ (restore.created_at or "")[:16]|replace("T", " ") }} UTC</td></tr>
+    <tr><th>{{ _("Geschrieben von Version") }}</th><td>{{ restore.app_version }}</td></tr>
+    <tr><th>{{ _("Inhalt") }}</th><td>{{ _("{users} Benutzer, {mailboxes} Postfächer, {messages} Mails.", users=restore.counts.users or 0, mailboxes=restore.counts.mailboxes or 0, messages=restore.counts.messages or 0) }}</td></tr>
+  </table>
+  <p>{{ _("Die Wiederherstellung ersetzt alles, was in dieser neuen Installation bisher eingerichtet wurde, durch den Stand des Backups. Danach meldest du dich mit den Anmeldedaten der alten Installation an.") }}</p>
+  <p class="muted">{{ _("Sie dauert je nach Größe einige Minuten. Die App ist so lange nicht benutzbar; bitte nicht neu starten.") }}</p>
+  <form method="post" action="/setup/restore/run" class="setup-form">
+    <div class="form-actions"><button type="submit" formaction="/setup/restore/cancel">{{ _("Abbrechen") }}</button>
+      <button type="submit" class="primary">{{ _("Jetzt wiederherstellen") }}</button></div>
+  </form>
+  {% else %}
+  {% if restore.state == "failed" and restore.error %}<div class="warn" role="alert">{{ _(restore.error) }}</div>{% endif %}
+  <p>{{ _("War in deiner früheren Installation das Vollbackup der Installation eingeschaltet, kannst du es hier zurückspielen: Benutzer, Postfächer, Einstellungen und alles Weitere kommen so zurück, wie sie waren.") }}</p>
+  <p class="muted">{{ _("Die Datei liegt im Backup-Ordner unter _installation und heißt wie ihr Datum, zum Beispiel 2026-12-27_0300.7z. Du brauchst das Passwort des Vollbackups – nicht das der Postfach-Archive.") }}</p>
+  <form method="post" action="/setup/restore" enctype="multipart/form-data" class="setup-form">
+    <label>{{ _("Vollbackup (Datei mit der Endung .7z)") }} <input type="file" name="archive" accept=".7z" required></label>
+    <label>{{ _("Passwort des Vollbackups") }} <input type="password" name="password" required autocomplete="off"></label>
+    <div class="form-actions"><a href="/setup?step=welcome">‹ {{ _("Zurück") }}</a>
+      <button type="submit" class="primary">{{ _("Hochladen und prüfen") }}</button></div>
+  </form>
+  <p class="muted">{{ _("Das Hochladen kann bei einigen hundert Megabyte eine Weile dauern. Hinter einem Reverse Proxy mit Größengrenze schlägt es fehl – öffne die App dann direkt auf dem Rechner, auf dem sie läuft.") }}</p>
+  {% endif %}
 
   {% elif step == "profile" %}
   <h1>{{ _("Wofür möchtest du mail-analyzer nutzen?") }}</h1>

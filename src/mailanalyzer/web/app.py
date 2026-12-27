@@ -207,7 +207,9 @@ PUBLIC_PATHS = {"/healthz", "/favicon.ico", "/static/favicon.svg", "/static/favi
                 "/static/icon-maskable-512.png",
                 # the service worker (shows notifications, nothing else) and the app description:
                 # browsers fetch them without the session
-                "/sw.js", "/manifest.webmanifest"}
+                "/sw.js", "/manifest.webmanifest",
+                # the result of reading a full backup in, for the browser that started it (restoreweb)
+                "/setup/restore"}
 LOGIN_MAX_FAILURES = 10    # per user name at one address, per user, per access key
 
 
@@ -479,6 +481,8 @@ class BodyLimit:
         if scope["type"] != "http" or scope["method"] in ("GET", "HEAD", "OPTIONS"):
             return await self.inner(scope, receive, send)
         limit = body_limit(scope["path"], scope["app"].state.config, getattr(scope["app"].state, "attach_mb", None))
+        if scope["path"] == restoreweb.PATH and restoreweb.pending(scope["app"]):
+            limit = restoreweb.MAX_UPLOAD + 1024 * 1024       # a full backup, only while the first setup is open
         length = dict(scope["headers"]).get(b"content-length")
         if length is not None and length.isdigit() and int(length) > limit:
             response = Response("Anfrage zu groß", status_code=413)
@@ -591,6 +595,9 @@ UPLOAD_SLOTS = asyncio.Semaphore(2)    # uploads unpacked at the same time (each
 async def security(request: Request, call_next):
     from . import authweb, birthdaysweb, davweb, dropin
     path = request.url.path
+    if restoreweb.busy(request.app) and path != "/healthz" and not path.startswith("/static/"):
+        # a full backup is being read in: the database is locked until it is through
+        return _with_security_headers(restoreweb.waiting_page(request))
     if path != "/healthz":
         await run_in_threadpool(reload_config, request)
     if b"%00" in request.scope.get("query_string", b"") or "\x00" in path:
@@ -3305,10 +3312,12 @@ def _backup_password_set(config: AppConfig) -> bool:
 
 # --------------------------------------------------------------- login routes
 from . import aboutweb, accountsweb, assistantweb, authweb, birthdaysweb, composeweb, contactsio, contactsweb, davweb, devicesweb, dropweb, listsweb, mcpweb, previewweb, setupweb, sharingweb  # noqa: E402  (need templates & helpers defined above)
+from . import restoreweb  # noqa: E402
 from . import brandsweb, usersweb  # noqa: E402
 from . import avatarweb, helpweb, keysweb, themeweb  # noqa: E402
 
 app.include_router(setupweb.router)
+app.include_router(restoreweb.router)
 app.include_router(aboutweb.router)
 app.include_router(authweb.router)
 app.include_router(composeweb.router)

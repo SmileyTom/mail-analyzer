@@ -48,7 +48,8 @@ STEPS = {  # profile → steps
     "client": ["welcome", "profile", "protection", "accounts", "backup", "display", "done"],
 }
 STEP_LABELS = {"welcome": "Willkommen", "profile": "Nutzung", "protection": "Schutz",
-               "accounts": "Postfächer", "backup": "Backup", "display": "Darstellung", "done": "Fertig"}
+               "accounts": "Postfächer", "backup": "Backup", "display": "Darstellung", "done": "Fertig",
+               "restore": "Wiederherstellen"}      # not one of the steps: a way of its own from "welcome"
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "[::1]"}
 ROUTE_FILE = "/proc/net/route"
 PW_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # no l/1/O/0
@@ -246,7 +247,15 @@ def setup_page(request: Request, step: str = "", error: str = "", choose: int = 
         steps = STEPS.get(st.get("profile") or "read")
         step = step if step in steps or step in STEP_LABELS else st.get("step") or "welcome"
         extra: dict = {"error": error, "choose": bool(choose)}
-        if step == "protection":
+        # a full backup is read in only into a new installation: while the first setup is open
+        first = bool(getattr(request.app.state, "setup_pending", False))
+        extra["restore_offered"] = first
+        if step == "restore":
+            if not first:
+                return _go("welcome")
+            from . import restoreweb
+            extra["restore"] = restoreweb.view(request)
+        elif step == "protection":
             settings = auth.load_settings(s)
             extra["auth_level"] = settings.level if settings else None
             extra["has_password"] = "password" in auth.configured_factors(s)
@@ -290,7 +299,8 @@ def setup_page(request: Request, step: str = "", error: str = "", choose: int = 
             settings = auth.load_settings(s)
             extra["auth_level"] = settings.level if settings else "none"
             extra["level_label"] = auth.LEVEL_LABELS.get(extra["auth_level"], extra["auth_level"])
-        _save(s, step=step)
+        if step != "restore":           # where the wizard goes on next time; this is no step of it
+            _save(s, step=step)
         ctx = _ctx(request, s, st, step, **extra)
     return webapp.templates.TemplateResponse(request, "setup.html", ctx)
 

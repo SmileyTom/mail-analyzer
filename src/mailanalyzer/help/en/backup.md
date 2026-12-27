@@ -112,7 +112,8 @@ admin switches it on under [Settings → Backup](/settings?tab=backup#backup-ful
   app), the file `config.yaml` and the settings from the environment that are no secrets.
 - It does not hold the originals of the mails (they are in the archives of the mailboxes), the files
   of [Shuttle](shuttle) and the country and network data (the app loads those again).
-- Unlike the archives of the mailboxes, a full backup can only be read in with this app.
+- Unlike the archives of the mailboxes, a full backup can only be read in with this app, in the
+  setup wizard of a new installation ([After a failure](#ausfall)).
 
 ### Who can read it {#vollbackup-inhalt}
 
@@ -157,6 +158,42 @@ If you switch the full backup off, the archives already written stay where they 
 tests the archive as a whole and compares every table in it with the checksum and the number of
 rows the archive itself states. That shows it is readable, complete and unchanged. It is not a
 restore test: whether the state can be read into a database is not checked by this step.
+
+### After a failure: reading it in {#ausfall}
+
+A full backup can be read into a **new, empty installation** – not into one that already has
+mails, mailboxes or contacts.
+
+1. Install the app anew, in the same or a newer version than the old one. An older version
+   refuses the backup and names the version it needs.
+2. Open the setup wizard and choose **Restore from a full backup** on the first page.
+3. Choose the archive from the backup folder (`_installation/YYYY-MM-DD_HHMM.7z`) and enter the
+   **password of the full backup**. The app shows what it found: state, version, number of users,
+   mailboxes and mails.
+4. **Restore now** reads the state in. Depending on the size this takes a few minutes; meanwhile
+   the app only shows a page with the progress.
+5. Afterwards the app shows what comes next and the settings from the environment of the old
+   installation (`.env`) that you have to set again yourself. Restart the app once.
+6. Sign in with the sign-in data of the old installation.
+
+What you should know:
+
+- **Passkeys** only work when the app runs under the same address again. Password, one-time code
+  and recovery codes always work.
+- **All sessions end.** Every user signs in again.
+- **Nothing is done twice.** A mail that was waiting to be sent when the backup was written is not
+  sent; its draft is open again. An action in a mailbox that was still to do is not made up for.
+- **Mails deleted since then** appear under “Deleted on server” after the next synchronisation.
+- **The originals of the mails** are not in the full backup. After reading it in, the app knows all
+  mails with text, analysis and tags; for attachments, source and a new analysis it needs the
+  originals from the archives of the mailboxes. While they are missing, the app leaves the existing
+  archives unchanged and reports the mailboxes as not backed up.
+- **Shuttle files** are not in the backup. The app removes transfers whose files are missing and
+  notes that in the record.
+- If the new installation runs with a key from the environment (`MA_SECRET_KEY`), it has to be the
+  one of the old installation; otherwise the app refuses the backup.
+- Behind a reverse proxy with a size limit the upload fails. Then open the app directly on the
+  computer it runs on.
 
 ## Backup folder in a cloud storage {#cloud}
 

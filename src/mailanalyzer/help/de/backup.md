@@ -115,7 +115,8 @@ zusätzlich. Es ist ausgeschaltet, bis ein Admin es unter
   die keine Geheimnisse sind.
 - Nicht darin sind die Originale der Mails (sie stehen in den Archiven der Postfächer), die Dateien
   von [Shuttle](shuttle) und die Länder- und Netzdaten (die lädt die App neu).
-- Anders als die Archive der Postfächer lässt sich ein Vollbackup nur mit dieser App zurückspielen.
+- Anders als die Archive der Postfächer lässt sich ein Vollbackup nur mit dieser App zurückspielen,
+  im Einrichtungsassistenten einer neuen Installation ([Nach einem Ausfall](#ausfall)).
 
 ### Wer es lesen kann {#vollbackup-inhalt}
 
@@ -161,6 +162,44 @@ testet das Archiv vollständig und vergleicht jede Tabelle darin mit Prüfsumme 
 dem Archiv selbst. Das zeigt, dass es lesbar, vollständig und unverändert ist. Ein
 Wiederherstellungstest ist das nicht: Ob sich der Stand in eine Datenbank einspielen lässt, prüft
 dieser Schritt nicht.
+
+### Nach einem Ausfall: zurückspielen {#ausfall}
+
+Ein Vollbackup lässt sich in eine **neue, leere Installation** zurückspielen – nicht in eine, die
+schon Mails, Postfächer oder Kontakte hat.
+
+1. Installiere die App neu, in derselben oder einer neueren Version als die alte. Eine ältere
+   Version lehnt das Backup ab und nennt die Version, die es braucht.
+2. Öffne den Einrichtungsassistenten und wähle auf der ersten Seite
+   **Aus einem Vollbackup wiederherstellen**.
+3. Wähle das Archiv aus dem Backup-Ordner (`_installation/JJJJ-MM-TT_HHMM.7z`) und gib das
+   **Passwort des Vollbackups** ein. Die App zeigt, was sie gefunden hat: Stand, Version, Zahl
+   der Benutzer, Postfächer und Mails.
+4. **Jetzt wiederherstellen** spielt den Stand ein. Das dauert je nach Größe einige Minuten;
+   die App zeigt so lange nur eine Seite mit dem Fortschritt.
+5. Danach zeigt die App, wie es weitergeht, und die Einstellungen aus der Umgebung der alten
+   Installation (`.env`), die du selbst wieder setzen musst. Starte die App einmal neu.
+6. Melde dich mit den Anmeldedaten der alten Installation an.
+
+Was du wissen solltest:
+
+- **Passkeys** funktionieren nur, wenn die App wieder unter derselben Adresse läuft. Passwort,
+  Einmalcode und Wiederherstellungscodes gehen immer.
+- **Alle Sitzungen enden.** Jeder Benutzer meldet sich neu an.
+- **Nichts wird doppelt ausgeführt.** Eine Mail, die beim Schreiben des Backups auf den Versand
+  wartete, wird nicht gesendet; ihr Entwurf ist wieder offen. Eine Aktion im Postfach, die noch
+  ausstand, wird nicht nachgeholt.
+- **Seither gelöschte Mails** erscheinen nach dem nächsten Abgleich unter „Auf Server gelöscht“.
+- **Die Originale der Mails** sind nicht im Vollbackup. Die App kennt nach dem Zurückspielen alle
+  Mails mit Text, Analyse und Tags; für Anhänge, Quelltext und eine erneute Analyse braucht sie die
+  Originale aus den Archiven der Postfächer. Solange sie fehlen, lässt die App die vorhandenen
+  Archive unverändert und meldet die Postfächer als nicht gesichert.
+- **Dateien von Shuttle** sind nicht im Backup. Übertragungen, deren Dateien fehlen, entfernt die
+  App und vermerkt das im Verlauf.
+- Läuft die neue Installation mit einem Schlüssel aus der Umgebung (`MA_SECRET_KEY`), muss es
+  der der alten sein; sonst lehnt die App das Backup ab.
+- Hinter einem Reverse Proxy mit Größengrenze schlägt das Hochladen fehl. Öffne die App dann
+  direkt auf dem Rechner, auf dem sie läuft.
 
 ## Backup-Ordner in einem Cloud-Speicher {#cloud}
 

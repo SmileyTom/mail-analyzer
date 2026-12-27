@@ -36,6 +36,8 @@ ALLOWED_BYPASSES = {
                      "address book or a trash (only their ids – each book is then read as its user)"),
     "fullrestore.py": (1, "a full backup is read into an empty installation: what was under way for any user "
                           "when it was written (sends, sessions, one-time values) is settled for all of them"),
+    "web/restoreweb.py": (1, "after a full backup was read in during the first setup: Shuttle transfers of any "
+                             "user whose files are not there are removed (drop.after_restore)"),
     "birthdays.py": (1, "the worker's list of users whose birthdays may be announced; each user's contacts "
                         "are then read as that user"),
     "sharing.py": (16, "sharing contacts between two users is what crosses the line on purpose: each user's rows "
