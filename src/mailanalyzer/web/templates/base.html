@@ -31,7 +31,8 @@
         {% if not upload_only_mode() %}<a href="/contacts"{{ nav_on(here.startswith("/contacts")) }} title="{{ _("Adressbuch") }}">{{ icon("person") }}<span class="label">{{ _("Adressbuch") }}</span></a>{% endif %}
         {% if assistant_on() %}<a href="/assistant"{{ nav_on(here.startswith("/assistant")) }} title="{{ _("Frage an deine Mails") }}">{{ icon("ai") }}<span class="label">{{ _("Fragen") }}</span></a>{% endif %}
         {% if not upload_only_mode() %}<a href="/stats"{{ nav_on(here.startswith("/stats")) }} title="{{ _("Statistik") }}">{{ icon("analysis") }}<span class="label">{{ _("Statistik") }}</span></a>{% endif %}
-        <a href="/status"{{ nav_on(here.startswith("/status")) }} title="{{ _("Status") }}">{{ icon("status") }}<span class="label">{{ _("Status") }}</span></a>
+        {% set bd = backup_state(request) %}{% if bd %}{% import "_backup_dot.html" as bdot with context %}{% endif %}
+        <a href="/status{% if bd and bd.color in ("yellow", "red") %}#backup{% endif %}"{{ nav_on(here.startswith("/status")) }} title="{{ _("Status") }}{% if bd %} – {{ bdot.words(bd) }}{% endif %}" id="status-link">{{ icon("status") }}{% if bd %}<span class="nav-dot nd-{{ bd.color }}{% if bd.running %} busy{% endif %}" id="backup-dot" aria-hidden="true">{{ bdot.sign(bd) }}{% if bd.count %}<span class="nd-n">{{ bd.count }}</span>{% endif %}</span>{% endif %}<span class="label">{{ _("Status") }}</span>{% if bd %}<span class="visually-hidden"> – {{ bdot.words(bd) }}</span>{% endif %}</a>
         <span class="nav-gap" aria-hidden="true"></span>
         <a href="/help"{{ nav_on(here.startswith("/help")) }} title="{{ _("Hilfe und Tastaturkürzel (?)") }}">{{ icon("help") }}<span class="label">{{ _("Hilfe") }}</span></a>
         <a href="/settings"{{ nav_on(here.startswith("/settings") or here.startswith("/about")) }} title="{{ _("Einstellungen") }}">{{ icon("settings") }}<span class="label">{{ _("Einstellungen") }}</span></a>

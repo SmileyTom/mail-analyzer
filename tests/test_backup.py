@@ -319,3 +319,28 @@ def test_bringing_originals_back_says_what_it_could_not_do(syncer, factory, stor
     # asked for through the app, like "back up now"
     update_setting(factory, REQUEST_KEY, kind="refill")
     assert backup_mod.take_request(factory) == "refill"
+
+
+@pytest.mark.skipif(not HAS_7Z, reason="7-Zip not installed")
+def test_a_check_that_could_not_read_the_archives_keeps_the_date_of_the_last_one_that_passed(
+        syncer, factory, store, clock, tmp_path, monkeypatch, account_cfg):
+    from mailanalyzer import backup as backup_mod
+    from mailanalyzer.backup import VERIFIED_KEY
+    imap = FakeIMAP()
+    imap.add("INBOX", make_raw(1))
+    syncer.run(imap)
+    monkeypatch.setenv("MA_BACKUP_PASSWORD", PW)
+    cfg = AppConfig(accounts=[account_cfg], backup=BackupConfig(enabled=True, target_dir=str(tmp_path / "bk")))
+    times = iter([datetime(2026, 6, d, tzinfo=timezone.utc) for d in range(1, 30)])
+    runner = BackupRunner(cfg, factory, store, clock=lambda: next(times))
+    runner.run()
+    first = runner.verify()
+    assert first["ok"] and get_setting(factory, VERIFIED_KEY)["test"] == {"at": first["at"], "archive": "2025.7z"}
+    # the archives lie only in the cloud now: not checked – but when it last was stays known
+    monkeypatch.setattr(backup_mod, "not_local", lambda p: True)
+    second = runner.verify()
+    assert second["skipped"] == 1 and second["at"] != first["at"]
+    assert get_setting(factory, VERIFIED_KEY)["test"]["at"] == first["at"]
+    monkeypatch.setattr(backup_mod, "not_local", lambda p: False)
+    third = runner.verify()
+    assert get_setting(factory, VERIFIED_KEY)["test"]["at"] == third["at"]

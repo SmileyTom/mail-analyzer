@@ -1,0 +1,11 @@
+{# The state of all backups in words and as a sign (backupstate.summary). #}
+{% macro sign(b) -%}
+{{ {"green": "✓", "yellow": "!", "red": "✕"}.get(b.color, "–") }}
+{%- endmacro %}
+{% macro words(b) -%}
+{%- if not b.enabled -%}{{ _("Backup: ausgeschaltet") }}
+{%- else -%}
+{{ _("Backup") }}: {% if b.problems %}{% for level, text, args in b.problems %}{{ _(text, **args) }}{% if not loop.last %}; {% endif %}{% endfor %}{% else %}{{ _("alles in Ordnung") }}{% endif %}
+{%- set p = b.parts %} · {{ _("Mails: {n} Postfächer gesichert", n=p.mails.mailboxes) }}{% if p.mails.at %} ({{ p.mails.at|dt }}){% endif %} · {{ _("Adressbücher: {n}", n=p.contacts.books) }} · {% if p.full.on %}{{ _("Vollbackup:") }} {{ p.full.at|dt if p.full.at else _("noch keines") }}{% else %}{{ _("Vollbackup: ausgeschaltet") }}{% endif %}
+{%- endif -%}
+{%- endmacro %}

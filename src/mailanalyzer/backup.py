@@ -65,6 +65,7 @@ log = logging.getLogger("mailanalyzer.backup")
 # backup folder nor the password).
 STATUS_KEY = "backup:status"     # heartbeat, last run, next run (written by the service)
 VERIFY_KEY = "backup:verify"     # result of the last verification
+VERIFIED_KEY = "backup:verified"  # mailbox -> {"at", "archive"}: its last check that passed (kept across checks)
 CLOUD_HINT_KEY = "backup:cloud_hint"   # {"seen": true} once an admin has read the hint in the settings
 REQUEST_KEY = "backup:request"   # {"kind": "run"|"verify"} (written by the web UI)
 CONTACTS_DIR = "_contacts"          # in the folder of each user: their address book, one archive per day of change
@@ -719,6 +720,15 @@ class BackupRunner:
             self._verify_full(result)
         except Exception:
             log.exception("checking the full backup failed")
+        # when each mailbox last passed: a later check that could not read its archives (they
+        # lie only in the cloud) does not take that away
+        passed = {a["account"]: {"at": result["at"], "archive": a["archive"]}
+                  for a in result["accounts"] if a.get("ok") and a.get("archive")}
+        kept = {k: v for k, v in (get_setting(self.factory, VERIFIED_KEY) or {}).items() if k in current}
+        with session_scope(self.factory) as s:
+            row = s.get(Setting, VERIFIED_KEY) or Setting(key=VERIFIED_KEY)
+            row.value, row.updated_at = {**kept, **passed}, utcnow()
+            s.add(row)
         update_setting(self.factory, VERIFY_KEY, **result)
         self._note_offloaded()
         log.info("backup verification: %s", "ok" if result["ok"] else result)

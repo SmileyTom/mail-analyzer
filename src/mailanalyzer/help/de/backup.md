@@ -97,6 +97,25 @@ Warnungen erscheinen dort, wenn der Backup-Dienst sich nicht meldet, der letzte 
 fehlgeschlagen ist, das letzte erfolgreiche Backup älter als einen Tag ist oder die Prüfung
 Fehler gefunden hat.
 
+**Der Punkt am Status-Symbol** in der Menüleiste zeigt Admins den Zustand aller Backups auf einen
+Blick – Mails, Adressbücher und, falls eingeschaltet, das Vollbackup:
+
+| Punkt | Bedeutung |
+|---|---|
+| grün mit Haken | letzter Lauf ohne Fehler und nicht älter als ein Tag, letzte Prüfung bestanden |
+| gelb mit Ausrufezeichen | einen Blick wert: letzter Lauf älter als ein Tag, noch nie geprüft, Originale fehlen in der App, oder ein Postfach lässt sich gerade weder prüfen noch abrufen |
+| rot mit Kreuz | etwas ist nicht gesichert: Lauf fehlgeschlagen, Postfach oder Vollbackup nicht geschrieben, Prüfung mit Fehlern, Backup-Dienst meldet sich nicht |
+| grau | Backup ausgeschaltet, oder die Anzeige ist veraltet |
+
+Die Zahl am Punkt sagt, wie viele Dinge nicht in Ordnung sind; fährst du darüber, stehen sie da.
+Bei Gelb und Rot führt ein Klick direkt zum Backup-Bereich. Ein ausgeschaltetes Vollbackup ist eine
+Entscheidung und färbt den Punkt nicht.
+
+**Die Seite hält sich selbst aktuell:** Der Backup-Bereich lädt sich alle 60 Sekunden neu, und alle
+5 Sekunden, solange etwas läuft oder angefordert ist. Am Kopf steht, von wann der Stand ist. Kann
+die Seite länger nicht nachladen – du bist abgemeldet, die App startet neu –, hebt sie das hervor
+und der Punkt wird grau, damit ein altes Grün nicht beruhigt.
+
 [[shot:backup-status|Der Backup-Bereich der Statusseite mit letztem Lauf, letzter Prüfung und den Knöpfen]]
 
 ## Vollbackup der Installation {#vollbackup}
@@ -258,6 +277,16 @@ App Archive findet, die nicht auf dem Rechner liegen. Mit **Verstanden** verschw
 Ob eine Datei auf dem Rechner liegt, erkennt die App daran, dass sie dort weniger Platz belegt, als
 sie groß ist. Der Name des Ordners spielt dafür keine Rolle.
 [[/details]]
+
+
+**Nicht geprüft heißt nicht unsicher.** Liegen alle Archive eines Postfachs nur im Cloud-Speicher,
+kann die Prüfung sie nicht lesen. Die Tabelle sagt dann „nicht geprüft“ und wann das Postfach
+zuletzt geprüft wurde. Der Punkt am Status-Symbol bleibt grün, solange das Postfach ohne Fehler
+abgerufen wird: Der letzte Lauf hat dann alles gesehen, was es gibt, und die Archive wurden beim
+Schreiben getestet. Schlägt der Abruf länger fehl, wird der Punkt gelb, weil niemand weiß, ob im
+Postfach etwas Neues liegt. Was die App nicht sehen kann: ob eine Datei im Cloud-Speicher seit dem
+Schreiben beschädigt wurde. Wer das ausschließen will, lässt den Backup-Ordner dauerhaft auf dem
+Rechner liegen – die meisten Cloud-Speicher haben dafür eine Einstellung je Ordner.
 
 ## Inhalt eines Archivs und Manifest {#manifest}
 

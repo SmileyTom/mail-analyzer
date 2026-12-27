@@ -5,6 +5,12 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Backup at a glance.** For admins the Status icon in the menu bar carries a dot for the state of
+  all backups – mails, address books, full backup: green, yellow or red with a sign and the number of
+  things that are not fine; a click leads to the backup section. The section fetches itself again
+  (every 60 seconds, every 5 while something runs), says what time its state is from and highlights
+  when that is out of date. A mailbox whose archives lie only in a cloud storage now says when it was
+  last verified, and counts as fine as long as it is fetched without errors.
 - **Address book: filters with three states.** Every filter above the list is off, “with” or
   “without” – one click moves on – and all that are on apply together. Besides the tags and “on my
   devices” there are filters for telephone number, e-mail address, postal address, birthday and photo,

@@ -55,9 +55,10 @@ ALLOWED_BYPASSES = {
                            "book, of every user (by date only, nothing is read)"),
     "outbox.py": (2, "content dedup by SHA-256 when sending – the sender built these bytes; "
                      "the installation-wide send limit counts every user's mail"),
-    "web/app.py": (4, "content dedup by SHA-256 on upload – the user has these bytes; is there a second user; "
+    "web/app.py": (5, "content dedup by SHA-256 on upload – the user has these bytes; is there a second user; "
                    "the password time of the user who logs in (known browser, read only); "
-                   "analysing an uploaded or re-checked mail of the user (shared results, as in the worker)"),
+                   "analysing an uploaded or re-checked mail of the user (shared results, as in the worker); the dot at the Status icon for admins: the state of "
+                   "the backups of the whole installation (backupstate.summary), numbers and dates only"),
     "web/authweb.py": (2, "who is logged in (the user row itself); signing out removes the web push of that "
                           "session (filtered by the session's owner)"),
     "web/assistantweb.py": (3, "admin: requests per user on shared providers (counts only); role of a provider's owner; "

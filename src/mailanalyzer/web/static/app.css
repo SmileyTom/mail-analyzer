@@ -1523,6 +1523,20 @@ h3.s-section { font-size: 1.1429rem; margin: 28px 0 6px; max-width: 760px; }
 .contacts .sr-control.ab-domain-fields { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .ab-new { font-size: 0.7857rem; font-weight: 600; padding: 0 7px; border-radius: var(--r-pill); background: var(--accent-bg); color: var(--fg); }
 .ab-apply { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+/* the state of all backups: a dot at the Status icon (admins) and at the head of the backup section */
+.nav-dot { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 14px; height: 14px;
+  padding: 0 3px; border-radius: 7px; font-size: 0.6429rem; font-weight: 700; line-height: 1; color: var(--on-fill);
+  background: var(--neutral); vertical-align: middle; }
+.topnav .nav-dot { margin-left: -6px; margin-right: 2px; position: relative; top: -6px; }
+.nav-dot.nd-green { background: var(--good); }
+.nav-dot.nd-yellow { background: var(--flag); color: #1d1d1f; }
+.nav-dot.nd-red { background: var(--bad); }
+.nav-dot.nd-grey, .nav-dot.nd-stale { background: var(--neutral); }
+.nav-dot.busy { box-shadow: 0 0 0 2px var(--accent-bg); }
+.backup-stand { margin: 0 0 6px; }
+.backup-sum { display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px; }
+.backup-sum .nav-dot { flex: none; position: relative; top: 2px; }
+#backup-part.stale .backup-sum { opacity: .6; }
 /* filters of the contact list: off (outline), with (filled), without (filled dark, the word "ohne" before it) */
 .ab-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; max-width: 820px; }
 .ab-f { display: inline-flex; align-items: center; gap: 4px; font-size: 0.8214rem; line-height: 20px; padding: 0 8px;

@@ -52,6 +52,7 @@ from ..models import (Account, Action, BackupState, Contact, ContactAddress, Con
 from ..worker_control import RETRY_PREFIX
 from ..backup import REQUEST_KEY as BACKUP_REQUEST, STATUS_KEY as BACKUP_STATUS, VERIFY_KEY as BACKUP_VERIFY
 from .. import fullbackup as fullbackup_mod
+from .. import backupstate
 from ..settings import (compose_limits, effective_ui, reset_compose_limits, reset_ui,
                         reset_upload_retention, save_compose_limits, save_ui, save_upload_retention,
                         upload_retention)
@@ -2102,13 +2103,55 @@ def status(request: Request):
             "analysis_pending": s.scalar(select(func.count()).select_from(Message).where(
                 Message.analysis_version < PIPELINE_VERSION)),
             "analysis_enabled": config.analysis.enabled,
-            "backup_enabled": config.backup.enabled,
-            "backup": _backup_overview(s, config),
+            **_backup_part(request, s),
             "compose_counts": composeweb.counts(s) if config.sending_accounts else None,
             "auth": authweb.status_info(request),
             # stored passwords exist but the key does not fit: say so instead of "none" (SR5 E5-14)
             "secrets_unreadable": sorted(appconfig.UNREADABLE) if authweb.is_admin(request) else [],
         })
+
+
+def _backup_part(request: Request, s: Session) -> dict:
+    """What the backup section of the status page shows (also when it is fetched on its own)."""
+    config: AppConfig = request.app.state.config
+    admin = authweb.is_admin(request)
+    return {"backup_enabled": config.backup.enabled, "backup": _backup_overview(s, config),
+            "bstate": backup_state(request, fresh=True) if admin else None,
+            "stand": datetime.now().astimezone().strftime("%H:%M:%S")}
+
+
+@app.get("/status/backup", response_class=HTMLResponse)
+def status_backup(request: Request):
+    """The backup section alone: the status page fetches it again by itself (app.js)."""
+    config: AppConfig = request.app.state.config
+    with _session(request) as s:
+        return templates.TemplateResponse(request, "_status_backup.html", {
+            "ui": effective_ui(s, config), **_backup_part(request, s)}, headers={"Cache-Control": "no-store"})
+
+
+BACKUP_STATE_SECONDS = 60.0
+
+
+def backup_state(request: Request, fresh: bool = False) -> dict | None:
+    """The state of all backups for the dot at the Status icon (backupstate.summary) – admins
+    only, worked out at most once a minute for all of them."""
+    if not authweb.is_admin(request):
+        return None
+    app_, factory = request.app, request.app.state.factory
+    cached = getattr(app_.state, "backup_state_cache", None)
+    if not fresh and cached and cached[1] is factory and time.monotonic() - cached[0] < BACKUP_STATE_SECONDS:
+        return cached[2]
+    try:
+        with tenancy.system(), factory() as s:
+            data = backupstate.summary(s, app_.state.config)
+    except Exception:           # a dot in the menu never breaks a page
+        logging.getLogger("mailanalyzer.web").exception("working out the state of the backups failed")
+        return None
+    app_.state.backup_state_cache = (time.monotonic(), factory, data)
+    return data
+
+
+templates.env.globals["backup_state"] = backup_state
 
 
 def _parse_ts(value) -> datetime | None:
@@ -2204,6 +2247,7 @@ def _backup_overview(s: Session, config: AppConfig) -> dict:
                  "test": {**dict(full.get("restore_test") or {}),
                           "at": _parse_ts((full.get("restore_test") or {}).get("at"))}},
         "refill": refill,
+        "verified": {k: _parse_ts((v or {}).get("at")) for k, v in setting(backup_mod.VERIFIED_KEY).items()},
         "accounts": list(per_acc.values()),
         "total": {"archives": len(rows), "messages": sum(a["messages"] for a in per_acc.values()),
                   "size": sum(a["size"] for a in per_acc.values())},

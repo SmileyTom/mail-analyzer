@@ -96,6 +96,26 @@ verification and, per mailbox, archives, messages, size and when it was last wri
 Warnings appear there when the backup service doesn't report, the last run failed, the last
 successful backup is older than a day, or the verification found errors.
 
+
+**The dot at the Status icon** in the menu bar shows admins the state of all backups at a glance –
+mails, address books and, if switched on, the full backup:
+
+| Dot | Meaning |
+|---|---|
+| green with a tick | last run without errors and not older than a day, last verification passed |
+| yellow with an exclamation mark | worth a look: last run older than a day, never verified, originals missing in the app, or a mailbox can neither be verified nor fetched right now |
+| red with a cross | something is not backed up: run failed, a mailbox or the full backup not written, verification with errors, backup service not reporting |
+| grey | backup switched off, or what is shown is out of date |
+
+The number at the dot says how many things are not fine; hover over it to read them. With yellow
+and red a click leads straight to the backup section. A full backup that is switched off is a
+choice and does not colour the dot.
+
+**The page keeps itself up to date:** the backup section fetches itself again every 60 seconds, and
+every 5 seconds while something runs or is asked for. Its head says what time the state is from. If
+the page cannot fetch for a while – you are signed out, the app restarts – it highlights that and
+the dot turns grey, so that an old green does not reassure.
+
 [[shot:backup-status|The backup section of the status page with last run, last verification and the buttons]]
 
 ## Full backup of the installation {#vollbackup}
@@ -251,6 +271,16 @@ archives that are not on the computer. **Understood** makes it go away.
 The app recognises whether a file is on the computer by the fact that it takes up less room there
 than its size. The folder's name plays no part in this.
 [[/details]]
+
+
+**Not verified does not mean unsafe.** If all archives of a mailbox are only in the cloud storage,
+the verification cannot read them. The table then says “not verified” and when the mailbox was last
+verified. The dot at the Status icon stays green as long as the mailbox is fetched without errors:
+the last run has then seen everything there is, and the archives were tested when they were
+written. If the fetching fails for a while, the dot turns yellow, because nobody knows whether
+something new is in the mailbox. What the app cannot see: whether a file in the cloud storage was
+damaged since it was written. To rule that out, keep the backup folder on the computer for good –
+most cloud storages have a setting per folder for that.
 
 ## What's in an archive, and the manifest {#manifest}
 

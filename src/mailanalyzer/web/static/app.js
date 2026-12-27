@@ -2649,6 +2649,84 @@
     }).observe($("#pane"));
   }
 
+  // Status page: the backup section fetches itself again – every few seconds while something
+  // runs or is asked for, else once a minute; never in a hidden tab, never while a dialog is
+  // open or text in it is selected. The requests do not keep the session alive (X-Background).
+  // If it cannot be fetched for a while, the page says how old what it shows is.
+  (function () {
+    if (!document.getElementById("backup-part")) return;
+    const FAST = 5000, SLOW = 60000, STALE_FAST = 30000, STALE_SLOW = 180000;
+    let last = Date.now(), why = "", timer = null, busy = false;
+    const part = function () { return document.getElementById("backup-part"); };
+    const fast = function () { const el = part(); return !!el && el.dataset.busy === "1"; };
+    function plan() { clearTimeout(timer); timer = setTimeout(load, fast() ? FAST : SLOW); }
+    function quiet() {
+      if (document.querySelector("dialog[open]")) return true;
+      const sel = window.getSelection();
+      return !!sel && !sel.isCollapsed && !!part() && part().contains(sel.anchorNode);
+    }
+    function dot(el) {
+      const d = document.getElementById("backup-dot");
+      if (!d || !el.dataset.dot) return;
+      d.className = "nav-dot nd-" + el.dataset.dot + (el.dataset.busy === "1" ? " busy" : "");
+      d.textContent = el.dataset.dotSign || "";
+      if (Number(el.dataset.dotN) > 0) {
+        const n = document.createElement("span");
+        n.className = "nd-n";
+        n.textContent = el.dataset.dotN;
+        d.appendChild(n);
+      }
+      const link = document.getElementById("status-link");
+      if (link && el.dataset.dotTitle) link.title = el.dataset.dotTitle;
+    }
+    function mark() {
+      const el = part();
+      if (!el) return;
+      const stale = Date.now() - last > (fast() ? STALE_FAST : STALE_SLOW);
+      el.classList.toggle("stale", stale);
+      const note = document.getElementById("backup-stale");
+      if (note) {
+        note.hidden = !stale;
+        const text = note.querySelector(".why");
+        if (text) text.textContent = why === "auth" ? el.dataset.whyAuth : (why === "net" ? el.dataset.whyNet : "");
+      }
+      const d = document.getElementById("backup-dot");
+      if (d) d.classList.toggle("nd-stale", stale);
+    }
+    async function load() {
+      if (busy || document.hidden) return;         // a hidden tab waits; coming back fetches at once
+      if (quiet()) { plan(); return; }
+      busy = true;
+      try {
+        const res = await fetch("/status/backup", { credentials: "same-origin", redirect: "manual",
+                                                    headers: { "X-Background": "1" } });
+        if (res.status === 200) {
+          const box = document.createElement("template");
+          box.innerHTML = (await res.text()).trim();
+          const next = box.content.firstElementChild;
+          const cur = part();
+          if (next && next.id === "backup-part" && cur && !quiet()) {
+            const open = Array.prototype.map.call(cur.querySelectorAll("details"), function (d) { return d.open; });
+            Array.prototype.forEach.call(next.querySelectorAll("details"), function (d, i) { if (open[i]) d.open = true; });
+            cur.replaceWith(next);
+            dot(next);
+            last = Date.now();
+            why = "";
+          }
+        } else {
+          why = (res.type === "opaqueredirect" || res.status === 401 || res.status === 403) ? "auth" : "net";
+        }
+      } catch (e) { why = "net"; }
+      finally { busy = false; mark(); plan(); }
+    }
+    document.addEventListener("click", function (ev) {
+      if (ev.target.closest("#backup-part [data-reload]")) location.reload();
+    });
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
+    setInterval(mark, 5000);
+    plan();
+  })();
+
   // Address book on a phone: the filters behind one button
   document.addEventListener("click", function (ev) {
     const btn = ev.target.closest(".ab-filter-toggle");
