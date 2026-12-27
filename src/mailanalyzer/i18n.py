@@ -2007,6 +2007,9 @@ EN.update({  # 1.8.0: AI as a second opinion on sign-ins
     "{n} Postfächer synchronisieren seit über 24 Stunden nicht: {names} und {more} weitere.":
         "{n} mailboxes have not synchronised for more than 24 hours: {names} and {more} more.",
     "Der letzte Backup-Lauf ist fehlgeschlagen.": "The last backup run failed.",
+    'Was die Archive nicht enthielten, sucht der nächste Abgleich auf dem Mailserver – bei {n} Postfächern steht das noch aus.': 'What the archives did not hold is looked for on the mail server by the next synchronisation – for {n} mailboxes this is still to do.',
+    'Vom Mailserver nachgeladen: {n} Originale.': 'Fetched again from the mail server: {n} originals.',
+    '{d} liefert der Server heute anders aus als damals, {g} gibt er nicht mehr heraus – sie wurden nicht übernommen.': '{d} the server hands out differently today than back then, {g} it no longer gives out – they were not taken.',
     'Originale zurückholen': 'Bring originals back',
     'Originale von Mails, die in der App fehlen, aus den Archiven der Postfächer zurückholen – etwa nachdem ein Vollbackup in eine neue Installation zurückgespielt wurde. Was schon da ist, bleibt unberührt.': 'Bring originals of mails that are missing in the app back from the archives of the mailboxes – for example after a full backup was read into a new installation. What is there already stays untouched.',
     'läuft – Archiv {n} von {of}. Seite neu laden für den Stand.': 'running – archive {n} of {of}. Reload the page for the state.',

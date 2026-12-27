@@ -10,7 +10,9 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   page puts them back: only what is missing, each one compared with its checksum, as often as needed.
   Archives that lie only in a cloud storage are skipped and named. In the setup with separate
   containers the backup service now gets write access to `data/raw` (and nothing else) for this –
-  `docker-compose.yml` changed.
+  `docker-compose.yml` changed. What the archives did not hold is then looked for on the mail server
+  by the next synchronisation of each mailbox; a mail is only taken if it is byte for byte what the
+  app knew.
 - **Full backup of the installation.** Next to the archives of the mailboxes the backup can now write
   one encrypted archive per run with the whole database, the app key, `config.yaml` and the settings
   of the environment that are no secrets (backup folder, `_installation/`). An admin switches it on

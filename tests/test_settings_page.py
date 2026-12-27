@@ -163,5 +163,10 @@ def test_status_page_offers_to_bring_originals_back(client):
     page = client.get("/status").text
     assert "96000 Originale zurückgeholt." in page and "12 Originale fehlen weiterhin." in page
     assert "gmx/2026-11.7z" in page and "nur im Cloud-Speicher" in page
+    from mailanalyzer.sync import REFETCH_KEY
+    update_setting(client.app.state.factory, REFETCH_KEY, accounts=["a", "b"],
+                   done={"c": {"fetched": 9, "differs": 1, "gone": 2, "missing": 12}})
+    page = client.get("/status").text
+    assert "bei 2 Postfächern steht das noch aus" in page and "Vom Mailserver nachgeladen: 9 Originale." in page
     update_setting(client.app.state.factory, REFILL_KEY, running=True, archives=3)
     assert "Archiv 3 von 300" in client.get("/status").text

@@ -211,7 +211,11 @@ read in, or after the data folder was lost.
   folder onto the computer and start it again.
 - The passwords of the archives come back with the full backup, also backup passwords of users'
   own. You do not have to enter anything.
-- Uploaded mails are in no archive and do not come back this way.
+- **What the archives do not hold**, for example mails that arrived after the last backup run, is
+  then looked for on the mail server by the next synchronisation of every mailbox. A mail is only
+  taken if the server hands it out byte for byte as the app knew it. The status page shows how many
+  came back this way.
+- Uploaded mails are in no archive and on no mail server and do not come back this way.
 - In the setup with separate containers the backup service needs write access to the folder of the
   originals (`data/raw`) for this; the `docker-compose.yml` that comes with the app gives it. Otherwise
   the run reports that it may not write.

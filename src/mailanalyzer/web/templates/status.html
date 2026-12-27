@@ -117,6 +117,9 @@
       {% if rf.differs %}<br>{{ _("{n} Mails im Archiv passten nicht zu ihrer Prüfsumme und wurden nicht übernommen.", n=rf.differs) }}{% endif %}
       {% if rf.skipped %}<br>{{ _("{n} Archive liegen gerade nicht auf diesem Rechner, sondern nur im Cloud-Speicher, und wurden übersprungen. Lade den Backup-Ordner auf diesen Rechner und starte den Lauf noch einmal.", n=rf.skipped|length) }} <span class="mono small">{{ rf.skipped[:8]|join(" · ") }}{% if rf.skipped|length > 8 %} …{% endif %}</span>{% endif %}
       {% for name, why in (rf.failed or {}).items() %}<br><span class="mono small">{{ name }}</span>: {{ why }}{% endfor %}
+      {% set sv = rf.server %}
+      {% if sv.waiting %}<br>{{ _("Was die Archive nicht enthielten, sucht der nächste Abgleich auf dem Mailserver – bei {n} Postfächern steht das noch aus.", n=sv.waiting) }}{% endif %}
+      {% if sv.mailboxes %}<br>{{ _("Vom Mailserver nachgeladen: {n} Originale.", n=sv.fetched) }}{% if sv.differs or sv.gone %} {{ _("{d} liefert der Server heute anders aus als damals, {g} gibt er nicht mehr heraus – sie wurden nicht übernommen.", d=sv.differs, g=sv.gone) }}{% endif %}{% endif %}
     {% endif %}
   </div>
   {% endif %}

@@ -217,7 +217,11 @@ Zurückspielen eines Vollbackups oder nach dem Verlust des Datenordners.
   lade den Ordner auf den Rechner und starte ihn noch einmal.
 - Die Passwörter der Archive kommen mit dem Vollbackup zurück, auch eigene Backup-Passwörter von
   Benutzern. Eingeben musst du nichts.
-- Hochgeladene Mails sind in keinem Archiv und kommen so nicht zurück.
+- **Was die Archive nicht enthalten**, etwa Mails, die nach dem letzten Backup-Lauf eingegangen
+  sind, sucht danach der nächste Abgleich jedes Postfachs auf dem Mailserver. Übernommen wird eine
+  Mail nur, wenn der Server sie Byte für Byte so ausliefert, wie die App sie kannte. Die
+  Statusseite zeigt, wie viele so zurückkamen.
+- Hochgeladene Mails sind in keinem Archiv und auf keinem Mailserver und kommen so nicht zurück.
 - Im Aufbau mit getrennten Containern braucht der Backup-Dienst dafür Schreibrecht auf den Ordner
   der Originale (`data/raw`); die mitgelieferte `docker-compose.yml` gibt es ihm. Sonst meldet der
   Lauf, dass er nicht schreiben darf.

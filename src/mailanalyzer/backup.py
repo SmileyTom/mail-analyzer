@@ -798,6 +798,11 @@ class BackupRunner:
         finally:
             shutil.rmtree(work, ignore_errors=True)
         result["missing"] = sum(1 for sha in known if not self.store.exists(sha))
+        if result["missing"]:
+            # what the archives did not hold may still lie on the mail server: the next sync of
+            # every mailbox that is set up looks (sync.AccountSyncer._refetch)
+            from .sync import refetch_ask
+            refetch_ask(self.factory, [a.id for a in self.config.all_accounts], self.clock())
 
     def _refill_archive(self, exe: str, archive: Path, password: str, known: set[str], work: Path,
                         result: dict) -> None:

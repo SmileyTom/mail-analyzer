@@ -73,6 +73,41 @@ def _chunks(seq: list, n: int) -> Iterable[list]:
         yield seq[i : i + n]
 
 
+REFETCH_KEY = "sync:refetch"     # Setting: {"accounts": [ids still to do], "done": {id: what the pass did}}
+
+
+def refetch_ask(factory, account_ids: list[str], now: datetime | None = None) -> None:
+    """Ask the next sync of these mailboxes to fetch originals again that are missing in the app."""
+    from .models import Setting
+    with session_scope(factory) as s:
+        row = s.get(Setting, REFETCH_KEY) or Setting(key=REFETCH_KEY)
+        value = dict(row.value or {})
+        value["accounts"] = sorted(set(value.get("accounts") or []) | set(account_ids))
+        value["done"] = {k: v for k, v in (value.get("done") or {}).items() if k not in account_ids}
+        row.value, row.updated_at = value, now or utcnow()
+        s.add(row)
+
+
+def refetch_wanted(factory, account_id: str) -> bool:
+    from .models import Setting
+    with factory() as s:
+        row = s.get(Setting, REFETCH_KEY)
+        return bool(row is not None and account_id in ((row.value or {}).get("accounts") or []))
+
+
+def refetch_done(factory, account_id: str, result: dict, now: datetime) -> None:
+    from .models import Setting
+    with session_scope(factory) as s:
+        row = s.get(Setting, REFETCH_KEY, with_for_update=True)
+        if row is None:
+            return
+        value = dict(row.value or {})
+        value["accounts"] = [a for a in value.get("accounts") or [] if a != account_id]
+        value["done"] = {**(value.get("done") or {}), account_id: {**result, "at": now.isoformat()}}
+        row.value, row.updated_at = value, now
+        s.add(row)
+
+
 class SyncStopped(Exception):
     """The mailbox was taken out of the app or changed while it synced."""
 
@@ -121,6 +156,8 @@ class AccountSyncer:
                 self._check_stop()
                 with session_scope(self.factory) as s:
                     self._sync_folder(s, client, s.get(Folder, fid), condstore, stats)
+            if refetch_wanted(self.factory, self.cfg.id):
+                self._refetch(client, stats)
             with session_scope(self.factory) as s:
                 self._reconcile(s, stats)
                 from .folderroles import mark_own_sent
@@ -403,6 +440,58 @@ class AccountSyncer:
         if fresh and not initial and folder.special_use == "INBOX" and b"\\Seen" not in data.get(b"FLAGS", ()):
             from . import notify
             notify.mail_arrived(s, self.cfg.owner_id, msg.id, self.cfg.id, internaldate, now)
+
+    # ------------------------------------------------ originals back from the server
+    def _refetch(self, client, stats: Counter) -> None:
+        """Mails the database knows whose original is missing in the app (after a full backup
+        was read into a new installation and the archives of the mailboxes did not hold
+        everything): fetched again where they still lie in this mailbox. A mail is only stored
+        if it is byte for byte what the database knows by its checksum – a server that hands
+        out something else changes nothing. One pass per request (refetch_ask)."""
+        from .storage import sha256_hex
+        with self.factory() as s:
+            rows = s.execute(
+                select(Folder.name, Location.uid, Location.uidvalidity, Message.sha256, Message.truncated)
+                .join(Folder, Location.folder_id == Folder.id).join(Message, Location.message_id == Message.id)
+                .where(Folder.account_id == self.cfg.id, Folder.removed_at.is_(None), Folder.selectable.is_(True),
+                       Location.removed_at.is_(None), Location.missing_since.is_(None))
+                .order_by(Folder.name, Location.uid)).all()
+        todo: dict[str, list] = {}
+        seen: set[str] = set()
+        for name, uid, validity, sha, truncated in rows:
+            if sha in seen or self.store.exists(sha):
+                continue
+            seen.add(sha)                       # one place per mail is enough
+            todo.setdefault(name, []).append((uid, validity, sha, truncated))
+        result = Counter(missing=len(seen))
+        for name, items in todo.items():
+            self._check_stop()
+            try:
+                info = client.select_folder(name, readonly=True)
+            except Exception as exc:
+                log.warning("[%s] %s: cannot be opened to fetch originals again: %s", self.cfg.id, name, exc)
+                continue
+            validity = int(info[b"UIDVALIDITY"])
+            items = [i for i in items if i[1] == validity]      # numbered anew since: not the same mails any more
+            for batch in _chunks(items, FETCH_BATCH):
+                whole = [i[0] for i in batch if not i[3]]
+                cut = [i[0] for i in batch if i[3]]
+                resp = client.fetch(whole, [b"BODY.PEEK[]"]) if whole else {}
+                if cut:
+                    resp.update(self._headers_only(client, cut, client.fetch(cut, [b"RFC822.SIZE"])))
+                for uid, _, sha, _ in batch:
+                    raw = (resp.get(uid) or {}).get(b"BODY[]")
+                    if raw is None:
+                        result["gone"] += 1
+                    elif sha256_hex(raw) != sha:
+                        result["differs"] += 1
+                    else:
+                        self.store.put(raw)
+                        result["fetched"] += 1
+                self._check_stop()
+        refetch_done(self.factory, self.cfg.id, dict(result), self.clock())
+        stats["refetched"] += result["fetched"]
+        log.info("[%s] originals fetched again from the server: %s", self.cfg.id, dict(result))
 
     def _headers_only(self, client, uids: list[int], sizes: dict) -> dict:
         """Mails above max_message_mb: the headers and a note instead of the body."""

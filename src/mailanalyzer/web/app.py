@@ -2182,6 +2182,13 @@ def _backup_overview(s: Session, config: AppConfig) -> dict:
     refill = setting(backup_mod.REFILL_KEY)
     for k in ("at", "finished_at"):
         refill[k] = _parse_ts(refill.get(k))
+    from ..sync import REFETCH_KEY
+    again = setting(REFETCH_KEY)
+    done = [v for v in (again.get("done") or {}).values() if isinstance(v, dict)]
+    refill["server"] = {"waiting": len(again.get("accounts") or []), "mailboxes": len(done),
+                        "fetched": sum(int(v.get("fetched") or 0) for v in done),
+                        "differs": sum(int(v.get("differs") or 0) for v in done),
+                        "gone": sum(int(v.get("gone") or 0) for v in done)}
     full = setting(fullbackup_mod.STATUS_KEY)
     last = dict(full.get("last") or {})
     last["at"] = _parse_ts(last.get("at"))
