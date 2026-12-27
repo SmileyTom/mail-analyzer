@@ -60,8 +60,12 @@ TEXTS = {
     "backup_partly": "Beim letzten Backup-Lauf wurden {n} Postfächer nicht gesichert.",
     "backup_partly_one": "Beim letzten Backup-Lauf wurde ein Postfach nicht gesichert.",
     "backup_old": "Das letzte erfolgreiche Backup ist älter als 2 Tage.",
+    "backup_full_failed": "Das Vollbackup der Installation wurde beim letzten Backup-Lauf nicht geschrieben.",
+    "backup_full_old": "Das letzte Vollbackup der Installation ist älter als 2 Tage.",
     "disk": "Im Datenverzeichnis sind nur noch {gib} GiB frei ({pct} %).",
     "geo": "Die Länder- und Netzdaten sind älter als 60 Tage – der Download klappt nicht.",
+    "rls": "In der Datenbank fehlt die Rolle oder fehlen ihre Rechte, mit denen sie die Benutzer zusätzlich voneinander "
+           "trennt – etwa nach dem Einspielen eines Datenbank-Dumps. Die Trennung durch die App selbst wirkt weiter.",
     "worker": "Der Hintergrunddienst meldet sich seit über 15 Minuten nicht – Abruf, Senden und Prüfungen stehen.",
     "proxy": "Ein Proxy leitet Anfragen weiter, ist aber nicht als vertrauenswürdig eingetragen (MA_TRUSTED_PROXIES). "
              "Dann sehen alle Anfragen gleich aus, und die Bremsen treffen alle.",
@@ -188,10 +192,23 @@ def backup_check(r: _Round, config) -> None:
     row = s.get(Setting, STATUS_KEY)
     status = dict(row.value) if row is not None and row.value else {}
     last_ok = _aware(status.get("last_success_at"))
-    if status.get("ok") is False:
+    failed = dict((status.get("stats") or {}).get("failed") or {})
+    # the full backup of the installation has a notice of its own: it is no mailbox
+    from . import fullbackup
+    full_failed = failed.pop(fullbackup.DIR, None)
+    full_row = s.get(Setting, fullbackup.STATUS_KEY)
+    full_at = _aware(((full_row.value or {}).get("last") or {}).get("at")) if full_row is not None else None
+    if not getattr(config.backup, "full", False):
+        r.clear("health:backup_full")
+    elif full_failed:
+        r.hold("health", "health:backup_full", _data("backup_full_failed", "/status#backup"))
+    elif full_at is not None and now - full_at > BACKUP_OLD:
+        r.hold("health", "health:backup_full", _data("backup_full_old", "/status#backup"))
+    else:
+        r.clear("health:backup_full")
+    if status.get("ok") is False and (failed or not full_failed):
         data = _data("backup_failed", "/status#backup")
         reason = str(status.get("error") or "").strip()
-        failed = (status.get("stats") or {}).get("failed") or {}
         if failed:      # the others were saved; which and why is on the status page, one line each
             data = (_data("backup_partly", "/status#backup", n=len(failed)) if len(failed) > 1
                     else _data("backup_partly_one", "/status#backup"))
@@ -228,6 +245,17 @@ def geo_check(r: _Round, data_dir, protection) -> None:
         r.clear("health:geo")
 
 
+def rls_check(r: _Round) -> None:
+    """PostgreSQL: the rules that keep users apart below the app only work through a role of
+    their own. Every start sets it up again if it is missing (db.ensure_rls); this is for the
+    case that the database user may not do that."""
+    from .db import rls_state
+    if rls_state(r.s.connection()) in ("no_role", "no_rights"):
+        r.hold("health", "health:rls", _data("rls", "/status"))
+    else:
+        r.clear("health:rls")
+
+
 def worker_checks(config, factory, now: datetime | None = None) -> list[int]:
     """Every five minutes in the worker. Returns the warnings that are new (for the webhook)."""
     now = now or _now()
@@ -235,7 +263,8 @@ def worker_checks(config, factory, now: datetime | None = None) -> list[int]:
         protection = loginlog.load_protection(s)
         r = _Round(s, now)
         for check in (lambda: attack_checks(r), lambda: sync_check(r, config), lambda: backup_check(r, config),
-                      lambda: disk_check(r, config.data_dir), lambda: geo_check(r, config.data_dir, protection)):
+                      lambda: disk_check(r, config.data_dir), lambda: geo_check(r, config.data_dir, protection),
+                      lambda: rls_check(r)):
             try:
                 check()
                 s.commit()

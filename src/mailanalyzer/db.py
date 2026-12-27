@@ -179,6 +179,93 @@ def init_db(engine: Engine) -> None:
         if "message" in tables and "alembic_version" not in tables:
             command.stamp(cfg, BASELINE)
         command.upgrade(cfg, "head")
+        ensure_rls(conn)
+
+
+# functions the per-user role may call, as the migrations grant them (0015, 0016, 0021, 0039, 0040)
+_RLS_FUNCTIONS = ("ma_uid()", "ma_user_row(integer)", "ma_is_admin()", "ma_fts(text)", "ma_search(text, text[])",
+                  "ma_find(tsquery, text[])")
+# of these the migrations take the right to call away from everybody else (0016, 0039, 0040)
+_RLS_ONLY = ("ma_fts(text)", "ma_search(text, text[])", "ma_find(tsquery, text[])")
+
+
+def rls_state(conn) -> str:
+    """How the second layer between the users stands on PostgreSQL: "ok", "off" (switched off
+    with MA_DB_RLS, or no rules in this database yet), "no_role" (the role is missing or the
+    database user is no member of it) or "no_rights" (the role lacks rights on tables)."""
+    if conn.dialect.name != "postgresql" or os.environ.get("MA_DB_RLS", "on").lower() in ("0", "off", "no"):
+        return "off"
+    if not conn.exec_driver_sql(
+            "SELECT 1 FROM pg_policies WHERE schemaname = current_schema() LIMIT 1").first():
+        return "off"
+    member = conn.exec_driver_sql(
+        "SELECT pg_has_role(current_user, oid, 'MEMBER') FROM pg_roles WHERE rolname = %s", (RLS_ROLE,)).scalar()
+    if not member:
+        return "no_role"
+    # every right on its own: with a list, has_table_privilege is content with any one of them
+    lacking = conn.exec_driver_sql(
+        "SELECT count(*) FROM (SELECT format('%%I.%%I', schemaname, tablename) AS t FROM pg_tables "
+        "WHERE schemaname = current_schema()) x WHERE NOT (has_table_privilege(%s, t, 'SELECT') "
+        "AND has_table_privilege(%s, t, 'INSERT') AND has_table_privilege(%s, t, 'UPDATE') "
+        "AND has_table_privilege(%s, t, 'DELETE'))", (RLS_ROLE,) * 4).scalar()
+    usage = conn.exec_driver_sql("SELECT has_schema_privilege(%s, current_schema(), 'USAGE')", (RLS_ROLE,)).scalar()
+    return "ok" if usage and not lacking else "no_rights"
+
+
+def ensure_rls(conn) -> str:
+    """The role that keeps the users apart is not part of a database dump: a database restored
+    with pg_restore into a server where the app never ran has the rules but neither the role
+    nor its rights, and every statement would silently run as the owner. Make both again, as
+    migration 0015 and the later ones do. Returns the state afterwards (rls_state)."""
+    state = rls_state(conn)
+    if state in ("ok", "off"):
+        return state
+    import logging
+    log = logging.getLogger("mailanalyzer.db")
+    log.warning("row-level security: role %s or its rights are missing (%s) – setting them up again", RLS_ROLE, state)
+    with conn.begin_nested():
+        conn.execute(text(f"""
+            DO $$
+            BEGIN
+              IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{RLS_ROLE}') THEN
+                CREATE ROLE {RLS_ROLE} NOLOGIN NOSUPERUSER NOBYPASSRLS;
+              END IF;
+              IF NOT pg_has_role(current_user, '{RLS_ROLE}', 'MEMBER') THEN
+                EXECUTE format('GRANT {RLS_ROLE} TO %I', current_user);
+              END IF;
+            EXCEPTION WHEN insufficient_privilege THEN
+              RAISE NOTICE 'mail-analyzer: no permission to create role {RLS_ROLE}';
+            END $$;
+        """))
+    if not conn.exec_driver_sql("SELECT 1 FROM pg_roles WHERE rolname = %s", (RLS_ROLE,)).first():
+        log.error("row-level security stays off: the database user may not create the role %s", RLS_ROLE)
+        return "no_role"
+    conn.execute(text(f"""
+        DO $$
+        DECLARE fn text;
+        BEGIN
+          EXECUTE format('GRANT USAGE ON SCHEMA %I TO {RLS_ROLE}', current_schema());
+          EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %I TO {RLS_ROLE}',
+                         current_schema());
+          EXECUTE format('GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA %I TO {RLS_ROLE}',
+                         current_schema());
+          EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I GRANT SELECT, INSERT, UPDATE, DELETE '
+                         'ON TABLES TO {RLS_ROLE}', current_schema());
+          EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I GRANT USAGE, SELECT, UPDATE '
+                         'ON SEQUENCES TO {RLS_ROLE}', current_schema());
+          FOREACH fn IN ARRAY ARRAY[{", ".join("'" + f + "'" for f in _RLS_FUNCTIONS)}] LOOP
+            IF to_regprocedure(format('%I.%s', current_schema(), fn)) IS NOT NULL THEN
+              EXECUTE format('GRANT EXECUTE ON FUNCTION %I.%s TO {RLS_ROLE}', current_schema(), fn);
+            END IF;
+          END LOOP;
+          FOREACH fn IN ARRAY ARRAY[{", ".join("'" + f + "'" for f in _RLS_ONLY)}] LOOP
+            IF to_regprocedure(format('%I.%s', current_schema(), fn)) IS NOT NULL THEN
+              EXECUTE format('REVOKE ALL ON FUNCTION %I.%s FROM PUBLIC', current_schema(), fn);
+            END IF;
+          END LOOP;
+        END $$;
+    """))
+    return rls_state(conn)
 
 
 def make_session_factory(engine: Engine) -> sessionmaker[Session]:

@@ -183,3 +183,52 @@ def test_serve_handles_requests_and_heartbeat(factory, store, tmp_path, account_
     assert calls == ["verify"]                            # stale "run" was dropped
     st = get_setting(factory, STATUS_KEY)
     assert st["heartbeat_at"] and st["next_run_at"]
+
+
+@pytest.mark.skipif(not HAS_7Z, reason="7-Zip not installed")
+def test_missing_originals_never_shrink_or_remove_an_archive(syncer, factory, store, clock, tmp_path,
+                                                             monkeypatch, account_cfg):
+    """The data folder was lost, or the database was read in from a backup: the app knows the
+    mails, their originals are gone. The archives may be the only place they still are."""
+    from mailanalyzer.backup import MISSING_ORIGINALS
+    imap = FakeIMAP()
+    for i in range(1, 4):
+        imap.add("INBOX", make_raw(i))
+    syncer.run(imap)
+    monkeypatch.setenv("MA_BACKUP_PASSWORD", PW)
+    cfg = AppConfig(accounts=[account_cfg], backup=BackupConfig(enabled=True, target_dir=str(tmp_path / "bk")))
+    # FakeIMAP dates are 2025-01-01: month archives in 2025, one year archive from 2026 on
+    in_2025 = lambda: datetime(2025, 6, 1, tzinfo=timezone.utc)  # noqa: E731
+    in_2026 = lambda: datetime(2026, 6, 1, tzinfo=timezone.utc)  # noqa: E731
+    folder = tmp_path / "bk" / "test"
+    assert BackupRunner(cfg, factory, store, clock=in_2025).run()["written"] == 1
+    month = folder / "2025-01.7z"
+    before = month.read_bytes()
+    index = (folder / "_index.7z").read_bytes()
+
+    files = sorted(store.root.rglob("*.eml"))
+    assert len(files) == 3
+    kept = {f: f.read_bytes() for f in files}
+    files[0].unlink()                                   # one original is gone
+    stats = BackupRunner(cfg, factory, store, clock=in_2025).run()
+    assert stats["failed"] == {"test": MISSING_ORIGINALS} and stats["written"] == 0 and stats["removed"] == 0
+    assert month.read_bytes() == before and (folder / "_index.7z").read_bytes() == index
+    assert get_setting(factory, STATUS_KEY)["ok"] is False
+
+    for f in files[1:]:                                  # all of them are gone
+        f.unlink()
+    stats = BackupRunner(cfg, factory, store, clock=in_2025).run()
+    assert stats["failed"] == {"test": MISSING_ORIGINALS} and stats["removed"] == 0
+    assert month.read_bytes() == before
+
+    # a new year: the month archive is not tidied away while the year archive cannot be complete
+    stats = BackupRunner(cfg, factory, store, clock=in_2026).run()
+    assert stats["removed"] == 0 and month.read_bytes() == before and not (folder / "2025.7z").exists()
+
+    for f, data in kept.items():                         # the originals are back
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(data)
+    stats = BackupRunner(cfg, factory, store, clock=in_2026).run()
+    assert stats["failed"] == {} and stats["written"] == 1 and stats["removed"] == 1
+    assert (folder / "2025.7z").exists() and not month.exists()
+    assert get_setting(factory, STATUS_KEY)["ok"] is True

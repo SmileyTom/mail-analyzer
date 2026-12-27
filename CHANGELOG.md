@@ -5,6 +5,16 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- Fixed: **a backup run could shrink or remove archives when originals were missing in the app.** If
+  the data folder was lost or empty while the database still knew the mails, the next run wrote the
+  archives anew without those mails, or removed them as no longer needed – the only copies left. Now
+  an existing archive stays exactly as it is while an original it should hold is missing, nothing is
+  tidied away for that mailbox, and the run reports the mailbox as not backed up.
+- Fixed: **a database read in with `pg_restore` on a fresh server lost the second layer between the
+  users without a word.** A dump does not hold the database role the rules work through; the app then
+  ran every statement as the owner. Every start now makes the role and its rights again if they are
+  missing, and the status page warns if the database user may not do that. `docs/SETUP.md` says what
+  to expect from `pg_restore`.
 - Fixed: **mails written in the app were missing from the backup.** When the server filed the very
   same copy under "Sent", the app kept counting the mail as "sent from here" and the backup left it
   out, although it lay in a folder. The backup now takes every mail that lies or lay in a folder of

@@ -27,7 +27,7 @@ from markupsafe import Markup, escape
 from sqlalchemy import String, and_, case, cast, delete, exists, func, literal, or_, select, true
 from sqlalchemy.orm import Session, aliased
 
-from .. import __version__, appconfig, avatars, health, importing, search, tenancy
+from .. import __version__, appconfig, avatars, health, importing, search, secretbox, tenancy
 from . import proxy
 from .. import backup as backup_mod
 from .. import drop as drop_mod
@@ -51,6 +51,7 @@ from ..models import (Account, Action, BackupState, Contact, ContactAddress, Con
                       Setting, SyncRun, Tag, utcnow)
 from ..worker_control import RETRY_PREFIX
 from ..backup import REQUEST_KEY as BACKUP_REQUEST, STATUS_KEY as BACKUP_STATUS, VERIFY_KEY as BACKUP_VERIFY
+from .. import fullbackup as fullbackup_mod
 from ..settings import (compose_limits, effective_ui, reset_compose_limits, reset_ui,
                         reset_upload_retention, save_compose_limits, save_ui, save_upload_retention,
                         upload_retention)
@@ -2155,10 +2156,15 @@ def _backup_overview(s: Session, config: AppConfig) -> dict:
             warnings.append("MA_BACKUP_DIR enthält einen Backslash. Docker legt dann einen Ordner mit "
                             "Backslash im Namen an statt den gemeinten. Pfad in .env in Anführungszeichen "
                             "und ohne \\ schreiben.")
-        failed = (status.get("stats") or {}).get("failed") or {}
+        failed = dict((status.get("stats") or {}).get("failed") or {})
+        full_failed = failed.pop(fullbackup_mod.DIR, None)
+        if full_failed:
+            warnings.append(("Vollbackup der Installation", str(full_failed)))
         if status.get("ok") is False and failed:      # the other mailboxes were saved: one line each
             warnings.append("Beim letzten Backup-Lauf wurden nicht alle Postfächer gesichert:")
             warnings += [(names.get(a, a), str(e)) for a, e in sorted(failed.items())]
+        elif full_failed:
+            pass
         elif status.get("ok") is False:
             warnings.append("Letzter Backup-Lauf fehlgeschlagen: " + str(status.get("error") or ""))
         last_ok = status.get("last_success_at")
@@ -2166,7 +2172,18 @@ def _backup_overview(s: Session, config: AppConfig) -> dict:
             warnings.append("Das letzte erfolgreiche Backup ist älter als einen Tag.")
         if verify.get("ok") is False:
             warnings.append("Die letzte Backup-Prüfung hat Fehler gefunden (Details unten).")
+    full = setting(fullbackup_mod.STATUS_KEY)
+    last = dict(full.get("last") or {})
+    last["at"] = _parse_ts(last.get("at"))
+    check = dict(full.get("check") or {})
+    check["at"] = _parse_ts(check.get("at"))
+    full_on = bool(config.backup.enabled and config.backup.full)
+    if full_on and not config.backup.full_password() and not full_failed:
+        warnings.append(("Vollbackup der Installation", fullbackup_mod.NO_PASSWORD))
+    if full_on and last.get("at") and now - last["at"] > timedelta(hours=50):
+        warnings.append("Das letzte Vollbackup der Installation ist älter als 2 Tage.")
     return {
+        "full": {"on": full_on, "last": last, "check": check, "count": int(full.get("count") or 0)},
         "accounts": list(per_acc.values()),
         "total": {"archives": len(rows), "messages": sum(a["messages"] for a in per_acc.values()),
                   "size": sum(a["size"] for a in per_acc.values())},
@@ -2968,7 +2985,9 @@ SETTINGS_TABS = [("accounts", "Postfächer", "mail"), ("display", "Darstellung",
                  ("transfer", "Export & Import", "transfer")]
 ADMIN_TABS = {"features"}   # settings of the whole installation (backup: users only see their own part)
 GROUP_TAB = {"display": "display", "view": "display", "writing": "display", "features": "features",
-             "backup": "backup", "backup_user": "backup", "backup_password": "backup"}
+             "backup": "backup", "backup_user": "backup", "backup_password": "backup",
+             "backup_full": "backup", "backup_full_generate": "backup", "backup_full_confirm": "backup",
+             "backup_full_discard": "backup", "backup_full_password": "backup", "backup_full_purge": "backup"}
 
 
 @app.get("/settings", response_class=HTMLResponse)
@@ -2998,6 +3017,7 @@ def settings_page(request: Request, saved: int = 0, error: str = "", deleted: in
             "backup_password_unreadable": "backup" in appconfig.UNREADABLE,
             "backup_own_password": backup_mod.has_user_password(s, tenancy.owner_default()),
             "backup_folder": _backup_folder(s), "backup_offloaded": _backup_offloaded(s, config, request),
+            "backup_full": _backup_full_state(s, config, request, authweb.is_admin(request)),
             "imported": _imported(imported),
             "site": config.site, "checks": config.checks, "crypto_hint": _crypto_hint_state(s),
         })
@@ -3133,6 +3153,30 @@ async def settings_save(request: Request):
                     "enabled": form.get("backup_enabled") == "on",
                     "run_at": form.get("backup_run_at") or config.backup.run_at,
                     "target_dir": form.get("backup_target_dir") or config.backup.target_dir}})
+            elif group == "backup_full":
+                def keep(name, default):
+                    return form.get(name) if str(form.get(name) or "").strip() else default
+                appconfig.save_sections(s, file_cfg, {"backup": {
+                    "full": form.get("backup_full") == "on",
+                    "full_keep_days": keep("full_keep_days", config.backup.full_keep_days),
+                    "full_keep_weeks": keep("full_keep_weeks", config.backup.full_keep_weeks),
+                    "full_keep_months": keep("full_keep_months", config.backup.full_keep_months)}})
+            elif group == "backup_full_generate":     # shown once, becomes the password when confirmed
+                appconfig.propose_full_backup_password(s, appconfig.key_for(file_cfg))
+            elif group == "backup_full_discard":
+                appconfig.drop_pending_full_backup_password(s)
+            elif group == "backup_full_confirm":
+                appconfig.confirm_full_backup_password(s, appconfig.key_for(file_cfg), str(form.get("last4") or ""),
+                                                       form.get("stored") == "on")
+            elif group == "backup_full_password":     # an own one, typed twice
+                appconfig.save_full_backup_password(s, appconfig.key_for(file_cfg),
+                                                    _repeated(form, "backup_full_password"))
+                appconfig.drop_pending_full_backup_password(s)
+            elif group == "backup_full_purge":        # only while it is off; the backup service does it
+                if not config.backup.full:
+                    row = s.get(Setting, fullbackup_mod.PURGE_KEY) or Setting(key=fullbackup_mod.PURGE_KEY)
+                    row.value, row.updated_at = {"at": utcnow().isoformat()}, utcnow()
+                    s.add(row)
             elif group == "backup_password":     # own form with repetition, never autosaved
                 appconfig.save_backup_password(s, appconfig.key_for(file_cfg), _repeated(form, "backup_password"))
             else:   # whole form (older clients, tests)
@@ -3230,6 +3274,26 @@ def _backup_folder(s: Session) -> str:
         return "./"
     user = s.get(AppUser, uid)
     return f"{backup_mod.USERS_DIR}/{user.username if user else uid}/"
+
+
+def _backup_full_state(s: Session, config: AppConfig, request: Request, admin: bool) -> dict:
+    """The full backup of the installation for the settings: what every user may know (on or
+    off) and, for admins, the password's state, one waiting to be confirmed, and the last run."""
+    out = {"on": bool(config.backup.enabled and config.backup.full)}
+    if not admin:
+        return out
+    row = s.get(Setting, fullbackup_mod.STATUS_KEY)
+    status = dict(row.value) if row is not None and isinstance(row.value, dict) else {}
+    pending = None
+    try:
+        pending = appconfig.pending_full_backup_password(s, appconfig.key_for(request.app.state.live.file_cfg))
+    except secretbox.SecretError:
+        pass
+    out.update(password_set=appconfig.has_full_backup_password(s),
+               unreadable="backup_full" in appconfig.UNREADABLE, pending=pending,
+               count=int(status.get("count") or 0), purge_asked=s.get(Setting, fullbackup_mod.PURGE_KEY) is not None,
+               length=appconfig.FULL_PASSWORD_LENGTH)
+    return out
 
 
 def _backup_password_set(config: AppConfig) -> bool:

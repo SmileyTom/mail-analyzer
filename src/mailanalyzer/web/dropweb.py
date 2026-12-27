@@ -450,7 +450,7 @@ def _page(request: Request, focus: str = "", c: str = ""):
 
 
 LOG_LABELS = {"sent": "Gesendet", "received": "Erhalten", "loaded": "Geladen", "fetched": "Vom Empfänger geladen",
-              "removed": "Entfernt", "withdrawn": "Vom Absender zurückgezogen", "expired": "Abgelaufen",
+              "removed": "Entfernt", "withdrawn": "Vom Absender zurückgezogen", "expired": "Abgelaufen", "lost": "Nach einer Wiederherstellung nicht mehr vorhanden",
               "blocked": "Gesperrt (als Schadsoftware bekannt)"}
 
 

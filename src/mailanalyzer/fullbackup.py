@@ -58,6 +58,9 @@ EXTRAS = "extras"
 CONFIG_FILE = "config.yaml"
 ENV_FILE = "environment.json"
 VERSION_TABLE = "alembic_version"
+STATUS_KEY = "backup:full"       # Setting: {"last": {...}, "count": n} – written by the backup service
+PURGE_KEY = "backup:full_purge"  # Setting: the admin switched the full backup off and wants the archives gone
+NO_PASSWORD = "Für das Vollbackup ist noch kein Passwort gesetzt"
 THREADS = 2            # measured: with all cores 7-Zip needs more memory than a container has
 PASSWORD_MIN = 16
 # settings read from the environment that say how the installation was set up – no secrets
@@ -90,6 +93,61 @@ def archives(folder: Path) -> list[Path]:
     if not folder.is_dir():
         return []
     return sorted(p for p in folder.iterdir() if p.is_file() and NAME_RE.match(p.name))
+
+
+def _stamp(path: Path) -> datetime | None:
+    try:
+        return datetime.strptime(path.stem, "%Y-%m-%d_%H%M")
+    except ValueError:
+        return None
+
+
+def thin_out(folder: Path, today, days: int, weeks: int, months: int) -> int:
+    """Which full backups stay: the newest of each of the last ``days`` days, before that the
+    newest of each week for ``weeks`` weeks, before that the newest of each month for
+    ``months`` months. The two newest always stay, however old – the last usable state never
+    goes because the backup did not run for a while. Only files with the name of a full
+    backup are touched. Returns how many went."""
+    dated = [(stamp, p) for p in archives(folder) if (stamp := _stamp(p)) is not None and not p.is_symlink()]
+    dated.sort()
+    keep = {p for _, p in dated[-2:]}
+    slots: dict[tuple, Path] = {}
+    for stamp, path in dated:                       # oldest first: the newest of a slot wins
+        age = (today - stamp.date()).days
+        if age < days:
+            slots[("day", stamp.date())] = path
+        elif age < days + 7 * weeks:
+            slots[("week", *stamp.isocalendar()[:2])] = path
+        elif age < days + 7 * weeks + 31 * months:
+            slots[("month", stamp.year, stamp.month)] = path
+    keep |= set(slots.values())
+    gone = 0
+    for _, path in dated:
+        if path not in keep:
+            try:
+                path.unlink()
+                gone += 1
+            except OSError as exc:
+                log.warning("could not remove %s: %s", path, exc)
+    return gone
+
+
+def remove_all(folder: Path) -> int:
+    """Remove every full backup of a folder (the admin switched it off and asked for that)."""
+    gone = 0
+    for path in archives(folder):
+        if path.is_symlink():
+            continue
+        try:
+            path.unlink()
+            gone += 1
+        except OSError as exc:
+            log.warning("could not remove %s: %s", path, exc)
+    try:
+        folder.rmdir()
+    except OSError:
+        pass                # other files in it, or not there
+    return gone
 
 
 # ------------------------------------------------------------------ export

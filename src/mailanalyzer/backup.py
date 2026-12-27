@@ -117,6 +117,13 @@ Zurückholen in der App: contacts.json unter Einstellungen → Export & Import
 einspielen, danach contacts.vcf im Adressbuch importieren (bringt die Fotos).
 Ältere Archive des Adressbuchs behalten das Passwort, mit dem sie geschrieben wurden.
 
+Der Ordner _installation ist nur da, wenn das Vollbackup der Installation
+eingeschaltet ist. Er enthält je Lauf ein Archiv JJJJ-MM-TT_HHMM.7z mit der
+Datenbank der App (Einstellungen, Benutzer, Postfächer) und ihrem Schlüssel.
+Diese Archive haben ein eigenes Passwort und lassen sich nur mit der App
+zurückspielen: in einer neuen, leeren Installation im Einrichtungsassistenten.
+Die Mails selbst stehen nicht darin, sondern in den Ordnern der Postfächer.
+
 
 ENGLISH
 -------
@@ -149,6 +156,13 @@ each month for a year). Inside:
 To bring it back in the app: load contacts.json under Settings → Export & import,
 then import contacts.vcf in the address book (it brings the photos).
 Older archives of the address book keep the password they were written with.
+
+The folder _installation is only there when the full backup of the installation
+is switched on. It holds one archive YYYY-MM-DD_HHMM.7z per run with the app's
+database (settings, users, mailboxes) and its key. These archives have a
+password of their own and can only be read in with the app: in a new, empty
+installation, in the setup wizard. The mails themselves are not in them but in
+the folders of the mailboxes.
 """
 
 # A file a sync client keeps only in the cloud (a placeholder on this machine): it has a
@@ -156,6 +170,8 @@ Older archives of the address book keep the password they were written with.
 # make the client fetch it. Renaming over it and deleting it work.
 NOT_LOCAL = ("Die Datei liegt gerade nicht auf diesem Rechner, sondern nur im Cloud-Speicher, "
              "und lässt sich deshalb nicht lesen: ")
+MISSING_ORIGINALS = ("Originale von Mails fehlen in der App – die vorhandenen Archive dieses Postfachs bleiben, "
+                     "wie sie sind")
 NOT_CHECKED = "Nicht geprüft – die Archive liegen gerade nicht auf diesem Rechner, sondern nur im Cloud-Speicher"
 _NOT_LOCAL_ERRNOS = {errno.EDEADLK, errno.EIO}
 
@@ -696,6 +712,10 @@ class BackupRunner:
                     continue
                 entry["error"] = str(exc)[:400]
                 result["ok"] = False
+        try:
+            self._verify_full(result)
+        except Exception:
+            log.exception("checking the full backup failed")
         update_setting(self.factory, VERIFY_KEY, **result)
         self._note_offloaded()
         log.info("backup verification: %s", "ok" if result["ok"] else result)
@@ -731,9 +751,82 @@ class BackupRunner:
         except Exception as exc:
             log.exception("backup of the address books failed")
             stats["failed"][CONTACTS_DIR] = describe(exc)[:300]
+        try:
+            self._run_full(now, stats)
+        except Exception as exc:
+            from . import fullbackup
+            log.exception("full backup of the installation failed")
+            stats["failed"][fullbackup.DIR] = describe(exc)[:300] if not isinstance(
+                exc, fullbackup.FullBackupError) else str(exc)[:300]
         stats["warnings"] = sorted({w for w in readmes.values() if w})
         log.info("backup done: %s", stats)
         return stats
+
+    def full_dir(self) -> Path:
+        from . import fullbackup
+        return Path(self.config.backup.target_dir) / fullbackup.DIR
+
+    def _run_full(self, now: datetime, stats: dict) -> None:
+        """The full backup of the installation (fullbackup.py), if an admin switched it on."""
+        from . import fullbackup
+        from .db import plain_engine
+        bcfg = self.config.backup
+        if not bcfg.full:
+            return
+        password = bcfg.full_password()
+        if not password:
+            stats["failed"][fullbackup.DIR] = fullbackup.NO_PASSWORD
+            return
+        folder = self.full_dir()
+        engine = plain_engine(self.factory.kw["bind"].url)
+        try:
+            archive, header = fullbackup.write(engine, folder, password, bcfg.compression_level,
+                                               self.config.data_dir, now)
+        finally:
+            engine.dispose()
+        stats["written"] += 1
+        stats["removed"] += fullbackup.thin_out(folder, now.astimezone().date(), bcfg.full_keep_days,
+                                                bcfg.full_keep_weeks, bcfg.full_keep_months)
+        stats["full"] = {"file": archive.name, "size": header["archive_size"], "at": now.isoformat(),
+                         "revision": header["revision"], "app_version": header["app_version"]}
+        update_setting(self.factory, fullbackup.STATUS_KEY, last=stats["full"],
+                       count=len(fullbackup.archives(folder)))
+
+    def purge_full(self) -> int:
+        from . import fullbackup
+        gone = fullbackup.remove_all(self.full_dir())
+        update_setting(self.factory, fullbackup.STATUS_KEY, last=None, count=0, check=None)
+        log.info("%s full backups removed", gone)
+        return gone
+
+    def _verify_full(self, result: dict) -> None:
+        """The newest full backup: readable, complete, unchanged (fullbackup.check). Not a restore test."""
+        from . import fullbackup
+        bcfg = self.config.backup
+        if not bcfg.full:
+            return
+        entry = {"archive": None, "ok": False, "error": None, "files": 0}
+        result["full"] = entry
+        found = fullbackup.archives(self.full_dir())
+        password = bcfg.full_password()
+        if not password:
+            entry["error"] = fullbackup.NO_PASSWORD
+        elif not found:
+            entry["error"] = "Noch kein Vollbackup vorhanden"
+        elif not_local(found[-1]):
+            entry.update(archive=found[-1].name, skipped=True, error=NOT_CHECKED)
+            result["skipped"] += 1
+            return
+        else:
+            entry["archive"] = found[-1].name
+            try:
+                checked = fullbackup.check(found[-1], password)
+                entry.update(ok=True, files=checked["files"])
+            except Exception as exc:
+                entry["error"] = str(exc)[:400] if isinstance(exc, fullbackup.FullBackupError) else describe(exc)[:400]
+        if not entry["ok"]:
+            result["ok"] = False
+        update_setting(self.factory, fullbackup.STATUS_KEY, check={"at": result["at"], **entry})
 
     def _run_contacts(self, default: str, now: datetime, stats: dict, readmes: dict) -> None:
         """The address book of every user: one archive per day on which something changed,
@@ -801,13 +894,24 @@ class BackupRunner:
             states = {b.period: b for b in s.scalars(
                 select(BackupState).where(BackupState.account_id == account_id))}
             s.expunge_all()
+        lost = 0
         for period, entries in list(periods.items()):
             # a message without raw file cannot be archived – leave it out of the manifest too
             # (the restore test would report it as "differs"); it comes back once the file is there
             present = [e for e in entries if self.store.path(e.sha256).exists()]
-            for e in entries:
-                if e not in present:
-                    log.warning("[%s] raw file missing for %s – skipped", account_id, e.path)
+            gone = len(entries) - len(present)
+            if gone:
+                lost += gone
+                log.warning("[%s] %s: the originals of %s of %s mails are missing in the app", account_id, period,
+                            gone, len(entries))
+                if (acc_dir / f"{period}.7z").exists():
+                    # the archive may be the only place these mails still are (a data folder that
+                    # was lost, a database read in from a backup): it is neither written anew
+                    # without them nor removed
+                    del periods[period]
+                    stats["messages"] += len(entries)
+                    stats["unchanged"] += 1
+                    continue
             if present:
                 periods[period] = present
             else:
@@ -838,19 +942,25 @@ class BackupRunner:
             stats["written"] += 1
             changed = True
 
-        # Remove archives that no longer belong to a period (e.g. month
-        # archives of a year that has been consolidated).
-        for f in acc_dir.iterdir():
-            m = ARCHIVE_RE.match(f.name)
-            if m and f.is_file() and f.stem not in periods:
-                log.info("[%s] removing superseded %s", account_id, f.name)
-                f.unlink()
-                stats["removed"] += 1
-                changed = True
-        with session_scope(self.factory) as s:
-            for row in s.scalars(select(BackupState).where(BackupState.account_id == account_id)):
-                if row.period not in periods:
-                    s.delete(row)
+        if lost:
+            # while originals are missing nothing is tidied up: no archive goes, the index stays
+            stats["failed"][account_id] = MISSING_ORIGINALS
+            if (acc_dir / INDEX_NAME).exists():
+                return
+        else:
+            # Remove archives that no longer belong to a period (e.g. month
+            # archives of a year that has been consolidated).
+            for f in acc_dir.iterdir():
+                m = ARCHIVE_RE.match(f.name)
+                if m and f.is_file() and f.stem not in periods:
+                    log.info("[%s] removing superseded %s", account_id, f.name)
+                    f.unlink()
+                    stats["removed"] += 1
+                    changed = True
+            with session_scope(self.factory) as s:
+                for row in s.scalars(select(BackupState).where(BackupState.account_id == account_id)):
+                    if row.period not in periods:
+                        s.delete(row)
 
         if changed or not (acc_dir / INDEX_NAME).exists():
             index = io.BytesIO()
@@ -927,6 +1037,18 @@ def serve(runner: BackupRunner, run_at: str, stop: threading.Event, run_now: boo
                 runner.purge(account_id, owner_id)
         except Exception:
             log.exception("removing backup archives failed")
+        try:
+            from . import fullbackup
+            with session_scope(factory) as s:
+                row = s.get(Setting, fullbackup.PURGE_KEY)
+                wanted = row is not None
+                if wanted:
+                    s.delete(row)
+            runner.refresh()
+            if wanted and not runner.config.backup.full:      # switched on again meanwhile: they stay
+                runner.purge_full()
+        except Exception:
+            log.exception("removing the full backups failed")
         kind = "run" if run_now else take_request(factory)
         run_now = False
         if kind is None and datetime.now().astimezone() >= nxt:

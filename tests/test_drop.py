@@ -1607,3 +1607,25 @@ def test_a_file_from_a_shortcut_that_breaks_off_leaves_nothing(two):  # noqa: F8
         assert s.scalar(select(DropFile.id)) is None
     store = drop.store_for(two.app.state.config)
     assert list(store.ids()) == []
+
+
+def test_after_a_restore_transfers_without_their_files_go(two):  # noqa: F811
+    """A full backup holds the rows of Shuttle, never its files."""
+    limits(two)
+    kept, _ = upload(two, 1, [2], {"bleibt.txt": content(5000)})
+    lost, _ = upload(two, 1, [2], {"weg.txt": content(5000, b"y")})
+    with tenancy.system(), two.app.state.factory() as s:
+        sid = s.scalar(select(DropFile.store_id).join(DropTransfer).where(DropTransfer.token == lost))
+    store_of(two).remove(sid)                      # as in a new installation: the pieces are not there
+    with tenancy.system(), two.app.state.factory() as s:
+        assert drop.after_restore(s, store_of(two)) == 1
+        s.commit()
+    assert [i["token"] for i in shown(two, 2)] == [kept] and [i["token"] for i in shown(two, 1)] == [kept]
+    assert log_of(two, 2)[-1] == "lost" and log_of(two, 1)[-1] == "lost"
+    # pieces that lie in the WebDAV store may have outlived the old installation: such a file stays
+    with tenancy.system(), two.app.state.factory() as s:
+        f = s.scalar(select(DropFile).join(DropTransfer).where(DropTransfer.token == kept))
+        f.place = "remote"
+        store_of(two).remove(f.store_id)
+        s.commit()
+        assert drop.after_restore(s, store_of(two)) == 0

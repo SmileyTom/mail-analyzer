@@ -1163,6 +1163,22 @@ def purge(s: Session, store: DirStore, now: datetime | None = None) -> list[str]
     return ids
 
 
+def after_restore(s: Session, store: DirStore) -> int:
+    """System context, after a full backup was read in: the database knows transfers whose
+    files were not part of the backup. A transfer stays if every piece of every file is there
+    – in the directory, or in the WebDAV store, where the pieces may have outlived the old
+    installation. Every other one is removed like one that ended, with "lost" in the record of
+    everybody it concerned. Returns how many went."""
+    gone = 0
+    for row in s.scalars(select(DropTransfer)).all():
+        there = all(f.place in ("both", "remote") or all(store.has(f.store_id, i) for i in range(f.chunks))
+                    for f in row.files if f.state == "ready")
+        if row.state == "building" or not there or not row.files:
+            _remove(s, row, "lost")
+            gone += 1
+    return gone
+
+
 def sweep(s: Session, store: DirStore) -> int:
     """System context: pieces in the store that no file points to any more (a removal that
     was interrupted). Only what has lain untouched for a day – an upload may be running."""

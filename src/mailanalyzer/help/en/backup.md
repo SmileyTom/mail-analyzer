@@ -2,7 +2,7 @@
 title: Backup
 section: running
 order: 20
-keywords: [backup, 7z, encrypted, AES-256, backup password, restore test, verify backup, manifest, archive, restore]
+keywords: [backup, 7z, encrypted, AES-256, backup password, restore test, verify backup, manifest, archive, restore, full backup, database, save settings]
 summary: >-
   Every night the app backs up all messages of your mailboxes into encrypted 7z archives. They can be
   opened without the app too – with the backup password.
@@ -22,6 +22,9 @@ summary: >-
 - Every user's [address book](#adressbuch) is saved as well.
 - [Uploaded](upload) messages are not backed up. A mailbox can be left out with “Include in backup”
   ([Mailboxes](mailboxes#zugriff)).
+- Settings, users, sign-in data and everything else from the app's database are not in these
+  archives. For that there is the [full backup of the installation](#vollbackup), which an admin
+  can switch on in addition.
 
 ## The address book in the backup {#adressbuch}
 
@@ -73,9 +76,13 @@ Keep it in your password manager.
 ### Your own password with several users {#eigenes-passwort}
 
 When several people use the installation, each of them can set their own backup password under
-**My backup**. Their archives can then only be opened by whoever knows that password – not even the
-admin. Without the password these messages are lost from the backup. Their archives are in the
-backup folder under `users/<name>/`.
+**My backup**. The archives of their mailboxes and of their address book can then only be opened by
+whoever knows that password – not even the admin. Without the password these messages are lost from
+the backup. Their archives are in the backup folder under `users/<name>/`.
+
+Their own password protects these archives, not the [full backup of the installation](#vollbackup):
+when that is switched on, it holds the data of all users and can be opened with the password of the
+full backup. Whether it is switched on is shown under **My backup**.
 
 ## Status and restore test {#wiederherstellungstest}
 
@@ -90,6 +97,66 @@ Warnings appear there when the backup service doesn't report, the last run faile
 successful backup is older than a day, or the verification found errors.
 
 [[shot:backup-status|The backup section of the status page with last run, last verification and the buttons]]
+
+## Full backup of the installation {#vollbackup}
+
+The archives of the mailboxes save the mails. Everything else is in the app's database: the users
+and their sign-in factors, the mailboxes that are set up with their sign-in data, all settings,
+tags, saved searches, address books, the keys for encrypted mail, the results of the analysis and
+the history. The **full backup of the installation** saves that in addition. It is off until an
+admin switches it on under [Settings → Backup](/settings?tab=backup#backup-full).
+
+- With every backup run an archive `YYYY-MM-DD_HHMM.7z` is written into the backup folder under
+  `_installation` – 7z with AES-256, the file names inside are encrypted too.
+- It holds the whole database, the app key (`secret.key`, it decrypts the passwords stored in the
+  app), the file `config.yaml` and the settings from the environment that are no secrets.
+- It does not hold the originals of the mails (they are in the archives of the mailboxes), the files
+  of [Shuttle](shuttle) and the country and network data (the app loads those again).
+- Unlike the archives of the mailboxes, a full backup can only be read in with this app.
+
+### Who can read it {#vollbackup-inhalt}
+
+[[warn]]
+The full backup holds the data of **all** users: mail texts, the sign-in data of the mailboxes,
+sign-in factors, keys and, for Shuttle, file names, who took part and message texts. Whoever knows
+the password of the full backup can read everything in it – also the data of users with a backup
+password of their own.
+[[/warn]]
+
+That is why an admin decides whether it is written, and every user sees under **My backup** whether
+it is switched on.
+
+### The password of the full backup {#vollbackup-passwort}
+
+The full backup has a **password of its own**, apart from the one of the mailbox archives: it holds
+the app key and with it all stored sign-in data.
+
+- **Create password** makes one with 64 characters and shows it once. Store it in your password
+  manager, confirm that and type its last four characters – only then it counts.
+- Under **Enter a password of your own** you can set one yourself instead (at least 16 characters,
+  typed twice).
+- While none is set, no full backup is written; the status page says so.
+- After a change, older full backups keep the password they were written with. Keep an earlier one
+  as long as such archives are in the backup folder.
+- If the password is lost, the full backup cannot be opened. The archives of the mailboxes are not
+  affected.
+
+### How many stay {#vollbackup-aufbewahrung}
+
+The database changes every day, so every run writes a new full backup. What stays: the newest of
+each of the last 7 days, before that the newest of each week for 4 weeks, before that the newest of
+each month for 3 months. The three numbers can be set. The two newest full backups always stay,
+also when the backup did not run for a while.
+
+If you switch the full backup off, the archives already written stay where they are.
+**Remove existing full backups** deletes them from the backup folder.
+
+### Checking {#vollbackup-pruefen}
+
+**Verify backup** on the [status page](status#backup) also takes the newest full backup: the app
+tests the archive as a whole and compares every table in it with the checksum and the number of
+rows the archive itself states. That shows it is readable, complete and unchanged. It is not a
+restore test: whether the state can be read into a database is not checked by this step.
 
 ## Backup folder in a cloud storage {#cloud}
 

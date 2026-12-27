@@ -34,6 +34,8 @@ ALLOWED_BYPASSES = {
                    "(a notification) – asked about that owner's mailboxes only"),
     "backup.py": (3, "backup service: user name for the folder, the user's own password; which users have an "
                      "address book or a trash (only their ids – each book is then read as its user)"),
+    "fullrestore.py": (1, "a full backup is read into an empty installation: what was under way for any user "
+                          "when it was written (sends, sessions, one-time values) is settled for all of them"),
     "birthdays.py": (1, "the worker's list of users whose birthdays may be announced; each user's contacts "
                         "are then read as that user"),
     "sharing.py": (16, "sharing contacts between two users is what crosses the line on purpose: each user's rows "

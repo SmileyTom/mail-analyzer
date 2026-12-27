@@ -242,3 +242,55 @@ def test_sync_notice_names_the_mailboxes(tmp_path, factory, sent):
     alert = _open(factory)["health:sync"]
     assert t(alert.data["text"], "en", **alert.data["args"]) == \
         "5 mailboxes have not synchronised for more than 24 hours: Postfach A, Postfach B, Postfach C and 2 more."
+
+
+def test_missing_database_role_is_reported_and_settles(tmp_path, factory, sent, monkeypatch):
+    """PostgreSQL after a dump was read in by hand: the role that keeps users apart is not in a dump."""
+    from mailanalyzer import db
+    state = ["no_rights"]
+    monkeypatch.setattr(db, "rls_state", lambda conn: state[0])
+    health.worker_checks(_config(tmp_path), factory, NOW)
+    assert _open(factory)["health:rls"].data["text"] == health.TEXTS["rls"]
+    state[0] = "no_role"
+    health.worker_checks(_config(tmp_path), factory, NOW)
+    assert "health:rls" in _open(factory)
+    for fine in ("ok", "off"):
+        state[0] = fine
+        health.worker_checks(_config(tmp_path), factory, NOW)
+        assert _open(factory) == {}
+
+
+
+def test_full_backup_has_a_notice_of_its_own(tmp_path, factory, sent):
+    """It is no mailbox: a run in which only the full backup failed does not count mailboxes."""
+    from mailanalyzer import fullbackup
+    cfg = _config(tmp_path, backup=True)
+    cfg.backup.full = True
+    fresh = (NOW - timedelta(hours=1)).isoformat()
+    with factory() as s:
+        s.add(Setting(key="backup:status", value={"ok": False, "last_success_at": fresh, "error": "x",
+                                                  "stats": {"failed": {fullbackup.DIR: fullbackup.NO_PASSWORD}}}))
+        s.commit()
+    health.worker_checks(cfg, factory, NOW)
+    alerts = _open(factory)
+    assert set(alerts) == {"health:backup_full"}
+    assert alerts["health:backup_full"].data["text"] == health.TEXTS["backup_full_failed"]
+    # written, but long ago
+    with factory() as s:
+        s.get(Setting, "backup:status").value = {"ok": True, "last_success_at": fresh, "stats": {"failed": {}}}
+        s.add(Setting(key=fullbackup.STATUS_KEY, value={"last": {"at": (NOW - timedelta(days=3)).isoformat()}}))
+        s.commit()
+    health.worker_checks(cfg, factory, NOW)
+    assert _open(factory)["health:backup_full"].data["text"] == health.TEXTS["backup_full_old"]
+    # a mailbox failed too: both notices
+    with factory() as s:
+        s.get(Setting, "backup:status").value = {"ok": False, "last_success_at": fresh, "stats": {"failed": {
+            fullbackup.DIR: "x", "a": "y"}}}
+        s.commit()
+    health.worker_checks(cfg, factory, NOW)
+    assert set(_open(factory)) == {"health:backup", "health:backup_full"}
+    assert _open(factory)["health:backup"].data["text"] == health.TEXTS["backup_partly_one"]
+    # switched off: its notice goes
+    cfg.backup.full = False
+    health.worker_checks(cfg, factory, NOW)
+    assert "health:backup_full" not in _open(factory)

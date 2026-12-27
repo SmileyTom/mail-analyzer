@@ -247,8 +247,14 @@ docker compose exec -T db pg_dump -U mailanalyzer -d mailanalyzer -Fc > mail-ana
 cp data/secret.key secret.key.copy
 ```
 
-Restore (into an empty database): `docker compose exec -T db pg_restore -U mailanalyzer -d mailanalyzer --clean --if-exists < mail-analyzer-db.dump`
-and put `secret.key` back into `data/`.
+Restore: `docker compose exec -T db pg_restore -U mailanalyzer -d mailanalyzer --clean --if-exists < mail-analyzer-db.dump`
+and put `secret.key` back into `data/`, then start the app.
+
+A dump does not hold the database role (`ma_rls`) that keeps users apart as a second layer below the
+app. On a database server where the app has never run, `pg_restore` therefore reports about 120 errors
+(`role "ma_rls" does not exist`); the data is complete all the same. The app makes the role and its
+rights again at its next start and logs that it did. If the database user may not create roles, the
+status page shows a warning, and only the separation by the app itself is at work until the role exists.
 
 ### Mailbox archives
 

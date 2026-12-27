@@ -67,3 +67,83 @@ def test_autosave_groups_only_touch_their_fields(client):
     r = client.post("/settings", headers={"origin": "http://testserver"},
                     data={"group": "backup", "backup_run_at": "04:00"}, follow_redirects=False)
     assert r.headers["location"] == "/settings?tab=backup&saved=1"
+
+
+def test_full_backup_is_switched_on_with_a_password_of_its_own(client):
+    from mailanalyzer import appconfig, fullbackup
+    from mailanalyzer.models import Setting
+
+    def cfg():
+        return client.app.state.config.backup
+
+    def pending():
+        with client.app.state.factory() as s:
+            return appconfig.pending_full_backup_password(s, appconfig.key_for(client.app.state.live.file_cfg))
+
+    page = client.get("/settings?tab=backup").text
+    assert "Vollbackup der Installation" in page and cfg().full is False and cfg().full_password() is None
+    # the app makes a password, shows it, and takes it only once it is confirmed
+    assert client.post("/settings", headers=JSON, data={"group": "backup_full_generate"}).json()["ok"]
+    shown = pending()
+    assert len(shown) == appconfig.FULL_PASSWORD_LENGTH == 64 and shown in client.get("/settings?tab=backup").text
+    assert cfg().full_password() is None
+    r = client.post("/settings", headers=JSON, data={"group": "backup_full_confirm", "last4": "xxxx", "stored": "on"})
+    assert r.status_code == 422 and cfg().full_password() is None
+    r = client.post("/settings", headers=JSON, data={"group": "backup_full_confirm", "last4": shown[-4:]})
+    assert r.status_code == 422 and cfg().full_password() is None            # "stored" not ticked
+    r = client.post("/settings", headers=JSON, data={"group": "backup_full_confirm", "last4": shown[-4:], "stored": "on"})
+    assert r.json()["ok"] and cfg().full_password() == shown and pending() is None
+    assert shown not in client.get("/settings?tab=backup").text                # never shown again
+    # it is not the password of the mailbox archives
+    assert not webapp._backup_password_set(client.app.state.config)
+    # a generated one can be thrown away
+    client.post("/settings", headers=JSON, data={"group": "backup_full_generate"})
+    assert pending() and client.post("/settings", headers=JSON, data={"group": "backup_full_discard"}).json()["ok"]
+    assert pending() is None and cfg().full_password() == shown
+    # an own one, typed twice
+    r = client.post("/settings", headers=JSON, data={"group": "backup_full_password", "backup_full_password": "kurz",
+                                                     "backup_full_password2": "kurz"})
+    assert r.status_code == 422
+    r = client.post("/settings", headers=JSON, data={"group": "backup_full_password", "backup_full_password": "y" * 30,
+                                                     "backup_full_password2": "y" * 29 + "z"})
+    assert r.status_code == 422 and cfg().full_password() == shown
+    r = client.post("/settings", headers=JSON, data={"group": "backup_full_password", "backup_full_password": "y" * 30,
+                                                     "backup_full_password2": "y" * 30})
+    assert r.json()["ok"] and cfg().full_password() == "y" * 30
+    # the switch and how long they are kept
+    r = client.post("/settings", headers=JSON, data={"group": "backup_full", "backup_full": "on", "full_keep_days": "10",
+                                                     "full_keep_weeks": "", "full_keep_months": "6"})
+    assert r.json()["ok"] and (cfg().full, cfg().full_keep_days, cfg().full_keep_weeks, cfg().full_keep_months) == (True, 10, 4, 6)
+    r = client.post("/settings", headers=JSON, data={"group": "backup_full", "backup_full": "on", "full_keep_days": "0"})
+    assert r.status_code == 422 and cfg().full_keep_days == 10
+    # saving the other backup settings does not switch it off
+    client.post("/settings", headers=JSON, data={"group": "backup", "backup_enabled": "on", "backup_run_at": "04:00"})
+    assert cfg().full is True and cfg().enabled is True
+    # removing the archives is only asked for while it is off
+    def asked():
+        with client.app.state.factory() as s:
+            return s.get(Setting, fullbackup.PURGE_KEY) is not None
+    client.post("/settings", headers=JSON, data={"group": "backup_full_purge"})
+    assert not asked()
+    client.post("/settings", headers=JSON, data={"group": "backup_full"})
+    assert cfg().full is False
+    client.post("/settings", headers=JSON, data={"group": "backup_full_purge"})
+    assert asked()
+    assert "Entfernen angefordert" in client.get("/settings?tab=backup").text
+
+
+def test_status_page_shows_the_full_backup(client):
+    from mailanalyzer import fullbackup
+    from mailanalyzer.backup import update_setting
+    client.post("/settings", headers=JSON, data={"group": "backup", "backup_enabled": "on"})
+    assert 'id="backup-full"' not in client.get("/status").text                 # off: not shown
+    client.post("/settings", headers=JSON, data={"group": "backup_full", "backup_full": "on"})
+    page = client.get("/status").text
+    assert 'id="backup-full"' in page and "noch keines geschrieben" in page
+    assert "Für das Vollbackup ist noch kein Passwort gesetzt" in page
+    update_setting(client.app.state.factory, fullbackup.STATUS_KEY, count=3,
+                   last={"file": "2026-12-27_0300.7z", "size": 152_000_000, "at": "2026-12-27T02:00:00+00:00"},
+                   check={"at": "2026-12-27T02:05:00+00:00", "ok": True, "archive": "2026-12-27_0300.7z", "files": 63})
+    page = client.get("/status").text
+    assert "2026-12-27_0300.7z" in page and "3 vorhanden" in page and "Archiv geprüft: lesbar, vollständig, unverändert" in page
+    assert "Wiederherstellungstest" not in page.split('id="backup-full"')[1].split("</div>\n    </div>")[0]

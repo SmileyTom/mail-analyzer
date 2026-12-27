@@ -45,10 +45,14 @@ VERSION_KEY = "config_version"
 EDITABLE: dict[str, tuple[str, ...]] = {
     "compose": ("enabled", "undo_seconds"),
     "upload": ("enabled",),
-    "backup": ("enabled", "target_dir", "run_at", "run_on_start"),
+    "backup": ("enabled", "target_dir", "run_at", "run_on_start", "full", "full_keep_days", "full_keep_weeks",
+               "full_keep_months"),
 }
 SECTION_MODELS = {"compose": ComposeConfig, "upload": UploadConfig, "backup": BackupConfig}
 BACKUP_SECRET = "backup_secret"
+FULL_SECRET = "backup_full_secret"      # password of the full backup of the installation
+FULL_PURPOSE = "backup-full"
+FULL_PASSWORD_LENGTH = 64               # what the app generates
 DROP_SECRET = "drop_webdav_secret"      # password of the WebDAV store of shared files
 SCAN_SECRET = "drop_scan_secret"        # key for the online database of known malware (Shuttle)
 # never stored in the account record (secrets / file-only settings)
@@ -232,6 +236,72 @@ def save_backup_password(s: Session, key: bytes, password: str) -> None:
     bump(s)
 
 
+def save_full_backup_password(s: Session, key: bytes, password: str) -> None:
+    """The password of the full backup of the installation. Kept apart from the one of the
+    mailbox archives: this archive holds the app key and with it every stored password."""
+    if len(password) < 16:
+        raise ValueError("Passwort des Vollbackups: mindestens 16 Zeichen")
+    data = overlay(s)
+    data[FULL_SECRET] = secretbox.encrypt(key, password, FULL_PURPOSE)
+    row = s.get(Setting, OVERLAY_KEY) or Setting(key=OVERLAY_KEY)
+    row.value = data
+    row.updated_at = utcnow()
+    s.add(row)
+    bump(s)
+
+
+def has_full_backup_password(s: Session) -> bool:
+    return bool(overlay(s).get(FULL_SECRET))
+
+
+# A password the app made and showed, not yet confirmed as stored by the admin. Encrypted like
+# the final one; it only becomes the password of the full backup once it is confirmed.
+FULL_PENDING_KEY = "backup:full_pending"
+FULL_PENDING_PURPOSE = "backup-full-pending"
+_PW_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # no l/1/O/0
+
+
+def new_full_backup_password() -> str:
+    import secrets
+    return "".join(secrets.choice(_PW_ALPHABET) for _ in range(FULL_PASSWORD_LENGTH))
+
+
+def propose_full_backup_password(s: Session, key: bytes) -> str:
+    password = new_full_backup_password()
+    row = s.get(Setting, FULL_PENDING_KEY) or Setting(key=FULL_PENDING_KEY)
+    row.value, row.updated_at = {"password": secretbox.encrypt(key, password, FULL_PENDING_PURPOSE)}, utcnow()
+    s.add(row)
+    return password
+
+
+def pending_full_backup_password(s: Session, key: bytes) -> str | None:
+    row = s.get(Setting, FULL_PENDING_KEY)
+    enc = row.value.get("password") if row is not None and isinstance(row.value, dict) else None
+    if not enc:
+        return None
+    try:
+        return secretbox.decrypt(key, enc, FULL_PENDING_PURPOSE)
+    except secretbox.SecretError:
+        return None
+
+
+def drop_pending_full_backup_password(s: Session) -> None:
+    row = s.get(Setting, FULL_PENDING_KEY)
+    if row is not None:
+        s.delete(row)
+
+
+def confirm_full_backup_password(s: Session, key: bytes, last4: str, stored: bool) -> None:
+    """The admin says the shown password is stored and proves it with its last four characters."""
+    password = pending_full_backup_password(s, key)
+    if password is None:
+        raise ValueError("Es wartet kein erzeugtes Passwort auf Bestätigung.")
+    if not stored or (last4 or "").strip() != password[-4:]:
+        raise ValueError("Bitte bestätigen und die letzten 4 Zeichen des Passworts eintippen.")
+    save_full_backup_password(s, key, password)
+    drop_pending_full_backup_password(s)
+
+
 def save_drop_password(s: Session, key: bytes, password: str | None) -> None:
     """The password of the WebDAV store of shared files (None: forget it)."""
     data = overlay(s)
@@ -262,7 +332,7 @@ def save_drop_scan_key(s: Session, key: bytes, value: str | None) -> None:
 
 def reset_sections(s: Session) -> None:
     data = overlay(s)
-    keep = {k: v for k, v in data.items() if k in (BACKUP_SECRET, DROP_SECRET, SCAN_SECRET)}
+    keep = {k: v for k, v in data.items() if k in (BACKUP_SECRET, FULL_SECRET, DROP_SECRET, SCAN_SECRET)}
     row = s.get(Setting, OVERLAY_KEY)
     if row is not None:
         row.value = keep
@@ -308,7 +378,8 @@ def sort_accounts_by_name(s: Session, config: AppConfig) -> None:
 # ----------------------------------------------------------- merge & live
 def needs_key(s: Session) -> bool:
     data = overlay(s)
-    return bool(s.scalar(select(AccountRecord.id).limit(1))) or BACKUP_SECRET in data or DROP_SECRET in data or SCAN_SECRET in data
+    return bool(s.scalar(select(AccountRecord.id).limit(1))) or any(
+        k in data for k in (BACKUP_SECRET, FULL_SECRET, DROP_SECRET, SCAN_SECRET))
 
 
 def effective(file_cfg: AppConfig, s: Session) -> AppConfig:
@@ -356,6 +427,13 @@ def _effective(file_cfg: AppConfig, s: Session) -> AppConfig:
             UNREADABLE.add("backup")
     else:
         backup._stored_password = file_cfg.backup._stored_password
+    backup._full_password = None
+    if data.get(FULL_SECRET) and key is not None:
+        try:
+            backup._full_password = secretbox.decrypt(key, data[FULL_SECRET], FULL_PURPOSE)
+        except secretbox.SecretError as exc:
+            log.error("password of the full backup: %s", exc)
+            UNREADABLE.add("backup_full")
     update["backup"] = backup
     drop_cfg = update.get("drop") or file_cfg.drop.model_copy()
     drop_cfg._webdav_password = None

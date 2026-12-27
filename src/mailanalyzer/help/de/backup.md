@@ -2,7 +2,7 @@
 title: Backup
 section: running
 order: 20
-keywords: [Backup, Sicherung, 7z, verschlüsselt, AES-256, Backup-Passwort, Wiederherstellungstest, Backup prüfen, Manifest, Archiv, wiederherstellen]
+keywords: [Backup, Sicherung, 7z, verschlüsselt, AES-256, Backup-Passwort, Wiederherstellungstest, Backup prüfen, Manifest, Archiv, wiederherstellen, Vollbackup, Datenbank, Einstellungen sichern]
 summary: >-
   Die App sichert alle Mails deiner Postfächer jede Nacht in verschlüsselte 7z-Archive. Die lassen
   sich auch ohne die App öffnen – mit dem Backup-Passwort.
@@ -22,6 +22,9 @@ summary: >-
 - Auch das [Adressbuch](#adressbuch) jedes Benutzers wird gesichert.
 - [Hochgeladene](upload) Mails kommen nicht ins Backup. Ein Postfach lässt sich mit „Im Backup
   sichern“ ausnehmen ([Postfächer](mailboxes#zugriff)).
+- Einstellungen, Benutzer, Zugangsdaten und alles Weitere aus der Datenbank der App stehen nicht in
+  diesen Archiven. Dafür gibt es das [Vollbackup der Installation](#vollbackup), das ein Admin
+  zusätzlich einschalten kann.
 
 ## Das Adressbuch im Backup {#adressbuch}
 
@@ -73,9 +76,13 @@ sind sichtbar. Bewahre es im Passwortmanager auf.
 ### Eigenes Passwort bei mehreren Benutzern {#eigenes-passwort}
 
 Nutzen mehrere Personen die Installation, kann jede unter **Mein Backup** ein eigenes
-Backup-Passwort setzen. Ihre Archive kann dann nur öffnen, wer dieses Passwort kennt – auch der
-Admin nicht. Ohne das Passwort sind diese Mails im Backup verloren. Ihre Archive liegen im
-Backup-Ordner unter `users/<Name>/`.
+Backup-Passwort setzen. Die Archive ihrer Postfächer und ihres Adressbuchs kann dann nur öffnen,
+wer dieses Passwort kennt – auch der Admin nicht. Ohne das Passwort sind diese Mails im Backup
+verloren. Ihre Archive liegen im Backup-Ordner unter `users/<Name>/`.
+
+Das eigene Passwort schützt diese Archive, nicht das [Vollbackup der Installation](#vollbackup):
+Ist es eingeschaltet, enthält es die Daten aller Benutzer und lässt sich mit dem Passwort des
+Vollbackups öffnen. Ob es eingeschaltet ist, steht unter **Mein Backup**.
 
 ## Status und Wiederherstellungstest {#wiederherstellungstest}
 
@@ -91,6 +98,69 @@ fehlgeschlagen ist, das letzte erfolgreiche Backup älter als einen Tag ist oder
 Fehler gefunden hat.
 
 [[shot:backup-status|Der Backup-Bereich der Statusseite mit letztem Lauf, letzter Prüfung und den Knöpfen]]
+
+## Vollbackup der Installation {#vollbackup}
+
+Die Archive der Postfächer sichern die Mails. Alles andere steht in der Datenbank der App: die
+Benutzer und ihre Anmeldefaktoren, die eingerichteten Postfächer mit ihren Zugangsdaten, alle
+Einstellungen, Tags, gespeicherte Suchen, Adressbücher, die Schlüssel für verschlüsselte Mails,
+die Ergebnisse der Analyse und der Verlauf. Das **Vollbackup der Installation** sichert das
+zusätzlich. Es ist ausgeschaltet, bis ein Admin es unter
+[Einstellungen → Backup](/settings?tab=backup#backup-full) einschaltet.
+
+- Bei jedem Backup-Lauf entsteht im Backup-Ordner unter `_installation` ein Archiv
+  `JJJJ-MM-TT_HHMM.7z` – 7z mit AES-256, auch die Dateinamen darin sind verschlüsselt.
+- Darin sind die ganze Datenbank, der Schlüssel der App (`secret.key`, er entschlüsselt die in der
+  App gespeicherten Passwörter), die Datei `config.yaml` und die Einstellungen aus der Umgebung,
+  die keine Geheimnisse sind.
+- Nicht darin sind die Originale der Mails (sie stehen in den Archiven der Postfächer), die Dateien
+  von [Shuttle](shuttle) und die Länder- und Netzdaten (die lädt die App neu).
+- Anders als die Archive der Postfächer lässt sich ein Vollbackup nur mit dieser App zurückspielen.
+
+### Wer es lesen kann {#vollbackup-inhalt}
+
+[[warn]]
+Das Vollbackup enthält die Daten **aller** Benutzer: Mailtexte, die Zugangsdaten der Postfächer,
+Anmeldefaktoren, Schlüssel und bei Shuttle Dateinamen, Beteiligte und Nachrichtentexte. Wer das
+Passwort des Vollbackups kennt, kann alles darin lesen – auch die Daten von Benutzern mit eigenem
+Backup-Passwort.
+[[/warn]]
+
+Deshalb entscheidet ein Admin, ob es geschrieben wird, und jeder Benutzer sieht unter
+**Mein Backup**, ob es eingeschaltet ist.
+
+### Das Passwort des Vollbackups {#vollbackup-passwort}
+
+Das Vollbackup hat ein **eigenes Passwort**, getrennt von dem der Postfach-Archive: Es enthält den
+Schlüssel der App und damit alle gespeicherten Zugangsdaten.
+
+- **Passwort erzeugen** macht eines mit 64 Zeichen und zeigt es einmal an. Speichere es im
+  Passwortmanager, bestätige das und tippe die letzten vier Zeichen ein – erst dann gilt es.
+- Unter **Ein eigenes Passwort eintragen** kannst du stattdessen eines vorgeben (mindestens
+  16 Zeichen, zweimal eingeben).
+- Solange keines gesetzt ist, wird kein Vollbackup geschrieben; die Statusseite sagt das.
+- Nach einer Änderung behalten ältere Vollbackups das Passwort, mit dem sie geschrieben wurden.
+  Bewahre ein früheres auf, solange solche Archive im Backup-Ordner liegen.
+- Geht das Passwort verloren, lässt sich das Vollbackup nicht öffnen. Die Archive der Postfächer
+  sind davon nicht betroffen.
+
+### Wie viele bleiben {#vollbackup-aufbewahrung}
+
+Die Datenbank ändert sich täglich, deshalb entsteht bei jedem Lauf ein neues Vollbackup. Es
+bleiben: von jedem der letzten 7 Tage das neueste, davor von jeder Woche das neueste für 4 Wochen,
+davor von jedem Monat das neueste für 3 Monate. Die drei Zahlen lassen sich einstellen. Die
+beiden neuesten Vollbackups bleiben immer, auch wenn das Backup länger nicht lief.
+
+Schaltest du das Vollbackup aus, bleiben die schon geschriebenen Archive liegen.
+**Vorhandene Vollbackups entfernen** löscht sie aus dem Backup-Ordner.
+
+### Prüfen {#vollbackup-pruefen}
+
+**Backup prüfen** auf der [Statusseite](status#backup) nimmt auch das neueste Vollbackup: Die App
+testet das Archiv vollständig und vergleicht jede Tabelle darin mit Prüfsumme und Zeilenzahl aus
+dem Archiv selbst. Das zeigt, dass es lesbar, vollständig und unverändert ist. Ein
+Wiederherstellungstest ist das nicht: Ob sich der Stand in eine Datenbank einspielen lässt, prüft
+dieser Schritt nicht.
 
 ## Backup-Ordner in einem Cloud-Speicher {#cloud}
 

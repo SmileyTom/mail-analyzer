@@ -421,7 +421,14 @@ class BackupConfig(BaseModel):
     run_at: str = "03:00"     # daily, local time (HH:MM)
     run_on_start: bool = False
     compression_level: int = Field(5, ge=0, le=9)
+    # full backup of the installation (fullbackup.py): database, app key, what was set outside.
+    # It holds the data of all users, so an admin switches it on; it has a password of its own.
+    full: bool = False
+    full_keep_days: int = Field(7, ge=1, le=90)       # the newest of each of the last days
+    full_keep_weeks: int = Field(4, ge=0, le=52)      # before that the newest of each week
+    full_keep_months: int = Field(3, ge=0, le=36)     # before that the newest of each month
     _stored_password: str | None = PrivateAttr(default=None)   # set in the app (encrypted in the DB)
+    _full_password: str | None = PrivateAttr(default=None)     # the full backup's, set in the app only
 
     @field_validator("run_at")
     @classmethod
@@ -446,6 +453,10 @@ class BackupConfig(BaseModel):
         if len(value) < 16:
             raise ConfigError("backup password missing or shorter than 16 characters")
         return value
+
+    def full_password(self) -> str | None:
+        """The password of the full backup, or None while none is set."""
+        return self._full_password or None
 
 
 class NetChecksConfig(BaseModel):

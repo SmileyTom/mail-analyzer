@@ -28,7 +28,17 @@ PREFIX = "v1:"
 KEY_FILE = "secret.key"
 
 _lock = threading.Lock()
-_cache: dict[str, bytes] = {}
+# path -> (what the file looked like, key). The look is checked at every use: when the file is
+# replaced (a full backup read in), every process works with the new key without a restart.
+_cache: dict[str, tuple[tuple, bytes]] = {}
+
+
+def _look(path: Path) -> tuple | None:
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    return (st.st_mtime_ns, st.st_size, st.st_ino)
 
 
 class SecretError(Exception):
@@ -58,9 +68,11 @@ def load_key(data_dir: str | os.PathLike) -> bytes:
         return _parse_key(env)
     path = Path(data_dir) / KEY_FILE
     with _lock:
-        if str(path) in _cache:
-            return _cache[str(path)]
-        if not path.exists():
+        look = _look(path)
+        cached = _cache.get(str(path))
+        if cached is not None and look is not None and cached[0] == look:
+            return cached[1]
+        if look is None:
             try:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".key-")
@@ -83,7 +95,7 @@ def load_key(data_dir: str | os.PathLike) -> bytes:
             key = _parse_key(path.read_text())
         except OSError as exc:
             raise SecretError(f"cannot read {path}: {exc}") from exc
-        _cache[str(path)] = key
+        _cache[str(path)] = (_look(path), key)
         return key
 
 

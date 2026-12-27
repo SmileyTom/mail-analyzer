@@ -300,7 +300,7 @@
         {% if multi_user %}
         <form method="post" action="/settings" class="ask-confirm" data-confirm="{{ _("Eigenes Backup-Passwort speichern? Deine Archive werden beim nächsten Lauf neu geschrieben.") }}">
           <input type="hidden" name="group" value="backup_user">
-          {% call kit.group(_("Mein Backup"), id="backup-own", note=_("Mit eigenem Passwort kann nur, wer es kennt, deine Archive öffnen – auch der Admin nicht. Ohne Passwort sind deine Mails im Backup verloren, also im Passwortmanager aufbewahren. Nach einer Änderung werden deine Archive beim nächsten Lauf neu geschrieben.")) %}
+          {% call kit.group(_("Mein Backup"), id="backup-own", note=_("Mit eigenem Passwort kann nur, wer es kennt, die Archive deiner Postfächer öffnen – auch der Admin nicht. Ohne Passwort sind deine Mails im Backup verloren, also im Passwortmanager aufbewahren. Nach einer Änderung werden deine Archive beim nächsten Lauf neu geschrieben.")) %}
             {% if backup.enabled %}
             {% call kit.row(_("Ablageort"), _("Ein Admin sichert alle Postfächer täglich verschlüsselt. Deine landen im Backup-Ordner unter:"), tag="div") %}<span class="mono">{{ backup_folder }}</span>{% endcall %}
             {% else %}
@@ -309,6 +309,7 @@
             {% call kit.row(_("Eigenes Backup-Passwort (optional)"), _("Mindestens 16 Zeichen.")) %}<input type="password" name="backup_own_password" minlength="16" autocomplete="new-password" placeholder="{{ _("gespeichert – leer lassen") if backup_own_password else _("mindestens 16 Zeichen") }}">{% endcall %}
             {% call kit.row(_("Passwort wiederholen"), cls="sub") %}<input type="password" name="backup_own_password2" minlength="16" autocomplete="new-password">{% endcall %}
             {% if backup_own_password %}{{ kit.switch("backup_own_clear", false, _("eigenes Passwort entfernen (dann gilt wieder das Passwort der Installation)"), cls="sub") }}{% endif %}
+            {% call kit.row(_("Vollbackup der Installation"), _("Ein Admin hat zusätzlich das Vollbackup der Installation eingeschaltet. Es enthält die Daten aller Benutzer, auch deine Mailtexte, die Zugangsdaten deiner Postfächer und deine Schlüssel, und lässt sich mit dem Passwort des Vollbackups öffnen. Dein eigenes Backup-Passwort schützt die Archive deiner Postfächer, nicht das Vollbackup.") if backup_full.on else _("Ein Vollbackup der Installation mit den Daten aller Benutzer wird nicht geschrieben."), tag="div") %}{{ _("eingeschaltet") if backup_full.on else _("ausgeschaltet") }}{% endcall %}
             <div class="s-actions"><button type="submit">{{ _("Speichern") }}</button></div>
           {% endcall %}
         </form>
@@ -338,6 +339,57 @@
             <div class="s-actions"><button type="submit">{{ _("Backup-Passwort ändern") }}</button></div>
           {% endcall %}
         </form>
+        {# ---- the full backup of the installation: database, app key, what was set outside #}
+        <form method="post" action="/settings" class="autosave">
+          <input type="hidden" name="group" value="backup_full">
+          {% call kit.group(_("Vollbackup der Installation"), id="backup-full", note=_("Das Vollbackup enthält die Daten aller Benutzer: Mailtexte, die Zugangsdaten der Postfächer, Anmeldefaktoren, Schlüssel und bei Shuttle Dateinamen, Beteiligte und Nachrichtentexte. Nicht darin sind die Shuttle-Dateien und die Originale der Mails – die stehen in den Archiven der Postfächer. Wer das Passwort des Vollbackups kennt, kann alles darin lesen, auch die Daten von Benutzern mit eigenem Backup-Passwort.")) %}
+            {{ kit.switch("backup_full", backup.full, _("Vollbackup der Installation schreiben"), _("Bei jedem Backup-Lauf ein weiteres verschlüsseltes Archiv im Backup-Ordner unter _installation: die ganze Datenbank, der Schlüssel der App und die Einrichtung. Damit lässt sich eine neue, leere Installation im Einrichtungsassistenten wiederherstellen. Braucht das eingeschaltete Backup oben und ein eigenes Passwort unten.")) }}
+            {% call kit.row(_("Aufbewahren: Tage"), _("Von jedem der letzten Tage das neueste."), cls="sub", dep="backup_full") %}<input type="number" name="full_keep_days" min="1" max="90" value="{{ backup.full_keep_days }}">{% endcall %}
+            {% call kit.row(_("Aufbewahren: Wochen"), _("Davor von jeder Woche das neueste."), cls="sub", dep="backup_full") %}<input type="number" name="full_keep_weeks" min="0" max="52" value="{{ backup.full_keep_weeks }}">{% endcall %}
+            {% call kit.row(_("Aufbewahren: Monate"), _("Davor von jedem Monat das neueste. Die beiden neuesten Vollbackups bleiben immer."), cls="sub", dep="backup_full") %}<input type="number" name="full_keep_months" min="0" max="36" value="{{ backup.full_keep_months }}">{% endcall %}
+          {% endcall %}
+        </form>
+        {% if backup_full.pending %}
+        <form method="post" action="/settings">
+          <input type="hidden" name="group" value="backup_full_confirm">
+          {% call kit.group(_("Passwort des Vollbackups"), id="backup-full-password", note=_("Es wird erst zum Passwort des Vollbackups, wenn du es hier bestätigst. Ältere Vollbackups behalten das Passwort, mit dem sie geschrieben wurden – bewahre ein früheres auf, solange solche Archive liegen.")) %}
+            <div class="setting-row"><span class="sr-text"><span class="sr-title">{{ _("Neues Passwort – jetzt im Passwortmanager speichern") }}</span><span class="sr-help">{{ _("Ohne dieses Passwort lässt sich das Vollbackup nicht öffnen.") }}</span></span></div>
+            <p class="secret-box"><code>{{ backup_full.pending }}</code></p>
+            {{ kit.switch("stored", false, _("Ich habe das Passwort sicher gespeichert"), attrs="required") }}
+            {% call kit.row(_("Zur Kontrolle: die letzten 4 Zeichen")) %}<input name="last4" maxlength="4" required autocomplete="off">{% endcall %}
+            <div class="s-actions"><button type="submit" class="primary">{{ _("Passwort übernehmen") }}</button> <button type="submit" form="backup-full-discard">{{ _("Verwerfen") }}</button></div>
+          {% endcall %}
+        </form>
+        <form method="post" action="/settings" id="backup-full-discard"><input type="hidden" name="group" value="backup_full_discard"></form>
+        {% else %}
+        <form method="post" action="/settings"{% if backup_full.password_set %} class="ask-confirm" data-confirm="{{ _("Ein neues Passwort für das Vollbackup erzeugen? Es gilt erst, wenn du es bestätigt hast.") }}"{% endif %}>
+          <input type="hidden" name="group" value="backup_full_generate">
+          {% call kit.group(_("Passwort des Vollbackups"), id="backup-full-password", note=_("Ein eigenes Passwort, getrennt von dem der Postfach-Archive: Das Vollbackup enthält den Schlüssel der App und damit alle gespeicherten Zugangsdaten. Die App erzeugt eines mit {n} Zeichen; im Passwortmanager aufbewahren.", n=backup_full.length)) %}
+            {% call kit.row(_("Status"), tag="div") %}{% if backup_full.unreadable %}<span class="err-text">{{ _("gespeichert, aber nicht lesbar – secret.key aus dem Backup wiederherstellen") }}</span>{% else %}{{ _("gesetzt") if backup_full.password_set else _("noch keines") }}{% endif %}{% endcall %}
+            <div class="s-actions"><button type="submit">{{ _("Passwort erzeugen") }}</button></div>
+          {% endcall %}
+        </form>
+        <details class="s-more">
+          <summary>{{ _("Ein eigenes Passwort eintragen") }}</summary>
+          <form method="post" action="/settings" class="ask-confirm" data-confirm="{{ _("Dieses Passwort für das Vollbackup speichern?") }}">
+            <input type="hidden" name="group" value="backup_full_password">
+            {% call kit.group("", note=_("Mindestens 16 Zeichen. Zuerst im Passwortmanager speichern, dann hier eintragen.")) %}
+              {% call kit.row(_("Neues Passwort des Vollbackups")) %}<input type="password" name="backup_full_password" minlength="16" autocomplete="new-password" required>{% endcall %}
+              {% call kit.row(_("Passwort wiederholen")) %}<input type="password" name="backup_full_password2" minlength="16" autocomplete="new-password" required>{% endcall %}
+              <div class="s-actions"><button type="submit">{{ _("Speichern") }}</button></div>
+            {% endcall %}
+          </form>
+        </details>
+        {% endif %}
+        {% if not backup.full and (backup_full.count or backup_full.purge_asked) %}
+        <form method="post" action="/settings" class="ask-confirm" data-confirm="{{ _("Alle vorhandenen Vollbackups aus dem Backup-Ordner entfernen? Das lässt sich nicht rückgängig machen.") }}">
+          <input type="hidden" name="group" value="backup_full_purge">
+          {% call kit.group("", note=_("Das Vollbackup ist ausgeschaltet, die bisher geschriebenen Archive liegen noch im Backup-Ordner.")) %}
+            {% call kit.row(_("Vorhandene Vollbackups"), tag="div") %}{% if backup_full.purge_asked %}{{ _("Entfernen angefordert – der Backup-Dienst erledigt das innerhalb von 10 Sekunden.") }}{% else %}{{ backup_full.count }}{% endif %}{% endcall %}
+            {% if not backup_full.purge_asked %}<div class="s-actions"><button type="submit" class="danger">{{ _("Vorhandene Vollbackups entfernen") }}</button></div>{% endif %}
+          {% endcall %}
+        </form>
+        {% endif %}
         {% endif %}
       </section>
 

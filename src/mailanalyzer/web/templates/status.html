@@ -62,7 +62,7 @@
   <p class="muted">{{ _("Ein Admin sichert deine Postfächer täglich verschlüsselt. Eigenes Passwort:") }} <a href="/settings?tab=backup">{{ _("Einstellungen → Backup") }}</a></p>
   {% else %}
   {% set st = backup.status %}{% set vf = backup.verify %}
-  {% for w in backup.warnings %}<div class="warn">{% if w is string %}{{ _(w) }}{% else %}{{ w[0] }}: {{ _(w[1]) }}{% endif %}</div>{% endfor %}
+  {% for w in backup.warnings %}<div class="warn">{% if w is string %}{{ _(w) }}{% else %}{{ _(w[0]) if w[0] == "Vollbackup der Installation" else w[0] }}: {{ _(w[1]) }}{% endif %}</div>{% endfor %}
   <div class="backup-cards">
     <div class="bcard">
       <div class="bcard-label">{{ _("Zielordner auf dem Mac") }}</div>
@@ -86,12 +86,23 @@
         <div class="muted">{% if vf.ok %}{{ _("Stichprobe entschlüsselt und mit den Originalen verglichen") }}{% else %}{{ _(vf.error) if vf.error else _("Fehler – siehe unten") }}{% endif %}</div>
       {% else %}<div class="muted">{{ _("noch nie geprüft") }}</div>{% endif %}
     </div>
+    {% if backup.full.on %}{% set fl = backup.full.last %}{% set fc = backup.full.check %}
+    <div class="bcard" id="backup-full">
+      <div class="bcard-label">{{ _("Vollbackup der Installation") }}</div>
+      {% if fl.at %}<div>{{ fl.at|dt }} · {{ fl.size|size }}</div>
+        <div class="muted">{{ _("{n} vorhanden", n=backup.full.count) }} · <span class="mono">{{ fl.file }}</span></div>
+      {% else %}<div class="muted">{{ _("noch keines geschrieben") }}</div>{% endif %}
+      {% if fc.at and fc.skipped %}<div class="warn-text small">– {{ _(fc.error or "") }}</div>
+      {% elif fc.at %}<div class="small {% if fc.ok %}ok-text{% else %}err-text{% endif %}">{{ "✓" if fc.ok else "✗" }} {% if fc.ok %}{{ _("Archiv geprüft: lesbar, vollständig, unverändert") }} ({{ fc.at|dt }}){% else %}{{ _(fc.error or "") }}{% endif %}</div>
+      {% else %}<div class="muted small">{{ _("noch nicht geprüft") }}</div>{% endif %}
+    </div>
+    {% endif %}
   </div>
   <div class="backup-actions">
     {% if backup.pending %}<span class="muted">{{ _("Angefordert:") }} {{ _("Jetzt sichern") if backup.pending == "run" else _("Backup prüfen") }} – {{ _("der Backup-Dienst startet innerhalb von 10 Sekunden. Seite neu laden für das Ergebnis.") }}</span>
     {% else %}
     <form method="post" action="/backup/request"><input type="hidden" name="kind" value="run"><button type="submit">{{ _("Jetzt sichern") }}</button></form>
-    <form method="post" action="/backup/request"><input type="hidden" name="kind" value="verify"><button type="submit" title="{{ _("Pro Postfach ein zufälliges Archiv komplett testen und einige Mails entschlüsseln und mit den Originalen vergleichen") }}">{{ _("Backup prüfen") }}</button></form>
+    <form method="post" action="/backup/request"><input type="hidden" name="kind" value="verify"><button type="submit" title="{{ _("Pro Postfach ein zufälliges Archiv komplett testen und einige Mails entschlüsseln und mit den Originalen vergleichen") }}{% if backup.full.on %} – {{ _("dazu das neueste Vollbackup: lesbar, vollständig, unverändert") }}{% endif %}">{{ _("Backup prüfen") }}</button></form>
     {% endif %}
   </div>
   {% if vf.accounts %}
