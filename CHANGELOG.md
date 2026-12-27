@@ -5,6 +5,10 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Shuttle: the shortcut for iPhone and iPad, ready to add.** Settings → Devices offers the shortcut as a
+  file and, right after a password is made, a set-up code (address and password in one) with a copy
+  button. The shortcut asks for that code once while it is added; the file itself holds neither. It is
+  built and signed with `tools/make_shortcut.py` (macOS). Help explains the steps.
 - **Shuttle: a way in for a shortcut on a phone or tablet** (first part). Under Settings → Devices a user
   makes a password for a shortcut. With it a device asks whom it can send to, hands over files (one
   request per file, cut and sealed while it arrives, 2 GB at most) and sends the transfer – it reads no

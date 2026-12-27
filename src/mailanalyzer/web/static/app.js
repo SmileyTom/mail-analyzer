@@ -192,6 +192,25 @@
     });
   }
 
+  // copies a text; without clipboard access (no https) through a field that is selected
+  function copyText(text) {
+    const done = function () { toast(T("Kopiert")); };
+    const other = function () {
+      const area = document.createElement("textarea");
+      area.value = text; area.setAttribute("readonly", ""); area.className = "cf-clip";
+      document.body.appendChild(area); area.select();
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { /* not allowed */ }
+      area.remove();
+      if (ok) done(); else toast(T("Kopieren nicht möglich"), { error: true });
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, other);
+    else other();
+  }
+  document.addEventListener("click", function (ev) {
+    const b = ev.target.closest("button.copy-now");
+    if (b && b.dataset.copy) copyText(b.dataset.copy);
+  });
   let toastTimer = null;
   function toast(text, opts) {
     const el = $(".toast");
@@ -3148,21 +3167,7 @@
       if (!b || !b.closest(".contact-form")) return;
       const box = b.closest(".cf-add");
       if (box) { addEntry(box, b.dataset.value); return; }
-      if (b.dataset.copy) {
-        const done = function () { toast(T("Kopiert")); };
-        const other = function () {          // no clipboard access without https: through a field that is selected
-          const area = document.createElement("textarea");
-          area.value = b.dataset.copy; area.setAttribute("readonly", ""); area.className = "cf-clip";
-          document.body.appendChild(area); area.select();
-          let ok = false;
-          try { ok = document.execCommand("copy"); } catch (e) { /* not allowed */ }
-          area.remove();
-          if (ok) done(); else toast(T("Kopieren nicht möglich"), { error: true });
-        };
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(b.dataset.copy).then(done, other);
-        else other();
-        return;
-      }
+      if (b.dataset.copy) { copyText(b.dataset.copy); return; }
       if (b.dataset.drop) { send({ op: "drop_" + b.dataset.drop, id: +b.dataset.id }); return; }
       if (b.dataset.again) { send({ op: "again", id: +b.dataset.again, value: b.dataset.value }); return; }
       if (b.dataset.found) {

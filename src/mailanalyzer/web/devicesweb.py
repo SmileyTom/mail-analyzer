@@ -3,8 +3,10 @@ passwords of the user's own devices."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from pathlib import Path
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
 from .. import appconfig, devices, drop, tenancy
 from ..db import session_scope
@@ -14,6 +16,7 @@ from . import authweb
 
 router = APIRouter()
 PAGE = "/settings/devices"
+SHORTCUTS = Path(__file__).resolve().parent / "static" / "shortcut"
 
 
 def _gate(request: Request):
@@ -42,7 +45,8 @@ def _page(request: Request, new_secret: str | None = None, new_name: str = "", s
     return webapp.templates.TemplateResponse(request, "settings_devices.html", {
         "ui": ui, "rows": rows, "feeds": feeds, "shuttles": shuttles, "new_drop": new_drop,
         "drop_on": drop.why_not(config, mode) is None,
-        "drop_address": f"https://{request.headers.get('host', '')}/shuttle/in/", "new_secret": new_secret, "new_name": new_name, "saved": saved,
+        "drop_address": f"https://{request.headers.get('host', '')}/shuttle/in/", "drop_code": new_drop and f"https://{request.headers.get('host', '')}#{new_drop}",
+        "new_secret": new_secret, "new_name": new_name, "saved": saved,
         "new_feed": new_feed and f"https://{request.headers.get('host', '')}/cal/{new_feed}/geburtstage.ics",
         "error": translate(error, ui.language) if error else "",
         "enabled": config.devices.enabled, "new_on": new_on, "why": why, "reason": devices.REASONS.get(why or "", ""),
@@ -154,6 +158,22 @@ async def shuttle_add(request: Request):
     except ValueError as exc:
         return RedirectResponse(PAGE + "?" + _query(error=str(exc)) + "#shuttle", status_code=303)
     return _page(request, new_drop=secret, new_name=name)
+
+
+@router.get(PAGE + "/Shuttle.shortcut")
+def shuttle_shortcut(request: Request):
+    """The ready-made shortcut, in the user's language. It holds no address and no password: whoever adds
+    it is asked once for the set-up code. Built and signed by tools/make_shortcut.py."""
+    config = request.app.state.config
+    if _off(request) or drop.why_not(config, getattr(request.state, "auth_mode", "none")) is not None:
+        raise HTTPException(404)
+    with session_scope(request.app.state.factory) as s:
+        lang = effective_ui(s, config).language
+    path = SHORTCUTS / f"shuttle-{'en' if lang == 'en' else 'de'}.shortcut"
+    if not path.is_file():
+        raise HTTPException(404)
+    return FileResponse(path, media_type="application/octet-stream", filename="Shuttle.shortcut",
+                        headers={"Cache-Control": "no-store"})
 
 
 @router.post(PAGE + "/{token_id:int}/remove")

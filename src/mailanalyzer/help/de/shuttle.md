@@ -160,6 +160,35 @@ der Galerie oder der Dateiverwaltung an Shuttle:
   Teilen-Menü zeigt. Öffne die App in der Zwischenzeit einmal.
 - Geteilt werden können Dateien, kein reiner Text und keine Links.
 
+## Aus anderen Apps teilen (iPhone und iPad) {#kurzbefehl}
+
+Auf iPhone und iPad gibt ein Kurzbefehl Dateien aus dem Teilen-Menü an Shuttle und sendet sie, ohne dass
+du die App öffnest. Voraussetzung: Ein Admin hat [Geräte](devices) eingeschaltet.
+
+Einmal einrichten, am besten gleich auf dem Gerät:
+
+1. Unter [Einstellungen → Geräte](/settings/devices#shuttle) bei **Kurzbefehl hinzufügen** einen Namen
+   eintragen und **Passwort erzeugen** wählen.
+2. **Code kopieren** antippen. Der Einrichtungscode ist nur jetzt sichtbar.
+3. **Kurzbefehl laden** antippen, die geladene Datei öffnen und den Kurzbefehl hinzufügen. Er fragt dabei
+   einmal nach dem Einrichtungscode – füge ihn dort ein.
+
+Danach teilen:
+
+1. Fotos, Videos oder andere Dateien auswählen, **Teilen** antippen, **Shuttle** wählen.
+2. Wählen, an wen die Dateien gehen.
+3. Der Kurzbefehl lädt die Dateien hoch und sendet sie. Am Ende meldet er, was an wen gesendet wurde.
+
+- Beim ersten Mal fragt das Gerät, ob der Kurzbefehl Dateien an die Adresse deiner Installation geben darf.
+- Die Dateien kommen unter dem Namen **Datei** mit Datum und Uhrzeit an, nicht unter ihrem Namen auf dem
+  Gerät.
+- Eine Datei darf höchstens 2 GB groß sein; sonst gelten dieselben Grenzen und Regeln wie auf der Seite.
+- Der Einrichtungscode besteht aus der Adresse und einem eigenen Passwort. Dieses Passwort kann Dateien
+  hochladen, die Namen der Benutzer und deiner Gruppen lesen und Sendungen abschicken. Sendungen lesen,
+  Dateien laden oder die App öffnen kann es nicht.
+- Geht ein Gerät verloren, entfernst du den Eintrag unter [Einstellungen → Geräte](/settings/devices#shuttle).
+  Der Kurzbefehl kann dann sofort nichts mehr senden.
+
 ## Erinnerung vor Ablauf {#erinnerung}
 
 Bevor Dateien ablaufen, erinnert dich die App mit einer [Benachrichtigung](notifications), wenn du eine

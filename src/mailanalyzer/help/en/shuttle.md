@@ -155,6 +155,33 @@ from the gallery or the file manager:
   share menu. Open the app once in the meantime.
 - Files can be shared, not plain text and not links.
 
+## Sharing from other apps (iPhone and iPad) {#kurzbefehl}
+
+On an iPhone or iPad a shortcut hands files from the share menu to Shuttle and sends them, without you
+opening the app. Required: an admin has switched [devices](devices) on.
+
+Set it up once, best on the device itself:
+
+1. Under [Settings → Devices](/settings/devices#shuttle), enter a name at **Add a shortcut** and choose
+   **Create password**.
+2. Tap **Copy the code**. The set-up code is visible only now.
+3. Tap **Get the shortcut**, open the file and add the shortcut. While you add it, it asks once for the
+   set-up code – paste it there.
+
+Then share:
+
+1. Select photos, videos or other files, tap **Share**, choose **Shuttle**.
+2. Choose who the files are for.
+3. The shortcut uploads the files and sends them. At the end it says what was sent to whom.
+
+- The first time, the device asks whether the shortcut may hand files to the address of your installation.
+- The files arrive under the name **Datei** with date and time, not under their name on the device.
+- A file may be 2 GB at most; apart from that the same limits and rules apply as on the page.
+- The set-up code is the address and a password of its own. That password can upload files, read the names
+  of the users and of your groups, and send transfers. It cannot read transfers, fetch files or open the app.
+- If a device is lost, remove the entry under [Settings → Devices](/settings/devices#shuttle). From then on
+  the shortcut can send nothing.
+
 ## Reminder before files end {#erinnerung}
 
 Before files end, the app reminds you with a [notification](notifications), if you have set one up:

@@ -1507,7 +1507,8 @@ def _shortcut(c, uid: int, name: str = "Teilen am Telefon") -> dict:
     """A password for a shortcut, made on the settings page; as the header a device sends."""
     sign_in(c, uid)
     page = c.post("/settings/devices/shuttle", headers=ORIGIN, data={"name": name}).text
-    secret = re.search(r'<code class="token">([a-z0-9-]+)</code>', page).group(1)
+    secret = re.search(r'<code class="token setup">https://testserver#([a-z0-9-]+)</code>', page).group(1)
+    assert f'data-copy="https://testserver#{secret}"' in page
     c.cookies.clear()
     return {"authorization": f"Bearer {secret}"}
 
@@ -1531,7 +1532,12 @@ def test_a_shortcut_hands_files_to_shuttle_and_sends_them(two):  # noqa: F811
     auth = _shortcut(two, 1)
     sign_in(two, 1)
     assert "Teilen am Telefon" in two.get("/settings/devices").text
+    # the ready-made shortcut: a signed file without address or password, only for somebody signed in
+    got = two.get("/settings/devices/Shuttle.shortcut")
+    assert got.status_code == 200 and got.content[:4] == b"AEA1" and 'filename="Shuttle.shortcut"' in got.headers["content-disposition"]
+    assert b"testserver" not in got.content
     two.cookies.clear()
+    assert two.get("/settings/devices/Shuttle.shortcut", follow_redirects=False).status_code in (303, 401)
     # whom
     assert _in(two, "GET", "people").status_code == 401
     assert _in(two, "GET", "people", {"authorization": "Bearer abcde-fghij-kmnop-qrstu"}).status_code == 401

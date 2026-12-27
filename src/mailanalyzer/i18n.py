@@ -3594,13 +3594,17 @@ EN.update({
     "Shuttle: Dateien vom Gerät teilen": "Shuttle: sharing files from a device",
     "Ein Kurzbefehl auf dem Telefon oder Tablet kann Dateien aus dem Teilen-Menü an Shuttle geben und senden. Er meldet sich mit einem eigenen Passwort an. Dieses Passwort kann Dateien hochladen, die Namen der Benutzer und deiner Gruppen lesen und Sendungen abschicken – Sendungen lesen oder Dateien laden kann es nicht, und die App öffnet es nicht.":
         "A shortcut on a phone or tablet can hand files from the share menu to Shuttle and send them. It signs in with a password of its own. That password can upload files, read the names of the users and of your groups, and send transfers – it cannot read transfers or fetch files, and it does not open the app.",
-    "Trage es im Kurzbefehl ein. Die App speichert es nicht lesbar; geht es verloren, entfernst du den Eintrag hier und legst ihn neu an.":
-        "Enter it in the shortcut. The app does not store it readably; if it is lost, remove the entry here and make a new one.",
     "Eintrag entfernen? Der Kurzbefehl mit diesem Passwort kann sofort nichts mehr an Shuttle geben. Was schon gesendet wurde, bleibt.":
         "Remove the entry? The shortcut with this password can hand nothing to Shuttle from now on. What was sent already stays.",
     "Kurzbefehl hinzufügen": "Add a shortcut",
     "zum Beispiel: Teilen am Telefon": "for example: sharing on the phone",
     "Adresse für den Kurzbefehl": "Address for the shortcut",
+    "Einrichtungscode für „{name}“ – nur jetzt sichtbar:": "Set-up code for “{name}” – visible only now:",
+    "Code kopieren": "Copy the code",
+    "Kurzbefehl laden": "Get the shortcut",
+    "Kurzbefehl": "Shortcut",
+    "Lade den Kurzbefehl auf dem Gerät und füge ihn hinzu. Er fragt dabei einmal nach diesem Code. Der Code besteht aus der Adresse und dem Passwort, getrennt durch #. Die App speichert das Passwort nicht lesbar; geht der Code verloren, entfernst du den Eintrag hier und legst ihn neu an.":
+        "Get the shortcut on the device and add it. While you add it, it asks once for this code. The code is the address and the password, separated by #. The app does not store the password readably; if the code is lost, remove the entry here and make a new one.",
     "Shuttle: Dateien laufen bald ab": "Shuttle: files end soon",
     "{n} Sendungen in Shuttle laufen bald ab.": "{n} transfers in Shuttle end soon.",
     "Deine Sendung an {name} läuft am {date} ab und wurde noch nicht von allen abgeholt.":
