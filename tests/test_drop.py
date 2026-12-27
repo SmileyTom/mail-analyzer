@@ -1560,6 +1560,11 @@ def test_a_shortcut_hands_files_to_shuttle_and_sends_them(two):  # noqa: F811
     r = _in(two, "POST", f"files?t={t}&name=harmlos.txt", auth, b"\x7fELF" + b"\0" * 200)
     assert r.status_code == 400 and "Linux" in r.json()["error"]
     assert _in(two, "POST", f"files?t={t}&name=leer.txt", auth, b"").status_code == 400
+    # a name without an ending gets the one the file has; a name of dots only counts as none
+    from mailanalyzer.web import dropin
+    assert dropin._name("IMG_1234.", b"\xff\xd8\xff\xe0" + b"\0" * 20) == "IMG_1234.jpg"
+    assert dropin._name(" Brief  an Oma.pdf ", b"%PDF-1.7") == "Brief an Oma.pdf"
+    assert dropin._name(".", b"%PDF-1.7").startswith("Datei ") and dropin._name(".", b"%PDF-1.7").endswith(".pdf")
     assert _in(two, "POST", "files?t=gibtsnicht&name=a.txt", auth, b"eins").status_code == 404
     with tenancy.system(), two.app.state.factory() as s:
         assert sorted(s.scalars(select(DropFile.state)).all()) == ["ready", "ready"]

@@ -180,12 +180,15 @@ async def open_transfer(request: Request, to: str = "", note: str = "", days: st
 
 # ---------------------------------------------------------------------- a file
 def _name(name: str, head: bytes) -> str:
-    """The name the device gave, or one made from what the file is."""
-    name = " ".join((name or "").split())
-    if name:
-        return name
-    ext = EXTENSIONS.get(dropview.sniff(head[:4096]), "bin")
-    return f"Datei {utcnow().astimezone():%Y-%m-%d %H.%M.%S}.{ext}"
+    """The name the device gave, or one made from what the file is. A device may send a name without
+    an ending ("IMG_1234."): the ending then comes from what the file is."""
+    name = " ".join((name or "").split()).strip(". ")
+    ext = EXTENSIONS.get(dropview.sniff(head[:4096]), "")
+    if not name:
+        return f"Datei {utcnow().astimezone():%Y-%m-%d %H.%M.%S}.{ext or 'bin'}"
+    if "." not in name and ext:
+        return f"{name}.{ext}"
+    return name
 
 
 @router.post(PREFIX + "/files")

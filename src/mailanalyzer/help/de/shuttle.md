@@ -180,8 +180,7 @@ Danach teilen:
 3. Der Kurzbefehl lädt die Dateien hoch und sendet sie. Am Ende meldet er, was an wen gesendet wurde.
 
 - Beim ersten Mal fragt das Gerät, ob der Kurzbefehl Dateien an die Adresse deiner Installation geben darf.
-- Die Dateien kommen unter dem Namen **Datei** mit Datum und Uhrzeit an, nicht unter ihrem Namen auf dem
-  Gerät.
+- Die Dateien behalten den Namen, den sie auf dem Gerät haben.
 - Eine Datei darf höchstens 2 GB groß sein; sonst gelten dieselben Grenzen und Regeln wie auf der Seite.
 - Der Einrichtungscode besteht aus der Adresse und einem eigenen Passwort. Dieses Passwort kann Dateien
   hochladen, die Namen der Benutzer und deiner Gruppen lesen und Sendungen abschicken. Sendungen lesen,

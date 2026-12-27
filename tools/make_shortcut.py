@@ -53,6 +53,12 @@ def text(*parts) -> dict:
     return {"Value": {"string": s, "attachmentsByRange": at}, "WFSerializationType": "WFTextTokenString"}
 
 
+def item(prop: str, info: str) -> dict:
+    """A property of the file the loop is at."""
+    return {"Type": "Variable", "VariableName": "Repeat Item", "Aggrandizements": [
+        {"Type": "WFPropertyVariableAggrandizement", "PropertyName": prop, "PropertyUserInfo": info}]}
+
+
 def action(kind: str, **params) -> dict:
     return {"WFWorkflowActionIdentifier": "is.workflow.actions." + kind, "WFWorkflowActionParameters": params}
 
@@ -72,7 +78,7 @@ def value(u: str, key: str, source: dict) -> dict:
 def workflow(lang: str) -> dict:
     t = TEXTS[lang]
     code, parts, first, last, people, choose, pick = (uid() for _ in range(7))
-    opened, token, sent, said, loop = (uid() for _ in range(5))
+    opened, token, sent, said, loop, named = (uid() for _ in range(6))
     actions = [
         action("gettext", UUID=code, WFTextActionText=""),                       # 0: the import question fills it
         action("text.split", UUID=parts, WFTextSeparator="Custom", WFTextCustomSeparator="#",
@@ -89,7 +95,9 @@ def workflow(lang: str) -> dict:
         value(token, "t", out(opened, "Contents of URL")),
         action("setvariable", WFVariableName="Transfer", WFInput=attach(out(token, "Dictionary Value"))),
         action("repeat.each", GroupingIdentifier=loop, WFControlFlowMode=0, WFInput=attach({"Type": "ExtensionInput"})),
-        call(uid(), "POST", var("Address"), "/shuttle/in/files?t=", var("Transfer"),
+        action("urlencode", UUID=named, WFEncodeMode="Encode",
+               WFInput=text(item("Name", "WFItemName"), ".", item("File Extension", "WFFileExtensionProperty"))),
+        call(uid(), "POST", var("Address"), "/shuttle/in/files?t=", var("Transfer"), "&name=", out(named, "URL Encoded Text"),
              WFHTTPBodyType="File", WFRequestVariable=attach(var("Repeat Item"))),
         action("repeat.each", GroupingIdentifier=loop, WFControlFlowMode=2),
         call(sent, "POST", var("Address"), "/shuttle/in/send?t=", var("Transfer")),

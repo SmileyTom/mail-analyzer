@@ -175,7 +175,7 @@ Then share:
 3. The shortcut uploads the files and sends them. At the end it says what was sent to whom.
 
 - The first time, the device asks whether the shortcut may hand files to the address of your installation.
-- The files arrive under the name **Datei** with date and time, not under their name on the device.
+- The files keep the name they have on the device.
 - A file may be 2 GB at most; apart from that the same limits and rules apply as on the page.
 - The set-up code is the address and a password of its own. That password can upload files, read the names
   of the users and of your groups, and send transfers. It cannot read transfers, fetch files or open the app.
