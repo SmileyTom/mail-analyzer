@@ -88,7 +88,7 @@ You learn in three ways that something is waiting for you:
 - **Menu bar and sidebar:** at **Shuttle** you see how many transfers you have not downloaded yet.
 - **Notification**, if you set one up.
 
-A click on a file downloads it. The sender then sees that you got it.
+A click on a file downloads it. The sender then sees that you got it, and with several files how many of them.
 
 The app shows the files only under a mail it wrote itself for this transfer and whose sender address
 belongs to the sender of the transfer. A mail that merely looks like it gets no files shown.

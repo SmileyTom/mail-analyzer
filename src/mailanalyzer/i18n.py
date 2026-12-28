@@ -3795,7 +3795,7 @@ EN.update({
         "Remove for you? The transfer stays with the sender and with other recipients.",
     "Nicht mehr benachrichtigen, wenn {name} etwas sendet": "No more notifications when {name} sends something",
     "Wieder benachrichtigen, wenn {name} etwas sendet": "Notify again when {name} sends something",
-    "geladen": "downloaded",
+    "geladen": "downloaded", "{n} von {all} geladen": "{n} of {all} downloaded",
     "Geladen": "Fetched",
     "Frist verlängern auf": "Extend the time limit to",
     "Für alle löschen": "Delete for everybody",

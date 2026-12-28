@@ -5,6 +5,9 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Shuttle: the sender sees how many files were downloaded.** A transfer with several files says
+  “2 of 5 downloaded” until the recipient has all of them; the tick comes after that. On the page
+  of a contact the section for sharing is called *Share*, like the menu.
 - **Help reachable from three more pages, and one set of words.** Settings → Shuttle, the full
   backup in the settings and the backup section of the status page have the small “?”. The English
   texts say *download*, *time limit*, *recipient*, *restore* and *sync* throughout; the German ones

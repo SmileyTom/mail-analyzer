@@ -90,7 +90,7 @@ Du erfährst auf drei Wegen, dass etwas für dich bereitliegt:
 - **Menüleiste und Seitenleiste:** Bei **Shuttle** steht, wie viele Sendungen du noch nicht geladen hast.
 - **Benachrichtigung**, wenn du eine eingerichtet hast.
 
-Ein Klick auf eine Datei lädt sie. Der Absender sieht danach, dass du sie geladen hast.
+Ein Klick auf eine Datei lädt sie. Der Absender sieht danach, dass du sie geladen hast, bei mehreren Dateien: wie viele davon.
 
 Die App zeigt die Dateien nur unter einer Mail, die sie selbst für diese Sendung geschrieben hat und deren
 Absenderadresse zum Absender der Sendung gehört. Eine Mail, die nur so aussieht, bekommt keine Dateien angezeigt.

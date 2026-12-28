@@ -372,7 +372,7 @@ könnt ihr beide einander freigeben, ohne weitere Rückfrage.
 
 | Was | Wo |
 |---|---|
-| ein einzelner Kontakt | auf der Seite des Kontakts unter **Freigabe** |
+| ein einzelner Kontakt | auf der Seite des Kontakts unter **Teilen** |
 | mehrere Kontakte | im Adressbuch **Auswählen**, die Kontakte ankreuzen, Benutzer und Art wählen, **Teilen** |
 | das ganze Adressbuch | unter **Teilen** beim Benutzer; neue Kontakte sind dann von selbst geteilt |
 

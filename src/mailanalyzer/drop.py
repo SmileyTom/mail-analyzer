@@ -955,13 +955,22 @@ def item(s: Session, token: str, now: datetime | None = None) -> DropItem:
     return row
 
 
-def receipts(s: Session, mine: DropItem) -> dict[int, datetime | None]:
-    """For the sender: which receiver has fetched the files, and when first."""
+def receipts(s: Session, mine: DropItem) -> dict[int, tuple[datetime | None, int]]:
+    """For the sender, per receiver: when they first fetched a file, and how many of the files
+    that can be fetched they have fetched so far."""
     if mine.role != "sender":
         return {}
+    names = {f.get("name") for f in (mine.summary or {}).get("files", []) if not f.get("blocked")}
     with tenancy.system():
-        return dict(s.execute(select(DropItem.owner_id, DropItem.first_loaded_at).where(
-            DropItem.transfer_id == mine.transfer_id, DropItem.role == "recipient")).all())
+        rows = s.execute(select(DropItem.owner_id, DropItem.first_loaded_at, DropItem.token).where(
+            DropItem.transfer_id == mine.transfer_id, DropItem.role == "recipient")).all()
+        got: dict[tuple[int, str], set[str]] = {}
+        tokens = [r.token for r in rows if r.first_loaded_at is not None]
+        if tokens:
+            for owner, token, name in s.execute(select(DropLog.owner_id, DropLog.token, DropLog.file_name).where(
+                    DropLog.what == "loaded", DropLog.token.in_(tokens))).all():
+                got.setdefault((owner, token), set()).add(name)
+    return {r.owner_id: (r.first_loaded_at, len(got.get((r.owner_id, r.token), set()) & names)) for r in rows}
 
 
 def open_file(s: Session, config, token: str, file_token: str) -> Opened:

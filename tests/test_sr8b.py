@@ -461,3 +461,24 @@ def test_the_switch_for_tags_of_the_other_user_is_saved_from_the_page(two):     
     with tenancy.system(), two.app.state.factory() as s:
         assert {(x.owner_id, x.take_tags) for x in s.scalars(select(ShareLink))} == {(1, True), (2, False)}
     assert 'name="take_tags" checked' not in two.get("/contacts/sharing").text
+
+
+def test_the_sender_sees_how_many_files_were_fetched(two):                  # K8-16 item 10
+    from test_drop import JSON, limits, shown, sign_in, upload
+    assert limits(two).json() == {"ok": True}
+    token, files = upload(two, 1, [2], {"a.txt": b"eins\n", "b.txt": b"zwei\n", "c.txt": b"drei\n"})
+    to = shown(two, 1, "sender")[0]["to"][0]
+    assert (to["loaded_at"], to["loaded"], to["files"], to["loaded_all"]) == (None, 0, 3, False)
+    sign_in(two, 2)
+    assert two.get(f"/drop/t/{token}/f/{files['a.txt']}").status_code == 200
+    assert two.get(f"/drop/t/{token}/f/{files['a.txt']}").status_code == 200       # twice is still one file
+    to = shown(two, 1, "sender")[0]["to"][0]
+    assert to["loaded_at"] and (to["loaded"], to["files"], to["loaded_all"]) == (1, 3, False)
+    page = two.get("/shuttle?with=2").text
+    assert "1 von 3 geladen" in page and "✓ geladen" not in page
+    sign_in(two, 2)
+    for name in ("b.txt", "c.txt"):
+        assert two.get(f"/drop/t/{token}/f/{files[name]}").status_code == 200
+    to = shown(two, 1, "sender")[0]["to"][0]
+    assert (to["loaded"], to["loaded_all"]) == (3, True)
+    assert "✓ geladen" in two.get("/shuttle?with=2").text

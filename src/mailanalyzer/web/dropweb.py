@@ -57,7 +57,14 @@ def _iso(d) -> str | None:
 def _show(row, receipts: dict | None = None) -> dict:
     summary = dict(row.summary or {})
     if receipts is not None:
-        summary["to"] = [{**p, "loaded_at": _iso(receipts.get(p.get("id")))} for p in summary.get("to", [])]
+        total = sum(1 for f in summary.get("files", []) if not f.get("blocked"))
+        to = []
+        for p in summary.get("to", []):
+            at, n = receipts.get(p.get("id")) or (None, 0)
+            # every file fetched, or (lines of the record gone) fetched without knowing which
+            to.append({**p, "loaded_at": _iso(at), "loaded": n, "files": total,
+                       "loaded_all": at is not None and (n >= total or n == 0)})
+        summary["to"] = to
     return {"token": row.token, "role": row.role, "from": summary.get("from", ""), "to": summary.get("to", []),
             "note": summary.get("note", ""), "files": summary.get("files", []),
             "expires_at": _iso(row.expires_at), "created_at": _iso(row.created_at),

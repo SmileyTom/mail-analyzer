@@ -65,7 +65,7 @@
           {% if t.note %}<p class="sh-text">{{ t.note }}</p>{% endif %}
           {{ dropfiles.files(t, preview) }}
           {% if me %}
-          <p class="sh-receipts small">{% for p in t.to %}<span class="{{ "sh-ok" if p.loaded_at else "muted" }}">{% if p.loaded_at %}✓ {% endif %}{% if conv.group %}{{ p.name }}{% if p.loaded_at %} {{ _("geladen") }}{% endif %}{% elif p.loaded_at %}{{ _("geladen") }}{% else %}{{ _("noch nicht geladen") }}{% endif %}</span>{% if not loop.last %} · {% endif %}{% endfor %}</p>
+          <p class="sh-receipts small">{% for p in t.to %}<span class="{{ "sh-ok" if p.loaded_all else "muted" }}">{% if p.loaded_all %}✓ {% endif %}{% if conv.group %}{{ p.name }}{% if p.loaded_all %} {{ _("geladen") }}{% elif p.loaded_at %}: {{ _("{n} von {all} geladen", n=p.loaded, all=p.files) }}{% endif %}{% elif p.loaded_all %}{{ _("geladen") }}{% elif p.loaded_at %}{{ _("{n} von {all} geladen", n=p.loaded, all=p.files) }}{% else %}{{ _("noch nicht geladen") }}{% endif %}</span>{% if not loop.last %} · {% endif %}{% endfor %}</p>
           <div class="sh-actions">
             <label class="sh-more">{{ _("Frist verlängern auf") }}
               <select class="sh-extend" aria-label="{{ _("Frist verlängern auf") }}"><option value="">–</option>{% for n in limits.days %}<option value="{{ n }}">{{ term(n) }}</option>{% endfor %}</select></label>

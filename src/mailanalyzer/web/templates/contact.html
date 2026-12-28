@@ -205,7 +205,7 @@
 
   {% if share_peers %}
   <section class="cf-card ct-card" id="freigabe" data-share="{{ c.id }}">
-    <h2>{{ icon("users") }} {{ _("Freigabe") }} {{ help_link("contact-share") }}</h2>
+    <h2>{{ icon("users") }} {{ _("Teilen") }} {{ help_link("contact-share") }}</h2>
     {% for p in share_peers %}{% set sh = shares.get(p.id) %}
     <div class="cf-item ct-row" data-peer="{{ p.id }}">
       <div class="cf-row"><span class="cf-label"><label for="sh-c{{ p.id }}">{{ p.name }}</label></span><div class="cf-field">
@@ -224,7 +224,7 @@
   </section>
   {% elif share_offer %}
   <section class="cf-card ct-card" id="freigabe">
-    <h2>{{ icon("users") }} {{ _("Freigabe") }} {{ help_link("contact-share") }}</h2>
+    <h2>{{ icon("users") }} {{ _("Teilen") }} {{ help_link("contact-share") }}</h2>
     <p class="cf-hint">{{ _("Du bist noch mit niemandem verbunden. Um diesen Kontakt mit einem anderen Benutzer zu teilen, fragst du zuerst einmal an:") }} <a href="/contacts/sharing">{{ _("Kontakte teilen") }}</a></p>
   </section>
   {% endif %}

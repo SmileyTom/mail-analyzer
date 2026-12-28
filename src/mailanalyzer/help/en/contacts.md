@@ -359,7 +359,7 @@ share with each other, without any further question.
 
 | What | Where |
 |---|---|
-| a single contact | on the page of the contact under **Sharing** |
+| a single contact | on the page of the contact under **Share** |
 | several contacts | in the address book **Select**, tick the contacts, choose user and kind, **Share** |
 | the whole address book | under **Sharing contacts** at the user; new contacts are then shared by themselves |
 
