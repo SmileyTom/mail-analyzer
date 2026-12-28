@@ -76,8 +76,10 @@ Keep it in your password manager.
 ### Your own password with several users {#eigenes-passwort}
 
 When several people use the installation, each of them can set their own backup password under
-**My backup**. The archives of their mailboxes and of their address book can then only be opened by
-whoever knows that password – not even the admin. Without the password these messages are lost from
+**My backup**. The archives of their mailboxes and of their address book are then opened only by
+whoever knows that password. An admin does not see it in the app. The app stores it encrypted, to be
+able to write the archives every night: whoever runs the computer of the app can get it from the
+database and the app key, and so can whoever has a full backup with its password. Without the password these messages are lost from
 the backup. Their archives are in the backup folder under `users/<name>/`.
 
 Their own password protects these archives, not the [full backup of the installation](#vollbackup):
@@ -90,8 +92,11 @@ The [status page](status#backup) shows the target folder, the last and next run,
 verification and, per mailbox, archives, messages, size and when it was last written.
 
 - **Back up now** starts a run right away (within about 10 seconds).
-- **Verify backup** is a real restore test: for each mailbox the app fully tests a random archive,
-  decrypts some messages and compares them with the originals.
+- **Verify backup**: for each mailbox the app fully tests a random archive, decrypts some messages
+  and compares them with the originals. It also reads the newest archive of every address book and
+  verifies the newest full backup.
+- **Bring originals back** fetches originals of mails that are missing in the app from the archives.
+- **Restore test** reads the newest full backup in as a test ([more](#vollbackup-pruefen)).
 
 **After every daily run the app verifies by itself** – you do not have to press the buttons. Two
 switches under Settings → Backup control this, both are on:
@@ -130,7 +135,6 @@ every 5 seconds while something runs or is asked for. Its head says what time th
 the page cannot fetch for a while – you are signed out, the app restarts – it highlights that and
 the dot turns grey, so that an old green does not reassure.
 
-[[shot:backup-status|The backup section of the status page with last run, last verification and the buttons]]
 
 ## Full backup of the installation {#vollbackup}
 
@@ -153,7 +157,7 @@ admin switches it on under [Settings → Backup](/settings?tab=backup#backup-ful
 
 [[warn]]
 The full backup holds the data of **all** users: mail texts, the sign-in data of the mailboxes,
-sign-in factors, keys and, for Shuttle, file names, who took part and message texts. Whoever knows
+sign-in factors, keys and, for Shuttle, file names, who took part, message texts and the keys of the files. Whoever knows
 the password of the full backup can read everything in it – also the data of users with a backup
 password of their own.
 [[/warn]]
@@ -202,7 +206,8 @@ the database for a while. It only takes a full backup that is on the computer.
 ### After a failure: reading it in {#ausfall}
 
 A full backup can be read into a **new, empty installation** – not into one that already has
-mails, mailboxes or contacts.
+mails, mailboxes or contacts – and only into the same kind of database it comes from (PostgreSQL or
+SQLite).
 
 1. Install the app anew, in the same or a newer version than the old one. An older version
    refuses the backup and names the version it needs.

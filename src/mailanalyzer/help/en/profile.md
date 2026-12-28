@@ -49,8 +49,8 @@ If you have set your device to show less motion, all pictures stand still.
 ## The picture on the sign-in page {#anmeldung}
 
 If your sign-in has two steps, the page shows your picture, your name and your colour theme after the
-first step. That tells you that you are at your app. Before the first step the page shows no picture,
-not even when you are the only user.
+first step. That tells you that you are at your app. Before the first step the page shows no picture
+and no name, not even when you are the only user; it then already has your colour theme.
 
 [[warn]]
 The picture is a sign to recognise, not a protection against a forged sign-in page. A forgery that

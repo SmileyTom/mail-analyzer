@@ -61,8 +61,10 @@ A background service (the “worker”) does the actual work:
 
 ## Backup {#backup}
 
-Admins see the target folder, the last and next run, the last verification and the buttons
-**Back up now** and **Verify backup** here. More under [Backup](backup#wiederherstellungstest).
+Admins see the target folder, the last and next run, the last verification, the full backup and the
+buttons **Back up now**, **Verify backup**, **Bring originals back** and **Restore test** here. The
+section fetches itself again and says what time its state is from. The dot at the Status icon in the
+menu bar sums up the state of all backups. More under [Backup](backup#wiederherstellungstest).
 
 ## About, diagnostics and updates {#ueber}
 

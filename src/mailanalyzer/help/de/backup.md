@@ -76,8 +76,11 @@ sind sichtbar. Bewahre es im Passwortmanager auf.
 ### Eigenes Passwort bei mehreren Benutzern {#eigenes-passwort}
 
 Nutzen mehrere Personen die Installation, kann jede unter **Mein Backup** ein eigenes
-Backup-Passwort setzen. Die Archive ihrer Postfächer und ihres Adressbuchs kann dann nur öffnen,
-wer dieses Passwort kennt – auch der Admin nicht. Ohne das Passwort sind diese Mails im Backup
+Backup-Passwort setzen. Die Archive ihrer Postfächer und ihres Adressbuchs öffnet dann nur,
+wer dieses Passwort kennt. Ein Admin sieht es in der App nicht. Die App speichert es verschlüsselt,
+um die Archive jede Nacht schreiben zu können: Wer den Rechner der App betreibt, kann es aus der
+Datenbank und dem Schlüssel der App gewinnen, ebenso wer ein Vollbackup samt dessen Passwort hat.
+Ohne das Passwort sind diese Mails im Backup
 verloren. Ihre Archive liegen im Backup-Ordner unter `users/<Name>/`.
 
 Das eigene Passwort schützt diese Archive, nicht das [Vollbackup der Installation](#vollbackup):
@@ -90,8 +93,12 @@ Auf der [Statusseite](status#backup) siehst du Zielordner, letzten und nächsten
 Prüfung und pro Postfach Archive, Mails, Größe und wann zuletzt geschrieben wurde.
 
 - **Jetzt sichern** startet einen Lauf sofort (innerhalb von etwa 10 Sekunden).
-- **Backup prüfen** ist ein echter Wiederherstellungstest: Pro Postfach testet die App ein
-  zufälliges Archiv vollständig, entschlüsselt einige Mails und vergleicht sie mit den Originalen.
+- **Backup prüfen**: Pro Postfach testet die App ein zufälliges Archiv vollständig, entschlüsselt
+  einige Mails und vergleicht sie mit den Originalen. Dazu liest sie das neueste Archiv jedes
+  Adressbuchs und prüft das neueste Vollbackup.
+- **Originale zurückholen** holt Originale von Mails, die in der App fehlen, aus den Archiven.
+- **Wiederherstellungstest** spielt das neueste Vollbackup zur Probe ein
+  ([mehr dazu](#vollbackup-pruefen)).
 
 **Nach jedem täglichen Lauf prüft die App von selbst** – du musst die Knöpfe nicht drücken. Zwei
 Schalter unter Einstellungen → Backup steuern das, beide sind eingeschaltet:
@@ -131,7 +138,6 @@ Entscheidung und färbt den Punkt nicht.
 die Seite länger nicht nachladen – du bist abgemeldet, die App startet neu –, hebt sie das hervor
 und der Punkt wird grau, damit ein altes Grün nicht beruhigt.
 
-[[shot:backup-status|Der Backup-Bereich der Statusseite mit letztem Lauf, letzter Prüfung und den Knöpfen]]
 
 ## Vollbackup der Installation {#vollbackup}
 
@@ -156,7 +162,7 @@ zusätzlich. Es ist ausgeschaltet, bis ein Admin es unter
 
 [[warn]]
 Das Vollbackup enthält die Daten **aller** Benutzer: Mailtexte, die Zugangsdaten der Postfächer,
-Anmeldefaktoren, Schlüssel und bei Shuttle Dateinamen, Beteiligte und Nachrichtentexte. Wer das
+Anmeldefaktoren, Schlüssel und bei Shuttle Dateinamen, Beteiligte, Nachrichtentexte und die Schlüssel der Dateien. Wer das
 Passwort des Vollbackups kennt, kann alles darin lesen – auch die Daten von Benutzern mit eigenem
 Backup-Passwort.
 [[/warn]]
@@ -207,7 +213,8 @@ Vollbackup, das auf dem Rechner liegt.
 ### Nach einem Ausfall: zurückspielen {#ausfall}
 
 Ein Vollbackup lässt sich in eine **neue, leere Installation** zurückspielen – nicht in eine, die
-schon Mails, Postfächer oder Kontakte hat.
+schon Mails, Postfächer oder Kontakte hat – und nur in dieselbe Art von Datenbank, aus der es stammt
+(PostgreSQL oder SQLite).
 
 1. Installiere die App neu, in derselben oder einer neueren Version als die alte. Eine ältere
    Version lehnt das Backup ab und nennt die Version, die es braucht.

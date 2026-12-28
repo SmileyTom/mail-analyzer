@@ -96,7 +96,7 @@ class Blocked(DropError):
 
 BLOCKED = "Diese Datei ist gesperrt: Eine Online-Datenbank kennt sie als Schadsoftware."
 NAME_REFUSED = "Dateien dieser Art nimmt Shuttle nicht an (Muster {pattern})."
-CONTENT_REFUSED = ("Programme nimmt Shuttle nicht an. Diese Datei ist ihrem Inhalt nach eines ({kind}), "
+CONTENT_REFUSED = ("Programme nimmt Shuttle nicht an. Diese Datei ist ihrem Inhalt nach eines, "
                    "auch wenn ihr Name etwas anderes sagt.")
 
 

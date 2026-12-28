@@ -55,10 +55,9 @@ The page shows what the device needs:
 | User name | your user name in the app |
 | Password | the password of the device |
 
-- **iPhone and iPad** know CardDAV by themselves: in the settings of the device you add an account of
-  the kind **CardDAV** to the accounts of the contacts and enter the four details.
-- **Android** does not come with CardDAV. An app adds it, for example DAVx⁵: there you sign in with
-  address and user name. As the address you take the one the page shows under “Address, if the device
+- **iPhone and iPad:** in the settings of the device you add an account of the kind **CardDAV** to the
+  accounts of the contacts and enter the four details.
+- **Android:** in an app for CardDAV you sign in with address and user name. As the address you take the one the page shows under “Address, if the device
   asks for it”. Then you choose the address book **Contacts**.
 
 If the device shows contacts twice afterwards, it still has them from another source. In the contacts

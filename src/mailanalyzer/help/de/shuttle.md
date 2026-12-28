@@ -72,10 +72,11 @@ Frist.
 Steht ein Empfänger dabei, der kein Benutzer dieser Installation ist, oder steht einer in Bcc, gehen die
 Dateien als gewöhnliche Anhänge: In Shuttle sehen alle Empfänger einer Sendung einander. Sind sie dafür zu groß, sende sie in einer eigenen Mail nur an die Benutzer hier.
 
-Nimmst du das Senden gleich wieder zurück, sieht niemand die Dateien; sie warten wieder beim Entwurf.
+Nimmst du das Senden gleich wieder zurück, verschwinden die Dateien bei den Empfängern und warten wieder
+beim Entwurf. Wer Shuttle in diesen Sekunden offen hatte, kann sie schon gesehen oder geladen haben.
 Löschst du den Entwurf, löscht die App auch seine Dateien.
 
-Was ohne dein Zutun geschieht, stellst du auf der Seite **Shuttle** unter **Beim Schreiben einer Mail** ein:
+Was ohne dein Zutun geschieht, stellst du auf der Seite **Shuttle** in den Einstellungen (Zahnrad) unter **Beim Schreiben einer Mail** ein:
 immer per Shuttle, nur bei Dateien, die für eine Mail zu groß sind, oder nie von selbst. Dort legst du auch
 fest, ob die Mail die Namen der Dateien nennt. Ohne die Namen stehen in ihr nur Anzahl und Größe.
 
@@ -91,8 +92,8 @@ Du erfährst auf drei Wegen, dass etwas für dich bereitliegt:
 
 Ein Klick auf eine Datei lädt sie. Der Absender sieht danach, dass du sie geholt hast.
 
-Die App zeigt die Dateien nur unter einer Mail, die sie selbst für diese Sendung geschrieben hat und die
-vom Absender der Sendung stammt. Eine Mail, die nur so aussieht, bekommt keine Dateien angezeigt.
+Die App zeigt die Dateien nur unter einer Mail, die sie selbst für diese Sendung geschrieben hat und deren
+Absenderadresse zum Absender der Sendung gehört. Eine Mail, die nur so aussieht, bekommt keine Dateien angezeigt.
 
 ## Ansehen und alles auf einmal laden {#ansehen}
 
@@ -113,15 +114,20 @@ ausgibt, wird nicht gezeigt. Wer ansieht, hat die Datei für den Absender gelade
 
 ## Was Shuttle nicht annimmt {#abgelehnt}
 
-Programme, Skripte, Verknüpfungen, Abbilder von Datenträgern und Dokumente mit Makros lehnt Shuttle ab. Die
-Meldung nennt das Muster, das gegriffen hat, zum Beispiel `*.exe`. Programme erkennt Shuttle auch an ihrem
-Inhalt: Ein Programm, das sich `urlaub.jpg` nennt, wird ebenfalls abgelehnt. Archive wie ZIP nimmt Shuttle
+Die gängigen Arten von Programmen, Skripten, Verknüpfungen, Abbildern von Datenträgern und Dokumenten mit
+Makros lehnt Shuttle ab – nach dem Namen der Datei. Die Meldung nennt das Muster, das gegriffen hat, zum
+Beispiel `*.exe`. Die verbreitetsten Arten von Programmen erkennt Shuttle zusätzlich am Anfang ihres Inhalts:
+Ein solches Programm, das sich `urlaub.jpg` nennt, wird ebenfalls abgelehnt. Archive wie ZIP nimmt Shuttle
 an und öffnet sie nicht.
+
+Die Liste schützt vor Versehen. Ein Virenschutz ist sie nicht: Ein Dokument mit Makros unter einem anderen
+Namen oder ein Skript, das nicht auf der Liste steht, geht durch.
 
 Welche Muster gelten, legt ein Admin fest.
 
 Hat ein Admin die Prüfung gegen eine Online-Datenbank bekannter Schadsoftware eingeschaltet, fragt die App
-nach dem Senden die Prüfsumme jeder Datei dort ab. Die Datei selbst, ihr Name und die Beteiligten verlassen
+nach dem Senden die Prüfsummen der Dateien dort ab – im Hintergrund, jede Datei einmal und höchstens 450 am
+Tag. Eine Datei kann also schon geladen sein, bevor die Antwort da ist. Die Datei selbst, ihr Name und die Beteiligten verlassen
 die App dabei nicht. Kennt die Datenbank eine Datei als Schadsoftware, ist sie für alle gesperrt, und bei
 der Datei steht der Grund. Steht nichts dabei, heißt das nicht „geprüft und sauber“: Die meisten eigenen
 Dateien kennt die Datenbank schlicht nicht.
@@ -211,12 +217,13 @@ hervorgehoben, auch ohne Benachrichtigung.
 
 ## Platz {#platz}
 
-Unter **Schnell teilen** steht, wie viel von deinem Platz belegt ist und wie groß eine Datei höchstens sein
-darf. Es zählt, was du gesendet hast und was noch nicht abgelaufen ist. Die Grenzen legt ein Admin fest.
+Unter dem Feld zum Senden steht, wie viel von deinem Platz belegt ist und wie groß eine Datei höchstens sein
+darf. Es zählt jede Datei, die du hochgeladen hast, bis sie abgelaufen oder gelöscht ist – auch in einer
+Sendung, die du noch nicht abgeschickt hast. Die Grenzen legt ein Admin fest.
 
 ## Verlauf {#verlauf}
 
-Unten auf der Seite steht unter **Verlauf**, was mit deinen Sendungen geschehen ist: gesendet, erhalten,
+In den **Einstellungen für Shuttle** (das Zahnrad auf der Seite) steht unter **Verlauf**, was mit deinen Sendungen geschehen ist: gesendet, erhalten,
 geladen, entfernt, abgelaufen. Den Verlauf siehst nur du.
 
 ## Wie die Dateien gespeichert sind {#speicher}
@@ -247,15 +254,15 @@ Unter [Einstellungen → Shuttle](/settings/shuttle):
   Ausgeschaltet ist jede Datei nur ein Download.
 - **Fotos in HEIC:** Vorschau und „als JPG laden“ gibt es dafür nur, wenn die App mit der Zugabe dafür
   gebaut ist: mit Docker `MA_HEIC=1` in der Datei `.env` und neu bauen, sonst `pip install "mail-analyzer[heic]"`.
-  Sie ist nicht von Haus aus dabei, weil ihre fertigen Pakete Teile unter LGPL und GPL enthalten. Ohne sie
+  Aus Lizenzgründen ist sie nicht von Haus aus dabei. Ohne sie
   sind HEIC-Fotos Downloads wie jede andere Datei.
 - **Unerwünschte Dateien:** die mitgelieferte Liste von Mustern, was zusätzlich abgelehnt und was trotzdem
   angenommen wird. Abschalten lässt sich die Prüfung dort ganz.
 - **Bekannte Schadsoftware:** die Prüfung der Prüfsummen gegen eine Online-Datenbank, ausgeschaltet, bis du
   einen eigenen Zugangsschlüssel einträgst. Du siehst dort, welche Dateien gesperrt wurden (wer, wann, wie
   viele Meldungen), nicht ihre Namen.
-- **Adresse in Mails:** Der Link in der Mail beginnt mit der Adresse, unter der ein Admin die App zuletzt
-  dafür festgelegt hat. Sie muss auch von unterwegs erreichbar sein.
+- **Adresse in Mails:** Der Link in der Mail beginnt mit der Adresse, die ein Admin dafür zuletzt
+  festgelegt hat. Sie muss auch von unterwegs erreichbar sein.
 
 **Speicherort.** Die Dateien liegen in einem eigenen Ordner. Mit Docker legst du ihn über `MA_DROP_DIR` in
 der Datei `.env` fest, zum Beispiel auf eine eigene Platte. Nimm keinen Ordner, den ein Cloud-Dienst
@@ -279,7 +286,11 @@ Server anbieten.
   den Speicher sind, muss eine neue kurz warten.
 - Ist der Speicher nicht erreichbar, bleibt verfügbar, was im Zwischenspeicher liegt. Die Einstellungen
   zeigen, ob der Speicher zuletzt in Ordnung war.
-- In dem Ordner fasst die App nur an, was sie selbst abgelegt hat.
+- In dem Ordner fasst die App nur an, was nach ihren eigenen Stücken benannt ist; andere Dateien bleiben
+  unberührt. Nimm den Ordner nur für diese eine Installation: Eine zweite, die denselben Ordner benutzt,
+  hält die Stücke der ersten für eigene Reste und löscht sie.
+- Schaltest du den WebDAV-Speicher ab, räumt die App dort nicht mehr auf. Was noch dort liegt, bleibt
+  verschlüsselt liegen; lösche den Ordner dann von Hand.
 
 **Freier Platz.** Liegt der Speicher auf einem anderen Laufwerk des Rechners als die App, bekommt die App
 dessen freien Platz unter Umständen nicht gemeldet. Die Einstellungen sagen das dann, und „Freier Platz,

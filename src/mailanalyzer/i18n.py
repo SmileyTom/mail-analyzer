@@ -554,7 +554,7 @@ EN: dict[str, str] = {
     "Pro Postfach ein zufälliges Archiv komplett testen und einige Mails entschlüsseln und mit den Originalen vergleichen":
         "Per mailbox, fully test one random archive and decrypt a few messages to compare them with the originals",
     "Stichprobe entschlüsselt und mit den Originalen verglichen": "Sample decrypted and compared with the originals",
-    "Zielordner auf dem Mac": "Target folder on the Mac", "Zuletzt geschrieben": "Last written",
+    "Zielordner auf dem Rechner": "Target folder on the computer", "Zuletzt geschrieben": "Last written",
     "der Backup-Dienst startet innerhalb von 10 Sekunden. Seite neu laden für das Ergebnis.":
         "the backup service starts within 10 seconds. Reload the page for the result.",
     "geschrieben": "written", "liegt in einem Cloud-Ordner": "is in a cloud folder",
@@ -1614,7 +1614,7 @@ EN: dict[str, str] = {
     "Ein Admin sichert deine Postfächer täglich verschlüsselt. Eigenes Passwort:": "An admin backs up your mailboxes daily, encrypted. Own password:",
     "Einstellungen → Backup": "Settings → Backup",
     "Meine Postfächer": "My mailboxes",
-    "Mit eigenem Passwort kann nur, wer es kennt, die Archive deiner Postfächer öffnen – auch der Admin nicht. Ohne Passwort sind deine Mails im Backup verloren, also im Passwortmanager aufbewahren. Nach einer Änderung werden deine Archive beim nächsten Lauf neu geschrieben.": "With an own password only those who know it can open the archives of your mailboxes – not even the admin. Without it your mail in the backup is lost, so keep it in a password manager. After a change your archives are rewritten on the next run.",
+    "Mit eigenem Passwort öffnet die Archive deiner Postfächer nur, wer es kennt. Ein Admin sieht es in der App nicht; wer den Rechner der App betreibt, kann es aus der Datenbank und dem Schlüssel der App gewinnen. Ohne Passwort sind deine Mails im Backup verloren, also im Passwortmanager aufbewahren. Nach einer Änderung werden deine Archive beim nächsten Lauf neu geschrieben.": "With an own password only those who know it open the archives of your mailboxes. An admin does not see it in the app; whoever runs the computer of the app can get it from the database and the app key. Without it your mail in the backup is lost, so keep it in a password manager. After a change your archives are rewritten on the next run.",
     "eigenes Passwort entfernen (dann gilt wieder das Passwort der Installation)": "remove own password (the installation's password applies again)",
     "Backup-Passwort: mindestens 16 Zeichen": "Backup password: at least 16 characters",
     "Darstellung übernommen.": "Display settings taken over.",
@@ -3551,8 +3551,8 @@ EN.update({
     "Einzelne Kontakte gibst du auf der Seite des Kontakts frei. Von dir einzeln freigegeben: {n}. Von {name} bei dir: {m}.":
         "You share single contacts on the page of the contact. Shared singly by you: {n}. From {name} with you: {m}.",
     "Freigabe": "Sharing",
-    "Geteilt werden Name, Firma, Geburtstag, E-Mail-Adressen, Nummern, Anschriften, Webseiten und Foto. Deine Notiz bleibt bei dir.":
-        "Shared are name, organisation, birthday, e-mail addresses, numbers, postal addresses, web pages and photo. Your note stays with you.",
+    "Geteilt werden Name mit Titel, Zusatz und Spitzname, Firma und Position, Geburtstag, E-Mail-Adressen, Nummern, Anschriften, Webseiten und Foto. Deine Notiz bleibt bei dir.":
+        "Shared are the name with title, suffix and nickname, organisation and job title, birthday, e-mail addresses, numbers, postal addresses, web pages and photo. Your note stays with you.",
     "In dieser Installation gibt es keine weiteren Benutzer.": "There are no other users in this installation.",
     "Jemand möchte Kontakte mit dir teilen.": "Somebody would like to share contacts with you.",
     "Kontakt ausblenden": "Hide contact",
@@ -3670,8 +3670,8 @@ EN.update({
         "With Shuttle the users of this installation hand each other files that do not travel as mail attachments. The files lie encrypted and without their names in a store of their own and are deleted when their time is over.",
     "Ausgeschaltet gibt es Shuttle für niemanden. Dateien, die schon dort liegen, bleiben bis zum Ablauf ihrer Frist gespeichert, sind aber nicht abrufbar.":
         "Switched off, there is no Shuttle for anybody. Files that are already there stay stored until their time is over, but cannot be fetched.",
-    "Angaben in Gigabyte. Gezählt wird, was ein Benutzer gesendet hat und was noch nicht abgelaufen ist.":
-        "In gigabytes. What counts is what a user has sent and what is not over its time yet.",
+    "Angaben in Gigabyte. Gezählt wird jede Datei, die ein Benutzer hochgeladen hat, bis sie abgelaufen oder gelöscht ist – auch vor dem Senden.":
+        "In gigabytes. Every file a user has uploaded counts until it is over its time or deleted – also before it is sent.",
     "Größte Datei": "Largest file",
     "Platz je Benutzer": "Space per user",
     "Platz gesamt": "Space in total",
@@ -3962,8 +3962,8 @@ EN.update({
 # Shuttle: files it does not take, and known malware
 EN.update({
     "Dateien dieser Art nimmt Shuttle nicht an (Muster {pattern}).": "Shuttle does not take files of this kind (pattern {pattern}).",
-    "Programme nimmt Shuttle nicht an. Diese Datei ist ihrem Inhalt nach eines ({kind}), auch wenn ihr Name etwas anderes sagt.":
-        "Shuttle does not take programs. By its content this file is one ({kind}), even if its name says something else.",
+    "Programme nimmt Shuttle nicht an. Diese Datei ist ihrem Inhalt nach eines, auch wenn ihr Name etwas anderes sagt.":
+        "Shuttle does not take programs. By its content this file is one, even if its name says something else.",
     "Windows-Verknüpfung": "Windows shortcut",
     "Diese Datei ist gesperrt: Eine Online-Datenbank kennt sie als Schadsoftware.": "This file is blocked: an online database knows it as malware.",
     "Gesperrt: Eine Online-Datenbank kennt diese Datei als Schadsoftware ({n} von {total} Prüfprogrammen melden sie).":
@@ -3986,11 +3986,11 @@ EN.update({
     "Dafür verlässt nur die Prüfsumme (SHA-256) einer Datei die Installation, nie die Datei, ihr Name oder wer sie gesendet hat. Eine Datei, die die Datenbank nicht kennt, gilt damit nicht als geprüft: Die App sagt dann nichts über sie. Eigene Fotos und Dokumente sind dort in aller Regel unbekannt.":
         "For this only the checksum (SHA-256) of a file leaves the installation, never the file, its name or who sent it. A file the database does not know is not thereby checked: the app then says nothing about it. Your own photos and documents are as a rule unknown there.",
     "Dateien gegen eine Online-Datenbank bekannter Schadsoftware prüfen": "Check files against an online database of known malware",
-    "Nach dem Senden fragt die App die Datenbank nach der Prüfsumme jeder Datei. Kennt die Datenbank die Datei als Schadsoftware, sperrt die App sie: Niemand kann sie mehr laden, Absender und Empfänger sehen den Grund.":
-        "After sending, the app asks the database about the checksum of each file. If the database knows the file as malware, the app blocks it: nobody can download it any more, sender and recipients see the reason.",
+    "Nach dem Senden fragt die App die Datenbank im Hintergrund nach den Prüfsummen der Dateien, höchstens 450 am Tag. Kennt die Datenbank die Datei als Schadsoftware, sperrt die App sie: Niemand kann sie mehr laden, Absender und Empfänger sehen den Grund.":
+        "After sending, the app asks the database in the background about the checksums of the files, at most 450 a day. If the database knows the file as malware, the app blocks it: nobody can download it any more, sender and recipients see the reason.",
     "Zugangsschlüssel": "Access key",
-    "Ein API-Schlüssel von VirusTotal. Der kostenlose Zugang erlaubt 500 Abfragen am Tag und ist für nicht gewerbliche Nutzung gedacht. Der Schlüssel wird verschlüsselt gespeichert und nie wieder angezeigt.":
-        "An API key from VirusTotal. The free access allows 500 lookups a day and is meant for non-commercial use. The key is stored encrypted and never shown again.",
+    "Ein API-Schlüssel von VirusTotal. Die App fragt höchstens 450 Dateien am Tag ab. Der Schlüssel wird verschlüsselt gespeichert und nie wieder angezeigt.":
+        "An API key from VirusTotal. The app looks up at most 450 files a day. The key is stored encrypted and never shown again.",
     "Ein Schlüssel ist gespeichert. Leer lassen, um ihn zu behalten.": "A key is stored. Leave the field empty to keep it.",
     "Sperren ab so vielen Meldungen": "Block from this many reports",
     "So viele Prüfprogramme der Datenbank müssen die Datei als Schadsoftware melden. Einzelne Fehlalarme kommen vor.":

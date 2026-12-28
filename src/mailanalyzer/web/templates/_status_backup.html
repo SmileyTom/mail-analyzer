@@ -12,7 +12,7 @@
   {% for w in backup.warnings %}<div class="warn">{% if w is string %}{{ _(w) }}{% else %}{{ _(w[0]) if w[0] == "Vollbackup der Installation" else w[0] }}: {{ _(w[1]) }}{% endif %}</div>{% endfor %}
   <div class="backup-cards">
     <div class="bcard">
-      <div class="bcard-label">{{ _("Zielordner auf dem Mac") }}</div>
+      <div class="bcard-label">{{ _("Zielordner auf dem Rechner") }}</div>
       <div class="mono bcard-path">{{ backup.host_dir or _("(nicht gesetzt – ./backup)") }}</div>
       <div class="muted">{% if backup.in_cloud %}☁︎ {{ _("liegt in einem Cloud-Ordner") }}{% else %}{{ _("kein Cloud-Ordner erkannt") }}{% endif %}</div>
     </div>

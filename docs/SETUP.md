@@ -283,7 +283,9 @@ backup cannot be opened – not even the file names are visible.
 With several users, the mailboxes of further users go to `users/<name>/<account>`
 in the backup folder (the first admin's stay at the top level). A user can set
 an own backup password under Settings → Backup; their archives are then
-encrypted with it, and only who knows it can open them. That protects these
+encrypted with it, and only who knows it opens them; an admin does not see it in
+the app, but whoever runs the computer of the app can get it from the database and
+the app key. That protects these
 archives, not the full backup of the installation: if an admin switched it on,
 it holds the data of all users and opens with its own password.
 

@@ -65,7 +65,7 @@ The filters are above the list. Each has three states, one click moves on:
 - **The number at a filter** says how many contacts would be left if you added it.
 - **A pale filter** would change nothing or leave nothing with the current choice; it cannot be
   clicked then.
-- Above the list it says how many contacts the choice shows, and **Reset filters**.
+- Above the list it says how many contacts the choice shows, and **Reset filter**.
 - The choice is in the address of the page: back, reload and bookmarks keep it. The search applies in
   addition, and **Select** takes exactly the filtered contacts.
 - On a phone the filters are behind the button **Filters**; the number at it says how many are on.
@@ -372,7 +372,7 @@ for the whole address book. What you share is in the other one's address book at
 | delete | only hides it for themselves | deletes for everybody; it is then in your [trash](#papierkorb) |
 | pass on | no | no |
 
-Shared are name, given and family name, organisation, birthday, e-mail addresses, telephone numbers, postal
+Shared are name, given and family name, title, suffix, nickname, organisation, job title, birthday, e-mail addresses, telephone numbers, postal
 addresses, web pages and photo. **Notes are never shared.** Whole domains stay with you.
 
 - **Pass the expected authentication along** (on by default): the receiver also gets how mail from the

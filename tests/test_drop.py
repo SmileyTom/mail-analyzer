@@ -1181,7 +1181,7 @@ def test_unwanted_files_are_refused_with_the_reason(two):  # noqa: F811
     for name, body, kind in (("urlaub.jpg", PE, "Windows"), ("daten.bin", ELF, "Linux"), ("lied.mp3", MACHO, "macOS")):
         made = add(name, len(body)).json()
         r = two.put(f"/drop/api/files/{made['token']}/chunks/0", headers=ORIGIN, content=body)
-        assert r.status_code == 400 and f"({kind})" in r.json()["error"] and "Programme nimmt Shuttle nicht an" in r.json()["error"]
+        assert r.status_code == 400 and kind not in r.json()["error"] and "Programme nimmt Shuttle nicht an" in r.json()["error"]
         two.post(f"/drop/api/files/{made['token']}/remove", headers=JSON)
     assert pieces(two) == []
     # what only starts like one is taken
@@ -1562,7 +1562,7 @@ def test_a_shortcut_hands_files_to_shuttle_and_sends_them(two):  # noqa: F811
     r = _in(two, "POST", f"files?t={t}&name=setup.exe", auth, b"MZ" + b"\0" * 100)
     assert r.status_code == 400 and "*.exe" in r.json()["error"]
     r = _in(two, "POST", f"files?t={t}&name=harmlos.txt", auth, b"\x7fELF" + b"\0" * 200)
-    assert r.status_code == 400 and "Linux" in r.json()["error"]
+    assert r.status_code == 400 and "ihrem Inhalt nach" in r.json()["error"] and "Linux" not in r.json()["error"]
     assert _in(two, "POST", f"files?t={t}&name=leer.txt", auth, b"").status_code == 400
     # a name without an ending gets the one the file has; a name of dots only counts as none
     from mailanalyzer.web import dropin

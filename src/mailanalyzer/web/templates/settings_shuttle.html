@@ -19,7 +19,7 @@
     {% call kit.group() %}
       {{ kit.switch("enabled", d.enabled, _("Shuttle anbieten"), _("Ausgeschaltet gibt es Shuttle für niemanden. Dateien, die schon dort liegen, bleiben bis zum Ablauf ihrer Frist gespeichert, sind aber nicht abrufbar."), attrs='data-reload="1"') }}
     {% endcall %}
-    {% call kit.group(_("Grenzen"), note=_("Angaben in Gigabyte. Gezählt wird, was ein Benutzer gesendet hat und was noch nicht abgelaufen ist.")) %}
+    {% call kit.group(_("Grenzen"), note=_("Angaben in Gigabyte. Gezählt wird jede Datei, die ein Benutzer hochgeladen hat, bis sie abgelaufen oder gelöscht ist – auch vor dem Senden.")) %}
       {% call kit.row(_("Größte Datei")) %}<input type="number" name="max_file_gb" min="0.01" step="any" max="1024" required value="{{ gb.max_file_mb }}">{% endcall %}
       {% call kit.row(_("Platz je Benutzer")) %}<input type="number" name="max_user_gb" min="0.01" step="any" max="10240" required value="{{ gb.max_user_mb }}">{% endcall %}
       {% call kit.row(_("Platz gesamt")) %}<input type="number" name="max_total_gb" min="0.01" step="any" max="102400" required value="{{ gb.max_total_mb }}">{% endcall %}
@@ -42,8 +42,8 @@
     {% endcall %}
 
     {% call kit.group(_("Bekannte Schadsoftware"), id="scan", note=_("Dafür verlässt nur die Prüfsumme (SHA-256) einer Datei die Installation, nie die Datei, ihr Name oder wer sie gesendet hat. Eine Datei, die die Datenbank nicht kennt, gilt damit nicht als geprüft: Die App sagt dann nichts über sie. Eigene Fotos und Dokumente sind dort in aller Regel unbekannt.")) %}
-      {{ kit.switch("scan_enabled", d.scan_enabled, _("Dateien gegen eine Online-Datenbank bekannter Schadsoftware prüfen"), _("Nach dem Senden fragt die App die Datenbank nach der Prüfsumme jeder Datei. Kennt die Datenbank die Datei als Schadsoftware, sperrt die App sie: Niemand kann sie mehr laden, Absender und Empfänger sehen den Grund.")) }}
-      {% call kit.row(_("Zugangsschlüssel"), _("Ein API-Schlüssel von VirusTotal. Der kostenlose Zugang erlaubt 500 Abfragen am Tag und ist für nicht gewerbliche Nutzung gedacht. Der Schlüssel wird verschlüsselt gespeichert und nie wieder angezeigt.") ~ (" " ~ _("Ein Schlüssel ist gespeichert. Leer lassen, um ihn zu behalten.") if scan_key_set else ""), cls="sub", dep="scan_enabled") %}<input type="password" name="scan_key" autocomplete="off" data-clear="1" data-saved="•••••••••••• {{ _("gespeichert") }}" placeholder="{% if scan_key_set %}•••••••••••• {{ _("gespeichert") }}{% endif %}">{% endcall %}
+      {{ kit.switch("scan_enabled", d.scan_enabled, _("Dateien gegen eine Online-Datenbank bekannter Schadsoftware prüfen"), _("Nach dem Senden fragt die App die Datenbank im Hintergrund nach den Prüfsummen der Dateien, höchstens 450 am Tag. Kennt die Datenbank die Datei als Schadsoftware, sperrt die App sie: Niemand kann sie mehr laden, Absender und Empfänger sehen den Grund.")) }}
+      {% call kit.row(_("Zugangsschlüssel"), _("Ein API-Schlüssel von VirusTotal. Die App fragt höchstens 450 Dateien am Tag ab. Der Schlüssel wird verschlüsselt gespeichert und nie wieder angezeigt.") ~ (" " ~ _("Ein Schlüssel ist gespeichert. Leer lassen, um ihn zu behalten.") if scan_key_set else ""), cls="sub", dep="scan_enabled") %}<input type="password" name="scan_key" autocomplete="off" data-clear="1" data-saved="•••••••••••• {{ _("gespeichert") }}" placeholder="{% if scan_key_set %}•••••••••••• {{ _("gespeichert") }}{% endif %}">{% endcall %}
       {% call kit.row(_("Sperren ab so vielen Meldungen"), _("So viele Prüfprogramme der Datenbank müssen die Datei als Schadsoftware melden. Einzelne Fehlalarme kommen vor."), cls="sub", dep="scan_enabled") %}<input type="number" name="scan_min" min="1" max="50" required value="{{ d.scan_min }}">{% endcall %}
     {% endcall %}
     {% if d.scan_enabled and not scan_key_set %}<p class="notice">{{ _("Ohne Zugangsschlüssel wird nichts geprüft.") }}</p>{% endif %}

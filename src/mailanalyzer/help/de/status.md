@@ -65,8 +65,11 @@ gefundenen Änderungen.
 
 ## Backup {#backup}
 
-Admins sehen hier Zielordner, letzten und nächsten Lauf, die letzte Prüfung sowie die Knöpfe
-**Jetzt sichern** und **Backup prüfen**. Mehr unter [Backup](backup#wiederherstellungstest).
+Admins sehen hier Zielordner, letzten und nächsten Lauf, die letzte Prüfung, das Vollbackup und die
+Knöpfe **Jetzt sichern**, **Backup prüfen**, **Originale zurückholen** und **Wiederherstellungstest**.
+Der Bereich lädt sich von selbst neu und sagt, von wann sein Stand ist. Der Punkt am Status-Symbol in
+der Menüleiste fasst den Zustand aller Backups zusammen. Mehr unter
+[Backup](backup#wiederherstellungstest).
 
 ## Über, Diagnose und Updates {#ueber}
 

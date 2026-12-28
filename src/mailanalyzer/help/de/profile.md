@@ -51,7 +51,8 @@ Hast du an deinem Gerät eingestellt, dass sich weniger bewegen soll, stehen all
 
 Besteht deine Anmeldung aus zwei Schritten, zeigt die Seite nach dem ersten Schritt dein Bild, deinen
 Namen und dein Farbthema. Daran siehst du, dass du bei deiner App bist. Vor dem ersten Schritt zeigt
-die Seite kein Bild, auch nicht, wenn du der einzige Benutzer bist.
+die Seite kein Bild und keinen Namen, auch nicht, wenn du der einzige Benutzer bist; dein Farbthema hat
+sie dann schon.
 
 [[warn]]
 Das Bild ist ein Zeichen zum Wiedererkennen, kein Schutz vor einer gefälschten Anmeldeseite. Eine

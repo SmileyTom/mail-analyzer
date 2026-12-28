@@ -300,7 +300,7 @@
         {% if multi_user %}
         <form method="post" action="/settings" class="ask-confirm" data-confirm="{{ _("Eigenes Backup-Passwort speichern? Deine Archive werden beim nächsten Lauf neu geschrieben.") }}">
           <input type="hidden" name="group" value="backup_user">
-          {% call kit.group(_("Mein Backup"), id="backup-own", note=_("Mit eigenem Passwort kann nur, wer es kennt, die Archive deiner Postfächer öffnen – auch der Admin nicht. Ohne Passwort sind deine Mails im Backup verloren, also im Passwortmanager aufbewahren. Nach einer Änderung werden deine Archive beim nächsten Lauf neu geschrieben.")) %}
+          {% call kit.group(_("Mein Backup"), id="backup-own", note=_("Mit eigenem Passwort öffnet die Archive deiner Postfächer nur, wer es kennt. Ein Admin sieht es in der App nicht; wer den Rechner der App betreibt, kann es aus der Datenbank und dem Schlüssel der App gewinnen. Ohne Passwort sind deine Mails im Backup verloren, also im Passwortmanager aufbewahren. Nach einer Änderung werden deine Archive beim nächsten Lauf neu geschrieben.")) %}
             {% if backup.enabled %}
             {% call kit.row(_("Ablageort"), _("Ein Admin sichert alle Postfächer täglich verschlüsselt. Deine landen im Backup-Ordner unter:"), tag="div") %}<span class="mono">{{ backup_folder }}</span>{% endcall %}
             {% else %}

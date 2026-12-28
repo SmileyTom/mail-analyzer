@@ -56,10 +56,9 @@ Die Seite zeigt, was das Gerät braucht:
 | Benutzername | dein Benutzername in der App |
 | Passwort | das Passwort des Geräts |
 
-- **iPhone und iPad** können CardDAV von Haus aus: In den Einstellungen des Geräts fügst du bei den
-  Konten der Kontakte ein Konto der Art **CardDAV** hinzu und trägst die vier Angaben ein.
-- **Android** bringt CardDAV nicht mit. Eine App dafür ergänzt es, zum Beispiel DAVx⁵: Dort meldest du
-  dich mit Adresse und Benutzername an. Als Adresse nimmst du die, die die Seite unter „Adresse, falls
+- **iPhone und iPad:** In den Einstellungen des Geräts fügst du bei den Konten der Kontakte ein Konto der
+  Art **CardDAV** hinzu und trägst die vier Angaben ein.
+- **Android:** In einer App für CardDAV meldest du dich mit Adresse und Benutzername an. Als Adresse nimmst du die, die die Seite unter „Adresse, falls
   das Gerät danach fragt“ zeigt. Danach wählst du das Adressbuch **Kontakte** aus (in der englischen Oberfläche **Contacts**).
 
 Zeigt das Gerät danach Kontakte doppelt, hat es sie noch aus einer anderen Quelle. In der Kontakte-App

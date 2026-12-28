@@ -385,7 +385,7 @@ Angabe für das ganze Adressbuch. Was du freigibst, steht sofort im Adressbuch d
 | löschen | blendet ihn nur bei sich aus | löscht für alle; er liegt dann in deinem [Papierkorb](#papierkorb) |
 | weitergeben | nein | nein |
 
-Geteilt werden Name, Vor- und Nachname, Firma, Geburtstag, E-Mail-Adressen, Telefonnummern, Anschriften,
+Geteilt werden Name, Vor- und Nachname, Titel, Namenszusatz, Spitzname, Firma, Position, Geburtstag, E-Mail-Adressen, Telefonnummern, Anschriften,
 Webseiten und Foto. **Notizen werden nie geteilt.** Ganze Domains bleiben bei dir.
 
 - **Erwartete Bestätigung mitgeben** (Voreinstellung an): Der Empfänger bekommt auch, wie Mails der Adressen

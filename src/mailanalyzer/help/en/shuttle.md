@@ -71,10 +71,11 @@ If one of the recipients is not a user of this installation, or one of them is i
 ordinary attachments: in Shuttle all receivers of a transfer see each other. If they
 are too large for that, send them in a mail of their own, only to the users here.
 
-If you undo sending right away, nobody sees the files; they wait with the draft again. If you delete the
+If you undo sending right away, the files disappear for the receivers and wait with the draft again.
+Whoever had Shuttle open in those seconds may already have seen or fetched them. If you delete the
 draft, the app deletes its files too.
 
-What happens without your doing you set on the page **Shuttle** under **When writing a mail**: always by
+What happens without your doing you set on the page **Shuttle** in its settings (the cogwheel) under **When writing a mail**: always by
 Shuttle, only for files that are too large for a mail, or never by itself. There you also decide whether the
 mail gives the names of the files. Without the names it only gives their number and size.
 
@@ -89,8 +90,8 @@ You learn in three ways that something is waiting for you:
 
 A click on a file fetches it. The sender then sees that you got it.
 
-The app shows the files only under a mail it wrote itself for this transfer and that comes from the sender
-of the transfer. A mail that merely looks like it gets no files shown.
+The app shows the files only under a mail it wrote itself for this transfer and whose sender address
+belongs to the sender of the transfer. A mail that merely looks like it gets no files shown.
 
 ## Viewing, and fetching everything at once {#ansehen}
 
@@ -111,14 +112,19 @@ not shown. Viewing a file counts as having fetched it for the sender.
 
 ## What Shuttle does not take {#abgelehnt}
 
-Shuttle refuses programs, scripts, shortcuts, disk images and documents with macros. The message names the
-pattern that applied, for example `*.exe`. Shuttle also tells programs by their content: a program that calls
-itself `holiday.jpg` is refused as well. Archives such as ZIP are taken and not opened.
+Shuttle refuses the common kinds of programs, scripts, shortcuts, disk images and documents with macros – by
+the name of the file. The message names the pattern that applied, for example `*.exe`. The most widespread
+kinds of programs Shuttle also tells by the beginning of their content: such a program that calls itself
+`holiday.jpg` is refused as well. Archives such as ZIP are taken and not opened.
+
+The list protects against mistakes. It is no virus protection: a document with macros under another name, or
+a script that is not on the list, gets through.
 
 An admin decides which patterns apply.
 
 If an admin switched on the check against an online database of known malware, the app asks it about the
-checksum of each file after sending. The file itself, its name and the people involved do not leave the app.
+checksums of the files after sending – in the background, each file once and at most 450 a day. So a file
+may already have been fetched before the answer is there. The file itself, its name and the people involved do not leave the app.
 If the database knows a file as malware, it is blocked for everybody, and the reason is shown with the file.
 If nothing is shown, that does not mean "checked and clean": the database simply does not know most files of
 your own.
@@ -205,12 +211,12 @@ transfer, with or without a notification.
 
 ## Space {#platz}
 
-Under **Quick sharing** you see how much of your space is used and how large one file may be. What counts
-is what you have sent and what is not over its time yet. An admin sets the limits.
+Below the field for sending you see how much of your space is used and how large one file may be. Every file
+you have uploaded counts until it is over its time or deleted – also in a transfer you have not sent yet. An admin sets the limits.
 
 ## History {#verlauf}
 
-At the bottom of the page, **History** lists what happened to your transfers: sent, received, fetched,
+In the **settings for Shuttle** (the cogwheel on the page), **History** lists what happened to your transfers: sent, received, fetched,
 removed, over its time. Only you see your history.
 
 ## How the files are stored {#speicher}
@@ -240,7 +246,7 @@ Under [Settings → Shuttle](/settings/shuttle):
   Switched off, every file is only a download.
 - **Photos in HEIC:** preview and "download as JPG" exist for them only when the app is built with the extra
   for it: with Docker `MA_HEIC=1` in the file `.env` and a new build, otherwise `pip install "mail-analyzer[heic]"`.
-  It is not included by default because its ready-made packages contain parts under LGPL and GPL. Without it,
+  For licence reasons it is not included by default. Without it,
   HEIC photos are downloads like any other file.
 - **Unwanted files:** the built-in list of patterns, what is refused in addition and what is taken anyway.
   The check can be switched off there altogether.
@@ -270,7 +276,11 @@ a store that speaks WebDAV. That is an open protocol many online stores and own 
   store, a new one has to wait a little.
 - If the store cannot be reached, what lies in the local cache stays available. The settings show whether
   the store was all right last time.
-- In the folder the app only touches what it put there itself.
+- In the folder the app only touches what is named like its own pieces; other files stay untouched. Use
+  the folder for this one installation only: a second one using the same folder takes the pieces of the
+  first for leftovers of its own and deletes them.
+- If you switch the WebDAV store off, the app no longer tidies up there. What still lies there stays,
+  encrypted; delete the folder by hand then.
 
 **Free space.** If the store lies on another drive of the computer than the app, the app may not be told
 that drive's free space. The settings then say so, and “Free space that has to stay” is not checked;

@@ -5,6 +5,12 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Texts and help put right.** What the list of unwanted files in Shuttle does and does not do, how
+  the look-up of known malware works (in the background, at most 450 files a day), what counts
+  towards your space, what happens in a WebDAV store that is shared or switched off, who can get at a
+  backup password of your own, and what is shared with a contact are now said as they are. The help
+  for Shuttle, backup and the status page follows the pages as they are today. Messages no longer
+  name the system a refused program is for.
 - **A shared contact no longer takes a warning away by itself.** A contact another user shares
   with you is in your address book without your doing. Until you say **I know this contact** on its
   page, mail from its addresses is checked like mail from a sender who is not in the address book:
