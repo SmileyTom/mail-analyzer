@@ -164,7 +164,7 @@ def parse_received(value: str) -> dict:
             date = parsedate_to_datetime(date_part.strip())
             if date is not None and date.tzinfo is None:
                 date = date.replace(tzinfo=timezone.utc)
-        except (TypeError, ValueError, IndexError):
+        except (TypeError, ValueError, IndexError, OverflowError):
             date = None
     hop["date"] = date.isoformat() if date else None
     hop["public_ip"] = bool(hop["from_ip"] and _is_public(hop["from_ip"]))

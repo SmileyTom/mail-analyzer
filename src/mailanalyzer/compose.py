@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from .config import AppConfig, ComposeConfig, Identity
 from .models import Message, Outgoing
-from .parsing import extract_body, raw_headers, decode_header_value
+from .parsing import decode_header_value, drop_elements, extract_body, raw_headers, strip_tags
 from .search import ESC, contains_pattern
 
 REPLY_MODES = ("reply", "reply_all")
@@ -129,11 +129,11 @@ def forward_subject(subject: str) -> str:
 
 # --------------------------------------------------------------------- body
 def html_to_text(value: str) -> str:
-    value = re.sub(r"(?is)<(style|script|head)[^>]*>.*?</\1>", " ", value)
+    value = drop_elements(value, ("style", "script", "head"))
     value = re.sub(r"(?i)<br\s*/?>", "\n", value)
     value = re.sub(r"(?i)</(p|div|li|tr|h[1-6]|blockquote|table)>", "\n", value)
-    value = re.sub(r"(?i)<li[^>]*>", "• ", value)
-    value = re.sub(r"<[^>]+>", "", value)
+    value = re.sub(r"(?i)<li\b[^<>]*>", "• ", value)
+    value = strip_tags(value, "")
     value = _html.unescape(value).replace("\xa0", " ")
     value = re.sub(r"[ \t]+\n", "\n", value)
     return re.sub(r"\n{3,}", "\n\n", value).strip()
@@ -162,7 +162,7 @@ def _first(h: dict[str, list[str]], name: str) -> str:
 def _date_label(h: dict[str, list[str]], lang: str) -> tuple[str, str]:
     try:
         dt = parsedate_to_datetime(_first(h, "date")).astimezone()
-    except (TypeError, ValueError, IndexError):
+    except (TypeError, ValueError, IndexError, OverflowError, OSError):
         return "", ""
     return (dt.strftime("%d.%m.%Y") if lang == "de" else dt.strftime("%Y-%m-%d")), dt.strftime("%H:%M")
 

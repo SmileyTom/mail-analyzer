@@ -20,6 +20,40 @@ from email.message import EmailMessage, Message
 from email.utils import getaddresses, parsedate_to_datetime
 
 _WS = re.compile(r"\s+")
+# Tags without "<" inside: a run of "<" is given up at the next one, so the time stays
+# linear in the size of the text (SR8 B8-17; "<[^>]+>" needed quadratic time).
+_TAG = re.compile(r"<[^<>]+>")
+
+
+def strip_tags(value: str, repl: str = " ") -> str:
+    """HTML without its tags. Linear in the size of the input."""
+    return _TAG.sub(repl, value)
+
+
+def drop_elements(value: str, names: tuple[str, ...], repl: str = " ") -> str:
+    """HTML without the named elements and what they contain (style, script …).
+
+    Linear in the size of the input: an element that is never closed is searched
+    for its end once, not once for every time it is opened."""
+    opener = re.compile(r"<(%s)\b[^<>]*>" % "|".join(names), re.I)
+    closers = {n: re.compile(r"</%s\s*>" % n, re.I) for n in names}
+    out: list[str] = []
+    pos = scan = 0
+    unclosed: set[str] = set()
+    while len(unclosed) < len(names):
+        m = opener.search(value, scan)
+        if m is None:
+            break
+        name = m.group(1).lower()
+        end = None if name in unclosed else closers[name].search(value, m.end())
+        if end is None:
+            unclosed.add(name)
+            scan = m.end()
+            continue
+        out += (value[pos:m.start()], repl)
+        pos = scan = end.end()
+    out.append(value[pos:])
+    return "".join(out)
 
 
 def _decode(value: object) -> str:
@@ -180,7 +214,16 @@ def _parse_date(value: str) -> datetime | None:
         return None
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
-    return dt
+    try:
+        year = dt.astimezone(timezone.utc).year
+    except (OverflowError, ValueError):
+        return None
+    # A Date header is whatever the sender wrote. Far outside this range it cannot be
+    # shown in local time, nor read back from every database (SR8 B8-11): no date then.
+    return dt if _YEARS[0] <= year <= _YEARS[1] else None
+
+
+_YEARS = (1970, 2100)
 
 
 @dataclass
@@ -228,7 +271,7 @@ def summarize(raw: bytes) -> Summary:
     else:
         html = next((p for p in parts if p.content_type == "text/html" and not p.is_attachment), None)
         if html is not None:
-            s.snippet = _WS.sub(" ", re.sub(r"<[^>]+>", " ", html.text()))[:300]
+            s.snippet = _WS.sub(" ", strip_tags(html.text()))[:300]
     for name in ("subject", "from_name", "from_addr", "to_addrs", "message_id", "snippet"):
         setattr(s, name, clean_text(getattr(s, name)))
     return s
@@ -453,8 +496,7 @@ def body_text(raw: bytes, limit: int = 100_000) -> str:
     if body.text:
         text = body.text
     elif body.html:
-        text = re.sub(r"<(style|script)[^>]*>.*?</\1>", " ", body.html, flags=re.S | re.I)
-        text = re.sub(r"<[^>]+>", " ", text)
+        text = strip_tags(drop_elements(body.html, ("style", "script")))
         import html as _html
         text = _html.unescape(text)
     else:

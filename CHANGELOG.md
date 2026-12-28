@@ -82,6 +82,12 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   **Recently deleted** stays visible beside it while it holds something.
 - Fixed: on the address book's list and on a contact's page the menu bar showed no profile
   picture.
+- **A mail can no longer stop the list or the worker.** A `Date` header far outside our time (the
+  year 9999, say) is now treated as no date – before, such a mail made the mail list answer with an
+  error and, on Postgres, ended the analysis of all new mails. Dates already stored that way are
+  cleared when updating; the date of delivery stays. A failure with one mail no longer ends the
+  analysis of the others. And an HTML mail made of nothing but `<` characters no longer holds up
+  the worker: preview line, search text and the quoted text of a reply are now made in linear time.
 
 ## 1.11.0 – 2026-12-26
 

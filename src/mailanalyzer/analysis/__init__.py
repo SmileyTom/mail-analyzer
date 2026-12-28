@@ -264,13 +264,30 @@ class AnalysisRunner:
             self.analyze_message(message_id)
         except Exception:
             log.exception("analysis of message %s failed", message_id)
+            self._give_up(message_id)
+
+    def _give_up(self, message_id: int) -> None:
+        """Mark a mail whose analysis failed, so that it is not tried forever.
+
+        Never raises: one mail that cannot even be read back from the database must
+        not end the analysis of all others (SR8 B8-11)."""
+        try:
             with session_scope(self.factory) as s:
                 msg = s.get(Message, message_id)
-                if msg is not None:  # don't retry forever
+                if msg is not None:
                     s.add(AnalysisResult(message_id=message_id, module="pipeline", status="error",
                                          summary="Analyse fehlgeschlagen, siehe Worker-Log",
                                          created_at=utcnow()))
                     msg.analysis_version = PIPELINE_VERSION
+            return
+        except Exception:
+            log.exception("could not mark message %s as failed", message_id)
+        try:        # without loading the row
+            with session_scope(self.factory) as s:
+                s.execute(update(Message).where(Message.id == message_id)
+                          .values(analysis_version=PIPELINE_VERSION))
+        except Exception:
+            log.exception("could not skip message %s", message_id)
 
     def cleanup_uploads(self, everything: bool = False) -> int:
         """Remove uploads older than the retention period – or all of them.
@@ -340,7 +357,11 @@ class AnalysisRunner:
                     except Exception:
                         log.exception("upload cleanup failed")
                     last_cleanup = utcnow()
-                ids = self.pending()
+                try:
+                    ids = self.pending()
+                except Exception:               # database away: wait, then try again
+                    log.exception("analysis: reading the queue failed")
+                    ids = []
                 if not ids:
                     for _ in range(10):         # up to 10 s, less when new mail came in (wake())
                         if stop.is_set() or _WAKE.is_set():
@@ -348,4 +369,8 @@ class AnalysisRunner:
                         _WAKE.wait(1)
                     _WAKE.clear()
                     continue
-                list(pool.map(self._safe, ids))
+                try:
+                    list(pool.map(self._safe, ids))
+                except Exception:               # _safe does not raise; this thread must not end
+                    log.exception("analysis round failed")
+                    stop.wait(5)

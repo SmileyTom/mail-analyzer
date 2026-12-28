@@ -727,7 +727,10 @@ def fmt_dt(dt: datetime | None, short: bool = False, with_time: bool = False) ->
         return ""
     if dt.tzinfo is None:  # SQLite drops the zone; values are stored as UTC
         dt = dt.replace(tzinfo=timezone.utc)
-    local = dt.astimezone()
+    try:
+        local = dt.astimezone()
+    except (OverflowError, ValueError, OSError):   # a date at the edge of what can be shown (SR8 B8-11)
+        local = dt
     if short:
         now = datetime.now().astimezone()
         if local.date() == now.date():
