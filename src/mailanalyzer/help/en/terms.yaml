@@ -748,6 +748,27 @@ shuttle:
     encrypted with the app and are deleted when their time is over.
   more: shuttle
 
+shuttle-admin:
+  title: Setting up Shuttle
+  text: >-
+    An admin decides here whether Shuttle is offered, how much space and how long files stay, what
+    is refused and where the files are stored.
+  more: shuttle#admin
+
+backup-status:
+  title: State of the backup
+  text: >-
+    Last and next run, the last check and the state of each mailbox. From here you can start a run,
+    check the backup and run a restore test.
+  more: backup#wiederherstellungstest
+
+backup-full:
+  title: Full backup of the installation
+  text: >-
+    One more encrypted archive with the whole database and the key of the app. After a failure it
+    restores the installation into an empty one.
+  more: backup#vollbackup
+
 profile:
   title: Profile
   text: >-

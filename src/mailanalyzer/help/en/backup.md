@@ -45,7 +45,7 @@ also takes the newest archive of every address book: it is tested completely and
 
 ## Switching it on {#einschalten}
 
-Easiest in the setup assistant. Later under [Settings → Backup](/settings?tab=backup) (admins
+Easiest in the setup wizard. Later under [Settings → Backup](/settings?tab=backup) (admins
 only):
 
 - switch on **Encrypted backup of all mailboxes**,
@@ -130,9 +130,9 @@ The number at the dot says how many things are not fine; hover over it to read t
 and red a click leads straight to the backup section. A full backup that is switched off is a
 choice and does not colour the dot.
 
-**The page keeps itself up to date:** the backup section fetches itself again every 60 seconds, and
+**The page keeps itself up to date:** the backup section reloads itself every 60 seconds, and
 every 5 seconds while something runs or is asked for. Its head says what time the state is from. If
-the page cannot fetch for a while – you are signed out, the app restarts – it highlights that and
+the page cannot reload for a while – you are signed out, the app restarts – it highlights that and
 the dot turns grey, so that an old green does not reassure.
 
 
@@ -150,7 +150,7 @@ admin switches it on under [Settings → Backup](/settings?tab=backup#backup-ful
   app), the file `config.yaml` and the settings from the environment that are no secrets.
 - It does not hold the originals of the mails (they are in the archives of the mailboxes), the files
   of [Shuttle](shuttle) and the country and network data (the app loads those again).
-- Unlike the archives of the mailboxes, a full backup can only be read in with this app, in the
+- Unlike the archives of the mailboxes, a full backup can only be restored with this app, in the
   setup wizard of a new installation ([After a failure](#ausfall)).
 
 ### Who can read it {#vollbackup-inhalt}
@@ -195,7 +195,7 @@ If you switch the full backup off, the archives already written stay where they 
 **Verify backup** on the [status page](status#backup) also takes the newest full backup: the app
 tests the archive as a whole and compares every table in it with the checksum and the number of
 rows the archive itself states. That shows it is readable, complete and unchanged. It is not a
-restore test: whether the state can be read into a database is not checked by this step.
+restore test: whether the state can be restored into a database is not checked by this step.
 
 That is what the **restore test** on the status page checks: the app reads the newest full backup
 in completely as a trial – schema, every row, counters, the steps up to the state of this version –
@@ -203,13 +203,13 @@ into a place of its own in the database, and removes it again afterwards. Nothin
 installation, and no key is written. The test takes a few minutes and needs about as much room as
 the database for a while. It only takes a full backup that is on the computer.
 
-### After a failure: reading it in {#ausfall}
+### After a failure: restoring {#ausfall}
 
-A full backup can be read into a **new, empty installation** – not into one that already has
+A full backup can be restored into a **new, empty installation** – not into one that already has
 mails, mailboxes or contacts – and only into the same kind of database it comes from (PostgreSQL or
 SQLite).
 
-1. Install the app anew, in the same or a newer version than the old one. An older version
+1. Install the app again, in the same or a newer version than the old one. An older version
    refuses the backup and names the version it needs.
 2. Open the setup wizard and choose **Restore from a full backup** on the first page. If you put the installation up again with its old files (`config.yaml`), the
    wizard does not start by itself: then open `http://localhost:8080/setup?step=restore` on the
@@ -231,15 +231,15 @@ What you should know:
   and recovery codes always work.
 - **All sessions end.** Every user signs in again.
 - **Nothing is done twice.** A mail that was waiting to be sent when the backup was written is not
-  sent; its draft is open again. An action in a mailbox that was still to do is not made up for.
+  sent; its draft is open again. An action in a mailbox that was still pending is not carried out later.
 - **Mails deleted since then** appear under “Deleted on server” after the next synchronisation.
-- **The originals of the mails** are not in the full backup. After reading it in, the app knows all
+- **The originals of the mails** are not in the full backup. After the restore, the app knows all
   mails with text, analysis and tags; for attachments, source and a new analysis it needs the
   originals from the archives of the mailboxes – see [Bring originals back](#originale). While they
   are missing, the app leaves the existing archives unchanged and reports the mailboxes as not
   backed up.
 - **Shuttle files** are not in the backup. The app removes transfers whose files are missing and
-  notes that in the record.
+  notes that in the history.
 - If the new installation runs with a key from the environment (`MA_SECRET_KEY`), it has to be the
   one of the old installation; otherwise the app refuses the backup.
 - Behind a reverse proxy with a size limit the upload fails. Then open the app directly on the
@@ -249,13 +249,13 @@ What you should know:
 
 **Bring originals back** on the [status page](status#backup) brings the originals of the mails back
 from the archives of the mailboxes into the app. It is meant for the time after a full backup was
-read in, or after the data folder was lost.
+restored, or after the data folder was lost.
 
 - Only what the app knows and lacks is fetched. What is there already stays untouched; the run can
   be repeated as often as needed.
 - Every mail is compared with its checksum before it is stored. What does not match is not taken,
   and counted.
-- The backup folder has to be mounted in the new installation and **lie completely on the
+- The backup folder has to be mounted in the new installation and **be completely on the
   computer**. The run skips archives that are only in the cloud storage and names them; load the
   folder onto the computer and start it again.
 - The passwords of the archives come back with the full backup, also backup passwords of users'
@@ -271,7 +271,7 @@ read in, or after the data folder was lost.
 
 ## Backup folder in a cloud storage {#cloud}
 
-If the target folder lies in a folder that a cloud storage keeps in sync with your computer, the
+If the target folder is in a folder that a cloud storage keeps in sync with your computer, the
 archives also exist outside the computer. Many of these services can take files off the computer to
 save space: the file stays visible in the folder, but its content is only in the cloud and is
 loaded again when it is opened. The backup copes with that.

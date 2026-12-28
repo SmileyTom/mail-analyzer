@@ -5,6 +5,10 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Help reachable from three more pages, and one set of words.** Settings → Shuttle, the full
+  backup in the settings and the backup section of the status page have the small “?”. The English
+  texts say *download*, *time limit*, *recipient*, *restore* and *sync* throughout; the German ones
+  *geladen* and *Gerätepasswort*.
 - **Sharing contacts: three changes.** The receiver decides for each user whether tags that come
   along become tags of their own (Sharing contacts → *Tags from …*, on by default). Who ended
   sharing asks again instead of connecting alone; the other one accepts. A user who was disabled

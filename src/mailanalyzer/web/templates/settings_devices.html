@@ -64,7 +64,7 @@
     <tr><th>{{ _("Art des Kontos") }}</th><td>CardDAV</td></tr>
     <tr><th>{{ _("Server") }}</th><td><code>{{ server }}</code> <button type="button" class="copy-now link small" data-copy="{{ server }}">{{ _("Kopieren") }}</button></td></tr>
     <tr><th>{{ _("Benutzername") }}</th><td><code>{{ me.username if me else login_user }}</code></td></tr>
-    <tr><th>{{ _("Passwort") }}</th><td>{{ _("das Passwort des Geräts von oben") }}</td></tr>
+    <tr><th>{{ _("Passwort") }}</th><td>{{ _("das Gerätepasswort von oben") }}</td></tr>
     <tr><th>{{ _("Adresse, falls das Gerät danach fragt") }}</th><td><code>{{ address }}</code> <button type="button" class="copy-now link small" data-copy="{{ address }}">{{ _("Kopieren") }}</button></td></tr>
   </table>
   <p class="muted small">{{ _("Schritt für Schritt für Telefone und Tablets:") }} <a href="/help/devices">{{ _("Geräte verbinden") }}</a></p>

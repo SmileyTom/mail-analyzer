@@ -60,7 +60,7 @@ Die Seite zeigt, was das Gerät braucht:
 | Art des Kontos | CardDAV |
 | Server | der Name, unter dem du die App öffnest |
 | Benutzername | dein Benutzername in der App |
-| Passwort | das Passwort des Geräts |
+| Passwort | das Gerätepasswort |
 
 - **iPhone und iPad:** In den Einstellungen des Geräts fügst du bei den Konten der Kontakte ein Konto der
   Art **CardDAV** hinzu und trägst die vier Angaben ein.

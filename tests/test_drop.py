@@ -1417,7 +1417,7 @@ def test_a_reminder_before_a_transfer_ends(two):  # noqa: F811
         [(1, "sender", "Anna", 1), (2, "recipient", "admin", 1)]
     mine, theirs = notify._text([rows[0]], "full", "de"), notify._text([rows[1]], "full", "de")
     assert mine["title"] == "Shuttle: Dateien laufen bald ab" and mine["url"] == f"/shuttle/t/{token}"
-    assert re.fullmatch(r"Deine Sendung an Anna läuft am \d\d\.\d\d\. ab und wurde noch nicht von allen abgeholt\.", mine["body"])
+    assert re.fullmatch(r"Deine Sendung an Anna läuft am \d\d\.\d\d\. ab und wurde noch nicht von allen geladen\.", mine["body"])
     assert re.fullmatch(r"Die Dateien von admin sind noch bis \d\d\.\d\d\. verfügbar\.", theirs["body"])
     assert notify._text([rows[1]], "none", "en")["body"] == "Files in Shuttle are available for a short time only."
     assert notify._text([rows[0]], "none", "de")["body"].startswith("Eine deiner Sendungen läuft bald ab")

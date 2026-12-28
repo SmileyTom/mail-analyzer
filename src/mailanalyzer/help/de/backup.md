@@ -248,7 +248,7 @@ Was du wissen solltest:
   Originale aus den Archiven der Postfächer – siehe [Originale zurückholen](#originale). Solange
   sie fehlen, lässt die App die vorhandenen Archive unverändert und meldet die Postfächer als
   nicht gesichert.
-- **Dateien von Shuttle** sind nicht im Backup. Übertragungen, deren Dateien fehlen, entfernt die
+- **Dateien von Shuttle** sind nicht im Backup. Sendungen, deren Dateien fehlen, entfernt die
   App und vermerkt das im Verlauf.
 - Läuft die neue Installation mit einem Schlüssel aus der Umgebung (`MA_SECRET_KEY`), muss es
   der der alten sein; sonst lehnt die App das Backup ab.

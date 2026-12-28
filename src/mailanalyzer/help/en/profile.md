@@ -4,7 +4,7 @@ section: running
 order: 41
 keywords: [profile, profile picture, picture, photo, avatar, initials, display name, name, upload, moving, animated, GIF, sign-in, menu bar]
 summary: >-
-  Every user has a profile with a picture and a display name. The picture stands in the menu bar,
+  Every user has a profile with a picture and a display name. The picture appears in the menu bar,
   next to your name where other users see it, and on the sign-in page.
 ---
 
@@ -25,7 +25,7 @@ same for you. **No picture, show my initials** takes you back there.
 With **Upload your own picture** you take a photo or a graphic from your device. Which kinds of file
 and which size are possible is written right below the button.
 
-The app does not keep the file but draws the picture anew:
+The app does not keep the file but redraws the picture:
 
 - It cuts a square from the middle and makes it smaller.
 - What else the file contains, such as the place it was taken, the camera or the date, is not stored.
@@ -34,7 +34,7 @@ The app does not keep the file but draws the picture anew:
 
 ## Where the picture appears {#wo}
 
-| Place | What stands there |
+| Place | What is shown there |
 |---|---|
 | Menu bar | your picture, small and still; a click leads to the profile |
 | Profile page | your picture large; a moving one moves |

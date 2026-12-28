@@ -755,6 +755,27 @@ shuttle:
     liegen verschlüsselt bei der App und werden gelöscht, wenn ihre Frist abgelaufen ist.
   more: shuttle
 
+shuttle-admin:
+  title: Shuttle einrichten
+  text: >-
+    Ein Admin legt hier fest, ob es Shuttle gibt, wie viel Platz und wie lange Dateien bleiben, was
+    abgelehnt wird und wo die Dateien liegen.
+  more: shuttle#admin
+
+backup-status:
+  title: Stand des Backups
+  text: >-
+    Letzter und nächster Lauf, die letzte Prüfung und der Stand je Postfach. Von hier aus lässt sich
+    ein Lauf starten, das Backup prüfen und ein Wiederherstellungstest machen.
+  more: backup#wiederherstellungstest
+
+backup-full:
+  title: Vollbackup der Installation
+  text: >-
+    Ein weiteres verschlüsseltes Archiv mit der ganzen Datenbank und dem Schlüssel der App. Damit
+    lässt sich die Installation nach einem Ausfall in eine leere Installation zurückspielen.
+  more: backup#vollbackup
+
 profile:
   title: Profil
   text: >-

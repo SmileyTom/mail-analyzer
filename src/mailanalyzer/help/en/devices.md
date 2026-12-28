@@ -9,7 +9,7 @@ summary: >-
 ---
 
 The app can offer your [address book](contacts) to your devices. The contacts app of the device then
-shows the contacts [you provide for it](#auswahl), and changes travel in both directions. The exchange runs directly
+shows the contacts [you provide for it](#auswahl), and changes travel in both directions. Syncing runs directly
 between device and app, using an open method called CardDAV; no other service is involved.
 
 ## Switching it on {#einschalten}
@@ -59,7 +59,7 @@ The page shows what the device needs:
 | Kind of account | CardDAV |
 | Server | the name under which you open the app |
 | User name | your user name in the app |
-| Password | the password of the device |
+| Password | the device password |
 
 - **iPhone and iPad:** in the settings of the device you add an account of the kind **CardDAV** to the
   accounts of the contacts and enter the four details.
@@ -69,7 +69,7 @@ The page shows what the device needs:
 If the device shows contacts twice afterwards, it still has them from another source. In the contacts
 app of the device you set which accounts it shows and in which one new contacts land.
 
-## What is exchanged {#umfang}
+## What is synced {#umfang}
 
 Name with given and family name, organisation, job title, e-mail addresses, telephone numbers, postal
 addresses, web pages, birthday, note and photo.
@@ -79,7 +79,7 @@ addresses, web pages, birthday, note and photo.
 | new contact | is in the address book; its e-mail addresses get “Learn automatically” |
 | contact changed | What the device has replaces what was there. |
 | contact deleted | stays under [Recently deleted](contacts#papierkorb) for 30 days |
-| photo set | The app draws it anew and makes it smaller. A picture it cannot read is left out. |
+| photo set | The app redraws it and makes it smaller. A picture it cannot read is left out. |
 | photo removed | The contact has no photo in the app either. |
 
 What only the app knows, devices do not see: the [expected authentication](contacts#erwartung),
@@ -92,7 +92,7 @@ contact: if a device enters the address again, it applies again.
 - A device cannot remove an e-mail address it was never given.
 - If a device enters an e-mail address that already belongs to another contact, it stays there.
 - Additional details of a device for which the app has no field are kept and given back to the devices,
-  and so are categories. A middle name then stands with the given name, and of an organisation with a
+  and so are categories. A middle name then goes with the given name, and of an organisation with a
   department the organisation stays.
 - Groups you make on the device are kept by the app for your devices. You do not see them in the app.
 - Contacts somebody [shares with you for reading](contacts#teilen) and that you provide are in a second address book
@@ -117,7 +117,7 @@ small, even if the app knows many contacts.
 In addition:
 
 - A contact you make on a device is provided from the start, whatever the setting for new contacts says.
-- If you take a contact off the devices, they remove it with the next exchange. In the app it stays as it
+- If you take a contact off the devices, they remove it with the next sync. In the app it stays as it
   is; it does not go to the trash. If a device still changes it before it has heard of that, the app
   refuses.
 - If you merge contacts of which one is provided, the merged contact is provided, too.

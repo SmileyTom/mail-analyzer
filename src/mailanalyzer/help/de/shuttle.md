@@ -23,7 +23,7 @@ Die Seite **Shuttle** zeigt links deine Unterhaltungen und rechts, was in der ge
 - **Gruppen:** Sendest du an mehrere zugleich, entsteht daraus eine Gruppe. Sie bleibt in deiner Liste, auch
   wenn ihre letzte Sendung abgelaufen ist. Ist sie leer, kannst du sie aus der Liste entfernen; sie kommt
   mit der nächsten Sendung wieder. Wer eine Sendung an mehrere bekommt, sieht sie in derselben Gruppe.
-- **Verlauf:** Jede Sendung ist ein Kasten, deine rechts, erhaltene links, die neueste unten. Abgelaufenes
+- **In der Unterhaltung:** Jede Sendung ist ein Kasten, deine rechts, erhaltene links, die neueste unten. Abgelaufenes
   und Gelöschtes verschwindet auch hier.
 - **Neue Sendung an mehrere:** Personen ankreuzen, **Öffnen**. Gibt es die Gruppe schon, landest du dort.
 
@@ -90,7 +90,7 @@ Du erfährst auf drei Wegen, dass etwas für dich bereitliegt:
 - **Menüleiste und Seitenleiste:** Bei **Shuttle** steht, wie viele Sendungen du noch nicht geladen hast.
 - **Benachrichtigung**, wenn du eine eingerichtet hast.
 
-Ein Klick auf eine Datei lädt sie. Der Absender sieht danach, dass du sie geholt hast.
+Ein Klick auf eine Datei lädt sie. Der Absender sieht danach, dass du sie geladen hast.
 
 Die App zeigt die Dateien nur unter einer Mail, die sie selbst für diese Sendung geschrieben hat und deren
 Absenderadresse zum Absender der Sendung gehört. Eine Mail, die nur so aussieht, bekommt keine Dateien angezeigt.
@@ -204,7 +204,7 @@ Bevor Dateien ablaufen, erinnert dich die App mit einer [Benachrichtigung](notif
 eingerichtet hast:
 
 - als **Empfänger**, solange du nicht alle Dateien der Sendung geladen hast,
-- als **Absender**, solange ein Empfänger noch nichts abgeholt hat. Du kannst die Sendung dann verlängern.
+- als **Absender**, solange ein Empfänger noch nichts geladen hat. Du kannst die Sendung dann verlängern.
 
 Im Zahnrad unter **Vor Ablauf erinnern** stellst du die Erinnerung ab und wählst, wie lange vorher sie
 kommt: 1 bis 7 Tage, voreingestellt sind 2. Ab diesem Zeitpunkt ist die Restzeit an der Sendung

@@ -56,7 +56,7 @@
   {% if orphans|selectattr("archives")|list and backup_can_purge %}<p class="muted small">{{ _("Ohne Häkchen bleiben die Backup-Archive des Postfachs im Backup-Ordner liegen.") }}</p>{% endif %}
   {% endif %}
 
-  <h2 id="backup">{{ _("Backup") }}</h2>
+  <h2 id="backup">{{ _("Backup") }}{{ help_link("backup-status") }}</h2>
   {% include "_status_backup.html" %}
 
   <h2>{{ _("Letzte Synchronisationen") }}</h2>

@@ -9,7 +9,7 @@
     {% set nav_active = "shuttle" %}
     {% include "_settings_nav.html" %}
     <div class="settings-body">
-  <h2 class="settings-title">{{ _("Shuttle") }}</h2>
+  <h2 class="settings-title">{{ _("Shuttle") }}{{ help_link("shuttle-admin") }}</h2>
   {% if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
   <p class="s-intro">{{ _("Mit Shuttle geben Benutzer dieser Installation einander Dateien, ohne dass sie als Anhang einer Mail reisen. Die Dateien liegen verschlüsselt und ohne ihre Namen in einem eigenen Speicher und werden gelöscht, wenn ihre Frist abgelaufen ist.") }}</p>
   {% if why %}<p class="notice">{{ _(reason) }}</p>{% endif %}

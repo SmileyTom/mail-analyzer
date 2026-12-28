@@ -157,7 +157,7 @@
         <select name="remind_days">
           {% for n in range(1, 8) %}<option value="{{ n }}"{% if prefs.remind_days == n %} selected{% endif %}>{% if n == 1 %}{{ _("1 Tag") }}{% else %}{{ _("{n} Tage", n=n) }}{% endif %}</option>{% endfor %}
         </select></label>
-      <p class="muted small">{{ _("Die Erinnerung kommt als Benachrichtigung: für Dateien, die du noch nicht alle geladen hast, und für eigene Sendungen, die noch nicht jeder abgeholt hat. Ab diesem Zeitpunkt ist die Restzeit in der Unterhaltung hervorgehoben. Sendungen, die insgesamt nicht länger laufen als der gewählte Vorlauf, erinnern nicht.") }}</p>
+      <p class="muted small">{{ _("Die Erinnerung kommt als Benachrichtigung: für Dateien, die du noch nicht alle geladen hast, und für eigene Sendungen, die noch nicht jeder geladen hat. Ab diesem Zeitpunkt ist die Restzeit in der Unterhaltung hervorgehoben. Sendungen, die insgesamt nicht länger laufen als der gewählte Vorlauf, erinnern nicht.") }}</p>
     </form>
   </section>
 

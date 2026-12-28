@@ -225,7 +225,7 @@ EN: dict[str, str] = {
     "DMARC muss bestehen": "DMARC must pass",
     "DMARC bestanden": "DMARC passed", "signiert von": "signed by",
     "Datei zu groß (höchstens 5 MB)": "File too large (5 MB at most)",
-    "E-Mail-Adresse": "E-mail address",
+    "E-Mail-Adresse": "Email address",
     "Erwartet: {expected}. Der Absender ist trotzdem bestätigt (DMARC bestanden) – oft ein neuer Versanddienst, selten ein Angriff.": "Expected: {expected}. The sender is still confirmed (DMARC passed) – usually a new mailing service, rarely an attack.",
     "Erwartet: {expected}. Diese Mail: DMARC {dmarc}.": "Expected: {expected}. This message: DMARC {dmarc}.",
     "Erwartete Bestätigung": "Expected authentication",
@@ -1396,7 +1396,7 @@ EN: dict[str, str] = {
     'Das Passwort wird verschlüsselt in der Datenbank gespeichert.': 'The password is stored encrypted in the database.',
     'Die vollständige Adresse als Benutzername; IMAP ggf. in den Einstellungen freischalten.': 'The full address as user name; enable IMAP in the settings if needed.',
     'Dieses Postfach steht auch in config.yaml – solange es dort steht, gilt die Datei. Diese Kopie wird wirksam, sobald es aus config.yaml entfernt ist.': 'This mailbox is also in config.yaml – as long as it is there, the file applies. This copy takes effect once it is removed from config.yaml.',
-    'E-Mail-Adresse / Benutzername': 'E-mail address / user name',
+    'E-Mail-Adresse / Benutzername': 'Email address / user name',
     'Funktionen': 'Features',
     'GMX': 'GMX',
     'IMAP-Server': 'IMAP server',
@@ -2017,7 +2017,7 @@ EN.update({  # 1.8.0: AI as a second opinion on sign-ins
     'Die Dateien sind zusammen zu groß für eine Mail. Mit einem Empfänger in Bcc reisen Dateien als Anhang: In Shuttle sähen die anderen Empfänger, wer die Sendung noch bekommen hat.': 'Together the files are too large for a mail. With a recipient in Bcc, files travel as attachments: in Shuttle the other recipients would see who else got the transfer.',
     '{n} Dateien': '{n} files',
     'Belegt: {used} von {max}': 'Used: {used} of {max}',
-    'Wiederherstellungstest bestanden: eingespielt und wieder entfernt': 'Restore test passed: read in and removed again',
+    'Wiederherstellungstest bestanden: eingespielt und wieder entfernt': 'Restore test passed: restored and removed again',
     'Adresse oder Benutzername des WebDAV-Speichers sind geändert: Bitte gib auch das Passwort neu ein.': 'The address or user name of the WebDAV store has changed: please enter the password again, too.',
     'Nach dem Zurückspielen eines Backups nicht gesendet': 'Not sent after a backup was restored',
     'Nach dem Zurückspielen eines Backups nicht ausgeführt': 'Not carried out after a backup was restored',
@@ -2026,7 +2026,7 @@ EN.update({  # 1.8.0: AI as a second opinion on sign-ins
     'Die Prüfung konnte nicht laufen': 'The verification could not run',
     'Die letzte Prüfung hat bei {n} Adressbüchern Fehler gefunden': 'The last verification found errors in {n} address books',
     'Der letzte Wiederherstellungstest ist älter als 2 Tage': 'The last restore test is older than 2 days',
-    'Das Vollbackup wurde noch nie zur Probe eingespielt': 'The full backup has never been read in for a test',
+    'Das Vollbackup wurde noch nie zur Probe eingespielt': 'The full backup has never been restored as a test',
     'Backups nach jedem Lauf prüfen': 'Verify backups after every run',
     'Nach dem täglichen Lauf: pro Postfach ein Archiv vollständig testen und einige Mails mit den Originalen vergleichen, das neueste Archiv jedes Adressbuchs lesen und das neueste Vollbackup prüfen. Der Punkt am Status-Symbol zeigt dann den Stand der letzten Nacht.': 'After the daily run: fully test one archive per mailbox and compare some mails with the originals, read the newest archive of every address book and verify the newest full backup. The dot at the Status icon then shows the state of last night.',
     'Wiederherstellungstest nach jedem Lauf': 'Restore test after every run',
@@ -2083,11 +2083,11 @@ EN.update({  # 1.8.0: AI as a second opinion on sign-ins
     'freigegeben von {name}': 'shared by {name}',
     'Freigegeben von {name}': 'Shared by {name}',
     'ohne': 'without',
-    'Passt nicht zur aktuellen Auswahl': 'Does not fit the current choice',
+    'Passt nicht zur aktuellen Auswahl': 'Does not match the current selection',
     'Trifft auf alle angezeigten Kontakte zu – der Filter würde nichts ändern': 'True of all contacts shown – the filter would change nothing',
     'Trifft auf keinen der angezeigten Kontakte zu': 'True of none of the contacts shown',
     'Passwort kopieren': 'Copy the password',
-    'Kopieren': 'Copy', 'übernehmen': 'take over',
+    'Kopieren': 'Copy', 'übernehmen': 'use them',
     'Adresse kopieren': 'Copy the address',
     'Dieser Benutzer ist deaktiviert und kann sich nicht anmelden. Was ihr einander freigegeben habt, bleibt bestehen, bis du das Teilen beendest.': 'This user is disabled and cannot sign in. What you shared with each other stays until you end sharing.',
     'Tags von {name}': 'Tags from {name}',
@@ -2113,7 +2113,7 @@ EN.update({  # 1.8.0: AI as a second opinion on sign-ins
     'Dein ganzes Adressbuch ist für {name} freigegeben': 'Your whole address book is shared with {name}',
     'bearbeiten': 'edit',
     'Wiederherstellungstest läuft – Seite neu laden für das Ergebnis.': 'Restore test running – reload the page for the result.',
-    'Wiederherstellungstest bestanden: {rows} Zeilen in {tables} Tabellen eingespielt und wieder entfernt': 'Restore test passed: {rows} rows in {tables} tables read in and removed again',
+    'Wiederherstellungstest bestanden: {rows} Zeilen in {tables} Tabellen eingespielt und wieder entfernt': 'Restore test passed: {rows} rows in {tables} tables restored and removed again',
     'Wiederherstellungstest:': 'Restore test:',
     'Wiederherstellungstest starten? Er dauert einige Minuten und braucht vorübergehend etwa so viel Platz wie die Datenbank.': 'Start the restore test? It takes a few minutes and needs about as much room as the database for a while.',
     'Das neueste Vollbackup zur Probe vollständig einspielen – in einen eigenen Bereich der Datenbank, der danach wieder entfernt wird. An der Installation ändert sich nichts.': 'Read the newest full backup in completely as a trial – into a place of its own in the database, which is removed again afterwards. Nothing changes in the installation.',
@@ -2152,7 +2152,7 @@ EN.update({  # 1.8.0: AI as a second opinion on sign-ins
     'Wiederherstellung läuft': 'Restore in progress',
     'Das Archiv wird geprüft …': 'The archive is being checked …',
     'Die Datenbank wird vorbereitet …': 'The database is being prepared …',
-    'Die Daten werden eingelesen …': 'The data is being read in …',
+    'Die Daten werden eingelesen …': 'Restoring the data …',
     'Die Datenbank wird auf den Stand dieser Version gebracht …': 'The database is being brought up to this version …',
     'Die Wiederherstellung wird abgeschlossen …': 'The restore is being finished …',
     'Die Wiederherstellung ist fehlgeschlagen. An der Installation wurde nichts verändert. Einzelheiten stehen im Log.': 'The restore failed. Nothing was changed in the installation. Details are in the log.',
@@ -2175,7 +2175,7 @@ EN.update({  # 1.8.0: AI as a second opinion on sign-ins
     'Hochladen und prüfen': 'Upload and check',
     'Das Hochladen kann bei einigen hundert Megabyte eine Weile dauern. Hinter einem Reverse Proxy mit Größengrenze schlägt es fehl – öffne die App dann direkt auf dem Rechner, auf dem sie läuft.': 'With a few hundred megabytes the upload can take a while. Behind a reverse proxy with a size limit it fails – then open the app directly on the computer it runs on.',
     'In der Umgebung ist ein anderer Schlüssel gesetzt (MA_SECRET_KEY) als im Vollbackup. Entferne ihn oder setze den der alten Installation, dann spiele das Backup zurück': 'The environment sets another key (MA_SECRET_KEY) than the one in the full backup. Remove it or set the one of the old installation, then read the backup in',
-    'Diese Installation ist nicht leer. Ein Vollbackup lässt sich nur in eine neue, leere Installation zurückspielen': 'This installation is not empty. A full backup can only be read into a new, empty installation',
+    'Diese Installation ist nicht leer. Ein Vollbackup lässt sich nur in eine neue, leere Installation zurückspielen': 'This installation is not empty. A full backup can only be restored into a new, empty installation',
     'Der Schlüssel im Vollbackup ist unlesbar': 'The key in the full backup cannot be read',
     "Nach einer Wiederherstellung nicht mehr vorhanden": "No longer there after a restore",
     'Alle vorhandenen Vollbackups aus dem Backup-Ordner entfernen? Das lässt sich nicht rückgängig machen.': 'Remove all existing full backups from the backup folder? This cannot be undone.',
@@ -3408,7 +3408,7 @@ EN.update({
     "Das ist keine gültige Webadresse": "This is not a valid web address",
     "Diese Nummer steht schon hier": "This number is already here",
     "Diese Webadresse steht schon hier": "This web address is already here",
-    "E-Mail-Adressen": "E-mail addresses",
+    "E-Mail-Adressen": "Email addresses",
     "Eines davon genügt: Name, E-Mail-Adresse, Domain oder Telefonnummer. Alles Weitere trägst du danach beim Kontakt ein.":
         "One of them is enough: name, e-mail address, domain or telephone number. You enter everything else at the contact afterwards.",
     "Firma": "Organisation", "Geburtstag": "Birthday",
@@ -3477,7 +3477,7 @@ EN.update({
     "werden ergänzt": "get additions", "mit Foto": "with a photo",
     "Übernommen: {n}": "Applied: {n}", "neu: {n}": "new: {n}", "ergänzt: {n}": "additions: {n}",
     "E-Mail-Adressen, die schon bei einem anderen Kontakt stehen und dort bleiben: {n}":
-        "E-mail addresses that already belong to another contact and stay there: {n}",
+        "Email addresses that already belong to another contact and stay there: {n}",
     "und {n} weitere": "and {n} more", "Kontakte ohne eingetragenen Nachnamen: {n}": "Contacts without a family name entered: {n}",
     "Seitdem geänderte Kontakte bleiben: {n}": "Contacts changed since then stay: {n}",
     "Zu viele E-Mail-Adressen (höchstens 100 je Kontakt, 10 000 je Import). Nicht übernommen: {n}":
@@ -3528,7 +3528,7 @@ EN.update({
 
 # ------------------------------------------------------------- devices (address book for phones and tablets)
 EN.update({
-    "Geräte": "Devices", "Abgleich mit Geräten": "Exchange with devices",
+    "Geräte": "Devices", "Abgleich mit Geräten": "Sync with devices",
     "Adressbuch für Geräte bereitstellen": "Offer the address book to devices",
     "Adresse, falls das Gerät danach fragt": "Address, if the device asks for it",
     "Am Gerät eintragen": "Entering it on the device", "Art des Kontos": "Kind of account",
@@ -3536,12 +3536,12 @@ EN.update({
         "Off, the addresses for devices do not exist: the app answers there as for any address it does not know. This applies to all users.",
     "Bitte einen Namen für das Gerät angeben": "Please enter a name for the device",
     "Deine Geräte": "Your devices",
-    "Der Abgleich mit Geräten braucht Benutzerkonten mit Anmeldung.": "The exchange with devices needs user accounts with sign-in.",
-    "Der Abgleich mit Geräten ist ausgeschaltet.": "The exchange with devices is switched off.",
+    "Der Abgleich mit Geräten braucht Benutzerkonten mit Anmeldung.": "Syncing with devices needs user accounts with sign-in.",
+    "Der Abgleich mit Geräten ist ausgeschaltet.": "Syncing with devices is switched off.",
     "Der Abgleich mit Geräten ist ausgeschaltet. Ein Admin kann ihn hier einschalten.":
-        "The exchange with devices is switched off. An admin can switch it on here.",
+        "Syncing with devices is switched off. An admin can switch it on here.",
     "Der Abgleich mit Geräten ruht, solange kein Postfach eingerichtet ist.":
-        "The exchange with devices rests as long as no mailbox is set up.",
+        "Syncing with devices is paused as long as no mailbox is set up.",
     "Gerät entfernen? Es verliert sofort den Zugriff auf das Adressbuch. Kontakte, die schon auf dem Gerät sind, bleiben dort.":
         "Remove device? It loses access to the address book at once. Contacts that are already on the device stay there.",
     "Gerät hinzufügen": "Add device",
@@ -3557,7 +3557,7 @@ EN.update({
         "Phones and tablets can keep the address book in step with the app directly: contacts you add or change on a device are in the app and on your other devices. Which contacts of the app go to the devices is up to you. Nobody else is involved.",
     "Trage es am Gerät ein. Die App speichert es nicht lesbar; geht es verloren, entfernst du das Gerät hier und legst es neu an.":
         "Enter it on the device. The app does not store it readably; if it gets lost, you remove the device here and add it again.",
-    "das Passwort des Geräts von oben": "the password of the device from above",
+    "das Gerätepasswort von oben": "the device password from above",
     "zum Beispiel: Telefon von Anna": "for example: Anna's phone",
 })
 
@@ -3653,9 +3653,9 @@ EN.update({
         "Enter it in the calendar program as a subscribed calendar. The app does not store it readably; if it is lost, remove the subscription here and create a new one.",
     "Uhrzeit des Servers. Ruhezeiten und was eine Benachrichtigung nennen darf, gelten wie unter Einstellungen → Benachrichtigungen.":
         "The server's time. Quiet hours and what a notification may say apply as under Settings → Notifications.",
-    "Wann": "When", "Wer": "Who", "Was im Kalender steht und wie die Einträge heißen:": "What is in the calendar and how the entries are called:",
+    "Wann": "When", "Wer": "Who", "Was im Kalender steht und wie die Einträge heißen:": "What is in the calendar and what the entries are called:",
     "Wem eine Domain gehört, bestimmt ihr Ende: {domain} gehört dem Inhaber von {org}. Was davor steht, kann dieser frei wählen – auch den Namen einer anderen Domain.":
-        "Who a domain belongs to is decided by its end: {domain} belongs to the owner of {org}. What stands before it is theirs to choose – also the name of another domain.",
+        "Who a domain belongs to is decided by its end: {domain} belongs to the owner of {org}. What comes before it is theirs to choose – also the name of another domain.",
     "Zuletzt abgerufen": "Last fetched", "ab einem Tag vorher": "from one day before", "ab {n} Tagen vorher": "from {n} days before",
     "am Tag selbst": "on the day itself", "einen Tag vorher": "one day before", "nur am Tag selbst": "only on the day itself",
     "wird {age}": "turns {age}", "zum Beispiel: Kalender am Telefon": "for example: calendar on the phone",
@@ -3697,9 +3697,9 @@ EN.update({
     "Shuttle": "Shuttle",
     "Shuttle anbieten": "Offer Shuttle",
     "Mit Shuttle geben Benutzer dieser Installation einander Dateien, ohne dass sie als Anhang einer Mail reisen. Die Dateien liegen verschlüsselt und ohne ihre Namen in einem eigenen Speicher und werden gelöscht, wenn ihre Frist abgelaufen ist.":
-        "With Shuttle the users of this installation hand each other files that do not travel as mail attachments. The files lie encrypted and without their names in a store of their own and are deleted when their time is over.",
+        "With Shuttle the users of this installation hand each other files that do not travel as mail attachments. The files are stored encrypted and without their names in a store of their own and are deleted when they expire.",
     "Ausgeschaltet gibt es Shuttle für niemanden. Dateien, die schon dort liegen, bleiben bis zum Ablauf ihrer Frist gespeichert, sind aber nicht abrufbar.":
-        "Switched off, there is no Shuttle for anybody. Files that are already there stay stored until their time is over, but cannot be fetched.",
+        "Switched off, there is no Shuttle for anybody. Files that are already there stay stored until they expire, but cannot be downloaded.",
     "Angaben in Gigabyte. Gezählt wird jede Datei, die ein Benutzer hochgeladen hat, bis sie abgelaufen oder gelöscht ist – auch vor dem Senden.":
         "In gigabytes. Every file a user has uploaded counts until it is over its time or deleted – also before it is sent.",
     "Größte Datei": "Largest file",
@@ -3707,11 +3707,11 @@ EN.update({
     "Platz gesamt": "Space in total",
     "Freier Platz, der bleiben muss": "Free space that has to stay",
     "Ist auf dem Speicher weniger frei, nimmt Shuttle nichts Neues an.": "With less free space in the store, Shuttle takes nothing new.",
-    "Frist": "Term",
+    "Frist": "Time limit",
     "Wer sendet, wählt die Frist bis zur längsten. Danach wird die Datei gelöscht.":
-        "Whoever sends chooses the term, up to the longest. After it the file is deleted.",
-    "Übliche Frist (Tage)": "Usual term (days)",
-    "Längste Frist (Tage)": "Longest term (days)",
+        "Whoever sends chooses the time limit, up to the longest. After it the file is deleted.",
+    "Übliche Frist (Tage)": "Usual time limit (days)",
+    "Längste Frist (Tage)": "Longest time limit (days)",
     "Belegung": "Usage",
     "Speicherort": "Location of the store",
     "Belegt": "Used",
@@ -3752,21 +3752,21 @@ EN.update({
     "Die Sendung enthält noch keine Datei.": "The transfer does not contain a file yet.",
     "Noch sind nicht alle Dateien vollständig hochgeladen.": "Not all files are uploaded completely yet.",
     "Eine eigene Sendung löschst du für alle, nicht nur für dich.": "A transfer of your own you delete for everybody, not only for yourself.",
-    "Länger als jetzt geht es nicht: Die längste Frist ist erreicht.": "It cannot be longer than now: the longest term is reached.",
+    "Länger als jetzt geht es nicht: Die längste Frist ist erreicht.": "It cannot be longer than now: the longest time limit is reached.",
     "Bitte eine Zahl eingeben.": "Please enter a number.",
     "Diese Werte passen nicht zusammen.": "These values do not fit together.",
-    "Die übliche Frist darf nicht länger sein als die längste.": "The usual term must not be longer than the longest.",
+    "Die übliche Frist darf nicht länger sein als die längste.": "The usual time limit must not be longer than the longest.",
     "Die Grenzen müssen aufsteigen: je Datei, je Benutzer, gesamt.": "The limits have to rise: per file, per user, in total.",
     "Die Grenze eines Benutzers muss zwischen 1 MB und der Grenze für alle liegen.":
-        "A user's limit has to lie between 1 MB and the limit for everything.",
+        "A user's limit has to be between 1 MB and the limit for everything.",
 })
 
 # Shuttle: the page, the mail about a transfer, the card under it, the notification
 EN.update({
     "Gib anderen Benutzern Dateien, ohne sie an eine Mail zu hängen. Sie liegen verschlüsselt bei der App und verschwinden, wenn ihre Frist abgelaufen ist.":
-        "Hand files to other users without attaching them to a mail. They lie encrypted with the app and disappear when their time is over.",
+        "Hand files to other users without attaching them to a mail. They are stored encrypted by the app and disappear when they expire.",
     "Diese Sendung gibt es nicht mehr: Sie ist abgelaufen, wurde gelöscht oder war nicht für dich bestimmt.":
-        "This transfer is no longer there: its time is over, it was deleted, or it was not meant for you.",
+        "This transfer is no longer there: it has expired, it was deleted, or it was not meant for you.",
     "Schnell teilen": "Quick sharing",
     "Dateien wählen": "Choose files",
     "oder Dateien in dieses Fenster ziehen": "or drag files into this window",
@@ -3782,7 +3782,7 @@ EN.update({
         "There is no other user on this installation yet whom you could send something to.",
     "Angefangen": "Started",
     "Nicht abgeschickt. Was hier liegt, wird nach {n} Stunden von selbst verworfen.":
-        "Not sent. What lies here is discarded by itself after {n} hours.",
+        "Not sent. What is here is discarded by itself after {n} hours.",
     "unvollständig": "incomplete",
     "noch keine Datei": "no file yet",
     "Jetzt senden": "Send now",
@@ -3795,16 +3795,16 @@ EN.update({
         "Remove for you? The transfer stays with the sender and with other recipients.",
     "Nicht mehr benachrichtigen, wenn {name} etwas sendet": "No more notifications when {name} sends something",
     "Wieder benachrichtigen, wenn {name} etwas sendet": "Notify again when {name} sends something",
-    "geladen": "fetched",
+    "geladen": "downloaded",
     "Geladen": "Fetched",
-    "Frist verlängern auf": "Extend the term to",
+    "Frist verlängern auf": "Extend the time limit to",
     "Für alle löschen": "Delete for everybody",
     "Sendung für alle löschen? Die Empfänger können die Dateien dann nicht mehr laden. Das lässt sich nicht zurücknehmen.":
         "Delete the transfer for everybody? The recipients can no longer fetch the files then. This cannot be taken back.",
     "Verfügbar bis": "Available until",
     "noch {n} Tage": "{n} more days",
     "noch {n} Stunden": "{n} more hours",
-    "läuft gleich ab": "about to end",
+    "läuft gleich ab": "about to expire",
     "Was": "What",
     "Mit": "With",
     "mehrere Dateien": "several files",
@@ -3850,19 +3850,19 @@ EN.update({
     "Kurzbefehl": "Shortcut",
     "Lade den Kurzbefehl auf dem Gerät und füge ihn hinzu. Er fragt dabei einmal nach diesem Code. Der Code besteht aus der Adresse und dem Passwort, getrennt durch #. Die App speichert das Passwort nicht lesbar; geht der Code verloren, entfernst du den Eintrag hier und legst ihn neu an.":
         "Get the shortcut on the device and add it. While you add it, it asks once for this code. The code is the address and the password, separated by #. The app does not store the password readably; if the code is lost, remove the entry here and make a new one.",
-    "Shuttle: Dateien laufen bald ab": "Shuttle: files end soon",
-    "{n} Sendungen in Shuttle laufen bald ab.": "{n} transfers in Shuttle end soon.",
-    "Deine Sendung an {name} läuft am {date} ab und wurde noch nicht von allen abgeholt.":
-        "Your transfer to {name} ends on {date}, and not everybody has fetched it yet.",
-    "Eine deiner Sendungen läuft bald ab und wurde noch nicht von allen abgeholt.":
-        "One of your transfers ends soon, and not everybody has fetched it yet.",
+    "Shuttle: Dateien laufen bald ab": "Shuttle: files expire soon",
+    "{n} Sendungen in Shuttle laufen bald ab.": "{n} transfers in Shuttle expire soon.",
+    "Deine Sendung an {name} läuft am {date} ab und wurde noch nicht von allen geladen.":
+        "Your transfer to {name} expires on {date}, and not everybody has downloaded it yet.",
+    "Eine deiner Sendungen läuft bald ab und wurde noch nicht von allen geladen.":
+        "One of your transfers expires soon, and not everybody has downloaded it yet.",
     "Die Dateien von {name} sind noch bis {date} verfügbar.": "The files from {name} are available until {date}.",
     "Dateien in Shuttle sind nur noch kurze Zeit verfügbar.": "Files in Shuttle are available for a short time only.",
-    "Vor Ablauf erinnern": "Reminder before files end",
-    "Mich erinnern, bevor Dateien ablaufen": "Remind me before files end",
+    "Vor Ablauf erinnern": "Reminder before files expire",
+    "Mich erinnern, bevor Dateien ablaufen": "Remind me before files expire",
     "Wie lange vorher": "How long before",
-    "Die Erinnerung kommt als Benachrichtigung: für Dateien, die du noch nicht alle geladen hast, und für eigene Sendungen, die noch nicht jeder abgeholt hat. Ab diesem Zeitpunkt ist die Restzeit in der Unterhaltung hervorgehoben. Sendungen, die insgesamt nicht länger laufen als der gewählte Vorlauf, erinnern nicht.":
-        "The reminder comes as a notification: for files you have not fetched all of, and for transfers of your own that not everybody has fetched. From that moment the time left is highlighted in the conversation. Transfers whose whole term is no longer than the time you chose do not remind.",
+    "Die Erinnerung kommt als Benachrichtigung: für Dateien, die du noch nicht alle geladen hast, und für eigene Sendungen, die noch nicht jeder geladen hat. Ab diesem Zeitpunkt ist die Restzeit in der Unterhaltung hervorgehoben. Sendungen, die insgesamt nicht länger laufen als der gewählte Vorlauf, erinnern nicht.":
+        "The reminder comes as a notification: for files you have not downloaded all of, and for transfers of your own that not everybody has downloaded. From that moment the time left is highlighted in the conversation. There is no reminder for transfers whose whole time limit is no longer than the time you chose.",
     "Shuttle: neue Dateien": "Shuttle: new files",
     "Für dich liegt etwas in Shuttle bereit.": "Something is waiting for you in Shuttle.",
     "{name} hat dir „{file}“ bereitgestellt.": "{name} has put “{file}” in Shuttle for you.",
@@ -3873,14 +3873,14 @@ EN.update({
 EN.update({
     "lässt sich hier nicht ermitteln": "cannot be determined here",
     "Der Speicher liegt auf einem anderen Laufwerk des Rechners, und die App bekommt dessen freien Platz hier nicht gemeldet. „Freier Platz, der bleiben muss“ wird deshalb nicht geprüft. Es gelten „Platz gesamt“ und die Größe des Laufwerks.":
-        "The store lies on another drive of the computer, and the app is not told that drive's free space here. “Free space that has to stay” is therefore not checked. “Space in total” and the size of the drive apply.",
+        "The store is on another drive of the computer, and the app is not told that drive's free space here. “Free space that has to stay” is therefore not checked. “Space in total” and the size of the drive apply.",
 })
 
 # Shuttle: the WebDAV store
 EN.update({
     "Cloud-Speicher (WebDAV)": "Cloud store (WebDAV)",
     "Mit einem WebDAV-Speicher liegen die Dateien dort, verschlüsselt und ohne ihre Namen. Auf dem Rechner der App bleiben nur die neuesten im Zwischenspeicher, damit das Laden meist schnell geht. Der Speicher sieht nur verschlüsselte Stücke.":
-        "With a WebDAV store the files lie there, encrypted and without their names. On the app's computer only the newest ones stay in a local cache, so fetching is fast most of the time. The store sees encrypted pieces only.",
+        "With a WebDAV store the files are stored there, encrypted and without their names. On the app's computer only the newest ones stay in a local cache, so downloading is fast most of the time. The store sees encrypted pieces only.",
     "Dateien in einen WebDAV-Speicher legen": "Put files into a WebDAV store",
     "Beginnt mit https://": "Starts with https://",
     "Am besten ein eigenes Passwort nur für diese Anwendung, falls der Anbieter das vorsieht. Es wird verschlüsselt gespeichert und nie wieder angezeigt.":
@@ -3916,14 +3916,14 @@ EN.update({
     "Der WebDAV-Speicher lehnt die Anmeldung ab.": "The WebDAV store refuses the sign-in.",
     "Der WebDAV-Speicher ist voll.": "The WebDAV store is full.",
     "Der WebDAV-Speicher gab etwas anderes zurück, als gespeichert wurde.": "The WebDAV store returned something other than what was stored.",
-    "Der WebDAV-Speicher listet nicht auf, was in seinem Ordner liegt.": "The WebDAV store does not list what lies in its folder.",
+    "Der WebDAV-Speicher listet nicht auf, was in seinem Ordner liegt.": "The WebDAV store does not list what is in its folder.",
     "Die Adresse des WebDAV-Speichers muss mit https:// beginnen.": "The address of the WebDAV store has to start with https://.",
     "Der Ordner im WebDAV-Speicher ist so nicht möglich.": "The folder in the WebDAV store is not possible like this.",
     "Die Datei ist größer als der Zwischenspeicher von Shuttle.": "The file is larger than Shuttle's local cache.",
     "Der Zwischenspeicher von Shuttle ist gerade voll, weil noch Dateien in den Cloud-Speicher übertragen werden. Versuch es in ein paar Minuten noch einmal.":
         "Shuttle's local cache is full right now, because files are still being transferred to the cloud store. Try again in a few minutes.",
     "Die Datei liegt im Cloud-Speicher, und der ist gerade nicht erreichbar. Versuch es später noch einmal.":
-        "The file lies in the cloud store, which cannot be reached right now. Try again later.",
+        "The file is in the cloud store, which cannot be reached right now. Try again later.",
 })
 EN.update({"gespeichert": "stored"})
 EN.update({
@@ -4097,7 +4097,7 @@ EN.update({"Ansicht": "View", "Liste": "List", "Visitenkarten": "Cards"})
 EN.update({
     "Profil": "Profile",
     "Dein Bild steht oben in der Menüleiste und dort, wo andere Benutzer dieser Installation deinen Namen sehen. Bei der Anmeldung zeigt es dir nach dem ersten Schritt, dass du an der richtigen Stelle bist.":
-        "Your picture stands in the menu bar at the top and wherever other users of this installation see your name. When you sign in, it shows you after the first step that you are in the right place.",
+        "Your picture appears in the menu bar at the top and wherever other users of this installation see your name. When you sign in, it shows you after the first step that you are in the right place.",
     "Profilbild": "Profile picture",
     "Mitgelieferte Bilder": "Pictures that come with the app",
     "bewegt": "moving",
@@ -4110,7 +4110,7 @@ EN.update({
     "Möglich sind JPEG, PNG, WebP und GIF bis {n} MB, auch bewegte Bilder.":
         "JPEG, PNG, WebP and GIF up to {n} MB are possible, moving pictures too.",
     "Die App schneidet ein Quadrat aus der Mitte und zeichnet das Bild neu. Was die Datei sonst enthält, etwa Aufnahmeort und Gerät, wird nicht gespeichert.":
-        "The app cuts a square from the middle and draws the picture anew. What else the file contains, such as place and device, is not stored.",
+        "The app cuts a square from the middle and redraws the picture. What else the file contains, such as place and device, is not stored.",
     "So nennt dich die App gegenüber anderen Benutzern. Leer gelassen gilt der Benutzername. Angemeldet wird weiter mit dem Benutzernamen.":
         "This is what the app calls you towards other users. Left empty, the user name is used. You still sign in with the user name.",
     "Anmeldung und Sicherheit": "Sign-in and security",

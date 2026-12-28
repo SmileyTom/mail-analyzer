@@ -56,7 +56,7 @@ The filters are above the list. Each has three states, one click moves on:
 | with | filled | only contacts with this property |
 | without | filled dark, with “without” before it | only contacts without this property |
 
-- **There are filters for** every tag, **On my devices**, **Telephone number**, **E-mail address**,
+- **There are filters for** every tag, **On my devices**, **Telephone number**, **Email address**,
   **Postal address**, **Birthday** and **Photo**, plus **Shared by me** and **Shared with me**. If you
   share with several people, there is a filter for each of them too. The rarer ones are behind **More
   filters**; what is switched on is always in front.
@@ -109,7 +109,7 @@ On the page of the contact, **Add photo …** adds a picture, **Change photo …
 - JPEG, PNG, WebP and GIF up to 5 MB are accepted. The app refuses very large pictures: JPEG above
   50 megapixels, the other formats above 12 megapixels.
 - At a contact somebody shares with you for editing, you change or remove the photo for everybody.
-- The app draws the picture anew: at most 512 × 512 points, plus a small preview. Details a camera
+- The app redraws the picture: at most 512 × 512 points, plus a small preview. Details a camera
   writes into the file, such as the place it was taken, are dropped.
 - Photos also come from the [import](#import) and from your [devices](devices). Devices get the photo with
   the contact.
@@ -292,7 +292,7 @@ First you see a **preview**. Nothing is saved at that point:
 to its confirmed messages.
 
 New e-mail addresses get “Learn automatically” and are compared with confirmed mail that is there right
-away. The app draws photos anew and makes them smaller; a picture it cannot read is left out. A file may
+away. The app redraws photos and makes them smaller; a picture it cannot read is left out. A file may
 be at most 25 MB and hold 10,000 contacts.
 
 Under **Recent imports** you take an import back with **Undo**: the contacts it created are removed, what
@@ -341,7 +341,7 @@ to another installation.
 ## Sharing contacts {#teilen}
 
 If several people use the installation, they can share contacts with each other. In the address book,
-**More** → **Sharing** leads to the overview.
+**More** → **Sharing contacts** leads to the overview.
 
 **First the connection, once:** you click **Ask to share** at a user. If they accept, both of you can
 share with each other, without any further question.
@@ -349,7 +349,7 @@ share with each other, without any further question.
 - If they decline, you cannot ask again. They can change their mind at any time. The app shows you only
   “not accepted yet”.
 - The other one sees the request as a hint in the address book and gets a
-  [notification](notifications) if they set any up. If they accept, you get one. A no is told to nobody.
+  [notification](notifications) if they set any up. If they accept, you get one. Nobody is told when someone declines.
 - You can take an unanswered request back.
 - Either side can **End sharing**. All shares in both directions then end. What was shared with you, you
   keep as contacts of your own if you wish. After that only whoever ended it can ask again;
@@ -361,7 +361,7 @@ share with each other, without any further question.
 |---|---|
 | a single contact | on the page of the contact under **Sharing** |
 | several contacts | in the address book **Select**, tick the contacts, choose user and kind, **Share** |
-| the whole address book | under **Sharing** at the user; new contacts are then shared by themselves |
+| the whole address book | under **Sharing contacts** at the user; new contacts are then shared by themselves |
 
 Each **for reading** or **for editing**. A choice at the single contact applies to it instead of the choice
 for the whole address book. What you share is in the other one's address book at once.
@@ -376,33 +376,33 @@ for the whole address book. What you share is in the other one's address book at
 Shared are name, given and family name, title, suffix, nickname, organisation, job title, birthday, e-mail addresses, telephone numbers, postal
 addresses, web pages and photo. **Notes are never shared.** Whole domains stay with you.
 
-- **Pass the expected authentication along** (on by default): the receiver also gets how mail from the
+- **Pass the expected authentication along** (on by default): the recipient also gets how mail from the
   addresses is normally authenticated. With “for editing” they can also change the expectation for you.
-  Without it, nothing is compared at the receiver with “for reading”.
-- **Pass tags along:** the tags arrive at the receiver as their own tags of the same name. The receiver can
-  switch that off for each user under **Sharing contacts** (**Tags from … take over**); contacts then arrive
+  Without it, nothing is compared at the recipient with “for reading”.
+- **Pass tags along:** the tags arrive at the recipient as their own tags of the same name. The recipient can
+  switch that off for each user under **Sharing contacts** (**Tags from … – use them**); contacts then arrive
   without tags.
-- If the receiver already has an e-mail address at a contact of their own, it stays there; the shared
+- If the recipient already has an email address at a contact of their own, it stays there; the shared
   contact arrives without it.
-- The receiver can always give their own note and their own tags.
+- The recipient can always give their own note and their own tags.
 - **Show hidden ones again** brings hidden contacts back – all of that user at once.
 - Addresses that joined your address book by themselves and that you have not looked at yet are not shared.
 
 What this means for how mail is rated:
 
-- A shared address is a contact like any other for the receiver: confirmed mail from there
+- A shared address is a contact like any other for the recipient: confirmed mail from there
   [counts as mail of a contact](#bewertung). The reading pane then says who shares the contact.
-- Tags passed along are only ever added at the receiver: if you remove a tag at the contact, the receiver
+- Tags passed along are only ever added at the recipient: if you remove a tag at the contact, the recipient
   keeps it. If the share ends and they do not keep the contact, those of the tags that nothing else uses
   disappear at their side as well.
 - Whoever may edit can remove and add addresses. A newly added address starts with “learn” at your side. If
   a removed address comes back, what applied at your side before applies again.
 - If they add an address that already belongs to another contact of yours, it stays there; it does not appear
   at the shared contact.
-- If both of you change the same contact at the same moment, your state stands; the receiver's change is
+- If both of you change the same contact at the same moment, your version stays; the recipient's change is
   dropped.
 - If you restore a contact from the trash that somebody else deleted for everybody, it is a new contact:
-  through the whole address book it is shared again, single shares you set up anew.
+  through the whole address book it is shared again, single shares you set up again.
 - In a selection of several contacts the app deletes none that somebody shares with you for editing; that is
   done one at a time on the page of the contact. Those shared for reading are hidden.
 
@@ -427,7 +427,7 @@ The list and the cards show what is shared, with whom and how:
 ## Several contacts at once {#auswahl}
 
 **Select** above the list shows boxes. For the selected contacts you can set a tag, export them as a vCard
-file or delete them, at most 5,000 at once. While the exchange with devices is switched on, you also decide
+file or delete them, at most 5,000 at once. While syncing with devices is switched on, you also decide
 here [which contacts go to your devices](devices#auswahl). **All** selects the contacts the search field currently shows;
 what you filter away afterwards is no longer selected.
 

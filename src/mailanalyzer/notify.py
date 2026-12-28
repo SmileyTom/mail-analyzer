@@ -82,8 +82,8 @@ TEXTS = (
     "Ein neues Gerät erhält jetzt deine Benachrichtigungen",
     "Warst du das nicht? Entferne es in den Einstellungen und ändere dein Passwort.",
     "Shuttle: Dateien laufen bald ab", "{n} Sendungen in Shuttle laufen bald ab.",
-    "Deine Sendung an {name} läuft am {date} ab und wurde noch nicht von allen abgeholt.",
-    "Eine deiner Sendungen läuft bald ab und wurde noch nicht von allen abgeholt.",
+    "Deine Sendung an {name} läuft am {date} ab und wurde noch nicht von allen geladen.",
+    "Eine deiner Sendungen läuft bald ab und wurde noch nicht von allen geladen.",
     "Die Dateien von {name} sind noch bis {date} verfügbar.",
     "Dateien in Shuttle sind nur noch kurze Zeit verfügbar.",
     "Testmeldung", "Die Benachrichtigung funktioniert.", "unbekannter Ort", "Wird noch geprüft",
@@ -601,10 +601,10 @@ def _drop_end_text(row: Notification, content: str, lang: str) -> dict:
         date = ""
     if data.get("role") == "sender":
         if name and date:
-            body = t("Deine Sendung an {name} läuft am {date} ab und wurde noch nicht von allen abgeholt.", lang,
+            body = t("Deine Sendung an {name} läuft am {date} ab und wurde noch nicht von allen geladen.", lang,
                      name=name, date=date)
         else:
-            body = t("Eine deiner Sendungen läuft bald ab und wurde noch nicht von allen abgeholt.", lang)
+            body = t("Eine deiner Sendungen läuft bald ab und wurde noch nicht von allen geladen.", lang)
     elif name and date:
         body = t("Die Dateien von {name} sind noch bis {date} verfügbar.", lang, name=name, date=date)
     else:
