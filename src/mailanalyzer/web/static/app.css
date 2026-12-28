@@ -1029,6 +1029,7 @@ button.danger:not(.link):hover:not(:disabled), .btn.danger:hover { background: v
 .settings-nav a.active { background: var(--accent-bg); color: var(--accent-text); font-weight: 600; }
 .settings-nav .setup-restart { margin: 10px 0 0 4px; }
 .settings-body h2 { margin-top: 0; }
+.profile .settings-body > p.muted { max-width: 760px; }
 .settings-wide fieldset { max-width: none; }
 .fieldset-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 16px; align-items: start; }
 .fieldset-grid > form > fieldset + fieldset { margin-top: 16px; }
@@ -1496,6 +1497,7 @@ h3.s-section { font-size: 1.1429rem; margin: 28px 0 6px; max-width: 760px; }
 .ab-layout svg { width: 16px; height: 16px; }
 .ab-layout + .ab-select { margin-left: 0; }
 .contacts .ab-list.ab-cards { max-width: 1280px; }
+.contacts:has(.ab-cards) { --ab-w: 1280px; }      /* head, search and tools end where the cards end */
 .ab-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 12px; overflow: visible; }
 /* no heading per letter: it would start a new row for every letter. The bar of letters still jumps – to the first card. */
 .ab-cards .ab-letter { display: none; }
@@ -1747,6 +1749,7 @@ a.ab-f:hover, summary.ab-f:hover { border-color: var(--muted); color: var(--fg);
 .ct-from { display: inline-flex; align-items: center; gap: 4px; }
 .ct-card { max-width: var(--ab-w); }
 .ct-peer { max-width: 760px; }
+.page .cf-card.ct-peer > h2 { margin-top: 0; }
 .ct-actions { justify-content: space-between; margin-top: 10px; }
 .ct-actions form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .ct-actions form.ct-end { padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r-m); }   /* the switch belongs to this button */
@@ -2229,6 +2232,10 @@ html:has(main.shuttle) { overscroll-behavior-y: contain; }
 .sh-bubble.them { align-self: flex-start; border-bottom-left-radius: var(--r-xs); }
 .sh-bubble.me { align-self: flex-end; background: var(--accent-bg); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); border-bottom-right-radius: var(--r-xs); }
 .sh-bubble .sh-who { font-weight: 600; }
+/* on the tinted box of one's own transfer the usual grey, link and red are a little too weak */
+.sh-bubble.me :is(.muted, .sh-more) { color: color-mix(in srgb, var(--muted) 55%, var(--fg)); }
+.sh-bubble.me :is(a, .sh-name) { color: var(--accent-text); }
+.sh-bubble.me button.danger { color: color-mix(in srgb, var(--err) 70%, var(--fg)); }
 .sh-receipts { margin: 0; }
 .sh-thread > .sh-form { border-top: 1px solid var(--line); padding: 12px 14px; }
 .sh-thread .sh-row { align-items: end; }
