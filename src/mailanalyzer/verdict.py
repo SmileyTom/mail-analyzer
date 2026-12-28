@@ -496,8 +496,8 @@ class SenderFacts:
 
     @cached_property
     def contacts(self) -> set[str]:
-        from .contacts import contact_addresses
-        return set(contact_addresses(self.s))
+        from .contacts import vouching_addresses
+        return vouching_addresses(self.s)
 
     def is_contact(self, addr: str) -> bool:
         from .contacts import norm_address
@@ -719,12 +719,15 @@ class Known(set):
         addrs: {address: contact id}; orgs/domains: per contact; own: the user's own addresses."""
         from .models import AccountRecord, Contact, ContactAddress, ContactDomain
         s = self._s
+        from .contacts import unconfirmed_shared
+        pending = unconfirmed_shared(s)
         addrs: dict[str, int] = {}
         seen: set[int] = set()
         orgs: dict[int, set[str]] = {}
         for address, cid, auto, reviewed in s.execute(select(
                 ContactAddress.address, ContactAddress.contact_id, ContactAddress.auto_added, ContactAddress.reviewed_at)):
-            addrs[address] = cid
+            if address not in pending:      # put there by somebody else, not yet confirmed: as if unknown
+                addrs[address] = cid
             if not (auto and reviewed is None):
                 seen.add(cid)
             orgs.setdefault(cid, set()).add(org_domain(_domain(address)))
@@ -978,14 +981,18 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
         if ca.contact.shared_from:
             # in the address book because somebody shares it – the user did not enter it themselves
             from .sharing import owner_name
+            unvouched = ca.contact.share_confirmed_at is None
             reasons.append(Reason("info", "Den Kontakt {name} teilt {owner} mit dir.",
                                   "Auch was die App von dieser Adresse erwartet, kann von {owner} stammen. "
-                                  "Im Adressbuch blendest du den Kontakt aus oder beendest das Teilen.",
+                                  "Im Adressbuch blendest du den Kontakt aus oder beendest das Teilen."
+                                  + (" Solange du den Kontakt dort nicht bestätigt hast, prüft die App seine "
+                                     "Adressen wie die eines Absenders, der nicht im Adressbuch steht." if unvouched else ""),
                                   {"name": name, "owner": owner_name(s, ca.contact)}, help="contact-share"))
     if m.ai_verdict in ("caution", "suspicious"):
         reasons.append(Reason("yellow", "Die KI-Zweitmeinung rät zur Vorsicht.",
                               "Eine zusätzliche Einschätzung durch die KI – kann sich irren. Details im Kasten darunter."))
-    if sender and ca is None:
+    unvouched = ca is not None and bool(ca.contact.shared_from) and ca.contact.share_confirmed_at is None
+    if sender and (ca is None or unvouched):
         # mail from it that came in before does not make a look-alike of an older
         # known domain trustworthy – it may be the same campaign (SR6 B6-02). Checked
         # in every view, like the lists (SR5 B5-06); the switch only hides the note

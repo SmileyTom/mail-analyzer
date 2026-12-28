@@ -583,6 +583,19 @@ def _save_contact(request: Request, form, cid: int | None, name: str):
     return _back(cid, saved=1)
 
 
+@router.post("/contacts/{contact_id:int}/share-confirm")
+def contact_share_confirm(request: Request, contact_id: int):
+    """"I know this contact": from now on its addresses count as those of an own contact."""
+    with session_scope(request.app.state.factory) as s:
+        c = s.get(Contact, contact_id)
+        if c is not None and c.shared_from and c.share_confirmed_at is None:
+            c.share_confirmed_at = utcnow()
+            s.flush()
+            for row in c.addresses:
+                cs.recheck_address(s, row.address)
+    return _back(contact_id, saved=1)
+
+
 @router.post("/contacts/{contact_id:int}/delete")
 def contact_delete(request: Request, contact_id: int):
     with session_scope(request.app.state.factory) as s:

@@ -313,7 +313,9 @@ database that is removed again.
 1. Install the app anew – the same or a newer version – and mount the backup folder as before.
 2. Open the setup wizard, choose **Restore from a full backup**, upload the archive and enter the
    password of the full backup. Behind a reverse proxy with a size limit, open the app directly on
-   the computer it runs on (`http://localhost:8080`).
+   the computer it runs on (`http://localhost:8080`). With a `config.yaml` in place the wizard does
+   not open by itself: open `http://localhost:8080/setup?step=restore` there – possible while the
+   installation is empty, from that computer only, and not with `MA_SETUP=off` or `MA_AUTH_PASSWORD`.
 3. After the restore the app shows the settings of the old environment (`.env`) to set again.
    Restart once (`docker compose restart`) and sign in with the old sign-in data.
 4. On the status page, **Bring originals back** puts the originals of the mails back from the

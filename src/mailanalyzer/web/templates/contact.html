@@ -29,7 +29,10 @@
     {% elif c.photo_sha %}<form method="post" action="/contacts/{{ c.id }}/photo/remove" class="ask-confirm" data-confirm="{{ _("Foto entfernen? Der Kontakt zeigt danach wieder seine Anfangsbuchstaben.") }}"><button type="submit" class="link danger">{{ _("Foto entfernen") }}</button></form>{% endif %}
     {{ help_link("contact-photo") }}
   </div>{% endif %}
-  {% if c.shared_from %}<p class="notice ct-note">{{ icon("users") }} <span>{% if ro %}{{ _("{name} teilt diesen Kontakt mit dir zum Lesen. Ändern kann ihn nur {name}; deine Notiz und deine Tags gehören dir.", name=shared_by) }}{% else %}{{ _("{name} teilt diesen Kontakt mit dir zum Bearbeiten. Was du änderst, ändert sich auch bei {name}; deine Notiz und deine Tags gehören dir.", name=shared_by) }}{% endif %}</span> {{ help_link("contact-share") }}</p>{% endif %}
+  {% if c.shared_from %}<p class="notice ct-note">{{ icon("users") }} <span>{% if ro %}{{ _("{name} teilt diesen Kontakt mit dir zum Lesen. Ändern kann ihn nur {name}; deine Notiz und deine Tags gehören dir.", name=shared_by) }}{% else %}{{ _("{name} teilt diesen Kontakt mit dir zum Bearbeiten. Was du änderst, ändert sich auch bei {name}; deine Notiz und deine Tags gehören dir.", name=shared_by) }}{% endif %}</span> {{ help_link("contact-share") }}</p>
+  {% if not c.share_confirmed_at %}<form method="post" action="/contacts/{{ c.id }}/share-confirm" class="notice ct-note" id="share-confirm">
+    <span>{{ _("Diesen Kontakt hat {name} in dein Adressbuch gelegt. Solange du ihn nicht bestätigst, warnt die Ampel bei Mails von seinen Adressen weiter, wenn eine davon einer bekannten Adresse zum Verwechseln ähnlich sieht oder der Absender den Namen eines deiner eigenen Kontakte trägt.", name=shared_by) }}</span>
+    <button type="submit">{{ _("Ich kenne diesen Kontakt") }}</button></form>{% endif %}{% endif %}
   {% if merged %}<form method="post" action="/contacts/undo" class="notice ok ab-apply"><input type="hidden" name="mark" value="{{ merged.mark }}">
     <span>{{ _("Die Kontakte sind zusammengefasst.") }} ✓</span><button type="submit">{{ _("Rückgängig") }}</button></form>{% endif %}
   {% if applied is not none %}<form method="post" action="/contacts/{{ c.id }}/tag-existing" class="notice ok ab-apply">

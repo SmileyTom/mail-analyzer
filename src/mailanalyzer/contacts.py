@@ -51,6 +51,19 @@ def contact_addresses(s: Session) -> dict[str, int]:
     return dict(s.execute(select(ContactAddress.address, ContactAddress.contact_id)).all())
 
 
+def unconfirmed_shared(s: Session) -> set[str]:
+    """Addresses of contacts somebody shares with this user who has not yet said "I know this
+    contact": in the address book, but put there by somebody else. They do not vouch for a sender."""
+    return set(s.scalars(select(ContactAddress.address).join(Contact, Contact.id == ContactAddress.contact_id)
+                         .where(Contact.shared_from.is_not(None), Contact.share_confirmed_at.is_(None))))
+
+
+def vouching_addresses(s: Session) -> set[str]:
+    """The addresses of the address book without those of ``unconfirmed_shared`` – in one query."""
+    return set(s.scalars(select(ContactAddress.address).join(Contact, Contact.id == ContactAddress.contact_id)
+                         .where(or_(Contact.shared_from.is_(None), Contact.share_confirmed_at.is_not(None)))))
+
+
 def find_address(s: Session, addr: str | None) -> ContactAddress | None:
     a = norm_address(addr)
     return s.scalar(select(ContactAddress).where(ContactAddress.address == a)) if a else None

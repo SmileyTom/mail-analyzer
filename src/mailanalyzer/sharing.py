@@ -433,7 +433,10 @@ def _write_copy(s: Session, source: Contact, copy: Contact | None, grantee: int,
             s.flush()
         elif copy.shared_level != level:
             copy.shared_level = level       # the model layer tells devices: the card changes its address book
+        had = {row.address for row in copy.addresses}
         _apply(s, copy, want)
+        if copy.share_confirmed_at is not None and {row.address for row in copy.addresses} - had:
+            copy.share_confirmed_at = None  # an address the receiver never saw: to be confirmed anew (SR8b H8-02)
         touched = []
         for row in copy.addresses:
             origin = want["expect"].get(row.address)

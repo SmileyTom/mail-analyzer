@@ -65,6 +65,34 @@ def pending(app) -> bool:
     return bool(getattr(app.state, "setup_pending", False))
 
 
+def empty_install(app) -> bool:
+    """Set up by files (a config.yaml, so the wizard never opens), but nothing in it yet: no
+    login, no mails, mailboxes, contacts or drafts. That is what an installation looks like
+    that was put up anew after a failure, with the old files – the one case a full backup is
+    for (SR8b J8-01)."""
+    from . import setupweb
+    from .. import auth
+    if pending(app) or setupweb.disabled() or os.environ.get("MA_AUTH_PASSWORD"):
+        return False
+    try:
+        with app.state.factory() as s:
+            if auth.load_settings(s) is not None or setupweb._state(s).get("restored_at"):
+                return False        # … and never a second time after a backup was read in
+        return not fullrestore.in_use(app.state.factory.kw["bind"])
+    except Exception:
+        log.exception("could not tell whether the installation is empty")
+        return False
+
+
+def open_for(request: Request) -> bool:
+    """May this request read a full backup in? While the first setup is open (the middleware has
+    asked for localhost or the setup token) – or into an empty installation, from the machine it
+    runs on only."""
+    from . import setupweb
+    app = request.app
+    return pending(app) or (empty_install(app) and setupweb.is_local(request))
+
+
 def _mine(request: Request) -> dict | None:
     """The restore this browser started (its cookie), if there is one."""
     st = _state(request.app)
@@ -195,13 +223,13 @@ def restore_page(request: Request):
             request.app.state.restore = None
             return RedirectResponse("/", status_code=303)
         return _result_page(st)
-    return RedirectResponse("/setup?step=restore" if pending(request.app) else "/", status_code=303)
+    return RedirectResponse("/setup?step=restore" if open_for(request) else "/", status_code=303)
 
 
 @router.post(PATH)
 async def restore_upload(request: Request):
     app = request.app
-    if not pending(app):
+    if not open_for(request):
         return Response(status_code=404)
     if busy(app):
         return waiting_page(request)
@@ -261,7 +289,7 @@ async def restore_upload(request: Request):
 
 @router.post(PATH + "/cancel")
 async def restore_cancel(request: Request):
-    if not pending(request.app):
+    if not open_for(request):
         return Response(status_code=404)
     if _mine(request) is not None and not busy(request.app):
         _forget(request.app)
@@ -273,7 +301,7 @@ async def restore_cancel(request: Request):
 @router.post(PATH + "/run")
 async def restore_run(request: Request):
     app = request.app
-    if not pending(app):
+    if not open_for(request):
         return Response(status_code=404)
     st = _mine(request)
     if st is None or st.get("state") != "found" or not st.get("password"):

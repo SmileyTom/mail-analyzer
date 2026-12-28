@@ -94,6 +94,14 @@ def init(app) -> None:
                 _save(s, second=None, totp_pending=None)
             if not st.get("done"):
                 _save(s, done=True, auto=True)
+            announce = True
+        else:
+            announce = False
+        if announce:
+            from . import restoreweb
+            if restoreweb.empty_install(app):       # put up anew with the old files: say where a backup goes in
+                log.warning("Leere Installation – ein Vollbackup lässt sich auf diesem Rechner unter "
+                            "http://localhost:8080/setup?step=restore zurückspielen.")
             return
         token = os.environ.get("MA_SETUP_TOKEN") or secrets.token_urlsafe(18)
         _save(s, token_hash=_hash(token))
@@ -248,7 +256,8 @@ def setup_page(request: Request, step: str = "", error: str = "", choose: int = 
         step = step if step in steps or step in STEP_LABELS else st.get("step") or "welcome"
         extra: dict = {"error": error, "choose": bool(choose)}
         # a full backup is read in only into a new installation: while the first setup is open
-        first = bool(getattr(request.app.state, "setup_pending", False))
+        from . import restoreweb
+        first = restoreweb.open_for(request)        # … or the installation is still empty (SR8b J8-01)
         extra["restore_offered"] = first
         if step == "restore":
             if not first:

@@ -260,6 +260,11 @@ def _attachment_list(s, draft_id: int) -> list[dict]:
 
 SHUTTLE_ONLY_USERS = ("Per Shuttle gehen Dateien nur, wenn alle Empfänger Benutzer dieser Installation sind. "
                       "Sende die Dateien in einer eigenen Mail nur an die Benutzer hier.")
+# In Shuttle every receiver sees who else got the transfer – a hidden recipient would show there
+# (SR8b G8-11). With one in Bcc the files travel in the mail.
+SHUTTLE_NOT_WITH_BCC = ("Mit einem Empfänger in Bcc reisen Dateien als Anhang: In Shuttle sähen die anderen "
+                        "Empfänger, wer die Sendung noch bekommen hat.")
+TOO_LARGE_WITH_BCC = "Die Dateien sind zusammen zu groß für eine Mail. " + SHUTTLE_NOT_WITH_BCC
 TOO_LARGE_FOR_MAIL = "Die Dateien sind zusammen zu groß für eine Mail. Sende sie per Shuttle oder entferne Dateien."
 TOO_LARGE_OUTSIDE = "Die Dateien sind zusammen zu groß für eine Mail. " + SHUTTLE_ONLY_USERS
 
@@ -277,6 +282,12 @@ def _addresses(*texts: str) -> list[str] | None:
             return None
         out += [a for _, a in good]
     return out
+
+
+def _hidden(to: str, cc: str, bcc: str) -> bool:
+    """Is somebody in Bcc who is not also in To or Cc (as the mail will be sent)?"""
+    shown = {a.lower() for a in _addresses(to, cc) or []}
+    return any(a.lower() not in shown for a in _addresses(bcc) or [])
 
 
 def _via(s, d: Draft, allowed: bool, large: bool) -> str:
@@ -297,16 +308,18 @@ def _shuttle_files(transfer) -> list[dict]:
             for f in (transfer.files if transfer is not None else [])]
 
 
-def _shuttle_state(request: Request, s, config: AppConfig, d: Draft, addresses: list[str] | None) -> dict | None:
+def _shuttle_state(request: Request, s, config: AppConfig, d: Draft, addresses: list[str] | None,
+                   hidden: bool = False) -> dict | None:
     """What the editor needs to know about Shuttle for this draft. None: no Shuttle here."""
     if not _shuttle_on(request, config):
         return None
     lang = _lang(request, s)
     transfer = drop.for_draft(s, config, d.drop_token)
-    users = drop.users_for(config, addresses) if addresses else None
+    users = drop.users_for(config, addresses) if addresses and not hidden else None
     lim = drop.limits(s, config)
     return {"allowed": users is not None, "recipients": bool(addresses),
-            "why": "" if users is not None or not addresses else translate(SHUTTLE_ONLY_USERS, lang),
+            "why": "" if users is not None or not addresses else translate(
+                SHUTTLE_NOT_WITH_BCC if hidden else SHUTTLE_ONLY_USERS, lang),
             "via": _via(s, d, users is not None, transfer is not None and bool(transfer.files)),
             "mode": drop.prefs(s)["mode"], "days": lim["days"],
             "day": d.drop_days if d.drop_days in lim["days"] else lim["default_days"],
@@ -337,7 +350,7 @@ def compose_shuttle(request: Request, draft_id: int, payload: dict = Body(defaul
                     d.drop_token = drop.for_draft(s, config, d.drop_token, make=True).token
             given = [str(payload.get(k) or "")[:20_000] for k in ("to", "cc", "bcc")] if "to" in payload \
                 else [d.to_addrs, d.cc_addrs, d.bcc_addrs]
-            return {"shuttle": _shuttle_state(request, s, config, d, _addresses(*given))}
+            return {"shuttle": _shuttle_state(request, s, config, d, _addresses(*given), _hidden(*given))}
     except drop.DropError as exc:
         return JSONResponse({"error": drop.message(exc, _lang_plain(request))}, status_code=400)
 
@@ -395,7 +408,8 @@ def compose_page(request: Request, draft_id: int):
             "identities": identities(config), "current_identity": f"{d.account_id}|{d.identity}",
             "body_html": body_html,
             "attachments": _attachment_list(s, d.id), "limits": _limits(request, s, config),
-            "shuttle": _shuttle_state(request, s, config, d, _addresses(d.to_addrs, d.cc_addrs, d.bcc_addrs)),
+            "shuttle": _shuttle_state(request, s, config, d, _addresses(d.to_addrs, d.cc_addrs, d.bcc_addrs),
+                                      _hidden(d.to_addrs, d.cc_addrs, d.bcc_addrs)),
             "undo_seconds": config.compose.undo_seconds, "autosave": config.compose.draft_autosave_seconds,
             "pending": pending, "pending_left": left, "crypto_on": _crypto_on(s), "smime_on": _smime_on(s),
             "may_plain": _may_plain(s),
@@ -618,7 +632,7 @@ def _send(request: Request, draft_id: int, payload: dict):
         # Files that wait in Shuttle for this draft, and how all files of the mail travel
         transfer = drop.for_draft(s, config, d.drop_token) if d.drop_token and _shuttle_on(request, config) else None
         held = list(transfer.files) if transfer is not None else []
-        users = drop.users_for(config, rcpts) if (atts or held) and _shuttle_on(request, config) else None
+        users = drop.users_for(config, rcpts) if (atts or held) and not bcc and _shuttle_on(request, config) else None
         by_shuttle = bool(atts or held) and _via(s, d, users is not None, bool(held)) == "shuttle"
         if held and any(f.state != "ready" for f in held):
             return err("Noch sind nicht alle Dateien vollständig hochgeladen.")
@@ -626,7 +640,7 @@ def _send(request: Request, draft_id: int, payload: dict):
             lim = compose_limits(s, config)
             if (sum(a.size for a in atts) + sum(f.size for f in held) > lim.max_attachment_mb * 1024 * 1024
                     or len(atts) + len(held) > lim.max_attachments):
-                return err(TOO_LARGE_OUTSIDE if users is None else TOO_LARGE_FOR_MAIL)
+                return err(TOO_LARGE_WITH_BCC if bcc else TOO_LARGE_OUTSIDE if users is None else TOO_LARGE_FOR_MAIL)
         if not payload.get("confirm"):
             warns = compose.warnings(s, config.compose, rcpts=rcpts, to_cc_count=len(to) + len(cc),
                                      subject=d.subject, body=d.body, has_attachments=bool(atts or held),

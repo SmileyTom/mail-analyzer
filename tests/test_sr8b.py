@@ -79,3 +79,90 @@ def test_a_chosen_file_is_sent_on_every_page_not_only_the_contact_page():    # K
     tail = js[js.rindex("contactPage();"):]
     assert 'document.addEventListener("change"' in tail and "[data-submit-on-pick]" in tail
     assert "data-submit-on-pick" in (ROOT / "web/templates/settings_profile.html").read_text()
+
+
+# ------------------------------------------------------------ package C, first four
+from sqlalchemy import select  # noqa: E402
+
+from mailanalyzer import contacts as cs, sharing, tenancy  # noqa: E402
+from mailanalyzer.models import Contact, ContactAddress, ContactTrash, ShareSkip, utcnow  # noqa: E402
+from mailanalyzer.verdict import Known, SenderFacts  # noqa: E402
+from test_setup import make_client  # noqa: E402,F401
+from test_sharing import A, B, connect, new, three  # noqa: E402,F401
+
+
+def test_a_shared_contact_vouches_for_nothing_until_its_receiver_confirms_it(three):   # H8-02  # noqa: F811
+    connect(three)
+    with tenancy.as_user(A), three() as s:
+        bank = new(s, "Musterbank Service", "info@rnusterbank.example")
+        s.commit()
+        sharing.share(s, B, bank, "read")
+        s.commit()
+        source = bank.id
+    with tenancy.as_user(B), three() as s:
+        copy = s.scalar(select(Contact).where(Contact.shared_from == source))
+        assert copy is not None and copy.share_confirmed_at is None
+        assert cs.unconfirmed_shared(s) == {"info@rnusterbank.example"}
+        assert not SenderFacts(s, ()).is_contact("info@rnusterbank.example")
+        assert "info@rnusterbank.example" not in Known((), s)._book["addrs"]
+        copy.share_confirmed_at = utcnow()                   # "I know this contact"
+        s.commit()
+        assert cs.unconfirmed_shared(s) == set() and SenderFacts(s, ()).is_contact("info@rnusterbank.example")
+        assert "info@rnusterbank.example" in Known((), s)._book["addrs"]
+    # the owner adds an address the receiver never saw: to be confirmed anew
+    with tenancy.as_user(A), three() as s:
+        bank = s.get(Contact, source)
+        bank.addresses.append(ContactAddress(address="neu@anders.example", expect_mode="off", deviation_count=0))
+        s.commit()
+    with tenancy.as_user(B), three() as s:
+        copy = s.scalar(select(Contact).where(Contact.shared_from == source))
+        assert copy.share_confirmed_at is None and "neu@anders.example" in cs.unconfirmed_shared(s)
+
+
+def test_a_device_that_deletes_a_contact_shared_for_editing_only_puts_it_away(three):   # H8-03  # noqa: F811
+    connect(three)
+    with tenancy.as_user(A), three() as s:
+        anna = new(s, "Anna Berg", "anna@example.org")
+        s.commit()
+        sharing.share(s, B, anna, "write")
+        s.commit()
+        source = anna.id
+    with tenancy.as_user(B), three() as s:
+        copy = s.scalar(select(Contact).where(Contact.shared_from == source))
+        copy.on_devices = True
+        s.commit()
+        name = copy.dav_name
+        assert name and dav.contact_named(s, name) is not None
+        dav.delete(s, name, None)
+        s.commit()
+        assert s.scalar(select(Contact).where(Contact.shared_from == source)) is None
+        assert s.scalar(select(ShareSkip.id).where(ShareSkip.source_id == source)) is not None    # … and stays away
+    with tenancy.as_user(A), three() as s:
+        assert s.get(Contact, source) is not None            # the owner still has it
+        assert s.scalar(select(ContactTrash.id)) is None
+    # in the app, on the page of the contact, deleting it for everybody still works (another receiver)
+
+
+def test_a_full_backup_can_go_into_an_empty_installation_that_has_a_config_file(make_client, tmp_path, monkeypatch):  # J8-01  # noqa: F811
+    from mailanalyzer.web import restoreweb
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text(f"data_dir: {tmp_path}\n")
+    monkeypatch.setenv("MA_CONFIG", str(cfg))
+    c = make_client()
+    assert not c.app.state.setup_pending and restoreweb.empty_install(c.app)
+    page = c.get("/setup?step=restore")
+    assert page.status_code == 200 and 'name="archive"' in page.text
+    assert "Aus einem Vollbackup wiederherstellen" in c.get("/setup?step=welcome").text
+    r = c.post("/setup/restore", headers={"origin": "http://localhost:8080"}, data={"password": ""})
+    assert r.status_code != 404                              # open: it asks for file and password
+    # … from this machine only
+    far = make_client(base_url="http://localhost:8080", peer="203.0.113.7")
+    assert far.post("/setup/restore", headers={"origin": "http://localhost:8080"}, data={"password": ""}).status_code == 404
+    # not once the installation is in use
+    with tenancy.system(), c.app.state.factory() as s:
+        s.add(Contact(name="Jemand", source="manual"))
+        s.commit()
+    assert not restoreweb.empty_install(c.app)
+    assert c.post("/setup/restore", headers={"origin": "http://localhost:8080"}, data={"password": ""}).status_code == 404
+    monkeypatch.setenv("MA_SETUP", "off")
+    assert not restoreweb.empty_install(c.app)

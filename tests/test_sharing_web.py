@@ -65,6 +65,14 @@ def test_asking_accepting_sharing_and_ending_on_the_pages(two):  # noqa: F811
     with tenancy.as_user(2), two.app.state.factory() as s:
         copy_id = s.scalar(select(Contact.id))
     page = two.get(f"/contacts/{copy_id}").text
+    # … and it vouches for nothing until the receiver says so (SR8b H8-02)
+    assert 'id="share-confirm"' in page and "Ich kenne diesen Kontakt" in page
+    assert two.post(f"/contacts/{copy_id}/share-confirm", follow_redirects=False).status_code == 403    # no origin
+    two.post(f"/contacts/{copy_id}/share-confirm", headers=ORIGIN)
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        assert s.get(Contact, copy_id).share_confirmed_at is not None
+    page = two.get(f"/contacts/{copy_id}").text
+    assert 'id="share-confirm"' not in page
     assert "teilt diesen Kontakt mit dir zum Lesen" in page and 'id="cf-name" disabled' in page
     assert '<fieldset class="cf-lock" disabled>' in page and "Kontakt ausblenden" in page and 'id="freigabe"' not in page
     r = two.post(f"/contacts/{copy_id}/edit", headers=JSON, json={"op": "name", "value": "Gekapert"})

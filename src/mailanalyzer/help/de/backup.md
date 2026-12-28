@@ -212,7 +212,12 @@ schon Mails, Postfächer oder Kontakte hat.
 1. Installiere die App neu, in derselben oder einer neueren Version als die alte. Eine ältere
    Version lehnt das Backup ab und nennt die Version, die es braucht.
 2. Öffne den Einrichtungsassistenten und wähle auf der ersten Seite
-   **Aus einem Vollbackup wiederherstellen**.
+   **Aus einem Vollbackup wiederherstellen**. Hast du die Installation mit ihren alten Dateien
+   (`config.yaml`) wieder aufgebaut, startet der Assistent nicht von selbst: Öffne dann auf dem
+   Rechner, auf dem die App läuft, `http://localhost:8080/setup?step=restore`. Das geht, solange die
+   Installation leer ist – ohne Anmeldung, Mails, Postfächer in der App und Kontakte – und nur von
+   diesem Rechner aus. Mit `MA_SETUP=off` oder `MA_AUTH_PASSWORD` in der Umgebung ist der Weg zu;
+   nimm sie für die Wiederherstellung heraus.
 3. Wähle das Archiv aus dem Backup-Ordner (`_installation/JJJJ-MM-TT_HHMM.7z`) und gib das
    **Passwort des Vollbackups** ein. Die App zeigt, was sie gefunden hat: Stand, Version, Zahl
    der Benutzer, Postfächer und Mails.

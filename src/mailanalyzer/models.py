@@ -583,6 +583,10 @@ class Contact(Base):
     shared_owner: Mapped[int | None] = mapped_column(Integer)
     shared_level: Mapped[str | None] = mapped_column(String(8))
     shared_rev: Mapped[int | None] = mapped_column(Integer)     # the owner's rev this copy was last made from
+    # When this user said "I know this contact". Until then the addresses of a contact somebody
+    # else put into the address book take no warning away: they are checked like those of a
+    # sender who is not in it (SR8b H8-02). Empty again when the owner adds an address.
+    share_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # the birthday is in the list, the hint, the notification and the calendar (birthdays.py)
     birthday_in_calendar: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     # Whether phones and tablets are given the contact. Each user's own, also for a contact
@@ -1412,7 +1416,9 @@ def _note_card_changes(session, flush_context, instances) -> None:
             if obj.dav_name:
                 session.add(ContactChange(owner_id=obj.owner_id, dav_name=obj.dav_name, deleted=True))
             if not busy:
-                carry.add(("gone", obj.id, obj.owner_id, obj.shared_from, obj.shared_owner, obj.shared_level))
+                carry.add(("gone", obj.id, obj.owner_id, obj.shared_from, obj.shared_owner,
+                           # a device only puts the copy away, whatever it may do (SR8b H8-03)
+                           "read" if session.info.get("share_hide_only") else obj.shared_level))
         elif type(obj).__name__ in _CARD_FIELDS:
             touch(parent(obj))
             left(parent(obj), obj)

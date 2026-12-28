@@ -5,6 +5,19 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **A shared contact no longer takes a warning away by itself.** A contact another user shares
+  with you is in your address book without your doing. Until you say **I know this contact** on its
+  page, mail from its addresses is checked like mail from a sender who is not in the address book:
+  the warnings about a look-alike of a known domain and about the name of one of your own contacts
+  stay. When the owner adds an address later, the contact asks again.
+- **A device no longer deletes a contact for its owner.** When a phone or tablet deletes a contact
+  that somebody shares with you for editing, the contact only leaves your address book and stays
+  away; the owner keeps it. Deleting it for everybody is done in the app, on the page of the contact.
+- **Shuttle and Bcc.** With a recipient in Bcc the files of a mail travel as attachments: in Shuttle
+  the other receivers would have seen who else got the transfer.
+- **Restoring into an installation set up by files.** A full backup can now also be read into an
+  installation that has a `config.yaml` – where the setup wizard never opens – as long as it is
+  empty: open `/setup?step=restore` on the computer the app runs on.
 - **Fixes after a review of what is new since 1.10.0.**
   - Uploading a profile picture of your own did nothing; it is sent again as soon as the file is chosen.
   - Shuttle: the small picture of a blocked file is no longer served; “all as ZIP” answers with an

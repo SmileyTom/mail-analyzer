@@ -206,7 +206,11 @@ mails, mailboxes or contacts.
 
 1. Install the app anew, in the same or a newer version than the old one. An older version
    refuses the backup and names the version it needs.
-2. Open the setup wizard and choose **Restore from a full backup** on the first page.
+2. Open the setup wizard and choose **Restore from a full backup** on the first page. If you put the installation up again with its old files (`config.yaml`), the
+   wizard does not start by itself: then open `http://localhost:8080/setup?step=restore` on the
+   computer the app runs on. That works while the installation is empty – no sign-in, no mails, no
+   mailboxes in the app and no contacts – and from that computer only. With `MA_SETUP=off` or
+   `MA_AUTH_PASSWORD` in the environment the way is closed; take them out for the restore.
 3. Choose the archive from the backup folder (`_installation/YYYY-MM-DD_HHMM.7z`) and enter the
    **password of the full backup**. The app shows what it found: state, version, number of users,
    mailboxes and mails.

@@ -67,7 +67,8 @@ together with the term.
 - **As attachment:** The files travel in the mail, as usual, and stay with it for good.
 - **Too large for a mail:** The app offers to send by Shuttle instead of refusing the file.
 
-If one of the recipients is not a user of this installation, the files go as ordinary attachments. If they
+If one of the recipients is not a user of this installation, or one of them is in Bcc, the files go as
+ordinary attachments: in Shuttle all receivers of a transfer see each other. If they
 are too large for that, send them in a mail of their own, only to the users here.
 
 If you undo sending right away, nobody sees the files; they wait with the draft again. If you delete the

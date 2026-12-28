@@ -69,8 +69,8 @@ Frist.
 - **Als Anhang:** Die Dateien reisen in der Mail, wie gewohnt, und bleiben dauerhaft bei ihr.
 - **Zu groß für eine Mail:** Die App bietet an, per Shuttle zu senden, statt die Datei abzulehnen.
 
-Steht ein Empfänger dabei, der kein Benutzer dieser Installation ist, gehen die Dateien als gewöhnliche
-Anhänge. Sind sie dafür zu groß, sende sie in einer eigenen Mail nur an die Benutzer hier.
+Steht ein Empfänger dabei, der kein Benutzer dieser Installation ist, oder steht einer in Bcc, gehen die
+Dateien als gewöhnliche Anhänge: In Shuttle sehen alle Empfänger einer Sendung einander. Sind sie dafür zu groß, sende sie in einer eigenen Mail nur an die Benutzer hier.
 
 Nimmst du das Senden gleich wieder zurück, sieht niemand die Dateien; sie warten wieder beim Entwurf.
 Löschst du den Entwurf, löscht die App auch seine Dateien.

@@ -929,6 +929,10 @@ def test_how_the_files_of_a_mail_travel_is_the_writers_choice(two):  # noqa: F81
     # … also while the editor has not saved yet: it sends what is typed
     assert ask(draft, to="box2@example.org", cc="", bcc="")["allowed"]
     assert not ask(draft, to="box2@example.org", cc="", bcc="jemand@example.net")["allowed"]
+    # somebody in Bcc: in Shuttle the others would see them, so the files go in the mail (SR8b G8-11)
+    hidden = ask(draft, to="box1@example.org", cc="", bcc="box2@example.org")
+    assert not hidden["allowed"] and hidden["via"] == "attach" and "Bcc" in hidden["why"]
+    assert ask(draft, to="box2@example.org", cc="", bcc="BOX2@example.org")["allowed"]      # also in To: nobody hidden
     assert not ask(draft, to="", cc="", bcc="")["allowed"] and ask(draft, to="", cc="", bcc="")["why"] == ""
     assert not ask(draft, to="box1@example.org", cc="", bcc="")["allowed"]          # only myself: nobody to hand it to
     r = two.post(f"/compose/{draft}/send", headers=JSON, json={"confirm": True})

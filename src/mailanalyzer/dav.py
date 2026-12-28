@@ -368,10 +368,18 @@ def delete(s: Session, name: str, if_match: str | None) -> None:
     if if_match is not None and if_match != "*" and if_match != current:
         raise DavError(412)
     if c is not None:
+        # A contact somebody shares for editing: a device that deletes it – a sync gone wrong, an
+        # account removed from a phone – must not delete it for its owner. It leaves this address
+        # book and stays away, as one shared for reading does (SR8b H8-03). Deleting it for
+        # everybody is done in the app, on the page of the contact.
+        s.info["share_hide_only"] = True
         try:
             trash.put(s, c, source="device")
+            s.flush()
         except trash.TrashFull as exc:
             raise DavError(507, "trash full") from exc
+        finally:
+            s.info.pop("share_hide_only", None)
     else:
         s.delete(res)
         note_resource(s, name, deleted=True)
