@@ -125,7 +125,7 @@ Blick – Mails, Adressbücher und, falls eingeschaltet, das Vollbackup:
 | Punkt | Bedeutung |
 |---|---|
 | grün mit Haken | letzter Lauf ohne Fehler und nicht älter als ein Tag, letzte Prüfung bestanden |
-| gelb mit Ausrufezeichen | einen Blick wert: letzter Lauf älter als ein Tag, noch nie geprüft, Prüfung oder Wiederherstellungstest älter als zwei Tage, obwohl sie nach jedem Lauf folgen sollen, Originale fehlen in der App, oder ein Postfach lässt sich gerade weder prüfen noch abrufen |
+| gelb mit Ausrufezeichen | einen Blick wert: letzter Lauf älter als ein Tag, noch nie geprüft, Vollbackup eingeschaltet, aber noch keines geschrieben, Prüfung oder Wiederherstellungstest älter als zwei Tage, obwohl sie nach jedem Lauf folgen sollen, Originale fehlen in der App, oder ein Postfach lässt sich gerade weder prüfen noch abrufen |
 | rot mit Kreuz | etwas ist nicht gesichert: Lauf fehlgeschlagen, Postfach oder Vollbackup nicht geschrieben, Prüfung mit Fehlern bei einem Postfach, einem Adressbuch oder dem Vollbackup, Wiederherstellungstest fehlgeschlagen, Backup-Dienst meldet sich nicht |
 | grau | Backup ausgeschaltet, oder die Anzeige ist veraltet |
 

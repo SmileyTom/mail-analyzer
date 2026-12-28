@@ -2157,6 +2157,27 @@ def backup_state(request: Request, fresh: bool = False) -> dict | None:
 templates.env.globals["backup_state"] = backup_state
 
 
+def shuttle_nav(request: Request) -> int | None:
+    """For the Shuttle link in the top bar: how many transfers wait for me – None where the
+    installation offers no Shuttle (no link then)."""
+    config = getattr(request.app.state, "config", None)
+    if config is None or drop_mod.why_not(config, getattr(request.state, "auth_mode", "none")) is not None:
+        return None
+    uid = getattr(request.state, "user_id", None)
+    try:
+        with request.app.state.factory() as s:
+            if uid:
+                with tenancy.as_user(uid):
+                    return drop_mod.waiting(s)
+            return drop_mod.waiting(s)
+    except Exception:           # a number in the menu never breaks a page
+        logging.getLogger("mailanalyzer.web").exception("counting the waiting transfers failed")
+        return 0
+
+
+templates.env.globals["shuttle_nav"] = shuttle_nav
+
+
 def _parse_ts(value) -> datetime | None:
     if not value:
         return None

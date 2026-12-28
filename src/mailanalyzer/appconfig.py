@@ -486,6 +486,12 @@ class Live:
     def get(self) -> AppConfig:
         return self._config
 
+    def current(self) -> bool:
+        """Is this the configuration as it is stored now? False for the moments between a
+        change in the app and the next refresh()."""
+        with session_scope(self.factory) as s:
+            return version(s) == self._version
+
     def _key_ok(self) -> bool:
         try:
             key_for(self.file_cfg)

@@ -55,6 +55,7 @@ TEXTS = {
     "full_no_password": "Für das Vollbackup ist noch kein Passwort gesetzt",
     "full_failed": "Das Vollbackup wurde beim letzten Lauf nicht geschrieben",
     "full_old": "Das letzte Vollbackup ist älter als 2 Tage",
+    "full_never": "Das Vollbackup ist eingeschaltet, aber es wurde noch keines geschrieben",
     "full_check": "Die Prüfung des Vollbackups hat einen Fehler gefunden",
     "full_test": "Der Wiederherstellungstest des Vollbackups ist fehlgeschlagen",
     "full_test_old": "Der letzte Wiederherstellungstest ist älter als 2 Tage",
@@ -160,6 +161,8 @@ def summary(s: Session, config, now: datetime | None = None) -> dict:
             add("red", "full_failed")
         elif last_full is not None and now - last_full > FULL_OLD:
             add("red", "full_old")
+        elif last_full is None and finished is not None and bcfg.enabled:
+            add("yellow", "full_never")     # before the first run "never_run" says it already
         check = full.get("check") or {}
         if check.get("at") and not check.get("ok") and not check.get("skipped"):
             add("red", "full_check")

@@ -5,6 +5,17 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Shuttle in the menu bar.** Shuttle has its own entry at the top, on every page and in the menu
+  on a phone, with the number of transfers that wait for you. Users without a mailbox of their own
+  find it there too.
+- **Device passwords: where they were last used.** Settings → Devices shows for every device,
+  calendar subscription and shortcut not only when but from where it was last used (country or kind
+  of network, as in the sign-in log). After a change of your password the page says that these
+  passwords stay valid and where to remove them.
+- **Full backup switched on, none written yet.** The dot at the Status icon turns yellow until the
+  first full backup exists, and the switch in the settings says what it waits for: the backup, its
+  password, or the next run. A run asked for right after a change of the settings now works with
+  the new settings.
 - **Shuttle: the list of unwanted files knows more kinds** – further scripts (`*.py`, `*.wsc`, `*.jnlp`
   …), set-up and profile files (`*.inf`, `*.mobileconfig`, `*.msc`), further shortcuts and add-ins
   with macros (`*.xll`, `*.xlsb`). A name is compared as it would run: other widths of the same

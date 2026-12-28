@@ -12,6 +12,7 @@
   <h2 class="settings-title">{{ _("Sicherheit") }}</h2>
   {% if saved == "geo" %}<div class="notice ok">{{ _("Aktualisierung angefordert – der Hintergrunddienst lädt die Daten in den nächsten Minuten.") }}</div>
   {% elif saved == "webhook" %}<div class="notice ok">{{ _("Testmeldung gesendet – sie sollte jetzt in Home Assistant ankommen.") }}</div>
+  {% elif saved == "password" %}<div class="notice ok" id="password-changed">{{ _("Passwort geändert. Alle anderen Sitzungen wurden beendet.") }}{% if device_passwords %} {{ _("Die Passwörter deiner Geräte, Kalender-Abos und Kurzbefehle gelten weiter. Einzeln entfernen kannst du sie unter") }} <a href="/settings/devices">{{ _("Einstellungen → Geräte") }}</a>.{% endif %}</div>
   {% elif saved %}<div class="notice ok">{{ _("Gespeichert.") }}</div>{% endif %}
   {% if login_reset %}<div class="notice">{{ _("Deine Anmeldung wurde am {at} von {by} zurückgesetzt.", at=login_reset.at|dt, by=login_reset.by or "?") }}</div>{% endif %}
   {% if error %}<div class="warn" role="alert">{{ _("Nicht gespeichert:") }} {{ _(error) }}</div>{% endif %}

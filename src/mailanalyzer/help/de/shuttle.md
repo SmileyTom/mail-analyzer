@@ -38,7 +38,7 @@ lässt du sie mit **Aktualisieren** (der runde Pfeil) oder am Telefon, indem du 
 
 ## Dateien senden {#senden}
 
-Öffne **Shuttle** in der Seitenleiste.
+Öffne **Shuttle** in der Menüleiste oben oder in der Seitenleiste der Mail-Seite.
 
 1. Öffne die Unterhaltung mit der Person oder Gruppe, die die Dateien bekommen soll.
 2. Wähle unten die Dateien aus, oder ziehe sie irgendwo in das Fenster. Das Hochladen beginnt sofort.
@@ -87,7 +87,7 @@ Du erfährst auf drei Wegen, dass etwas für dich bereitliegt:
 - **Mail:** Öffnest du sie in der App, stehen die Dateien direkt unter der Mail. In einem anderen
   Mailprogramm enthält sie einen Link zur App. Bist du dort nicht angemeldet, meldest du dich zuerst an
   und landest dann bei der Sendung.
-- **Seitenleiste:** Neben **Shuttle** steht, wie viele Sendungen du noch nicht geladen hast.
+- **Menüleiste und Seitenleiste:** Bei **Shuttle** steht, wie viele Sendungen du noch nicht geladen hast.
 - **Benachrichtigung**, wenn du eine eingerichtet hast.
 
 Ein Klick auf eine Datei lädt sie. Der Absender sieht danach, dass du sie geholt hast.

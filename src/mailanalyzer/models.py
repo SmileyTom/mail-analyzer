@@ -893,6 +893,10 @@ class ApiToken(Base):
     owner_id: Mapped[int] = mapped_column(Integer, index=True, default=tenancy.owner_default)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # where a device password was last used from (devices.find): country, kind of network, operator
+    last_country: Mapped[str | None] = mapped_column(String(2))
+    last_net: Mapped[str | None] = mapped_column(String(16))
+    last_org: Mapped[str | None] = mapped_column(String(120))
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

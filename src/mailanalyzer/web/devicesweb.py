@@ -28,6 +28,16 @@ def _off(request: Request) -> bool:
     return devices.why_not(request.app.state.config, getattr(request.state, "auth_mode", "none")) is not None
 
 
+def _from(row, ui) -> str:
+    """Where a device password was last used from, in the words of the sign-in log."""
+    if not (row.last_country or row.last_net):
+        return ""
+    from types import SimpleNamespace
+    from .loginweb import _place
+    return _place(SimpleNamespace(country=row.last_country or "", asn_org=row.last_org or "",
+                                  net=row.last_net or "unknown", device=""), ui.language, ui.view == "expert")
+
+
 def _page(request: Request, new_secret: str | None = None, new_name: str = "", saved: int = 0, error: str = "",
           new_feed: str | None = None, new_drop: str | None = None):
     from . import app as webapp
@@ -38,12 +48,14 @@ def _page(request: Request, new_secret: str | None = None, new_name: str = "", s
         rows, feeds = devices.active(s, devices.CARDDAV), devices.active(s, devices.ICAL)
         shuttles = devices.active(s, devices.DROP)
         new_on = devices.new_contacts_on(s)
+        places = {}
         for row in (*rows, *feeds, *shuttles):
             s.expunge(row)
+            places[row.id] = _from(row, ui)
     why = devices.why_not(config, mode)
     https = request.url.scheme == "https"
     return webapp.templates.TemplateResponse(request, "settings_devices.html", {
-        "ui": ui, "rows": rows, "feeds": feeds, "shuttles": shuttles, "new_drop": new_drop,
+        "ui": ui, "places": places, "rows": rows, "feeds": feeds, "shuttles": shuttles, "new_drop": new_drop,
         "drop_on": drop.why_not(config, mode) is None,
         "drop_address": f"https://{request.headers.get('host', '')}/shuttle/in/", "drop_code": new_drop and f"https://{request.headers.get('host', '')}#{new_drop}",
         "new_secret": new_secret, "new_name": new_name, "saved": saved,

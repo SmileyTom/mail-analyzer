@@ -15,6 +15,7 @@ never accepted there.
 from __future__ import annotations
 
 import hashlib
+import logging
 import secrets
 from datetime import datetime, timedelta, timezone
 
@@ -23,6 +24,8 @@ from sqlalchemy.orm import Session
 
 from . import tenancy
 from .models import ApiToken, AppUser, utcnow
+
+log = logging.getLogger("mailanalyzer.devices")
 
 CARDDAV = "carddav"
 ICAL = "ical"
@@ -119,9 +122,13 @@ def anybody(s: Session, scope: str = CARDDAV, username: str | None = None) -> bo
         return bool(s.scalar(stmt))
 
 
-def find(s: Session, secret: str, scope: str = CARDDAV, username: str | None = None) -> tuple[ApiToken, AppUser, bool] | None:
+def find(s: Session, secret: str, scope: str = CARDDAV, username: str | None = None,
+         place=None) -> tuple[ApiToken, AppUser, bool] | None:
     """The device password of a request: (row, its user, first use) – or None for one that is
-    unknown, taken back, of a disabled user, or not this user's. (system context)"""
+    unknown, taken back, of a disabled user, or not this user's. (system context)
+
+    place() gives where the request comes from (geoip.Place); it is asked at most once a minute
+    and kept with the time of the last use, for the page of the devices."""
     if not secret or len(secret) > 200:
         return None
     with tenancy.system():
@@ -138,5 +145,13 @@ def find(s: Session, secret: str, scope: str = CARDDAV, username: str | None = N
         first = row.last_used_at is None
         if first or utcnow() - _aware(row.last_used_at) > timedelta(minutes=1):
             row.last_used_at = utcnow()
+            if place is not None:
+                try:
+                    at = place()
+                    row.last_country = (at.country or "")[:2] or None
+                    row.last_net = (at.net or "")[:16] or None
+                    row.last_org = (at.asn_org or "")[:120] or None
+                except Exception:       # where it came from is a nicety, never a reason to refuse
+                    log.exception("the place of a device could not be worked out")
             s.flush()
         return row, user, first

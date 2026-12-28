@@ -1127,7 +1127,7 @@ def test_password_change_needs_the_old_one_and_ends_other_logins(two, monkeypatc
     assert "error" in r.headers["location"]
     r = two.post("/settings/security/password", headers=ORIGIN, follow_redirects=False,
                  data={"old_password": PASSWORD[1], "password": new, "password2": new})
-    assert "saved=1" in r.headers["location"]
+    assert "saved=password" in r.headers["location"]
     assert two.get("/mail", headers={"sec-fetch-mode": "navigate"}, follow_redirects=False).status_code == 200
     with tenancy.as_user(1), two.app.state.factory() as s:
         assert s.get(AuthSession, "anderes-geraet").revoked_at is not None

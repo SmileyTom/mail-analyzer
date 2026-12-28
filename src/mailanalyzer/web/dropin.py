@@ -28,7 +28,7 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 
-from .. import devices, drop, dropstore, dropview, tenancy
+from .. import devices, drop, dropstore, dropview, geoip, tenancy
 from ..db import session_scope
 from ..i18n import t as translate
 from ..models import utcnow
@@ -93,7 +93,8 @@ def _sign_in(request: Request):
     name, secret = cred
     ip, now = webapp.client_ip(request), time.monotonic()
     with session_scope(request.app.state.factory) as s:
-        found = devices.find(s, secret, devices.DROP, name)
+        found = devices.find(s, secret, devices.DROP, name,
+                             place=lambda: geoip.lookup(request.app.state.config.data_dir, ip))
         if found is None:
             if now - _noted.get(ip, -1e9) > 60:
                 if len(_noted) > 10_000:

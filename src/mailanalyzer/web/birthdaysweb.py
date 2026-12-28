@@ -13,7 +13,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 from .. import birthdays as bd
-from .. import devices, tenancy
+from .. import devices, geoip, tenancy
 from ..db import session_scope
 from ..models import Contact
 from ..settings import effective_ui
@@ -115,9 +115,11 @@ def _allowed(token_id: int) -> bool:
 
 
 def _feed(request: Request, key: str):
+    from . import app as webapp
     config = request.app.state.config
     with session_scope(request.app.state.factory) as s:
-        found = devices.find(s, key, devices.ICAL)
+        found = devices.find(s, key, devices.ICAL, place=lambda: geoip.lookup(
+            config.data_dir, webapp.client_ip(request)))
         if found is None:
             return None
         token, user, _first = found

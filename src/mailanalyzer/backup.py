@@ -526,9 +526,11 @@ def _extract(exe: str, archive: Path, member: str, password: str) -> bytes:
 
 class BackupRunner:
     def __init__(self, config: AppConfig, factory: sessionmaker[Session], store: RawStore,
-                 clock=utcnow, live=None):
+                 clock=utcnow, live=None, settled=None):
         """``live``: returns the current configuration – mailboxes added in the
-        app since the start are included in the next run."""
+        app since the start are included in the next run. ``settled``: says whether that
+        configuration is the stored one; a run asked for in the app waits until it is."""
+        self.settled = settled
         self.config = config
         self.bcfg: BackupConfig = config.backup
         self.factory = factory
@@ -1258,13 +1260,24 @@ def main(argv: list[str] | None = None) -> None:
         t.join(timeout=60)
 
 
+def _settled(runner: BackupRunner) -> bool:
+    if runner.settled is None:
+        return True
+    try:
+        return bool(runner.settled())
+    except Exception:
+        log.exception("could not tell whether the configuration is current")
+        return True
+
+
 def serve(runner: BackupRunner, run_at: str, stop: threading.Event, run_now: bool = False,
-          poll: float | None = None) -> None:
+          poll: float | None = None, keep_request: bool = False) -> None:
     """Scheduled runs plus on-demand runs/verifications requested in the web UI."""
     factory = runner.factory
     for left in Path(tempfile.gettempdir()).glob("ma-full-*"):      # the export of a run that was cut off:
         shutil.rmtree(left, ignore_errors=True)                     # the database in plain files (SR8b J8-09)
-    take_request(factory)  # drop requests from before this start
+    if not keep_request:        # started anew because a setting changed: what was asked for since stays
+        take_request(factory)  # drop requests from before this start
     nxt = next_run(datetime.now().astimezone(), run_at)
     last_beat = float("-inf")   # monotonic() counts from boot – may be < 60 on a fresh machine
     log.info("next backup at %s", nxt.isoformat(timespec="minutes"))
@@ -1286,7 +1299,12 @@ def serve(runner: BackupRunner, run_at: str, stop: threading.Event, run_now: boo
                 runner.purge_full()
         except Exception:
             log.exception("removing the full backups failed")
-        kind = "run" if run_now else take_request(factory)
+        if run_now:
+            kind = "run"
+        elif _settled(runner):
+            kind = take_request(factory)
+        else:                   # a setting was just changed: the run asked for after it waits a moment,
+            kind = None         # so that it does not work with the settings from before (SR8b J8-08)
         run_now = False
         scheduled = kind is None and datetime.now().astimezone() >= nxt
         if scheduled:

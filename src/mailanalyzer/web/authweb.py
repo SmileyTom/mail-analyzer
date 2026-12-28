@@ -937,6 +937,10 @@ def security_page(request: Request, saved: str = "", error: str = "", totp: int 
         return gate
     webapp = _webapp()
     with session_scope(_factory(request)) as s:
+        device_passwords = False
+        if saved == "password":         # they stay valid: the notice says so and where to remove them
+            from .. import devices
+            device_passwords = any(devices.active(s, scope) for scope in devices.SCOPES)
         settings = auth.load_settings(s)
         effective = settings or auth.AuthSettings(level="none")
         pending = s.get(AuthCredential, totp) if totp else None
@@ -964,7 +968,7 @@ def security_page(request: Request, saved: str = "", error: str = "", totp: int 
             "login_notice": (loginwatch.notice(s, tenancy.owner_default())
                              if loginlog.wants_failure_notice(s, tenancy.owner_default(), request.app.state.config)
                              else None),
-            "saved": saved, "error": error, "legacy_basic": bool(os.environ.get("MA_AUTH_PASSWORD")),
+            "saved": saved, "error": error, "device_passwords": device_passwords, "legacy_basic": bool(os.environ.get("MA_AUTH_PASSWORD")),
             "codes": None, "password_min": auth.PASSWORD_MIN, "login_reset": _users().login_reset_info(s),
             "ha": _haweb().page_context(s) if is_admin(request) else None,
             **_loginweb().page_context(s, request),
@@ -1118,7 +1122,7 @@ async def security_password(request: Request):
     except ValueError as exc:
         return _security_redirect(error=str(exc))
     _webapp().auth_log.info("password changed, %s other session(s) ended", ended)
-    return _security_redirect(saved="1")
+    return _security_redirect(saved="password")
 
 
 @router.post("/settings/security/totp/start")

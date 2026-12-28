@@ -37,7 +37,7 @@ at once, use **Refresh** (the round arrow) or, on a phone, pull the page down at
 
 ## Sending files {#senden}
 
-Open **Shuttle** in the sidebar.
+Open **Shuttle** in the menu bar at the top or in the sidebar of the mail page.
 
 1. Open the conversation with the person or group that is to get the files.
 2. Choose the files at the bottom, or drag them anywhere into the window. The upload starts at once.
@@ -85,7 +85,7 @@ You learn in three ways that something is waiting for you:
 
 - **Mail:** opened in the app, the files are right under the mail. In another mail program it contains a
   link to the app. If you are not signed in there, you sign in first and then arrive at the transfer.
-- **Sidebar:** next to **Shuttle** you see how many transfers you have not fetched yet.
+- **Menu bar and sidebar:** at **Shuttle** you see how many transfers you have not fetched yet.
 - **Notification**, if you set one up.
 
 A click on a file fetches it. The sender then sees that you got it.

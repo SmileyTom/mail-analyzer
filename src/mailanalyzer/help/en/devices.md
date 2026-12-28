@@ -43,6 +43,10 @@ remove the device and add it again.
   simply asks for the new one.
 - When a device uses its password for the first time, the app reports it like other changes to your
   account ([notifications](notifications)).
+- Each entry shows when and from where it was last used: the country or the kind of network, as in
+  the sign-in log. If it names a place where your device was not, remove the entry.
+- When you change the password of your account, the passwords of devices, calendar subscriptions
+  and shortcuts stay valid. They are removed here, one by one.
 
 ## Entering it on the device {#eintragen}
 

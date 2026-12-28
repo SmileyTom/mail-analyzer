@@ -44,6 +44,10 @@ verloren, entfernst du das Gerät und legst es neu an.
   altem Passwort fragt einfach nach dem neuen.
 - Benutzt ein Gerät sein Passwort zum ersten Mal, meldet die App das wie andere Änderungen an deinem
   Konto ([Benachrichtigungen](notifications)).
+- Bei jedem Eintrag steht, wann und von wo er zuletzt benutzt wurde: das Land oder die Art des Netzes,
+  wie im Anmeldeprotokoll. Steht dort ein Ort, an dem dein Gerät nicht war, entferne den Eintrag.
+- Änderst du das Passwort deines Kontos, gelten die Passwörter der Geräte, Kalender-Abos und
+  Kurzbefehle weiter. Sie werden hier einzeln entfernt.
 
 ## Am Gerät eintragen {#eintragen}
 

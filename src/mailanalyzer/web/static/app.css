@@ -1529,6 +1529,7 @@ h3.s-section { font-size: 1.1429rem; margin: 28px 0 6px; max-width: 760px; }
   padding: 0 3px; border-radius: 7px; font-size: 0.6429rem; font-weight: 700; line-height: 1; color: var(--on-fill);
   background: var(--neutral); vertical-align: middle; }
 .topnav .nav-dot { margin-left: -6px; margin-right: 2px; position: relative; top: -6px; }
+.nav-dot.nd-accent { background: var(--accent); }
 .nav-dot.nd-green { background: var(--good); }
 .nav-dot.nd-yellow { background: var(--flag); color: #1d1d1f; }
 .nav-dot.nd-red { background: var(--bad); }

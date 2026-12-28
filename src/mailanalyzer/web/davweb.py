@@ -27,7 +27,7 @@ from fastapi.responses import JSONResponse, Response
 from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
 
-from .. import dav, devices, tenancy
+from .. import dav, devices, geoip, tenancy
 from ..db import session_scope
 
 router = APIRouter()
@@ -127,7 +127,8 @@ def _sign_in(request: Request):
     name, secret = cred
     ip, now = webapp.client_ip(request), time.monotonic()
     with session_scope(request.app.state.factory) as s:
-        found = devices.find(s, secret, devices.CARDDAV, name)
+        found = devices.find(s, secret, devices.CARDDAV, name,
+                             place=lambda: geoip.lookup(request.app.state.config.data_dir, ip))
         if found is None:
             if now - _noted.get(ip, -1e9) > 60:
                 if len(_noted) > 10_000:

@@ -122,7 +122,7 @@ mails, address books and, if switched on, the full backup:
 | Dot | Meaning |
 |---|---|
 | green with a tick | last run without errors and not older than a day, last verification passed |
-| yellow with an exclamation mark | worth a look: last run older than a day, never verified, verification or restore test older than two days although they should follow every run, originals missing in the app, or a mailbox can neither be verified nor fetched right now |
+| yellow with an exclamation mark | worth a look: last run older than a day, never verified, full backup switched on but none written yet, verification or restore test older than two days although they should follow every run, originals missing in the app, or a mailbox can neither be verified nor fetched right now |
 | red with a cross | something is not backed up: run failed, a mailbox or the full backup not written, verification with errors for a mailbox, an address book or the full backup, restore test failed, backup service not reporting |
 | grey | backup switched off, or what is shown is out of date |
 

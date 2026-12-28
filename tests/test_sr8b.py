@@ -182,3 +182,107 @@ def test_the_list_of_unwanted_files_knows_more_kinds_and_is_not_fooled_by_the_sp
         assert dropblock.match(cfg, name), name
     for name in ("urlaub.jpg", "brief.docx", "tabelle.xlsx", "notiz.txt", "uhrzeit 12:30.txt", "python.pdf"):
         assert dropblock.match(cfg, name) is None, name
+
+
+# ---------------------------------------------------------------- the points agreed after the review
+from test_multi_user import two  # noqa: E402,F401
+
+
+def test_shuttle_has_its_own_link_in_the_top_bar_with_what_waits(two):       # K8-01  # noqa: F811
+    from test_dav import sign_in
+    from test_drop import limits, upload
+
+    def nav(path="/contacts"):
+        page = two.get(path).text
+        start = page.index('<nav class="topnav"')
+        return page[start:page.index("</nav>", start)]
+    limits(two)
+    sign_in(two, 2)
+    assert 'href="/shuttle"' in nav() and "nd-accent" not in nav()
+    upload(two, 1, [2], {"a.txt": b"eins"})
+    sign_in(two, 2)
+    for path in ("/contacts", "/settings", "/status"):    # on every page, with the number
+        assert '<span class="nav-dot nd-accent" aria-hidden="true">1</span>' in nav(path), path
+    assert 'href="/shuttle" class="on"' in nav("/shuttle")
+    limits(two, enabled=None)                             # switched off: no link
+    sign_in(two, 2)
+    assert 'id="shuttle-link"' not in nav()
+
+
+def test_a_device_password_remembers_where_it_was_last_used(factory):      # H8-06
+    from types import SimpleNamespace
+    from mailanalyzer import devices, geoip
+    from mailanalyzer.models import AppUser
+    from mailanalyzer.web.devicesweb import _from
+    with factory() as s:
+        name = s.get(AppUser, 1).username
+        row, secret = devices.create(s, "Telefon")
+        s.commit()
+        asked = []
+
+        def place():
+            asked.append(1)
+            return geoip.Place(country="FR", asn=1, asn_org="Beispielnetz", net="isp")
+        found = devices.find(s, secret, devices.CARDDAV, name, place=place)
+        assert found and found[2] is True and (row.last_country, row.last_net, row.last_org) == ("FR", "isp", "Beispielnetz")
+        devices.find(s, secret, devices.CARDDAV, name, place=place)
+        assert asked == [1]                               # not on every request of a sync
+        ui = SimpleNamespace(language="de", view="simple")
+        assert _from(row, ui) == "Frankreich"
+        assert _from(row, SimpleNamespace(language="de", view="expert")) == "Frankreich, Beispielnetz"
+        row.last_used_at = None                           # a place that cannot be told never refuses a device
+        assert devices.find(s, secret, devices.CARDDAV, name, place=lambda: 1 / 0) is not None
+        row.last_country, row.last_net, row.last_org = None, "home", None
+        assert _from(row, ui) == "Heimnetz"
+        row.last_net = None
+        assert _from(row, ui) == ""
+
+
+def test_after_a_new_password_the_page_says_that_device_passwords_stay(two, monkeypatch):   # G8-14  # noqa: F811
+    from mailanalyzer.web import authweb
+    monkeypatch.setattr(authweb, "has_unlock", lambda request: True)
+    assert "password-changed" in two.get("/settings/security?saved=password").text
+    assert "gelten weiter" not in two.get("/settings/security?saved=password").text      # none there
+    with two.app.state.factory() as s, tenancy.as_user(1):
+        from mailanalyzer import devices
+        devices.create(s, "Telefon")
+        s.commit()
+    page = two.get("/settings/security?saved=password").text
+    assert "Kurzbefehle gelten weiter" in page and 'href="/settings/devices"' in page
+
+
+def test_a_full_backup_that_was_never_written_is_yellow(factory):          # J8-08
+    import test_backup_state as tb
+    from mailanalyzer import backupstate
+    tb._fine(factory)
+    cfg = tb._cfg(full=True, password="x" * 20)
+    assert ("yellow", backupstate.TEXTS["full_never"]) in tb._texts(tb._state(factory, cfg))
+    tb._set(factory, fullbackup.STATUS_KEY, last={"at": (tb.NOW - timedelta(hours=1)).isoformat()})
+    assert backupstate.TEXTS["full_never"] not in [t for _, t in tb._texts(tb._state(factory, cfg))]
+
+
+def test_a_run_asked_for_waits_until_the_settings_are_the_stored_ones(factory, tmp_path):   # J8-08
+    import threading
+    from types import SimpleNamespace
+    from mailanalyzer import backup
+    ran, settled = [], [False]
+    runner = SimpleNamespace(factory=factory, settled=lambda: settled[0], refresh=lambda: None,
+                             config=SimpleNamespace(backup=SimpleNamespace(full=True)),
+                             run=lambda: ran.append("run"), verify=None, refill=None, restore_test=None,
+                             after_run=lambda: ran.append("after"))
+    backup.update_setting(factory, backup.REQUEST_KEY, kind="run")
+    stop = threading.Event()
+    t = threading.Thread(target=lambda: backup.serve(runner, "03:00", stop, poll=0.01, keep_request=True))
+    t.start()
+    try:
+        stop.wait(0.3)
+        assert ran == [] and backup.get_setting(factory, backup.REQUEST_KEY) is not None    # kept, not run
+        settled[0] = True
+        for _ in range(300):
+            if ran:
+                break
+            stop.wait(0.01)
+        assert ran == ["run"]
+    finally:
+        stop.set()
+        t.join(timeout=5)

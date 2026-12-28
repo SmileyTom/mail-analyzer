@@ -34,13 +34,13 @@
     <div class="muted small">{{ _("Trage es am Gerät ein. Die App speichert es nicht lesbar; geht es verloren, entfernst du das Gerät hier und legst es neu an.") }}</div>
   </div>
   {% endif %}
-  <p class="s-intro">{{ _("Jedes Gerät bekommt ein eigenes Passwort. Es öffnet nur das Adressbuch für Geräte, nicht die App. Entfernst du ein Gerät, verliert nur dieses den Zugriff.") }}</p>
+  <p class="s-intro">{{ _("Jedes Gerät bekommt ein eigenes Passwort. Es öffnet nur das Adressbuch für Geräte, nicht die App. Entfernst du ein Gerät, verliert nur dieses den Zugriff.") }} {{ _("Die Passwörter hier gelten weiter, wenn du dein eigenes Passwort änderst. Bei jedem Eintrag steht, wann und von wo er zuletzt benutzt wurde.") }}</p>
   <div class="s-cards">
     {% for t in rows %}
     <div class="s-card">
       <div class="sc-title"><strong>{{ t.name }}</strong> <code class="muted small">{{ t.prefix }}…</code></div>
       <div class="sc-meta">{{ _("Erstellt") }}: {{ t.created_at|dt }}</div>
-      <div class="sc-meta">{{ _("Zuletzt benutzt") }}: {{ t.last_used_at|dt if t.last_used_at else "–" }}</div>
+      <div class="sc-meta">{{ _("Zuletzt benutzt") }}: {{ t.last_used_at|dt if t.last_used_at else "–" }}{% if t.last_used_at and places[t.id] %} · <span class="dev-from">{{ places[t.id] }}</span>{% endif %}</div>
       <div class="sc-actions"><form method="post" action="/settings/devices/{{ t.id }}/remove" class="ask-confirm" data-confirm="{{ _("Gerät entfernen? Es verliert sofort den Zugriff auf das Adressbuch. Kontakte, die schon auf dem Gerät sind, bleiben dort.") }}"><button type="submit" class="link danger">{{ _("Entfernen") }}</button></form></div>
     </div>
     {% endfor %}
@@ -82,7 +82,7 @@
     <div class="s-card">
       <div class="sc-title"><strong>{{ t.name }}</strong> <code class="muted small">{{ t.prefix }}…</code></div>
       <div class="sc-meta">{{ _("Erstellt") }}: {{ t.created_at|dt }}</div>
-      <div class="sc-meta">{{ _("Zuletzt abgerufen") }}: {{ t.last_used_at|dt if t.last_used_at else "–" }}</div>
+      <div class="sc-meta">{{ _("Zuletzt abgerufen") }}: {{ t.last_used_at|dt if t.last_used_at else "–" }}{% if t.last_used_at and places[t.id] %} · <span class="dev-from">{{ places[t.id] }}</span>{% endif %}</div>
       <div class="sc-actions"><form method="post" action="/settings/devices/{{ t.id }}/remove" class="ask-confirm" data-confirm="{{ _("Abo entfernen? Die Adresse gilt sofort nicht mehr. Was das Kalenderprogramm schon geladen hat, bleibt dort, bis es das Abo selbst entfernt.") }}"><button type="submit" class="link danger">{{ _("Entfernen") }}</button></form></div>
     </div>
     {% endfor %}
@@ -113,7 +113,7 @@
     <div class="s-card">
       <div class="sc-title"><strong>{{ t.name }}</strong> <code class="muted small">{{ t.prefix }}…</code></div>
       <div class="sc-meta">{{ _("Erstellt") }}: {{ t.created_at|dt }}</div>
-      <div class="sc-meta">{{ _("Zuletzt benutzt") }}: {{ t.last_used_at|dt if t.last_used_at else "–" }}</div>
+      <div class="sc-meta">{{ _("Zuletzt benutzt") }}: {{ t.last_used_at|dt if t.last_used_at else "–" }}{% if t.last_used_at and places[t.id] %} · <span class="dev-from">{{ places[t.id] }}</span>{% endif %}</div>
       <div class="sc-actions"><form method="post" action="/settings/devices/{{ t.id }}/remove" class="ask-confirm" data-confirm="{{ _("Eintrag entfernen? Der Kurzbefehl mit diesem Passwort kann sofort nichts mehr an Shuttle geben. Was schon gesendet wurde, bleibt.") }}"><button type="submit" class="link danger">{{ _("Entfernen") }}</button></form></div>
     </div>
     {% endfor %}

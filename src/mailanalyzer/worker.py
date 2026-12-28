@@ -348,15 +348,18 @@ class Supervisor:
             except Exception:  # noqa: BLE001 – the status note must never stop the worker
                 log.exception("could not store the backup start state")
         fp = (bcfg.model_dump_json(), bcfg._stored_password) if usable else None
+        again = getattr(self, "_backup_applied", False)     # not the start of the process: a setting
+        self._backup_applied = True                         # changed, a run asked for right after is kept
         if self.backup_job and self.backup_job[0] != fp:
             self.backup_job[1].set()
             self.backup_job[2].join(timeout=60)
             self.backup_job = None
         if usable and self.backup_job is None:
             ev = threading.Event()
-            runner = backup.BackupRunner(config, self.factory, self.store, live=self.live.get)
+            runner = backup.BackupRunner(config, self.factory, self.store, live=self.live.get,
+                                         settled=self.live.current)
             thread = self._spawn(backup.serve, (runner, bcfg.run_at, ev), "backup",
-                                 {"run_now": bcfg.run_on_start})
+                                 {"run_now": bcfg.run_on_start, "keep_request": again})
             self.backup_job = (fp, ev, thread)
             log.info("backup scheduler running (daily at %s)", bcfg.run_at)
 
