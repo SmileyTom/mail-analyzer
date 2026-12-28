@@ -46,7 +46,7 @@ EDITABLE: dict[str, tuple[str, ...]] = {
     "compose": ("enabled", "undo_seconds"),
     "upload": ("enabled",),
     "backup": ("enabled", "target_dir", "run_at", "run_on_start", "full", "full_keep_days", "full_keep_weeks",
-               "full_keep_months"),
+               "full_keep_months", "check_after_run", "restore_test_after_run"),
 }
 SECTION_MODELS = {"compose": ComposeConfig, "upload": UploadConfig, "backup": BackupConfig}
 BACKUP_SECRET = "backup_secret"

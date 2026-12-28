@@ -427,6 +427,11 @@ class BackupConfig(BaseModel):
     full_keep_days: int = Field(7, ge=1, le=90)       # the newest of each of the last days
     full_keep_weeks: int = Field(4, ge=0, le=52)      # before that the newest of each week
     full_keep_months: int = Field(3, ge=0, le=36)     # before that the newest of each month
+    # after each scheduled run: check what was written (mailboxes, address books, full backup) and
+    # read the newest full backup in for a test. So the state on the status page is never older
+    # than the last night, without anybody pressing a button.
+    check_after_run: bool = True
+    restore_test_after_run: bool = True
     _stored_password: str | None = PrivateAttr(default=None)   # set in the app (encrypted in the DB)
     _full_password: str | None = PrivateAttr(default=None)     # the full backup's, set in the app only
 

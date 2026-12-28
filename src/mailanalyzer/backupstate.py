@@ -33,6 +33,7 @@ from .models import Account, BackupState, Setting
 RUN_OLD = timedelta(hours=26)
 SERVICE_SILENT = timedelta(minutes=10)
 FULL_OLD = timedelta(hours=50)
+CHECK_OLD = timedelta(hours=50)         # checks follow each nightly run: two days without one is a sign
 FETCH_FAILING = timedelta(hours=1)      # an error that long: not a hiccup any more
 ORDER = {"green": 0, "yellow": 1, "red": 2}
 
@@ -47,12 +48,17 @@ TEXTS = {
     "never_run": "Es gab noch keinen Backup-Lauf",
     "check_failed": "Die letzte Prüfung hat bei {n} Postfächern Fehler gefunden",
     "never_checked": "Das Backup wurde noch nie geprüft",
+    "check_old": "Die letzte Prüfung ist älter als 2 Tage",
+    "check_error": "Die letzte Prüfung konnte nicht laufen",
+    "books_failed": "Die letzte Prüfung hat bei {n} Adressbüchern Fehler gefunden",
     "unfetched": "{n} Postfächer lassen sich gerade weder prüfen noch abrufen",
     "full_no_password": "Für das Vollbackup ist noch kein Passwort gesetzt",
     "full_failed": "Das Vollbackup wurde beim letzten Lauf nicht geschrieben",
     "full_old": "Das letzte Vollbackup ist älter als 2 Tage",
     "full_check": "Die Prüfung des Vollbackups hat einen Fehler gefunden",
     "full_test": "Der Wiederherstellungstest des Vollbackups ist fehlgeschlagen",
+    "full_test_old": "Der letzte Wiederherstellungstest ist älter als 2 Tage",
+    "full_never_tested": "Das Vollbackup wurde noch nie zur Probe eingespielt",
 }
 
 
@@ -126,10 +132,20 @@ def summary(s: Session, config, now: datetime | None = None) -> dict:
     rows = verify.get("accounts") or []
     bad = [a for a in rows if not a.get("ok") and not a.get("skipped")]
     skipped = [a["account"] for a in rows if a.get("skipped")]
+    bad_books = [b for b in verify.get("contacts") or [] if not b.get("ok") and not b.get("skipped")]
+    checked_at = _ts(verify.get("at"))
+    auto_check = bool(getattr(bcfg, "check_after_run", False))
     if bad:
         add("red", "check_failed", n=len(bad))
+    if bad_books:
+        add("red", "books_failed", n=len(bad_books))
+    if checked_at and verify.get("ok") is False and not bad and not bad_books and not rows \
+            and verify.get("error") == "Die Prüfung konnte nicht laufen":
+        add("red", "check_error")
     if not verify.get("at") and s.scalar(select(BackupState.id).limit(1)) is not None:
         add("yellow", "never_checked")
+    elif auto_check and checked_at and now - checked_at > CHECK_OLD:
+        add("yellow", "check_old")      # the check that follows each run did not happen
     if skipped:
         stuck = fetch_failing(s, skipped, now)
         if stuck:
@@ -148,8 +164,14 @@ def summary(s: Session, config, now: datetime | None = None) -> dict:
         if check.get("at") and not check.get("ok") and not check.get("skipped"):
             add("red", "full_check")
         test = full.get("restore_test") or {}
-        if test.get("at") and not test.get("running") and not test.get("ok"):
+        tested_at = _ts(test.get("at"))
+        if test.get("at") and not test.get("running") and not test.get("ok") and not test.get("skipped"):
             add("red", "full_test")
+        if getattr(bcfg, "restore_test_after_run", False) and bcfg.full_password() and not test.get("running"):
+            if tested_at and now - tested_at > CHECK_OLD:
+                add("yellow", "full_test_old")
+            elif not tested_at and last_full is not None and now - last_full > CHECK_OLD:
+                add("yellow", "full_never_tested")
 
     color = max((p[0] for p in problems), key=ORDER.get, default="green")
     request = _setting(s, backup.REQUEST_KEY)

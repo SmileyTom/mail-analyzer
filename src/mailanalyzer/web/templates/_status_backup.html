@@ -32,6 +32,7 @@
       {% elif vf.at %}<div class="{% if vf.ok %}ok-text{% else %}err-text{% endif %}">{{ "✓" if vf.ok else "✗" }} {{ vf.at|dt }}</div>
         <div class="muted">{% if vf.ok %}{{ _("Stichprobe entschlüsselt und mit den Originalen verglichen") }}{% else %}{{ _(vf.error) if vf.error else _("Fehler – siehe unten") }}{% endif %}</div>
       {% else %}<div class="muted">{{ _("noch nie geprüft") }}</div>{% endif %}
+      <div class="muted small" id="backup-auto-check">{{ _("Wird nach jedem täglichen Lauf geprüft.") if backup.auto_check else _("Wird nicht automatisch geprüft.") }}{% if not backup.auto_check %} <a href="/settings?tab=backup#backup">{{ _("Einstellungen → Backup") }}</a>{% endif %}</div>
     </div>
     {% if backup.full.on %}{% set fl = backup.full.last %}{% set fc = backup.full.check %}
     <div class="bcard" id="backup-full">
@@ -45,7 +46,9 @@
       {% set ft = backup.full.test %}
       {% if ft.at and ft.running %}<div class="muted small">{{ _("Wiederherstellungstest läuft …") }}</div>
       {% elif ft.at and ft.ok %}<div class="small ok-text">✓ {{ _("Wiederherstellungstest bestanden: {rows} Zeilen in {tables} Tabellen eingespielt und wieder entfernt", rows=ft.rows or 0, tables=ft.tables or 0) }} ({{ ft.at|dt }})</div>
+      {% elif ft.at and ft.skipped %}<div class="warn-text small">– {{ _("Wiederherstellungstest:") }} {{ _(ft.error or "") }} ({{ ft.at|dt }})</div>
       {% elif ft.at %}<div class="small err-text">✗ {{ _("Wiederherstellungstest:") }} {{ _(ft.error or "") }} ({{ ft.at|dt }})</div>{% endif %}
+      <div class="muted small" id="backup-auto-test">{{ _("Der Wiederherstellungstest läuft nach jedem täglichen Lauf.") if backup.auto_test else _("Der Wiederherstellungstest läuft nicht automatisch.") }}</div>
     </div>
     {% endif %}
   </div>
@@ -80,6 +83,13 @@
     <tr><th>{{ _("Postfach") }}</th><th>{{ _("Geprüftes Archiv") }}</th><th>{{ _("Mails verglichen") }}</th><th>{{ _("Ergebnis") }}</th></tr>
     {% for a in vf.accounts %}<tr><td>{{ a.account }}</td><td class="mono">{{ a.archive or "–" }}</td><td>{{ a.checked }}</td>
       <td class="{% if a.ok %}ok-text{% elif a.skipped %}warn-text{% else %}err-text{% endif %}">{% if a.empty %}{{ _("leer – nichts zu sichern") }}{% elif a.skipped %}– {{ _(a.error or "") }}{% if backup.verified.get(a.account) %}; {{ _("zuletzt geprüft am {at}", at=backup.verified[a.account]|dt) }}{% else %}; {{ _("noch nie geprüft") }}{% endif %}{% else %}{{ "✓ ok" if a.ok else "✗ " ~ _(a.error or "") }}{% endif %}</td></tr>{% endfor %}
+  </table>
+  {% endif %}
+  {% if backup.contacts %}
+  <table class="grid" id="backup-books">
+    <tr><th>{{ _("Adressbuch") }}</th><th>{{ _("Geprüftes Archiv") }}</th><th>{{ _("Kontakte gelesen") }}</th><th>{{ _("Ergebnis") }}</th></tr>
+    {% for b in backup.contacts %}<tr><td>{{ b.folder or _("Admin") }}</td><td class="mono">{{ b.archive or "–" }}</td><td>{{ b.cards }}</td>
+      <td class="{% if b.ok %}ok-text{% elif b.skipped %}warn-text{% else %}err-text{% endif %}">{% if b.skipped %}– {{ _(b.error or "") }}{% else %}{{ "✓ ok" if b.ok else "✗ " ~ _(b.error or "") }}{% endif %}</td></tr>{% endfor %}
   </table>
   {% endif %}
   {% if backup.accounts %}

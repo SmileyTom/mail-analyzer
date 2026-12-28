@@ -2246,6 +2246,9 @@ def _backup_overview(s: Session, config: AppConfig) -> dict:
     if full_on and last.get("at") and now - last["at"] > timedelta(hours=50):
         warnings.append("Das letzte Vollbackup der Installation ist älter als 2 Tage.")
     return {
+        "auto_check": bool(config.backup.check_after_run),
+        "auto_test": bool(config.backup.restore_test_after_run),
+        "contacts": list((setting(backup_mod.VERIFY_KEY) or {}).get("contacts") or []),
         "full": {"on": full_on, "last": last, "check": check, "count": int(full.get("count") or 0),
                  "test": {**dict(full.get("restore_test") or {}),
                           "at": _parse_ts((full.get("restore_test") or {}).get("at"))}},
@@ -3219,7 +3222,10 @@ async def settings_save(request: Request):
                 appconfig.save_sections(s, file_cfg, {"backup": {
                     "enabled": form.get("backup_enabled") == "on",
                     "run_at": form.get("backup_run_at") or config.backup.run_at,
-                    "target_dir": form.get("backup_target_dir") or config.backup.target_dir}})
+                    "target_dir": form.get("backup_target_dir") or config.backup.target_dir,
+                    **({"check_after_run": form.get("backup_check") == "on",
+                        "restore_test_after_run": form.get("backup_restore_test") == "on"}
+                       if form.get("backup_checks_shown") else {})}})
             elif group == "backup_full":
                 def keep(name, default):
                     return form.get(name) if str(form.get(name) or "").strip() else default

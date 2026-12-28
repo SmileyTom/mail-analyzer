@@ -327,6 +327,9 @@
             {{ kit.switch("backup_enabled", backup.enabled, _("Verschlüsseltes Backup aller Postfächer"), _("7z mit AES-256 – auch ohne diese App zu öffnen.")) }}
             {% call kit.row(_("Täglich um"), cls="sub", dep="backup_enabled") %}<input type="time" name="backup_run_at" value="{{ backup.run_at }}">{% endcall %}
             {% call kit.row(_("Zielordner (im Container)"), cls="sub", dep="backup_enabled") %}<input name="backup_target_dir" value="{{ backup.target_dir }}">{% endcall %}
+            <input type="hidden" name="backup_checks_shown" value="1">
+            {{ kit.switch("backup_check", backup.check_after_run, _("Backups nach jedem Lauf prüfen"), _("Nach dem täglichen Lauf: pro Postfach ein Archiv vollständig testen und einige Mails mit den Originalen vergleichen, das neueste Archiv jedes Adressbuchs lesen und das neueste Vollbackup prüfen. Der Punkt am Status-Symbol zeigt dann den Stand der letzten Nacht."), cls="sub", dep="backup_enabled") }}
+            {{ kit.switch("backup_restore_test", backup.restore_test_after_run, _("Wiederherstellungstest nach jedem Lauf"), _("Das neueste Vollbackup nach dem täglichen Lauf zur Probe vollständig einspielen – in einen eigenen Bereich der Datenbank, der danach wieder entfernt wird. Dauert einige Minuten und braucht vorübergehend etwa so viel Platz wie die Datenbank. Wirkt nur, wenn das Vollbackup eingeschaltet ist."), cls="sub", dep="backup_enabled") }}
           {% endcall %}
         </form>
         {# not saved on leaving the field: a typo would become the password of every archive (SR4 E4-02) #}

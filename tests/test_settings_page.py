@@ -148,7 +148,18 @@ def test_status_page_shows_the_full_backup(client):
     assert "2026-12-27_0300.7z" in page and "3 vorhanden" in page and "Archiv geprüft: lesbar, vollständig, unverändert" in page
     # the check of the archive is not called a restore test; that word is for reading it in for real
     card = page.split('id="backup-full"')[1].split('class="backup-actions"')[0]
-    assert "Wiederherstellungstest" not in card
+    assert "Wiederherstellungstest bestanden" not in card and "Wiederherstellungstest:" not in card
+    assert "Der Wiederherstellungstest läuft nach jedem täglichen Lauf." in card
+    client.post("/settings", headers=JSON, data={"group": "backup", "backup_enabled": "on", "backup_checks_shown": "1",
+                                                 "backup_check": "on"})
+    page = client.get("/status").text
+    assert "Der Wiederherstellungstest läuft nicht automatisch." in page and "Wird nach jedem täglichen Lauf geprüft." in page
+    client.post("/settings", headers=JSON, data={"group": "backup", "backup_enabled": "on", "backup_checks_shown": "1"})
+    assert "Wird nicht automatisch geprüft." in client.get("/status").text
+    client.post("/settings", headers=JSON, data={"group": "backup", "backup_enabled": "on", "backup_checks_shown": "1",
+                                                 "backup_check": "on", "backup_restore_test": "on"})
+    settings = client.get("/settings?tab=backup").text
+    assert 'name="backup_check" checked' in settings and 'name="backup_restore_test" checked' in settings
     update_setting(client.app.state.factory, fullbackup.STATUS_KEY,
                    restore_test={"at": "2026-12-27T03:00:00+00:00", "ok": True, "rows": 1523786, "tables": 63})
     card = client.get("/status").text.split('id="backup-full"')[1].split('class="backup-actions"')[0]

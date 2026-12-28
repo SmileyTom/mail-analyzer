@@ -40,8 +40,8 @@ newest always stay.
 | `trash.json` | the [trash](contacts#papierkorb) of the address book, to look things up |
 
 To bring it back: load `contacts.json` under Settings → Export & import, then
-[import](contacts#import) `contacts.vcf` in the address book; that brings the photos. The restore test
-checks the archives of the mailboxes, not those of the address book.
+[import](contacts#import) `contacts.vcf` in the address book; that brings the photos. **Verify backup**
+also takes the newest archive of every address book: it is tested completely and both files in it are read.
 
 ## Switching it on {#einschalten}
 
@@ -93,6 +93,20 @@ verification and, per mailbox, archives, messages, size and when it was last wri
 - **Verify backup** is a real restore test: for each mailbox the app fully tests a random archive,
   decrypts some messages and compares them with the originals.
 
+**After every daily run the app verifies by itself** – you do not have to press the buttons. Two
+switches under Settings → Backup control this, both are on:
+
+- **Verify backups after every run**: the same verification as the button **Verify backup** –
+  mailboxes, address books and, if switched on, the full backup.
+- **Restore test after every run**: after that the newest [full backup](#vollbackup-pruefen) is read
+  in completely as a test. That takes a few minutes and for that time needs about as much room as
+  the database.
+
+So every morning the status page shows the state of last night. If a switch is on and the result
+is older than two days all the same, the status page says so. If a switch is off, it says “not
+verified automatically”, and what counts is the result of the last time somebody pressed the
+button. A run you start yourself with **Back up now** is not followed by a verification.
+
 Warnings appear there when the backup service doesn't report, the last run failed, the last
 successful backup is older than a day, or the verification found errors.
 
@@ -103,8 +117,8 @@ mails, address books and, if switched on, the full backup:
 | Dot | Meaning |
 |---|---|
 | green with a tick | last run without errors and not older than a day, last verification passed |
-| yellow with an exclamation mark | worth a look: last run older than a day, never verified, originals missing in the app, or a mailbox can neither be verified nor fetched right now |
-| red with a cross | something is not backed up: run failed, a mailbox or the full backup not written, verification with errors, backup service not reporting |
+| yellow with an exclamation mark | worth a look: last run older than a day, never verified, verification or restore test older than two days although they should follow every run, originals missing in the app, or a mailbox can neither be verified nor fetched right now |
+| red with a cross | something is not backed up: run failed, a mailbox or the full backup not written, verification with errors for a mailbox, an address book or the full backup, restore test failed, backup service not reporting |
 | grey | backup switched off, or what is shown is out of date |
 
 The number at the dot says how many things are not fine; hover over it to read them. With yellow

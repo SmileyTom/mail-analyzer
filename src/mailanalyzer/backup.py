@@ -717,6 +717,10 @@ class BackupRunner:
                 entry["error"] = str(exc)[:400]
                 result["ok"] = False
         try:
+            self._verify_contacts(result, default, exe)
+        except Exception:
+            log.exception("checking the address book archives failed")
+        try:
             self._verify_full(result)
         except Exception:
             log.exception("checking the full backup failed")
@@ -942,8 +946,10 @@ class BackupRunner:
             elif not password:
                 entry["error"] = fullbackup.NO_PASSWORD
             elif not found:
-                entry["error"] = ("Kein Vollbackup auf diesem Rechner gefunden"
-                                  if fullbackup.archives(self.full_dir()) else "Noch kein Vollbackup vorhanden")
+                if fullbackup.archives(self.full_dir()):    # only in the cloud: not tested, not an error
+                    entry.update(skipped=True, error=NOT_CHECKED)
+                else:
+                    entry["error"] = "Noch kein Vollbackup vorhanden"
             else:
                 entry["archive"] = found[-1].name
                 done = fullrestore.restore_test(self.factory.kw["bind"].url, found[-1], password, self.clock())
@@ -955,6 +961,78 @@ class BackupRunner:
         entry["running"] = False
         update_setting(self.factory, fullbackup.STATUS_KEY, restore_test=entry)
         return entry
+
+    def _verify_contacts(self, result: dict, default: str, exe: str) -> None:
+        """The newest archive of every address book: tested completely, and both files in it
+        are read – the vCard file and the app's own export."""
+        from . import vcard
+        books: list[dict] = []
+        result["contacts"] = books
+        with self.factory() as s:       # settings belong to the installation, not to a user
+            keys = sorted(s.scalars(select(Setting.key).where(Setting.key.like(CONTACTS_STATE + "%"))))
+        for key in keys:
+            try:
+                owner = int(key[len(CONTACTS_STATE):])
+            except ValueError:
+                continue
+            try:
+                root = self.owner_root(owner)
+            except Exception:           # the user is gone: nothing of theirs is written any more
+                continue
+            entry = {"owner": owner, "folder": root.name if owner != tenancy.ADMIN_ID else "",
+                     "archive": None, "cards": 0, "ok": False, "error": None}
+            found = sorted((root / CONTACTS_DIR).glob("*.7z"))
+            if not found:
+                entry["error"] = "Kein Archiv im Zielordner gefunden"
+            elif not_local(found[-1]):
+                entry.update(archive=found[-1].name, skipped=True, error=NOT_CHECKED)
+                result["skipped"] += 1
+                books.append(entry)
+                continue
+            else:
+                archive = found[-1]
+                entry["archive"] = archive.name
+                try:
+                    password, _ = self.password_for(owner, default)
+                    test = subprocess.run([exe, "t", "-bd", "-bso0", "-bsp0", "--", str(archive)],
+                                          input=f"{password}\n", text=True, capture_output=True)
+                    if test.returncode != 0:
+                        raise RuntimeError(f"Archivtest fehlgeschlagen: {test.stderr.strip()[:300]}")
+                    data = json.loads(_extract(exe, archive, "contacts.json", password).decode("utf-8"))
+                    if not isinstance(data, dict):
+                        raise RuntimeError("contacts.json: unerwarteter Inhalt")
+                    cards = vcard.decode(_extract(exe, archive, "contacts.vcf", password))
+                    entry["cards"] = sum(1 for ln in cards.splitlines() if ln.strip().upper() == "BEGIN:VCARD")
+                    listed = data.get("contacts")
+                    if isinstance(listed, list) and len(listed) != entry["cards"]:
+                        raise RuntimeError("contacts.vcf und contacts.json enthalten nicht gleich viele Kontakte")
+                    entry["ok"] = True
+                    result["checked"] += 1
+                except Exception as exc:
+                    if not_local(archive):
+                        entry.update(skipped=True, error=NOT_CHECKED)
+                        result["skipped"] += 1
+                        books.append(entry)
+                        continue
+                    entry["error"] = str(exc)[:400]
+            if not entry["ok"]:
+                result["ok"] = False
+            books.append(entry)
+
+    def after_run(self) -> None:
+        """What follows a scheduled run by itself, each part if it is switched on: the check of
+        what was written, then the restore test of the newest full backup."""
+        self.refresh()
+        bcfg = self.config.backup
+        if bcfg.check_after_run:
+            try:
+                self.verify()
+            except Exception:
+                log.exception("check after the backup run failed")
+                update_setting(self.factory, VERIFY_KEY, at=self.clock().isoformat(), ok=False, accounts=[],
+                               contacts=[], checked=0, skipped=0, error="Die Prüfung konnte nicht laufen")
+        if bcfg.full and bcfg.restore_test_after_run:
+            self.restore_test()         # catches its own errors and notes them
 
     def _verify_full(self, result: dict) -> None:
         """The newest full backup: readable, complete, unchanged (fullbackup.check). Not a restore test."""
@@ -1208,7 +1286,8 @@ def serve(runner: BackupRunner, run_at: str, stop: threading.Event, run_now: boo
             log.exception("removing the full backups failed")
         kind = "run" if run_now else take_request(factory)
         run_now = False
-        if kind is None and datetime.now().astimezone() >= nxt:
+        scheduled = kind is None and datetime.now().astimezone() >= nxt
+        if scheduled:
             kind = "run"
         if kind:
             try:
@@ -1216,6 +1295,11 @@ def serve(runner: BackupRunner, run_at: str, stop: threading.Event, run_now: boo
                  "restoretest": runner.restore_test}[kind]()
             except Exception:
                 log.exception("backup %s failed", kind)
+            if scheduled:               # also after a run that failed: what is there is checked
+                try:
+                    runner.after_run()
+                except Exception:
+                    log.exception("checks after the backup run failed")
             if datetime.now().astimezone() >= nxt:
                 nxt = next_run(datetime.now().astimezone(), run_at)
                 log.info("next backup at %s", nxt.isoformat(timespec="minutes"))

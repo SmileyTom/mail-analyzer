@@ -5,6 +5,15 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Backups are verified by themselves.** After every daily run the app now verifies what it wrote –
+  one archive per mailbox with some mails compared with the originals, the newest full backup – and
+  then reads the newest full backup in for a test. Until now both only happened when an admin pressed
+  the button, so the dot at the Status icon could show a result from long ago. Two switches under
+  Settings → Backup, both on. A result older than two days while its switch is on turns the dot
+  yellow; with a switch off the status page says that nothing is verified automatically.
+- **The verification covers the address books.** The newest archive of every address book is tested
+  completely and both files in it are read; the status page lists them. A full backup that lies only
+  in a cloud storage counts as not tested instead of failed.
 - **Backup at a glance.** For admins the Status icon in the menu bar carries a dot for the state of
   all backups – mails, address books, full backup: green, yellow or red with a sign and the number of
   things that are not fine; a click leads to the backup section. The section fetches itself again

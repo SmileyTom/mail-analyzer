@@ -196,3 +196,47 @@ def test_a_mailbox_that_could_not_be_checked_says_when_it_last_was(client):
     update_setting(f, VERIFIED_KEY, a={"at": "2026-12-04T03:00:00+00:00", "archive": "2026-04.7z"})
     page = client.get("/status/backup").text
     assert "zuletzt geprüft am" in page and "04.12.2026" in page and "noch nie geprüft" in page
+
+
+# ------------------------------------------------------------ checks that follow each run
+def _auto(check=True, test=True, full=False, password=None):
+    return SimpleNamespace(backup=SimpleNamespace(enabled=True, full=full, full_password=lambda: password,
+                                                  check_after_run=check, restore_test_after_run=test))
+
+
+def test_a_check_that_is_old_is_yellow_only_while_checks_follow_each_run(factory):
+    _fine(factory)
+    old = (NOW - timedelta(days=3)).isoformat()
+    _set(factory, backup.VERIFY_KEY, at=old, ok=True, accounts=[{"account": "a", "ok": True, "archive": "2026.7z"}])
+    state = _state(factory, _auto())
+    assert state["color"] == "yellow" and _texts(state) == [("yellow", backupstate.TEXTS["check_old"])]
+    assert _state(factory, _auto(check=False))["color"] == "green"      # switched off: only said on the page
+    assert _state(factory)["color"] == "green"                          # a config without the switches
+
+
+def test_an_address_book_that_failed_the_check_is_red(factory):
+    _fine(factory)
+    at = (NOW - timedelta(hours=1)).isoformat()
+    _set(factory, backup.VERIFY_KEY, at=at, ok=False, accounts=[{"account": "a", "ok": True, "archive": "2026.7z"}],
+         contacts=[{"owner": 1, "ok": False, "error": "x"}, {"owner": 2, "ok": True},
+                   {"owner": 3, "ok": False, "skipped": True}])
+    state = _state(factory, _auto())
+    assert state["color"] == "red" and state["problems"][0][2] == {"n": 1}
+    assert state["problems"][0][1] == backupstate.TEXTS["books_failed"]
+
+
+def test_restore_test_old_never_run_and_skipped(factory):
+    _fine(factory)
+    recent, old = (NOW - timedelta(hours=1)).isoformat(), (NOW - timedelta(days=3)).isoformat()
+    cfg = _auto(full=True, password="p" * 20)
+    _set(factory, fullbackup.STATUS_KEY, last={"at": recent}, restore_test={"at": old, "ok": True})
+    assert _texts(_state(factory, cfg)) == [("yellow", backupstate.TEXTS["full_test_old"])]
+    assert _state(factory, _auto(test=False, full=True, password="p" * 20))["color"] == "green"
+    _set(factory, fullbackup.STATUS_KEY, last={"at": recent})           # written an hour ago: the test follows
+    assert _state(factory, cfg)["color"] == "green"
+    _set(factory, fullbackup.STATUS_KEY, last={"at": old})
+    assert backupstate.TEXTS["full_never_tested"] in [t for _, t in _texts(_state(factory, cfg))]
+    # only in the cloud: not tested, but not a failure
+    _set(factory, fullbackup.STATUS_KEY, last={"at": recent},
+         restore_test={"at": recent, "ok": False, "skipped": True, "error": backup.NOT_CHECKED})
+    assert _state(factory, cfg)["color"] == "green"
