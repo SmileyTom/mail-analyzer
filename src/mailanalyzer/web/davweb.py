@@ -216,6 +216,8 @@ def _wanted(root: ET.Element | None) -> list[str] | None:
         return None
     if len(prop) > MAX_PROPS:        # every name is answered once per card: no long lists
         raise dav.DavError(400, "too many properties")
+    if any(len(child.tag) > 200 for child in prop):      # … and no long names (SR8b H8-04)
+        raise dav.DavError(400, "property name too long")
     return list(dict.fromkeys(child.tag for child in prop))
 
 
@@ -287,11 +289,12 @@ def _props_card(tag: str) -> dict:
 
 
 # -------------------------------------------------------------------- methods
-def _propfind(s, parts: list[str], user: str, label: str, depth: str, body: bytes) -> Response:
+def _propfind(s, parts: list[str], user: str, label: str, depth: str, body: bytes, lang: str = "de") -> Response:
     wanted = _wanted(_xml(body))
     book = parts[3] if len(parts) >= 4 and parts[3] in dav.BOOKS else dav.BOOK
     p = _paths(user, book)
-    labels = {dav.BOOK: "Kontakte", dav.READ_BOOK: "Kontakte (nur lesen)"}
+    labels = ({dav.BOOK: "Contacts", dav.READ_BOOK: "Contacts (read only)"} if lang == "en"     # SR8b H8-08
+              else {dav.BOOK: "Kontakte", dav.READ_BOOK: "Kontakte (nur lesen)"})
     book_label = labels[book]
     out: list[ET.Element] = []
 
@@ -397,7 +400,9 @@ def _handle(request: Request, token_id: int, user_id: int, user: str, label: str
         if method == "OPTIONS":
             return Response(status_code=200, headers={**headers, "Allow": ALLOW})
         if method == "PROPFIND":
-            return _propfind(s, parts, user, label, request.headers.get("depth", "0"), body)
+            from ..settings import effective_ui
+            return _propfind(s, parts, user, label, request.headers.get("depth", "0"), body,
+                             effective_ui(s, request.app.state.config).language)
         if method == "REPORT":
             return _report(s, parts, user, body)
         book = parts[3] if len(parts) >= 4 else ""

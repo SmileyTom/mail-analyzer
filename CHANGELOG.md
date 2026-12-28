@@ -5,6 +5,27 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Fixes after a review of what is new since 1.10.0.**
+  - Uploading a profile picture of your own did nothing; it is sent again as soon as the file is chosen.
+  - Shuttle: the small picture of a blocked file is no longer served; “all as ZIP” answers with an
+    error instead of an empty archive when the cloud storage does not answer, and counts as fetched
+    only then; the files of a deleted user leave the disk at once; the limits for room and number of
+    transfers hold against requests at the same moment (PostgreSQL); at most two pictures are drawn
+    at a time; the time left is rounded instead of cut (“7 days” right after choosing 7); the
+    settings ask to sign in again like the other settings pages, and a stored WebDAV password is not
+    sent to a newly entered address or user name.
+  - Address book on devices: a sync token that is no number is answered as unknown instead of with
+    an error; a card whose photo is an address no longer removes the stored photo; a request with
+    very long property names is refused; the address book is called “Contacts” for users with the
+    English interface.
+  - Full backup: after restoring, the status page no longer shows the checks and tests of the old
+    installation; the restore test on SQLite says how much it read in; header, key and enclosed
+    files of an archive are read up to a limit; what a run that was cut off left in the temporary
+    folder is removed at the next start.
+  - English interface: “{n} files”, “Used: … of …”, and the messages of restore and verification that
+    carry values now have an English text.
+  - On a phone the buttons and tables of the backup section and the history of Shuttle stay inside
+    the screen.
 - **Backups are verified by themselves.** After every daily run the app now verifies what it wrote –
   one archive per mailbox with some mails compared with the originals, the newest full backup – and
   then reads the newest full backup in for a test. Until now both only happened when an admin pressed

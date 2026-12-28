@@ -86,9 +86,17 @@ def _heif() -> bool:
         return False
 
 
+_drawing = threading.BoundedSemaphore(2)    # a picture unpacks to hundreds of MB: two at a time (SR8b G8-04)
+
+
 def render(raw: bytes, mime: str) -> tuple[bytes | None, bytes | None]:
     """(small JPEG, JPEG to show instead of the file). The second only for a kind the browser
     cannot read. (None, None) for what is no picture the app reads, or too large."""
+    with _drawing:
+        return _render(raw, mime)
+
+
+def _render(raw: bytes, mime: str) -> tuple[bytes | None, bytes | None]:
     from PIL import Image, ImageOps
     formats = {"image/jpeg": ("JPEG",), "image/png": ("PNG",), "image/gif": ("GIF",), "image/webp": ("WEBP",),
                HEIC: ("HEIF",)}.get(mime)

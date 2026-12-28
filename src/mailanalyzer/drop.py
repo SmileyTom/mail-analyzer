@@ -30,7 +30,7 @@ import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.orm import Session
 
 from . import dropblock, dropremote, dropscan, dropstore, dropview, secretbox, tenancy
@@ -289,6 +289,7 @@ def create(s: Session, config, recipients: list, note: str = "", days=None) -> D
         raise DropError("Bitte wähle mindestens einen Empfänger.")
     if me in ids or len(ids) > MAX_RECIPIENTS or set(_labels(s, ids)) != set(ids):
         raise DropError("Empfänger nicht gefunden")
+    _one_at_a_time(s)
     building = s.scalar(select(func.count()).select_from(DropTransfer).where(
         DropTransfer.owner_id == me, DropTransfer.state == "building")) or 0
     if building >= MAX_BUILDING:
@@ -309,6 +310,14 @@ def building(s: Session, token: str) -> DropTransfer:
     return row
 
 
+def _one_at_a_time(s: Session) -> None:
+    """Until the end of the transaction nobody else passes here: what is counted before a row
+    is written (room, number of files and transfers) cannot be passed by requests at the same
+    moment (SR8b G8-03). PostgreSQL only; SQLite writes one at a time anyway."""
+    if s.get_bind().dialect.name == "postgresql":
+        s.execute(text("SELECT pg_advisory_xact_lock(1397250124)"))
+
+
 def add_file(s: Session, config, store: DirStore, transfer: DropTransfer, name: str, size) -> DropFile:
     d = config.drop
     try:
@@ -322,6 +331,8 @@ def add_file(s: Session, config, store: DirStore, transfer: DropTransfer, name: 
         raise Refused(NAME_REFUSED, pattern=pattern)
     if size > d.max_file_mb * MB:
         raise DropError("Die Datei ist größer, als hier für eine Datei erlaubt ist.")
+    _one_at_a_time(s)
+    s.refresh(transfer)
     if len(transfer.files) >= MAX_FILES:
         raise DropError("So viele Dateien passen nicht in eine Sendung.")
     if used(s) + size > limit_for(config, transfer.owner_id):
@@ -420,10 +431,12 @@ def picture(s: Session, config, store: DirStore, token: str, file_token: str, wh
     mine = item(s, token)
     column, bound = (DropFile.has_thumb, THUMB) if which == "thumb" else (DropFile.has_view, VIEW)
     with tenancy.system():
-        row = s.execute(select(column, DropFile.token, DropFile.key_box, DropFile.chunks, DropFile.store_id)
-                        .join(DropTransfer).where(
+        row = s.execute(select(column, DropFile.token, DropFile.key_box, DropFile.chunks, DropFile.store_id,
+                               DropFile.scan).join(DropTransfer).where(
             DropFile.transfer_id == mine.transfer_id, DropFile.token == file_token, DropFile.state == "ready",
             DropTransfer.state == "ready")).first()
+    if row is not None and row.scan == "bad":
+        raise Blocked()                 # as the file itself (SR8b G8-02)
     sealed = store.get_extra(row.store_id, "thumb" if which == "thumb" else "view") if row is not None and row[0] else None
     if sealed is None:
         raise NotFound()
@@ -581,8 +594,14 @@ def card(s: Session, config, msg, now: datetime | None = None) -> dict | None:
     summary = mine.summary or {}
     left = _aware(mine.expires_at) - (now or utcnow())
     return {"token": mine.token, "role": mine.role, "from": summary.get("from", ""), "files": summary.get("files", []),
-            "expires": mine.expires_at, "days_left": max(left.days, 0),
-            "hours_left": max(int(left.total_seconds() // 3600), 0), "preview": config.drop.preview}
+            "expires": mine.expires_at, "days_left": time_left(left)[0],
+            "hours_left": time_left(left)[1], "preview": config.drop.preview}
+
+
+def time_left(left: timedelta) -> tuple[int, int]:
+    """(days, hours) still to go, rounded: seven days chosen a second ago are seven, not six (SR8b K8-02)."""
+    seconds = max(left.total_seconds(), 0)
+    return int(seconds / 86400 + 0.5), int(seconds / 3600 + 0.5)
 
 
 def waiting(s: Session, now: datetime | None = None) -> int:
@@ -740,6 +759,7 @@ def for_draft(s: Session, config, token: str | None, make: bool = False) -> Drop
             return row
     if not make:
         return None
+    _one_at_a_time(s)
     building = s.scalar(select(func.count()).select_from(DropTransfer).where(
         DropTransfer.owner_id == _me(), DropTransfer.state == "building")) or 0
     if building >= MAX_BUILDING:

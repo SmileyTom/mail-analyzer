@@ -59,7 +59,7 @@ The page shows what the device needs:
   the kind **CardDAV** to the accounts of the contacts and enter the four details.
 - **Android** does not come with CardDAV. An app adds it, for example DAVx⁵: there you sign in with
   address and user name. As the address you take the one the page shows under “Address, if the device
-  asks for it”. Then you choose the address book **Kontakte**.
+  asks for it”. Then you choose the address book **Contacts**.
 
 If the device shows contacts twice afterwards, it still has them from another source. In the contacts
 app of the device you set which accounts it shows and in which one new contacts land.
@@ -91,7 +91,7 @@ contact: if a device enters the address again, it applies again.
   department the organisation stays.
 - Groups you make on the device are kept by the app for your devices. You do not see them in the app.
 - Contacts somebody [shares with you for reading](contacts#teilen) and that you provide are in a second address book
-  “Kontakte (nur lesen)”. The device cannot change or delete them; the app refuses it.
+  “Contacts (read only)”. The device cannot change or delete them; the app refuses it.
 - Limits: 20,000 contacts per address book, 500 groups, 1 MB per card. A device can store or delete at
   most 3,000 cards in ten minutes; after that it waits.
 - If the trash is full (20,000 entries), the app refuses further deleting by a device instead of pushing

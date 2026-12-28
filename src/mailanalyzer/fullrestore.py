@@ -82,11 +82,11 @@ def extras(archive: Path, password: str, header: dict, limit: int = 256 * 1024) 
     try:
         if fb.ENV_FILE in names:
             import json
-            data = json.loads(b"".join(fb.stream(archive, f"{fb.EXTRAS}/{fb.ENV_FILE}", password)).decode("utf-8"))
+            data = json.loads(fb.read_small(archive, f"{fb.EXTRAS}/{fb.ENV_FILE}", password, fb.EXTRA_MAX).decode("utf-8"))
             if isinstance(data, dict):
                 out["environment"] = {str(k): str(v) for k, v in data.items() if k in fb.ENV_KEYS}
         if fb.CONFIG_FILE in names:
-            raw = b"".join(fb.stream(archive, f"{fb.EXTRAS}/{fb.CONFIG_FILE}", password))
+            raw = fb.read_small(archive, f"{fb.EXTRAS}/{fb.CONFIG_FILE}", password, fb.EXTRA_MAX)
             out["config"] = raw[:limit].decode("utf-8", errors="replace")
     except (fb.FullBackupError, ValueError):
         pass                    # extras are a convenience: never a reason to fail
@@ -133,7 +133,7 @@ def key_of(archive: Path, password: str, header: dict) -> str | None:
     """The app key of the archive (base64), checked. None: the archive has none."""
     if not header.get("key"):
         return None
-    value = b"".join(fb.stream(archive, fb.KEY_FILE, password)).decode("ascii", errors="replace").strip()
+    value = fb.read_small(archive, fb.KEY_FILE, password, 4096).decode("ascii", errors="replace").strip()
     try:
         if len(base64.b64decode(value, validate=True)) != 32:
             raise ValueError
@@ -192,7 +192,10 @@ def settle(s: Session, now: datetime) -> dict:
         done["sessions_ended"] = s.execute(delete(AuthSession)).rowcount
         s.execute(delete(UserSetting).where(UserSetting.key == "auth_reg_challenge"))
         # also the worker's sign of life: an old one would read as "the worker is silent"
+        # … and what the old installation knew about its backups: which archives it had checked
+        # and tested says nothing about the folder this one writes to (SR8b J8-02)
         s.execute(delete(Setting).where(Setting.key.in_(("backup:request", "backup:status", "backup:verify",
+                                                         "backup:verified", "backup:full", "backup:refill",
                                                          "secwatch:heartbeat", "backup:full_pending"))))
         s.execute(delete(Setting).where(Setting.key.like("backup:purge:%")))
         # the wizard is through; nothing of a setup that was open in the old installation stays
@@ -322,6 +325,10 @@ def _restore_sqlite(engine: Engine, archive: Path, password: str, header: dict, 
         with open(incoming, "wb") as fh:
             for block in fb.stream(archive, fb.SQLITE_FILE, password):
                 fh.write(block)
+        try:
+            counted = _count_sqlite(incoming)
+        except sqlite3.Error:       # not a database: the copy below says so
+            counted = {"tables": None, "rows": None}
         with engine.connect() as conn:
             dest = conn.connection.driver_connection
             keep = sqlite3.connect(before)
@@ -346,7 +353,19 @@ def _restore_sqlite(engine: Engine, archive: Path, password: str, header: dict, 
             with engine.connect() as conn:
                 _copy_sqlite(before, conn.connection.driver_connection)
             raise
-    return {"tables": None, "rows": None, **settled}
+    return {**counted, **settled}
+
+
+def _count_sqlite(path: Path) -> dict:
+    """Tables and rows of a SQLite file, for the sentence that says what was read in (SR8b J8-07)."""
+    db = sqlite3.connect(path)
+    try:
+        names = [n for (n,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table' "
+                                          "AND name NOT LIKE 'sqlite_%'")]
+        rows = sum(db.execute(f'SELECT count(*) FROM "{n.replace(chr(34), chr(34) * 2)}"').fetchone()[0] for n in names)
+    finally:
+        db.close()
+    return {"tables": len(names), "rows": rows}
 
 
 # ---------------------------------------------------------------------- whole

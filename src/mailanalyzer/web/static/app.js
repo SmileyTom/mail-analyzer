@@ -3283,6 +3283,13 @@
     limit();
   }
   contactPage();
+  // A file chosen in a form that has no button of its own is sent at once (profile picture,
+  // …). The page of a contact does this itself and says "saving" (SR8b K8-07).
+  document.addEventListener("change", function (ev) {
+    const pick = ev.target;
+    if (!pick.matches || !pick.matches("[data-submit-on-pick]") || pick.closest(".contact-page")) return;
+    if (pick.files && pick.files.length && pick.form) pick.form.submit();
+  });
 
   // The letters beside the list: a click jumps, sliding over them does too (phone).
   function letterBar(list) {

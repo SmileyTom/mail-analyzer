@@ -199,9 +199,11 @@ def usage(s: Session) -> dict[int, dict]:
             for uid in set(accounts) | set(messages) | {u.id for u in all_users(s)}}
 
 
-def delete_user(s: Session, user: AppUser) -> None:
+def delete_user(s: Session, user: AppUser) -> list[str]:
     """Remove a user with everything that is theirs. Mail content another user
-    also has stays; the rest is left to purge_orphans (raw files)."""
+    also has stays; the rest is left to purge_orphans (raw files). Returns the ids of
+    their Shuttle files in the store: the caller removes the pieces after the commit
+    (``drop.store_for(config).remove``), else the worker's sweep does a day later."""
     if user.id == tenancy.ADMIN_ID:
         raise UserError("Der erste Admin kann nicht gelöscht werden")
     uid = user.id
@@ -229,7 +231,7 @@ def delete_user(s: Session, user: AppUser) -> None:
         from . import notify
         notify.forget_user(s, uid)
         from . import drop
-        drop.forget_user(s, uid)        # the pieces in the store go with the worker's next sweep
+        pieces = drop.forget_user(s, uid)
         from . import avatars
         avatars.forget_user(s, uid)
         from . import loginlog
@@ -247,6 +249,7 @@ def delete_user(s: Session, user: AppUser) -> None:
     from .dashboard import clear_cache
     clear_domain_cache()
     clear_cache()
+    return pieces
 
 
 def delete_account_data(s: Session, account_ids: list[str]) -> None:

@@ -294,9 +294,12 @@ def write(engine: Engine, folder: Path, password: str, level: int, data_dir: str
 def read_header(archive: Path, password: str) -> dict:
     """The header of an archive. Raises with a plain reason when the password is wrong, the file
     is no full backup or a later version wrote it."""
+    too_large = "Das Archiv ist kein Vollbackup dieser App"
     try:
-        data = _extract(seven_zip(), archive, HEADER, password)
-    except RuntimeError as exc:
+        data = read_small(archive, HEADER, password, HEADER_MAX)
+    except FullBackupError as exc:
+        if str(exc) == too_large:
+            raise
         raise FullBackupError("Das Archiv lässt sich nicht öffnen: falsches Passwort oder kein Vollbackup") from exc
     try:
         header = json.loads(data.decode("utf-8"))
@@ -317,6 +320,26 @@ def members(header: dict) -> list[dict]:
                  "table": t["name"]} for t in header.get("tables") or []]
     db = header.get("database") or {}
     return [{"member": SQLITE_FILE, "bytes": db.get("bytes"), "sha256": db.get("sha256"), "rows": None, "table": None}]
+
+
+def read_small(archive: Path, member: str, password: str, limit: int) -> bytes:
+    """One small file of an archive, whole. Raises when it is larger than ``limit``: an archive
+    made to fill the memory is given up, not read to its end (SR8b J8-03)."""
+    parts, size = [], 0
+    blocks = stream(archive, member, password)
+    try:
+        for block in blocks:
+            size += len(block)
+            if size > limit:
+                raise FullBackupError("Das Archiv ist kein Vollbackup dieser App")
+            parts.append(block)
+    finally:
+        blocks.close()
+    return b"".join(parts)
+
+
+HEADER_MAX = 8 * 1024 * 1024
+EXTRA_MAX = 1024 * 1024
 
 
 def stream(archive: Path, member: str, password: str):

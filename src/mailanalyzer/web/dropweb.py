@@ -399,7 +399,7 @@ def _page(request: Request, focus: str = "", c: str = ""):
             left = drop._aware(r.expires_at) - now
             d.update(peer_id=r.peer_id, face=face(r.peer_id, d["from"]) if r.role == "recipient" else None,
                      expires=r.expires_at, created=r.created_at,
-                     days_left=max(left.days, 0), hours_left=max(int(left.total_seconds() // 3600), 0),
+                     days_left=drop.time_left(left)[0], hours_left=drop.time_left(left)[1],
                      size=sum(int(f.get("size") or 0) for f in d["files"]))
             return d
 
@@ -664,6 +664,22 @@ def archive(request: Request, token: str, jpg: int = 0):
             if drop.store_state(s, store) is not None:
                 return Response(translate(drop.STORE_REASONS["gone"], _lang(request)), status_code=503,
                                 media_type="text/plain; charset=utf-8", headers={"Retry-After": "600"})
+    except drop.DropError:
+        return Response(status_code=404)
+    # Read the beginning of every file before the answer starts: a store that does not answer is
+    # an error then, not an empty archive that counts as fetched (SR8b G8-06)
+    for f in files:
+        if f.place == "local":
+            continue
+        try:
+            next(iter(drop.read(config, store, f, 0, 0)), b"")
+        except dropstore.StoreError:
+            if f.place == "local":
+                return Response(status_code=500)
+            return Response(translate(drop.REMOTE_DOWN, _lang(request)), status_code=503,
+                            media_type="text/plain; charset=utf-8", headers={"Retry-After": "300"})
+    try:
+        with session_scope(request.app.state.factory) as s:
             for f in files:
                 drop.loaded(s, token, f)
     except drop.DropError:
@@ -719,7 +735,7 @@ def _mb(value) -> int:
 @router.get(PAGE, response_class=HTMLResponse)
 def settings_page(request: Request, saved: int = 0, error: str = "", checked: str = "", ranges: int = 1,
                   check_error: str = ""):
-    refused = authweb.require_admin(request)
+    refused = authweb.require_fresh(request, "settings", PAGE) or authweb.require_admin(request)
     if refused is not None:
         return refused
     from . import app as webapp
@@ -750,7 +766,7 @@ def settings_check(request: Request):
     """Tries the WebDAV store with a small object: writing, reading a part, listing, deleting –
     and whether what was deleted turns up in a trash folder (then that folder is noted)."""
     from urllib.parse import urlencode
-    refused = authweb.require_admin(request)
+    refused = authweb.require_fresh(request, "settings", PAGE) or authweb.require_admin(request)
     if refused is not None:
         return refused
     lang = _lang(request)
@@ -780,7 +796,7 @@ def settings_check(request: Request):
 def settings_address(request: Request):
     """Links in mails about a transfer start with the address the admin uses the app under
     right now."""
-    refused = authweb.require_admin(request)
+    refused = authweb.require_fresh(request, "settings", PAGE) or authweb.require_admin(request)
     if refused is not None:
         return refused
     from .. import notify
@@ -793,7 +809,7 @@ def settings_address(request: Request):
 async def settings_save(request: Request):
     """Saved at once, field by field (the form sends everything it shows)."""
     as_json = "application/json" in request.headers.get("accept", "")
-    refused = authweb.require_admin(request)
+    refused = authweb.require_fresh(request, "settings", PAGE) or authweb.require_admin(request)
     if refused is not None:
         return refused if not as_json else JSONResponse({"ok": False}, status_code=403)
     form = await request.form()
@@ -824,6 +840,11 @@ async def settings_save(request: Request):
         if values["webdav_enabled"] and not (values["webdav_url"] and values["webdav_user"] and values["webdav_folder"]
                                              and (password or config.drop.webdav_password())):
             raise ValueError("Für den WebDAV-Speicher fehlen noch Adresse, Benutzername, Passwort oder Ordner.")
+        # the stored password belongs to the address and name it was typed for (SR8b G8-05)
+        moved = (values["webdav_url"].strip().rstrip("/") != (config.drop.webdav_url or "").strip().rstrip("/")
+                 or values["webdav_user"] != (config.drop.webdav_user or ""))
+        if moved and not password and config.drop._webdav_password and values["webdav_url"]:
+            raise ValueError("Adresse oder Benutzername des WebDAV-Speichers sind geändert: Bitte gib auch das Passwort neu ein.")
         with tenancy.system(), session_scope(request.app.state.factory) as s:
             if password:
                 appconfig.save_drop_password(s, appconfig.key_for(config), password)

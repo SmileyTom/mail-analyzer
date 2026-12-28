@@ -2010,6 +2010,12 @@ EN.update({  # 1.8.0: AI as a second opinion on sign-ins
     'Backup: ausgeschaltet': 'Backup: switched off',
     'Bei {n} Postfächern fehlen Originale in der App': 'For {n} mailboxes originals are missing in the app',
     'Das Backup wurde noch nie geprüft': 'The backup has never been verified',
+    '{n} Dateien': '{n} files',
+    'Belegt: {used} von {max}': 'Used: {used} of {max}',
+    'Wiederherstellungstest bestanden: eingespielt und wieder entfernt': 'Restore test passed: read in and removed again',
+    'Adresse oder Benutzername des WebDAV-Speichers sind geändert: Bitte gib auch das Passwort neu ein.': 'The address or user name of the WebDAV store has changed: please enter the password again, too.',
+    'Nach dem Zurückspielen eines Backups nicht gesendet': 'Not sent after a backup was restored',
+    'Nach dem Zurückspielen eines Backups nicht ausgeführt': 'Not carried out after a backup was restored',
     'Die letzte Prüfung ist älter als 2 Tage': 'The last verification is older than 2 days',
     'Die letzte Prüfung konnte nicht laufen': 'The last verification could not run',
     'Die Prüfung konnte nicht laufen': 'The verification could not run',
@@ -2201,6 +2207,29 @@ EN.update({  # 1.8.0: AI as a second opinion on sign-ins
         "Requests from outside arrive without HTTPS (or the proxy does not send X-Forwarded-Proto).",
 })
 
+# German texts with values in them: the first pattern that matches the whole text gives the
+# English one; {name} is the group of that name (SR8b J8-06).
+EN_PATTERNS: list[tuple[str, str]] = [
+    (r"Das Vollbackup stammt aus einer Installation mit (?P<a>.+?), diese läuft mit (?P<b>.+?)\. Es lässt sich nur in "
+     r"dieselbe Datenbankart zurückspielen",
+     "The full backup comes from an installation with {a}, this one runs with {b}. It can only be restored into "
+     "the same kind of database"),
+    (r"Das Vollbackup stammt aus Version (?P<v>.+?) der App, diese Installation ist älter\. Installiere mindestens "
+     r"diese Version und spiele das Backup dann zurück",
+     "The full backup comes from version {v} of the app, this installation is older. Install at least that version "
+     "and restore the backup then"),
+    (r"Die Tabellen des Backups passen nicht zu seiner Schema-Revision: (?P<x>.*)",
+     "The tables of the backup do not fit its schema revision: {x}"),
+    (r"Die Spalten der Tabelle (?P<x>.+?) passen nicht zur Schema-Revision des Backups",
+     "The columns of table {x} do not fit the schema revision of the backup"),
+    (r"Tabelle (?P<n>.+?): (?P<a>\d+) statt (?P<b>\d+) Zeilen gelesen", "Table {n}: {a} rows read instead of {b}"),
+    (r"Archivtest fehlgeschlagen: (?P<x>.*)", "Archive test failed: {x}"),
+    (r"Dieses Vollbackup stammt aus einer neueren Version der App \((?P<v>.+?)\) und lässt sich hier nicht lesen",
+     "This full backup comes from a newer version of the app ({v}) and cannot be read here"),
+    (r"(?P<m>.+?): Inhalt weicht von der Kopfdatei ab", "{m}: content differs from the header file"),
+    (r"(?P<m>.+?): Inhalt weicht vom Original ab", "{m}: content differs from the original"),
+]
+
 EN_PREFIX: dict[str, str] = {
     "Letzter Backup-Lauf fehlgeschlagen: ": "Last backup run failed: ",
     "Der letzte Backup-Lauf ist fehlgeschlagen: ": "The last backup run failed: ",
@@ -2232,6 +2261,12 @@ def t(text: str, lang: str = "de", **kwargs) -> str:
             # the rest may be a text of its own ("Letzter Backup-Lauf fehlgeschlagen: " + reason)
             out = next((en + (t(plain[len(de):], lang) if len(plain) > len(de) else "")
                         for de, en in EN_PREFIX.items() if plain.startswith(de)), plain)
+            if out is plain:        # a text with values filled in (errors of backup and restore)
+                for pattern, en in EN_PATTERNS:
+                    found = re.fullmatch(pattern, plain, re.S)
+                    if found:
+                        out = en.format(**found.groupdict())
+                        break
     return out.format(**kwargs) if kwargs else out
 
 

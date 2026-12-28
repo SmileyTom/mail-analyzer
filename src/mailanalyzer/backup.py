@@ -1262,6 +1262,8 @@ def serve(runner: BackupRunner, run_at: str, stop: threading.Event, run_now: boo
           poll: float | None = None) -> None:
     """Scheduled runs plus on-demand runs/verifications requested in the web UI."""
     factory = runner.factory
+    for left in Path(tempfile.gettempdir()).glob("ma-full-*"):      # the export of a run that was cut off:
+        shutil.rmtree(left, ignore_errors=True)                     # the database in plain files (SR8b J8-09)
     take_request(factory)  # drop requests from before this start
     nxt = next_run(datetime.now().astimezone(), run_at)
     last_beat = float("-inf")   # monotonic() counts from boot – may be < 60 on a fresh machine

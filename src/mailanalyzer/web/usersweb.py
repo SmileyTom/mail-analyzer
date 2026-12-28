@@ -187,14 +187,22 @@ async def users_delete(request: Request, user_id: int):
         if u.id == request.state.user_id:
             raise users.UserError("Das eigene Konto lässt sich nicht löschen")
         name, uid = u.label, u.id
-        users.delete_user(s, u)
+        pieces.extend(users.delete_user(s, u))
         from . import contactsio
         contactsio.forget_user(request.app.state.config.data_dir, uid)      # files waiting for an import preview
         return name
+    pieces: list[str] = []
     try:
         name = await run_in_threadpool(_with_user, request, user_id, delete)
     except users.UserError as exc:
         return _back(error=str(exc))
+    from .. import drop
+    store = drop.store_for(request.app.state.config)
+    for store_id in pieces:             # after the commit: their Shuttle files leave the disk now (SR8b G8-08)
+        try:
+            store.remove(store_id)
+        except Exception:
+            log.exception("removing Shuttle pieces of a deleted user failed")
     _webapp().auth_log.info("user %r deleted", name)
     response = _back(saved="deleted")
     response.background = purge_later(request)

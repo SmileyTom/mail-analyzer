@@ -146,8 +146,8 @@ def sync_token(s: Session) -> str:
 def changes_since(s: Session, token: str, book: str = BOOK) -> tuple[list[str], list[str]] | None:
     """(names changed or new, names gone) since a token – or None for a token the app
     cannot answer from (too old, not one of its own): the device then reads everything anew."""
-    if not token.startswith(TOKEN) or not token[len(TOKEN):].isdigit():
-        return None
+    if not token.startswith(TOKEN) or not re.fullmatch(r"[0-9]{1,18}", token[len(TOKEN):]):
+        return None                     # "²" is a digit to isdigit(), not to int() (SR8b H8-01)
     since = int(token[len(TOKEN):])
     last = s.scalar(select(func.max(ContactChange.id))) or 0
     first = s.scalar(select(func.min(ContactChange.id)))
@@ -347,7 +347,7 @@ def _apply(s: Session, c: Contact, card: vcard.Card, created: bool) -> None:
             contactphoto.put(s, c, card.photo[1])
         except contactphoto.PhotoError:
             pass                             # a picture the app cannot read: the contact keeps what it had
-    elif c.photo_sha:
+    elif c.photo_sha and not card.photo_named:      # a PHOTO the app does not read is no "taken away" (SR8b H8-05)
         contactphoto.remove(s, c)
     s.flush()
     for a in fresh:

@@ -45,7 +45,7 @@
       {% else %}<div class="muted small">{{ _("noch nicht geprüft") }}</div>{% endif %}
       {% set ft = backup.full.test %}
       {% if ft.at and ft.running %}<div class="muted small">{{ _("Wiederherstellungstest läuft …") }}</div>
-      {% elif ft.at and ft.ok %}<div class="small ok-text">✓ {{ _("Wiederherstellungstest bestanden: {rows} Zeilen in {tables} Tabellen eingespielt und wieder entfernt", rows=ft.rows or 0, tables=ft.tables or 0) }} ({{ ft.at|dt }})</div>
+      {% elif ft.at and ft.ok %}<div class="small ok-text">✓ {% if ft.tables %}{{ _("Wiederherstellungstest bestanden: {rows} Zeilen in {tables} Tabellen eingespielt und wieder entfernt", rows=ft.rows or 0, tables=ft.tables) }}{% else %}{{ _("Wiederherstellungstest bestanden: eingespielt und wieder entfernt") }}{% endif %} ({{ ft.at|dt }})</div>
       {% elif ft.at and ft.skipped %}<div class="warn-text small">– {{ _("Wiederherstellungstest:") }} {{ _(ft.error or "") }} ({{ ft.at|dt }})</div>
       {% elif ft.at %}<div class="small err-text">✗ {{ _("Wiederherstellungstest:") }} {{ _(ft.error or "") }} ({{ ft.at|dt }})</div>{% endif %}
       <div class="muted small" id="backup-auto-test">{{ _("Der Wiederherstellungstest läuft nach jedem täglichen Lauf.") if backup.auto_test else _("Der Wiederherstellungstest läuft nicht automatisch.") }}</div>

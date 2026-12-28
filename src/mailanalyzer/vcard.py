@@ -60,6 +60,8 @@ class Card:
     urls: list[tuple[str, str | None]] = field(default_factory=list)
     categories: list[str] = field(default_factory=list)
     photo: tuple[str, bytes] | None = None  # (mime type as the card names it, bytes) – not checked here
+    # the card has a PHOTO line, readable here or not (an address, too large); says nothing about the contact
+    photo_named: bool = field(default=False, compare=False)
     extra: list[str] = field(default_factory=list)                            # unknown lines, unfolded
     group: bool = False                     # a list of other cards, not a person
 
@@ -331,6 +333,7 @@ def _fill(card: Card, props: list) -> None:
             card.categories += [c for c in (cf.clean(x, 64) for x in _parts(params, value, ",")) if c][:50]
         elif name == "PHOTO":
             card.photo = card.photo or _photo(params, value)
+            card.photo_named = True
         elif name == "UID":
             card.uid = (cf.clean(_one(params, value), 255) or "")
         elif name in ("KIND", "X-ADDRESSBOOKSERVER-KIND"):
