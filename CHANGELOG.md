@@ -5,6 +5,11 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Shuttle: the list of unwanted files knows more kinds** – further scripts (`*.py`, `*.wsc`, `*.jnlp`
+  …), set-up and profile files (`*.inf`, `*.mobileconfig`, `*.msc`), further shortcuts and add-ins
+  with macros (`*.xll`, `*.xlsb`). A name is compared as it would run: other widths of the same
+  letters and a stream behind the name (`setup.exe::$DATA`) no longer pass. As before an admin can
+  allow a pattern again.
 - **Texts and help put right.** What the list of unwanted files in Shuttle does and does not do, how
   the look-up of known malware works (in the background, at most 450 files a day), what counts
   towards your space, what happens in a WebDAV store that is shared or switched off, who can get at a

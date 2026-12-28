@@ -166,3 +166,19 @@ def test_a_full_backup_can_go_into_an_empty_installation_that_has_a_config_file(
     assert c.post("/setup/restore", headers={"origin": "http://localhost:8080"}, data={"password": ""}).status_code == 404
     monkeypatch.setenv("MA_SETUP", "off")
     assert not restoreweb.empty_install(c.app)
+
+
+def test_the_list_of_unwanted_files_knows_more_kinds_and_is_not_fooled_by_the_spelling():    # G8-01
+    from types import SimpleNamespace
+    from mailanalyzer import dropblock
+    cfg = SimpleNamespace(drop=SimpleNamespace(block=True, block_extra="", block_allow=""))
+    try:
+        dropblock.match(cfg, "x.txt")
+    except AttributeError:          # another shape of the settings: take the real one
+        from mailanalyzer.config import AppConfig
+        cfg = AppConfig()
+    for name in ("x.py", "X.PYW", "a.wsc", "a.sct", "a.msc", "a.jnlp", "a.inf", "a.mobileconfig", "a.library-ms",
+                 "a.settingcontent-ms", "a.xll", "a.xlsb", "setup.exe::$DATA", "setup.\uff45\uff58\uff45", "bild.exe."):
+        assert dropblock.match(cfg, name), name
+    for name in ("urlaub.jpg", "brief.docx", "tabelle.xlsx", "notiz.txt", "uhrzeit 12:30.txt", "python.pdf"):
+        assert dropblock.match(cfg, name) is None, name

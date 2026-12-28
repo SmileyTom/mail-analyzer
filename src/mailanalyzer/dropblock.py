@@ -11,6 +11,7 @@ from __future__ import annotations
 import fnmatch
 import re
 import struct
+import unicodedata
 
 DEFAULTS = (
     # programs and installers
@@ -18,13 +19,15 @@ DEFAULTS = (
     "*.application", "*.jar", "*.apk", "*.app", "*.pkg", "*.dmg", "*.deb", "*.rpm", "*.appimage", "*.run", "*.elf",
     # scripts
     "*.bat", "*.cmd", "*.ps1", "*.psm1", "*.vbs", "*.vbe", "*.js", "*.jse", "*.wsf", "*.wsh", "*.hta", "*.reg",
-    "*.sh", "*.command", "*.scpt", "*.workflow", "*.chm",
+    "*.sh", "*.command", "*.scpt", "*.workflow", "*.chm", "*.py", "*.pyw", "*.wsc", "*.sct", "*.msc", "*.jnlp",
+    "*.inf", "*.mobileconfig",
     # shortcuts
-    "*.lnk", "*.url", "*.scf", "*.desktop",
+    "*.lnk", "*.url", "*.scf", "*.desktop", "*.library-ms", "*.settingcontent-ms",
     # disk images
     "*.iso", "*.img", "*.vhd", "*.vhdx",
     # documents with macros
     "*.docm", "*.dotm", "*.xlsm", "*.xltm", "*.xlam", "*.pptm", "*.potm", "*.ppam", "*.ppsm", "*.sldm",
+    "*.xll", "*.xlsb",
 )
 MAX_PATTERNS = 300
 _PATTERN = re.compile(r"[^\s/\\\x00-\x1f]{1,80}")
@@ -60,8 +63,11 @@ def patterns(config) -> list[str]:
 
 def match(config, name: str) -> str | None:
     """The pattern that keeps a file of this name out, or None."""
-    name = (name or "").strip().lower().rstrip(". ")         # "bild.exe." runs like "bild.exe"
-    return next((p for p in patterns(config) if fnmatch.fnmatchcase(name, p)), None)
+    # "bild.exe." runs like "bild.exe"; so do the same letters in another width ("ｅｘｅ") and a
+    # name with a stream behind it ("bild.exe::$DATA") (SR8b G8-01)
+    name = unicodedata.normalize("NFKC", name or "").strip().lower().rstrip(". ")
+    names = {name, name.split(":", 1)[0].rstrip(". ")}
+    return next((p for p in patterns(config) if any(fnmatch.fnmatchcase(n, p) for n in names if n)), None)
 
 
 _MACHO = (b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe", b"\xcf\xfa\xed\xfe")
