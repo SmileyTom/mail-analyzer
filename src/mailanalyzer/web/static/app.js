@@ -3362,6 +3362,10 @@
         counter.textContent = n + " " + T("ausgewählt");
         $$("button[type=submit]", bar).forEach(function (b) { b.disabled = !n; });
       };
+      const more = $(".ab-bulk-toggle", bar), acts = $(".ab-bulk-acts", bar);
+      if (more && acts) more.addEventListener("click", function () {      // phone: the actions open on demand
+        more.setAttribute("aria-expanded", String(acts.classList.toggle("open")));
+      });
       pick.addEventListener("click", function () {
         const on = pick.getAttribute("aria-pressed") !== "true";
         pick.setAttribute("aria-pressed", String(on));

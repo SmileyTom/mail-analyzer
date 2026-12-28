@@ -356,3 +356,108 @@ def test_the_state_of_shuttle_names_who_asks(two):                              
     sign_in(two, 2)
     assert two.get("/drop/api/state").json()["me"] == 2
     assert 'data-me="2"' in two.get("/shuttle").text
+
+
+def test_the_receiver_decides_whether_tags_of_the_other_user_come_along(three):      # H8-07  # noqa: F811
+    connect(three, A, B)
+    with tenancy.as_user(B), three() as s:
+        sharing.set_take_tags(s, A, False)
+        s.commit()
+    with tenancy.as_user(A), three() as s:
+        c = new(s, "Mit Tags", "tags@example.org")
+        cs.set_tags(s, c, ["Von A gesetzt"])
+        sharing.share(s, B, c, "read", with_tags=True)
+        s.commit()
+        cid = c.id
+    with tenancy.as_user(B), three() as s:
+        copy = s.scalar(select(Contact).where(Contact.shared_from == cid))
+        assert copy is not None and [t.tag.name for t in copy.tags] == []
+        assert [p["take_tags"] for p in sharing.peers(s) if p["id"] == A] == [False]
+        sharing.set_take_tags(s, A, True)
+        s.commit()
+    with tenancy.as_user(A), three() as s:
+        sharing.resync(s, A, B)
+        s.commit()
+    with tenancy.as_user(B), three() as s:
+        copy = s.scalar(select(Contact).where(Contact.shared_from == cid))
+        assert [t.tag.name for t in copy.tags] == ["Von A gesetzt"]
+
+
+def test_sharing_with_a_user_who_was_switched_off_can_be_ended(three):               # H8-11  # noqa: F811
+    from mailanalyzer.models import AppUser
+    connect(three, A, B)
+    with tenancy.as_user(A), three() as s:
+        c = new(s, "Geteilt", "geteilt@example.org")
+        sharing.share(s, B, c, "read")
+        s.commit()
+        cid = c.id
+    with tenancy.system(), three() as s:
+        s.get(AppUser, B).disabled_at = utcnow()
+        s.commit()
+    with tenancy.as_user(A), three() as s:
+        row = [p for p in sharing.peers(s) if p["id"] == B]
+        assert row and row[0]["disabled"] and row[0]["state"] == "accepted"
+        with pytest.raises(sharing.ShareError):
+            sharing.share(s, B, s.get(Contact, cid), "write")        # nothing new for them
+        sharing.share(s, B, s.get(Contact, cid), None)               # taking it back works
+        sharing.end(s, B)
+        s.commit()
+        assert [p for p in sharing.peers(s) if p["id"] == B] == []   # nothing left to end: not listed
+
+
+def test_a_device_password_used_from_another_country_is_reported(factory):           # H8-06
+    from types import SimpleNamespace
+    from mailanalyzer import devices, notify
+    from mailanalyzer.models import AppUser, Notification, Setting
+    with tenancy.system(), factory() as s:
+        if s.get(AppUser, 1) is None:
+            s.add(AppUser(id=1, username="alex", role="admin"))
+            s.flush()
+        assert "device_place" in notify.policy(s).user_events       # on unless the admin switches it off
+        s.add(Setting(key=notify.POLICY_KEY, value={"user_events": ["password"]}))      # stored before the event existed
+        s.flush()
+        assert notify.policy(s).user_events == ["password", "device_place"]
+        with tenancy.as_user(1):
+            _, secret = devices.create(s, "Telefon")
+        s.flush()
+
+        def use(country):
+            row = devices.find(s, secret, place=lambda: SimpleNamespace(country=country, net="", asn_org=""))[0]
+            row.last_used_at = utcnow() - timedelta(minutes=5)        # the place is looked up once a minute
+            s.flush()
+
+        def told():
+            return [n.data for n in s.scalars(select(Notification)) if (n.data or {}).get("what") == "device_place"]
+        use("DE")
+        use("DE")
+        assert told() == []                                          # first use and the same country: nothing
+        use("FR")
+        assert [(d["name"], d["country"]) for d in told()] == [("Telefon", "FR")]
+        use("FR")
+        assert len(told()) == 1
+        p = notify.policy(s)
+        p.user_events = ["password"]
+        p.known_events = list(notify.USER_EVENTS)
+        notify.save_policy(s, p)
+        s.flush()
+        use("IT")
+        assert len(told()) == 1 and notify.policy(s).user_events == ["password"]      # switched off stays off
+
+
+def test_the_switch_for_tags_of_the_other_user_is_saved_from_the_page(two):          # H8-07  # noqa: F811
+    from test_dav import sign_in
+    from mailanalyzer.models import ShareLink
+    with tenancy.as_user(1), two.app.state.factory() as s:
+        sharing.ask(s, 2)
+        s.commit()
+    with tenancy.as_user(2), two.app.state.factory() as s:
+        sharing.accept(s, 1)
+        s.commit()
+    sign_in(two, 2)
+    page = two.get("/contacts/sharing").text
+    assert 'action="/contacts/sharing/tags"' in page and 'name="take_tags" checked' in page
+    r = two.post("/contacts/sharing/tags", headers={"origin": "http://testserver", "accept": "application/json"}, data={"peer": "1"})
+    assert r.json() == {"ok": True}
+    with tenancy.system(), two.app.state.factory() as s:
+        assert {(x.owner_id, x.take_tags) for x in s.scalars(select(ShareLink))} == {(1, True), (2, False)}
+    assert 'name="take_tags" checked' not in two.get("/contacts/sharing").text

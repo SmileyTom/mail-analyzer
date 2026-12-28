@@ -776,10 +776,15 @@ def test_files_go_to_the_store_and_the_newest_stay_near(two, dav):  # noqa: F811
     assert "Im Cloud-Speicher" in page and "✓ in Ordnung" in page and "Objekte: 1" in page
     # removed: gone here at once, in the store with the next sweep – and from its trash folder
     dav.files["shuttle/Urlaub.jpg"] = b"not ours"
-    dav.files["shuttle/" + "0" * 32 + "-00000"] = b"a leftover of ours"
+    with tenancy.system(), factory() as s:
+        tag = drop.install(s)["tag"]
+        s.commit()
+    dav.files["shuttle/" + tag + "0" * 24 + "-00000"] = b"a leftover of ours"
+    dav.files["shuttle/" + "f" * 32 + "-00000"] = b"a piece of another installation in the same folder"
     two.post(f"/drop/api/transfers/{ta}/remove", headers=JSON)
     assert drop.round_remote(config, factory, store, True) == 0
-    assert len(dav.inside("shuttle")) == 3 and "Urlaub.jpg" in dav.inside("shuttle")      # b, c and what is not ours
+    assert len(dav.inside("shuttle")) == 4 and "Urlaub.jpg" in dav.inside("shuttle")      # b, c and what is not ours
+    assert "f" * 32 + "-00000" in dav.inside("shuttle")                                   # SR8b G8-07
     assert dav.inside("Papierkorb") == []
     # the store is away: what lies only there waits, what is near still comes
     with tenancy.system(), factory() as s:

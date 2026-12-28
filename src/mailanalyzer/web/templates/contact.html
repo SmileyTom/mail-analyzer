@@ -222,6 +222,11 @@
     {% endfor %}
     <p class="cf-hint">{{ _("Geteilt werden Name mit Titel, Zusatz und Spitzname, Firma und Position, Geburtstag, E-Mail-Adressen, Nummern, Anschriften, Webseiten und Foto. Deine Notiz bleibt bei dir.") }}</p>
   </section>
+  {% elif share_offer %}
+  <section class="cf-card ct-card" id="freigabe">
+    <h2>{{ icon("users") }} {{ _("Freigabe") }} {{ help_link("contact-share") }}</h2>
+    <p class="cf-hint">{{ _("Du bist noch mit niemandem verbunden. Um diesen Kontakt mit einem anderen Benutzer zu teilen, fragst du zuerst einmal an:") }} <a href="/contacts/sharing">{{ _("Kontakte teilen") }}</a></p>
+  </section>
   {% endif %}
   </div>
 

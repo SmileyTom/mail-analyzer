@@ -106,18 +106,19 @@ def ask(s: Session, peer_id: int) -> None:
         return
     if mine in ("refused", "left"):
         raise ShareError("Diese Anfrage kannst du nicht noch einmal stellen")
-    if mine in ("invited", "declined", "ended"):         # they asked, or I said no before: now I say yes
+    if mine in ("invited", "declined"):                  # they asked, or I said no before: now I say yes
         accept(s, peer_id)
         return
+    # also after ending it oneself: the other one is asked again, nobody is connected unasked (SR8b H8-02)
     _set(s, _me(), peer_id, "asked")
     _set(s, peer_id, _me(), "invited")
     _tell(s, peer_id, "asked")
 
 
 def accept(s: Session, peer_id: int) -> None:
-    """Yes to a request – also later, after a no, or to connect again after ending it oneself."""
+    """Yes to a request – also later, after a no."""
     _peer(s, peer_id)
-    if state(s, peer_id) not in ("invited", "declined", "ended"):
+    if state(s, peer_id) not in ("invited", "declined"):
         raise ShareError("Dazu liegt keine Anfrage vor")
     _set(s, _me(), peer_id, "accepted")
     _set(s, peer_id, _me(), "accepted")
@@ -157,9 +158,12 @@ def peers(s: Session) -> list[dict]:
     """The other users of the installation and how sharing with each stands."""
     me = _me()
     with tenancy.system():
-        users = list(s.scalars(select(AppUser).where(AppUser.id != me, AppUser.disabled_at.is_(None))
+        users = list(s.scalars(select(AppUser).where(AppUser.id != me)
                                .order_by(func.lower(AppUser.display_name), AppUser.username)))
-        states = dict(s.execute(select(ShareLink.peer_id, ShareLink.state).where(ShareLink.owner_id == me)).all())
+        links = {r.peer_id: r for r in s.scalars(select(ShareLink).where(ShareLink.owner_id == me))}
+        states = {k: r.state for k, r in links.items()}
+        # a user who was switched off stays in the list while sharing with them is on: it can be ended
+        users = [u for u in users if u.disabled_at is None or states.get(u.id) == "accepted"]
         given = {g: (level, wt, we) for g, level, wt, we in s.execute(
             select(ContactShare.grantee_id, ContactShare.level, ContactShare.with_tags, ContactShare.with_expectation)
             .where(ContactShare.owner_id == me, ContactShare.contact_id.is_(None)))}
@@ -168,7 +172,19 @@ def peers(s: Session) -> list[dict]:
         got = dict(s.execute(select(Contact.shared_owner, func.count()).where(
             Contact.owner_id == me, Contact.shared_from.is_not(None)).group_by(Contact.shared_owner)).all())
     return [{"id": u.id, "name": u.label, "avatar": u.avatar, "state": states.get(u.id, ""), "book": given.get(u.id),
-             "single": single.get(u.id, 0), "received": got.get(u.id, 0)} for u in users]
+             "single": single.get(u.id, 0), "received": got.get(u.id, 0), "disabled": u.disabled_at is not None,
+             "take_tags": links[u.id].take_tags if u.id in links else True} for u in users]
+
+
+def set_take_tags(s: Session, peer_id: int, on: bool) -> None:
+    """Whether tags this user gives along with a contact become tags of mine. What arrived
+    before stays: those are tags of mine by now."""
+    row = _link(s, _me(), peer_id)
+    if row is None or row.state != "accepted":
+        raise ShareError("Mit diesem Benutzer teilst du nichts")
+    with tenancy.system():
+        row.take_tags = bool(on)
+        s.flush()
 
 
 def requests(s: Session) -> list[dict]:
@@ -182,7 +198,8 @@ def share(s: Session, peer_id: int, contact: Contact | None, level: str | None, 
     """Share a contact (or, with ``contact`` None, the whole address book) with a connected
     user; ``level`` None takes the share back."""
     me = _me()
-    _peer(s, peer_id)
+    if level is not None:               # taking a share back also works when the other one was switched off
+        _peer(s, peer_id)
     if not connected(s, me, peer_id):
         raise ShareError("Mit diesem Benutzer teilst du noch nichts – frag zuerst an")
     if contact is not None and (contact.owner_id != me or contact.shared_from):
@@ -425,6 +442,9 @@ def _apply(s: Session, target: Contact, want: dict, was: set | None = None, mode
 def _write_copy(s: Session, source: Contact, copy: Contact | None, grantee: int, rule: ContactShare) -> None:
     want = _snapshot(s, source)
     level, with_tags, with_expectation = rule.level, rule.with_tags, rule.with_expectation
+    if with_tags:                       # the receiver has the last word on tags of somebody else (SR8b H8-07)
+        mine = _link(s, grantee, source.owner_id)
+        with_tags = mine is None or mine.take_tags
     with tenancy.as_user(grantee):
         if copy is None:
             copy = Contact(name=want["fields"]["name"], source="shared", owner_id=grantee, shared_from=want["id"],

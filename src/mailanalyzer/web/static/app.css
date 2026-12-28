@@ -1749,12 +1749,21 @@ a.ab-f:hover, summary.ab-f:hover { border-color: var(--muted); color: var(--fg);
 .ct-peer { max-width: 760px; }
 .ct-actions { justify-content: space-between; margin-top: 10px; }
 .ct-actions form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.ct-actions form.ct-end { padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r-m); }   /* the switch belongs to this button */
 /* several contacts at once */
 .ab-select { margin-left: auto; }
 .ab-check { margin: 9px 0 0; flex: 0 0 auto; position: relative; z-index: 1; }   /* above the link that covers the row */
 .ab-check[hidden] { display: none; }
 .ab-bulk-bar { position: sticky; top: -16px; z-index: 3; background: var(--bg); padding: 8px 0; margin-bottom: 4px; }
 .ab-bulk-bar[hidden] { display: none; }
+.ab-bulk-acts { display: contents; }
+.ab-bulk-toggle { display: none; }
+@media (max-width: 600px) {       /* phone: one line stays on top, what to do with the choice opens on demand */
+  .ab-bulk-toggle { display: inline-flex; margin-left: auto; }
+  .ab-bulk-acts { display: none; flex: 1 1 100%; flex-direction: column; align-items: flex-start; gap: 8px;
+    max-height: 55vh; overflow-y: auto; }
+  .ab-bulk-acts.open { display: flex; }
+}
 .tr-all { margin-top: 14px; }
 /* photos, and the preview of an import */
 .ab-avatar.has-photo { padding: 0; overflow: hidden; background: var(--bg2); }
@@ -2024,7 +2033,9 @@ table.grid.alerts tr.sev-warn td:first-child { border-left: 4px solid var(--caut
 .sh-prefs { margin-top: 22px; }
 .sh-prefs summary { cursor: pointer; font-weight: 600; }
 .sh-prefs-form { display: grid; gap: 8px; margin-top: 8px; }
-.sh-pref { display: flex; align-items: baseline; gap: 8px; }
+.sh-pref { display: flex; align-items: center; gap: 10px; }
+/* boxes that pick rows or people: large enough for a finger */
+label.ab-row > input[type=checkbox], .sh-peer input[type=checkbox] { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
 
 /* Shuttle: small pictures and the viewer */
 .sh-files li.has-thumb { align-items: center; }

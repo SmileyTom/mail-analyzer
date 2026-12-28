@@ -50,6 +50,7 @@ ORPHAN_SECONDS = 24 * 3600      # pieces nothing points to, before they are swep
 PURGE_SECONDS = 3600
 DAY_CHOICES = (1, 3, 7, 14, 30, 60, 90, 180, 365)
 REMOTE_KEY = "drop_remote"      # Setting: how the WebDAV store did last (for admins)
+INSTALL_KEY = "drop_install"    # Setting: what in a WebDAV store is this installation's (see install())
 OFFLOAD_SECONDS = 20            # how often the worker looks for files to copy to the store
 REFUSED_SECONDS = 6 * 3600      # a refused login is tried again by itself only this rarely
 SWEEP_SECONDS = 600             # … and for leftovers in the store
@@ -348,7 +349,7 @@ def add_file(s: Session, config, store: DirStore, transfer: DropTransfer, name: 
     if free is not None and free - size < d.min_free_mb * MB:
         raise DropError("Auf dem Speicher für Shuttle ist zu wenig Platz frei.")
     token = _token()
-    row = DropFile(transfer=transfer, token=token, store_id=dropstore.new_id(), name=clean_name(name), size=size,
+    row = DropFile(transfer=transfer, token=token, store_id=new_store_id(s), name=clean_name(name), size=size,
                    key_box=_wrap(config, token, dropstore.new_key()), chunk_size=CHUNK,
                    chunks=(size + CHUNK - 1) // CHUNK)
     s.add(row)
@@ -1196,6 +1197,8 @@ def after_restore(s: Session, store: DirStore) -> int:
         if row.state == "building" or not there or not row.files:
             _remove(s, row, "lost")
             gone += 1
+    s.flush()
+    install(s, fresh=True)          # the installation the backup came from may still run: a tag of our own
     return gone
 
 
@@ -1379,11 +1382,46 @@ def offload_one(s: Session, config, store: DirStore, remote) -> bool:
     return True
 
 
+def install(s: Session, fresh: bool = False) -> dict:
+    """What in a WebDAV store belongs to this installation: {"tag", "before"}. Every file
+    made from now on has a store id that starts with ``tag``; ``before`` are the ids of the
+    files that existed when the tag was made. Two installations that use the same folder
+    leave each other's objects alone that way (SR8b G8-07). ``fresh``: a new tag, as after a
+    full backup was read in – the installation it came from may still run."""
+    with tenancy.system():
+        row = s.get(Setting, INSTALL_KEY)
+        value = dict(row.value or {}) if row is not None else {}
+        if not fresh and len(str(value.get("tag") or "")) == 8:
+            return value
+        value = {"tag": secrets.token_hex(4), "before": sorted(s.scalars(select(DropFile.store_id)).all())}
+        if row is not None:
+            row.value, row.updated_at = value, utcnow()
+            s.flush()
+            return value
+        try:
+            with s.begin_nested():
+                s.add(Setting(key=INSTALL_KEY, value=value))
+                s.flush()
+        except Exception:           # another process made it at the same moment: theirs holds
+            row = s.get(Setting, INSTALL_KEY)
+            if row is None:
+                raise
+            value = dict(row.value or {})
+        return value
+
+
+def new_store_id(s: Session) -> str:
+    return install(s)["tag"] + secrets.token_hex(12)
+
+
 def sweep_remote(s: Session, remote) -> tuple[int, int]:
     """System context: objects in the WebDAV store that no file points to are deleted there
-    (a file that was removed, or whose time was over). Only objects with a name Shuttle gives
-    are touched. Returns (objects that belong to files, objects deleted)."""
+    (a file that was removed, or whose time was over). Only objects this installation put
+    there are touched: their name carries its tag, or they are of a file from before there
+    were tags. Returns (objects that belong to files, objects deleted)."""
     known = set(s.scalars(select(DropFile.store_id)).all())
+    mine = install(s)
+    tag, before = mine["tag"], set(mine.get("before") or ())
     kept = gone = 0
     for name in remote.names():
         m = dropremote.NAME.fullmatch(name)
@@ -1391,9 +1429,12 @@ def sweep_remote(s: Session, remote) -> tuple[int, int]:
             continue
         if m.group(1) in known:
             kept += 1
-        else:
+        elif m.group(1).startswith(tag) or m.group(1) in before:
             remote.delete(name)
             gone += 1
+    if before - known:              # their objects are gone now: no need to remember them
+        row = s.get(Setting, INSTALL_KEY)
+        row.value, row.updated_at = {"tag": tag, "before": sorted(before & known)}, utcnow()
     return kept, gone
 
 

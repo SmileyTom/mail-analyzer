@@ -277,9 +277,9 @@ a store that speaks WebDAV. That is an open protocol many online stores and own 
   store, a new one has to wait a little.
 - If the store cannot be reached, what lies in the local cache stays available. The settings show whether
   the store was all right last time.
-- In the folder the app only touches what is named like its own pieces; other files stay untouched. Use
-  the folder for this one installation only: a second one using the same folder takes the pieces of the
-  first for leftovers of its own and deletes them.
+- In the folder the app only touches what it put there itself: its pieces carry a mark of this
+  installation. Other files stay untouched, the pieces of a second installation in the same folder too.
+  A folder of its own for each installation is still easier to oversee.
 - If you switch the WebDAV store off, the app no longer tidies up there. What still lies there stays,
   encrypted; delete the folder by hand then.
 

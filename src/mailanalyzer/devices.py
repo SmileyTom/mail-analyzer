@@ -148,7 +148,11 @@ def find(s: Session, secret: str, scope: str = CARDDAV, username: str | None = N
             if place is not None:
                 try:
                     at = place()
-                    row.last_country = (at.country or "")[:2] or None
+                    was, now_in = row.last_country, (at.country or "")[:2] or None
+                    if was and now_in and was != now_in:        # not on first use: that has its own message
+                        from . import notify
+                        notify.device_moved(s, user.id, row.id, row.name, now_in)
+                    row.last_country = now_in
                     row.last_net = (at.net or "")[:16] or None
                     row.last_org = (at.asn_org or "")[:120] or None
                 except Exception:       # where it came from is a nicety, never a reason to refuse

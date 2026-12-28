@@ -365,7 +365,8 @@ könnt ihr beide einander freigeben, ohne weitere Rückfrage.
   Eine Ablehnung wird niemandem gemeldet.
 - Eine unbeantwortete Anfrage kannst du zurücknehmen.
 - **Teilen beenden** kann jede Seite. Dann enden alle Freigaben in beide Richtungen. Was mit dir geteilt
-  war, behältst du auf Wunsch als eigene Kontakte. Danach kann nur wieder verbinden, wer beendet hat.
+  war, behältst du auf Wunsch als eigene Kontakte. Danach kann nur erneut anfragen, wer beendet hat;
+  verbunden seid ihr erst wieder, wenn der andere annimmt.
 
 **Dann die Freigaben:**
 
@@ -391,7 +392,9 @@ Webseiten und Foto. **Notizen werden nie geteilt.** Ganze Domains bleiben bei di
 - **Erwartete Bestätigung mitgeben** (Voreinstellung an): Der Empfänger bekommt auch, wie Mails der Adressen
   normalerweise bestätigt sind. Bei „zum Bearbeiten“ kann er die Erwartung auch für dich ändern. Ohne diese
   Angabe wird bei „zum Lesen“ beim Empfänger nicht verglichen.
-- **Tags mitgeben:** Die Tags kommen beim Empfänger als seine eigenen Tags gleichen Namens an.
+- **Tags mitgeben:** Die Tags kommen beim Empfänger als seine eigenen Tags gleichen Namens an. Der Empfänger
+  kann das unter **Kontakte teilen** je Benutzer ausschalten (**Tags von … übernehmen**); Kontakte kommen dann
+  ohne Tags an.
 - Hat der Empfänger eine E-Mail-Adresse schon bei einem eigenen Kontakt, bleibt sie dort; der geteilte
   Kontakt kommt ohne sie an.
 - Seine eigene Notiz und eigene Tags kann der Empfänger immer vergeben.

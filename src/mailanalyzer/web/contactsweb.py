@@ -290,6 +290,7 @@ def contact_edit(request: Request, contact_id: int, saved: int = 0, error: str =
         taken = set(s.scalars(select(ContactDomain.domain).where(ContactDomain.domain.in_(orgs))))
         orgs |= {org_domain(d.domain) for d in c.domains}
         counts = _mail_counts(s, addrs)
+        peers = sharing.peers(s)
         return _templates().TemplateResponse(request, "contact.html", {
             # the hint on other contacts of the domain: not for what the user left as it is
             "same": [g for g in tidying.open_domains(s) if c.id in g["ids"] and not g["freemail"]],
@@ -309,7 +310,8 @@ def contact_edit(request: Request, contact_id: int, saved: int = 0, error: str =
             "ui": ui, "ro": c.shared_level == "read", "shared_by": sharing.owner_name(s, c),
             "devices_on": _devices_on(request),
             "photo": request.query_params.get("photo", ""),
-            "share_peers": [p for p in sharing.peers(s) if p["state"] == "accepted"] if not c.shared_from else [],
+            "share_peers": [p for p in peers if p["state"] == "accepted" and not p["disabled"]] if not c.shared_from else [],
+            "share_offer": bool(peers) and not c.shared_from,      # other users exist: say where sharing starts
             "shares": sharing.shares_of(s, c) if not c.shared_from else {},
         })
 

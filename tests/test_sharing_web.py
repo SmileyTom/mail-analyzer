@@ -42,7 +42,8 @@ def test_asking_accepting_sharing_and_ending_on_the_pages(two):  # noqa: F811
     sign_in(two, 1)
     page = two.get("/contacts/sharing").text
     assert "Anna" in page and "Teilen anfragen" in page and "nicht verbunden" in page      # user 2 is called Anna
-    assert 'id="freigabe"' not in two.get(f"/contacts/{cid}").text                         # nobody to share with yet
+    card = two.get(f"/contacts/{cid}").text                                                # nobody to share with yet:
+    assert 'id="freigabe"' in card and 'href="/contacts/sharing"' in card and "data-share=" not in card   # where it starts (K8-05)
     r = two.post(f"/contacts/{cid}/share", headers=JSON, json={"peer": 2, "level": "read"})
     assert r.status_code == 400 and "frag zuerst an" in r.json()["error"]
     two.post("/contacts/sharing/link", headers=ORIGIN, data={"peer": "2", "action": "ask"})

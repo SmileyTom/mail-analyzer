@@ -352,7 +352,8 @@ share with each other, without any further question.
   [notification](notifications) if they set any up. If they accept, you get one. A no is told to nobody.
 - You can take an unanswered request back.
 - Either side can **End sharing**. All shares in both directions then end. What was shared with you, you
-  keep as contacts of your own if you wish. After that only whoever ended it can connect again.
+  keep as contacts of your own if you wish. After that only whoever ended it can ask again;
+  you are connected once the other one accepts.
 
 **Then the shares:**
 
@@ -378,7 +379,9 @@ addresses, web pages and photo. **Notes are never shared.** Whole domains stay w
 - **Pass the expected authentication along** (on by default): the receiver also gets how mail from the
   addresses is normally authenticated. With “for editing” they can also change the expectation for you.
   Without it, nothing is compared at the receiver with “for reading”.
-- **Pass tags along:** the tags arrive at the receiver as their own tags of the same name.
+- **Pass tags along:** the tags arrive at the receiver as their own tags of the same name. The receiver can
+  switch that off for each user under **Sharing contacts** (**Tags from … take over**); contacts then arrive
+  without tags.
 - If the receiver already has an e-mail address at a contact of their own, it stays there; the shared
   contact arrives without it.
 - The receiver can always give their own note and their own tags.

@@ -45,6 +45,8 @@ remove the device and add it again.
   account ([notifications](notifications)).
 - Each entry shows when and from where it was last used: the country or the kind of network, as in
   the sign-in log. If it names a place where your device was not, remove the entry.
+  When a password is used from another country than before, the app reports that too; an admin can
+  switch this message off under Security.
 - When you change the password of your account, the passwords of devices, calendar subscriptions
   and shortcuts stay valid. They are removed here, one by one.
 

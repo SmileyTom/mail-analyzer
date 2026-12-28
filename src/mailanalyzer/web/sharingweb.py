@@ -68,6 +68,26 @@ def _rule(data) -> tuple[str | None, bool, bool]:
     return level, data.get("with_tags") in (True, "on"), data.get("with_expectation") in (True, "on")
 
 
+@router.post(PAGE + "/tags")
+async def sharing_tags(request: Request):
+    """Whether tags a connected user gives along become tags of mine; saved at once."""
+    form = await request.form()
+    as_json = "application/json" in request.headers.get("accept", "")
+    peer = str(form.get("peer") or "")
+    with session_scope(request.app.state.factory) as s:
+        lang = _lang(request, s)
+        try:
+            if not peer.isdigit() or len(peer) > 9:
+                raise sharing.ShareError("Benutzer nicht gefunden")
+            sharing.set_take_tags(s, int(peer), form.get("take_tags") == "on")
+        except sharing.ShareError as exc:
+            s.rollback()
+            if as_json:
+                return JSONResponse({"ok": False, "error": translate(str(exc), lang)}, status_code=400)
+            return _back(error=str(exc))
+    return {"ok": True} if as_json else _back(saved=1)
+
+
 @router.post(PAGE + "/book")
 async def sharing_book(request: Request):
     """Share the whole address book with a connected user (or stop); saved at once."""

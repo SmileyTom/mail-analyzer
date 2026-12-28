@@ -110,7 +110,8 @@ the admin's settings you are told about:
 - an [unusual sign-in](login-protection#stufen) to your account,
 - a sign-in where your password was right but which failed at the second factor or was refused,
 - a changed password, an added or removed passkey or second factor,
-- a new access key for the [AI connection](ai-mcp).
+- a new access key for the [AI connection](ai-mcp),
+- a [device password](devices) used from another country than before.
 
 You are always told when **another device** receives your notifications – on all devices you
 already had.

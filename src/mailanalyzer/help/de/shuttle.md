@@ -287,9 +287,9 @@ Server anbieten.
   den Speicher sind, muss eine neue kurz warten.
 - Ist der Speicher nicht erreichbar, bleibt verfügbar, was im Zwischenspeicher liegt. Die Einstellungen
   zeigen, ob der Speicher zuletzt in Ordnung war.
-- In dem Ordner fasst die App nur an, was nach ihren eigenen Stücken benannt ist; andere Dateien bleiben
-  unberührt. Nimm den Ordner nur für diese eine Installation: Eine zweite, die denselben Ordner benutzt,
-  hält die Stücke der ersten für eigene Reste und löscht sie.
+- In dem Ordner fasst die App nur an, was sie selbst abgelegt hat: Ihre Stücke tragen eine Kennung dieser
+  Installation. Andere Dateien bleiben unberührt, auch die Stücke einer zweiten Installation im selben
+  Ordner. Ein eigener Ordner je Installation bleibt trotzdem übersichtlicher.
 - Schaltest du den WebDAV-Speicher ab, räumt die App dort nicht mehr auf. Was noch dort liegt, bleibt
   verschlüsselt liegen; lösche den Ordner dann von Hand.
 

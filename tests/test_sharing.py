@@ -283,7 +283,12 @@ def test_hiding_ending_and_a_user_who_leaves(three):
         with pytest.raises(sharing.ShareError):
             sharing.ask(s, B)                                       # who was left cannot ask again
     with tenancy.as_user(B), three() as s:
-        sharing.accept(s, A)                                        # who ended it can connect again
+        with pytest.raises(sharing.ShareError):
+            sharing.accept(s, A)                                    # nor connect alone: nobody is connected unasked
+        sharing.ask(s, A)                                           # who ended it asks again …
+        s.commit()
+    with tenancy.as_user(A), three() as s:
+        sharing.accept(s, B)                                        # … and the other one says yes
         s.commit()
     # a user is removed: what they shared stays with the receivers as their own
     with tenancy.as_user(A), three() as s:

@@ -5,6 +5,20 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Sharing contacts: three changes.** The receiver decides for each user whether tags that come
+  along become tags of their own (Sharing contacts → *Tags from …*, on by default). Who ended
+  sharing asks again instead of connecting alone; the other one accepts. A user who was disabled
+  stays on the page while sharing with them is on, so that it can be ended. The page of a contact
+  says where sharing starts while nobody is connected yet.
+- **Device passwords: a message when one is used from another country.** Sent with the other
+  messages about the account; an admin switches it off under Security → *Notify at once about*. It is on,
+  also where the choice was stored before.
+- **Shuttle with a WebDAV store: two installations in one folder leave each other alone.** New
+  pieces carry a mark of the installation, and tidying up deletes only what carries it (or belongs
+  to a file from before the change).
+- **Address book on a phone.** While selecting, one line stays on top with the count and
+  *Actions*; the actions open on demand. Boxes that pick rows are larger, settings in Shuttle are
+  switches. Settings → Devices has *Copy* at the password, the calendar address, server and address.
 - **Smaller fixes after the review.** Files shared into Shuttle from another app wait for the user
   who shared them only; somebody else signing in on the same device no longer gets them offered.
   The import of contacts names a file that is neither vCard nor CSV as such, stays on the import

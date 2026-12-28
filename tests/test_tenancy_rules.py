@@ -41,7 +41,7 @@ ALLOWED_BYPASSES = {
                              "user whose files are not there are removed (drop.after_restore)"),
     "birthdays.py": (1, "the worker's list of users whose birthdays may be announced; each user's contacts "
                         "are then read as that user"),
-    "sharing.py": (16, "sharing contacts between two users is what crosses the line on purpose: each user's rows "
+    "sharing.py": (17, "sharing contacts between two users is what crosses the line on purpose: each user's rows "
                        "about the other (the agreement), the owner's contact read to write the receiver's copy "
                        "and – with write access – the copy read to change the owner's contact. Every write "
                        "happens as the user whose row it is; nothing is ever shown from another user's rows"),
@@ -99,7 +99,7 @@ ALLOWED_BYPASSES = {
                       "sign-in, before anybody is logged in; its owner must be an admin)"),
     "health.py": (3, "checks of the whole installation (worker and web): the worker's sign of life, failed "
                      "sign-ins of all users, mailboxes that do not synchronise, backup status – warnings for admins"),
-    "notify.py": (21, "notifications: the admin's choices and the installation's web push key (settings rows); "
+    "notify.py": (22, "notifications: the admin's choices and the installation's web push key (settings rows); "
                       "a user's browsers and Home Assistant webhook, always filtered by owner_id – they are "
                       "read before anybody is logged in (a sign-in event) and written by an admin (the webhook); "
                       "browsers switched on in sessions that were just ended (by their session id); "
@@ -108,7 +108,7 @@ ALLOWED_BYPASSES = {
     "web/notifyweb.py": (5, "admin area: what users are told and each user's webhook (role checked by the route); "
                             "the app's own address for links (one settings row), remembered only from an admin's "
                             "request"),
-    "drop.py": (29, "files users hand each other (Shuttle) cross the line on purpose: the names of the other users "
+    "drop.py": (30, "files users hand each other (Shuttle) cross the line on purpose: the names of the other users "
                     "(whom to send to, who sent, who fetched); the receivers' own rows, written when a transfer is "
                     "sent (with whether a receiver muted the sender), tied to its mail, given more time or "
                     "removed, and a line in the sender's record when a receiver fetches; "

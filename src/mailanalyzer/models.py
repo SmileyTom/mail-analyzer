@@ -735,6 +735,8 @@ class ShareLink(Base):
     # asked (I asked) | invited (they asked me) | accepted | declined (I said no) | refused (they said no)
     # | ended (I ended it) | left (they ended it)
     state: Mapped[str] = mapped_column(String(12))
+    # tags the other one gives along with a contact become tags of mine – unless I switch that off
+    take_tags: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

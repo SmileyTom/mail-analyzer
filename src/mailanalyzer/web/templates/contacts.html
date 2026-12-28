@@ -123,6 +123,8 @@
   <div class="ab-review-bar ab-bulk-bar" hidden>
     <label class="check"><input type="checkbox" data-ab-all> <span>{{ _("Alle") }}</span></label>
     <span class="muted" data-ab-count aria-live="polite"></span>
+    <button type="button" class="btn ab-bulk-toggle" aria-expanded="false" aria-controls="ab-bulk-acts">{{ _("Aktionen") }} ▾</button>
+    <div class="ab-bulk-acts" id="ab-bulk-acts">
     <span class="ab-review-pair">{{ tagfield("tags", ()) }}<button type="submit" name="action" value="tag" data-no-confirm>{{ _("Taggen") }}</button></span>
     {% if share_with %}<span class="ab-review-pair ab-bulk-share">
       <select name="peer" aria-label="{{ _("Teilen mit") }}">{% for p in share_with %}<option value="{{ p.id }}">{{ _("mit {name}", name=p.name) }}</option>{% endfor %}</select>
@@ -131,6 +133,7 @@
     {% if devices_on %}<span class="ab-review-pair"><button type="submit" name="action" value="devices_on" data-no-confirm>{{ icon("device") }} {{ _("Auf Geräten zeigen") }}</button><button type="submit" name="action" value="devices_off" data-no-confirm>{{ _("Nicht auf Geräten zeigen") }}</button> {{ help_link("contact-devices") }}</span>{% endif %}
     <button type="submit" name="action" value="export" data-no-confirm>{{ _("Als vCard exportieren") }}</button>
     <button type="submit" name="action" value="delete" class="danger">{{ icon("trash") }} {{ _("Löschen") }}</button>
+    </div>
   </div>
   {% set cards = view.layout == "cards" %}
   <div class="{% if cards %}ab-list ab-cards{% else %}s-box ab-list{% endif %}{% if bar %} with-bar{% endif %}">

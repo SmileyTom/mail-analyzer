@@ -143,7 +143,7 @@
         <label class="sh-choice-card"><input type="radio" name="mode" value="large"{% if prefs.mode == "large" %} checked{% endif %}> <span><strong>{{ icon("upload") }} {{ _("Nur Großes") }}</strong>{{ _("Nur Dateien, die für eine Mail zu groß sind") }}</span></label>
         <label class="sh-choice-card"><input type="radio" name="mode" value="never"{% if prefs.mode == "never" %} checked{% endif %}> <span><strong>{{ icon("clip") }} {{ _("Als Anhang") }}</strong>{{ _("Dateien als Anhang senden; Shuttle nur, wenn ich es beim Schreiben wähle") }}</span></label>
       </div>
-      <label class="sh-pref"><input type="checkbox" name="names"{% if prefs.names %} checked{% endif %}> <span>{{ _("Die Namen der Dateien in die Mail schreiben") }}</span></label>
+      <label class="sh-pref"><input type="checkbox" class="switch" role="switch" name="names"{% if prefs.names %} checked{% endif %}> <span>{{ _("Die Namen der Dateien in die Mail schreiben") }}</span></label>
       <p class="muted small">{{ _("Die Mail mit dem Link läuft über Mailserver wie jede andere. Ohne die Namen nennt sie nur Anzahl und Größe der Dateien.") }}</p>
     </form>
   </section>
@@ -152,7 +152,7 @@
     <h2 id="sh-remind-title">{{ _("Vor Ablauf erinnern") }} <span class="save-state muted" aria-live="polite"></span></h2>
     <form method="post" action="/drop/api/prefs" class="autosave sh-prefs-form">
       <input type="hidden" name="part" value="remind">
-      <label class="sh-pref"><input type="checkbox" name="remind"{% if prefs.remind %} checked{% endif %}> <span>{{ _("Mich erinnern, bevor Dateien ablaufen") }}</span></label>
+      <label class="sh-pref"><input type="checkbox" class="switch" role="switch" name="remind"{% if prefs.remind %} checked{% endif %}> <span>{{ _("Mich erinnern, bevor Dateien ablaufen") }}</span></label>
       <label class="sh-pref"><span>{{ _("Wie lange vorher") }}</span>
         <select name="remind_days">
           {% for n in range(1, 8) %}<option value="{{ n }}"{% if prefs.remind_days == n %} selected{% endif %}>{% if n == 1 %}{{ _("1 Tag") }}{% else %}{{ _("{n} Tage", n=n) }}{% endif %}</option>{% endfor %}

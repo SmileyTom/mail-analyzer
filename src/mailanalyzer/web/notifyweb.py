@@ -234,6 +234,7 @@ async def save_policy(request: Request) -> Response:
     with tenancy.system(), session_scope(request.app.state.factory) as s:
         pol = notify.policy(s)
         pol.user_events = [k for k in notify.USER_EVENTS if form.get("uevent_" + k) == "on"]
+        pol.known_events = list(notify.USER_EVENTS)         # all of them were offered: none is "new" any more
         pol.hosts = hosts
         pol.link_base = str(request.base_url)
         notify.save_policy(s, pol)

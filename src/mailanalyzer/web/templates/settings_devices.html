@@ -31,6 +31,7 @@
   <div class="notice ok token-once s-group">
     <div><strong>{{ _("Passwort für „{name}“ – nur jetzt sichtbar:", name=new_name) }}</strong></div>
     <code class="token">{{ new_secret }}</code>
+    <div class="dev-setup"><button type="button" class="copy-now" data-copy="{{ new_secret }}">{{ _("Passwort kopieren") }}</button></div>
     <div class="muted small">{{ _("Trage es am Gerät ein. Die App speichert es nicht lesbar; geht es verloren, entfernst du das Gerät hier und legst es neu an.") }}</div>
   </div>
   {% endif %}
@@ -61,10 +62,10 @@
   <h3 class="s-section">{{ _("Am Gerät eintragen") }}</h3>
   <table class="kv dev-kv">
     <tr><th>{{ _("Art des Kontos") }}</th><td>CardDAV</td></tr>
-    <tr><th>{{ _("Server") }}</th><td><code>{{ server }}</code></td></tr>
+    <tr><th>{{ _("Server") }}</th><td><code>{{ server }}</code> <button type="button" class="copy-now link small" data-copy="{{ server }}">{{ _("Kopieren") }}</button></td></tr>
     <tr><th>{{ _("Benutzername") }}</th><td><code>{{ me.username if me else login_user }}</code></td></tr>
     <tr><th>{{ _("Passwort") }}</th><td>{{ _("das Passwort des Geräts von oben") }}</td></tr>
-    <tr><th>{{ _("Adresse, falls das Gerät danach fragt") }}</th><td><code>{{ address }}</code></td></tr>
+    <tr><th>{{ _("Adresse, falls das Gerät danach fragt") }}</th><td><code>{{ address }}</code> <button type="button" class="copy-now link small" data-copy="{{ address }}">{{ _("Kopieren") }}</button></td></tr>
   </table>
   <p class="muted small">{{ _("Schritt für Schritt für Telefone und Tablets:") }} <a href="/help/devices">{{ _("Geräte verbinden") }}</a></p>
 
@@ -74,6 +75,7 @@
   <div class="notice ok token-once s-group">
     <div><strong>{{ _("Adresse für „{name}“ – nur jetzt sichtbar:", name=new_name) }}</strong></div>
     <code class="token">{{ new_feed }}</code>
+    <div class="dev-setup"><button type="button" class="copy-now" data-copy="{{ new_feed }}">{{ _("Adresse kopieren") }}</button></div>
     <div class="muted small">{{ _("Trage sie im Kalenderprogramm als abonnierten Kalender ein. Die App speichert sie nicht lesbar; geht sie verloren, entfernst du das Abo hier und legst es neu an.") }}</div>
   </div>
   {% endif %}

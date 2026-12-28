@@ -46,6 +46,8 @@ verloren, entfernst du das Gerät und legst es neu an.
   Konto ([Benachrichtigungen](notifications)).
 - Bei jedem Eintrag steht, wann und von wo er zuletzt benutzt wurde: das Land oder die Art des Netzes,
   wie im Anmeldeprotokoll. Steht dort ein Ort, an dem dein Gerät nicht war, entferne den Eintrag.
+  Wird ein Passwort aus einem anderen Land benutzt als zuvor, meldet die App das ebenfalls; ein Admin
+  kann diese Meldung unter Sicherheit abschalten.
 - Änderst du das Passwort deines Kontos, gelten die Passwörter der Geräte, Kalender-Abos und
   Kurzbefehle weiter. Sie werden hier einzeln entfernt.
 

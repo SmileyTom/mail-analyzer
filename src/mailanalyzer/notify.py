@@ -46,7 +46,8 @@ VAPID_KEY = "webpush"           # Setting: the installation's web push key
 CIRCLES = ("known", "contacts", "all", "off")
 LIGHTS = ("green", "yellow", "grey", "red")
 CONTENTS = ("full", "sender", "none")
-USER_EVENTS = ("risky", "stepup", "denied", "password", "factor", "token")
+USER_EVENTS = ("risky", "stepup", "denied", "password", "factor", "token", "device_place")
+FIRST_EVENTS = USER_EVENTS[:6]      # what a choice stored before "known_events" existed was made among
 EVENT_TITLES = {
     "risky": "Auffällige Anmeldung",
     "stepup": "Zusätzlicher Faktor verlangt",
@@ -54,6 +55,7 @@ EVENT_TITLES = {
     "password": "Passwort geändert",
     "factor": "Passkey oder zweiter Faktor hinzugefügt oder entfernt",
     "token": "Neuer Zugriffsschlüssel (MCP)",
+    "device_place": "Gerätepasswort aus einem anderen Land benutzt",
 }
 
 TICK_SECONDS = 2
@@ -183,11 +185,16 @@ def in_quiet_hours(p: Prefs, now: datetime) -> bool:
 @dataclass
 class Policy:
     user_events: list[str] = field(default_factory=lambda: list(USER_EVENTS))
+    # the events the admin could choose among when this was stored: one that came later is on
+    known_events: list[str] = field(default_factory=lambda: list(FIRST_EVENTS))
     hosts: list[str] = field(default_factory=list)      # further push services
     link_base: str = ""                                 # the app's address (links, sender id of web push)
 
     def clean(self) -> "Policy":
-        self.user_events = [e for e in USER_EVENTS if e in (self.user_events if isinstance(self.user_events, list) else [])]
+        chosen = self.user_events if isinstance(self.user_events, list) else []
+        known = self.known_events if isinstance(self.known_events, list) else list(FIRST_EVENTS)
+        self.user_events = [e for e in USER_EVENTS if e in chosen or e not in known]
+        self.known_events = list(USER_EVENTS)
         self.hosts = webpush.clean_hosts(self.hosts if isinstance(self.hosts, list) else [])
         self.link_base = _base(self.link_base)
         return self
@@ -457,6 +464,20 @@ def account_event(s: Session, uid: int | None, what: str, session: str = "") -> 
         log.exception("queueing an account notification")
 
 
+def device_moved(s: Session, uid: int, token_id: int, name: str, country: str) -> None:
+    """A device password was used from another country than the last time. Once per device,
+    country and day. Never raises."""
+    try:
+        with tenancy.system():
+            wanted = "device_place" in policy(s).user_events
+        if not wanted:
+            return
+        enqueue(s, uid, "account", f"account:{uid}:device_place:{token_id}:{country}:{_now().strftime('%Y%m%d')}",
+                {"what": "device_place", "name": (name or "")[:80], "country": (country or "")[:2]}, urgent=True)
+    except Exception:                                   # noqa: BLE001
+        log.exception("queueing a notification about a device password")
+
+
 def device_added(s: Session, uid: int, sub: PushSubscription) -> None:
     """Always sent, to every channel the user had before: the channel protects itself."""
     enqueue(s, uid, "device", f"device:{uid}:{sub.id}", {"label": sub.label, "sub_id": sub.id}, urgent=True)
@@ -639,6 +660,11 @@ def _text(rows: list[Notification], content: str, lang: str) -> dict:
             "denied": ("Jemand hat dein Passwort richtig eingegeben", "Die App hat die Anmeldung abgelehnt."),
         }.get(data.get("what"), ("Auffällige Anmeldung an deinem Konto", "Warst du das? Öffne die App und antworte."))
         return {"title": t(title, lang), "body": f"{place} · {t(what, lang)}", "url": "/", "tag": f"login-{row.id}"}
+    if row.kind == "account" and data.get("what") == "device_place":
+        hint = t("Warst du das nicht? Entferne das Gerät in den Einstellungen.", lang)
+        where = " · ".join(x for x in (str(data.get("name") or ""), str(data.get("country") or "")) if x)
+        return {"title": t("Ein Gerätepasswort wurde aus einem anderen Land benutzt", lang),
+                "body": f"{where} · {hint}" if where else hint, "url": "/settings/devices", "tag": f"account-{row.id}"}
     if row.kind == "account":
         title = {"password": "Dein Passwort wurde geändert",
                  "factor_added": "Ein Passkey oder zweiter Faktor wurde hinzugefügt",
