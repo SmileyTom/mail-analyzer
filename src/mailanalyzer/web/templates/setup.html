@@ -45,7 +45,7 @@
     <tr><th>{{ _("Datei") }}</th><td><span class="mono">{{ restore.name }}</span> ({{ restore.size|size }})</td></tr>
     <tr><th>{{ _("Stand vom") }}</th><td>{{ (restore.created_at or "")[:16]|replace("T", " ") }} UTC</td></tr>
     <tr><th>{{ _("Geschrieben von Version") }}</th><td>{{ restore.app_version }}</td></tr>
-    <tr><th>{{ _("Inhalt") }}</th><td>{{ _("{users} Benutzer, {mailboxes} Postfächer, {messages} Mails.", users=restore.counts.users or 0, mailboxes=restore.counts.mailboxes or 0, messages=restore.counts.messages or 0) }}</td></tr>
+    <tr><th>{{ _("Inhalt") }}</th><td>{{ _("{users} Benutzer, {mailboxes} Postfächer, {messages} Mails.", users=restore.counts.users or 0, mailboxes=restore.counts.mailboxes or 0, messages=restore.counts.messages or 0) }}{% if restore.has_config and not restore.counts.mailboxes_file %} {{ _("Postfächer aus der Konfigurationsdatei (config.yaml) sind darin nicht mitgezählt.") }}{% endif %}</td></tr>
   </table>
   <p>{{ _("Die Wiederherstellung ersetzt alles, was in dieser neuen Installation bisher eingerichtet wurde, durch den Stand des Backups. Danach meldest du dich mit den Anmeldedaten der alten Installation an.") }}</p>
   <p class="muted">{{ _("Sie dauert je nach Größe einige Minuten. Die App ist so lange nicht benutzbar; bitte nicht neu starten.") }}</p>
@@ -58,7 +58,8 @@
   <p>{{ _("War in deiner früheren Installation das Vollbackup der Installation eingeschaltet, kannst du es hier zurückspielen: Benutzer, Postfächer, Einstellungen und alles Weitere kommen so zurück, wie sie waren.") }}</p>
   <p class="muted">{{ _("Die Datei liegt im Backup-Ordner unter _installation und heißt wie ihr Datum, zum Beispiel 2026-12-27_0300.7z. Du brauchst das Passwort des Vollbackups – nicht das der Postfach-Archive.") }}</p>
   <form method="post" action="/setup/restore" enctype="multipart/form-data" class="setup-form">
-    <label>{{ _("Vollbackup (Datei mit der Endung .7z)") }} <input type="file" name="archive" accept=".7z" required></label>
+    <div class="pick-row"><label class="btn">{{ icon("upload") }} {{ _("Vollbackup wählen (Datei mit der Endung .7z) …") }}<input type="file" name="archive" accept=".7z" class="visually-hidden" data-pick-name required></label>
+      <span class="pick-name muted" aria-live="polite">{{ _("Noch keine Datei gewählt") }}</span></div>
     <label>{{ _("Passwort des Vollbackups") }} <input type="password" name="password" required autocomplete="off"></label>
     <div class="form-actions"><a href="/setup?step=welcome">‹ {{ _("Zurück") }}</a>
       <button type="submit" class="primary">{{ _("Hochladen und prüfen") }}</button></div>

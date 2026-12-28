@@ -98,7 +98,15 @@ def read(raw: bytes) -> tuple[list[vcard.Card], list[str]]:
     text = vcard.decode(raw)
     if "BEGIN:VCARD" in text[:200_000].upper():
         return vcard.parse(text), []
-    return contactcsv.parse(text)
+    try:
+        return contactcsv.parse(text)
+    except ValueError as exc:      # the reader of last resort: its message would blame a CSV file for a broken vCard
+        raise ValueError("Die Datei ist weder eine vCard- noch eine CSV-Datei mit Kontakten") from exc
+
+
+def _again(error: str) -> RedirectResponse:
+    """Back to the page with the file chooser, with what was wrong with the file."""
+    return RedirectResponse("/contacts/io?" + urlencode({"error": error}), status_code=303)
 
 
 # -------------------------------------------------------------------- import
@@ -106,13 +114,13 @@ def read(raw: bytes) -> tuple[list[vcard.Card], list[str]]:
 async def contacts_import(request: Request, file: UploadFile = File(...)):
     raw = await file.read(MAX_FILE + 1)
     if len(raw) > MAX_FILE:
-        return _back(None, error="Datei zu groß (höchstens 25 MB)")
+        return _again("Datei zu groß (höchstens 25 MB)")
     try:
         cards, _ = await run_in_threadpool(read, raw)
     except ValueError as exc:
-        return _back(None, error=str(exc))
+        return _again(str(exc))
     if not cards:
-        return _back(None, error="In der Datei stehen keine Kontakte")
+        return _again("In der Datei stehen keine Kontakte")
     token = await run_in_threadpool(_stash, request, raw, file.filename or "")
     return RedirectResponse(f"/contacts/import/{token}", status_code=303)
 
@@ -121,12 +129,12 @@ async def contacts_import(request: Request, file: UploadFile = File(...)):
 def import_preview(request: Request, token: str):
     found = _stashed(request, token)
     if found is None:
-        return _back(None, error="Die Datei liegt nicht mehr vor. Bitte noch einmal auswählen.")
+        return _again("Die Datei liegt nicht mehr vor. Bitte noch einmal auswählen.")
     raw, name = found
     try:
         cards, left = read(raw)
     except ValueError as exc:
-        return _back(None, error=str(exc))
+        return _again(str(exc))
     with request.app.state.factory() as s:
         lang = effective_ui(s, request.app.state.config).language
         plan = ci.plan(s, cards, tr=lambda text: translate(text, lang))
@@ -134,7 +142,7 @@ def import_preview(request: Request, token: str):
                             key=str.casefold)
         return _templates().TemplateResponse(request, "contacts_import.html", {
             "token": token, "filename": name, "plan": plan, "left": left, "shown": SHOWN, "categories": categories,
-            "photos": sum(1 for x in plan.steps if x.photo),
+            "photos": sum(1 for x in plan.steps if x.photo),       # only what the app can read (see ci.plan)
             "elsewhere": sum(len(x.taken_elsewhere) for x in plan.steps),
             "many_photos": sum(1 for x in plan.steps if x.card.photo) > ci.MAX_PHOTOS,
             "all_tags": list(s.scalars(select(Tag).order_by(func.lower(Tag.name)))),
@@ -149,7 +157,7 @@ async def import_apply(request: Request, token: str):
         return _back(None)
     found = _stashed(request, token)
     if found is None:
-        return _back(None, error="Die Datei liegt nicht mehr vor. Bitte noch einmal auswählen.")
+        return _again("Die Datei liegt nicht mehr vor. Bitte noch einmal auswählen.")
     raw, name = found
     tag = " ".join(str(form.get("tag") or "").split())[:64]
     categories = form.get("categories") == "on"
@@ -164,7 +172,7 @@ async def import_apply(request: Request, token: str):
     try:
         rid, stats = await run_in_threadpool(work)
     except ValueError as exc:
-        return _back(None, error=str(exc))
+        return _again(str(exc))
     _forget(request, token)
     return RedirectResponse("/contacts?" + urlencode({"imported": stats.get("new", 0), "added": stats.get("add", 0),
                                                       "imp": rid}), status_code=303)
@@ -312,11 +320,11 @@ async def tidy_again(request: Request):
 
 # -------------------------------------------------------- import and export
 @router.get("/contacts/io")
-def io_page(request: Request, tag: str = ""):
+def io_page(request: Request, tag: str = "", error: str = ""):
     with request.app.state.factory() as s:
         chosen = s.get(Tag, int(tag)) if tag.isdigit() and len(tag) < 10 else None
         return _templates().TemplateResponse(request, "contacts_io.html", {
-            "imports": ci.recent(s), "tag": chosen, "ui": effective_ui(s, request.app.state.config)})
+            "imports": ci.recent(s), "tag": chosen, "error": error[:300], "ui": effective_ui(s, request.app.state.config)})
 
 
 # --------------------------------------------------------------- name parts

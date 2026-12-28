@@ -160,7 +160,8 @@ from the gallery or the file manager:
 
 - The same limits and rules apply as for files you choose on the page.
 - The shared files wait in the device until you have chosen a conversation, for a day at most. **Discard**
-  takes them away at once; signing out deletes them as well.
+  takes them away at once; signing out deletes them as well. They wait for you only: if somebody
+  else signs in on the same device, they are not offered but removed.
 - If the app was installed before, it can take a day or longer until the device shows the entry in the
   share menu. Open the app once in the meantime.
 - Files can be shared, not plain text and not links.

@@ -4,10 +4,12 @@
 <main class="page contacts">
   <p class="ab-back"><a href="/contacts">← {{ _("Adressbuch") }}</a></p>
   <h1>{{ _("Import und Export") }}</h1>
+  {% if error %}<p class="notice bad" role="alert">{{ _(error) }}</p>{% endif %}
   <section class="cf-card">
     <h2>{{ _("Import") }}</h2>
     <form method="post" action="/contacts/import" enctype="multipart/form-data" class="inline-form">
-      <label>{{ _("Datei importieren (.vcf oder .csv)") }} <input type="file" name="file" accept=".vcf,.csv,text/vcard,text/csv" required></label>
+      <label class="btn">{{ icon("upload") }} {{ _("Datei wählen (.vcf oder .csv) …") }}<input type="file" name="file" accept=".vcf,.csv,text/vcard,text/csv" class="visually-hidden" data-pick-name required></label>
+      <span class="pick-name muted" aria-live="polite">{{ _("Noch keine Datei gewählt") }}</span>
       <button type="submit">{{ _("Prüfen …") }}</button>
     </form>
     <p class="muted small">{{ _("Für vCard- und CSV-Dateien, wie Adressbuch-Programme und Telefone sie exportieren. Vor dem Speichern zeigt die App, was der Import tun würde.") }} {{ help_link("contact-import") }}</p>

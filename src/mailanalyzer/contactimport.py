@@ -262,7 +262,8 @@ def plan(s: Session, cards: list[Card], photos: bool = True, tr=lambda text: tex
         notes = card.notes.replace("\r\n", "\n").replace("\r", "\n").replace("\x00", "").strip()
         if notes and not known.notes:
             step.notes, known.notes = notes[:20_000], True
-        if photos and card.photo and not known.photo and with_photo < MAX_PHOTOS:
+        if (photos and card.photo and not known.photo and with_photo < MAX_PHOTOS
+                and contactphoto.plausible(card.photo[1])):      # a broken one is not promised in the preview
             step.photo = known.photo = True
             with_photo += 1
         if step.action == "add" and not step.adds():

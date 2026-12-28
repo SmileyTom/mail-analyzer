@@ -18,14 +18,25 @@ function shareDb() {
   });
 }
 
-async function keepShared(files) {
+// Who is signed in while the files come in: they wait for this user only, the Shuttle page
+// of anybody else on this device drops them. null where nobody is signed in right now.
+async function sharer() {
+  try {
+    const r = await fetch("/drop/api/state", { credentials: "same-origin", cache: "no-store", headers: { "Accept": "application/json" } });
+    if (!r.ok) return null;
+    const d = await r.json();
+    return d && d.me ? d.me : null;
+  } catch (e) { return null; }
+}
+
+async function keepShared(files, owner) {
   const db = await shareDb();
   try {
     await new Promise(function (resolve, reject) {
       const tx = db.transaction(SHARE_STORE, "readwrite"), store = tx.objectStore(SHARE_STORE), now = Date.now();
       store.openCursor().onsuccess = function (ev) {       // first: what was left behind long ago
         const cursor = ev.target.result;
-        if (!cursor) { files.forEach(function (file) { store.add({ file: file, at: now }); }); return; }
+        if (!cursor) { files.forEach(function (file) { store.add({ file: file, at: now, owner: owner }); }); return; }
         if (!(cursor.value && cursor.value.at > now - SHARE_KEEP)) cursor.delete();
         cursor.continue();
       };
@@ -44,7 +55,7 @@ self.addEventListener("fetch", function (event) {
     let kept = 0;
     try {
       const files = (await request.formData()).getAll("files").filter(function (f) { return f instanceof File; });
-      if (files.length) { await keepShared(files); kept = files.length; }
+      if (files.length) { await keepShared(files, await sharer()); kept = files.length; }
     } catch (e) { kept = 0; }
     return Response.redirect("/shuttle?shared=" + (kept ? "1" : "0"), 303);
   })());

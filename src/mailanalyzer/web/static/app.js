@@ -3285,6 +3285,13 @@
   contactPage();
   // A file chosen in a form that has no button of its own is sent at once (profile picture,
   // …). The page of a contact does this itself and says "saving" (SR8b K8-07).
+  // A file chooser behind a button of ours: the name of what was chosen stands next to it.
+  document.addEventListener("change", function (ev) {
+    const pick = ev.target;
+    if (!pick.matches || !pick.matches("[data-pick-name]") || !pick.files || !pick.files.length) return;
+    const out = pick.closest("form") && pick.closest("form").querySelector(".pick-name");
+    if (out) { out.textContent = pick.files[0].name; out.classList.remove("muted"); }
+  });
   document.addEventListener("change", function (ev) {
     const pick = ev.target;
     if (!pick.matches || !pick.matches("[data-submit-on-pick]") || pick.closest(".contact-page")) return;

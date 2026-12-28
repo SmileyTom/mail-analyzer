@@ -65,13 +65,13 @@
   {% macro chip(c) -%}
   {%- set text = (_("freigegeben an {name}", name=c.label) if c.key.startswith("to:") else (c.label if c.key.startswith("tag:") else _(c.label))) -%}
   {%- set said = (_("ohne") ~ " " ~ text) if c.state == "without" else text -%}
-  {% if c.faded %}<span class="ab-f faded{% if c.color %} tag{% endif %}"{% if c.color %} data-tag-color="{{ c.color }}"{% endif %} aria-disabled="true" title="{{ _("Passt nicht zur aktuellen Auswahl") }}">{% if c.face %}{{ avatar(c.face) }}{% elif c.icon %}{{ icon(c.icon) }}{% endif %} {{ text }}</span>
+  {% if c.faded %}<span class="ab-f faded{% if c.color %} tag{% endif %}"{% if c.color %} data-tag-color="{{ c.color }}"{% endif %} aria-disabled="true" title="{{ _("Trifft auf alle angezeigten Kontakte zu – der Filter würde nichts ändern") if c.every else _("Trifft auf keinen der angezeigten Kontakte zu") }}">{% if c.face %}{{ avatar(c.face) }}{% elif c.icon %}{{ icon(c.icon) }}{% endif %} {{ text }} <span class="ab-f-n">{{ _("alle") if c.every else 0 }}</span></span>
   {%- else %}<a class="ab-f{% if c.state %} on {{ c.state }}{% endif %}{% if c.color %} tag{% endif %}"{% if c.color %} data-tag-color="{{ c.color }}"{% endif %} href="{{ c.href }}"{% if c.state %} aria-current="true"{% endif %} title="{% if c.state == "with" %}{{ _("Eingeschaltet – noch ein Klick kehrt den Filter um") }}{% elif c.state == "without" %}{{ _("Umgekehrt – noch ein Klick schaltet den Filter aus") }}{% else %}{{ _("Nur Kontakte mit diesem Merkmal zeigen") }}{% endif %}">{% if c.face %}{{ avatar(c.face) }}{% elif c.icon %}{{ icon(c.icon) }}{% endif %} {{ said }} <span class="ab-f-n">{{ c.count }}</span>{% if c.state %}<span class="visually-hidden"> – {{ _("Filter eingeschaltet") if c.state == "with" else _("Filter umgekehrt") }}</span>{% endif %}</a>{% endif %}
   {%- endmacro %}
   {% if chips and (total or filters_on) %}
   {% set first = chips|selectattr("first")|list %}{% set more = chips|rejectattr("first")|list %}
   {% set n_on = chips|selectattr("state")|list|length %}
-  <button type="button" class="ab-filter-toggle" aria-expanded="false" aria-controls="ab-filters">{{ icon("filter") }} {{ _("Filter") }}{% if n_on %} ({{ n_on }}){% endif %}</button>
+  <button type="button" class="btn ab-filter-toggle" aria-expanded="false" aria-controls="ab-filters">{{ icon("filter") }} {{ _("Filter") }}{% if n_on %} ({{ n_on }}){% endif %}</button>
   <nav class="ab-filters" id="ab-filters" aria-label="{{ _("Kontakte filtern") }}">
     {% for c in first %}{{ chip(c) }}{% endfor %}
     {% if more %}<details class="ab-f-more"><summary class="ab-f">{{ _("Mehr Filter") }}</summary><span class="ab-f-box">{% for c in more %}{{ chip(c) }}{% endfor %}</span></details>{% endif %}

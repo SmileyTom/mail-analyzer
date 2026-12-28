@@ -164,7 +164,8 @@ der Galerie oder der Dateiverwaltung an Shuttle:
 
 - Es gelten dieselben Grenzen und Regeln wie für Dateien, die du auf der Seite auswählst.
 - Die geteilten Dateien warten im Gerät, bis du eine Unterhaltung gewählt hast, höchstens einen Tag.
-  **Verwerfen** nimmt sie sofort wieder weg; beim Abmelden werden sie ebenfalls gelöscht.
+  **Verwerfen** nimmt sie sofort wieder weg; beim Abmelden werden sie ebenfalls gelöscht. Sie warten
+  nur auf dich: Meldet sich am selben Gerät jemand anderes an, werden sie nicht angeboten, sondern entfernt.
 - War die App schon installiert, kann es einen Tag oder länger dauern, bis das Gerät den Eintrag im
   Teilen-Menü zeigt. Öffne die App in der Zwischenzeit einmal.
 - Geteilt werden können Dateien, kein reiner Text und keine Links.

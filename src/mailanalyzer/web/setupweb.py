@@ -218,10 +218,26 @@ def _webapp():
     return webapp
 
 
+def wizard_language(request: Request) -> str:
+    """The language of pages of the wizard that have no template context: what was chosen
+    on its first page, else the browser's."""
+    try:
+        with request.app.state.factory() as s:
+            if _state(s).get("language_chosen"):
+                return effective_ui(s, request.app.state.config).language or "de"
+    except Exception:
+        log.debug("reading the language of the wizard failed", exc_info=True)
+    return _webapp().browser_language(request)
+
+
 def _ctx(request: Request, s, st: dict, step: str, **extra) -> dict:
     config: AppConfig = request.app.state.config
     steps = STEPS.get(st.get("profile") or "read")
-    return {"ui": effective_ui(s, config), "step": step, "st": st, "steps": steps,
+    ui = effective_ui(s, config)
+    if not st.get("language_chosen") and step in ("welcome", "restore"):
+        # nobody chose a language yet: the browser's, as on the sign-in page
+        ui = ui.model_copy(update={"language": _webapp().browser_language(request)})
+    return {"ui": ui, "step": step, "st": st, "steps": steps,
             "step_labels": STEP_LABELS, "profiles": PROFILES, "config": config, **extra}
 
 
@@ -330,6 +346,7 @@ async def setup_post(request: Request):
         if step == "welcome":
             lang = "en" if form.get("language") == "en" else "de"
             save_ui(s, config, {**effective_ui(s, config).model_dump(), "language": lang})
+            _save(s, language_chosen=True)
         elif step == "profile":
             profile = str(form.get("profile") or "")
             if profile not in PROFILES:

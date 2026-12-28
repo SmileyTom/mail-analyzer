@@ -65,7 +65,7 @@ Diese Einstellungen gelten nur für dich und werden sofort gespeichert.
   der Familie noch eine Nummer fehlt. Zwei Tags zusammen zeigen Kontakte, die beide tragen.
 - **Die Zahl an einem Filter** sagt, wie viele Kontakte blieben, wenn du ihn dazuschaltest.
 - **Ein blasser Filter** würde zur aktuellen Auswahl nichts ändern oder nichts übrig lassen; er lässt
-  sich dann nicht anklicken.
+  sich dann nicht anklicken. An ihm steht „alle“ oder 0.
 - Über der Liste steht, wie viele Kontakte die Auswahl zeigt, und **Filter zurücksetzen**.
 - Die Auswahl steht in der Adresse der Seite: Zurück, Neuladen und Lesezeichen behalten sie. Die
   Suche wirkt zusätzlich, und **Auswählen** trifft genau die gefilterten Kontakte.

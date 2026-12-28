@@ -5,6 +5,15 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Smaller fixes after the review.** Files shared into Shuttle from another app wait for the user
+  who shared them only; somebody else signing in on the same device no longer gets them offered.
+  The import of contacts names a file that is neither vCard nor CSV as such, stays on the import
+  page, and counts only photos the app can read. A full backup counts the mailboxes of
+  `config.yaml` too, and after a restore the first step says to put that file back. The restore
+  step of the set-up wizard follows the language of the browser until one is chosen. Pale filters
+  in the address book are readable and say whether all or none of the contacts have the property;
+  the file choosers of import and restore are buttons of the app; on a phone the page for devices
+  puts each value under its name.
 - **Shuttle in the menu bar.** Shuttle has its own entry at the top, on every page and in the menu
   on a phone, with the number of transfers that wait for you. Users without a mailbox of their own
   find it there too.

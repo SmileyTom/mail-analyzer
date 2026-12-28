@@ -73,7 +73,8 @@ def state(request: Request):
     config = request.app.state.config
     with session_scope(request.app.state.factory) as s:
         why = drop.store_state(s, drop.store_for(config))
-        return {"ok": True, "limits": drop.limits(s, config), "peers": [{"id": p["id"], "name": p["name"]} for p in drop.peers(s)],
+        return {"ok": True, "me": getattr(request.state, "user_id", None),
+                "limits": drop.limits(s, config), "peers": [{"id": p["id"], "name": p["name"]} for p in drop.peers(s)],
                 "store": why, "store_reason": translate(drop.STORE_REASONS.get(why or "", ""), _lang(request))}
 
 

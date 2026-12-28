@@ -244,6 +244,23 @@ def environment() -> dict[str, str]:
     return {k: os.environ[k] for k in ENV_KEYS if os.environ.get(k)}
 
 
+def _file_mailboxes(cfg: Path, engine: Engine) -> int:
+    """Mailboxes that stand in the configuration file only (the table of the app does not
+    hold them): the numbers of the header count them too."""
+    try:
+        import yaml
+        data = yaml.safe_load(cfg.read_text(encoding="utf-8")) or {}
+        ids = {str(a.get("id")) for a in (data.get("accounts") or []) if isinstance(a, dict) and a.get("id")}
+        if not ids:
+            return 0
+        with engine.connect() as conn:
+            known = {str(r[0]) for r in conn.exec_driver_sql("SELECT id FROM account_config")}
+        return len(ids - known)
+    except Exception:           # a number for the preview; the backup does not depend on it
+        log.warning("counting the mailboxes of the configuration file failed", exc_info=True)
+        return 0
+
+
 def export(engine: Engine, dest: Path, data_dir: str | os.PathLike, now: datetime,
            config_file: str | os.PathLike | None = None) -> dict:
     """Write the content of a full backup into the empty folder ``dest``; returns the header."""
@@ -264,6 +281,12 @@ def export(engine: Engine, dest: Path, data_dir: str | os.PathLike, now: datetim
     if cfg.is_file():
         shutil.copyfile(cfg, dest / EXTRAS / CONFIG_FILE)
         extras.append(CONFIG_FILE)
+        in_file = _file_mailboxes(cfg, engine)
+        if in_file:
+            counts = dict(header.get("counts") or {})
+            counts["mailboxes"] = int(counts.get("mailboxes", 0)) + in_file
+            counts["mailboxes_file"] = in_file
+            header["counts"] = counts
     (dest / EXTRAS / ENV_FILE).write_text(json.dumps(environment(), ensure_ascii=False, sort_keys=True, indent=1))
     extras.append(ENV_FILE)
     header = {"format": FORMAT, "version": FORMAT_VERSION, "app_version": __version__,

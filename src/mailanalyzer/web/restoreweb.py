@@ -134,7 +134,8 @@ def view(request: Request) -> dict:
     header = st.get("header") or {}
     return {"state": st["state"], "error": st.get("error"), "name": st.get("name"), "size": st.get("size"),
             "created_at": header.get("created_at"), "app_version": header.get("app_version"),
-            "counts": header.get("counts") or {}, "max_gb": MAX_UPLOAD // 2 ** 30}
+            "counts": header.get("counts") or {}, "max_gb": MAX_UPLOAD // 2 ** 30,
+            "has_config": fullbackup.CONFIG_FILE in (header.get("extras") or [])}
 
 
 # ----------------------------------------------------------------- pages of their own
@@ -184,6 +185,8 @@ def _result_page(st: dict) -> HTMLResponse:
         t("Die App kennt wieder alle Mails. Ihre Originale – für Anhänge, Quelltext und erneute Analyse – stehen in den Archiven der Postfächer. Hole sie zurück: Status → Backup → „Originale zurückholen“. Der Backup-Ordner muss dafür eingebunden sein und vollständig auf diesem Rechner liegen."),
         t("Mails, die seit dem Backup auf dem Mailserver gelöscht wurden, erscheinen nach dem nächsten Abgleich unter „Auf Server gelöscht“."),
     ]
+    if (st.get("extras") or {}).get("config"):       # before the restart: without it its mailboxes and settings are missing
+        steps.insert(0, t("Die alte Installation hatte eine Konfigurationsdatei (config.yaml, unten zum Aufklappen). Lege sie vor dem Neustart wieder an ihren Platz: Postfächer und Einstellungen, die in ihr stehen, fehlen sonst."))
     env_old = (st.get("extras") or {}).get("environment") or {}
     rows = ""
     for key in sorted(env_old):
@@ -271,13 +274,8 @@ async def restore_upload(request: Request):
         return _back(UNEXPECTED)
     finally:
         await upload.close()
-    lang = "de"
-    try:
-        from ..settings import effective_ui
-        with app.state.factory() as s:
-            lang = effective_ui(s, app.state.config).language or "de"
-    except Exception:
-        pass
+    from . import setupweb
+    lang = setupweb.wizard_language(request)
     token = secrets.token_urlsafe(24)
     app.state.restore = {"token": token, "lang": lang, "file": target, "name": str(upload.filename)[:120],
                          "size": size, "password": password, "header": header, "state": "found"}

@@ -286,3 +286,73 @@ def test_a_run_asked_for_waits_until_the_settings_are_the_stored_ones(factory, t
     finally:
         stop.set()
         t.join(timeout=5)
+
+
+def test_a_file_that_holds_no_contacts_is_named_as_such_on_the_import_page(two):     # K8-03, H8-09  # noqa: F811
+    from test_dav import sign_in
+    sign_in(two, 2)
+    r = two.post("/contacts/import", headers={"origin": "http://testserver"}, follow_redirects=False,
+                 files={"file": ("kaputt.vcf", b"das ist keine vcard", "text/vcard")})
+    assert r.status_code == 303 and r.headers["location"].startswith("/contacts/io?error=")
+    page = two.get(r.headers["location"]).text
+    assert "weder eine vCard- noch eine CSV-Datei" in page and 'name="file"' in page
+    assert "CSV-Datei mit Kontakten</p>" in page and "Keine CSV-Datei" not in page
+    assert i18n.t("Die Datei ist weder eine vCard- noch eine CSV-Datei mit Kontakten", "en").startswith("The file is neither")
+
+
+def test_a_photo_the_app_cannot_read_is_not_promised_in_the_preview(factory):         # H8-09
+    import io
+    from PIL import Image
+    from mailanalyzer import contactimport as ci, contactphoto
+    out = io.BytesIO()
+    Image.new("RGB", (8, 8), (200, 10, 10)).save(out, "JPEG")
+    assert contactphoto.plausible(out.getvalue()) and not contactphoto.plausible(b"\xff\xd8kaputt") and not contactphoto.plausible(b"")
+    cards = [vcard.Card(name="Mit Bild", emails=[("a@bild.example", "")], photo=("image/jpeg", out.getvalue())),
+             vcard.Card(name="Kaputt", emails=[("b@bild.example", "")], photo=("image/jpeg", b"\xff\xd8kaputt"))]
+    with factory() as s:
+        plan = ci.plan(s, cards)
+        assert [x.photo for x in plan.steps] == [True, False]
+
+
+def test_a_pale_filter_says_whether_all_or_none_have_it():                          # K8-17
+    from mailanalyzer import contactfilter as flt
+    offered = [("email", "E-Mail-Adresse", {}), ("phone", "Telefonnummer", {}), ("devices", "Auf meinen Geräten", {})]
+    by = {c.key: c for c in flt.chips(offered, [{"email", "phone"}, {"email"}], {})}
+    assert by["email"].faded and by["email"].every             # all have one: switching it on changes nothing
+    assert by["devices"].faded and not by["devices"].every      # none has
+    assert not by["phone"].faded and not by["phone"].every
+
+
+def test_mailboxes_of_the_config_file_are_counted_in_a_full_backup(factory, tmp_path):   # J8-05
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text("accounts:\n  - id: eins\n    host: imap.example\n  - id: zwei\n    host: imap.example\n")
+    with factory() as s:
+        engine = s.get_bind()
+    (tmp_path / "out1").mkdir()
+    (tmp_path / "out2").mkdir()
+    header = fullbackup.export(engine, tmp_path / "out1", tmp_path, utcnow(), config_file=cfg)
+    assert header["counts"]["mailboxes"] == 2 and header["counts"]["mailboxes_file"] == 2
+    cfg.write_text("data_dir: /x\n")                            # no mailboxes in the file: nothing added
+    header = fullbackup.export(engine, tmp_path / "out2", tmp_path, utcnow(), config_file=cfg)
+    assert header["counts"].get("mailboxes", 0) == 0 and "mailboxes_file" not in header["counts"]
+
+
+def test_the_restore_step_speaks_the_language_of_the_browser_until_one_is_chosen(make_client, tmp_path, monkeypatch):  # K8-11  # noqa: F811
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text(f"data_dir: {tmp_path}\n")
+    monkeypatch.setenv("MA_CONFIG", str(cfg))
+    c = make_client()
+    en = {"accept-language": "en-US,en;q=0.9"}
+    page = c.get("/setup?step=restore", headers=en).text
+    assert "Restore from a full backup" in page and "Aus einem Vollbackup wiederherstellen" not in page
+    assert "Aus einem Vollbackup wiederherstellen" in c.get("/setup?step=restore", headers={"accept-language": "de"}).text
+    assert 'class="visually-hidden" data-pick-name' in page    # K8-04: our own button, not the browser's
+
+
+def test_the_state_of_shuttle_names_who_asks(two):                                   # G8-16  # noqa: F811
+    from test_dav import sign_in
+    from test_drop import limits
+    limits(two)
+    sign_in(two, 2)
+    assert two.get("/drop/api/state").json()["me"] == 2
+    assert 'data-me="2"' in two.get("/shuttle").text

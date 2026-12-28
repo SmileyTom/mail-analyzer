@@ -1205,6 +1205,17 @@ button.link.danger { color: var(--err); border: none; padding: 0 4px; }
 .ai-settings code.token { user-select: all; word-break: break-all; font-size: 0.9286rem; }
 .dev-settings code.token { user-select: all; font-size: 1.2857rem; letter-spacing: 0.04em; }
 .dev-settings .dev-kv { max-width: 760px; }
+.dev-settings .dev-kv code { overflow-wrap: anywhere; }
+.dev-settings .setting-row .cf-switch { flex: 1 1 0; min-width: 0; justify-content: flex-start; flex-wrap: nowrap; }
+.dev-settings .setting-row .cf-switch > span { min-width: 0; }
+@media (max-width: 600px) {       /* name above value: a server name stays in one piece */
+  .dev-settings .dev-kv, .dev-settings .dev-kv tbody, .dev-settings .dev-kv tr, .dev-settings .dev-kv th, .dev-settings .dev-kv td { display: block; width: auto; }
+  .dev-settings .dev-kv th { white-space: normal; padding: 6px 0 0; font-size: 0.8571rem; color: var(--muted); font-weight: 500; }
+  .dev-settings .dev-kv td { padding: 0 0 6px; }
+  .dev-settings .setting-row { flex-wrap: nowrap; }
+}
+.pick-row, form.inline-form:has(.pick-name) { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.pick-name { min-width: 0; overflow-wrap: anywhere; }
 .dev-settings code.token.setup { font-size: 1rem; letter-spacing: 0; word-break: break-all; }
 .dev-settings .dev-setup { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .dev-settings .dev-setup a.button { padding: 5px 12px; border: 1px solid var(--line); border-radius: var(--r-s); color: var(--fg); }
@@ -1546,11 +1557,11 @@ h3.s-section { font-size: 1.1429rem; margin: 28px 0 6px; max-width: 760px; }
   text-decoration: none; cursor: pointer; white-space: nowrap; }
 .ab-f svg { width: 0.95em; height: 0.95em; flex: none; }
 .ab-f .av { width: 16px; height: 16px; font-size: 0.5rem; }
-.ab-f-n { font-variant-numeric: tabular-nums; opacity: .75; }
+.ab-f-n { font-variant-numeric: tabular-nums; }
 a.ab-f:hover, summary.ab-f:hover { border-color: var(--muted); color: var(--fg); }
 .ab-f.on.with { background: var(--accent); border-color: var(--accent); color: var(--on-fill); }
 .ab-f.on.without { background: var(--fg); border-color: var(--fg); color: var(--bg); }
-.ab-f.faded { opacity: .4; cursor: default; }
+.ab-f.faded, .ab-f.tag.faded { color: var(--muted); background: transparent; border: 1px dashed var(--line); cursor: default; }
 .ab-f.tag { border-color: transparent; color: var(--on-fill); background: var(--tag); }
 .ab-f.tag.on.with { background: var(--tag); border-color: transparent; color: var(--on-fill);
   box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--accent); }

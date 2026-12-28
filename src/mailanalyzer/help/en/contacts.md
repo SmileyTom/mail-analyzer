@@ -64,7 +64,7 @@ The filters are above the list. Each has three states, one click moves on:
   the family still lacks a number. Two tags together show contacts that carry both.
 - **The number at a filter** says how many contacts would be left if you added it.
 - **A pale filter** would change nothing or leave nothing with the current choice; it cannot be
-  clicked then.
+  clicked then. It carries “all” or 0.
 - Above the list it says how many contacts the choice shows, and **Reset filter**.
 - The choice is in the address of the page: back, reload and bookmarks keep it. The search applies in
   addition, and **Select** takes exactly the filtered contacts.

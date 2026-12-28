@@ -258,13 +258,16 @@
       };
     });
   }
-  function sharedFiles() {
-    return shareStore("readonly", function (store) {
+  function sharedFiles() {     // mine only: what somebody else shared on this device is dropped, not offered
+    const me = Number(root.dataset.me) || 0;
+    return shareStore("readwrite", function (store) {
       const list = [];
       store.openCursor().onsuccess = function (ev) {
         const cursor = ev.target.result;
         if (!cursor) return;
-        if (cursor.value && cursor.value.file) list.push({ id: cursor.key, file: cursor.value.file });
+        const v = cursor.value;
+        if (v && v.owner && me && Number(v.owner) !== me) cursor.delete();
+        else if (v && v.file) list.push({ id: cursor.key, file: v.file });
         cursor.continue();
       };
       return list;
@@ -451,7 +454,8 @@
       item.state = "failed"; item.bar.hidden = true;
       settled(item);
       item.row.classList.add("bad");
-      item.note.textContent = T("Hochladen fehlgeschlagen:") + " " + (e.server ? e.message : T("Verbindung fehlgeschlagen"));
+      // what the server refused comes with its own sentence; "failed" is for what broke on the way
+      item.note.textContent = e.server ? e.message : T("Hochladen fehlgeschlagen:") + " " + T("Verbindung fehlgeschlagen");
       if (item.parcel) { item.parcel.remove(); item.parcel = null; }
     }
   }

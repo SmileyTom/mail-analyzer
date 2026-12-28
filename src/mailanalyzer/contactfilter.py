@@ -136,6 +136,7 @@ class Chip:
     color: str = ""     # of a tag
     first: bool = True  # shown at once, not behind "more filters"
     face: dict | None = None
+    every: bool = False  # pale because all the contacts shown have it (else: none has)
 
 
 def chips(offered: list[tuple[str, str, dict]], all_facts: list[set[str]], sel: dict[str, bool], q: str = "") -> list[Chip]:
@@ -149,7 +150,7 @@ def chips(offered: list[tuple[str, str, dict]], all_facts: list[set[str]], sel: 
         state = "" if key not in sel else ("with" if sel[key] else "without")
         # pale: switching it on would change nothing, or leave nothing – either way round
         faded = not state and (have == 0 or have == len(pool))
-        out.append(Chip(key=key, label=label, state=state, faded=faded, href=link(step(sel, key), q),
+        out.append(Chip(key=key, label=label, state=state, faded=faded, every=faded and have > 0, href=link(step(sel, key), q),
                         count=len(pool) - have if state == "without" else have,
                         first=extra.get("first", key in FIRST) or bool(state), icon=extra.get("icon", ICONS.get(key, "")),
                         color=extra.get("color", ""), face=extra.get("face")))

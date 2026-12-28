@@ -34,6 +34,21 @@ class PhotoError(ValueError):
     pass
 
 
+def plausible(raw: bytes) -> bool:
+    """Cheap look at the head of the file: is this a picture `render` would take? (It may
+    still fail on a file that breaks further down.)"""
+    from PIL import Image
+    if not raw or len(raw) > MAX_BYTES:
+        return False
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(io.BytesIO(raw), formats=FORMATS) as img:
+                return img.width * img.height <= (MAX_PIXELS if img.format == "JPEG" else MAX_PIXELS_OTHER)
+    except Exception:
+        return False
+
+
 def render(raw: bytes) -> tuple[bytes, bytes]:
     """(JPEG of at most 512 × 512, JPEG of 96 × 96). Raises PhotoError for what is no
     picture the app reads, or too large."""
