@@ -56,13 +56,14 @@ simply ask for more on a suspicious sign-in instead of having to refuse it.
 
 The first sign-in after setting things up never counts as unusual: the app is still learning. Only
 usual sign-ins, those you confirmed with "Yes, that was me" and those with a passed further factor
-count as known – so an intruder cannot teach the app his country.
+count as known.
 
 ## Was it you? {#nachfrage}
 
-After an unusual sign-in the app asks you **at your next usual sign-in** – from a device and place
-it knows – for example: "On 5 Dec at 16:28 somebody signed in from Spain with an iPhone. Was it
-you?"
+After an unusual sign-in the app asks you **in a session it has known for a while**: in the home
+network, or from a network and with a kind of device you had already signed in with a week or more
+before the unusual sign-in. For example: "On 5 Dec at 16:28 somebody signed in from Spain with an
+iPhone. Was it you?"
 
 [[shot:login-question|At the top a warning for admins with "allow country for 14 days" and "Seen", below it the question "Was it you?" with yes and no]]
 
@@ -72,8 +73,10 @@ you?"
 - **No** – that sign-in's sessions end at once. Only now does the app advise changing your
   password, because somebody knew it. The admin gets an urgent warning.
 
-On purpose the question does **not** appear in the suspicious session itself – an intruder could
-simply click "Yes".
+On purpose the question does **not** appear in the suspicious session itself, nor in a session
+from a network or a kind of device that joined only recently – an intruder could simply click
+"Yes". With a new device or in a new network you therefore see the question only after a week, on
+your usual devices at once.
 
 The app also asks later when somebody typed your password correctly but failed at the second
 factor: then somebody knew your password.

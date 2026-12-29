@@ -574,13 +574,17 @@ def active_sessions(s: Session, settings: AuthSettings) -> list[AuthSession]:
 
 def revoke_all(s: Session, except_id: str | None = None) -> int:
     """End every session (in user context: the user's) but one. The web push of the
-    browsers switched on in them ends too (notify.forget_sessions)."""
+    browsers switched on in them ends too (notify.forget_sessions); a user who keeps one
+    sign-in keeps only the browsers switched on in it (notify.forget_other_devices)."""
     ended = []
     for row in s.scalars(select(AuthSession).where(AuthSession.revoked_at.is_(None))):
         if row.id != except_id:
             row.revoked_at = utcnow()
             ended.append(row.id)
+    from . import notify
     if ended:
-        from . import notify
         notify.forget_sessions(s, ended)
+    if except_id and tenancy.user_id() is not None:
+        # the user keeps one sign-in and ends the rest: browsers kept after a sign-out go too
+        notify.forget_other_devices(s, tenancy.user_id(), except_id)
     return len(ended)

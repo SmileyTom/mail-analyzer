@@ -8,12 +8,14 @@ security keeping the users apart.
 from __future__ import annotations
 
 import re
+from datetime import timedelta
 
 import pytest
 from sqlalchemy import select, update
 
 from mailanalyzer import auth, keystore, tenancy
-from mailanalyzer.models import AuthCredential, AuthSession, KeyDirectory, Keyring, UserKey
+from mailanalyzer.config import AccountConfig
+from mailanalyzer.models import AuthCredential, AuthSession, KeyDirectory, Keyring, UserKey, utcnow
 from test_multi_user import ORIGIN, PASSWORD, _login, two  # noqa: F401
 
 pytestmark = pytest.mark.real_access
@@ -150,6 +152,82 @@ def test_new_key_only_for_own_addresses_and_revoke(two):
     with two.app.state.factory() as s:
         published = {d.fingerprint for d in keystore.directory_lookup(s, ["box1@example.org"])["box1@example.org"]}
     assert keys[0].fingerprint not in published and keys[1].fingerprint in published
+
+
+def _directory(c, address: str) -> list:
+    with c.app.state.factory() as s:
+        return [(d.owner_id, d.fingerprint) for d in keystore.directory_lookup(s, [address])[address]]
+
+
+def _claim(c, uid: int, address: str, signed_in: bool) -> None:
+    """The user sets up a further mailbox with this sender address."""
+    from mailanalyzer.models import Account
+    config = c.app.state.config
+    more = [*config.all_accounts, AccountConfig(id=f"claim{uid}", host="mail.elsewhere.example", username=address,
+                                                password_env="BOX_PW", owner_id=uid)]
+    c.app.state.config = config.model_copy(update={"accounts": more, "all_accounts": more})
+    with c.app.state.factory() as s, tenancy.system():
+        s.add(Account(id=f"claim{uid}", name="x", host="mail.elsewhere.example", username=address, owner_id=uid,
+                      last_sync_at=utcnow() if signed_in else None))
+        s.commit()
+
+
+def test_no_key_for_a_mailbox_that_never_signed_in(two):
+    """Review 8, C8-06: typing an address into the form of a mailbox is no proof of having it."""
+    _enable(two)
+    _post(two, "/setup")
+    _claim(two, 1, "chef@firma.example", signed_in=False)
+    r = _post(two, "/keys", {"address": "chef@firma.example"})
+    assert "error" in r.headers["location"] and _directory(two, "chef@firma.example") == []
+    assert "noch nicht angemeldet" in two.get(r.headers["location"]).text
+    _sign_in(two, 1)                                  # keys are prepared at every sign-in: not for this one
+    assert [k.address for k in _keys(two, 1)] == ["box1@example.org"]
+    with two.app.state.factory() as s, tenancy.system():
+        from mailanalyzer.models import Account
+        s.get(Account, "claim1").last_sync_at = utcnow()
+        s.commit()
+    _sign_in(two, 1)                                  # the mailbox works: now it gets its key by itself
+    assert sorted(k.address for k in _keys(two, 1)) == ["box1@example.org", "chef@firma.example"]
+    assert [owner for owner, _ in _directory(two, "chef@firma.example")] == [1]
+
+
+def test_no_key_for_an_address_another_user_holds(two):
+    _enable(two)
+    _post(two, "/setup")
+    [(owner, fingerprint)] = _directory(two, "box1@example.org")
+    assert owner == 1
+    _sign_in(two, 2)
+    _post(two, "/setup")
+    _claim(two, 2, "box1@example.org", signed_in=True)     # even with a mailbox that signs in somewhere
+    r = _post(two, "/keys", {"address": "box1@example.org"})
+    assert "error" in r.headers["location"]
+    assert "einem anderen Benutzer" in two.get(r.headers["location"]).text
+    _sign_in(two, 2)
+    assert [k.address for k in _keys(two, 2)] == ["box2@example.org"]
+    assert _directory(two, "box1@example.org") == [(1, fingerprint)]
+
+
+def test_a_compared_fingerprint_weighs_more_than_the_directory(two):
+    """Should a second entry get into the directory all the same, what the user compared holds."""
+    from mailanalyzer import cryptosend, pgpcrypt
+    from mailanalyzer.models import KeyDirectory
+    _enable(two)
+    _post(two, "/setup")
+    [(_, real)] = _directory(two, "box1@example.org")
+    other = pgpcrypt.generate("box1@example.org")
+    with two.app.state.factory() as s:
+        with tenancy.system():
+            s.add(KeyDirectory(address="box1@example.org", fingerprint=other.fingerprint, owner_id=2,
+                               public_data=other.public, updated_at=utcnow() + timedelta(minutes=5)))
+            s.commit()
+        store, addr = two.app.state.store, "box1@example.org"
+        with tenancy.as_user(2):
+            newest = cryptosend.find_keys(s, store, [addr])[addr]
+            assert (newest.fingerprint, newest.trust) == (other.fingerprint, "app")
+            sure = cryptosend.find_keys(s, store, [addr], {addr: real})[addr]
+            assert (sure.fingerprint, sure.trust, sure.auto_ok) == (real, "app", True)
+            gone = cryptosend.find_keys(s, store, [addr], {addr: "ab" * 20})[addr]
+            assert (gone.fingerprint, gone.trust, gone.auto_ok) == (other.fingerprint, "changed", False)
 
 
 def test_strict_mode_locks_and_unlocks(two):

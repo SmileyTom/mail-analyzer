@@ -7,7 +7,8 @@ programs and filters read it too.
 
 Quoting: the original's HTML is cleaned with the same allowlist (no images, no
 styles, no forms – nothing that loads from the internet when the recipient opens
-the reply). Mail rated red is quoted as text only.
+the reply). Mail rated red is quoted as text only. What the mail hides from its
+reader (display:none, white on white …) is left out first: see hiddentext.py.
 """
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ from html.parser import HTMLParser
 
 import nh3
 
+from .hiddentext import visible_only
 from .htmldepth import flatten
 
 MAX_HTML = 1_000_000          # characters of formatted text in one mail
@@ -257,7 +259,8 @@ def original_html(raw: bytes) -> str | None:
     if not body.html:
         return None
     try:
-        return clean(body.html[:MAX_HTML]) or None
+        # what the mail hides from its reader is no part of the quote (hiddentext.py)
+        return clean(visible_only(body.html[:MAX_HTML])) or None
     except HtmlTooLarge:
         return None
 

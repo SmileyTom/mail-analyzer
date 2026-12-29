@@ -529,6 +529,37 @@ def user_addresses(config, uid: int) -> list[str]:
     return out
 
 
+TAKEN = "Die Adresse gehört in der App einem anderen Benutzer."
+NOT_SIGNED_IN = ("Dieses Postfach hat sich noch nicht angemeldet. Sobald der erste Abruf geklappt hat, kannst du "
+                 "den Schlüssel anlegen.")
+
+
+def proven_addresses(s: Session, config, uid: int) -> list[str]:
+    """The sender addresses of those mailboxes of the user that have signed in at their server
+    at least once. Only for these a key goes into the directory all users encrypt to – typing
+    somebody else's address into the form of a mailbox is not enough (review 8, C8-06)."""
+    from .models import Account
+    out: list[str] = []
+    with tenancy.as_user(uid):
+        synced = set(s.scalars(select(Account.id).where(Account.owner_id == uid, Account.last_sync_at.is_not(None))))
+    for acc in config.all_accounts:
+        if acc.owner_id != uid or acc.id not in synced:
+            continue
+        for ident in acc.identities:
+            addr = norm_address(ident.address)
+            if "@" in addr and addr not in out:
+                out.append(addr)
+    return out
+
+
+def held_by_another(s: Session, uid: int, address: str) -> bool:
+    """Has another user of this installation a key for the address in the directory?"""
+    with tenancy.system():
+        return s.scalar(select(KeyDirectory.id).where(KeyDirectory.address == norm_address(address),
+                                                      KeyDirectory.owner_id != uid)
+                        .limit(1).execution_options(all_users=True)) is not None
+
+
 def active_keys(s: Session, uid: int, address: str | None = None, kind: str = "pgp") -> list[UserKey]:
     with tenancy.as_user(uid):
         q = select(UserKey).where(UserKey.owner_id == uid, UserKey.revoked_at.is_(None), UserKey.kind == kind)
@@ -570,6 +601,8 @@ def create_key(s: Session, uid: int, ring_key_: bytes, address: str, kind: str =
     address = norm_address(address)
     if "@" not in address or len(address) > 320:
         raise KeystoreError("Ungültige Adresse.")
+    if held_by_another(s, uid, address):
+        raise KeystoreError(TAKEN)
     new = pgpcrypt.generate(address, kind=kind)
     with tenancy.as_user(uid):
         key = UserKey(owner_id=uid, address=address, fingerprint=new.fingerprint, algorithm=new.algorithm,
@@ -612,6 +645,8 @@ def import_pgp_key(s: Session, uid: int, ring_key_: bytes, data: bytes, password
     if len(found) > 1:
         raise KeystoreError("Der Schlüssel gilt für mehrere deiner Adressen – bitte je Adresse einen eigenen "
                             "Schlüssel importieren.")
+    if held_by_another(s, uid, found[0]):
+        raise KeystoreError(TAKEN)
     key = _store_key(s, uid, ring_key_, address=found[0], fingerprint=imp.fingerprint, algorithm="imported",
                      public_data=imp.public, secret=imp.secret, kind="pgp")
     _publish(s, key)
@@ -635,7 +670,7 @@ def ensure_keys(s: Session, uid: int, ring_key_: bytes, addresses: Iterable[str]
     """A key for every address that has none yet (simple mode: nothing to do by hand)."""
     made = []
     for addr in addresses:
-        if not active_keys(s, uid, addr):
+        if not active_keys(s, uid, addr) and not held_by_another(s, uid, addr):
             made.append(create_key(s, uid, ring_key_, addr))
     return made
 
@@ -750,7 +785,7 @@ def add_extra_key(s: Session, uid: int, address: str, data: bytes) -> KeyDirecto
         if any(r.fingerprint == cert.fingerprint for r in rows):
             raise KeystoreError("Dieser Schlüssel ist schon eingetragen.")
         if any(r.owner_id != uid for r in rows):
-            raise KeystoreError("Die Adresse gehört in der App einem anderen Benutzer.")
+            raise KeystoreError(TAKEN)
         if sum(1 for r in rows if r.extra) >= MAX_EXTRA:
             raise KeystoreError("Höchstens drei weitere Schlüssel je Adresse.")
         row = KeyDirectory(address=address, fingerprint=cert.fingerprint, owner_id=uid,

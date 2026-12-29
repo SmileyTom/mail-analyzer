@@ -337,6 +337,19 @@ def forget_sessions(s: Session, session_ids) -> int:
         return s.execute(delete(PushSubscription).where(PushSubscription.created_session.in_(prefixes))).rowcount or 0
 
 
+def forget_other_devices(s: Session, uid: int, keep_session: str | None) -> int:
+    """The user ends every other sign-in (other sessions ended, a new password, "that was not
+    me"): every browser goes that was not switched on in the sign-in that stays – also one that
+    was kept when its session signed out, which no ended session leads to any more (review 8,
+    A8-06). The user's own devices are switched on again after the next sign-in."""
+    keep = (keep_session or "")[:16]
+    with tenancy.system():
+        query = delete(PushSubscription).where(PushSubscription.owner_id == uid)
+        if keep:
+            query = query.where(PushSubscription.created_session != keep)
+        return s.execute(query).rowcount or 0
+
+
 # ------------------------------------------------------------------ Home Assistant webhook per user
 def set_ha(s: Session, data_dir, uid: int, url: str) -> None:
     """Store (or with "" remove) the user's webhook. Raises secalerts.WebhookError."""

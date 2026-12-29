@@ -38,8 +38,8 @@ Die App nimmt den ersten, den die Mail erlaubt. Klappt er nicht, bietet sie den 
 
 [[details:Für Fachleute]]
 Den Ein-Klick-Weg beschreibt RFC 8058. Die App nutzt ihn nur, wenn `List-Unsubscribe-Post` vorhanden ist
-und eine gültige DKIM-Signatur beide Kopfzeilen abdeckt. Sonst könnte jeder, der die Mail unterwegs
-verändert, der App eine Adresse unterschieben. Sie sendet ein `POST` nur per HTTPS an Port 443, nur an
+und eine gültige DKIM-Signatur der Absender-Domain beide Kopfzeilen abdeckt. Sonst könnte jeder, der
+die Mail unterwegs verändert oder weiterreicht, der App eine Adresse unterschieben. Sie sendet ein `POST` nur per HTTPS an Port 443, nur an
 öffentliche Adressen, ohne Cookies, und folgt keiner Weiterleitung. Die Antwort liest sie nicht, nur
 den Status. Der Empfänger sieht dabei die Internetadresse deiner Installation. Aus einer
 `mailto:`-Adresse übernimmt die App einen Empfänger, Betreff und Text, sonst nichts.

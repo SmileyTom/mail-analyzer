@@ -262,12 +262,75 @@ def _alerts(c) -> list[SecurityAlert]:
         return list(s.scalars(select(SecurityAlert).order_by(SecurityAlert.id)))
 
 
+DE_OTHER_ISP = "91.0.1.10"
+
+
+def _geo_with_a_second_network(data_dir):
+    import mmdb_tiny
+    from mailanalyzer import geoip
+    import test_login_protection as base
+    d = geoip.directory(data_dir)
+    _install_geo(data_dir)
+    (d / geoip.FILES["country"]).write_bytes(mmdb_tiny.country_db({**base.COUNTRY, "91.0.0.0/16": "DE"}, base.EPOCH))
+    (d / geoip.FILES["asn"]).write_bytes(mmdb_tiny.asn_db({**base.ASN, "91.0.0.0/16": (64503, "Stadtnetz Beispiel")},
+                                                          base.EPOCH))
+    geoip.forget()
+
+
+def _a_while_ago(c, uid: int, days: int = 8) -> None:
+    """The sign-ins so far happened some days ago: network and device are familiar by now."""
+    with c.app.state.factory() as s, tenancy.system():
+        for ev in s.scalars(select(LoginEvent).where(LoginEvent.owner_id == uid)):
+            ev.at = ev.at - timedelta(days=days)
+        s.commit()
+
+
+def test_a_session_from_a_fresh_network_cannot_answer_the_question(two, monkeypatch):
+    """Review 8, A8-03: a single new network is level 0 – but who came in that way must not
+    say "yes, that was me" for a sign-in from abroad and so teach the app that country."""
+    _geo_with_a_second_network(two.app.state.config.data_dir)
+    _from(monkeypatch, DE_ISP)
+    two.headers["user-agent"] = IPHONE
+    _sign_in(two, 2)
+    _a_while_ago(two, 2)
+    thief = _second(two, 2)
+    thief.headers["user-agent"] = IPHONE                        # the victim's kind of device
+    _from(monkeypatch, DE_OTHER_ISP)
+    _sign_in(thief, 2)
+    first = _events(two, 2)[-1]
+    assert (first.outcome, first.risk, first.reasons) == ("ok", 0, ["network_new"])
+    again = _second(two, 2)
+    again.headers["user-agent"] = IPHONE
+    _sign_in(again, 2)                                          # a second time: the network is "known" now
+    assert (_events(two, 2)[-1].risk, _events(two, 2)[-1].reasons or []) == (0, [])
+    abroad = _second(two, 2)
+    abroad.headers["user-agent"] = IPHONE
+    _from(monkeypatch, ES_ISP)
+    _sign_in(abroad, 2)
+    ev = _events(two, 2)[-1]
+    assert ev.ask and ev.risk >= 1
+    _from(monkeypatch, DE_OTHER_ISP)
+    for c in (thief, again):
+        assert "Warst du das?" not in c.get("/").text
+        c.post(f"/signin-question/{ev.id}", headers=ORIGIN, data={"answer": "yes"}, follow_redirects=False)
+    with two.app.state.factory() as s, tenancy.system():
+        assert s.get(LoginEvent, ev.id).confirmed is None
+    # Anna herself, where she has been for longer, is asked and may answer
+    _from(monkeypatch, DE_ISP)
+    _sign_in(two, 2)
+    assert "Warst du das?" in two.get("/").text
+    two.post(f"/signin-question/{ev.id}", headers=ORIGIN, data={"answer": "no"}, follow_redirects=False)
+    with two.app.state.factory() as s, tenancy.system():
+        assert s.get(LoginEvent, ev.id).confirmed == "no"
+
+
 def test_unusual_sign_in_is_asked_later_and_not_in_its_own_session(two, monkeypatch):
     _unlock(monkeypatch)
     _geo(two.app.state.config.data_dir)
     _from(monkeypatch, DE_ISP)
     two.headers["user-agent"] = IPHONE
     _sign_in(two, 2)                                            # learning: usual from now on
+    _a_while_ago(two, 2)
     thief = _second(two, 2)
     thief.headers["user-agent"] = WINDOWS
     _from(monkeypatch, ES_ISP)
@@ -306,6 +369,7 @@ def test_yes_settles_the_warning_and_teaches_the_place(two, monkeypatch):
     _from(monkeypatch, DE_ISP)
     two.headers["user-agent"] = IPHONE
     _sign_in(two, 2)
+    _a_while_ago(two, 2)
     _from(monkeypatch, ES_ISP)
     _sign_in(two, 2)                                            # Anna on holiday with her own iPhone: level 1
     ev = _events(two, 2)[-1]
@@ -328,6 +392,7 @@ def test_wrong_code_after_the_right_password(two, monkeypatch):
     _geo(two.app.state.config.data_dir)
     _from(monkeypatch, DE_ISP)
     _sign_in(two, 2)
+    _a_while_ago(two, 2)
     two.cookies.clear()
     two.post("/login/password", headers=ORIGIN, data={"username": NAMES[2], "password": PASSWORD[2], "next": "/"})
     for _ in range(2):

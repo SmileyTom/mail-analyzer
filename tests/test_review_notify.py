@@ -73,10 +73,11 @@ def test_only_an_admin_sets_the_address_in_messages(two):
 def test_ending_other_sessions_ends_their_devices(two, unlocked):
     current = two.post("/push/subscribe", headers=ORIGIN, json=_sub("here")).json()["id"]
     thief = _device_in(two, 1, _other_session(two, 1), "thief")
-    kept = _device_in(two, 1, "", "older")                       # switched on before sessions were recorded
+    older = _device_in(two, 1, "", "older")                      # of no session that could be ended
     r = two.post("/settings/security/sessions/revoke-others", headers=ORIGIN, follow_redirects=False)
     assert r.status_code == 303
-    assert sorted(_device_ids(two, 1)) == sorted([current, kept]) and thief not in _device_ids(two, 1)
+    # only the browser of the sign-in that stays is left (review 8, A8-06)
+    assert _device_ids(two, 1) == [current] and thief != current and older != current
 
 
 def test_ending_one_session_ends_its_device(two, unlocked):

@@ -78,9 +78,10 @@ ALLOWED_BYPASSES = {
                      "state_of(): a user's state row from sync/actions; grant(): only the app gives access; "
                      "new contacts: which card names are taken (owner and name only – a contact may be made "
                      "for another user by the worker or by an import running as system)"),
-    "keystore.py": (22, "encryption settings and the admins' escrow public keys (settings rows of the installation); "
+    "keystore.py": (24, "encryption settings and the admins' escrow public keys (settings rows of the installation); "
                         "switching off stored decrypted text removes it for everybody; "
                         "the key directory: public keys every user may read, written only by the system "
+                        "(and asked whether another user already has a key for an address – yes or no only) "
                         "(also the owner's further keys of other programs, always filtered by owner_id); "
                         "removing the keys of a deleted user"),
     "web/keysweb.py": (3, "the sealed ring key in the session row during sign-in (no owner yet) and when the "
@@ -99,10 +100,11 @@ ALLOWED_BYPASSES = {
                       "sign-in, before anybody is logged in; its owner must be an admin)"),
     "health.py": (3, "checks of the whole installation (worker and web): the worker's sign of life, failed "
                      "sign-ins of all users, mailboxes that do not synchronise, backup status – warnings for admins"),
-    "notify.py": (22, "notifications: the admin's choices and the installation's web push key (settings rows); "
+    "notify.py": (23, "notifications: the admin's choices and the installation's web push key (settings rows); "
                       "a user's browsers and Home Assistant webhook, always filtered by owner_id – they are "
                       "read before anybody is logged in (a sign-in event) and written by an admin (the webhook); "
                       "browsers switched on in sessions that were just ended (by their session id); "
+                      "a user's other browsers when they end every other sign-in (by owner_id); "
                       "the outbox: rows are queued for the user concerned by sync, sign-in and admin actions, "
                       "and the dispatcher (worker) finds what is due for all users, then works as that user"),
     "web/notifyweb.py": (5, "admin area: what users are told and each user's webhook (role checked by the route); "

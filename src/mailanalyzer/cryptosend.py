@@ -191,12 +191,11 @@ _TRUST = {"app": "app", "wkd": "domain", "autocrypt": "unconfirmed", "attached":
 def _candidates(s: Session, store, addr: str, directory: dict):
     """Usable keys of one address, best source first (computed one after the other)."""
     rows = directory.get(addr, [])
-    for row in rows:
+    for row in rows:                        # newest first; a later one only matters to a confirmed fingerprint
         if not row.extra and _usable(row.public_data):
             # the owner's keys of other programs go along, never alone (B1)
             extra = [r.public_data for r in rows if r.extra and _usable(r.public_data)]
             yield RecipientKey(addr, row.public_data, row.fingerprint, "app", True, extra=extra)
-            break
     learned = _learned(s, store, addr)
     if learned is not None:
         yield learned
@@ -213,8 +212,9 @@ def _candidates(s: Session, store, addr: str, directory: dict):
 def find_keys(s: Session, store, addresses: list[str],
               confirmed: dict[str, str] | None = None) -> dict[str, RecipientKey | None]:
     """The key to use per address. ``confirmed``: address → fingerprint the user compared;
-    a key with that fingerprint wins, another one is marked "changed" (app keys excepted:
-    the app's own directory is the reference)."""
+    a key with that fingerprint wins, another one is marked "changed". That holds for the
+    app's own directory too: what the user compared weighs more than an entry another user
+    of the installation made (review 8, C8-06) – such a key is no longer used unasked."""
     out: dict[str, RecipientKey | None] = {}
     confirmed = confirmed or {}
     wanted = [keystore.norm_address(a) for a in addresses if a]
@@ -226,15 +226,17 @@ def find_keys(s: Session, store, addresses: list[str],
         first = None
         for cand in _candidates(s, store, addr, directory):
             cand.trust = _TRUST.get(cand.source, "unconfirmed")
-            if cand.source == "app" or not sure:
+            if not sure:
                 first = cand
                 break
             if cand.fingerprint.lower() == sure:
-                cand.trust, first = "confirmed", cand
+                if cand.source != "app":
+                    cand.trust = "confirmed"
+                first = cand
                 break
             if first is None:
                 first = cand
-                first.trust = "changed"
+                first.trust = "changed"             # not used unasked: see RecipientKey.auto_ok
         out[addr] = first
     return out
 

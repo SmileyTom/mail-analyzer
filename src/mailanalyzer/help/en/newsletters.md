@@ -38,7 +38,8 @@ The app takes the first one the message allows. If it fails, the app offers the 
 
 [[details:For experts]]
 One click is described in RFC 8058. The app uses it only if `List-Unsubscribe-Post` is present and a valid
-DKIM signature covers both header fields. Otherwise anybody who alters the message on its way could
+DKIM signature of the sender's domain covers both header fields. Otherwise anybody who alters the
+message on its way or passes it on could
 slip the app an address. It sends a `POST` only over HTTPS to port 443, only to public addresses, without
 cookies, and follows no redirect. It doesn't read the answer, only the status. The recipient sees the
 internet address of your installation. From a `mailto:` address the app takes one recipient, the subject

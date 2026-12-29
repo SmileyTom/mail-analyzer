@@ -69,10 +69,20 @@ def test_mail_target_takes_one_recipient_and_nothing_else():
 
 
 @pytest.mark.parametrize("sig,ok", [
-    ({}, True), ({"result": "fail"}, False), ({"h": ["from", "list-unsubscribe"]}, False), ({"l_warning": True}, False)])
-def test_the_signature_has_to_cover_both_fields(sig, ok):
-    assert un.one_click_signed({"signatures": [{**SIGNED["signatures"][0], **sig}]}) is ok
-    assert not un.one_click_signed(None)
+    ({}, True), ({"result": "fail"}, False), ({"h": ["from", "list-unsubscribe"]}, False), ({"l_warning": True}, False),
+    ({"d": "mail.shop.example"}, True), ({"d": "other.example"}, False), ({"d": None}, False)])
+def test_the_senders_own_signature_has_to_cover_both_fields(sig, ok):
+    assert un.one_click_signed({"signatures": [{**SIGNED["signatures"][0], **sig}]}, "news@shop.example") is ok
+    assert not un.one_click_signed(None, "news@shop.example")
+
+
+def test_somebody_elses_signature_over_the_fields_does_not_count():
+    """Review 8, B8-03: the contact's own signature leaves the fields out, a second one of
+    another domain covers them."""
+    theirs = {"result": "pass", "d": "shop.example", "h": ["from", "to", "subject", "date"]}
+    added = {"result": "pass", "d": "elsewhere.example", "h": ["from", "list-unsubscribe", "list-unsubscribe-post"]}
+    assert not un.one_click_signed({"signatures": [added, theirs]}, "news@shop.example")
+    assert un.one_click_signed({"signatures": [added, theirs]}, "x@elsewhere.example")
 
 
 # ----------------------------------------------------------------- the request

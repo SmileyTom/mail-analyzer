@@ -103,10 +103,13 @@ wählen, dass sie bleiben.
 Endet eine Sitzung nur, weil du länger nichts getan hast, bleiben die Benachrichtigungen bestehen.
 
 Beendest du dagegen andere Sitzungen – unter [Sicherheit](/settings/security), mit einem neuen
-Passwort oder mit „Nein, das war ich nicht“ –, enden auch die Benachrichtigungen der Geräte, die in
-diesen Sitzungen eingeschaltet wurden. Dasselbe gilt, wenn ein Admin deine Sitzungen beendet oder
-deine Anmeldung zurücksetzt. So bekommt ein Eindringling keine Absender und Betreffs mehr. Auf
-deinen eigenen Geräten schaltest du sie nach dem nächsten Anmelden wieder ein.
+Passwort oder mit „Nein, das war ich nicht“ –, enden die Benachrichtigungen auf allen Geräten bis
+auf die, die du in der laufenden Sitzung eingeschaltet hast. Das gilt auch für ein Gerät, das seine
+Benachrichtigungen nach dem Abmelden behalten hat. So bekommt ein Eindringling keine Absender und
+Betreffs mehr. Auf deinen eigenen Geräten schaltest du sie nach dem nächsten Anmelden wieder ein.
+
+Beendet ein Admin deine Sitzungen oder setzt deine Anmeldung zurück, enden die Benachrichtigungen
+der Geräte, die in den beendeten Sitzungen eingeschaltet wurden.
 
 ## Sicherheit deines Kontos {#konto}
 

@@ -46,8 +46,11 @@ forwarded arrow – like any other mail program.
   [address book](contacts) first. Choose with [[key:↑]] [[key:↓]], take with [[key:↩]]. The 👤
   button opens the address book to pick from. Every recipient becomes a small card: × removes it, a
   click on the name changes it. You can paste several addresses at once. **Red** means the address
-  isn't valid; the reason is shown below. **Yellow** means the domain looks confusingly like a known
-  one or contains special characters – look twice.
+  isn't valid; the reason is shown below. **Yellow** means: look twice; the reason is shown
+  below. Either the domain looks confusingly like a known one or contains special characters. Or
+  the name before the address does not fit it: it mentions another address itself, or your address
+  book has it with another one. In a reply the names come from the message you answer; the mail
+  always goes to the address on the card. Yellow is only a note, you can send all the same.
 - **Attach files:** the button at the bottom, or drag the files into the window. Pasting works too
   ([[key:Ctrl]] + [[key:V]], Mac: [[key:⌘]] + [[key:V]]), for example for a screenshot. The limits
   for size and number are shown below the text. Whole folders can't be attached.
@@ -88,8 +91,11 @@ font as the rest of the app; the message sent stays the same.
 
 When replying and forwarding, the app quotes the original.
 
-- Images and styles of the original are removed – so no tracking pixels and no hidden content end
-  up in your reply.
+- Images and styles of the original are removed – so no tracking pixels end up in your reply.
+- Text the message itself hides is left out of the quote: parts switched invisible, type of size 0,
+  transparent type or type in the colour of its background, and parts moved out of the picture. So
+  nothing you have not seen goes on under your name. The app is no browser here and does not
+  recognise every way of hiding – read a quote through before you pass it on to others.
 - A message with a **red traffic light** is quoted as text only, even if you write formatted.
 - Very long originals are shortened; a note in the text says so.
 
@@ -104,7 +110,7 @@ list. You decide: **Keep editing** or **Send anyway**.
 |---|---|
 | Recipient domain with special characters (punycode) | The address contains special characters – some look confusingly like familiar letters ([more](phishing-tricks#lookalike)). |
 | Recipient domain looks like a known domain | A typo – or a trap, such as `examp1e.com` instead of `example.com`. |
-| The reply goes to a different domain than the sender | The message you're replying to has a different reply-to address – a common scam trick ([more](phishing-tricks#reply-to)). |
+| The reply goes to a different domain than the sender | The message you're replying to has a different reply-to address (with "Reply all" also a different address for replies to all) – a common scam trick ([more](phishing-tricks#reply-to)). |
 | The mail being answered failed DMARC | The sender of the original wasn't confirmed ([DMARC](dmarc)). |
 | Attachment mentioned, but nothing attached | The text says something like “attached”, but nothing is. |
 | No subject | |

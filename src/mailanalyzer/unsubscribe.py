@@ -3,8 +3,8 @@
 Three ways, in this order:
 
 * one click (RFC 8058): the app sends one HTTPS POST. Only if a valid DKIM
-  signature covers both header fields – else anybody who forwards or alters
-  the mail could choose the address the app calls.
+  signature of the sender's domain covers both header fields – else anybody
+  who forwards or alters the mail could choose the address the app calls.
 * mail: the app prepares a draft; it is sent when the user sends it.
 * web page: opens in the browser after the usual question where a link leads.
 
@@ -124,11 +124,18 @@ def mail_target(url: str) -> tuple[str, str, str] | None:
     return good[0][1], subject or ("" if text.strip() else "unsubscribe"), text
 
 
-def one_click_signed(dkim_result: dict | None) -> bool:
-    """RFC 8058 section 4: a valid DKIM signature covers both fields."""
-    return any(sig.get("result") == "pass" and not sig.get("l_warning")
-               and {"list-unsubscribe", "list-unsubscribe-post"} <= set(sig.get("h") or ())
-               for sig in (dkim_result or {}).get("signatures") or ())
+def one_click_signed(dkim_result: dict | None, from_addr: str) -> bool:
+    """RFC 8058 section 4: a valid DKIM signature covers both fields – and it is the sender's
+    own (same organisational domain as the From address, as DMARC counts it). Anybody can add
+    the two fields to somebody else's signed mail and sign the result with a domain of their
+    own (review 8, B8-03)."""
+    from .analysis.dmarccheck import aligned
+    domain = (from_addr or "").rpartition("@")[2].strip().lower()
+    return bool(domain) and any(
+        sig.get("result") == "pass" and not sig.get("l_warning")
+        and {"list-unsubscribe", "list-unsubscribe-post"} <= set(sig.get("h") or ())
+        and sig.get("d") and aligned(str(sig["d"]), domain, "r")
+        for sig in (dkim_result or {}).get("signatures") or ())
 
 
 # ----------------------------------------------------------------- may I offer it
@@ -179,7 +186,8 @@ def offer(s: Session, m: Message, raw: bytes, config, verdict, account_id: str |
     else:
         if out.info.post:
             dkim = latest_results(s, m.id).get("dkim")
-            if one_click_signed(dkim.result if dkim is not None and isinstance(dkim.result, dict) else None):
+            if one_click_signed(dkim.result if dkim is not None and isinstance(dkim.result, dict) else None,
+                                m.from_addr):
                 out.methods.append("one_click")
         if out.info.mailto and sender_for(config, raw, out.account_id) is not None:
             out.methods.append("mail")

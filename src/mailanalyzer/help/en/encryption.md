@@ -148,6 +148,12 @@ apart:
 | confirmed by you | you compared the fingerprint | yes |
 | ⚠ different key from the confirmed one | the key changed | only after you confirm it again |
 
+A key of the app gets into the directory of the other users only once the mailbox of the address
+has signed in at its server at least once, and never for an address another user already has a key
+for. If you compared the fingerprint of a user of this app, your comparison also holds against the
+directory: if another key stands there later, the app encrypts automatically only after you confirm
+it again.
+
 **How to confirm a key:** while writing, in the **Encryption** tab of a mail or at the contact in
 the address book, choose **Check fingerprint**. The app shows the fingerprint in groups of four
 and as a QR code. Ask the person for their fingerprint over a second channel – phone, in person,

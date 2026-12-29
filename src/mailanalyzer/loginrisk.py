@@ -19,7 +19,9 @@ medium and a weak one.
 Home network and Tailscale are trusted. As long as a user has no trusted
 sign-in the app is still learning (level 0). Sign-ins of level 1 and 2 only
 count as known once the user said "yes, that was me" (or passed a further
-factor) – an intruder cannot teach the app his country.
+factor). The question is put only to a session whose network and kind of device
+the user has had for a week or longer (or the home network), so that an intruder
+who got in from a fresh network cannot answer it for the user.
 """
 
 from __future__ import annotations
@@ -60,6 +62,7 @@ TRAVEL_WINDOW = timedelta(hours=4)      # another continent within this time: ha
 GUESSED_AFTER = 10                      # wrong passwords since the last sign-in, within a day
 HOURS_NEEDED = 20                       # sign-ins before the hour of day says anything
 QUESTIONS_MAX = 3
+SETTLED_DAYS = 7                        # so long a network and device must be known to answer "was it you?"
 
 
 def _now() -> datetime:
@@ -311,11 +314,27 @@ def questions(s: Session, uid: int, keep_days: int = 90) -> list[LoginEvent]:
                           .order_by(LoginEvent.at.desc()).limit(QUESTIONS_MAX)))
 
 
-def may_ask(s: Session, session_id: str | None) -> bool:
+def may_ask(s: Session, session_id: str | None, about: LoginEvent | None = None) -> bool:
     """Only a session that started with a usual sign-in may answer – otherwise an
-    intruder could simply click "yes"."""
-    ev = loginlog.event_of_session(s, session_id)
-    return ev is not None and ev.risk == 0 and ev.outcome == "ok"
+    intruder could simply click "yes". Usual here means more than level 0: a single new
+    network or device is level 0 too, so the network and the kind of device of this session
+    must have been known for a while before the sign-in asked about (review 8, A8-03).
+    Without ``about``: whether this session may answer anything at all."""
+    mine = loginlog.event_of_session(s, session_id)
+    if mine is None or mine.risk != 0 or mine.outcome != "ok":
+        return False
+    if mine.net in ("home", "tailnet"):
+        return True
+    before = min(_aware(mine.at), _aware(about.at)) if about is not None else _aware(mine.at)
+    query = select(LoginEvent.id).where(
+        LoginEvent.owner_id == mine.owner_id, LoginEvent.id != mine.id, LoginEvent.device == mine.device,
+        LoginEvent.at <= before - timedelta(days=SETTLED_DAYS),
+        LoginEvent.at >= before - timedelta(days=KNOWN_DAYS), *_trusted())
+    if mine.asn:
+        query = query.where(LoginEvent.asn == mine.asn)
+    else:
+        query = query.where(LoginEvent.asn.is_(None), LoginEvent.net == mine.net, LoginEvent.country == mine.country)
+    return s.scalar(query.limit(1)) is not None
 
 
 def end_login_sessions(s: Session, owner_id: int, session_prefix: str, keep: str | None = None) -> int:
@@ -349,10 +368,10 @@ def answer(s: Session, uid: int, event_id: int, yes: bool, current_session: str 
     """The user's answer (user context). Similar unanswered sign-ins (same country, network
     and device) get the same answer. Returns what happened, or None if not allowed."""
     from . import auth
-    if not may_ask(s, current_session):
-        return None
     ev = s.get(LoginEvent, event_id)
     if ev is None or ev.owner_id != uid or not ev.ask or ev.confirmed is not None:
+        return None
+    if not may_ask(s, current_session, ev):
         return None
     similar = list(s.scalars(select(LoginEvent).where(
         LoginEvent.owner_id == uid, LoginEvent.ask.is_(True), LoginEvent.confirmed.is_(None),

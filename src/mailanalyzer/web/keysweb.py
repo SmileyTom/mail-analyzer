@@ -186,7 +186,7 @@ def prepare_open_ring(s, uid: int, key: bytes, config, policy=None) -> None:
             keystore.ensure_admin_escrow(s, ring, key)
             s.flush()
     if policy.auto_keys:
-        keystore.ensure_keys(s, uid, key, keystore.user_addresses(config, uid))
+        keystore.ensure_keys(s, uid, key, keystore.proven_addresses(s, config, uid))
 
 
 def on_password_changed(s, request: Request, uid: int, old_password: str, new_password: str) -> None:
@@ -663,6 +663,8 @@ async def new_key(request: Request):
             return _back(error="Die Verschlüsselung ist nicht eingeschaltet.")
         if address not in _addresses(request, uid):
             return _back("keys", error="Nur für eigene Absenderadressen.")
+        if address not in keystore.proven_addresses(s, request.app.state.config, uid):
+            return _back("keys", error=keystore.NOT_SIGNED_IN)
         if kind == "pq" and not policy.allow_pq:
             return _back("keys", error="Post-Quanten-Schlüssel sind abgeschaltet.")
         if keystore.active_keys(s, uid, address):
@@ -715,7 +717,7 @@ async def import_key(request: Request):
                 await run_in_threadpool(keystore.import_smime, s, uid, key, data, password, _addresses(request, uid))
             else:
                 await run_in_threadpool(keystore.import_pgp_key, s, uid, key, data, password,
-                                        _addresses(request, uid))
+                                        keystore.proven_addresses(s, request.app.state.config, uid))
         except (keystore.KeystoreError, pgpcrypt.PgpError, smimecrypt.SmimeError) as exc:
             return _back(anchor, error=str(exc))
     log.info("user %s imported a %s key", uid, kind)

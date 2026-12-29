@@ -97,9 +97,13 @@ on a device nobody is signed in to any more. You can choose to keep them instead
 If a session only ends because you were inactive for a while, the notifications stay.
 
 If you end other sessions, on the other hand – under [Security](/settings/security), with a new
-password or with "No, that was not me" – the notifications of the devices switched on in those
-sessions end too. The same applies when an admin ends your sessions or resets your sign-in. This
-way an intruder gets no more senders and subjects. On your own devices you switch them on again after you next sign in.
+password or with "No, that was not me" – the notifications end on every device except those you
+switched on in the session you are in. This includes a device that kept its notifications after
+signing out. This way an intruder gets no more senders and subjects. On your own devices you switch
+them on again after you next sign in.
+
+When an admin ends your sessions or resets your sign-in, the notifications of the devices switched
+on in the ended sessions end.
 
 ## Security of your account {#konto}
 

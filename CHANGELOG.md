@@ -22,6 +22,31 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - **Fix: restoring a mail** no longer takes another mail with the same header lines and other
   content for the one it looks for. Removing a mailbox for good answers "not found" for a
   mailbox somebody else has.
+- **Security: an app key is published only for a mailbox that works.** Any user could set up a
+  mailbox with somebody else's address, create a key for it, and all users then encrypted mail
+  to that address to this key. A key now gets into the directory only once the mailbox has
+  signed in at its server, and never for an address another user has a key for. A fingerprint
+  you compared also holds against the directory. What remains: a user who runs a mail server
+  of their own can still let a mailbox with any name sign in there.
+- **Security: one-click unsubscribe needs the sender's own signature.** A valid DKIM signature
+  of any domain over the two header fields was enough, so a forwarded mail could carry another
+  address for the app to call. The ways "mail" and "web page" are offered as before.
+- **Security: "reply to all" that follows `Mail-Followup-To` into another domain** is noticed
+  before sending, like a `Reply-To` of another domain.
+- **Writing: a note at the recipient** when the name before an address mentions another address
+  or stands in the address book with another one. Only a note – nothing to confirm.
+- **Writing: text a mail hides is left out of the quote** in replies and forwards – parts
+  switched invisible, type of size 0, transparent or in the colour of its background, moved out
+  of the picture. Not every way of hiding is recognised.
+- **Security: ending the other sessions also ends web push on every browser** that was not
+  switched on in the session that stays – also one that kept its notifications after signing
+  out. The same with a new password and with "No, that was not me".
+- **Security: "Was it you?" is asked only in a session known for a while.** A single new
+  network counts as usual, so an intruder who came in that way could answer for the user. The
+  session's network and kind of device must have been known a week before the sign-in asked
+  about (or it is the home network).
+- **About** shows the data folder, Python and system, the database and the protection level to
+  admins only.
 - **Security: a link without the two slashes is checked like any other.** `https:///host`,
   `https:/host`, `https:host` and the same with backslashes open that host in a browser; the app
   now reads them the same way, so every link check applies (other target than shown, IP address,

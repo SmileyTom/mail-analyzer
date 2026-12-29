@@ -189,6 +189,32 @@ def test_changing_the_password_tells_the_user(two, unlocked):
     assert "saved" in r.headers["location"] and ("account", "password", 1) in kinds
 
 
+def _kept_from_an_earlier_sign_in(c, uid: int, name: str) -> None:
+    """A browser switched on in a sign-in that has since signed out and kept its notifications."""
+    sub = _sub(name)
+    with c.app.state.factory() as s:
+        notify.subscribe(s, c.app.state.config.data_dir, uid, sub["endpoint"], sub["keys"]["p256dh"],
+                         sub["keys"]["auth"], sub["label"], session="0123456789abcdef")
+        s.commit()
+
+
+@pytest.mark.parametrize("how", ["others", "password"])
+def test_ending_the_other_sign_ins_removes_browsers_kept_after_a_sign_out(two, unlocked, how):
+    from test_multi_user import PASSWORD
+    _subscribe(two, "here")
+    _kept_from_an_earlier_sign_in(two, 1, "kept")
+    _kept_from_an_earlier_sign_in(two, 2, "anna")
+    assert len(_devices(two, 1)) == 2
+    if how == "others":
+        r = two.post("/settings/security/sessions/revoke-others", headers=ORIGIN, follow_redirects=False)
+    else:
+        r = two.post("/settings/security/password", headers=ORIGIN, follow_redirects=False, data={
+            "old_password": PASSWORD[1], "password": "ganz-neues-passwort-99", "password2": "ganz-neues-passwort-99"})
+    assert r.status_code == 303 and "saved" in r.headers["location"]
+    assert [d.label for d in _devices(two, 1)] == ["Gerät here"]      # the browser of this sign-in stays
+    assert [d.label for d in _devices(two, 2)] == ["Gerät anna"]      # and nobody else's is touched
+
+
 def test_dispatcher_sends_to_the_users_webhook_and_marks_the_browser(two, monkeypatch):
     """The whole way (also on Postgres with row-level security only): queue, decide, send, record."""
     from datetime import datetime, timedelta, timezone

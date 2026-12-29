@@ -133,6 +133,12 @@ def two(request, tmp_path, monkeypatch):
                     auth.save_settings(s, auth.AuthSettings(level="password_totp", reauth_security=0,
                                                             reauth_send=0, reauth_settings=0, reauth_actions=0))
             ids = {uid: _seed(s, store, uid) for uid in (1, 2)}
+            with tenancy.system():       # both mailboxes have signed in at their server before
+                for uid in (1, 2):
+                    row = s.get(Account, f"box{uid}") or Account(id=f"box{uid}", name=f"box{uid}", host="127.0.0.1",
+                                                                 username=f"box{uid}@example.org", owner_id=uid)
+                    row.last_sync_at = utcnow()
+                    s.add(row)
             with tenancy.as_user(2):
                 ids[2]["cred"] = s.scalar(select(AuthCredential.id).where(AuthCredential.kind == "totp"))
             s.commit()
@@ -400,6 +406,16 @@ def test_user_settings_hide_the_system_tabs(two):
     page = two.get("/settings").text
     assert "tab=features" not in page and "/settings/users" not in page
     assert 'name="backup_own_password"' in page and 'name="backup_target_dir"' not in page
+
+
+def test_about_tells_only_the_admin_what_the_server_runs_on(two, tmp_path):
+    page = two.get("/about").text
+    assert "Python " in page and str(tmp_path) in page and "password_totp" in page and "Schema" in page
+    _login(two, 2, two.secrets[2])
+    page = two.get("/about").text
+    assert "Version" in page and "Postfächer" in page
+    for inner in ("Python ", str(tmp_path), "password_totp", "Schema", "secret.key", "Datenordner"):
+        assert inner not in page, inner
 
 
 def test_users_page_lists_without_mail_contents(two):

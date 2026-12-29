@@ -45,8 +45,12 @@ dem Antwort- bzw. Weiterleitungspfeil – wie andere Mail-Programme auch.
   [Adressbuch](contacts) zuerst. Mit [[key:↑]] [[key:↓]] wählen, [[key:↩]] übernehmen. Der Knopf
   👤 öffnet das Adressbuch zum Auswählen. Jeder Empfänger wird ein Kärtchen: × entfernt ihn, ein
   Klick auf den Namen ändert ihn. Mehrere Adressen kannst du auf einmal einfügen. **Rot** heißt:
-  Diese Adresse ist ungültig; der Grund steht darunter. **Gelb** heißt: Die Domain sieht einer
-  bekannten zum Verwechseln ähnlich oder enthält Sonderzeichen – schau noch einmal hin.
+  Diese Adresse ist ungültig; der Grund steht darunter. **Gelb** heißt: Schau noch einmal hin; der Grund
+  steht darunter. Entweder sieht die Domain einer bekannten zum Verwechseln ähnlich oder enthält
+  Sonderzeichen. Oder der Name vor der Adresse passt nicht zu ihr: Er nennt selbst eine andere
+  Adresse, oder er steht in deinem Adressbuch mit einer anderen. Beim Antworten stammen die Namen
+  aus der beantworteten Mail; die Mail geht immer an die Adresse auf dem Kärtchen. Gelb ist nur ein
+  Hinweis, senden kannst du trotzdem.
 - **Dateien anhängen:** der Knopf unten, oder du ziehst die Dateien ins Fenster. Auch Einfügen geht
   ([[key:Strg]] + [[key:V]], Mac: [[key:⌘]] + [[key:V]]), zum Beispiel für einen Screenshot. Unter
   dem Text stehen die Grenzen für Größe und Anzahl. Ganze Ordner lassen sich nicht anhängen.
@@ -88,8 +92,13 @@ Klartextfeld in derselben Schrift wie den Rest der App; an der gesendeten Mail �
 
 Beim Antworten und Weiterleiten zitiert die App das Original.
 
-- Bilder und Formatvorlagen des Originals werden entfernt – so kommen keine Tracking-Pixel und
-  keine versteckten Inhalte in deine Antwort.
+- Bilder und Formatvorlagen des Originals werden entfernt – so kommen keine Tracking-Pixel in
+  deine Antwort.
+- Text, den die Mail selbst versteckt, lässt die App im Zitat weg: unsichtbar geschaltete Teile,
+  Schrift in Größe 0, durchsichtige Schrift oder Schrift in der Farbe ihres Hintergrunds und Teile,
+  die aus dem Bild geschoben sind. So geht nichts unter deinem Namen weiter, was du nicht gesehen
+  hast. Die App ist dabei kein Browser und erkennt nicht jede Art des Versteckens – lies ein Zitat
+  durch, bevor du es an andere weitergibst.
 - Eine Mail mit **roter Ampel** wird nur als Text zitiert, auch wenn du formatiert schreibst.
 - Sehr lange Originale werden gekürzt; ein Hinweis im Text sagt das.
 
@@ -104,7 +113,7 @@ Liste. Du entscheidest: **Weiter bearbeiten** oder **Trotzdem senden**.
 |---|---|
 | Empfänger-Domain mit Sonderzeichen (Punycode) | Die Adresse enthält Sonderzeichen – manche sehen bekannten Buchstaben zum Verwechseln ähnlich ([mehr](phishing-tricks#lookalike)). |
 | Empfänger-Domain ähnelt einer bekannten Domain | Ein Tippfehler – oder eine Falle, etwa `examp1e.com` statt `example.com`. |
-| Antwort geht an eine andere Domain als der Absender | Die Mail, auf die du antwortest, hat eine abweichende Antwortadresse – ein häufiger Betrugstrick ([mehr](phishing-tricks#reply-to)). |
+| Antwort geht an eine andere Domain als der Absender | Die Mail, auf die du antwortest, hat eine abweichende Antwortadresse (bei „Allen antworten“ auch eine abweichende Adresse für Antworten an alle) – ein häufiger Betrugstrick ([mehr](phishing-tricks#reply-to)). |
 | Die beantwortete Mail hat DMARC nicht bestanden | Der Absender des Originals war nicht bestätigt ([DMARC](dmarc)). |
 | Anhang erwähnt, aber nichts angehängt | Im Text steht etwa „im Anhang“, aber es hängt nichts an. |
 | Kein Betreff | |

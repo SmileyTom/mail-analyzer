@@ -144,7 +144,8 @@ def original_text(raw: bytes) -> str:
     if body.text and body.text.strip():
         return body.text.replace("\r\n", "\n").strip()
     if body.html:
-        return html_to_text(body.html)
+        from .hiddentext import visible_only
+        return html_to_text(visible_only(body.html))
     return ""
 
 
@@ -549,14 +550,60 @@ ADDRESS_PROBLEMS = ("Das @ fehlt.", "Vor dem @ fehlt der Name.", "Es darf nur ei
                     "Die Endung fehlt, zum Beispiel .de oder .com.", "Diese Adresse ist ungültig.")
 
 
+_NAME_ADDR = re.compile(r"[^\s<>\"'(),;:]+@[^\s<>\"'(),;:]+\.[^\s<>\"'(),;:]+")
+
+
+def _name_key(name: str) -> tuple:
+    """"Sommer, Petra" and "petra sommer" are the same name."""
+    return tuple(sorted(w for w in re.split(r"[\s,;.]+", (name or "").casefold()) if w))
+
+
+def name_warning(name: str, address: str, book: dict) -> dict | None:
+    """The name before an address is whatever the mail answered to said (review 8, B8-16): a
+    note if it names another address, or if the address book has this name with other
+    addresses only. ``book``: _name_key -> addresses (see check_addresses)."""
+    name, address = " ".join((name or "").split()), address.lower()
+    if not name:
+        return None
+    other = next((m.group(0) for m in _NAME_ADDR.finditer(name) if m.group(0).strip(".").lower() != address), None)
+    if other:
+        return {"code": "name_address", "text": "Der Name nennt eine andere Adresse",
+                "detail": f"{other.strip('.')} ≠ {address}"}
+    theirs = book.get(_name_key(name))
+    if theirs and address not in theirs:
+        return {"code": "name_contact", "text": "Im Adressbuch hat dieser Name eine andere Adresse",
+                "detail": f"{sorted(theirs)[0]} ≠ {address}"}
+    return None
+
+
+def _names_in_book(s: Session) -> dict:
+    from .models import Contact, ContactAddress
+    book: dict = {}
+    for name, address in s.execute(select(Contact.name, ContactAddress.address)
+                                   .join(ContactAddress, ContactAddress.contact_id == Contact.id)
+                                   .where(Contact.name != "").limit(20000)):
+        key = _name_key(name)
+        if key:
+            book.setdefault(key, set()).add((address or "").lower())
+    return book
+
+
 def check_addresses(s: Session, cfg: ComposeConfig, tokens: list[str]) -> list[dict]:
-    """While writing: is each entry a usable address, and does its domain look like a known one?"""
+    """While writing: is each entry a usable address, does its domain look like a known one,
+    and does the name before it belong to it? Notes only – nothing here has to be confirmed."""
     known = known_domains(s) if cfg.warnings.lookalike_domain else None
+    book = None
     out = []
     for token in tokens:
         problem, warning = address_problem(token), None
-        if not problem and known is not None:
-            warning = domain_warning(parse_addresses(token)[0][0][1], known)
+        if not problem:
+            name, address = parse_addresses(token)[0][0]
+            if known is not None:
+                warning = domain_warning(address, known)
+            if warning is None and name:
+                if book is None:
+                    book = _names_in_book(s)
+                warning = name_warning(name, address, book)
         out.append({"text": token, "problem": problem, "warning": warning})
     return out
 
@@ -581,6 +628,14 @@ def warnings(s: Session, cfg: ComposeConfig, *, rcpts: list[str], to_cc_count: i
                 if r.lower() in [x.lower() for x in rcpts] and org_domain(r.rpartition("@")[2].lower()) != fd:
                     out.append({"code": "reply_to", "text": "Antwort geht an eine andere Domain als der Absender",
                                 "detail": f"Reply-To {r} · From {from_addr}"})
+            # "reply to all" follows Mail-Followup-To alone (reply_prefill), a field hardly any
+            # signature covers: the same notice as for Reply-To (review 8, B8-04)
+            if mode == "reply_all":
+                for r in [a for _, a in getaddresses(h.get("mail-followup-to", [])) if "@" in a]:
+                    if r.lower() in [x.lower() for x in rcpts] and org_domain(r.rpartition("@")[2].lower()) != fd:
+                        out.append({"code": "reply_to",
+                                    "text": "Antwort geht an eine andere Domain als der Absender",
+                                    "detail": f"Mail-Followup-To {r} · From {from_addr}"})
         if w.original_failed_dmarc and ref is not None and ref.auth_dmarc == "fail":
             out.append({"code": "dmarc_fail", "text": "Die beantwortete Mail hat DMARC nicht bestanden",
                         "detail": ref.from_addr or ""})

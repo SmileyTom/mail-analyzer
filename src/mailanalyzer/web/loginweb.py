@@ -77,7 +77,8 @@ def login_questions(request: Request) -> list[dict]:
         with request.app.state.factory() as s, tenancy.as_user(uid):
             keep = loginlog.load_protection(s).retention_days
             rows = loginrisk.questions(s, uid, keep)
-            if not rows or not loginrisk.may_ask(s, sid):
+            rows = [e for e in rows if loginrisk.may_ask(s, sid, e)]
+            if not rows:
                 return []
             ui = _webapp().effective_ui(s, request.app.state.config)
             return [{"id": e.id, "at": e.at, "outcome": e.outcome, "place": _place(e, ui.language, ui.view == "expert")}

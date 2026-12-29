@@ -379,6 +379,26 @@ def test_warnings(env):
     assert [x["code"] for x in w] == ["punycode"]
 
 
+def test_reply_to_all_that_follows_a_foreign_followup_address_is_noticed(env):
+    """Review 8, B8-04: Mail-Followup-To replaces the recipients of "reply to all"."""
+    raw = (b'From: Petra <petra@verein.example>\r\nTo: ich@example.org\r\n'
+           b'Mail-Followup-To: "Petra" <petra@post-dienst.example>\r\nSubject: x\r\n\r\nText\r\n')
+    p = compose.reply_prefill(raw, "reply_all", {"ich@example.org"}, "de")
+    assert "petra@post-dienst.example" in str(p.to) and "verein.example" not in str(p.to)
+
+    def codes(mode, rcpts, source=raw):
+        with env.factory() as s:
+            return [(x["code"], x["detail"]) for x in compose.warnings(
+                s, env.cfg.compose, rcpts=rcpts, to_cc_count=1, subject="x", body="y", has_attachments=False,
+                mode=mode, ref=None, ref_raw=source)]
+    assert codes("reply_all", ["petra@post-dienst.example"]) == [
+        ("reply_to", "Mail-Followup-To petra@post-dienst.example · From petra@verein.example")]
+    assert codes("reply", ["petra@verein.example"]) == []                 # the field only steers "reply to all"
+    assert codes("reply_all", ["petra@verein.example"]) == []             # the user took the address out
+    same = raw.replace(b"post-dienst.example", b"liste.verein.example")
+    assert codes("reply_all", ["petra@liste.verein.example"], same) == []  # the sender's own domain
+
+
 # --------------------------------------------------------------------- web
 @pytest.fixture
 def web(tmp_path, monkeypatch, factory, store, clock):
@@ -693,6 +713,33 @@ def test_reloaded_editor_knows_the_rest_of_the_undo_period(web):
     web.post(f"/compose/{did}/send", headers=ORIGIN, json=f)
     left = int(re.search(r'data-pending="\d+" data-left="(\d+)"', web.get(f"/compose/{did}").text).group(1))
     assert 7 <= left <= 10
+
+
+def test_a_name_before_somebody_elses_address_gets_a_note(web, monkeypatch):
+    """Review 8, B8-16: the names come from the mail answered to. A note, nothing to confirm."""
+    from mailanalyzer.models import Contact, ContactAddress
+    monkeypatch.setattr(compose, "known_domains", lambda s: set())
+    with web.app.state.factory() as s:
+        c = Contact(name="Petra Sommer")
+        s.add(c)
+        s.flush()
+        s.add(ContactAddress(contact_id=c.id, address="petra@verein.example"))
+        s.commit()
+    asked = ['Petra Sommer <petra@verein.example>', 'Petra Sommer <c3@elsewhere.example>',
+             '"Sommer, Petra" <c4@elsewhere.example>', '"petra@verein.example" <c2@elsewhere.example>',
+             'Niemand Bekanntes <n@elsewhere.example>', 'c5@elsewhere.example',
+             '"a@b.example" <a@b.example>']
+    rows = web.post("/compose-check", headers=ORIGIN, json={"addresses": asked}).json()["addresses"]
+    assert [bool(x["warning"]) for x in rows] == [False, True, True, True, False, False, False]
+    assert not any(x["problem"] for x in rows)
+    assert "petra@verein.example" in rows[1]["warning"] and "c3@elsewhere.example" in rows[1]["warning"]
+    assert rows[3]["warning"].startswith("Der Name nennt eine andere Adresse")
+    for text in ("Der Name nennt eine andere Adresse", "Im Adressbuch hat dieser Name eine andere Adresse"):
+        assert i18n.t(text, "en") != text
+    # only a note: the mail is sent without a question
+    did, f = _new_draft(web)
+    f["to"] = asked[1]
+    assert web.post(f"/compose/{did}/send", headers=ORIGIN, json=f).status_code == 200
 
 
 def test_address_check_while_writing(web, monkeypatch):

@@ -295,12 +295,13 @@ def _end(m: _Model, name: str) -> None:
         m.pop_to(i, own=name)
 
 
-def flatten(html: str, max_depth: int = MAX_DEPTH) -> str:
+def flatten(html: str, max_depth: int = MAX_DEPTH, always: bool = False) -> str:
     """``html`` written again with at most ``max_depth`` levels of nesting (text
-    kept). Returned unchanged when it cannot be that deep."""
+    kept). Returned unchanged when it cannot be that deep – unless ``always``: then
+    the caller gets the rewritten form in any case (an end tag for every element)."""
     # Few "<" cannot nest deeply – but the cleaner itself reopens formatting with all
     # its attributes after every implied close, so only small inputs skip the rewrite
-    if not html or (html.count("<") <= max_depth and len(html) <= PASS_THROUGH):
+    if not html or (not always and html.count("<") <= max_depth and len(html) <= PASS_THROUGH):
         return html
     m = _Model(max_depth, budget=len(html) + 65_536)
     pos = 0

@@ -57,13 +57,14 @@ bei einer verdächtigen Anmeldung einfach nachfragen, statt sie ablehnen zu müs
 
 Die erste Anmeldung nach dem Einrichten gilt nie als auffällig: Die App lernt erst. Als bekannt gelten
 nur unauffällige Anmeldungen, solche, die du mit „Ja, das war ich“ bestätigt hast, und solche mit
-bestandenem zusätzlichem Faktor – ein Eindringling kann der App sein Land also nicht beibringen.
+bestandenem zusätzlichem Faktor.
 
 ## Warst du das? {#nachfrage}
 
-Nach einer auffälligen Anmeldung fragt dich die App **bei der nächsten unauffälligen Anmeldung**
-– also von einem Gerät und Ort, den sie kennt –, zum Beispiel: „Am 5.12. um 16:28 hat sich jemand
-aus Spanien mit einem iPhone angemeldet. Warst du das?“
+Nach einer auffälligen Anmeldung fragt dich die App **in einer Sitzung, die sie schon länger
+kennt**: im Heimnetz, oder aus einem Netz und mit einer Geräteart, mit denen du dich schon
+mindestens eine Woche vor der auffälligen Anmeldung angemeldet hast. Zum Beispiel: „Am 5.12. um
+16:28 hat sich jemand aus Spanien mit einem iPhone angemeldet. Warst du das?“
 
 [[shot:login-question|Oben eine Warnung für Admins mit „Land 14 Tage erlauben“ und „Gesehen“, darunter die Frage „Warst du das?“ mit Ja und Nein]]
 
@@ -73,8 +74,10 @@ aus Spanien mit einem iPhone angemeldet. Warst du das?“
 - **Nein** – die Sitzungen dieser Anmeldung werden sofort beendet. Erst jetzt rät die App, das
   Passwort zu ändern, denn jemand kannte es. Der Admin bekommt eine dringende Warnung.
 
-Die Frage erscheint absichtlich **nicht** in der verdächtigen Sitzung selbst – sonst könnte ein
-Eindringling einfach „Ja“ klicken.
+Die Frage erscheint absichtlich **nicht** in der verdächtigen Sitzung selbst und auch nicht in
+einer Sitzung aus einem Netz oder von einer Geräteart, die erst seit Kurzem dabei sind – sonst
+könnte ein Eindringling einfach „Ja“ klicken. Mit einem neuen Gerät oder in einem neuen Netz siehst
+du die Frage deshalb erst nach einer Woche, auf deinen gewohnten Geräten gleich.
 
 Auch wenn jemand dein Passwort richtig eingibt, aber am zweiten Faktor scheitert, fragt die App
 später nach: Dann kannte jemand dein Passwort.

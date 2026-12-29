@@ -154,6 +154,12 @@ unterscheidet:
 | von dir bestätigt | du hast den Fingerabdruck verglichen | ja |
 | ⚠ anderer Schlüssel als der bestätigte | der Schlüssel hat sich geändert | erst nach erneutem Bestätigen |
 
+Ein Schlüssel der App kommt erst ins Verzeichnis der anderen Benutzer, wenn sich das Postfach der
+Adresse mindestens einmal bei seinem Server angemeldet hat, und nie für eine Adresse, für die schon
+ein anderer Benutzer einen Schlüssel hat. Hast du den Fingerabdruck eines Benutzers dieser App
+verglichen, gilt dein Vergleich auch gegenüber dem Verzeichnis: Steht dort später ein anderer
+Schlüssel, verschlüsselt die App erst nach erneutem Bestätigen automatisch.
+
 **So bestätigst du einen Schlüssel:** Beim Schreiben, im Reiter **Verschlüsselung** einer Mail oder
 am Kontakt im Adressbuch auf **Fingerabdruck prüfen** gehen. Die App zeigt den Fingerabdruck in
 Vierergruppen und als QR-Code. Frag die Person über einen zweiten Weg – Telefon, persönlich,
