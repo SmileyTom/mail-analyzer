@@ -28,7 +28,7 @@ A sender line has two parts:
 - the **display name**, such as "Your Bank". The sender picks it freely.
 - the **address** in angle brackets, such as `service@example.net`.
 
-Many mail programs show only the name. Fraudsters rely on that: the name sounds familiar, the
+Often only the name is shown, not the address. Fraudsters rely on that: the name sounds familiar, the
 address behind it belongs to someone else entirely.
 
 The address itself can be forged too. [DMARC](dmarc) protects against that: a domain declares

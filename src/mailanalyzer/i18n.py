@@ -27,6 +27,7 @@ EN: dict[str, str] = {
     "Hochgeladen": "Uploaded", "Gespeicherte Suchen": "Saved searches", "Gespeicherte Suche löschen": "Delete saved search",
     "Tags": "Tags", "nur lesend": "read-only",
     "Noch keine Postfächer synchronisiert. Status siehe": "No mailboxes synchronised yet. See",
+    "klicken zum Auf-/Zuklappen": "click to fold or unfold",
     "Ziehen zum Ändern der Breite, Doppelklick setzt zurück": "Drag to resize, double-click to reset",
     "Diese Suche in der Seitenleiste speichern": "Save this search in the sidebar", "Suche speichern": "Save search",
     "Header, Authentifizierung und Route der zwei Mails nebeneinander": "Headers, authentication and route of both messages side by side",
@@ -619,6 +620,7 @@ EN: dict[str, str] = {
     "Link mit „user@“-Teil (verschleiert das echte Ziel)": "Link with “user@” part (hides the real target)",
     "Internationalisierte Domain (Punycode)": "Internationalised domain (punycode)",
     "URL-Kürzer verschleiert das Ziel": "URL shortener hides the target",
+    "Link ohne erkennbares Ziel": "Link without a recognisable target",
     "Formular sendet unverschlüsselt (http)": "Form submits unencrypted (http)",
     "Angezeigter Link ≠ echtes Ziel": "Displayed link ≠ real target",
     "Unsichtbare Richtungszeichen im Dateinamen": "Invisible direction characters in file name",
@@ -1176,7 +1178,8 @@ EN: dict[str, str] = {
     'Schema': 'schema',
     'Schlüssel für Passwörter': 'Key for passwords',
     'Sicherheit und Meldung von Schwachstellen': 'Security and reporting vulnerabilities',
-    'Standardmäßig aus: Dabei fragt die App bei GitHub nach – sonst nimmt sie von sich aus keinen Kontakt nach außen auf (außer DNS-Abfragen für die Analyse und den Postfächern).': 'Off by default: the app then asks GitHub – otherwise it makes no outside contact on its own (apart from DNS lookups for the analysis and the mailboxes).',
+    "Standardmäßig aus: Dabei fragt die App bei GitHub nach. Ohne dein Zutun verbindet sie sich sonst mit deinen Mailservern und dem DNS, mit Absender-Domains (MTA-STS-Richtlinie und Markenlogo) und lädt die Länder- und Netzdaten für den Anmeldeschutz. Die Abrufe bei Absender-Domains und der Länder- und Netzdaten lassen sich in den Einstellungen ausschalten.":
+        "Off by default: the app then asks GitHub. Without your doing it otherwise connects to your mail servers and the DNS, to sender domains (MTA-STS policy and brand logo) and downloads the country and network data for the sign-in protection. The requests to sender domains and for the country and network data can be switched off in the settings.",
     'Updates': 'Updates',
     'Version': 'Version',
     'Vollständige Kopfzeilen': 'Full headers',
@@ -2667,8 +2670,8 @@ EN.update({
     "Veraltete Verschlüsselung {cipher}.": "Outdated encryption {cipher}.",
     "OpenPGP ohne Integritätsschutz (altes SED-Paket ohne MDC) – Inhalt kann unbemerkt verändert werden.":
         "OpenPGP without integrity protection (old SED packet without MDC) – content can be changed unnoticed.",
-    "Verschlüsselt im LibrePGP-Format (OCB) – nicht jedes Programm kann das lesen.":
-        "Encrypted in LibrePGP format (OCB) – not every program can read it.",
+    "Verschlüsselt im LibrePGP-Format (OCB). Zum Lesen braucht ein Programm dieses Format.":
+        "Encrypted in LibrePGP format (OCB). A program needs this format to read it.",
     "S/MIME mit {cipher} ohne Manipulationsschutz – unsigniert anfällig für EFAIL-artige Angriffe.":
         "S/MIME with {cipher} without tamper protection – unsigned, it is open to EFAIL-style attacks.",
     "Post-Quanten-Verfahren {algo} (RFC 9980).": "Post-quantum method {algo} (RFC 9980).",
@@ -2836,8 +2839,8 @@ EN.update({  # encryption: key ring, protection levels, emergency code, admin es
     "Neuere Verschlüsselung (AEAD, RFC 9580): Programme, die sie kennen, nutzen sie, alle anderen schreiben dir wie gewohnt. Liest du deine Mails auch in einem anderen Programm, muss es SEIPDv2 lesen können – sonst bleiben solche Mails dort leer.":
         "Newer encryption (AEAD, RFC 9580): programs that know it use it, all others write to you as usual. If you also read your mail in another program, it must be able to read SEIPDv2 – otherwise such mail stays empty there.",
     "Modern: Post-Quanten (v6)": "Modern: post-quantum (v6)",
-    "Schutz auch gegen künftige Quantenrechner – bisher können nur wenige Programme ihn lesen.":
-        "Protection against future quantum computers too – so far only a few programs can read it.",
+    "Schutz auch gegen künftige Quantenrechner. Wer dir schreibt, braucht ein Programm für Schlüssel der Version 6.":
+        "Protection against future quantum computers too. Whoever writes to you needs a program for version 6 keys.",
     "Ed25519/Cv25519 (v4, kompatibel)": "Ed25519/Cv25519 (v4, compatible)",
     "Ed25519/Cv25519 (v4 mit SEIPDv2)": "Ed25519/Cv25519 (v4 with SEIPDv2)",
     "Neuen Schlüssel erzeugen": "Create new key",
@@ -2878,8 +2881,8 @@ EN.update({  # encryption: key ring, protection levels, emergency code, admin es
     "Für jede eigene Absenderadresse bei der Anmeldung – im einfachen Modus ist dann nichts zu tun.":
         "For every own sender address at sign-in – nothing to do in the simple view.",
     "Post-Quanten-Schlüssel erlauben": "Allow post-quantum keys",
-    "Nur auf Wunsch im Expertenmodus; ältere Programme können sie nicht lesen.":
-        "Only on request in the expert view; older programs cannot read them.",
+    "Nur auf Wunsch im Expertenmodus; sie setzen ein Programm für Schlüssel der Version 6 voraus.":
+        "Only on request in the expert view; they require a program for version 6 keys.",
     "Schutz der Schlüssel": "Key protection",
     "Standard (empfohlen für die meisten)": "Standard (recommended for most)",
     "Mit dem App-Schlüssel gesichert, nichts zu merken.": "Protected with the app key, nothing to remember.",
@@ -2896,8 +2899,8 @@ EN.update({  # encryption: key ring, protection levels, emergency code, admin es
     "Eigenen Schlüssel mitsenden (Autocrypt)": "Send own key along (Autocrypt)",
     "So lernen die Programme der Empfänger den Schlüssel automatisch.": "So the recipients' programs learn the key automatically.",
     "Betreff mit verschlüsseln": "Encrypt the subject too",
-    "Unterwegs steht dann nur „...“ als Betreff. Manche Anbieter sortieren verschlüsselte Mails mit verborgenem Betreff eher als Spam ein.":
-        "On the way the subject is only “...”. Some providers are more likely to file encrypted mail with a hidden subject as spam.",
+    "Unterwegs steht dann nur „...“ als Betreff. Solche Mails landen beim Empfänger eher im Spam-Ordner.":
+        "On the way the subject is only “...”. Such mail is more likely to end up in the recipient's spam folder.",
     "Entschlüsselten Text für die Suche speichern": "Store decrypted text for search",
     "Aus: Verschlüsselte Mails werden nur beim Öffnen entschlüsselt und sind nicht durchsuchbar.":
         "Off: encrypted mail is decrypted only when opened and cannot be searched.",
@@ -3194,19 +3197,17 @@ EN.update({  # who may send without encryption (review 7, part A)
     "von der Domain bestätigt (Web Key Directory)": "confirmed by the domain (Web Key Directory)",
     "von dir bestätigt": "confirmed by you",
     # A5: only readable in the app
-    "Diese Mail ist mit OpenPGP verschlüsselt – nicht jedes Mailprogramm kann sie anzeigen, hier in der App lässt sie sich lesen.":
-        "This mail is encrypted with OpenPGP – not every mail program can show it; it can be read here in the app.",
-    "Eine ruhige Zeile über OpenPGP-verschlüsselten Mails: Nicht jedes Mailprogramm kann sie anzeigen, lesen lassen sie sich hier in der App.":
-        "A quiet line above OpenPGP-encrypted mail: not every mail program can show it, it can be read here in "
-        "the app.",
+    "Diese Mail ist mit OpenPGP verschlüsselt. Lesen kannst du sie hier in der App oder in einem Mailprogramm mit OpenPGP.":
+        "This mail is encrypted with OpenPGP. You can read it here in the app or in a mail program with OpenPGP.",
+    "Eine ruhige Zeile über OpenPGP-verschlüsselten Mails: Lesen lassen sie sich hier in der App oder in einem Mailprogramm mit OpenPGP.":
+        "A quiet line above OpenPGP-encrypted mail: it can be read here in the app or in a mail program with OpenPGP.",
     "Hinweis bei verschlüsselten Mails": "Notice on encrypted mail",
     "Möchtest du sie auch in Thunderbird lesen, kannst du deinen privaten Schlüssel exportieren: Darstellung → Ansicht „Experte“, dann hier unter „Deine Schlüssel“.":
         "To read them in Thunderbird as well, you can export your private key: Display → view “Expert”, then here "
         "under “Your keys”.",
     "Nicht mehr anzeigen": "Do not show again",
-    "Verschlüsselte Mails kannst du hier in der App lesen. Mailprogramme ohne OpenPGP zeigen statt des Textes nur einen Anhang.":
-        "You can read encrypted mail here in the app. Mail programs without OpenPGP show only an attachment "
-        "instead of the text.",
+    "Verschlüsselte Mails kannst du hier in der App lesen. In einem Mailprogramm brauchst du dafür OpenPGP, sonst siehst du statt des Textes einen Anhang.":
+        "You can read encrypted mail here in the app. In a mail program you need OpenPGP for it, otherwise you see an attachment instead of the text.",
     "Wo sich verschlüsselte Mails lesen lassen": "Where encrypted mail can be read",
     # A6: hover texts of the tabs
     "Die Mail selbst mit Anhängen und Tags": "The mail itself with attachments and tags",

@@ -142,14 +142,14 @@ def test_unsigned_mail_stays_not_signed(setup):
 # ------------------------------------------------------------------ K42
 def test_app_only_notice_only_where_the_app_can_read_it(setup):
     c = setup
-    assert "nicht jedes Mailprogramm kann sie anzeigen" in c.get(f"/messages/{c.mid}/pane").text
+    assert "oder in einem Mailprogramm mit OpenPGP" in c.get(f"/messages/{c.mid}/pane").text
     with c.app.state.factory() as s:
         with tenancy.system():
             grant(s, 1, c.mid)
         s.commit()
     _sign_in(c, 1)                       # the admin: encrypted to anna's key, not to theirs
     pane = c.get(f"/messages/{c.mid}/pane").text
-    assert "den du hier nicht hast" in pane and "nicht jedes Mailprogramm kann sie anzeigen" not in pane
+    assert "den du hier nicht hast" in pane and "oder in einem Mailprogramm mit OpenPGP" not in pane
 
 
 # ------------------------------------------------------------------ K45 (signed only) / K46

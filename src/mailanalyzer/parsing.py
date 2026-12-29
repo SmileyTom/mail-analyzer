@@ -365,7 +365,7 @@ class Part:
                 continue
             try:
                 return data.decode(cs)
-            except (LookupError, UnicodeDecodeError):
+            except (LookupError, ValueError):      # ValueError: UnicodeError (codec "undefined"), a NUL in the name
                 continue
         return data.decode("utf-8", errors="replace")
 

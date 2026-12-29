@@ -123,3 +123,32 @@ def test_drop_elements_edges():
     assert d("a<script>1</script>b<style>x", ("style", "script")) == "a b<style>x"
     assert d("<styles>x</styles>", ("style",)) == "<styles>x</styles>"
     assert d("", ("style",)) == "" and d("kein HTML", ("style",)) == "kein HTML"
+
+
+# ---- B8-01: a link the browser opens although it has no "//" ----------------------------------
+
+@pytest.mark.parametrize("url", ["https:///evil.example/x", "https:/evil.example", "https:evil.example",
+                                 "https:\\\\\\evil.example/", "HTTP:/\\evil.example"])
+def test_host_of_a_link_without_two_slashes(url):
+    from mailanalyzer.textnorm import browser_host
+    assert browser_host(url)[0] == "evil.example"
+
+
+def test_checks_run_on_a_link_without_two_slashes():
+    from mailanalyzer.analysis.indicators import Link, check_link
+    link = Link(href="https:///203.0.113.9/login", text="www.bank.example")
+    titles = [f.title for f in check_link(link, set())]
+    assert link.host == "203.0.113.9" and "Link auf eine IP-Adresse statt Domain" in titles
+    nowhere = Link(href="https://", text="hier")
+    assert [f.title for f in check_link(nowhere, set())] == ["Link ohne erkennbares Ziel"]
+    assert check_link(Link(href="mailto:a@b.example"), set()) == []
+
+
+# ---- B8-14: a character set Python refuses to decode with --------------------------------------
+
+@pytest.mark.parametrize("charset", ["undefined", "utf-8\x00", "x-none"])
+def test_body_with_a_charset_nobody_can_decode(charset):
+    raw = (f'From: a@b.example\r\nSubject: Hallo\r\nContent-Type: text/plain; charset="{charset}"\r\n\r\n'
+           "Gruesse\r\n").encode("latin-1")
+    assert parsing.summarize(raw).subject == "Hallo"
+    assert "Gruesse" in parsing.extract_body(raw).text

@@ -36,7 +36,7 @@
     <label class="check"><input type="checkbox" name="enabled" data-reload="1" {% if upd.enabled %}checked{% endif %}> {{ _("Einmal täglich auf GitHub nach einer neuen Version schauen") }}</label>
     <span class="save-state muted" aria-live="polite"></span>
   </form>
-  <p class="muted">{{ _("Standardmäßig aus: Dabei fragt die App bei GitHub nach – sonst nimmt sie von sich aus keinen Kontakt nach außen auf (außer DNS-Abfragen für die Analyse und den Postfächern).") }}</p>
+  <p class="muted">{{ _("Standardmäßig aus: Dabei fragt die App bei GitHub nach. Ohne dein Zutun verbindet sie sich sonst mit deinen Mailservern und dem DNS, mit Absender-Domains (MTA-STS-Richtlinie und Markenlogo) und lädt die Länder- und Netzdaten für den Anmeldeschutz. Die Abrufe bei Absender-Domains und der Länder- und Netzdaten lassen sich in den Einstellungen ausschalten.") }}</p>
   {% if upd.enabled %}<p class="muted">{% if upd.checked_at %}{{ _("Zuletzt geprüft:") }} {{ upd.checked_at[:16]|replace("T", " ") }} UTC · {% endif %}{% if upd.error %}{{ _("Fehler:") }} {{ upd.error }}{% elif upd.latest %}{{ _("Neueste Version:") }} {{ upd.latest }}{% if not newer %} – {{ _("du bist auf dem neuesten Stand") }}{% endif %}{% elif upd.checked_at %}{{ _("Noch keine Version veröffentlicht") }}{% endif %} · <a href="/about?checked=1">{{ _("Jetzt prüfen") }}</a></p>{% endif %}
   <footer class="credits" id="credits">
     <p>{{ _("mail-analyzer ist ein Open-Source-Projekt von") }} <a href="{{ author_url }}" target="_blank" rel="noopener noreferrer">{{ author }}</a> · <a href="https://github.com/{{ repo }}" target="_blank" rel="noopener noreferrer">GitHub</a> · {{ _("MIT-Lizenz") }}</p>

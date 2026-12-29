@@ -29,7 +29,7 @@ The password is stored encrypted in the database.
 
 - With some providers, IMAP access is switched off at first. Switch it on in your provider's
   webmail, usually under Settings → POP3/IMAP.
-- **Gmail** and **iCloud** don't accept your normal password. Create an **app password** there – at
+- For **Gmail** and **iCloud** you need an **app password**. Create it there – at
   Google in your Google Account under Security → 2-Step Verification → App passwords, at Apple at
   account.apple.com – and enter it instead of the normal password. Other providers also require an
   app password once two-factor login is on.

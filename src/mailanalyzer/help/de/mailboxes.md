@@ -29,9 +29,9 @@ Das Passwort wird verschlüsselt in der Datenbank gespeichert.
 
 - Bei manchen Anbietern ist der IMAP-Zugriff zuerst abgeschaltet. Schalte ihn im Webmail deines
   Anbieters ein, meist unter Einstellungen → POP3/IMAP.
-- **Gmail** und **iCloud** nehmen das normale Passwort nicht an. Lege dort ein **App-Passwort**
+- Für **Gmail** und **iCloud** brauchst du ein **App-Passwort**. Du legst es dort
   an – bei Google im Google-Konto unter Sicherheit → Bestätigung in zwei Schritten →
-  App-Passwörter, bei Apple unter account.apple.com – und gib es statt des normalen Passworts
+  App-Passwörter, bei Apple unter account.apple.com – und gibst es statt des normalen Passworts
   ein. Auch andere Anbieter verlangen ein App-Passwort, sobald die Zwei-Faktor-Anmeldung an ist.
 
 Lehnt der Server die Anmeldung ab, pausiert die App das Postfach, damit dein Anbieter es nicht

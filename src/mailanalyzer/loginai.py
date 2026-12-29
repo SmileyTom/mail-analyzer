@@ -40,7 +40,7 @@ SYSTEM = (
 )
 EXAMPLE = {
     "country": "ES", "country_name": "Spain", "continent": "EU", "known_countries": ["DE"],
-    "network_kind": "isp", "network_operator": "Telefonica de Espana", "network_known": False,
+    "network_kind": "isp", "network_operator": "Red Ejemplo", "network_known": False,
     "device_kind": "Windows/Chrome", "device_known": False, "hour_utc": 3, "usual_hours_utc": [7, 8, 18, 19],
     "hours_since_last_sign_in": 30, "previous_country": "DE", "failed_attempts_before": 0,
     "rule_signals": ["country_foreign", "device_new"],

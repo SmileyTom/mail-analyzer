@@ -414,6 +414,8 @@ def check_link(link: Link, sender_orgs: set[str], confirmed: frozenset[str] = fr
     host, scheme = _host(href)
     link.host = host
     if not host:
+        if scheme in ("http", "https"):     # a web link nobody can say the target of
+            out.append(Finding("warn", "link", "Link ohne erkennbares Ziel", href[:200]))
         return out
     if _is_ip(host):
         out.append(Finding("high", "link", "Link auf eine IP-Adresse statt Domain", href[:200]))

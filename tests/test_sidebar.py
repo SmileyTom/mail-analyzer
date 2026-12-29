@@ -91,6 +91,8 @@ def test_context_menu_hides_one_entry(web):
     # unknown names are refused
     assert web.post("/settings/sidebar", headers=ORIGIN, json={"item": "drafts"}).status_code == 400
     assert web.post("/settings/sidebar", headers=ORIGIN, json={"item": "../x"}).status_code == 400
+    # no JSON at all is a bad request, not an error of the app (SR8 A8-05)
+    assert web.post("/settings/sidebar", headers=ORIGIN, content=b"x").status_code == 400
     assert web.post("/settings/sidebar", headers=ORIGIN, json=["tags"]).status_code == 400
 
 

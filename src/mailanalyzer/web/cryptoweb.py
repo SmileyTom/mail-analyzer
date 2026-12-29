@@ -22,7 +22,7 @@ HINTS: dict[str, str] = {
     "weak_rsa": "Schwacher RSA-Schlüssel mit {bits} Bit (unter 2048).",
     "weak_cipher": "Veraltete Verschlüsselung {cipher}.",
     "no_mdc": "OpenPGP ohne Integritätsschutz (altes SED-Paket ohne MDC) – Inhalt kann unbemerkt verändert werden.",
-    "librepgp_aead": "Verschlüsselt im LibrePGP-Format (OCB) – nicht jedes Programm kann das lesen.",
+    "librepgp_aead": "Verschlüsselt im LibrePGP-Format (OCB). Zum Lesen braucht ein Programm dieses Format.",
     "cbc_malleable": "S/MIME mit {cipher} ohne Manipulationsschutz – unsigniert anfällig für EFAIL-artige Angriffe.",
     "post_quantum": "Post-Quanten-Verfahren {algo} (RFC 9980).",
     "hidden_recipient": "Mindestens ein Empfänger ist verborgen (anonyme Schlüssel-ID).",

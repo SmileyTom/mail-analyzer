@@ -159,10 +159,10 @@ def login_history(url: str, token: str) -> None:
                              ip=f"198.51.100.{20 + i}", net=net, country=country, asn_org=org, device="curl",
                              **place))
         s.add(LoginEvent(owner_id=jonas, at=now - timedelta(hours=26), outcome="allowed_risky", factor="password",
-                         ip="203.0.113.7", net="isp", country="IT", asn_org="Telecom Italia", device="Android/Chrome",
+                         ip="203.0.113.7", net="isp", country="IT", asn_org="Rete Esempio", device="Android/Chrome",
                          risk=1, reasons=["country_foreign"], ask=True, **place))
         s.add(LoginEvent(owner_id=1, at=now - timedelta(hours=20), outcome="allowed_risky", factor="totp",
-                         ip="203.0.113.44", net="isp", country="ES", asn_org="Telefonica de Espana",
+                         ip="203.0.113.44", net="isp", country="ES", asn_org="Red Ejemplo",
                          device="Windows/Chrome", risk=1, reasons=["country_foreign"], ask=True, **place))
         for uid, when, country in ((jonas, now - timedelta(hours=26), "IT"), (1, now - timedelta(hours=20), "ES")):
             row = s.get(LoginDaily, (when.date(), uid, "allowed_risky", "isp", country))

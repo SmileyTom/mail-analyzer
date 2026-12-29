@@ -148,7 +148,7 @@
         {% if crypto_hint %}
         <form method="post" action="/settings/encryption/hint" class="autosave" id="hinweise">
           {% call kit.group(_("Hinweise")) %}
-            {{ kit.switch("app_only", crypto_hint.app_only, _("Hinweis bei verschlüsselten Mails"), _("Eine ruhige Zeile über OpenPGP-verschlüsselten Mails: Nicht jedes Mailprogramm kann sie anzeigen, lesen lassen sie sich hier in der App.")) }}
+            {{ kit.switch("app_only", crypto_hint.app_only, _("Hinweis bei verschlüsselten Mails"), _("Eine ruhige Zeile über OpenPGP-verschlüsselten Mails: Lesen lassen sie sich hier in der App oder in einem Mailprogramm mit OpenPGP.")) }}
           {% endcall %}
         </form>
         {% endif %}

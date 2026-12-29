@@ -223,6 +223,10 @@ def browser_split(url: str) -> SplitResult | None:
     scheme = url.split(":", 1)[0].lower() if ":" in url else ""
     if scheme in _SPECIAL:
         url = url.replace("\\", "/")
+        if scheme != "file":
+            # the browser skips any number of slashes after the scheme: https:host, https:/host and
+            # https:///host all open "host" (WHATWG: special authority ignore slashes, SR8 B8-01)
+            url = url[:len(scheme)] + "://" + url[len(scheme) + 1:].lstrip("/")
     try:
         return urlsplit(url)
     except ValueError:

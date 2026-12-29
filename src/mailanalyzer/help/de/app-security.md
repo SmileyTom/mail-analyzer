@@ -191,9 +191,8 @@ Wie viel sie zählt, stellst du ein:
 
 - In der **Home-Assistant-App** (iPhone, iPad, Android) öffnet sich die App immer im selben
   Fenster – ein neuer Tab der Home-Assistant-App hätte keine Home-Assistant-Sitzung.
-- **Passkeys gehen in der Home-Assistant-App nicht:** In der Webansicht einer App stehen Passkeys
-  in der Regel nur für die eigenen Domains des App-Herstellers bereit. Nimm dort den **Einmalcode** – oder lege die App in
-  Safari (Android: Chrome) auf den Home-Bildschirm und nutze dort Passkeys.
+- **In der Home-Assistant-App meldest du dich mit dem Einmalcode an.** Für Passkeys öffnest du
+  mail-analyzer im Browser oder legst es in Safari (Android: Chrome) auf den Home-Bildschirm.
 - Wechselst du für den Einmalcode in die Authenticator-App, lädt die Home-Assistant-App beim
   Zurückkommen manchmal neu. Dann die App in der Seitenleiste erneut öffnen und einen **frischen**
   Code eingeben (ein Code gilt nur rund 30 Sekunden).

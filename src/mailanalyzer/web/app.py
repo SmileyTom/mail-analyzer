@@ -2312,7 +2312,10 @@ async def toggle_threads(request: Request):
 @app.post("/settings/sidebar")
 async def sidebar_hide(request: Request) -> dict:
     """Context menu of a sidebar entry: hide it (shown again under Settings → Display)."""
-    data = await request.json()
+    try:
+        data = await request.json()
+    except ValueError:              # no JSON at all: a bad request, not an error of the app
+        data = None
     item = data.get("item") if isinstance(data, dict) else None
     config: AppConfig = request.app.state.config
     if item not in sidebar_offered(config):

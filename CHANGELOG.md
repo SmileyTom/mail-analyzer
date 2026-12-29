@@ -5,6 +5,22 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Security: a link without the two slashes is checked like any other.** `https:///host`,
+  `https:/host`, `https:host` and the same with backslashes open that host in a browser; the app
+  now reads them the same way, so every link check applies (other target than shown, IP address,
+  user part, punycode). A web link whose target cannot be told is a finding of its own.
+- **Fix: `z` after archiving or deleting takes the move back.** Opening the next mail marked it as
+  read, and `z` took that back instead of the move. *Unread* on the open mail now stays: loading
+  the mail again no longer marks it as read at once.
+- **Fix: a mail with a character set that cannot be decoded** (`charset=undefined`, a NUL in the
+  name) opens like any mail with an unknown character set instead of answering with an error.
+- **Phone:** a long sender address in the simple view wraps instead of being cut off; the first
+  tap on *Filter* opens the filter; the pages "Link check", "New mail?" and the report fit the
+  screen. The green verdict has its green tint and border again.
+- **Texts:** *About* names the connections the app makes by default (mail servers, DNS, sender
+  domains for MTA-STS and brand logos, country and network data), `SECURITY.md` lists the last one
+  too. Hints on encrypted mail and the help say what a program needs to read it. The example of
+  an AI question uses a fictional network operator.
 - **Help: a picture of the backup section.** The help page on backups shows the status page with
   last run, last verification and the full backup.
 - **A full name field says so.** The names of a device, a calendar subscription and a shortcut end
@@ -550,10 +566,10 @@ several minutes while the app starts. Mails are not checked again.
 
 ### Fixed
 
-- **Moving old mail in Gmail:** before moving a mail the app compares the server's header block
-  with its own copy. Gmail shows the header block of some (mostly older) mails changed – blanks at
-  line ends dropped, a blank added after the colon, non-UTF-8 characters replaced, even header lines
-  that are not in the mail – so such mails could not be archived, moved or moved back (the app
+- **Moving old mail:** before moving a mail the app compares the server's header block
+  with its own copy. For some (mostly older) mails a server can return the header block in another
+  form than the stored one – blanks at line ends dropped, a blank added after the colon, non-UTF-8
+  characters replaced, additional header lines – so such mails could not be archived, moved or moved back (the app
   reported that the mail on the server does not match its copy). In that case the app now fetches the whole mail
   and moves it only if it is byte for byte the stored copy. The header comparison itself is not
   loosened; a different mail at the same place is still refused.
@@ -817,8 +833,8 @@ with 1.6.0 switch to the compatible kind at the next sign-in or unlock (same fin
   the confirmation for the user. Levels: confirmed automatically (app users), by the domain (WKD),
   by you, unconfirmed (Autocrypt, keyserver). When the key of a confirmed address changes, the app
   warns and stops encrypting automatically until the new fingerprint is confirmed.
-- **"Only readable in the app"**: a quiet line above encrypted mail (Apple Mail and the iPhone Mail
-  app do not support OpenPGP), "Do not show again", back under Display → Notices; a card in the
+- **"Only readable in the app"**: a quiet line above encrypted mail (readable in the app and in mail
+  programs with OpenPGP), "Do not show again", back under Display → Notices; a card in the
   simple view of the encryption page.
 - **Sign-in security:** sessions show whether an address is from the home network, a private network
   (Tailscale) or external, and mark a new address or device; after signing in the app reports failed
@@ -848,8 +864,8 @@ with 1.6.0 switch to the compatible kind at the next sign-in or unlock (same fin
 
 - Encrypted mail with a protected subject shows "🔒 Encrypted subject" in lists and in the outbox
   instead of "..."; the outbox no longer keeps the real subject (earlier entries are replaced). The
-  admin switch and the help explain that GMX and WEB.DE often file encrypted mail with a hidden
-  subject as spam – from any mail program.
+  admin switch and the help explain that encrypted mail with a hidden subject is more likely to
+  end up in the recipient's spam folder.
 - Encrypting with a blind copy: the compose window says that every recipient sees how many keys the
   mail was encrypted to. The compose form fits a phone's width.
 - Signatures: signing times in local time, signature parts no longer listed as attachments, "signed,
@@ -1550,8 +1566,8 @@ All existing data goes to the first admin; nothing changes for a single user.
   address book.
 - System folders (inbox, drafts, sent, archive, junk, trash) have icons and a fixed order at the
   top of each mailbox, also in the "Move to" dialog.
-- Fix: actions on Gmail messages (archive, read, flag, …) were always refused with "message on the
-  server does not match": Gmail re-folds header lines when asked for the header only. The safety
+- Fix: actions on messages of some mailboxes (archive, read, flag, …) were always refused with "message on the
+  server does not match": a server may fold header lines differently when asked for the header only. The safety
   check now ignores line folding and spacing, but still stops on any other difference.
 - Fix: tag colours stay after the list or sidebar updates itself.
 - Fix: an empty `accounts:` (all accounts commented out after moving them into the app) no longer stops

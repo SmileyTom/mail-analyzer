@@ -83,7 +83,9 @@ released as a new version and mentioned in the CHANGELOG.
 * Update regularly: `docker compose pull && docker compose up -d`.
 * Outside connections: your mail servers and DNS (for the analysis); by default also HTTPS
   requests to sender domains for their MTA-STS policy and BIMI logo (Settings → Features and
-  → Display). When you unsubscribe from a newsletter with one click, the app sends one HTTPS
+  → Display), and for the sign-in protection a monthly download of the free country and
+  network databases (download.db-ip.com) and a daily one of the public list of Tor exits
+  (check.torproject.org; Settings → Security). When you unsubscribe from a newsletter with one click, the app sends one HTTPS
   request to the address in the message: only after your confirmation, only if a valid DKIM
   signature covers it, only to public addresses, without following redirects. Off by default: the update check (GitHub API), the WKD keys of senders, and –
   while writing, for recipients without a key – keys.openpgp.org (the recipient's address is

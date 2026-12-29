@@ -31,7 +31,7 @@
   <a href="/help/encryption#lesen">{{ _("Mehr dazu") }}</a></div>
 {% endif %}
 {% if p.app_only_hint and o.state not in ("off", "smime") %}
-<p class="app-only-hint muted small" data-hint="app_only">{{ _("Diese Mail ist mit OpenPGP verschlüsselt – nicht jedes Mailprogramm kann sie anzeigen, hier in der App lässt sie sich lesen.") }}
+<p class="app-only-hint muted small" data-hint="app_only">{{ _("Diese Mail ist mit OpenPGP verschlüsselt. Lesen kannst du sie hier in der App oder in einem Mailprogramm mit OpenPGP.") }}
   <a href="/help/encryption#nur-in-der-app">{{ _("Mehr dazu") }}</a> · <button type="button" class="link hint-hide">{{ _("Nicht mehr anzeigen") }}</button></p>
 {% endif %}
 {% endif %}

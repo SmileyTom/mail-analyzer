@@ -189,8 +189,8 @@ doubt, the first one:
 | Kind | What it does | When to choose it? |
 |---|---|---|
 | **Compatible** (recommended, default) | Every OpenPGP program can write to you encrypted, and you can read that mail in other programs too – after exporting the key, say. | Whenever you're not sure. |
-| **v4 with SEIPDv2** | Programs with RFC 9580 support encrypt to you with AEAD, all others as before. **If you also read your mail in another program**, it must be able to read SEIPDv2 – older programs show such mail empty. | Only if you read your mail only here or in programs that support SEIPDv2. |
-| **Modern: post-quantum (v6)** | Only a few very new programs can write to this key. | To try it out, or for partners that explicitly support it – if the admin allows it. |
+| **v4 with SEIPDv2** | Programs with RFC 9580 support encrypt to you with AEAD, all others as before. **If you also read your mail in another program**, it must be able to read SEIPDv2, otherwise such mail appears empty there. | Only if you read your mail only here or in programs that support SEIPDv2. |
+| **Modern: post-quantum (v6)** | Whoever writes to you needs a program for version 6 keys. | To try it out, or for partners that explicitly support it – if the admin allows it. |
 
 Technically "Compatible" and "v4 with SEIPDv2" are the same key (Ed25519/Cv25519, OpenPGP v4).
 They only differ in what they announce: "Compatible" asks for the proven method SEIPDv1, which every
@@ -261,7 +261,7 @@ takes it out again. By default none of this is active.
 
 ## Only readable in the app? {#nur-in-der-app}
 
-Not every mail program supports OpenPGP: without it an encrypted mail only shows up as an
+To read an encrypted mail a mail program needs OpenPGP; without it the mail shows up as an
 attachment. In this app you can read it on any device with a browser – if it is encrypted to your
 key here. A quiet line above such mail says so; **Do not show again** hides it, and **Settings →
 Display → Notices** brings it back.

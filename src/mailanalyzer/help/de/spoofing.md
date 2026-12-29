@@ -28,7 +28,7 @@ Eine Absenderzeile besteht aus zwei Teilen:
 - dem **Anzeigenamen**, etwa „Deine Bank“. Den wählt der Absender völlig frei.
 - der **Adresse** in spitzen Klammern, etwa `service@example.net`.
 
-Viele Mailprogramme zeigen nur den Namen. Betrüger nutzen das: Der Name klingt vertraut, die
+Oft ist nur der Name zu sehen, nicht die Adresse. Betrüger nutzen das: Der Name klingt vertraut, die
 Adresse dahinter gehört jemand ganz anderem.
 
 Auch die Adresse selbst lässt sich fälschen. Dagegen hilft [DMARC](dmarc): Eine Domain legt

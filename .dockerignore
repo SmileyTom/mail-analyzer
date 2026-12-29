@@ -7,3 +7,7 @@ config/config.yaml
 secrets
 **/__pycache__
 .pytest_cache
+.env.bak
+PLAN*.md
+plans/
+.claude/

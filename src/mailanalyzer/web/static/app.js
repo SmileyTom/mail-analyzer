@@ -9,6 +9,7 @@
   const MOVES = ["archive", "junk", "trash", "move"];
   let lastPaneHref = null;
   let lastBatch = null;
+  let keepUnread = null;      // the open mail the user has just marked unread: loading it again leaves it so
   let anchorLi = null;   // start of a Shift range (last plainly/Cmd-clicked message)
   let cursorLi = null;   // moving end of a Shift+Arrow range
 
@@ -632,6 +633,9 @@
 
     // the filter form
     const box = $(".searchfilter-pop"), open = $(".search-filter", form);
+    // The button takes no focus from the pointer: on the phone the bar rearranges itself as soon as
+    // something in the search has the focus, and the button would move away under the finger.
+    if (open) open.addEventListener("mousedown", function (ev) { ev.preventDefault(); });
     let formToken = 0;
     function closeForm(focus) {
       formToken++;
@@ -1185,9 +1189,12 @@
     initPreviews();
     applyTagColors($("#pane"));
     const inner = $(".pane-inner");
-    if (inner && inner.dataset.markRead === "1") {
-      // account has mark_read_on_open: true
-      runAction("seen", [paneItem()], null, { silent: true });
+    const kept = keepUnread;
+    keepUnread = null;
+    if (inner && inner.dataset.markRead === "1" && inner.dataset.message !== kept) {
+      // account has mark_read_on_open: true – not for the mail the user has just marked unread,
+      // and never as the action that "z" takes back
+      runAction("seen", [paneItem()], null, { silent: true, auto: true });
     }
   }
 
@@ -1389,10 +1396,13 @@
         const bad = new Set(r.failed.map(function (f) { return String(f.message_id); }));
         $$(".messages li").forEach(function (li) { if (bad.has(li.dataset.id)) setStar(li, purpose !== "flag"); });
       }
-      if (paneId && done.has(paneId) && !(opts && opts.silent)) reloadPane();
+      if (paneId && done.has(paneId) && !(opts && opts.silent)) {
+        if (purpose === "unseen") keepUnread = paneId;
+        reloadPane();
+      }
     }
     updateSelbar();
-    if (r.done.length) lastBatch = r.batch_id;
+    if (r.done.length && !(opts && opts.auto)) lastBatch = r.batch_id;
     const missing = r.failed.filter(function (f) { return f.code === "missing_folder"; });
     const failed = r.failed.filter(function (f) { return f.code !== "missing_folder"; });
     if (!(opts && opts.silent && !failed.length) && (r.done.length || failed.length)) {

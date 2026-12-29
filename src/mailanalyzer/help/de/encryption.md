@@ -195,8 +195,8 @@ die Wahl – im Zweifel die erste:
 | Art | Was sie bewirkt | Wann wählen? |
 |---|---|---|
 | **Kompatibel** (empfohlen, Standard) | Jedes OpenPGP-Programm kann dir verschlüsselt schreiben, und du kannst diese Mails auch in anderen Programmen lesen – etwa nach einem Export des Schlüssels. | Immer, wenn du nicht sicher bist. |
-| **v4 mit SEIPDv2** | Programme mit RFC-9580-Unterstützung verschlüsseln an dich mit AEAD, alle anderen wie bisher. **Liest du deine Mails auch in einem anderen Programm**, muss es SEIPDv2 lesen können – ältere Programme zeigen solche Mails leer. | Nur wenn du deine Mails nur hier oder in Programmen liest, die SEIPDv2 können. |
-| **Modern: Post-Quanten (v6)** | Nur wenige, sehr neue Programme können an diesen Schlüssel schreiben. | Zum Ausprobieren oder für Partner, die es ausdrücklich können – wenn der Admin es erlaubt. |
+| **v4 mit SEIPDv2** | Programme mit RFC-9580-Unterstützung verschlüsseln an dich mit AEAD, alle anderen wie bisher. **Liest du deine Mails auch in einem anderen Programm**, muss es SEIPDv2 lesen können, sonst erscheinen solche Mails dort leer. | Nur wenn du deine Mails nur hier oder in Programmen liest, die SEIPDv2 können. |
+| **Modern: Post-Quanten (v6)** | Wer dir schreibt, braucht ein Programm für Schlüssel der Version 6. | Zum Ausprobieren oder für Partner, die es ausdrücklich können – wenn der Admin es erlaubt. |
 
 Technisch sind „Kompatibel“ und „v4 mit SEIPDv2“ derselbe Schlüssel (Ed25519/Cv25519, OpenPGP v4).
 Der Unterschied ist nur, was er ankündigt: „Kompatibel“ bittet um das bewährte Verfahren SEIPDv1,
@@ -272,7 +272,7 @@ verwenden** an der Schlüsselzeile nimmt ihn wieder heraus. Standardmäßig ist 
 
 ## Nur in der App lesbar? {#nur-in-der-app}
 
-Nicht jedes Mailprogramm kann OpenPGP: Ohne OpenPGP erscheint eine verschlüsselte Mail nur als
+Zum Lesen einer verschlüsselten Mail braucht ein Mailprogramm OpenPGP; ohne erscheint sie als
 Anhang. In dieser App lässt sie sich lesen, auf jedem Gerät mit Browser – wenn sie an deinen
 Schlüssel hier verschlüsselt ist. Über solchen Mails steht dazu eine ruhige Zeile; **Nicht mehr
 anzeigen** blendet sie aus, unter **Einstellungen → Darstellung → Hinweise** kommt sie wieder.
