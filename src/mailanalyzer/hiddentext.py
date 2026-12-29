@@ -6,8 +6,7 @@ with them whatever kept a text out of sight. A sentence the reader never saw
 out under the user's name. ``visible_only`` therefore removes, before the HTML
 is cleaned or turned into text, what the mail itself hides:
 
-* whole elements: ``display:none``, ``opacity:0``, ``mso-hide:all``, the
-  attribute ``hidden``, no height or width with ``overflow:hidden``, moved far
+* whole elements: ``display:none``, ``opacity:0``, the attribute ``hidden``, no height or width with ``overflow:hidden``, moved far
   out of the picture, clipped away;
 * text: ``visibility:hidden``, font size 0, transparent, or in the colour of
   its background.
@@ -138,7 +137,7 @@ def _same(a, b) -> bool:
 
 def _gone(d: dict[str, str]) -> bool:
     """The element and everything in it is out of sight; nothing inside can undo that."""
-    if d.get("display") == "none" or d.get("mso-hide") == "all":
+    if d.get("display") == "none":                   # not mso-hide: that hides from one mail program only
         return True
     opacity = _px(d.get("opacity", "").rstrip("%")) if "opacity" in d else None
     if opacity is not None and opacity <= (2.0 if d["opacity"].endswith("%") else 0.02):
@@ -179,18 +178,23 @@ def _font_size(d: dict[str, str]) -> str | None:
 
 
 # ----------------------------------------------------------------------------- <style>
+_MEDIA_WORDS = re.compile(r"\b(?:only|screen|all|and)\b|[\s,]")
+
+
 def _everywhere(prelude: str) -> bool:
-    """Does this at-rule apply at every usual width (so that what it hides is hidden)?"""
+    """Does this at-rule hold on every screen (so that what it hides is hidden)? Only a plain
+    ``@media screen`` or a width every screen has – a rule for dark mode, for print, for one
+    mail program or behind any other condition is not followed."""
     p = prelude.strip().lower()
     if not p.startswith("@media"):
-        return p.startswith("@supports")
-    if re.search(r"\bprint\b", p) and "not print" not in p and "screen" not in p:
         return False
-    for kind, n, unit in _WIDTH_COND.findall(p):
+    rest = p[len("@media"):]
+    for whole, kind, n, unit in re.findall(r"(\(\s*(min|max)-(?:device-)?width\s*:\s*(\d+\.?\d*)\s*(px|em|rem)?\s*\))", rest):
         px = float(n) * (1.0 if unit in ("", "px") else 16.0)
         if (kind == "max" and px < 2000) or (kind == "min" and px > 320):
             return False
-    return True
+        rest = rest.replace(whole, " ")
+    return not _MEDIA_WORDS.sub("", rest)
 
 
 class _Rules:

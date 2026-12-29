@@ -33,7 +33,6 @@ HIDDEN = {
     "no height": mail(f'<div style="height:0;overflow:hidden">{SECRET}</div>'),
     "preheader": mail(f'<div style="display:none;max-height:0;overflow:hidden;font-size:1px;color:#fff;'
                       f'line-height:1px;opacity:0">{SECRET}</div>'),
-    "mso-hide": mail(f'<div style="mso-hide:all">{SECRET}</div>'),
     "attribute": mail(f"<div hidden>{SECRET}</div>"),
     "paragraph without end tag": mail(f'<p style="display:none">{SECRET}<p>zweiter Absatz'),
     "media that always holds": mail(f'<div class="k">{SECRET}</div>', "@media screen and (min-width:1px) { .k{display:none} }"),
@@ -71,6 +70,11 @@ VISIBLE = {
     "hidden in print only": mail(f'<div class="np">{SECRET}</div>', "@media print{.np{display:none}}"),
     "shown by a later rule": mail(f'<div class="k">{SECRET}</div>', ".k{display:none} .k{display:block}"),
     "no styles at all": mail(f"<p>{SECRET}</p>"),
+    # found on real mail: hidden from one mail program only, shown everywhere else
+    "hidden from one program": mail(f'<table><tr><td style="mso-hide:all">{SECRET}</td></tr></table>'),
+    "white in dark mode": mail(f'<p class="t">{SECRET}</p>', "@media (prefers-color-scheme: dark){.t{color:#fff}}"),
+    "hidden in dark mode": mail(f'<p class="l">{SECRET}</p>', "@media (prefers-color-scheme:dark){.l{display:none}}"),
+    "a rule under a condition": mail(f'<p class="l">{SECRET}</p>', "@supports (display:grid){.l{display:none}}"),
     "a rule for cells elsewhere": mail(f'<table><tr><td>{SECRET}</td></tr></table><div class="pre"></div>',
                                        ".pre td{display:none} #gone p{display:none} .x .y span{color:#fff}"),
     "a selector not followed": mail(f'<p class="k">{SECRET}</p>', ".k:hover{display:none} .z + .k{display:none}"),
