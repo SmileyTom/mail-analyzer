@@ -95,7 +95,8 @@ a typing error in the name, such as `form:anna`, the app suggests the right filt
 
 ## Combining {#kombinieren}
 
-Everything you enter must match. A few examples:
+Everything you enter must match. A search takes at most 20 words and phrases; filters do not
+count. A few examples:
 
 | Search | Finds |
 |---|---|

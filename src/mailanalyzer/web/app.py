@@ -6,6 +6,7 @@ import asyncio
 import base64
 import json
 import logging
+import ipaddress
 import os
 import html
 import re
@@ -105,13 +106,25 @@ AUTH_HEADERS = {
 }
 
 
+def _statement_seconds() -> int:
+    try:
+        return max(0, int(os.environ.get("MA_STATEMENT_SECONDS", "60")))
+    except ValueError:
+        return 60
+
+
+# PostgreSQL ends a statement of the web process after this time (0 = never): a search or a
+# list that runs for minutes keeps a connection and a processor from everybody else (C8-01).
+STATEMENT_SECONDS = _statement_seconds()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     file_config: AppConfig = getattr(app.state, "config", None) or get_config()
     # only the file part – app accounts are added by Live (tests reuse app.state)
     file_config = file_config.model_copy(update={"all_accounts": [a for a in file_config.all_accounts
                                                               if a.source == "file"]})
-    engine = make_engine()
+    engine = make_engine(statement_seconds=STATEMENT_SECONDS)
     init_db(engine)
     app.state.factory = make_session_factory(engine)
     app.state.live = Live(file_config, app.state.factory)
@@ -180,8 +193,44 @@ def _shared_read_only(request: Request, exc: Exception) -> Response:
     return Response(text, status_code=409, media_type="text/plain; charset=utf-8")
 
 
+def _busy(request: Request, exc: Exception) -> Response:
+    """No database connection free in time: say so and ask to come back, not a bare 500."""
+    logging.getLogger("mailanalyzer.web").warning("no database connection free on %s", request.url.path)
+    text = translate("Gerade ist viel los – bitte gleich noch einmal versuchen.", request_language(request))
+    if "application/json" in request.headers.get("accept", ""):
+        return JSONResponse({"error": text}, status_code=503, headers={"Retry-After": "5"})
+    return Response(text, status_code=503, media_type="text/plain; charset=utf-8", headers={"Retry-After": "5"})
+
+
+def _too_long(request: Request, exc: Exception) -> Response:
+    """PostgreSQL ended a statement after STATEMENT_SECONDS: an answer, not a bare 500."""
+    if getattr(getattr(exc, "orig", None), "sqlstate", None) != "57014":      # query_canceled
+        raise exc
+    logging.getLogger("mailanalyzer.web").warning("statement ended after %s s on %s", STATEMENT_SECONDS,
+                                                  request.url.path)
+    text = translate("Das hat zu lange gedauert und wurde abgebrochen.", request_language(request))
+    if "application/json" in request.headers.get("accept", ""):
+        return JSONResponse({"error": text}, status_code=503)
+    return Response(text, status_code=503, media_type="text/plain; charset=utf-8")
+
+
+def _server_error(request: Request, exc: Exception) -> Response:
+    """An error nobody expected. This answer passes no middleware, so it carries the
+    security headers itself (A8-05); the traceback is logged by the server."""
+    from sqlalchemy.exc import TimeoutError as PoolTimeout
+    if isinstance(exc, PoolTimeout):        # raised in a middleware, outside the handlers below
+        return _with_security_headers(_busy(request, exc))
+    return _with_security_headers(Response("Internal Server Error", status_code=500,
+                                           media_type="text/plain; charset=utf-8"))
+
+
 def _register_input_errors(application: FastAPI) -> None:
     from sqlalchemy.exc import StatementError
+    from sqlalchemy.exc import TimeoutError as PoolTimeout
+    from sqlalchemy.exc import OperationalError
+    application.add_exception_handler(PoolTimeout, _busy)
+    application.add_exception_handler(OperationalError, _too_long)
+    application.add_exception_handler(Exception, _server_error)
     application.add_exception_handler(FileNotFoundError, _raw_missing)
     for cls in (RecursionError, OverflowError):
         application.add_exception_handler(cls, _bad_input)
@@ -239,6 +288,21 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+def _net(key: str) -> str:
+    """The counter an address counts on: an IPv6 address stands for its /64 network. A
+    connection usually has a whole /64 (often more) to itself, so counting every single
+    address left a guesser as many tries as addresses (A8-08). Other keys stay as they are."""
+    if ":" not in key:
+        return key
+    try:
+        addr = ipaddress.ip_address(key)
+    except ValueError:
+        return key
+    if addr.version != 6 or addr.ipv4_mapped is not None:
+        return key
+    return str(ipaddress.ip_network((int(addr) >> 64 << 64, 64)))
+
+
 def _lock_seconds(count: int) -> float:
     return min(LOGIN_WINDOW * 2 ** max(0, count - 1), LOCKOUT_MAX)
 
@@ -247,6 +311,7 @@ def _blocked(ip: str, now: float, limit: int = LOGIN_MAX_FAILURES) -> bool:
     """Too many failures for this key (address, name at an address, user, access key).
     The first lock-out ends when the failures leave the 15-minute window; each further
     one within a day lasts twice as long as the one before (30 min, 1 h, … up to a day)."""
+    ip = _net(ip)
     with _failures_lock:
         recent = [t for t in _failures.get(ip, []) if now - t < LOGIN_WINDOW]
         if recent:
@@ -270,7 +335,7 @@ def ip_user_key(ip: str, username: str) -> str | None:
     """Counter of one user name at one address: ten wrong guesses for any name
     must not lock out every other user behind the same address (SR4 A4-06)."""
     name = username.strip().lower()[:64]
-    return f"ipuser:{ip}|{name}" if name else None
+    return f"ipuser:{_net(ip)}|{name}" if name else None
 
 
 USER_FREE_FAILURES = 3      # wrong passwords per user name before waiting starts
@@ -299,20 +364,24 @@ KNOWN_DAYS = 180
 KNOWN_MAX = 5
 
 
-def _user_stamp(app_, name: str) -> str:
+def _user_stamp(app_, name: str, s=None) -> str:
     """What makes a known browser valid besides the name: the user row and the
     time its password was set. A reset, a new password or a user created anew
     under the same name ends it (SR6 A6-01)."""
     from ..models import AuthCredential
+    def read(s):
+        user = auth_mod.find_user(s, name)
+        if user is None:
+            return ""
+        with tenancy.system():      # the factors of the user who logs in (read only)
+            at = s.scalar(select(AuthCredential.created_at).where(
+                AuthCredential.owner_id == user.id, AuthCredential.kind == "password").limit(1))
+        return f"{user.id}:{at.isoformat() if at else '-'}"
     try:
-        with app_.state.factory() as s:
-            user = auth_mod.find_user(s, name)
-            if user is None:
-                return ""
-            with tenancy.system():      # the factors of the user who logs in (read only)
-                at = s.scalar(select(AuthCredential.created_at).where(
-                    AuthCredential.owner_id == user.id, AuthCredential.kind == "password").limit(1))
-            return f"{user.id}:{at.isoformat() if at else '-'}"
+        if s is not None:           # the caller's open session: no second connection (A8-01)
+            return read(s)
+        with app_.state.factory() as own:
+            return read(own)
     except Exception:
         return ""
 
@@ -333,7 +402,7 @@ def _known_entries(request: Request) -> list[tuple[int, str]]:
     return out
 
 
-def known_device(request: Request, username: str) -> bool:
+def known_device(request: Request, username: str, s=None) -> bool:
     import hmac
     import time as _t
     name = username.strip().lower()[:64]
@@ -341,7 +410,7 @@ def known_device(request: Request, username: str) -> bool:
     entries = [(ts, sig) for ts, sig in _known_entries(request) if now - ts < KNOWN_DAYS * 86400]
     if not name or not entries:
         return False
-    stamp = _user_stamp(request.app, name)
+    stamp = _user_stamp(request.app, name, s)
     return bool(stamp) and any(hmac.compare_digest(sig, _known_sig(request.app, name, ts, stamp))
                                for ts, sig in entries)
 
@@ -365,10 +434,22 @@ def remember_device(request: Request, response, username: str) -> None:
 
 
 def _record_failure(ip: str, now: float) -> None:
+    ip = _net(ip)
     with _failures_lock:
         _failures.setdefault(ip, []).append(now)
         if len(_failures) > FAILURE_KEYS:
             _evict(now)
+
+
+def _take_back(key: str, at: float) -> None:
+    """Drop the failure counted in advance at ``at`` – the factor turned out right."""
+    key = _net(key)
+    with _failures_lock:
+        times = _failures.get(key)
+        if times and at in times:
+            times.remove(at)
+            if not times:
+                del _failures[key]
 
 
 def _evict(now: float) -> None:
@@ -399,6 +480,7 @@ def forgive(ip: str, *own_keys: str, also: tuple[str, ...] = ()) -> None:
     own must not reset guessing at someone else's). ``also``: further own keys
     that count the same failures again (dropped, not subtracted twice)."""
     now = time.monotonic()
+    ip = _net(ip)
     with _failures_lock:
         for k in also:
             _failures.pop(k, None)
@@ -678,7 +760,7 @@ async def security(request: Request, call_next):
             return Response("Authentication required", status_code=401,
                             headers={"WWW-Authenticate": 'Basic realm="mail-analyzer"'})
         with _failures_lock:
-            _failures.pop(ip, None)
+            _failures.pop(_net(ip), None)
             _lockouts.pop(ip, None)
     if request.method not in ("GET", "HEAD", "OPTIONS") and not _same_origin(request):
         return _with_security_headers(Response("Cross-origin request blocked", status_code=403))

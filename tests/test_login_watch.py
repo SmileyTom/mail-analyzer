@@ -136,7 +136,18 @@ def test_admin_networks(two, monkeypatch):
                        "page_size": "50"})
     assert r.status_code == 200                                             # own display settings stay
     assert two.get("/").status_code == 200
+    # A8-10: the admin parts of pages every user has – from outside as for any user
+    from mailanalyzer.web.mcpweb import mcp_settings
+    with two.app.state.factory() as s:
+        before = mcp_settings(s)["system"]
+    two.post("/settings/ai", headers={**ORIGIN, "Accept": "application/json"},
+             data={"enabled": "on", "level": "read", "system": "" if before else "on"})
+    with two.app.state.factory() as s:
+        assert mcp_settings(s)["system"] == before
+    page = two.get("/stats/logins").text
+    assert two.get("/stats/logins").status_code == 200 and 'name="mine"' not in page   # no choice "all users"
     monkeypatch.setattr(webapp, "client_ip", lambda request: "192.168.1.1")  # at home
+    assert 'name="mine"' in two.get("/stats/logins").text
     assert two.get("/settings/security").status_code == 200
     monkeypatch.setenv("MA_ADMIN_NETWORKS", "kein-netz")                    # broken: locked, not open
     assert two.get("/settings/security", headers=nav).status_code == 403

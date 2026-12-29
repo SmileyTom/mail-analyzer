@@ -51,11 +51,15 @@ def _lower(value):
     return value.lower() if isinstance(value, str) else value
 
 
-def make_engine(url: str | URL | None = None) -> Engine:
+def make_engine(url: str | URL | None = None, statement_seconds: int = 0) -> Engine:
+    """``statement_seconds`` (PostgreSQL): the server ends a statement that runs longer. For the
+    web process, where one request must not keep a connection and a processor for minutes."""
     url = url or database_url()
     kwargs: dict = {"future": True, "pool_pre_ping": True, "hide_parameters": True}
     if str(url).startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False}
+    elif statement_seconds:
+        kwargs["connect_args"] = {"options": f"-c statement_timeout={int(statement_seconds) * 1000}"}
     engine = create_engine(url, **kwargs)
     if engine.dialect.name == "sqlite":
         @event.listens_for(engine, "connect")
@@ -178,6 +182,8 @@ def init_db(engine: Engine) -> None:
     with engine.begin() as conn:
         conn = conn.execution_options(no_rls=True)   # schema changes as the owner
         if conn.dialect.name == "postgresql":
+            # a migration may wait for the other process and build an index: no time limit here
+            conn.execute(text("SET LOCAL statement_timeout = 0"))
             conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": _MIGRATION_LOCK})
         tables = set(inspect(conn).get_table_names())
         cfg = alembic_config(conn)

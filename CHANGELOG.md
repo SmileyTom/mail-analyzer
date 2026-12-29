@@ -5,6 +5,23 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Security: a burst of sign-ins no longer stops the app.** A sign-in step opened a second
+  database connection inside the first; about thirty at once emptied the pool, and every page
+  hung for 30 seconds or answered with an error. Now at most four factors are checked at a
+  time, a failed try counts before the check (so requests sent together no longer slip past the
+  wait per user name), and a request that finds no free connection gets "busy, try again" (503).
+  Errors nobody expected carry the security headers too.
+- **Security: long header fields are cut before they are read.** A sender line, `To`, `Cc` or
+  `Subject` of 100,000 characters kept the whole process busy for minutes. A header field is
+  now read up to 10,000 characters (about 300 recipients); the original file keeps every byte.
+- **Security: the limits against guessing count an IPv6 network, not every single address.**
+- **Search:** at most 20 words and phrases per search (filters do not count); on PostgreSQL a
+  statement of the web process ends after 60 seconds (`MA_STATEMENT_SECONDS`).
+- **`MA_ADMIN_NETWORKS` also covers** the installation's switches under "AI & MCP" and the
+  sign-in statistics of all users: from elsewhere an admin has there what any user has.
+- **Fix: restoring a mail** no longer takes another mail with the same header lines and other
+  content for the one it looks for. Removing a mailbox for good answers "not found" for a
+  mailbox somebody else has.
 - **Security: a link without the two slashes is checked like any other.** `https:///host`,
   `https:/host`, `https:host` and the same with backslashes open that host in a browser; the app
   now reads them the same way, so every link check applies (other target than shown, IP address,

@@ -213,6 +213,9 @@ MEANT = {"absender": "from", "sender": "from", "empfänger": "to", "recipient": 
 
 
 MAX_QUERY = 1000      # characters of a search; NUL cannot be stored or compared in Postgres
+MAX_WORDS = 20        # words and phrases of one search: each is a condition of its own on every
+                      # mail, and a hundred of them ran for minutes or were refused (C8-01)
+TOO_MANY_WORDS = "Die Suche nimmt höchstens 20 Wörter – die weiteren zählen nicht."
 
 _KEY = re.compile(r"([^\W\d_]+):(?=\S)")
 
@@ -283,6 +286,10 @@ def parse(q: str) -> ParsedQuery:
         if meant:
             new = q[start:key.start()] + meant + q[key.end(1):i]
             out.hints.append((new, q[:start] + new + q[i:]))
+        if sum(len(alt) for alt in alts) >= MAX_WORDS:
+            if TOO_MANY_WORDS not in out.errors:
+                out.errors.append(TOO_MANY_WORDS)
+            continue
         out.parts.append(Part(start, i, "", text.strip(), neg))
         alts[-1].append(Term(text.strip()[:MAX_TERM], exact=bool(phrase), negated=neg))
         last = "word"

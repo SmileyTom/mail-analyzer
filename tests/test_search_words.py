@@ -9,6 +9,7 @@ import os
 from datetime import timedelta
 
 import pytest
+from types import SimpleNamespace
 from sqlalchemy import select, text
 
 from mailanalyzer import search, tenancy
@@ -326,3 +327,30 @@ def test_app_and_database_fold_alike(db):
     with db() as s:
         for w in words:
             assert s.scalar(text("SELECT lower(ma_fold(:w))"), {"w": w}) == search.fold(w), w
+
+
+def test_a_search_takes_twenty_words():
+    """C8-01: a hundred words were a hundred conditions on every mail."""
+    from mailanalyzer import search
+    many = search.parse(" ".join(f"wort{i}" for i in range(100)) + ' -"nicht das" from:anna@example.org')
+    assert len(many.text) == search.MAX_WORDS
+    assert many.errors == [search.TOO_MANY_WORDS]
+    assert many.filters == [("from", "anna@example.org", False)]         # filters still count
+    assert not search.parse(" ".join(f"wort{i}" for i in range(20))).errors
+
+
+@pytest.mark.skipif(not PG_URL, reason="needs MA_TEST_PG_URL")
+def test_postgres_ends_a_statement_of_the_web_process():
+    from sqlalchemy import text
+    from sqlalchemy.exc import OperationalError
+    from mailanalyzer.db import make_engine
+    from mailanalyzer.web import app as webapp
+    engine = make_engine(PG_URL, statement_seconds=1)
+    try:
+        with engine.connect() as c, pytest.raises(OperationalError) as caught:
+            c.execute(text("SELECT pg_sleep(3)"))
+    finally:
+        engine.dispose()
+    request = SimpleNamespace(url=SimpleNamespace(path="/x"), headers={"accept": "application/json"},
+                              cookies={}, state=SimpleNamespace(), app=webapp.app)
+    assert webapp._too_long(request, caught.value).status_code == 503

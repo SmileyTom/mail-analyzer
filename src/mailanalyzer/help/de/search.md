@@ -96,7 +96,8 @@ der Liste. Bei einem Tippfehler im Namen wie `form:anna` schlägt die App den pa
 
 ## Kombinieren {#kombinieren}
 
-Alles, was du eingibst, muss zutreffen. Ein paar Beispiele:
+Alles, was du eingibst, muss zutreffen. Eine Suche nimmt höchstens 20 Wörter und Wortgruppen;
+Filter zählen nicht dazu. Ein paar Beispiele:
 
 | Suche | Findet |
 |---|---|

@@ -269,13 +269,19 @@ class Restorer:
         if not uids:
             return None
         heads = client.fetch(uids, [b"BODY.PEEK[HEADER]"])
-        for uid in uids:
+
+        def like(uid) -> bool:
             head = next((v for k, v in heads.get(uid, {}).items() if k.startswith(b"BODY[HEADER")), None)
-            if head is not None and same_headers(head, raw):
-                return uid
-        for uid in uids:
+            return head is not None and same_headers(head, raw)
+
+        def lines(data: bytes) -> bytes:        # a server may store other line ends than it was given
+            return data.replace(b"\r\n", b"\n").replace(b"\r", b"\n").rstrip()
+        # the same headers are not the same mail: another program may have put a version without
+        # its attachment in their place. Only the whole content decides (B8-18); mails with the
+        # same headers are looked at first.
+        for uid in sorted(uids, key=lambda u: (not like(u), -u)):
             body = (client.fetch([uid], [b"BODY.PEEK[]"]).get(uid) or {}).get(b"BODY[]")
-            if body is not None and sha256_hex(body) == sha:
+            if body is not None and (sha256_hex(body) == sha or lines(body) == lines(raw)):
                 return uid
         return None
 

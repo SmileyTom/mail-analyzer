@@ -330,6 +330,11 @@ async def account_purge(request: Request, account_id: str):
         return gate
     form = await request.form()
     if _set_up(request, account_id):
+        # somebody else's mailbox answers like one that does not exist (C8-03)
+        me = tenancy.user_id() or tenancy.ADMIN_ID
+        if not any(a.id == account_id and (a.owner_id or tenancy.ADMIN_ID) == me
+                   for a in request.app.state.config.all_accounts):
+            raise HTTPException(404, "Konto nicht gefunden")
         raise HTTPException(409, "Postfach ist noch eingerichtet")
 
     def work() -> int | None:

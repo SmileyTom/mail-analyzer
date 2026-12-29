@@ -125,7 +125,7 @@ def _weeks(per_day):
 def logins_page(request: Request, days: int = 30, mine: int = 0):
     webapp = _webapp()
     days = days if days in PERIODS else 30
-    admin = authweb.is_admin(request)
+    admin = authweb.admin_here(request)       # from elsewhere: the own sign-ins only
     everyone = admin and not mine
     with session_scope(request.app.state.factory) as s:
         stats = loginlog.build(s, days, everyone=everyone)

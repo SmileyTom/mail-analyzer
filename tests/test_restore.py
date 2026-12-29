@@ -295,3 +295,16 @@ def test_read_only_mailbox_names_the_reason_and_the_file(web_gone):
 def test_bad_input(web_gone, body):
     assert web_gone.post("/restore", headers=ORIGIN, json=body).status_code == 400
     assert web_gone.get("/restore/nope").status_code == 404
+
+
+def test_same_headers_with_another_body_is_not_the_mail(gone, factory):
+    """B8-18: another version with the same header lines (say, the attachment taken out) lay in
+    the folder; the mail counted as put back and was nowhere on the server."""
+    reader, writer, _, svc = gone()
+    raw = make_raw(1)
+    head, _, _body = raw.partition(b"\r\n\r\n")
+    reader.add("INBOX", head + b"\r\n\r\nGanz anderer Inhalt\r\n")
+    assert again(svc, 1).done == [1]
+    assert len(reader.folders["INBOX"].messages) == 2
+    assert [w for w in writer.write_log if w[0] == "append"] and deleted(factory) == []
+

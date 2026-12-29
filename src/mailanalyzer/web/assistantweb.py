@@ -91,7 +91,7 @@ async def provider_save(request: Request):
         return RedirectResponse("/settings/ai?error=Ung%C3%BCltige+Adresse", status_code=303)
     key = str(form.get("api_key") or "").strip()
     pid = _int(form.get("id"), 0) or None
-    if not authweb.is_admin(request) and not netguard.private_allowed():
+    if not authweb.admin_here(request) and not netguard.private_allowed():
         try:
             await run_in_threadpool(netguard.check_url, base or "https://api.anthropic.com")
         except netguard.PrivateTarget as exc:
@@ -106,7 +106,7 @@ async def provider_save(request: Request):
         if p is None:
             p = AiProvider(kind=kind, created_at=utcnow(), active=active_provider(s) is None)
             s.add(p)
-        if authweb.is_admin(request):
+        if authweb.admin_here(request):
             p.shared = form.get("shared") == "on"
         p.kind, p.model, p.base_url, p.level = kind, model, base or None, level
         p.name = " ".join(str(form.get("name") or "").split())[:64] or KINDS[kind][0]
@@ -337,7 +337,7 @@ async def limits_save(request: Request):
     except ValueError:
         return RedirectResponse("/settings/ai?error=Bitte+eine+Zahl+angeben#limits", status_code=303)
     installation: dict = {}
-    if authweb.is_admin(request):
+    if authweb.admin_here(request):
         from ..assistant import LIMIT_RANGES
         for key in ("shared_per_day", *LIMIT_RANGES):
             if form.get(key) is None:

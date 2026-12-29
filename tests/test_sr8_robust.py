@@ -152,3 +152,48 @@ def test_body_with_a_charset_nobody_can_decode(charset):
            "Gruesse\r\n").encode("latin-1")
     assert parsing.summarize(raw).subject == "Hallo"
     assert "Gruesse" in parsing.extract_body(raw).text
+
+
+# --- B8-12, B8-13: long header fields ------------------------------------------------------
+def _long(name: str, value: str) -> bytes:
+    return (f"From: Anna <anna@example.org>\r\n{name}: {value}\r\nSubject: Hallo\r\n"
+            "Message-ID: <lang@example.org>\r\n\r\nText\r\n").encode()
+
+
+@pytest.mark.parametrize("raw", [
+    _long("To", '"' * 100_000 + " <x@example.org>"),
+    _long("Cc", "(" * 100_000 + " x@example.org"),
+    _long("Subject", "=?utf-8?b?w6TDtsO8?= " * 5_000),
+    ("From: " + "a" * 100_000 + " <anna@example.org>\r\nSubject: Hallo\r\n\r\nText\r\n").encode(),
+    ("From: " + "a\r\n " * 50_000 + "<anna@example.org>\r\nSubject: Hallo\r\n\r\nText\r\n").encode(),
+], ids=["to-quotes", "cc-comments", "subject-words", "from-word", "from-folded"])
+def test_a_long_header_field_is_read_in_time(raw):
+    summary = _fast(parsing.summarize, raw, limit=3.0)
+    assert summary.subject.startswith(("Hallo", "äöü"))
+    assert parsing.extract_body(raw).text.strip() == "Text"         # the body still starts where it did
+    _fast(parsing.raw_headers, raw)
+    _fast(parsing.parse_from, parsing.raw_from(raw))
+
+
+def test_a_long_sender_line_keeps_its_address_when_it_fits():
+    info = parsing.parse_from("x" * 5_000 + " <anna@example.org>")
+    assert info.addr == "anna@example.org"
+    two = parsing.parse_from("a@example.org " + "y" * 5_000 + " b@example.org")
+    assert "2 Adressen" in two.problem
+
+
+def test_three_hundred_recipients_stay_complete():
+    people = ", ".join(f"person{i}@example.org" for i in range(300))
+    raw = _long("To", people)
+    msg = parsing._parse(raw)
+    assert not any(isinstance(d, parsing.HeaderTooLong) for d in msg.defects)
+    assert dict(parsing.raw_headers(raw))["To"].endswith("person299@example.org")
+
+
+def test_a_cut_header_field_does_not_end_the_header_section():
+    raw = ("From: Anna <anna@example.org>\r\nX-Lang: " + "z" * 9_995 + "\r\n \r\n\tmehr\r\n"
+           + " " + "w" * 20_000 + "\r\nSubject: Danach\r\n\r\nText\r\n").encode()
+    msg = parsing._parse(raw)
+    assert any(isinstance(d, parsing.HeaderTooLong) for d in msg.defects)
+    assert parsing.summarize(raw).subject == "Danach"
+    assert len(str(msg["X-Lang"])) <= parsing.HEADER_MAX

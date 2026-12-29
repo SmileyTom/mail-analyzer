@@ -203,6 +203,18 @@ def network_refused(request: Request) -> Response | None:
                         f'<p><a href="/">{_html.escape(back)}</a></p></main></body></html>', status_code=403)
 
 
+def admin_here(request: Request) -> bool:
+    """An admin reaching the app from the networks in MA_ADMIN_NETWORKS (no such setting: any
+    admin). For the admin parts of pages every user has: from elsewhere an admin's session
+    changes there what any user's does and no more – a stolen one must not set a provider for
+    everybody or read everybody's sign-ins (A8-10)."""
+    if not is_admin(request):
+        return False
+    nets = _admin_networks()
+    return nets is None or getattr(request.state, "auth_mode", "none") == "none" \
+        or _webapp().client_ip(request) in nets
+
+
 def require_admin(request: Request) -> Response | None:
     """System settings, users, backup, protection level: admins only."""
     if is_admin(request):
@@ -443,12 +455,51 @@ def send_alert(request: Request) -> None:
         secalerts.notify(request.app.state.factory, request.app.state.config.data_dir, alert_id)
 
 
+# Factors checked at the same time, by sign-in and by unlocking together. Each check holds a
+# database connection and a password check about 32 MB: a burst of sign-ins must neither empty
+# the pool for everybody else nor take the memory of a small server (A8-01, A8-02, C8-05).
+CHECKS_AT_ONCE = 4
+CHECK_WAIT = 3.0            # seconds a step waits for its turn
+_checks = threading.BoundedSemaphore(CHECKS_AT_ONCE)
+BUSY = "Gerade melden sich viele an – bitte gleich noch einmal versuchen."
+
+
+class _Refused(Exception):
+    """A login step ends with this message: raised inside the database session, answered after
+    it is closed – the login page opens a session of its own (A8-01)."""
+
+
+def _turn(request: Request) -> bool:
+    """Wait for a free check. False: none came free – counted against the address, so whoever
+    floods the sign-in is locked out like after wrong passwords."""
+    if _checks.acquire(timeout=CHECK_WAIT):
+        return True
+    webapp = _webapp()
+    webapp._record_failure(webapp.client_ip(request), time.monotonic())
+    return False
+
+
 def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_reply: bool = False,
              username: str = "", unlock=None):
     """Run one login step. ``verify(s)`` returns True when the factor is valid;
     it runs as the user who logs in (their factors only). ``unlock(s, uid, row,
     token)`` runs after a valid factor and may open the user's key ring
     (keysweb). Returns a redirect (or JSON for passkeys)."""
+    def refuse(msg: str, status: int = 429):
+        return JSONResponse({"error": msg}, status_code=status) if json_reply else \
+            _login_page(request, nxt, reauth, msg, status=status)
+    if not _turn(request):
+        return refuse(BUSY, 503)
+    try:
+        return _advance_step(request, factor, verify, nxt, reauth, json_reply, username, unlock)
+    except _Refused as exc:
+        return refuse(str(exc))
+    finally:
+        _checks.release()
+
+
+def _advance_step(request: Request, factor: str, verify, nxt: str, reauth: str, json_reply: bool,
+                  username: str, unlock):
     webapp = _webapp()
     ip = webapp.client_ip(request)
     name_key = "user:" + username.strip().lower()[:64] if username.strip() else None
@@ -462,9 +513,7 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
                                or (ipuser_key and webapp._blocked(ipuser_key, _t.monotonic())))):
         msg = (f"Zu viele falsche Passwörter – bitte {int(wait) + 1} Sekunden warten." if wait else
                "Zu viele fehlgeschlagene Anmeldungen – bitte später erneut versuchen.")
-        if json_reply:
-            return JSONResponse({"error": msg}, status_code=429)
-        return _login_page(request, nxt, reauth, msg, status=429)
+        raise _Refused(msg)
     token = None
     known_as = ""
     fail_uid = 0
@@ -472,6 +521,7 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
     notice_waiting = False
     denied = None
     flow_sid, done_before, risk_before = "", [], None
+    counted: list[tuple[str, float]] = []       # failures counted before the check (A8-02)
     with session_scope(_factory(request)) as s:
         settings = auth.load_settings(s)
         if settings is None or settings.level == "none":
@@ -508,20 +558,24 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
             if real and "user:" + real != name_key:
                 name_key = "user:" + real
                 ipuser_key = webapp.ip_user_key(ip, real)
-                known_real = webapp.known_device(request, real)
+                known_real = webapp.known_device(request, real, s)
                 wait = 0 if known_real else webapp.user_wait(name_key, _t.monotonic())
                 if wait or (not known_real and webapp._blocked(ipuser_key, _t.monotonic())):
-                    msg = (f"Zu viele falsche Passwörter – bitte {int(wait) + 1} Sekunden warten." if wait else
-                           "Zu viele fehlgeschlagene Anmeldungen – bitte später erneut versuchen.")
-                    return JSONResponse({"error": msg}, status_code=429) if json_reply else \
-                        _login_page(request, nxt, reauth, msg, status=429)
+                    raise _Refused(
+                        f"Zu viele falsche Passwörter – bitte {int(wait) + 1} Sekunden warten." if wait else
+                        "Zu viele fehlgeschlagene Anmeldungen – bitte später erneut versuchen.")
         ok = False
         factor_key = f"uid:{uid}" if uid and factor != "password" else None
         if factor_key and webapp._blocked(factor_key, _t.monotonic()):
             # second factor guessed too often for this user (needs the password, so no lock-out risk)
-            msg = "Zu viele falsche Codes – bitte später erneut versuchen."
-            return JSONResponse({"error": msg}, status_code=429) if json_reply else \
-                _login_page(request, nxt, reauth, msg, status=429)
+            raise _Refused("Zu viele falsche Codes – bitte später erneut versuchen.")
+        # counted before the check, taken back when the factor is right: requests arriving
+        # together each see the ones before them and do not slip past the limits (A8-02)
+        for key in ((name_key, ipuser_key) if factor == "password" else (factor_key,)):
+            if key:
+                at = _t.monotonic()
+                webapp._record_failure(key, at)
+                counted.append((key, at))
         with tenancy.as_user(uid or 0):
             if uid is None:
                 pass   # several users: the password (with user name) comes first
@@ -548,6 +602,9 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
                     flow["done"].pop()
                     flow.pop("risk", None)
                     ok, denied = False, rating
+        if ok:
+            for key, at in counted:
+                webapp._take_back(key, at)
         if ok and uid:
             flow["user"] = uid
             if unlock is not None:
@@ -591,12 +648,10 @@ def _advance(request: Request, factor: str, verify, nxt: str, reauth: str, json_
     send_alert(request)
     if failure:
         webapp._record_failure(ip, _t.monotonic())
-        if name_key and factor == "password":
-            webapp._record_failure(name_key, _t.monotonic())
-        if ipuser_key:
-            webapp._record_failure(ipuser_key, _t.monotonic())
-        if factor_key:
-            webapp._record_failure(factor_key, _t.monotonic())
+        have = {key for key, _at in counted}    # the others were counted before the check
+        for key in (name_key if factor == "password" else None, ipuser_key, factor_key):
+            if key and key not in have:
+                webapp._record_failure(key, _t.monotonic())
         request.state.login_failed = True       # the middleware waits (same pace as Basic auth)
         webapp.auth_log.warning("failed %s from %s", factor, ip)
         agent = request.headers.get("user-agent", "")
@@ -848,12 +903,18 @@ def _unlock_step(request: Request, factor: str, verify, json_reply: bool = False
         msg = "Zu viele fehlgeschlagene Anmeldungen – bitte später erneut versuchen."
         return (JSONResponse({"error": msg}, status_code=429) if json_reply
                 else RedirectResponse(again + urlencode({"error": msg}), status_code=303))
-    with session_scope(_factory(request)) as s:
-        allowed = sec_factors(s)
-        ok = (factor in allowed or (factor == "recovery" and any(f in ("totp", "passkey") for f in allowed))) \
-            and verify(s)
-        if ok and after is not None:
-            after(s)
+    if not _turn(request):
+        return (JSONResponse({"error": BUSY}, status_code=503) if json_reply
+                else RedirectResponse(again + urlencode({"error": BUSY}), status_code=303))
+    try:
+        with session_scope(_factory(request)) as s:
+            allowed = sec_factors(s)
+            ok = (factor in allowed or (factor == "recovery" and any(f in ("totp", "passkey") for f in allowed))) \
+                and verify(s)
+            if ok and after is not None:
+                after(s)
+    finally:
+        _checks.release()
     if not ok:
         webapp._record_failure(ip, time.monotonic())
         webapp._record_failure(user_key, time.monotonic())

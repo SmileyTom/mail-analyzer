@@ -196,7 +196,7 @@ async def ai_settings_save(request: Request):
     enabled = form.get("enabled") == "on"
     with session_scope(request.app.state.factory) as s:
         system = None
-        if authweb.is_admin(request):
+        if authweb.admin_here(request):
             # one user: one switch; several: the admin also decides for the installation
             system = (form.get("system") == "on") if auth.multi_user(s) else (enabled or mcp_settings(s)["system"])
         save_mcp(s, enabled, level, form.get("allow_tags") == "on", system)

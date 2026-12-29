@@ -1199,3 +1199,33 @@ def test_restoring_runs_as_its_user(two):
     with state.factory() as s:
         assert s.get(MessageUserState, (2, anna["message"])).deleted_on_server_at is None
         assert s.get(MessageUserState, (1, anna["message"])).deleted_on_server_at is not None
+
+
+def test_a_burst_of_wrong_passwords_is_counted_and_harms_nobody_else(two):
+    """A8-01, A8-02, C8-05: thirty wrong passwords at once emptied the connection pool (500 for
+    everybody) and ran past the wait per user name, which was read before any of them counted."""
+    from concurrent.futures import ThreadPoolExecutor
+    from mailanalyzer.web import app as webapp, authweb
+    webapp._failures.clear()
+    webapp._lockouts.clear()
+    wrong = {"username": NAMES[2], "password": "falsch", "next": "/"}
+
+    def guess(_n):
+        c = TestClient(two.app, follow_redirects=False)      # no "with": the app is already up
+        return c.post("/login/password", headers=ORIGIN, data=wrong).status_code
+    with ThreadPoolExecutor(30) as pool:
+        codes = list(pool.map(guess, range(30)))
+    assert set(codes) <= {303, 429, 503}, codes
+    # checked at all: the free tries plus those that were in the check at the same moment
+    assert codes.count(303) <= webapp.USER_FREE_FAILURES + authweb.CHECKS_AT_ONCE, codes
+    assert authweb._checks.acquire(blocking=False)          # every turn was given back
+    authweb._checks.release()
+    webapp._failures.clear()
+    webapp._lockouts.clear()
+
+
+def test_purge_does_not_tell_whether_somebody_else_has_the_mailbox(two):
+    """C8-03: 409 "still set up" for another user's mailbox, 404 for one nobody has."""
+    assert two.post("/settings/accounts/box1/purge", headers=ORIGIN, follow_redirects=False).status_code == 409
+    assert two.post("/settings/accounts/box2/purge", headers=ORIGIN, follow_redirects=False).status_code == 404
+    assert two.post("/settings/accounts/nobody/purge", headers=ORIGIN, follow_redirects=False).status_code == 404

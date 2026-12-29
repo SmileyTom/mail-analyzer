@@ -108,7 +108,11 @@ phone over mobile data: the session should show your public mobile address marke
 * **`MA_ADMIN_NETWORKS`** (off by default): the security area, the user administration and
   admin settings only from these networks, for example `192.168.1.0/24,100.64.0.0/10` (home
   network and the VPN range). Everybody can still sign in and read mail from anywhere. A value
-  that cannot be read locks these areas instead of opening them.
+  that cannot be read locks these areas instead of opening them. From elsewhere an admin also
+  cannot change the installation's AI and MCP settings and sees only the own sign-ins.
+* **`MA_STATEMENT_SECONDS`** (60; PostgreSQL only): the database ends a statement of the web
+  process that runs longer, so that one request cannot keep a connection and a processor for
+  minutes. `0` switches the limit off. Worker and backup are not limited.
 
 Slow clients that send a request byte by byte (Slowloris) are the proxy's job:
 keep its read timeouts on – with Apache `mod_reqtimeout` (`RequestReadTimeout`,

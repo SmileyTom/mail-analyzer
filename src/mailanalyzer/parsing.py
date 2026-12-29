@@ -91,11 +91,48 @@ def _cap_parts(raw: bytes) -> tuple[bytes, bool]:
     return raw, False
 
 
+class HeaderTooLong(MessageDefect):
+    """A header field longer than HEADER_MAX: read up to there."""
+
+
+# One header field as it is read, unfolded. Python's parser and the address functions need
+# time that grows with the square of the length for some input (a To of 20,000 quotation
+# marks: seconds, 100,000: minutes, with the whole process standing still – B8-12, B8-13).
+# 10,000 characters hold about 300 recipients; the original file keeps every byte.
+HEADER_MAX = 10_000
+
+
+def _cap_headers(raw: bytes) -> tuple[bytes, bool]:
+    """``raw`` with every header field cut after HEADER_MAX bytes – first cut, then parse."""
+    m = _HEADER_END.search(raw)
+    end = len(raw) if m is None else m.start()
+    if end <= HEADER_MAX:
+        return raw, False
+    out, size, cut = [], 0, False
+    for line in raw[:end].splitlines(keepends=True):
+        if line[:1] not in (b" ", b"\t"):
+            size = 0                                    # a new field
+        room = HEADER_MAX - size
+        if len(line) > room:
+            cut = True
+            text = line.rstrip(b"\r\n")
+            kept = text[:max(room, 0)]
+            if not kept.strip():                        # nothing left of this line: an empty one
+                continue                                # would end the header section
+            line = kept + line[len(text):]
+        size += len(line)
+        out.append(line)
+    return b"".join(out) + raw[end:], cut
+
+
 def _parse(raw: bytes) -> Message:
+    raw, long_header = _cap_headers(raw)
     raw, capped = _cap_parts(raw)
     msg = _parse_all(raw)
     if capped:
         msg.defects.append(TooManyParts(f"more than {MAX_PARTS} MIME parts"))
+    if long_header:
+        msg.defects.append(HeaderTooLong(f"a header field longer than {HEADER_MAX} bytes"))
     return msg
 
 
@@ -141,6 +178,17 @@ def _header(msg: Message, name: str) -> str:
 _ENCODED_WORD = re.compile(r"=\?[^?\s]+\?[qQbB]\?[^?\s]*\?=")
 _ADDR_SPEC = re.compile(r"^[^\s@<>\"(),;:\[\]\\]+@[^\s@<>\"(),;:\[\]\\]+$")
 _ADDR_TOKEN = re.compile(r"[^\s@<>\"(),;:\[\]\\]+@[^\s@<>\"(),;:\[\]\\]+")
+_ADDR_RUN = re.compile(r"[^\s<>\"(),;:\[\]\\]+")
+
+
+def _addr_tokens(text: str) -> list[str]:
+    """What ``_ADDR_TOKEN.findall`` finds, in time that grows with the length: the expression
+    alone tries every start in a long word without an @ and reads to its end each time (B8-12)."""
+    out = []
+    for run in _ADDR_RUN.findall(text):
+        if "@" in run:
+            out.extend(_ADDR_TOKEN.findall(run))
+    return out
 
 
 @dataclass
@@ -179,7 +227,7 @@ def parse_from(value: str | None) -> FromInfo:
     else:
         # not a clean single address: take the one real address token outside encoded words
         plain = _ENCODED_WORD.sub(" ", raw)
-        tokens = [t.strip("<>") for t in _ADDR_TOKEN.findall(plain)]
+        tokens = [t.strip("<>") for t in _addr_tokens(plain)]
         if not tokens:      # "root", "Max Mustermann": nothing to check, but no second sender either (K40)
             return FromInfo(name=decode_header_value(raw)[:500], addr="", problem=NO_DOMAIN)
         if len({t.lower() for t in tokens}) != 1:
@@ -191,7 +239,7 @@ def parse_from(value: str | None) -> FromInfo:
                         problem="Absenderzeile nicht nach Standard aufgebaut")
     # an encoded word that decodes to an address pretends to be the sender
     def addrs_in(text: str) -> set[str]:
-        return {t.lower().strip("<>") for t in _ADDR_TOKEN.findall(text)}
+        return {t.lower().strip("<>") for t in _addr_tokens(text)}
     hidden = addrs_in(decode_header_value(raw)) - addrs_in(_ENCODED_WORD.sub(" ", raw))
     if hidden - {info.addr}:
         info.problem = "Absenderzeile enthält eine kodierte zweite Adresse"
@@ -325,7 +373,8 @@ def raw_headers(raw: bytes) -> list[tuple[str, str]]:
     for name, value in msg.raw_items():
         value = value.encode("ascii", "surrogateescape").decode("utf-8", "replace") \
             if isinstance(value, str) else str(value)
-        fields.append((name.strip(), _FOLD.sub(" ", value).strip()))
+        # no reader of these values gets more than the mail parser itself (HEADER_MAX)
+        fields.append((name.strip(), _FOLD.sub(" ", value[:HEADER_MAX]).strip()))
     return fields
 
 

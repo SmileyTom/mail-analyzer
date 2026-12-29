@@ -377,3 +377,22 @@ def test_security_unlock_with_password_when_no_second_factor(web):
     assert 'name="password"' in web.get("/settings/security", headers={"sec-fetch-mode": "navigate"}).text
     r = web.post("/settings/security/unlock/password", headers=ORIGIN, data={"password": PW})
     assert r.url.path == "/settings/security"
+
+
+def test_ipv6_addresses_of_one_network_share_a_counter():
+    """A8-08: every IPv6 address had a counter of its own – as many tries as addresses."""
+    import time
+    from mailanalyzer.web import app as webapp
+    webapp._failures.clear()
+    assert webapp._net("2001:db8:1:2:aaaa::1") == webapp._net("2001:db8:1:2:bbbb::9") == "2001:db8:1:2::/64"
+    assert webapp._net("2001:db8:1:3::1") != webapp._net("2001:db8:1:2::1")
+    assert webapp._net("192.0.2.7") == "192.0.2.7" and webapp._net("::ffff:192.0.2.7") == "::ffff:192.0.2.7"
+    assert webapp._net("user:anna") == "user:anna" and webapp._net("uid:2") == "uid:2"
+    now = time.monotonic()
+    for i in range(webapp.LOGIN_MAX_FAILURES):
+        webapp._record_failure(f"2001:db8:1:2::{i + 1:x}", now)
+    assert webapp._blocked("2001:db8:1:2:ffff::1", now)
+    assert not webapp._blocked("2001:db8:1:3::1", now)
+    assert webapp.ip_user_key("2001:db8:1:2::5", "Anna") == "ipuser:2001:db8:1:2::/64|anna"
+    webapp._failures.clear()
+    webapp._lockouts.clear()
