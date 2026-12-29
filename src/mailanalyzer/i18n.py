@@ -2094,6 +2094,7 @@ EN.update({  # 1.8.0: AI as a second opinion on sign-ins
     'Gibt {name} Tags mit, werden sie zu deinen eigenen Tags gleichen Namens. Ausgeschaltet kommen Kontakte ohne Tags an; was schon da ist, bleibt.': 'If {name} passes tags along, they become your own tags of the same name. Switched off, contacts arrive without tags; what is there already stays.',
     'Erneut anfragen': 'Ask again',
     'Du bist noch mit niemandem verbunden. Um diesen Kontakt mit einem anderen Benutzer zu teilen, fragst du zuerst einmal an:': 'You are not connected with anybody yet. To share this contact with another user, you ask once first:',
+    'Länger geht nicht: Der Name hat höchstens 64 Zeichen.': 'It cannot be longer: the name has at most 64 characters.',
     'Gerätepasswort aus einem anderen Land benutzt': 'Device password used from another country',
     'Ein Gerätepasswort wurde aus einem anderen Land benutzt': 'A device password was used from another country',
     'Warst du das nicht? Entferne das Gerät in den Einstellungen.': 'Was that not you? Remove the device in the settings.',

@@ -5,6 +5,8 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **A full name field says so.** The names of a device, a calendar subscription and a shortcut end
+  after 64 characters; the page now says that when the field is full instead of stopping silently.
 - **Larger targets on the phone.** In the Shuttle viewer the arrows lie on the edges of the picture
   and are 44 px wide, so the picture uses the full width. *Refresh* and the “×” that removes a file
   from the list are easier to hit, and the bar of letters beside the address book also reacts a

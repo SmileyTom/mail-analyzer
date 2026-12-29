@@ -47,7 +47,7 @@
     {% endfor %}
     <form method="post" action="/settings/devices" class="s-card add dev-new">
       <label for="dev-name"><strong>{{ _("Gerät hinzufügen") }}</strong></label>
-      <input type="text" id="dev-name" name="name" maxlength="64" required placeholder="{{ _("zum Beispiel: Telefon von Anna") }}" autocomplete="off">
+      <input type="text" id="dev-name" name="name" maxlength="64" data-full="{{ _("Länger geht nicht: Der Name hat höchstens 64 Zeichen.") }}" required placeholder="{{ _("zum Beispiel: Telefon von Anna") }}" autocomplete="off">
       <button type="submit" class="primary">{{ _("Passwort erzeugen") }}</button>
     </form>
   </div>
@@ -90,7 +90,7 @@
     {% endfor %}
     <form method="post" action="/settings/devices/calendar" class="s-card add dev-new">
       <label for="cal-name"><strong>{{ _("Abo hinzufügen") }}</strong></label>
-      <input type="text" id="cal-name" name="name" maxlength="64" required placeholder="{{ _("zum Beispiel: Kalender am Telefon") }}" autocomplete="off">
+      <input type="text" id="cal-name" name="name" maxlength="64" data-full="{{ _("Länger geht nicht: Der Name hat höchstens 64 Zeichen.") }}" required placeholder="{{ _("zum Beispiel: Kalender am Telefon") }}" autocomplete="off">
       <button type="submit" class="primary">{{ _("Adresse erzeugen") }}</button>
     </form>
   </div>
@@ -121,7 +121,7 @@
     {% endfor %}
     <form method="post" action="/settings/devices/shuttle" class="s-card add dev-new">
       <label for="drop-name"><strong>{{ _("Kurzbefehl hinzufügen") }}</strong></label>
-      <input type="text" id="drop-name" name="name" maxlength="64" required placeholder="{{ _("zum Beispiel: Teilen am Telefon") }}" autocomplete="off">
+      <input type="text" id="drop-name" name="name" maxlength="64" data-full="{{ _("Länger geht nicht: Der Name hat höchstens 64 Zeichen.") }}" required placeholder="{{ _("zum Beispiel: Teilen am Telefon") }}" autocomplete="off">
       <button type="submit" class="primary">{{ _("Passwort erzeugen") }}</button>
     </form>
   </div>

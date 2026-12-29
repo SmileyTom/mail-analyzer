@@ -2852,6 +2852,18 @@
     list.forEach(function (r, i) { rows.appendChild(r); r.classList.toggle("more", i >= top); });
     setCookie("ma_tagsort", byName ? "name" : "count");
   });
+  // A field that is full says so (data-full): the browser stops at maxlength without a word.
+  document.addEventListener("input", function (ev) {
+    const el = ev.target, text = el.dataset && el.dataset.full;
+    if (!text) return;
+    let note = el.nextElementSibling;
+    if (!note || !note.classList.contains("full-note")) {
+      note = document.createElement("span"); note.className = "full-note small muted"; note.setAttribute("role", "status");
+      el.after(note);
+    }
+    note.textContent = el.value.length >= el.maxLength ? text : "";
+    note.hidden = !note.textContent;
+  });
   document.addEventListener("input", function (ev) {
     if (!ev.target.matches(".sidebar .tag-filter")) return;
     const group = ev.target.closest(".tag-group"), q = tagKey(ev.target.value.trim());
