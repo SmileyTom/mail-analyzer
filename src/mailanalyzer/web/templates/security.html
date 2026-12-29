@@ -108,7 +108,7 @@
 
   {% if ha %}
   <h3 class="s-section" id="ha">{{ _("3. Anmeldung über Home Assistant") }}</h3>
-  <div class="warn">{{ _("Wer sich so anmeldet, ist nur so gut geschützt wie die Anmeldung bei Home Assistant – und jeder Admin dort kann Apps installieren. Zählt Home Assistant als ganze Anmeldung, reicht eine noch gültige Home-Assistant-Sitzung für den Zugang zu den Mails.") }} <a href="/help/app-security#home-assistant">{{ _("Mehr dazu in der Hilfe") }}</a></div>
+  <div class="warn">{{ _("Mit „Ganze Anmeldung“ kommt an deine Mails, wer in Home Assistant angemeldet ist oder dort Apps einrichten darf. Lass deshalb „Ein Faktor“ und schütze die Admin-Konten dort mit zwei Faktoren.") }} <a href="/help/app-security#home-assistant">{{ _("Mehr dazu in der Hilfe") }}</a></div>
   {% if ha.switch == "off" %}<div class="notice">{{ _("Mit MA_HA_LOGIN=off in der .env ist die Anmeldung über Home Assistant abgeschaltet, egal was hier steht.") }}</div>{% endif %}
   <form method="post" action="/settings/security/ha" class="ask-confirm" data-confirm="{{ _("Einstellungen der Anmeldung über Home Assistant speichern?") }}">
     {% call kit.group(_("Home Assistant"), note=_("Die Home-Assistant-App signiert ein Einmal-Token mit ihrem privaten Schlüssel; hier steht nur der öffentliche.")) %}

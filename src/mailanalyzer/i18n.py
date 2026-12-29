@@ -169,7 +169,7 @@ EN: dict[str, str] = {
     'ändern': 'change',
     'API-Schlüssel ungültig': 'Invalid API key',
     'Zu viele Anfragen – bitte kurz warten': 'Too many requests – please wait a moment',
-    'Anthropic nicht erreichbar': 'Anthropic not reachable',
+    'KI-Anbieter nicht erreichbar': 'AI provider not reachable',
     'Adresse des Servers fehlt': 'Server address missing',
     'Zeitüberschreitung': 'Timeout',
     '0 = ohne Grenze': '0 = no limit',
@@ -2510,8 +2510,8 @@ EN.update({
     "Höchstens {n} Sekunden.": "At most {n} seconds.",
     "Verknüpfen": "Link",
     "Verknüpfte Home-Assistant-Benutzer": "Linked Home Assistant users",
-    "Wer sich so anmeldet, ist nur so gut geschützt wie die Anmeldung bei Home Assistant – und jeder Admin dort kann Apps installieren. Zählt Home Assistant als ganze Anmeldung, reicht eine noch gültige Home-Assistant-Sitzung für den Zugang zu den Mails.":
-        "Whoever signs in this way is only as well protected as the Home Assistant sign-in – and every admin there can install apps. If Home Assistant counts as the whole sign-in, a still valid Home Assistant session is enough to reach the mail.",
+    "Mit „Ganze Anmeldung“ kommt an deine Mails, wer in Home Assistant angemeldet ist oder dort Apps einrichten darf. Lass deshalb „Ein Faktor“ und schütze die Admin-Konten dort mit zwei Faktoren.":
+        "With “Whole sign-in”, anyone who is signed in to Home Assistant or may set up apps there gets to your mail. So keep “One factor” and protect the admin accounts there with two factors.",
     "Wie viel die Anmeldung über Home Assistant zählt": "How much the sign-in through Home Assistant counts",
     "Öffentlicher Schlüssel (Ed25519)": "Public key (Ed25519)",
     "über Home Assistant": "through Home Assistant",

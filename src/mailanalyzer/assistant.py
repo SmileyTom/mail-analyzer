@@ -574,7 +574,7 @@ def _anthropic_unreachable(exc) -> AssistantError:
     cause = exc.__cause__
     while cause is not None and not isinstance(cause, AssistantError):
         cause = cause.__cause__
-    return cause if isinstance(cause, AssistantError) else AssistantError("Anthropic nicht erreichbar")
+    return cause if isinstance(cause, AssistantError) else AssistantError("KI-Anbieter nicht erreichbar")
 
 
 def _api_detail(body) -> str:

@@ -156,12 +156,10 @@ Browser damit zur App. Das ist **standardmäßig aus**; ein Admin schaltet es un
 [Einstellungen → Sicherheit](/settings/security#ha) ein.
 
 [[warn]]
-Die Anmeldung über Home Assistant ist nur so sicher wie die Anmeldung bei Home Assistant selbst.
-Dort bleibt man meist sehr lange angemeldet, und **jeder Admin in Home Assistant kann Apps
-installieren** – und damit Tokens ausstellen. Zählt Home Assistant als ganze Anmeldung, kommt an
-deine Mails, wer eine noch gültige Home-Assistant-Sitzung hat, etwa auf einem liegen gelassenen
-Tablet. Lass deshalb die Voreinstellung „Ein Faktor“ und schalte in Home Assistant die
-Zwei-Faktor-Anmeldung für alle Admins ein.
+Mit „Ganze Anmeldung“ kommt an deine Mails, wer in Home Assistant angemeldet ist – etwa auf einem
+liegen gelassenen Tablet – oder wer dort Apps einrichten darf, denn eine App stellt die Tokens
+aus. Lass deshalb die Voreinstellung „Ein Faktor“ und schütze die Admin-Konten in Home Assistant
+mit zwei Faktoren.
 [[/warn]]
 
 Wie viel sie zählt, stellst du ein:

@@ -151,12 +151,9 @@ This is **off by default**; an admin turns it on under
 [Settings → Security](/settings/security#ha).
 
 [[warn]]
-Signing in through Home Assistant is only as safe as the sign-in to Home Assistant itself. You
-usually stay signed in there for a very long time, and **every admin in Home Assistant can
-install apps** – and with that, issue tokens. If Home Assistant counts as the whole sign-in,
-anyone with a still valid Home Assistant session – say on a tablet left lying around – gets to
-your mail. So keep the default "One factor" and turn on two-factor sign-in in Home Assistant for
-every admin.
+With "Whole sign-in", anyone who is signed in to Home Assistant – say on a tablet left lying
+around – or who may set up apps there gets to your mail, because an app issues the tokens. So
+keep the default "One factor" and protect the admin accounts in Home Assistant with two factors.
 [[/warn]]
 
 You choose how much it counts:

@@ -20,7 +20,9 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - **Texts:** *About* names the connections the app makes by default (mail servers, DNS, sender
   domains for MTA-STS and brand logos, country and network data), `SECURITY.md` lists the last one
   too. Hints on encrypted mail and the help say what a program needs to read it. The example of
-  an AI question uses a fictional network operator.
+  an AI question uses a fictional network operator. The warning on signing in through Home Assistant
+  says what to do: keep *One factor* and protect the admin accounts there with two factors. An
+  unreachable AI provider is reported as such, without a name.
 - **Help: a picture of the backup section.** The help page on backups shows the status page with
   last run, last verification and the full backup.
 - **A full name field says so.** The names of a device, a calendar subscription and a shortcut end
