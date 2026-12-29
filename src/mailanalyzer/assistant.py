@@ -588,7 +588,7 @@ def _api_detail(body) -> str:
 
 def _anthropic_status(exc) -> "AssistantError":
     detail = _api_detail(exc.body)
-    return AssistantError(f"Anthropic meldet {exc.status_code}" + (f": {detail}" if detail else ""))
+    return AssistantError(f"KI-Anbieter meldet {exc.status_code}" + (f": {detail}" if detail else ""))
 
 
 def _anthropic_kwargs(model: str) -> dict:
