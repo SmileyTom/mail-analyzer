@@ -1647,6 +1647,8 @@ a.ab-f:hover, summary.ab-f:hover { border-color: var(--muted); color: var(--fg);
   .ab-bar { position: fixed; top: auto; bottom: 12px; right: 2px; height: min(70vh, 520px); width: 22px; flex-direction: column; padding: 6px 0;
     border-radius: var(--r-pill); background: color-mix(in srgb, var(--bg2) 88%, transparent); touch-action: none; }
   .ab-bar a { padding: 0; line-height: 1; font-size: 0.7143rem; display: flex; align-items: center; justify-content: center; }
+  .ab-bar::before { content: ""; position: absolute; inset: 0 0 0 -18px; }      /* a wider strip for the finger; the letters stay where they are */
+  .ab-bar a { position: relative; }
   .contacts:has(.ab-bar) :is(.ab-list, .ab-top, .ab-io, .ab-view, .ab-bulk-bar) { margin-right: 14px; }
   .ab-list.with-bar .ab-letter { top: -16px; }
 }
@@ -1971,7 +1973,7 @@ table.grid.alerts tr.sev-warn td:first-child { border-left: 4px solid var(--caut
 .sh-queue li.bad { border-color: var(--err); }
 .sh-queue li.bad .sh-note { color: var(--err); }
 .sh-queue progress { width: 140px; accent-color: var(--accent); }
-.sh-queue .sh-del { margin-left: auto; font-size: var(--fs-l); line-height: 1; padding: 0 6px; text-decoration: none; }
+.sh-queue .sh-del { margin: -5px -8px -5px auto; min-width: 40px; min-height: 36px; font-size: var(--fs-l); line-height: 1; padding: 0 6px; text-decoration: none; }
 .sh-name { overflow-wrap: anywhere; font-weight: 600; }
 .sh-to { border: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .sh-to legend { float: left; margin-right: 6px; padding: 0; font-weight: 600; }
@@ -2067,7 +2069,13 @@ dialog.sh-viewer::backdrop { background: rgba(0, 0, 0, .6); }
 .sh-viewer-pdf iframe { display: block; width: 100%; height: 0; border: 0; }
 .sh-viewer-pdf .pdf-bar, .sh-viewer-pdf p { padding: 6px 10px; margin: 0; }
 .sh-viewer-note { max-width: 36em; text-align: center; padding: 0 16px; }
-@media (max-width: 640px) { .sh-viewer-nav { font-size: 30px; padding: 12px 4px; } }
+/* phone: the arrows lie on the picture's edges, so they can be 44 px wide without taking room from it */
+@media (max-width: 640px) {
+  .sh-viewer-stage { grid-column: 1 / -1; }
+  .sh-viewer-nav { z-index: 1; font-size: 30px; padding: 0; width: 44px; height: 72px; background: rgba(0, 0, 0, .35); }
+  .sh-viewer-nav.prev { border-radius: 0 var(--r-s) var(--r-s) 0; }
+  .sh-viewer-nav.next { border-radius: var(--r-s) 0 0 var(--r-s); }
+}
 
 /* Shuttle: blocked files, the admin's patterns */
 .sh-files li.sh-blocked .sh-name { text-decoration: line-through; font-weight: 400; }
@@ -2216,6 +2224,7 @@ html.sh-uploading .topbar::before { content: ""; position: absolute; left: 0; bo
 .sh-sync { border: 0; background: none; color: var(--muted); padding: 4px; border-radius: var(--r-s); cursor: pointer; line-height: 0; }
 .sh-sync:hover { color: var(--fg); }
 .sh-sync .ic { width: 18px; height: 18px; }
+@media (max-width: 760px) { .sh-sync { padding: 11px; margin: -7px -4px; } }
 .sh-chat > h1 .sh-sync-top { vertical-align: middle; }
 .sh-syncing .sh-sync .ic { animation: sh-turn 0.9s linear infinite; }
 @keyframes sh-turn { to { transform: rotate(360deg); } }

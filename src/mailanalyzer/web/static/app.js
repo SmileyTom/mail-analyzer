@@ -3308,14 +3308,17 @@
       const above = getComputedStyle(bar).position === "sticky" ? bar.offsetHeight : 0;
       page.scrollTop += head.nextElementSibling.getBoundingClientRect().top - head.offsetHeight - above - page.getBoundingClientRect().top;
     };
+    const at = function (y) {
+      const el = document.elementFromPoint(bar.getBoundingClientRect().left + bar.offsetWidth / 2, y);
+      return el && el.closest(".ab-bar a");
+    };
     bar.addEventListener("click", function (ev) {
-      const a = ev.target.closest("a");
+      const a = ev.target.closest("a") || at(ev.clientY);      // beside a letter (the wider strip on the phone): the one at that height
       if (a) { ev.preventDefault(); go(a); }
     });
     bar.addEventListener("touchmove", function (ev) {
-      const t = ev.touches[0], el = document.elementFromPoint(bar.getBoundingClientRect().left + bar.offsetWidth / 2, t.clientY);
       ev.preventDefault();
-      go(el && el.closest(".ab-bar a"));
+      go(at(ev.touches[0].clientY));
     }, { passive: false });
   }
 
