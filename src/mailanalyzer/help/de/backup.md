@@ -139,6 +139,8 @@ die Seite länger nicht nachladen – du bist abgemeldet, die App startet neu �
 und der Punkt wird grau, damit ein altes Grün nicht beruhigt.
 
 
+[[shot:backup-status|Der Backup-Bereich der Statusseite: Zielordner, letzter Lauf, letzte Prüfung, Vollbackup mit Wiederherstellungstest und die Knöpfe]]
+
 ## Vollbackup der Installation {#vollbackup}
 
 Die Archive der Postfächer sichern die Mails. Alles andere steht in der Datenbank der App: die

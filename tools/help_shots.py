@@ -117,6 +117,8 @@ SHOTS: dict[str, dict] = {
     "login-protection-ai": dict(url="/settings/security", ui=dict(view="expert"),
                                 crop=['form[action="/settings/security/protection"] > div.s-group:nth-of-type(2)'],
                                 view_size=(1100, 5200)),
+    "backup-status": dict(url="/status", ui=dict(view="expert"),
+                          crop=["h2#backup", ".backup-sum", ".backup-cards", ".backup-actions"], view_size=(1100, 1600)),
     "login-stats": dict(url="/stats/logins?days=30", ui=dict(view="expert"), crop=[".kpis", ".dash-grid"],
                         view_size=(1200, 1100), scale=1.25),
 }
@@ -182,6 +184,57 @@ def login_history(url: str, token: str) -> None:
         p.countries = ["DE", "AT"]
         loginlog.save_protection(s, p)
         s.commit()
+
+def backup_history(url: str, config) -> None:
+    """A fictional state of the backups for the picture of the status page: last night's run,
+    its check and the full backup with its restore test – nothing is written to a disk."""
+    from datetime import datetime, timedelta, timezone
+
+    from mailanalyzer import appconfig, backup, fullbackup, tenancy
+    from mailanalyzer.db import make_engine, make_session_factory
+    from mailanalyzer.models import BackupState, Setting
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    local = now.astimezone()
+    night = local.replace(hour=3, minute=0, second=0)
+    if night > local:
+        night -= timedelta(days=1)
+    done = night + timedelta(minutes=4)
+    month, last_year = f"{night:%Y-%m}", str(night.year - 1)
+    archives = {"privat": [(last_year, 412, 61_300_000), (month, 38, 5_900_000)],
+                "verein": [(last_year, 127, 14_200_000), (month, 11, 1_300_000)]}
+    full_file = f"{night:%Y-%m-%d_%H%M}.7z"
+    with tenancy.system(), make_session_factory(make_engine(url))() as s:
+        for account, rows in archives.items():
+            for period, count, size in rows:
+                s.add(BackupState(account_id=account, period=period, content_hash="0" * 64, archive_name=f"{period}.7z",
+                                  message_count=count, archive_size=size, written_at=done))
+
+        def put(key: str, value: dict) -> None:
+            row = s.get(Setting, key) or Setting(key=key)
+            row.value = value
+            s.add(row)
+
+        total = sum(count for rows in archives.values() for _p, count, _s in rows)
+        put(backup.STATUS_KEY, {"heartbeat_at": (now + timedelta(hours=6)).isoformat(),     # stays fresh for all pictures
+                                "started_at": night.isoformat(), "finished_at": done.isoformat(),
+                                "last_success_at": done.isoformat(), "ok": True, "running": False,
+                                "next_run_at": (night + timedelta(days=1)).isoformat(),
+                                "stats": {"written": 2, "unchanged": 2, "messages": total}})
+        checked = (done + timedelta(minutes=1)).isoformat()
+        put(backup.VERIFY_KEY, {"at": checked, "ok": True, "checked": 2,
+                                "accounts": [{"account": a, "archive": f"{month}.7z", "checked": 5, "ok": True}
+                                             for a in archives],
+                                "contacts": [{"owner": 1, "folder": "", "archive": f"{night:%Y-%m-%d}.7z", "cards": 3,
+                                              "ok": True, "error": None}]})
+        put(backup.VERIFIED_KEY, {a: {"at": checked, "archive": f"{month}.7z"} for a in archives})
+        put(backup.CONTACTS_STATE + "1", {"hash": "0" * 64})
+        put(fullbackup.STATUS_KEY, {"last": {"file": full_file, "size": 48_600_000, "at": done.isoformat()}, "count": 7,
+                                    "check": {"at": checked, "ok": True},
+                                    "restore_test": {"at": (done + timedelta(minutes=3)).isoformat(), "ok": True,
+                                                     "rows": 18_342, "tables": 71}})
+        appconfig.save_full_backup_password(s, appconfig.key_for(config), appconfig.new_full_backup_password())
+        s.commit()
+
 
 CROP_JS = """([kind, a, b]) => {
   const vis = (el) => el && el.getClientRects().length;
@@ -312,13 +365,15 @@ def main(only: list[str]) -> None:
     ai_port, app_port = base.free_port(), base.free_port()
     server = ThreadingHTTPServer(("127.0.0.1", ai_port), base.FakeAI)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    (tmp / "config.yaml").write_text(base.CONFIG.format(data=data))
+    (tmp / "config.yaml").write_text(base.CONFIG.format(data=data) + "backup:\n  enabled: true\n  full: true\n")
     env = {**os.environ, "DATABASE_URL": url, "MA_CONFIG": str(tmp / "config.yaml"), "MA_DATA_DIR": str(data),
-           "DEMO_PASSWORD": "x", "MA_SETUP": "off", "MA_LOG_LEVEL": "warning", "MA_ALLOW_PRIVATE_HOSTS": "1"}
+           "DEMO_PASSWORD": "x", "MA_SETUP": "off", "MA_LOG_LEVEL": "warning", "MA_ALLOW_PRIVATE_HOSTS": "1",
+           "MA_BACKUP_DIR": "/srv/backup/mail-analyzer"}
     os.environ.update({k: env[k] for k in ("DATABASE_URL", "MA_DATA_DIR")})
     config = load_config(tmp / "config.yaml")
     token = base.prepare(url, ai_port)
     login_history(url, token)
+    backup_history(url, config)
     app = subprocess.Popen([sys.executable, str(HERE / "demo_brands.py"), "serve", "--role", "web", "--host",
                             "127.0.0.1", "--port", str(app_port)], env=env, cwd=base.ROOT,
                            stdout=open(tmp / "app.log", "w"), stderr=subprocess.STDOUT)

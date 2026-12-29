@@ -136,6 +136,8 @@ the page cannot reload for a while – you are signed out, the app restarts – 
 the dot turns grey, so that an old green does not reassure.
 
 
+[[shot:backup-status|The backup section of the status page: target folder, last run, last verification, full backup with its restore test and the buttons]]
+
 ## Full backup of the installation {#vollbackup}
 
 The archives of the mailboxes save the mails. Everything else is in the app's database: the users

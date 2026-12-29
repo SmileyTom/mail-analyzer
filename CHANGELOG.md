@@ -5,6 +5,8 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Help: a picture of the backup section.** The help page on backups shows the status page with
+  last run, last verification and the full backup.
 - **A full name field says so.** The names of a device, a calendar subscription and a shortcut end
   after 64 characters; the page now says that when the field is full instead of stopping silently.
 - **Larger targets on the phone.** In the Shuttle viewer the arrows lie on the edges of the picture
