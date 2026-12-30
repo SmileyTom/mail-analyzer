@@ -105,7 +105,7 @@
       {% call kit.row(_("bei den Einstellungen")) %}<input type="number" name="reauth_settings" min="0" value="{{ settings.reauth_settings }}">{% endcall %}
       <input type="hidden" name="reauth_security" value="{{ settings.reauth_security }}">
     {% endcall %}
-    <div class="form-actions s-group"><button type="submit">{{ _("Speichern") }}</button></div>
+    <div class="form-actions s-group"><button type="submit" class="primary save">{{ _("Speichern") }}</button></div>
   </form>
 
   {% if ha %}
@@ -127,7 +127,7 @@
       </div>
       {{ kit.switch("full_with_several_users", ha.settings.full_with_several_users, _("Auch mit mehreren Benutzern als ganze Anmeldung zählen"), _("Ohne diese Wahl gilt mit mehreren Benutzern weiter: Passwort oder Home Assistant, dazu ein zweiter Faktor."), cls="sub", dep="counts_as=full") }}
     {% endcall %}
-    <div class="form-actions s-group"><button type="submit">{{ _("Speichern") }}</button></div>
+    <div class="form-actions s-group"><button type="submit" class="primary save">{{ _("Speichern") }}</button></div>
   </form>
   {% call kit.group(_("Verknüpfte Home-Assistant-Benutzer"), note=_("Nur verknüpfte Home-Assistant-Benutzer kommen hinein; neue Benutzer werden dabei nie angelegt. Die ID steht in Home Assistant unter Einstellungen → Personen → Benutzer (erweiterter Modus) oder nach einem abgelehnten Versuch im Protokoll.")) %}
     {% for link in ha.links %}
@@ -157,7 +157,7 @@
     {% call kit.group(_("Für dich")) %}
       {{ kit.switch("notify_failed", login_prefs.notify_failed, _("Abgewehrte Anmeldeversuche melden"), _("Nach der Anmeldung ein kurzer Hinweis, wenn seit dem letzten Besuch jemand ein falsches Passwort probiert hat. Ausgeschaltet zeigt die Statistik sie trotzdem; in der einfachen Ansicht gibt es den Hinweis nie.")) }}
     {% endcall %}
-    <div class="form-actions s-group"><button type="submit">{{ _("Speichern") }}</button></div>
+    <div class="form-actions s-group"><button type="submit" class="primary save">{{ _("Speichern") }}</button></div>
   </form>
   {% endif %}
   {% if protection %}
@@ -186,7 +186,7 @@
       {% call kit.row(_("An den Webhook senden"), tag="div") %}{% for k, label in alert_events %}<label class="inline-check"><input type="checkbox" name="event_{{ k }}"{% if k in protection.webhook_events %} checked{% endif %}> {{ _(label) }}</label> {% endfor %}{% endcall %}
     {% endcall %}
     <datalist id="country-codes">{% for code, label in country_options %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</datalist>
-    <div class="form-actions s-group"><button type="submit">{{ _("Speichern") }}</button></div>
+    <div class="form-actions s-group"><button type="submit" class="primary save">{{ _("Speichern") }}</button></div>
   </form>
   {% if webhook_shown %}<form method="post" action="/settings/security/webhook/test" class="s-actions"><button type="submit" class="link">{{ _("Test senden") }}</button></form>{% endif %}
 
@@ -194,7 +194,7 @@
     {% call kit.group(_("Benutzer benachrichtigen"), note=_("Die Meldung geht an den Benutzer, um dessen Konto es geht – auf seine Geräte und, falls eingetragen, an seinen Home-Assistant-Webhook (Einstellungen → Benutzer). Benutzer können diese Meldungen nicht abschalten. Sie nennen Land und Geräteart, nie eine IP-Adresse, und gehen nie an ein Gerät, das erst in der auffälligen Anmeldung hinzukam. Fehlversuche mit falschem Passwort werden nicht gemeldet.")) %}
       {% call kit.row(_("Sofort melden bei"), tag="div") %}{% for k, label in notify_events %}<label class="inline-check"><input type="checkbox" name="uevent_{{ k }}"{% if k in notify_policy.user_events %} checked{% endif %}> {{ _(label) }}</label> {% endfor %}{% endcall %}
       {% call kit.row(_("Weitere Benachrichtigungsdienste"), _("Die App sendet Meldungen für Browser nur an die Dienste der Browserhersteller ({builtin}). Nutzt ein Browser bei euch einen anderen Dienst, trage dessen Hostnamen hier ein – einen je Zeile.", builtin=push_hosts|join(", ")), cls="stack") %}<textarea name="hosts" rows="2" spellcheck="false" autocomplete="off" placeholder="push.example.org">{{ notify_policy.hosts|join("\n") }}</textarea>{% endcall %}
-      <div class="s-actions"><button type="submit">{{ _("Speichern") }}</button></div>
+      <div class="s-actions"><button type="submit" class="primary save">{{ _("Speichern") }}</button></div>
     {% endcall %}
   </form>
 
@@ -230,7 +230,7 @@
   {% set KIND = {"home": _("Heimnetz"), "private": _("privates Netz (VPN)"), "external": _("extern")} %}
   {% call kit.group(note=_("„Heimnetz“: Adresse aus dem eigenen Netz – auch Zugriffe von zu Hause über den öffentlichen Namen erscheinen oft als Adresse des Routers. „extern“: aus dem Internet, zum Beispiel unterwegs über Mobilfunk.")) %}
     {% for r in sessions %}{% set mk = session_marks.get(r.id[:16], {}) %}
-    {% call kit.row((r.user_agent or "?")|truncate(70), (r.ip or "") ~ ((" (" ~ KIND[ip_kind(r.ip)] ~ ")") if ip_kind(r.ip) in KIND else "") ~ (" · ⚠ " ~ _("neue Adresse") if mk.new_ip else "") ~ (" · ⚠ " ~ _("neues Gerät") if mk.new_device else "") ~ " · " ~ _("Angemeldet") ~ ": " ~ (r.auth_at|dt) ~ ((" (" ~ _("über Home Assistant") ~ ")") if r.via == "ha" else "") ~ " · " ~ _("Zuletzt aktiv") ~ ": " ~ (r.last_seen_at|dt), tag="div") %}
+    {% call kit.row((r.user_agent or "?")|truncate(70), (r.ip or "") ~ ((" (" ~ KIND[ip_kind(r.ip)] ~ ")") if ip_kind(r.ip) in KIND else "") ~ (" · " ~ icon("warn", "c-warn") ~ " " ~ _("neue Adresse") if mk.new_ip else "") ~ (" · " ~ icon("warn", "c-warn") ~ " " ~ _("neues Gerät") if mk.new_device else "") ~ " · " ~ _("Angemeldet") ~ ": " ~ (r.auth_at|dt) ~ ((" (" ~ _("über Home Assistant") ~ ")") if r.via == "ha" else "") ~ " · " ~ _("Zuletzt aktiv") ~ ": " ~ (r.last_seen_at|dt), tag="div") %}
       {% if r.id == current_session %}<strong>{{ _("diese Sitzung") }}</strong>{% else %}<form method="post" action="/settings/security/sessions/{{ r.id }}/revoke"><button type="submit" class="link">{{ _("Abmelden") }}</button></form>{% endif %}
     {% endcall %}
     {% endfor %}

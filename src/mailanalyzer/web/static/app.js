@@ -76,6 +76,7 @@
     "Datei(en) werden analysiert …": "file(s) being analysed …",
     "Upload fehlgeschlagen": "Upload failed",
     "Gib unten die E-Mail-Adresse ein – der Anbieter wird meist automatisch erkannt.": "Enter the e-mail address below – the provider is usually detected automatically.",
+    "ungespeicherte Änderungen": "unsaved changes", "danach noch {n}": "{n} more after this", "Verwerfen": "Discard", "Speichern": "Save",
     "Für diese Adresse kennt die App keinen Anbieter – trage bitte den IMAP-Server ein. Du findest ihn in der Hilfe deines Anbieters.":
       "The app knows no provider for this address – please enter the IMAP server. You find it in your provider's help.",
     "Speichere …": "Saving …", "Gespeichert": "Saved", "Nicht gespeichert:": "Not saved:",
@@ -215,6 +216,33 @@
     if (b && b.dataset.copy) copyText(b.dataset.copy);
   });
   let toastTimer = null;
+  // A sign at the start of a text becomes the app's icon: scripts write "⚠ text" and call this.
+  const SIGNS = { "🔒": ["lock", "c-lock"], "🔓": ["unlock", ""], "⚠": ["warn", "c-warn"], "✍": ["pencil", ""],
+                  "👤": ["person", ""], "✉": ["mail", ""] };
+  function makeIcon(name, cls) {
+    const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"), use = document.createElementNS(ns, "use");
+    svg.setAttribute("class", "ic" + (cls ? " " + cls : "")); svg.setAttribute("aria-hidden", "true");
+    use.setAttribute("href", "#i-" + name);
+    svg.appendChild(use);
+    return svg;
+  }
+  function iconize(el) {
+    const first = el && el.firstChild;
+    if (!first || first.nodeType !== 3) return el;
+    const m = /^(\S+?)\uFE0E?\uFE0F? /.exec(first.nodeValue);
+    if (!m || !SIGNS[m[1]]) return el;
+    first.nodeValue = " " + first.nodeValue.slice(m[0].length);
+    el.insertBefore(makeIcon(SIGNS[m[1]][0], SIGNS[m[1]][1]), first);
+    return el;
+  }
+  window.maIconize = iconize;
+
+  // The message does not lie on the bar of the selection: while that bar shows, it stands above it.
+  function placeToast() {
+    const el = $(".toast"), bar = $(".selbar");
+    if (!el) return;
+    el.style.bottom = bar && !bar.hidden && bar.offsetHeight ? (bar.offsetHeight + 14) + "px" : "";
+  }
   function toast(text, opts) {
     const el = $(".toast");
     if (!el) return;
@@ -246,6 +274,7 @@
     }
     el.classList.toggle("error", !!(opts && opts.error));
     el.hidden = false;
+    placeToast();
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { el.hidden = true; }, (opts && (opts.undo || opts.action)) ? 10000 : 6000);
   }
@@ -972,7 +1001,7 @@
       const p = document.createElement("p");
       p.className = cls; p.textContent = text;
       box.appendChild(p);
-      return p;
+      return iconize(p);
     };
     add("go-host", (info.mail ? "✉ " : "") + info.host);
     info.problems.forEach(function (text) { add("go-problem", "⚠ " + text); });
@@ -1201,8 +1230,28 @@
     $$(".att-show").filter(function (b) { return auto.indexOf(b) >= 0; }).forEach(addThumb);
   }
 
+  // The tabs of a mail scroll sideways when they do not fit; the edge fades where there are more.
+  function fitTabs() {
+    $$(".tabs").forEach(function (t) {
+      const max = t.scrollWidth - t.clientWidth;
+      t.classList.toggle("more-right", max > 2 && t.scrollLeft < max - 2);
+      t.classList.toggle("more-left", max > 2 && t.scrollLeft > 2);
+      if (!t.dataset.fit) {
+        t.dataset.fit = "1";
+        t.addEventListener("scroll", fitTabs, { passive: true });
+        const on = $("a.active", t);
+        if (on && max > 2) {
+          const box = t.getBoundingClientRect(), tab = on.getBoundingClientRect();
+          if (tab.right > box.right - 40) t.scrollLeft += tab.right - box.right + 60;      // only if it is not in view
+        }
+      }
+    });
+  }
+  window.addEventListener("resize", fitTabs);
+
   function afterPaneLoad() {
     fitPaneBar();
+    fitTabs();
     initFrame();
     initPreviews();
     applyTagColors($("#pane"));
@@ -1297,6 +1346,7 @@
     if (!bar) return;
     const n = selectedItems().length;
     bar.hidden = n === 0;
+    placeToast();
     $(".selcount", bar).textContent = n + " " + T("ausgewählt");
     const cmp = $(".compare-btn", bar);
     if (cmp) cmp.hidden = n !== 2;
@@ -2227,10 +2277,27 @@
     url.searchParams.delete("out"); url.searchParams.delete("draft");
     history.replaceState(null, "", url.pathname + url.search);
   }
+  // Where the mailboxes are a drawer (narrow and medium widths), the closed drawer is not a
+  // place the Tab key stops at.
+  const drawerMq = window.matchMedia("(max-width: 1100px)");
+  function drawerState() {
+    const m = mailEl(), side = $(".sidebar");
+    if (!m || !side) return;
+    side.inert = drawerMq.matches && !m.classList.contains("nav-open");
+  }
+  drawerState();
+  if (drawerMq.addEventListener) drawerMq.addEventListener("change", drawerState);
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Escape") return;
+    const m = mailEl(), nav = $("#topnav");
+    if (m && m.classList.contains("nav-open")) { setNav(false); const b = $(".nav-toggle"); if (b) b.focus(); }
+    if (nav && nav.classList.contains("open")) { nav.classList.remove("open"); const b = $(".more-toggle"); if (b) { b.setAttribute("aria-expanded", "false"); b.focus(); } }
+  });
   function setNav(open) {
     const m = mailEl();
     if (!m) return;
     m.classList.toggle("nav-open", open);
+    drawerState();
     const bd = $(".nav-backdrop");
     if (bd) bd.hidden = !open;
     const btn = $(".nav-toggle");
@@ -2306,6 +2373,8 @@
     }
     if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
     const k = ev.key;
+    // keys of one character can be switched off (Settings → Display): arrows, Esc and Delete stay
+    if (document.documentElement.classList.contains("no-keys") && k.length === 1) return;
     if (k === "Escape" && selectedItems().length) {
       clearSel(); updateSelbar();
       const open = openLi();
@@ -2588,6 +2657,103 @@
     update();
   }
   settingsDeps();
+
+  // ------------------------------------------------- forms that save with a button
+  // Most switches of the settings save at once; some pages save with a button (security,
+  // notifications, AI, users, brands, a mailbox). There a bar stands at the bottom as soon as
+  // something was changed: it names the section and offers "Save" and "Discard". A form that
+  // was changed as well and is not the one being saved keeps its values over the reload
+  // (never a password), so that it can be saved next.
+  (function saveBar() {
+    // not where something new is being set up: there the button at the end is the next step
+    const forms = $$("form").filter(function (f) { return f.dataset.saveBar !== "off" && $("button.save[type=submit]", f); });
+    if (!forms.length) return;
+    const KEY = "ma:unsaved:" + location.pathname;
+    let dirty = [], bar = null;
+    const nameOf = function (form) {
+      if (form.dataset.saveName) return form.dataset.saveName;
+      let el = form;
+      while (el && el !== document.body) {          // the heading before the form: the section it belongs to
+        for (let p = el.previousElementSibling; p; p = p.previousElementSibling) {
+          if (p.matches("h1, h2, h3")) return p.textContent.trim().replace(/^\d+\.\s*/, "");
+        }
+        el = el.parentElement;
+      }
+      const h = $("h3, legend", form);
+      return h ? h.textContent.trim() : "";
+    };
+    const fields = function (form) {
+      return $$("input, select, textarea", form).filter(function (f) {
+        return f.name && !["password", "hidden", "file", "submit", "button"].includes(f.type);
+      });
+    };
+    const keep = function (except) {
+      const out = {};
+      dirty.forEach(function (form) {
+        if (form === except) return;
+        const i = forms.indexOf(form);
+        out[i] = fields(form).map(function (f) { return f.type === "checkbox" || f.type === "radio" ? f.checked : f.value; });
+      });
+      try {
+        if (Object.keys(out).length) sessionStorage.setItem(KEY, JSON.stringify(out)); else sessionStorage.removeItem(KEY);
+      } catch (e) { /* private mode */ }
+    };
+    const show = function () {
+      const form = dirty[dirty.length - 1];
+      if (!form) { if (bar) bar.hidden = true; document.body.classList.remove("has-savebar"); return; }
+      if (!bar) {
+        bar = document.createElement("div");
+        bar.className = "savebar"; bar.setAttribute("role", "status");
+        const text = document.createElement("span"), drop = document.createElement("button"), save = document.createElement("button");
+        text.className = "savebar-text";
+        drop.type = "button"; drop.className = "savebar-drop"; drop.textContent = T("Verwerfen");
+        save.type = "button"; save.className = "primary savebar-save"; save.textContent = T("Speichern");
+        bar.append(text, drop, save);
+        document.body.appendChild(bar);
+        drop.addEventListener("click", function () {
+          const f = dirty.pop();
+          f.reset();
+          f.dispatchEvent(new Event("change", { bubbles: true }));      // rows that depend on a switch follow
+          dirty = dirty.filter(function (x) { return x !== f; });
+          keep(null); show();
+        });
+        save.addEventListener("click", function () {
+          const f = dirty[dirty.length - 1];
+          if (f.requestSubmit) f.requestSubmit($("button.save[type=submit]", f)); else f.submit();
+        });
+      }
+      const name = nameOf(form), more = dirty.length - 1;
+      $(".savebar-text", bar).textContent = (name ? name + ": " : "") + T("ungespeicherte Änderungen") +
+        (more ? " · " + T("danach noch {n}").replace("{n}", more) : "");
+      bar.hidden = false;
+      document.body.classList.add("has-savebar");
+    };
+    const mark = function (form) {
+      dirty = dirty.filter(function (x) { return x !== form; });
+      dirty.push(form);
+      show();
+    };
+    forms.forEach(function (form) {
+      const changed = function (ev) { if (ev.isTrusted !== false || ev.type === "input") mark(form); };
+      form.addEventListener("input", changed);
+      form.addEventListener("change", function (ev) { if (ev.isTrusted) mark(form); });
+      form.addEventListener("submit", function () { setTimeout(function () { keep(form); }, 0); });
+    });
+    // what was changed in another form before the last save
+    try {
+      const kept = JSON.parse(sessionStorage.getItem(KEY) || "null");
+      sessionStorage.removeItem(KEY);
+      Object.keys(kept || {}).forEach(function (i) {
+        const form = forms[i], all = form ? fields(form) : [];
+        if (!form || all.length !== kept[i].length) return;
+        all.forEach(function (f, n) {
+          if (f.type === "checkbox" || f.type === "radio") f.checked = !!kept[i][n]; else f.value = kept[i][n];
+        });
+        form.dispatchEvent(new Event("change", { bubbles: true }));
+        mark(form);
+      });
+    } catch (e) { /* nothing kept */ }
+  })();
 
   // ------------------------------------------------- Settings → mailbox form
   function accountForm() {

@@ -23,7 +23,7 @@
     {% endif %}
     <div class="setting-row peer-key">
       <span class="sr-text">
-        <span class="sr-title">{% if key.trust in ("confirmed",) %}✓ {{ _("Von dir bestätigt") }}{% elif key.trust == "app" %}✓ {{ _("Automatisch bestätigt") }}{% elif key.trust == "domain" %}✓ {{ _("Von der Domain bestätigt") }}{% elif key.trust == "changed" %}⚠ {{ _("Geänderter Schlüssel") }}{% else %}{{ _("Unbestätigt") }}{% endif %}</span>
+        <span class="sr-title">{% if key.trust in ("confirmed",) %}✓ {{ _("Von dir bestätigt") }}{% elif key.trust == "app" %}✓ {{ _("Automatisch bestätigt") }}{% elif key.trust == "domain" %}✓ {{ _("Von der Domain bestätigt") }}{% elif key.trust == "changed" %}{{ icon("warn", "c-warn") }} {{ _("Geänderter Schlüssel") }}{% else %}{{ _("Unbestätigt") }}{% endif %}</span>
         <span class="sr-help">{{ _(source_text) }}</span>
         <span class="fpr-label">{{ _("Fingerabdruck") }}</span>
         <code class="fpr-groups">{{ groups }}</code>
@@ -58,7 +58,7 @@
     </ul>
     <p>{{ _("Den QR-Code kann die andere Person mit einer App wie OpenKeychain scannen. Zu Hause in Ruhe vergleichen genügt – wichtig ist nur der zweite Weg.") }} <a href="/help/encryption#bestaetigen">{{ _("Mehr dazu") }}</a></p>
   </div>
-  <p class="s-actions"><a href="/settings/encryption">{{ _("Zurück zur Verschlüsselung") }}</a></p>
+  <p class="s-actions"><a href="/settings/encryption">‹ {{ _("Verschlüsselung") }}</a></p>
     </div>
   </div>
 </main>

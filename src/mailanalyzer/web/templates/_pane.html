@@ -72,7 +72,7 @@
   <div class="msg-head">
     <h1>{{ (p.opened.subject if p.opened and p.opened.subject else (p.e2e.subject if p.e2e and p.e2e.subject else m.subject)) or _("(kein Betreff)") }}{% if p.e2e %}{% set ee = p.e2e %}{% set sg = ee.sig or {} %}
       <a class="e2e-marks" href="/messages/{{ m.id }}/pane?tab=crypto{{ locq }}" data-pane="/messages/{{ m.id }}/pane?tab=crypto{{ locq }}" data-id="{{ m.id }}" data-tab="crypto">
-      {%- if ee.encrypted %}<span class="st s-info" title="{{ _("Ende-zu-Ende verschlüsselt") }}">🔒 {{ _("verschlüsselt") }}</span>{% endif %}
+      {%- if ee.encrypted %}<span class="st s-info" title="{{ _("Ende-zu-Ende verschlüsselt") }}">{{ icon("lock", "c-lock") }} {{ _("verschlüsselt") }}</span>{% endif %}
       {%- if ee.signed %}{% if sg.status == "invalid" %}<span class="st s-fail" title="{{ _("Die digitale Signatur passt nicht zum Inhalt") }}">✗ {{ _("Signatur ungültig") }}</span>
       {%- elif sg.status == "valid" and sg.by_user %}<span class="st s-pass" title="{{ _("Signatur gültig, den Schlüssel hast du mit dem Absender abgeglichen") }}">✓ {{ _("signiert") }}</span>
       {%- elif sg.status == "valid" and sg.confirmed and sg.from_match %}<span class="st s-pass" title="{{ _("Signatur gültig und bestätigt, Unterzeichner ist der Absender") }}">✓ {{ _("signiert") }}</span>
@@ -94,14 +94,14 @@
     {% if op or assistant_on() %}
     <section class="ai-opinion{% if op %} v-{{ op.verdict }}{% endif %}" aria-label="{{ _("Einschätzung der KI") }}">
       {% if op %}
-      <div class="ai-op-head"><strong>✦ {{ _("Einschätzung der KI – kann sich irren") }}:</strong>{{ help_link("ai-opinion") }}
+      <div class="ai-op-head"><strong>{{ icon("ai", "c-ai") }} {{ _("Einschätzung der KI – kann sich irren") }}:</strong>{{ help_link("ai-opinion") }}
         {{ _({"ok": "unauffällig", "caution": "Vorsicht", "suspicious": "verdächtig"}[op.verdict]) }}</div>
       {% if op.verdict == "ok" and v and v.level in ("red", "yellow") and (p.ui.simple_traffic_light or not p.simple) %}<div class="small"><strong>{{ _("Die Ampel bleibt maßgeblich.") }}</strong></div>{% endif %}
       {% if op.summary %}<div>{{ op.summary }}</div>{% endif %}
       {% if op.reasons %}<ul>{% for r in op.reasons %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
       <div class="muted small">{{ op.provider }} · {{ op.created_at|dt }}{% if assistant_on() %} · <button type="button" class="link ai-opinion-btn" data-message="{{ m.id }}">{{ _("neu einholen") }}</button>{% endif %}</div>
       {% else %}
-      <button type="button" class="link ai-opinion-btn" data-message="{{ m.id }}" title="{{ _("Die KI prüft Sprache und Inhalt zusätzlich zu den Regeln der App. Die Ampel bleibt maßgeblich – die KI kann sie höchstens vorsichtiger machen.") }}">✦ {{ _("KI-Zweitmeinung einholen") }}</button>
+      <button type="button" class="link ai-opinion-btn" data-message="{{ m.id }}" title="{{ _("Die KI prüft Sprache und Inhalt zusätzlich zu den Regeln der App. Die Ampel bleibt maßgeblich – die KI kann sie höchstens vorsichtiger machen.") }}">{{ icon("ai", "c-ai") }} {{ _("KI-Zweitmeinung einholen") }}</button>
       {% endif %}
       <span class="muted small ai-op-wait" hidden>{{ _("Die KI prüft …") }}</span>
     </section>
@@ -117,7 +117,7 @@
       {% endif %}
       {% if p.contact %}<div class="contact-line c-{{ m.contact_check or 'none' }}">
         <a href="/contacts/{{ p.contact.contact_id }}">{{ icon("person") }} {{ p.contact.contact.name or p.contact.address }}</a>
-        {% if m.contact_check == "mismatch" %}<strong>⚠ {{ _("anders bestätigt als sonst") }}</strong>
+        {% if m.contact_check == "mismatch" %}<strong>{{ icon("warn", "c-warn") }} {{ _("anders bestätigt als sonst") }}</strong>
         {% elif m.contact_check == "changed" %}<span>{{ _("anders signiert als sonst") }}</span>
         {% elif m.contact_check == "ok" %}<span class="muted">✓ {{ _("bestätigt wie gewohnt") }}</span>{% endif %}
         <span class="muted small" title="{{ _("Erwartete Bestätigung") }}">· {{ describe_contact(p.contact) }}</span>
@@ -133,7 +133,7 @@
       {% if p.where %}<div class="muted where" title="{{ p.loc.folder.account_id }} / {{ p.loc.folder.name }}">{{ _("Liegt in:") }} {{ p.where.account }} · {{ _(p.where.folder) if p.where.role else p.where.folder }}</div>{% endif %}
       <div class="muted">{{ m.date|dt }} · {{ m.size|size }} · {{ p.received_count }} {{ _("Received ·") }} {{ p.dkim_count }} {{ _("DKIM-Signatur(en)") }}</div>
       {% if not p.simple and (m.auth_dkim or m.auth_spf or m.auth_dmarc or m.content_risk in ("warn", "high")) %}<div class="badges">{% for k, v in [("DKIM", m.auth_dkim), ("SPF", m.auth_spf), ("DMARC", m.auth_dmarc)] if v %}<span class="st s-{{ 'neutral' if m.own_sent and v != 'pass' else v }}"{{ hx_attrs(k|lower, p.dmarc_help if k == "DMARC" else v) }}>{{ k }} {{ v }}</span>{% endfor %}
-        {% if m.content_risk in ("warn", "high") %}<a class="st s-{{ m.content_risk }}" href="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-pane="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-id="{{ m.id }}" data-tab="indicators">{{ _("⚠ auffällig") if m.content_risk == "high" else _("Hinweise") }}</a>{% endif %}</div>{% endif %}
+        {% if m.content_risk in ("warn", "high") %}<a class="st s-{{ m.content_risk }}" href="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-pane="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-id="{{ m.id }}" data-tab="indicators">{% if m.content_risk == "high" %}{{ icon("warn") }} {{ _("auffällig") }}{% else %}{{ _("Hinweise") }}{% endif %}</a>{% endif %}</div>{% endif %}
       {% if m.own_sent and not p.simple %}<div class="notice">{{ _("Deine eigene gesendete Mail – DKIM, SPF und DMARC prüfen, wer eine Mail zugestellt hat, und treffen auf diese Kopie nicht zu.") }} <a href="/help/traffic-light#gesendet">{{ _("Mehr dazu") }}</a></div>{% endif %}
       {% if m.truncated %}<div class="notice">{{ _("Diese Mail ist sehr groß – gespeichert sind nur die Kopfzeilen. Vollständig liegt sie auf dem Mailserver; DKIM und Inhalt konnten nicht geprüft werden.") }}</div>
       {% elif m.source == "upload" and m.auth_dkim == "neutral" %}<div class="notice">{{ _("Nur Kopfzeilen hochgeladen – DKIM prüft auch den Mailtext und ist daher nicht prüfbar. SPF allein kann hier nicht bestätigen, welcher Server die Mail eingeliefert hat; der Absender gilt als nicht bestätigt.") }}</div>{% endif %}
@@ -169,9 +169,9 @@
   </div>
 
   {% if p.tabs_hidden %}
-  <nav class="tabs"><a href="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-pane="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-id="{{ m.id }}" data-tab="indicators" class="details-link">{{ _("Technische Details anzeigen") }} ›</a></nav>
+  <nav class="tabs" aria-label="{{ _("Ansichten der Mail") }}"><a href="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-pane="/messages/{{ m.id }}/pane?tab=indicators{{ locq }}" data-id="{{ m.id }}" data-tab="indicators" class="details-link">{{ _("Technische Details anzeigen") }} ›</a></nav>
   {% else %}
-  <nav class="tabs">
+  <nav class="tabs" aria-label="{{ _("Ansichten der Mail") }}">
     {% for key, label in p.tabs %}
     <a href="/messages/{{ m.id }}/pane?tab={{ key }}{{ locq }}" data-pane="/messages/{{ m.id }}/pane?tab={{ key }}{{ locq }}"
        data-id="{{ m.id }}" data-tab="{{ key }}" class="{% if p.tab == key %}active{% endif %}"{% if p.tab_hints.get(key) %} title="{{ _(p.tab_hints[key]) }}"{% endif %}>{{ _(label) }}</a>
@@ -201,13 +201,13 @@
       {% set risk = (p.risky_attachments or {}).get("path:" ~ a.path) or (p.risky_attachments or {}).get("name:" ~ a.filename) %}
       {% if p.simple and risk == "high" %}
       <a class="att-risky" href="/messages/{{ m.id }}/parts/{{ p.part_prefix or "" }}{{ a.path }}" title="{{ a.content_type }}"
-         data-confirm="{{ _("Gefährlichen Anhang herunterladen? Er kann deinen Rechner infizieren.") }}" data-confirm-ok="{{ _("Trotzdem herunterladen") }}" data-confirm-danger>⚠ {{ a.filename or a.content_type }} <span class="muted">({{ a.size|size }}) · {{ _("gefährlich – nicht öffnen") }}</span></a>
+         data-confirm="{{ _("Gefährlichen Anhang herunterladen? Er kann deinen Rechner infizieren.") }}" data-confirm-ok="{{ _("Trotzdem herunterladen") }}" data-confirm-danger>{{ icon("warn", "c-warn") }} {{ a.filename or a.content_type }} <span class="muted">({{ a.size|size }}) · {{ _("gefährlich – nicht öffnen") }}</span></a>
       {% elif p.simple and risk == "warn" %}
       <a class="att-risky" href="/messages/{{ m.id }}/parts/{{ p.part_prefix or "" }}{{ a.path }}" title="{{ a.content_type }}"
-         data-confirm="{{ _("Anhang wirklich herunterladen? Hier ist Vorsicht geboten: Nur öffnen, wenn du ihn erwartet hast.") }}" data-confirm-ok="{{ _("Trotzdem herunterladen") }}" data-confirm-danger>⚠ {{ a.filename or a.content_type }} <span class="muted">({{ a.size|size }}) · {{ _("Vorsicht – nur öffnen, wenn erwartet") }}</span></a>
+         data-confirm="{{ _("Anhang wirklich herunterladen? Hier ist Vorsicht geboten: Nur öffnen, wenn du ihn erwartet hast.") }}" data-confirm-ok="{{ _("Trotzdem herunterladen") }}" data-confirm-danger>{{ icon("warn", "c-warn") }} {{ a.filename or a.content_type }} <span class="muted">({{ a.size|size }}) · {{ _("Vorsicht – nur öffnen, wenn erwartet") }}</span></a>
       {% else %}
       {% set kind = (p.previews or {}).get(a.path) %}
-      <span class="att{% if kind %} att-both{% endif %}"><a href="/messages/{{ m.id }}/parts/{{ p.part_prefix or "" }}{{ a.path }}" title="{{ a.content_type }}">📎 {{ a.filename or a.content_type }} <span class="muted">({{ a.size|size }})</span></a>
+      <span class="att{% if kind %} att-both{% endif %}"><a href="/messages/{{ m.id }}/parts/{{ p.part_prefix or "" }}{{ a.path }}" title="{{ a.content_type }}">{{ icon("clip") }} {{ a.filename or a.content_type }} <span class="muted">({{ a.size|size }})</span></a>
         {%- if kind %}<button type="button" class="att-show" data-kind="{{ kind }}" data-src="/messages/{{ m.id }}/preview/{{ p.part_prefix or "" }}{{ a.path }}" data-name="{{ a.filename or a.content_type }}" aria-haspopup="dialog"{% if p.preview_auto %} data-auto{% endif %}>{{ _("Vorschau") }}</button>{% endif %}</span>
       {% endif %}
       {% endfor %}

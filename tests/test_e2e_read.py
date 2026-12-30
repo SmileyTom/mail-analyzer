@@ -249,7 +249,7 @@ def test_stored_for_search_and_list(setup):
     assert _dec_rows(c) == [(2, c.mid, "Geheimer Betreff")]
     page = c.get("/mail?view=all&q=Geheimer").text                    # word only in the decrypted text
     assert f'data-id="{c.mid}"' in page and "Geheimer</mark> Betreff" in page
-    assert "🔒" in c.get("/mail?view=all").text and "Geheimer Betreff" in c.get("/mail?view=all").text
+    assert 'class="ic c-lock"' in c.get("/mail?view=all").text and "Geheimer Betreff" in c.get("/mail?view=all").text
     # the other user never finds it (row-level security / filter)
     with c.app.state.factory() as s:
         with tenancy.system():

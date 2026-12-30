@@ -80,6 +80,27 @@ Which view you use is explained under [Simple or expert](views).
 When this switch is on (the default), terms with an explanation are subtly underlined – so you see
 where there's something to learn.
 
+### At once or with “Save” {#speichern}
+
+The switches under Appearance, Features and Backup apply at once. Security, Notifications, AI, Users,
+Brand detection and a mailbox save only with **Save** – there a change affects everybody or the
+sign-in. As soon as you change something on such a page, a bar **Unsaved changes** stands at the
+bottom with the name of the section, **Save** and **Discard**. If you changed two sections, the bar
+offers the other one after saving the first.
+
+### Coloured icons {#farbige-symbole}
+
+Star, lock, warning and traffic light have a colour that means something: the star is orange, the
+lock green, the warning amber. AI icons take the colour of the chosen theme. With the switch off, all
+icons are drawn in the colour of the text.
+
+### Keyboard shortcuts {#tastaturkuerzel}
+
+The [keys of one character](shortcuts) – such as [[key:n]], [[key:e]] or [[key:#]] – can be switched
+off. That helps when you work with speech input or an on-screen keyboard, where a single character
+would otherwise trigger an action. Arrow keys, [[key:Esc]], [[key:Del]] and shortcuts with
+[[key:Ctrl]] or [[key:⌘]] keep working.
+
 ## Layout and density {#layout}
 
 - **Layout:** “3 columns” or “List on top, preview below”.

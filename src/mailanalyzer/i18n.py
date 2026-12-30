@@ -4105,6 +4105,16 @@ EN.update({"Ansicht": "View", "Liste": "List", "Visitenkarten": "Cards"})
 EN.update({
     "Womit die Person beginnt. Sie kann jederzeit selbst umschalten.": "What the person starts with. They can switch at any time.",
     "Einfach – Ampel und Erklärungen": "Simple – traffic light and explanations",
+    'Datei wählen …': 'Choose file …',
+    'Ordner auslassen': 'Leave out folders',
+    'Einer pro Zeile, * als Platzhalter.': 'One per line, * as a wildcard.',
+    'Farbe {n}': 'Colour {n}',
+    'Postfächer und Ordner': 'Mailboxes and folders',
+    'Suche': 'Search',
+    'Ansichten der Mail': 'Views of the message',
+    'Farbige Symbole': 'Coloured icons',
+    'Stern, Schloss, Warnung und Ampel in ihrer Farbe. Aus: alle Symbole in der Farbe der Schrift.': 'Star, lock, warning and traffic light in their colour. Off: all icons in the colour of the text.',
+    'Tasten aus einem Zeichen wie n, e oder #. Aus: nur noch Pfeiltasten, Esc und Kürzel mit Strg oder Cmd – sinnvoll bei Spracheingabe.': 'Keys of one character such as n, e or #. Off: only arrow keys, Esc and shortcuts with Ctrl or Cmd – useful with speech input.',
     "Für diese Adresse kennt die App keinen Anbieter. Wähle „Anderer Anbieter“ und trage den IMAP-Server ein.":
         "The app knows no provider for this address. Choose “Other provider” and enter the IMAP server.",
     "Für das Senden fehlt der SMTP-Server.": "The SMTP server for sending is missing.",

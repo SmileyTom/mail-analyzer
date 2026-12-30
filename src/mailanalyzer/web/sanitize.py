@@ -141,22 +141,31 @@ def css_unescape(css: str) -> str:
     return _CSS_ESCAPE.sub(_escaped_char, css)
 
 
-def render_frame(body_html: str, same_frame: bool = False) -> str:
+# A mail of plain text has no colours of its own: in the dark design it is shown dark. A mail
+# in HTML brings its colours along and keeps its white page (F8-22).
+_DARK = "html{color-scheme:dark}body{background:#1c1c1e;color:#f2f2f7}a{color:#6cb0ff}"
+PLAIN_DARK = {"dark": _DARK, "system": "@media (prefers-color-scheme: dark){" + _DARK + "}"}
+
+
+def render_frame(body_html: str, same_frame: bool = False, extra_style: str = "") -> str:
     target = "_self" if same_frame else "_blank"
     return (
         "<!doctype html><html><head><meta charset=\"utf-8\">"
         "<meta name=\"referrer\" content=\"no-referrer\">"
         f"<base target=\"{target}\">"
-        f"<style>{FRAME_STYLE}</style></head><body>{body_html}</body></html>"
+        f"<style>{FRAME_STYLE}{extra_style}</style></head><body>{body_html}</body></html>"
     )
 
 
 _URL = re.compile(r"\bhttps?://[^\s<>\"'()]+", re.I)
 
 
-def render_plain(text: str, go_prefix: str | None = None, direct: Callable[[str], bool] = _never) -> str:
+def render_plain(text: str, go_prefix: str | None = None, direct: Callable[[str], bool] = _never,
+                 theme: str = "") -> str:
+    """``theme``: the brightness the user chose ("dark", "system" or anything else for light)."""
+    dark = PLAIN_DARK.get(theme, "")
     if go_prefix is None:
-        return render_frame(f"<pre class=\"plain\">{html_lib.escape(text)}</pre>")
+        return render_frame(f"<pre class=\"plain\">{html_lib.escape(text)}</pre>", extra_style=dark)
     out, pos = [], 0
     for m in _URL.finditer(text):       # in the text itself: escaped, "<https://…>" would end in "&gt;"
         url = m.group(0).rstrip(".,;:")
@@ -166,7 +175,7 @@ def render_plain(text: str, go_prefix: str | None = None, direct: Callable[[str]
         out += [html_lib.escape(text[pos:m.start()]), f"<a {attrs}>{shown}</a>"]
         pos = m.start() + len(url)
     body = "".join(out) + html_lib.escape(text[pos:])
-    return render_frame(f"<pre class=\"plain\">{body}</pre>", same_frame=True)
+    return render_frame(f"<pre class=\"plain\">{body}</pre>", same_frame=True, extra_style=dark)
 
 
 def frame_csp(allow_remote: bool, links: bool = False) -> str:

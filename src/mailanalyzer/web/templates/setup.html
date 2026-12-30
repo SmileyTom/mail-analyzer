@@ -16,13 +16,13 @@
   <h1>{{ _("Willkommen bei mail-analyzer") }}</h1>
   <p class="tagline">{{ _("E-Mails verstehen statt raten.") }}</p>
   <div class="pitch">
-    <div class="pitch-item"><span class="pitch-icon" aria-hidden="true">🔍</span>
+    <div class="pitch-item"><span class="pitch-icon" aria-hidden="true">{{ icon("search", "c-ai") }}</span>
       <strong>{{ _("Durchschaut jede Mail") }}</strong>
       <span class="muted">{{ _("Wer hat sie wirklich geschickt? Ist sie echt? Wohin führen die Links? Die App prüft das bei jeder Mail – automatisch.") }}</span></div>
-    <div class="pitch-item"><span class="pitch-icon" aria-hidden="true">🚦</span>
+    <div class="pitch-item"><span class="pitch-icon" aria-hidden="true">{{ icon("light", "c-light") }}</span>
       <strong>{{ _("Einfach und transparent") }}</strong>
       <span class="muted">{{ _("Eine Ampel für den schnellen Blick, Erklärungen in klaren Worten – und jedes technische Detail, sobald du es wissen willst.") }}</span></div>
-    <div class="pitch-item"><span class="pitch-icon" aria-hidden="true">🎓</span>
+    <div class="pitch-item"><span class="pitch-icon" aria-hidden="true">{{ icon("expert", "c-ai") }}</span>
       <strong>{{ _("Sei der Experte") }}</strong>
       <span class="muted">{{ _("Dieselben Prüfungen, mit denen Profis arbeiten – so aufbereitet, dass du sie verstehst und anderen erklären kannst.") }}</span></div>
   </div>
@@ -230,7 +230,7 @@
         <span class="muted">{{ _("Alle Prüfergebnisse: Header, DKIM, SPF, DMARC, Weg der Mail, MIME-Struktur.") }}</span>
         <span class="mock">
           <span class="mock-line"><b>MusterPay Service</b> &lt;konto@musterpay-service.example&gt;</span>
-          <span class="mock-line"><span class="st s-none">DKIM none</span> <span class="st s-fail">SPF fail</span> <span class="st s-fail">DMARC fail</span> <span class="st s-high">⚠ {{ _("auffällig") }}</span></span>
+          <span class="mock-line"><span class="st s-none">DKIM none</span> <span class="st s-fail">SPF fail</span> <span class="st s-fail">DMARC fail</span> <span class="st s-high">{{ icon("warn", "c-warn") }} {{ _("auffällig") }}</span></span>
           <span class="mock-line mono">Received: from mx.musterpay-service.example (203.0.113.…)<br>Authentication-Results: mx.example.net; spf=fail …</span>
         </span></label>
     </div>

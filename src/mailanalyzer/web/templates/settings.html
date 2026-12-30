@@ -40,15 +40,15 @@
             <div class="muted ac-user">{{ a.username }}</div>
             <div class="ac-tags">
               <span class="tag-pill">{{ _("lesen + aufräumen") if a.mode == "read_write" else _("nur lesen") }}</span>
-              {% if a.can_send and compose_enabled %}<span class="tag-pill">✉ {{ _("Senden") }}</span>{% endif %}
+              {% if a.can_send and compose_enabled %}<span class="tag-pill">{{ icon("mail") }} {{ _("Senden") }}</span>{% endif %}
               <span class="tag-pill">{% if row.source == "app" %}{{ _("App") }}{% else %}config.yaml{% endif %}</span>
             </div>
             {% set cur = acc_colors.get(a.id) %}
             <form method="post" action="/settings/accounts/{{ a.id }}/color" class="autosave acc-colors" aria-label="{{ _("Farbe") }}">
               <span class="muted small">{{ _("Farbe") }}</span>
-              <label class="swatch none" title="{{ _("keine Farbe") }}"><input type="radio" name="color" value=""{% if not cur %} checked{% endif %}><span></span></label>
-              {% for c in palette %}<label class="swatch" title="{{ c }}"><input type="radio" name="color" value="{{ c }}"{% if cur == c %} checked{% endif %}><span data-acc-color="{{ c }}"></span></label>{% endfor %}
-              <label class="swatch custom" title="{{ _("eigene Farbe") }}"><input type="radio" name="color" value="custom"{% if cur and cur not in palette %} checked{% endif %}><input type="color" name="custom" value="{{ cur or '#888888' }}" aria-label="{{ _("eigene Farbe") }}"></label>
+              <label class="swatch none" title="{{ _("keine Farbe") }}"><input type="radio" name="color" value="" aria-label="{{ _("keine Farbe") }}"{% if not cur %} checked{% endif %}><span></span></label>
+              {% for c in palette %}<label class="swatch" title="{{ c }}"><input type="radio" aria-label="{{ _("Farbe {n}", n=loop.index) }}" name="color" value="{{ c }}"{% if cur == c %} checked{% endif %}><span data-acc-color="{{ c }}"></span></label>{% endfor %}
+              <label class="swatch custom" title="{{ _("eigene Farbe") }}"><input type="radio" name="color" value="custom" aria-label="{{ _("eigene Farbe") }}"{% if cur and cur not in palette %} checked{% endif %}><input type="color" name="custom" value="{{ cur or '#888888' }}" aria-label="{{ _("eigene Farbe") }}"></label>
             </form>
             {% if row.app_copy %}<p class="muted small">{{ _("Kopie in der App – gilt, sobald das Postfach aus config.yaml entfernt ist") }}</p>{% endif %}
             <div class="ac-actions">
@@ -108,6 +108,8 @@
             {{ kit.switch("explain_simple", ui.explain_simple, _("Erklärungen beim Überfahren – einfache Ansicht"), _("Fachbegriffe wie DKIM oder SPF zeigen beim Überfahren (Handy: Antippen) eine kurze Erklärung mit Link in die Hilfe.")) }}
             {{ kit.switch("explain_expert", ui.explain_expert, _("Erklärungen beim Überfahren – Experten-Ansicht")) }}
             {{ kit.switch("help_marks", ui.help_marks, _("Hilfe-Markierungen anzeigen"), _("Erklärbare Begriffe sind dezent unterstrichen.")) }}
+            {{ kit.switch("color_icons", ui.color_icons, _("Farbige Symbole"), _("Stern, Schloss, Warnung und Ampel in ihrer Farbe. Aus: alle Symbole in der Farbe der Schrift.")) }}
+            {{ kit.switch("shortcuts", ui.shortcuts, _("Tastaturkürzel"), _("Tasten aus einem Zeichen wie n, e oder #. Aus: nur noch Pfeiltasten, Esc und Kürzel mit Strg oder Cmd – sinnvoll bei Spracheingabe.")) }}
           {% endcall %}
 
           {% call kit.group(_("Mail-Liste")) %}
@@ -228,8 +230,8 @@
             <form method="post" action="/tags/{{ t.id }}" class="autosave acc-colors">
               <input type="text" name="name" value="{{ t.name }}" maxlength="64" required aria-label="{{ _("Name") }}">
               <span class="count" title="{{ _("Mails") }}">{{ n }}</span>
-              {% for c in palette %}<label class="swatch" title="{{ c }}"><input type="radio" name="color" value="{{ c }}"{% if t.color == c %} checked{% endif %}><span data-acc-color="{{ c }}"></span></label>{% endfor %}
-              <label class="swatch custom" title="{{ _("eigene Farbe") }}"><input type="radio" name="color" value="custom"{% if t.color not in palette %} checked{% endif %}><input type="color" name="custom" value="{{ t.color }}" aria-label="{{ _("eigene Farbe") }}"></label>
+              {% for c in palette %}<label class="swatch" title="{{ c }}"><input type="radio" aria-label="{{ _("Farbe {n}", n=loop.index) }}" name="color" value="{{ c }}"{% if t.color == c %} checked{% endif %}><span data-acc-color="{{ c }}"></span></label>{% endfor %}
+              <label class="swatch custom" title="{{ _("eigene Farbe") }}"><input type="radio" name="color" value="custom" aria-label="{{ _("eigene Farbe") }}"{% if t.color not in palette %} checked{% endif %}><input type="color" name="custom" value="{{ t.color }}" aria-label="{{ _("eigene Farbe") }}"></label>
               <button type="submit" name="color" value="auto" class="link" data-reload="1">{{ _("Automatisch") }}</button>
             </form>
             <form method="post" action="/tags/{{ t.id }}/delete" class="inline-form ask-confirm" data-confirm="{{ _("Tag löschen? Er wird von allen Mails entfernt.") }}{% if tag_contacts.get(t.id) %} {{ _("Im Adressbuch tragen ihn: {names}.", names=tag_contacts[t.id]) }}{% endif %}"><button type="submit" class="link danger">{{ _("Löschen") }}</button></form>
@@ -407,7 +409,8 @@
         {% endcall %}
         <form method="post" action="/settings/import" enctype="multipart/form-data">
           {% call kit.group(_("Importieren"), note=_("Es wird nur ergänzt: Vorhandene Tags, Suchen und Kontaktadressen bleiben unverändert.")) %}
-            {% call kit.row(_("Exportdatei")) %}<input type="file" name="file" accept=".json,application/json" required>{% endcall %}
+            {% call kit.row(_("Exportdatei"), tag="div") %}<span class="pick-row"><label class="btn">{{ icon("upload") }} {{ _("Datei wählen …") }}<input type="file" name="file" accept=".json,application/json" class="visually-hidden" data-pick-name required></label>
+              <span class="pick-name muted" aria-live="polite">{{ _("Noch keine Datei gewählt") }}</span></span>{% endcall %}
             {{ kit.switch("display", false, _("auch die Darstellung übernehmen (ersetzt die aktuelle)")) }}
             <div class="s-actions"><button type="submit">{{ _("Importieren") }}</button></div>
           {% endcall %}

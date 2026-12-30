@@ -160,7 +160,8 @@
         <option value="pgp">{{ _("OpenPGP-Schlüssel (.asc, .gpg)") }}</option>
         <option value="smime">{{ _("S/MIME-Zertifikat (.p12, .pfx)") }}</option>
       </select>
-      <input type="file" name="file" required accept=".asc,.gpg,.key,.pgp,.p12,.pfx" aria-label="{{ _("Datei") }}">
+      <label class="btn">{{ icon("upload") }} {{ _("Datei wählen …") }}<input type="file" name="file" required accept=".asc,.gpg,.key,.pgp,.p12,.pfx" class="visually-hidden" data-pick-name></label>
+      <span class="pick-name muted" aria-live="polite">{{ _("Noch keine Datei gewählt") }}</span>
       <input type="password" name="password" autocomplete="off" placeholder="{{ _("Passwort der Datei") }}" aria-label="{{ _("Passwort der Datei (falls vorhanden)") }}" title="{{ _("Passwort der Datei (falls vorhanden)") }}">
       <button type="submit">{{ _("Importieren") }}</button>
     </form>
@@ -255,7 +256,7 @@
       {{ kit.switch("keep_plaintext", fp.keep_plaintext, _("Entschlüsselten Text für die Suche speichern"), _("Aus: Verschlüsselte Mails werden nur beim Öffnen entschlüsselt und sind nicht durchsuchbar.")) }}
       {{ kit.switch("ai_may_read", fp.ai_may_read, _("KI-Assistent und MCP dürfen entschlüsselte Inhalte sehen"), _("Aus: Verschlüsselte Mails bleiben für die KI gesperrt.")) }}
     {% endcall %}
-    <div class="form-actions s-group"><button type="submit">{{ _("Speichern") }}</button></div>
+    <div class="form-actions s-group"><button type="submit" class="primary save">{{ _("Speichern") }}</button></div>
   </form>
   {% if policy.enabled %}
   {% call kit.group(_("Schlüssel der Benutzer"), note=_("Der Notfallzugang wird eingerichtet, sobald der Benutzer seine Schlüssel das nächste Mal entsperrt. Wiederherstellen setzt seinen Schutz auf Standard zurück; er kann danach wieder streng wählen.")) %}

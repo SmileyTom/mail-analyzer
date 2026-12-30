@@ -55,7 +55,7 @@
     </dialog>
     {% if assistant_on() %}
     <div class="ai-bar" role="toolbar" aria-label="{{ _("KI-Hilfe") }}">
-      <span class="muted small">✦ {{ _("KI:") }}</span>
+      <span class="muted small">{{ icon("ai", "c-ai") }} {{ _("KI:") }}</span>
       {% if ref and d.mode in ("reply", "reply_all") %}
       <button type="button" data-ai="reply_short">{{ _("Antwort vorschlagen: kurz") }}</button>
       <button type="button" data-ai="reply_friendly">{{ _("freundlich") }}</button>
@@ -76,25 +76,25 @@
     <div class="editor-bar" role="toolbar" aria-label="{{ _("Formatierung") }}">
       <button type="button" class="fmt-toggle" aria-pressed="{{ 'true' if body_html else 'false' }}" title="{{ _("Formatierung für diese Mail ein- oder ausschalten") }}">Aa {{ _("Formatierung") }}</button>
       <span class="fmt-tools" {% if not body_html %}hidden{% endif %}>
-        <button type="button" data-cmd="bold" title="{{ _("Fett") }}" data-key="B"><b>B</b></button>
-        <button type="button" data-cmd="italic" title="{{ _("Kursiv") }}" data-key="I"><i>I</i></button>
-        <button type="button" data-cmd="underline" title="{{ _("Unterstrichen") }}" data-key="U"><u>U</u></button>
-        <button type="button" data-cmd="strikeThrough" title="{{ _("Durchgestrichen") }}"><s>S</s></button>
+        <button type="button" data-cmd="bold" title="{{ _("Fett") }}" aria-label="{{ _("Fett") }}" data-key="B"><b>B</b></button>
+        <button type="button" data-cmd="italic" title="{{ _("Kursiv") }}" aria-label="{{ _("Kursiv") }}" data-key="I"><i>I</i></button>
+        <button type="button" data-cmd="underline" title="{{ _("Unterstrichen") }}" aria-label="{{ _("Unterstrichen") }}" data-key="U"><u>U</u></button>
+        <button type="button" data-cmd="strikeThrough" title="{{ _("Durchgestrichen") }}" aria-label="{{ _("Durchgestrichen") }}"><s>S</s></button>
         <span class="sep"></span>
-        <button type="button" data-block="h3" title="{{ _("Überschrift") }}">H</button>
-        <button type="button" data-block="p" title="{{ _("Normaler Text") }}">¶</button>
-        <button type="button" data-cmd="insertUnorderedList" title="{{ _("Aufzählung") }}">•</button>
-        <button type="button" data-cmd="insertOrderedList" title="{{ _("Nummerierte Liste") }}">1.</button>
-        <button type="button" data-block="blockquote" title="{{ _("Zitat") }}">❝</button>
+        <button type="button" data-block="h3" title="{{ _("Überschrift") }}" aria-label="{{ _("Überschrift") }}">H</button>
+        <button type="button" data-block="p" title="{{ _("Normaler Text") }}" aria-label="{{ _("Normaler Text") }}">¶</button>
+        <button type="button" data-cmd="insertUnorderedList" title="{{ _("Aufzählung") }}" aria-label="{{ _("Aufzählung") }}">•</button>
+        <button type="button" data-cmd="insertOrderedList" title="{{ _("Nummerierte Liste") }}" aria-label="{{ _("Nummerierte Liste") }}">1.</button>
+        <button type="button" data-block="blockquote" title="{{ _("Zitat") }}" aria-label="{{ _("Zitat") }}">{{ icon("quote") }}</button>
         <span class="sep"></span>
-        <button type="button" data-cmd="createLink" title="{{ _("Link einfügen") }}" data-key="K">🔗</button>
-        <button type="button" data-cmd="unlink" title="{{ _("Link entfernen") }}">⛓︎̸</button>
-        <button type="button" data-cmd="removeFormat" title="{{ _("Formatierung entfernen") }}">⌫</button>
+        <button type="button" data-cmd="createLink" title="{{ _("Link einfügen") }}" aria-label="{{ _("Link einfügen") }}" data-key="K">{{ icon("link") }}</button>
+        <button type="button" data-cmd="unlink" title="{{ _("Link entfernen") }}" aria-label="{{ _("Link entfernen") }}">{{ icon("unlink") }}</button>
+        <button type="button" data-cmd="removeFormat" title="{{ _("Formatierung entfernen") }}" aria-label="{{ _("Formatierung entfernen") }}">{{ icon("clear") }}</button>
       </span>
     </div>
     <div class="html-editor" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true"
          aria-label="{{ _("Text") }}" {% if not body_html %}hidden{% endif %}>{{ (body_html or "")|safe }}</div>
-    <textarea name="body"{% if ui.compose_prose %} class="prose"{% endif %} rows="10" spellcheck="true" {% if body_html %}hidden{% endif %}>{{ d.body }}</textarea>
+    <textarea name="body"{% if ui.compose_prose %} class="prose"{% endif %} aria-label="{{ _("Text") }}" rows="10" spellcheck="true" {% if body_html %}hidden{% endif %}>{{ d.body }}</textarea>
     <ul class="att-list" aria-label="{{ _("Anhänge") }}">
       {% for a in attachments %}<li data-id="{{ a.id }}" data-size="{{ a.size }}"><span class="att-name">{{ a.filename }}</span> <span class="muted">{{ a.size_label }}</span> <button type="button" class="link att-remove" title="{{ _("Anhang entfernen") }}" aria-label="{{ _("Anhang entfernen") }}: {{ a.filename }}">×</button></li>{% endfor %}
     </ul>

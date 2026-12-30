@@ -15,7 +15,7 @@
 
   {# ------------------------------------------------------------ assistant #}
   <h3 id="assistant" class="s-section">{{ _("Assistent in der App") }}</h3>
-  <p class="s-intro">{{ _("Unter") }} <a href="/assistant">✦ {{ _("Frage an deine Mails") }}</a> {{ _("beantwortet eine KI deine Fragen mit denselben nur lesenden Werkzeugen. Sie fragt nur, wenn du eine Frage stellst – nie im Hintergrund.") }}</p>
+  <p class="s-intro">{{ _("Unter") }} <a href="/assistant">{{ icon("ai", "c-ai") }} {{ _("Frage an deine Mails") }}</a> {{ _("beantwortet eine KI deine Fragen mit denselben nur lesenden Werkzeugen. Sie fragt nur, wenn du eine Frage stellst – nie im Hintergrund.") }}</p>
   <div class="s-cards">
     {% for pr in providers %}
     <div class="s-card{% if pr.id == active_id %} active{% endif %}">
@@ -57,7 +57,7 @@
       {% endif %}
       {% if shared_usage %}<div class="setting-row"><span class="sr-help">{{ _("Geteilte Anbieter heute:") }} {% for name, n in shared_usage %}{{ name }}: {{ n }}{% if not loop.last %} · {% endif %}{% endfor %}</span></div>{% endif %}
       {% if usage_days %}<div class="setting-row"><span class="sr-help">{{ _("Verbrauch:") }} {% for d, n, ci, co in usage_days %}{{ d }}: {{ n }} {{ _("Anfragen") }} (≈ {{ ((ci or 0) + (co or 0)) // 4000 }}k {{ _("Tokens") }}){% if not loop.last %} · {% endif %}{% endfor %}</span></div>{% endif %}
-      <div class="s-actions"><button type="submit">{{ _("Speichern") }}</button></div>
+      <div class="s-actions"><button type="submit" class="primary save">{{ _("Speichern") }}</button></div>
     {% endcall %}
   </form>
 
@@ -79,7 +79,7 @@
         {% endfor %}</span>
       </div>
       {{ kit.switch("allow_tags", st.allow_tags, _("Tags setzen und entfernen erlauben"), _("Nur in der App – auf dem Mailserver ändert sich nichts; jede Änderung steht im Protokoll."), cls="sub", dep="enabled") }}
-      <div class="s-actions"><button type="submit" class="primary">{{ _("Speichern") }}</button></div>
+      <div class="s-actions"><button type="submit" class="primary save">{{ _("Speichern") }}</button></div>
     {% endcall %}
   </form>
 

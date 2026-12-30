@@ -83,6 +83,27 @@ Welche Ansicht du nutzt, steht unter [Einfach oder Experte](views).
 Ist der Schalter an (Voreinstellung), sind Begriffe mit Erklärung dezent unterstrichen – so siehst
 du, wo es etwas zu erfahren gibt.
 
+### Sofort oder mit „Speichern“ {#speichern}
+
+Die Schalter unter Darstellung, Funktionen und Backup gelten sofort. Sicherheit, Benachrichtigungen,
+KI, Benutzer, Marken-Erkennung und ein Postfach speichern erst mit **Speichern** – dort wirkt eine
+Änderung für alle oder auf die Anmeldung. Sobald du auf einer solchen Seite etwas änderst, steht unten
+eine Leiste **Ungespeicherte Änderungen** mit dem Namen des Abschnitts, **Speichern** und **Verwerfen**.
+Hast du in zwei Abschnitten etwas geändert, bietet die Leiste nach dem Speichern des einen den anderen an.
+
+### Farbige Symbole {#farbige-symbole}
+
+Stern, Schloss, Warnung und Ampel haben eine Farbe mit Bedeutung: Der Stern ist orange, das Schloss
+grün, die Warnung bernsteinfarben. KI-Symbole nehmen die Farbe des gewählten Themas. Ist der Schalter
+aus, stehen alle Symbole in der Farbe der Schrift.
+
+### Tastaturkürzel {#tastaturkuerzel}
+
+Die [Tasten aus einem Zeichen](shortcuts) – etwa [[key:n]], [[key:e]] oder [[key:#]] – lassen sich
+abschalten. Das ist sinnvoll, wenn du mit Spracheingabe oder einer Bildschirmtastatur arbeitest und
+ein einzelnes Zeichen sonst eine Aktion auslöst. Pfeiltasten, [[key:Esc]], [[key:Entf]] und Kürzel
+mit [[key:Strg]] oder [[key:⌘]] gelten weiter.
+
 ## Layout und Dichte {#layout}
 
 - **Layout:** „3 Spalten“ oder „Liste oben, Vorschau unten“.

@@ -8,7 +8,7 @@
 <span class="ab-avatar{% if big %} big{% endif %}{% if c.photo_sha %} has-photo{% endif %}">{% if c.photo_sha %}<img src="/contacts/photo/{{ c.photo_sha }}{% if big %}?s=full{% endif %}" alt="" loading="lazy" decoding="async" width="{{ 46 if big else 34 }}" height="{{ 46 if big else 34 }}">{% else %}{{ initials(c.name) }}{% endif %}</span>
 {%- endmacro %}
 {% macro mails(a) -%}
-{% if counts.get(a.address) %}<a href="/mail?view=all&q={{ ('from:' ~ a.address)|urlencode }}" class="ab-count" title="{{ _("Mails von") }} {{ a.address }}">{{ counts[a.address] }} ✉</a>{% else %}<span class="ab-count muted">0 ✉</span>{% endif %}
+{% if counts.get(a.address) %}<a href="/mail?view=all&q={{ ('from:' ~ a.address)|urlencode }}" class="ab-count" title="{{ _("Mails von") }} {{ a.address }}">{{ counts[a.address] }} {{ icon("mail") }}</a>{% else %}<span class="ab-count muted">0 {{ icon("mail") }}</span>{% endif %}
 {%- endmacro %}
 {# level c, d or a (contact, domain, address) and id: the contact page saves each tag at once #}
 {% macro tagfield(name, tags, inherited=(), label="", level="", id="") -%}

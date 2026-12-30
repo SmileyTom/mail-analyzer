@@ -3,7 +3,7 @@
 {% block title %}{{ _("Kontakte zusammenfassen") }} – {{ _("Adressbuch") }}{% endblock %}
 {% block content %}
 <main class="page contacts">
-  <p class="ab-back">{% if group and group.person %}<a href="/contacts/duplicates">← {{ _("Mögliche Dubletten") }}</a>{% else %}<a href="{{ "/contacts/merge" if group else "/contacts/tidy" }}">← {{ _("Kontakte zusammenfassen") if group else _("Aufräumen") }}</a>{% endif %}</p>
+  <p class="ab-back">{% if group and group.person %}<a href="/contacts/duplicates">‹ {{ _("Mögliche Dubletten") }}</a>{% else %}<a href="{{ "/contacts/merge" if group else "/contacts/tidy" }}">‹ {{ _("Kontakte zusammenfassen") if group else _("Aufräumen") }}</a>{% endif %}</p>
   {% if error %}<p class="notice bad" role="alert">{{ _(error) }}</p>{% endif %}
   {% if group %}
   {% if group.person %}<h1>{{ _("Dieselbe Person?") }}</h1>

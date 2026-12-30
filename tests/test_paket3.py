@@ -46,3 +46,29 @@ def test_an_unknown_provider_is_not_answered_with_the_words_of_the_code():
                                       "source": "app"})
     text = aw._error_text(err.value)
     assert text == aw.NO_SERVER and "preset" not in text and "alex-mailbox-example" not in text
+
+
+# ------------------------------------------------------------------ package 4
+def test_a_mail_of_plain_text_follows_the_dark_design_and_html_does_not():
+    """F8-22: text has no colours of its own; a mail in HTML keeps its white page."""
+    from mailanalyzer.web.sanitize import render_frame, render_plain
+    light, dark, system = (render_plain("Hallo", theme=t) for t in ("light", "dark", "system"))
+    assert "color-scheme:dark" not in light
+    assert "html{color-scheme:dark}body{background:#1c1c1e" in dark and "@media" not in dark
+    assert "@media (prefers-color-scheme: dark){html{color-scheme:dark}" in system
+    assert "color-scheme:dark" not in render_frame("<p>Hallo</p>")
+    assert "color-scheme:dark" in render_plain("https://example.org/x", go_prefix="/go?u=", theme="dark")
+
+
+def test_no_emoji_stands_in_for_an_icon_in_the_pages():
+    """F8-20: the pages draw the app's own icons (the printed report keeps its signs)."""
+    import re
+    from pathlib import Path
+    root = Path(__file__).parent.parent / "src/mailanalyzer/web/templates"
+    signs = re.compile("[🔒🔓📎👤🔗⛓❝⌫🔍🚦🎓☕✦✉★☆⚠]")
+    found = [f"{p.name}:{n}" for p in sorted(root.glob("*.html")) if p.name != "report.html"
+             for n, line in enumerate(p.read_text().splitlines(), 1) if signs.search(line)]
+    assert not found, found
+    sprite = (root / "_icons.html").read_text()
+    used = set(re.findall(r'icon\("([a-z-]+)"', "".join(p.read_text() for p in root.glob("*.html"))))
+    assert not {n for n in used - {"name"} if f'id="i-{n}"' not in sprite}        # "name": the example in a comment

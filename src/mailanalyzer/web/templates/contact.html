@@ -8,7 +8,7 @@
 {% block content %}
 {# Every change is saved at once (app.js contactPage); without scripts the form has its button. #}
 <main class="page contacts contact-page" data-contact="{{ c.id }}">
-  <div class="cp-top"><a href="/contacts">← {{ _("Adressbuch") }}</a><span class="save-state muted" role="status" aria-live="polite">{% if saved %}{{ _("Gespeichert") }} ✓{% endif %}</span></div>
+  <div class="cp-top"><a href="/contacts">‹ {{ _("Adressbuch") }}</a><span class="save-state muted" role="status" aria-live="polite">{% if saved %}{{ _("Gespeichert") }} ✓{% endif %}</span></div>
   {% if error %}<p class="notice bad" role="alert">{{ _(error) }}</p>{% endif %}
   <datalist id="ab-all-tags">{% for t in all_tags %}<option value="{{ t.name }}" data-color="{{ t.color }}">{% endfor %}</datalist>
 
@@ -140,7 +140,7 @@
           <noscript><label class="check small"><input type="checkbox" name="drop" value="{{ a.id }}"> {{ _("entfernen") }}</label></noscript>
         </div>
         <p class="cf-state {% if bad %}bad{% elif a.last_result == 'changed' %}warn-text{% elif a.expect_mode in ('learned', 'manual') %}ok{% else %}muted{% endif %}">
-          {%- if bad %}⚠ {{ _("Zuletzt anders bestätigt als sonst") }}{% elif a.last_result == "changed" %}⚠ {{ _("Zuletzt anders signiert als sonst") }}{% elif a.last_result == "ok" and a.expect_mode in ("learned", "manual") %}✓ {{ _("Zuletzt bestätigt wie gewohnt") }}{% else %}{{ describe_contact(a) }}{% endif %} {{ help_link("contact-check") }}</p>
+          {%- if bad %}{{ icon("warn", "c-warn") }} {{ _("Zuletzt anders bestätigt als sonst") }}{% elif a.last_result == "changed" %}{{ icon("warn", "c-warn") }} {{ _("Zuletzt anders signiert als sonst") }}{% elif a.last_result == "ok" and a.expect_mode in ("learned", "manual") %}✓ {{ _("Zuletzt bestätigt wie gewohnt") }}{% else %}{{ describe_contact(a) }}{% endif %} {{ help_link("contact-check") }}</p>
         {% call field(_("Bezeichnung"), id="cf-l" ~ a.id) %}<input type="text" id="cf-l{{ a.id }}" name="label_{{ a.id }}" value="{{ a.label or '' }}" maxlength="64" placeholder="{{ _("privat, Arbeit …") }}" data-op="label" data-id="{{ a.id }}" data-k="label-{{ a.id }}">{% endcall %}
         {% call field(_("Tags"), "contact-tags-address") %}{{ tagfield("tag_a" ~ a.id, a.tags, above if a.inherit_tags else (), _("Tag für {address}", address=a.address), "a", a.id) }}
           {% if a.expect_mode in ("learn", "off") and (a.tags or (above and a.inherit_tags)) %}<p class="cf-hint">{{ _("Tags werden erst vergeben, wenn die App gelernt hat, wie Mails von hier bestätigt sind.") if a.expect_mode == "learn" else _("Ohne erwartete Bestätigung werden keine Tags vergeben.") }}</p>{% endif %}{% endcall %}
@@ -154,7 +154,7 @@
             {% if a.deviation_count %}<p class="cf-hint{% if bad %} bad{% endif %}">{{ _("Bisher abweichend: {n}", n=a.deviation_count) }}</p>{% endif %}{% endcall %}
           {% call field(_("Tags übernehmen"), "contact-inherit", "cf-i" ~ a.id) %}<label class="cf-switch"><input type="checkbox" class="switch" role="switch" id="cf-i{{ a.id }}" name="inherit_{{ a.id }}"{% if a.inherit_tags %} checked{% endif %} data-op="inherit" data-id="{{ a.id }}" data-k="inherit-{{ a.id }}"> <span>{{ _("vom Kontakt und der Domain") }}</span></label>{% endcall %}
           {% if key_trust.get(a.address) %}{% set kt = key_trust[a.address] %}
-          {% call field(_("OpenPGP-Schlüssel"), "contact-key") %}<span class="cf-value{% if kt == 'changed' %} warn-text{% endif %}">{{ {"app": _("automatisch bestätigt"), "domain": _("von der Domain bestätigt"), "confirmed": _("von dir bestätigt"), "unconfirmed": _("unbestätigt"), "changed": "⚠ " ~ _("anderer Schlüssel als der bestätigte")}.get(kt, kt) }}
+          {% call field(_("OpenPGP-Schlüssel"), "contact-key") %}<span class="cf-value{% if kt == 'changed' %} warn-text{% endif %}">{{ {"app": _("automatisch bestätigt"), "domain": _("von der Domain bestätigt"), "confirmed": _("von dir bestätigt"), "unconfirmed": _("unbestätigt"), "changed": icon("warn", "c-warn") ~ " " ~ _("anderer Schlüssel als der bestätigte")}.get(kt, kt) }}
             · <a href="/settings/encryption/peer?address={{ a.address|urlencode }}">{{ _("Fingerabdruck prüfen") }}</a></span>{% endcall %}{% endif %}
         </details>
       </div>
@@ -177,7 +177,7 @@
           <button type="button" class="cf-drop" data-drop="domain" data-id="{{ d.id }}" title="{{ _("Entfernen") }}" aria-label="{{ _("Entfernen") }}: {{ d.domain }}">{{ icon("trash") }}</button>
           <noscript><label class="check small"><input type="checkbox" name="drop_domain" value="{{ d.id }}"> {{ _("entfernen") }}</label></noscript>
         </div>
-        {% if x.similar %}<p class="cf-state bad">⚠ {{ _("Sieht {domain} zum Verwechseln ähnlich, von dort hast du früher Mails bekommen. Bitte genau prüfen.", domain=x.similar) }}</p>{% endif %}
+        {% if x.similar %}<p class="cf-state bad">{{ icon("warn", "c-warn") }} {{ _("Sieht {domain} zum Verwechseln ähnlich, von dort hast du früher Mails bekommen. Bitte genau prüfen.", domain=x.similar) }}</p>{% endif %}
         {% if x.freemail %}<p class="cf-hint">{{ _("Bei {domain} kann sich jeder eine Adresse holen. Der Tag sagt hier nur, woher eine Mail kommt, nicht, dass du den Absender kennst.", domain=d.domain) }} {{ help_link("contact-freemail") }}</p>{% endif %}
         {% call field(_("Tags"), "contact-tags-domain") %}{{ tagfield("tag_d" ~ d.id, d.tags, c.tags, _("Tag für {address}", address=d.domain), "d", d.id) }}{% endcall %}
         {% call field(_("Unterdomains"), "contact-sub", "cf-s" ~ d.id) %}<label class="cf-switch"><input type="checkbox" class="switch" role="switch" id="cf-s{{ d.id }}" name="sub_{{ d.id }}"{% if d.include_sub %} checked{% endif %} data-op="sub" data-id="{{ d.id }}" data-k="sub-{{ d.id }}"> <span>{{ _("einschließen") }}</span></label>{% endcall %}
@@ -185,7 +185,7 @@
           {% if d.auto_add and x.auto >= max_auto %}<p class="cf-hint bad">{{ _("{n} Adressen sind automatisch dazugekommen, das ist die Grenze. Weitere nimmt die App nicht mehr auf; die Tags der Domain gelten weiter.", n=x.auto) }}</p>
           {% elif x.auto %}<p class="cf-hint">{{ _("Automatisch dazugekommen: {n}", n=x.auto) }}</p>{% endif %}{% endcall %}
         {% if x.found %}<details class="cf-more" data-k="found-{{ d.id }}"><summary>{{ _("Weitere Adressen aus vorhandenen Mails: {n}", n=x.found|length ~ ("+" if x.found|length >= 100 else "")) }}</summary>
-          <div class="cf-list">{% for a, name, n in x.found %}<label class="check"><input type="checkbox" name="found" value="{{ a }}"> <span>{{ a }}{% if name %} <span class="muted">{{ name }}</span>{% endif %} <span class="muted">{{ n }} ✉</span></span></label>{% endfor %}</div>
+          <div class="cf-list">{% for a, name, n in x.found %}<label class="check"><input type="checkbox" name="found" value="{{ a }}"> <span>{{ a }}{% if name %} <span class="muted">{{ name }}</span>{% endif %} <span class="muted">{{ n }} {{ icon("mail") }}</span></span></label>{% endfor %}</div>
           <button type="button" data-found="{{ d.id }}">{{ _("Ausgewählte aufnehmen") }}</button>
         </details>{% endif %}
         {% if d.skipped %}<details class="cf-more" data-k="skip-{{ d.id }}"><summary>{{ _("Entfernt, wird nicht wieder aufgenommen: {n}", n=d.skipped|length) }}</summary>

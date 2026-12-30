@@ -2,7 +2,7 @@
 {% block title %}{{ _("Zuletzt gelöscht") }} – {{ _("Adressbuch") }}{% endblock %}
 {% block content %}
 <main class="page contacts">
-  <p class="ab-back"><a href="/contacts">← {{ _("Adressbuch") }}</a></p>
+  <p class="ab-back"><a href="/contacts">‹ {{ _("Adressbuch") }}</a></p>
   <h1>{{ _("Zuletzt gelöscht") }}{% if rows %} <span class="muted ab-total">{{ rows|length }}</span>{% endif %}</h1>
   {% if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
   {% if restored %}<p class="notice ok">{{ _("Wiederhergestellt: {n}", n=restored) }} ✓</p>{% endif %}

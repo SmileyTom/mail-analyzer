@@ -97,6 +97,8 @@ Under [Settings → Appearance → Visible tabs](/settings?tab=display) you show
 Also under Appearance:
 
 - **Layout:** “3 columns” or “List on top, preview below”.
+- **Mail in the dark design:** a message of plain text is shown dark. A designed message (HTML) brings
+  its own colours and keeps its white page.
 - **Density:** “normal” or “compact” (more messages at once).
 - **Column width:** drag the divider between the columns; double-click resets it.
 

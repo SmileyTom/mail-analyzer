@@ -100,7 +100,7 @@ a { color: var(--accent); text-decoration: none; }
 :where(button, .btn):disabled { opacity: .5; cursor: default; }
 /* Fields take the colours of the theme everywhere, also on pages that do not style them */
 :where(input:not([type=checkbox], [type=radio], [type=color], [type=range], [type=file], [type=hidden]), select, textarea) {
-  font: inherit; padding: 4px 8px; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+  font: inherit; padding: 4px 8px; border-radius: var(--r-s); border: 1px solid var(--field-line); background: var(--bg); color: var(--fg); }
 :where(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
 :where(button, .btn, a, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -221,7 +221,7 @@ body.resizing iframe { pointer-events: none; }
 .thread-strip .t-from { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thread-strip .t-snippet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thread-strip a { color: var(--accent); text-decoration: none; }
-.messages mark { background: color-mix(in srgb, #ffd60a 55%, transparent); color: inherit; border-radius: var(--r-xs); padding: 0 1px; }
+.messages mark { background: var(--mark-bg); color: var(--mark-fg); border-radius: var(--r-xs); padding: 0 1px; }
 .scope-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; font-weight: 400; font-size: 0.8571rem; }
 .scope-bar .muted { margin-right: 2px; }
 .scope-bar .scope { padding: 2px 9px; border-radius: var(--r-pill); border: 1px solid var(--line); color: var(--fg);
@@ -394,7 +394,15 @@ body.resizing iframe { pointer-events: none; }
 .placeholder { color: var(--muted); display: flex; height: 100%; align-items: center; justify-content: center; }
 .msg-head { padding: 14px 18px 8px; border-bottom: 1px solid var(--line); position: relative; }
 .msg-head h1 { font-size: 1.2857rem; margin: 0 0 6px; }
-.tabs { display: flex; gap: 2px; padding: 6px 14px 0; border-bottom: 1px solid var(--line); background: var(--bg2); }
+.tabs { display: flex; gap: 2px; padding: 6px 14px 0; border-bottom: 1px solid var(--line); background: var(--bg2);
+  overflow-x: auto; overflow-y: hidden; white-space: nowrap; scrollbar-width: none; min-width: 0; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs a { flex: none; }
+/* more tabs than fit: the edge fades where the row goes on (app.js fitTabs) */
+.tabs.more-right { -webkit-mask-image: linear-gradient(to left, transparent, #000 36px); mask-image: linear-gradient(to left, transparent, #000 36px); }
+.tabs.more-left { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px); mask-image: linear-gradient(to right, transparent, #000 36px); }
+.tabs.more-left.more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
 .tabs a { padding: 6px 12px; border-radius: var(--r-s) 6px 0 0; color: var(--muted); }
 .tabs a.active { background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-bottom-color: var(--bg); margin-bottom: -1px; }
 .tab-body { padding: 12px 18px 30px; }
@@ -653,7 +661,8 @@ button.link { background: none; border: none; color: var(--accent); cursor: poin
 .nav-row:hover .del-search { visibility: visible; }
 
 .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 60; display: flex; gap: 14px;
-  align-items: center; background: #1d1d1f; color: var(--on-fill); padding: 9px 16px; border-radius: var(--r-l);
+  align-items: center; background: var(--toast-bg, #1d1d1f); color: var(--on-fill); padding: 9px 16px; border-radius: var(--r-l);
+  border: 1px solid var(--toast-line, transparent);
   box-shadow: 0 6px 24px rgba(0,0,0,.3); max-width: 80vw; }
 .toast[hidden] { display: none; }
 .toast.error { background: var(--bad-fill); }
@@ -834,7 +843,6 @@ kbd { font-family: var(--mono); font-size: 0.8571rem; display: inline-block; min
 .totp-ways .btn { min-height: 36px; display: inline-flex; align-items: center; }
 .settings .inline-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
 .settings .inline-form label { margin: 0; }
-.settings label.indent { margin-left: 22px; }
 .security .qr svg { display: block; background: #fff; padding: 8px; border-radius: var(--r-s); margin: 8px 0; }
 .codes { columns: 2; font-size: 1.0714rem; max-width: 360px; }
 .st.bad { color: var(--err); font-weight: 600; }
@@ -934,9 +942,6 @@ button.primary:disabled { opacity: .5; cursor: default; }
   background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-s); box-shadow: 0 6px 18px rgba(0,0,0,.15); z-index: 20; max-height: 260px; overflow-y: auto; }
 .suggest li { padding: 4px 10px; cursor: pointer; }
 .suggest li.active, .suggest li:hover { background: var(--accent-bg); }
-.outbox td.actions form { display: inline; }
-.outbox .small { font-size: 0.8571rem; }
-.outbox tr.state-failed td, .outbox tr.state-uncertain td { background: var(--warn-bg); }
 
 [hidden] { display: none !important; }
 .login-step input, .recovery input { width: 100%; box-sizing: border-box; }
@@ -1076,8 +1081,6 @@ button.danger:not(.link):hover:not(:disabled), .btn.danger:hover { background: v
 .settings-body h2 { margin-top: 0; }
 .profile .settings-body > p.muted { max-width: 760px; }
 .settings-wide fieldset { max-width: none; }
-.fieldset-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 16px; align-items: start; }
-.fieldset-grid > form > fieldset + fieldset { margin-top: 16px; }
 .settings .invalid { border-color: var(--bad) !important; outline: 1px solid var(--bad); }
 .reset-form { margin-top: 16px; }
 .empty-state { border: 1px dashed var(--line); border-radius: var(--r-l); padding: 12px 16px; margin-bottom: 14px; background: var(--bg2); }
@@ -1104,7 +1107,6 @@ button.danger:not(.link):hover:not(:disabled), .btn.danger:hover { background: v
   .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .settings-nav { position: static; flex-direction: row; flex-wrap: wrap; }
   .settings-nav a { padding: 6px 10px; }
-  .fieldset-grid { grid-template-columns: minmax(0, 1fr); }
   .settings-body fieldset { min-width: 0; }
   .settings-body label:not(.check) { flex-wrap: wrap; }
   .settings-body label > select { min-width: 0; flex: 1 1 12em; }
@@ -1370,14 +1372,14 @@ details.pr-new > summary { cursor: pointer; margin: 8px 0; }
 .settings .setting-row.sub { padding-left: 40px; }
 .settings .setting-row.stack, .contacts .setting-row.stack { flex-direction: column; align-items: stretch; }
 .settings .setting-row.stack .sr-control { justify-content: flex-start; }
-.setting-row.dep-off { opacity: .45; }
+.setting-row.dep-off { opacity: .72; }
 .setting-row.dep-off .sr-control { pointer-events: none; }
 .setting-row.switch-row { cursor: pointer; }
 .setting-row.just-saved .sr-title::after { content: " ✓"; color: var(--good); animation: sr-fade 2.5s forwards; }
 @keyframes sr-fade { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
 
 input.switch { appearance: none; -webkit-appearance: none; flex: none; width: 38px; height: 22px; margin: 0;
-  border-radius: 11px; background: var(--bg3); border: 1px solid var(--line); position: relative; cursor: pointer;
+  border-radius: 11px; background: var(--field-line); border: 1px solid var(--field-line); position: relative; cursor: pointer;
   transition: background .15s, border-color .15s; }
 input.switch::before { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
   background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .15s; }
@@ -1575,11 +1577,7 @@ h3.s-section { font-size: 1.1429rem; margin: 28px 0 6px; max-width: 760px; }
 .ab-tag-x { background: none; border: none; color: inherit; cursor: pointer; font-size: 0.9286rem; padding: 0 0 0 4px; }
 .contacts .ab-tags .ab-tag-in { width: 110px; font-size: 0.8571rem; padding: 2px 8px; border-radius: var(--r-pill); border: 1px dashed var(--muted); background: none; }
 .ab-addr { flex-wrap: wrap; }
-.ab-addr-tags, .ab-found { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
-.ab-found { display: block; font-size: 0.9286rem; }
-.ab-found summary { cursor: pointer; }
-.ab-found label { display: block; margin: 3px 0; overflow-wrap: anywhere; }
-.contacts .sr-control.ab-domain-fields { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.ab-addr-tags { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .ab-new { font-size: 0.7857rem; font-weight: 600; padding: 0 7px; border-radius: var(--r-pill); background: var(--accent-bg); color: var(--fg); }
 .ab-apply { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 /* the state of all backups: a dot at the Status icon (admins) and at the head of the backup section */
@@ -1939,7 +1937,7 @@ table.grid.logins tr.o-denied td, table.grid.logins tr.o-stepup_failed td { back
 .login-question button.danger { border-color: var(--bad); color: var(--bad); }
 table.grid.alerts tr.sev-alert td:first-child { border-left: 4px solid var(--bad); }
 table.grid.alerts tr.sev-warn td:first-child { border-left: 4px solid var(--caution); }
-.inline-check { display: inline-flex; gap: 4px; align-items: center; margin-right: 10px; white-space: nowrap; }
+.inline-check { display: inline-flex; gap: 4px; align-items: center; margin-right: 10px; }
 .travel-add { flex-wrap: wrap; gap: 6px; }
 .ai-example { margin: 0; max-height: 24em; overflow: auto; font-size: 0.82em; white-space: pre-wrap; word-break: break-word; }
 /* notifications (Settings → Benachrichtigungen) */
@@ -2437,3 +2435,115 @@ picture.av img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pf-links a .ic { flex: none; color: var(--muted); }
 .pf-links a span { display: grid; gap: 1px; min-width: 0; }
 .pf-links small { color: var(--muted); font-size: var(--fs-s); }
+
+/* ---------------------------------------------------------------- Review 8, package 4 (part A)
+   The browser's own controls follow the brightness (boxes, radio buttons, scroll bars, lists). */
+:root { color-scheme: light; --field-line: #8a8a90; --mark-bg: color-mix(in srgb, #ffd60a 55%, transparent); --mark-fg: inherit; }
+html.theme-dark { color-scheme: dark; --field-line: #77777d; --mark-bg: #e8c530; --mark-fg: #1d1d1f; }
+@media (prefers-color-scheme: dark) {
+  html.theme-system { color-scheme: dark; --field-line: #77777d; --mark-bg: #e8c530; --mark-fg: #1d1d1f; }
+}
+html[data-palette=contrast] { --field-line: var(--line); }
+/* a mail brings its own colours: its frame stays as it is, whatever the page says */
+.body-frame, .att-thumb-page iframe, .sh-viewer-pdf iframe { color-scheme: light; }
+.selbar button.link { color: var(--accent-text); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip-link { position: absolute; left: 8px; top: -60px; z-index: 100; padding: 8px 14px; border-radius: var(--r-s);
+  background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.skip-link:focus { top: 8px; }
+.list:focus { outline: none; }
+/* the result of a check is not told by colour alone (list of the expert view) */
+.mini .st.s-pass::before { content: "✓ "; }
+.mini .st.s-fail::before, .mini .st.s-permerror::before { content: "✕ "; }
+.mini .st.s-softfail::before, .mini .st.s-temperror::before, .mini .st.s-error::before { content: "! "; }
+/* the box that selects a row shows itself to the keyboard */
+.messages li .sel:focus-visible { opacity: 1; outline: 2px solid var(--accent); outline-offset: 2px; }
+/* long names of tags: one line, cut with an ellipsis (the whole name is in the title) */
+.messages .tag, .tagbar .tag { max-width: 16em; }
+.messages .tag { display: inline-block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+.tagbar .tag .tag-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sidebar .tag-row .nav > span:first-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sidebar .tag-row .nav .count { flex: none; }
+/* forced colours (contrast mode of the system): borders carry what fills cannot */
+@media (forced-colors: active) {
+  input.switch { border: 2px solid ButtonText; background: Canvas; }
+  input.switch::before { background: ButtonText; box-shadow: none; }
+  input.switch:checked { background: Highlight; border-color: Highlight; }
+  input.switch:checked::before { background: HighlightText; }
+  .messages li.selected a, .sidebar .nav.active, .topnav a.on { outline: 2px solid Highlight; outline-offset: -2px; }
+  .messages li.unread a::before { forced-color-adjust: none; background: Highlight; }
+}
+
+/* ---------------------------------------------------------------- icons with a colour (package 4, F8-20)
+   Where the colour means something it stays in every theme: star, lock, warning, traffic light.
+   AI takes the accent of the theme. "Coloured icons" off (html.mono-icons): the colour of the text. */
+.ic.c-lock { color: var(--good-text, var(--good)); }
+.ic.c-warn { color: var(--caution-strong, var(--caution)); }
+.ic.c-ai { color: var(--accent); }
+.ic.c-light .l-r, .ic.c-light .l-y, .ic.c-light .l-g { stroke: none; }
+.ic .l-r { fill: var(--bad); } .ic .l-y { fill: var(--caution); } .ic .l-g { fill: var(--good); }
+/* on a filled pill, in a red or a warning line and in the dark message the icon follows the text */
+.st .ic, .tag-pill .ic, .toast .ic, .bad .ic.c-warn, .warn .ic.c-warn, .warn-text .ic.c-warn, .go-problem .ic.c-warn,
+.key-warn .ic.c-warn, .notice.ok .ic.c-lock, .verdict .ic { color: inherit; }
+html.mono-icons .ic[class*=" c-"] { color: inherit; }
+html.mono-icons .ic .l-r, html.mono-icons .ic .l-y, html.mono-icons .ic .l-g { fill: currentColor; }
+/* the star of the list: an outline, filled in its colour when the mail is flagged */
+.messages .star { font-size: inherit; color: var(--muted); -webkit-text-stroke: 0; line-height: 0; }
+.messages .star .ic { width: 14px; height: 14px; vertical-align: -2px; stroke-width: 1.3; }
+.messages .star.on { color: var(--flag); }
+.messages .star.on .ic { fill: currentColor; }
+html.mono-icons .messages .star.on { color: var(--fg); }
+.pitch-icon .ic { width: 1.6em; height: 1.6em; stroke-width: 1.2; }
+.drop-icon .ic { width: 1em; height: 1em; stroke-width: 1; }
+.editor-bar button .ic { width: 15px; height: 15px; vertical-align: -3px; }
+.hidden-subject .ic { font-style: normal; }
+
+/* the short message stands out in the dark design too; a refused sign-in has its reddish row (F8-22) */
+:root { --bad-bg: color-mix(in srgb, var(--bad) 12%, var(--bg)); }
+html.theme-dark { --toast-bg: #3a3a3e; --toast-line: #77777d; }
+@media (prefers-color-scheme: dark) { html.theme-system { --toast-bg: #3a3a3e; --toast-line: #77777d; } }
+.pane-bar .on .ficon.star { fill: var(--flag); stroke: var(--flag); }
+html.mono-icons .pane-bar .on .ficon.star { fill: currentColor; stroke: currentColor; }
+@media (prefers-color-scheme: dark) { html.theme-system .k-pending { --k: #48484a; } }
+
+/* ---------------------------------------------------------------- unsaved changes (package 4, F8-16) */
+.savebar { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 55;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; max-width: min(92vw, 720px);
+  padding: 9px 12px 9px 16px; border-radius: var(--r-l); background: var(--bg); color: var(--fg);
+  border: 1px solid var(--accent); box-shadow: 0 8px 28px rgba(0, 0, 0, .22); }
+.savebar[hidden] { display: none; }
+.savebar-text { font-weight: 600; margin-right: 6px; }
+.savebar button { font: inherit; }
+.savebar .savebar-drop { padding: var(--btn-pad); border-radius: var(--r-s); border: 1px solid var(--field-line); background: var(--bg); color: var(--fg); cursor: pointer; }
+body.has-savebar main { padding-bottom: 84px; }
+
+/* ---------------------------------------------------------------- mailbox form in the blocks of the settings (F8-17) */
+.page.account-form { max-width: 760px; }
+.account-form .setting-row input:not([type=checkbox]):not([type=radio]):not([type=number]), .account-form .setting-row select,
+.account-form .setting-row textarea { min-width: 0; width: 300px; max-width: 100%; flex: none; }
+.account-form .setting-row:not(.switch-row) .sr-control { flex: 0 1 300px; max-width: 100%; }
+.account-form .provider-hint { margin: 6px 0 0; }
+.account-form .form-actions { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.account-form .danger-zone { margin-top: 18px; }
+.s-actions.import-key { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+
+/* ---------------------------------------------------------------- one look for the dialogs (F8-19) */
+.move-dialog, .folder-dialog, .contact-picker, .fm-dialog { border: 1px solid var(--line); border-radius: var(--r-l);
+  padding: 18px; background: var(--bg); color: var(--fg); box-shadow: 0 18px 50px rgba(0, 0, 0, .25); }
+.move-dialog::backdrop, .folder-dialog::backdrop, .contact-picker::backdrop, .fm-dialog::backdrop { background: rgba(0, 0, 0, .35); backdrop-filter: none; }
+.move-dialog h3, .folder-dialog h3, .contact-picker h3, .fm-dialog h3 { margin: 0 0 10px; font-size: var(--fs-l); }
+/* headings of pages in one size; the link back above them (F8-21) */
+:where(.page) h1 { font-size: var(--fs-xxl); }
+.back-link { margin: 0 0 6px; }
+/* comparison: the labels stay whole, on a phone the two sides stand below each other (F8-17) */
+.compare-page table.grid th:first-child { overflow-wrap: normal; white-space: nowrap; }
+@media (max-width: 760px) { .compare-page .cmp-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .savebar { left: 8px; right: 8px; transform: none; max-width: none; flex-wrap: nowrap; padding: 8px 10px; gap: 8px; }
+  .savebar-text { flex: 1 1 auto; min-width: 0; font-size: var(--fs-s); margin: 0; }
+  .savebar button { flex: none; }
+  .account-form .setting-row:not(.switch-row) { flex-direction: column; align-items: stretch; }
+  .account-form .setting-row:not(.switch-row) .sr-control { flex: none; justify-content: flex-start; }
+  .account-form .setting-row input:not([type=checkbox]):not([type=radio]):not([type=number]), .account-form .setting-row select,
+  .account-form .setting-row textarea { width: 100%; }
+}

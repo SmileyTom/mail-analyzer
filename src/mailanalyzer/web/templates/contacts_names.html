@@ -2,7 +2,7 @@
 {% block title %}{{ _("Vor- und Nachnamen") }} – {{ _("Adressbuch") }}{% endblock %}
 {% block content %}
 <main class="page contacts">
-  <p class="ab-back"><a href="/contacts/tidy">← {{ _("Aufräumen") }}</a></p>
+  <p class="ab-back"><a href="/contacts/tidy">‹ {{ _("Aufräumen") }}</a></p>
   <h1>{{ _("Vor- und Nachnamen übernehmen") }}{% if rows %} <span class="muted ab-total">{{ rows|length }}</span>{% endif %}</h1>
   {% if saved %}<p class="notice ok">{{ _("Übernommen: {n}", n=saved) }} ✓</p>{% endif %}
   <p class="s-intro">{{ _("Bei diesen Kontakten ist nur ein Name eingetragen. Die App schlägt vor, wie er sich in Vorname und Nachname teilt. Wähle aus, wo das stimmt; dann lassen sich die Kontakte nach Nachname sortieren. Der angezeigte Name bleibt, wie er ist.") }} {{ help_link("contact-sort") }}</p>

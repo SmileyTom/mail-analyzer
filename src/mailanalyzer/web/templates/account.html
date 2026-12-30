@@ -1,85 +1,80 @@
 {% extends "base.html" %}
+{% import "_ui.html" as kit with context %}
 {% block title %}{{ _("Postfach") }} {{ _("– mail-analyzer") }}{% endblock %}
 {% block content %}
+{# The same building blocks as the settings (_ui.html): groups, rows, switches. #}
 <main class="page settings account-form">
-  <p>{% if setup %}<a href="/setup?step=accounts">‹ {{ _("Einrichtung") }}</a>{% else %}<a href="/settings#accounts">‹ {{ _("Einstellungen") }}</a>{% endif %}</p>
+  <p class="back-link">{% if setup %}<a href="/setup?step=accounts">‹ {{ _("Einrichtung") }}</a>{% else %}<a href="/settings#accounts">‹ {{ _("Einstellungen") }}</a>{% endif %}</p>
   <h1>{{ _("Postfach bearbeiten") if account_id else _("Postfach hinzufügen") }}</h1>
   {% if error %}<div class="warn" role="alert">{{ _("Nicht gespeichert:") }} {{ _(error) }}</div>{% endif %}
   {% if shadowed %}<div class="notice">{{ _("Dieses Postfach steht auch in config.yaml – solange es dort steht, gilt die Datei. Diese Kopie wird wirksam, sobald es aus config.yaml entfernt ist.") }}</div>{% endif %}
 
-  <form method="post" action="/settings/accounts/save" class="acc-form" autocomplete="off">
+  <form method="post" action="/settings/accounts/save" class="acc-form" autocomplete="off" data-save-name="{{ _("Postfach") }}"{% if not account_id %} data-save-bar="off"{% endif %}>
     <input type="hidden" name="account_id" value="{{ account_id or '' }}">
     {% if setup %}<input type="hidden" name="setup" value="1">{% endif %}
-    <fieldset>
-      <legend>{{ _("Anbieter") }}</legend>
-      <div class="provider-tiles">
-        {% for key, label, hint in providers %}
-        <label class="tile"><input type="radio" name="preset" value="{{ key }}" data-hint="{{ _(hint) }}" {% if selected == key %}checked{% endif %}> {{ _(label) }}</label>
-        {% endfor %}
+
+    {% call kit.group(_("Anbieter")) %}
+      <div class="setting-row stack">
+        <div class="provider-tiles" role="radiogroup" aria-label="{{ _("Anbieter") }}">
+          {% for key, label, hint in providers %}
+          <label class="tile"><input type="radio" name="preset" value="{{ key }}" data-hint="{{ _(hint) }}" {% if selected == key %}checked{% endif %}> {{ _(label) }}</label>
+          {% endfor %}
+        </div>
+        <p class="muted provider-hint"></p>
       </div>
-      <p class="muted provider-hint"></p>
       <div class="server-fields">
-        <label>{{ _("IMAP-Server") }} <input name="host" value="{{ data.host or '' }}" placeholder="imap.example.org"></label>
-        <label>{{ _("Port") }} <input type="number" name="port" min="1" max="65535" value="{{ data.port or 993 }}"></label>
-        <label>{{ _("Verschlüsselung") }} <select name="tls">
+        {% call kit.row(_("IMAP-Server")) %}<input name="host" value="{{ data.host or '' }}" placeholder="imap.example.org" autocapitalize="off" spellcheck="false">{% endcall %}
+        {% call kit.row(_("Port")) %}<input type="number" name="port" min="1" max="65535" value="{{ data.port or 993 }}">{% endcall %}
+        {% call kit.row(_("Verschlüsselung")) %}<select name="tls">
           <option value="implicit" {% if (data.tls or 'implicit') == 'implicit' %}selected{% endif %}>{{ _("TLS (Port 993)") }}</option>
           <option value="starttls" {% if data.tls == 'starttls' %}selected{% endif %}>{{ _("STARTTLS (Port 143)") }}</option>
-        </select></label>
+        </select>{% endcall %}
       </div>
-    </fieldset>
+    {% endcall %}
 
-    <fieldset>
-      <legend>{{ _("Anmeldung") }}</legend>
-      <label>{{ _("E-Mail-Adresse / Benutzername") }} <input name="username" value="{{ data.username or '' }}" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>
-      <label>{{ _("Passwort") }} <input type="password" name="password" autocomplete="new-password" {% if not has_password %}required{% endif %} placeholder="{{ _("unverändert lassen") if has_password else '' }}"></label>
-      <label>{{ _("Anzeigename in der Seitenleiste") }} <input name="name" value="{{ data.name or '' }}" placeholder="{{ _("z. B. Privat") }}"></label>
-      <p class="muted">{{ _("Das Passwort wird verschlüsselt in der Datenbank gespeichert.") }}</p>
-    </fieldset>
+    {% call kit.group(_("Anmeldung"), note=_("Das Passwort wird verschlüsselt in der Datenbank gespeichert.")) %}
+      {% call kit.row(_("E-Mail-Adresse / Benutzername")) %}<input name="username" value="{{ data.username or '' }}" required autocomplete="username" autocapitalize="off" spellcheck="false">{% endcall %}
+      {% call kit.row(_("Passwort")) %}<input type="password" name="password" autocomplete="new-password" {% if not has_password %}required{% endif %} placeholder="{{ _("unverändert lassen") if has_password else '' }}">{% endcall %}
+      {% call kit.row(_("Anzeigename in der Seitenleiste")) %}<input name="name" value="{{ data.name or '' }}" placeholder="{{ _("z. B. Privat") }}">{% endcall %}
+    {% endcall %}
 
-    <fieldset class="access">
-      <legend>{{ _("Zugriff") }}</legend>
-      <p class="muted">{{ _("Legt fest, was die App in diesem Postfach darf. Gelesen und analysiert wird immer – die Frage ist, ob die App dort auch etwas verändern darf.") }}</p>
-      <label class="check opt"><input type="radio" name="mode" value="read_only" {% if (data.mode or 'read_only') == 'read_only' %}checked{% endif %}>
-        <span><strong>{{ _("Nur lesen") }}</strong><br><span class="muted">{{ _("Die App holt sich eine Kopie jeder Mail und prüft sie, verändert im Postfach aber nichts – nicht einmal „gelesen“. Mail-Programm und Handy sehen alles wie vorher. Gut zum Ausprobieren und für reine Analyse.") }}</span></span></label>
-      <label class="check opt"><input type="radio" name="mode" value="read_write" {% if data.mode == 'read_write' %}checked{% endif %}>
-        <span><strong>{{ _("Lesen und aufräumen") }}</strong><br><span class="muted">{{ _("Zusätzlich kannst du in der App Mails archivieren, als Spam markieren, in den Papierkorb legen, verschieben und markieren. Diese Änderungen landen im Postfach und erscheinen auch in anderen Mail-Programmen. Nötig, um aus diesem Postfach zu senden. Endgültig gelöscht wird nur, wenn du den Papierkorb leerst.") }}</span></span></label>
-      <label class="check opt"><input type="checkbox" name="mark_read_on_open" {% if data.mark_read_on_open %}checked{% endif %}>
-        <span><strong>{{ _("Beim Öffnen als gelesen markieren") }}</strong><br><span class="muted">{{ _("Wer eine Mail in der App öffnet, markiert sie auch im Postfach als gelesen – wie in einem normalen Mail-Programm. Nur mit „Lesen und aufräumen“.") }}</span></span></label>
-      <label class="check opt"><input type="checkbox" name="empty_trash" {% if data.get('empty_trash', True) %}checked{% endif %}>
-        <span><strong>{{ _("Papierkorb leeren erlauben") }}</strong><br><span class="muted">{{ _("Zeigt im Papierkorb „Papierkorb leeren …“. Das löscht die Mails dort endgültig vom Mailserver, die App behält ihre Kopien. Nur mit „Lesen und aufräumen“.") }}</span></span></label>
-      <label class="check opt"><input type="checkbox" name="enabled" {% if data.get('enabled', True) %}checked{% endif %}>
-        <span><strong>{{ _("Aktiv (synchronisieren)") }}</strong><br><span class="muted">{{ _("Holt neue Mails laufend ab. Ausgeschaltet bleibt das Postfach eingerichtet und die bisherigen Mails bleiben sichtbar, es kommen aber keine neuen dazu.") }}</span></span></label>
-      <label class="check opt"><input type="checkbox" name="include_in_backup" {% if data.get('include_in_backup', True) %}checked{% endif %}>
-        <span><strong>{{ _("Im Backup sichern") }}</strong><br><span class="muted">{{ _("Nimmt die Mails dieses Postfachs ins verschlüsselte Backup auf (wenn das Backup eingeschaltet ist).") }}</span></span></label>
-      <label>{{ _("Ordner auslassen (einer pro Zeile, * als Platzhalter)") }} <textarea name="exclude" rows="2" placeholder="Trash&#10;Spam*">{{ exclude }}</textarea></label>
-    </fieldset>
+    {% call kit.group(_("Zugriff"), cls="access", note=_("Legt fest, was die App in diesem Postfach darf. Gelesen und analysiert wird immer – die Frage ist, ob die App dort auch etwas verändern darf.")) %}
+      <div class="setting-row stack choice-cards">
+        {{ kit.choice("mode", "read_only", (data.mode or 'read_only') == 'read_only', _("Nur lesen"), _("Die App holt sich eine Kopie jeder Mail und prüft sie, verändert im Postfach aber nichts – nicht einmal „gelesen“. Mail-Programm und Handy sehen alles wie vorher. Gut zum Ausprobieren und für reine Analyse.")) }}
+        {{ kit.choice("mode", "read_write", data.mode == 'read_write', _("Lesen und aufräumen"), _("Zusätzlich kannst du in der App Mails archivieren, als Spam markieren, in den Papierkorb legen, verschieben und markieren. Diese Änderungen landen im Postfach und erscheinen auch in anderen Mail-Programmen. Nötig, um aus diesem Postfach zu senden. Endgültig gelöscht wird nur, wenn du den Papierkorb leerst.")) }}
+      </div>
+      {{ kit.switch("mark_read_on_open", data.mark_read_on_open, _("Beim Öffnen als gelesen markieren"), _("Wer eine Mail in der App öffnet, markiert sie auch im Postfach als gelesen – wie in einem normalen Mail-Programm. Nur mit „Lesen und aufräumen“.")) }}
+      {{ kit.switch("empty_trash", data.get('empty_trash', True), _("Papierkorb leeren erlauben"), _("Zeigt im Papierkorb „Papierkorb leeren …“. Das löscht die Mails dort endgültig vom Mailserver, die App behält ihre Kopien. Nur mit „Lesen und aufräumen“.")) }}
+      {{ kit.switch("enabled", data.get('enabled', True), _("Aktiv (synchronisieren)"), _("Holt neue Mails laufend ab. Ausgeschaltet bleibt das Postfach eingerichtet und die bisherigen Mails bleiben sichtbar, es kommen aber keine neuen dazu.")) }}
+      {{ kit.switch("include_in_backup", data.get('include_in_backup', True), _("Im Backup sichern"), _("Nimmt die Mails dieses Postfachs ins verschlüsselte Backup auf (wenn das Backup eingeschaltet ist).")) }}
+      {% call kit.row(_("Ordner auslassen"), _("Einer pro Zeile, * als Platzhalter.")) %}<textarea name="exclude" rows="2" placeholder="Trash&#10;Spam*">{{ exclude }}</textarea>{% endcall %}
+    {% endcall %}
 
-    <fieldset class="send-fields">
-      <legend>{{ _("Senden") }}</legend>
-      <label class="check"><input type="checkbox" name="send" {% if data.send and data.send.enabled %}checked{% endif %}> {{ _("Mails aus diesem Postfach senden") }}</label>
-      <p class="muted">{{ _("Braucht „Lesen und aufräumen“, weil die App die gesendete Mail in „Gesendet“ ablegt und Antworten markiert. Mit „Testmail“ in den Einstellungen prüfst du danach, ob alles klappt.") }}{% if not compose_enabled %} {{ _("Senden ist in den Einstellungen unter „Funktionen“ noch ausgeschaltet.") }}{% endif %}</p>
+    {% set send_note %}{{ _("Braucht „Lesen und aufräumen“, weil die App die gesendete Mail in „Gesendet“ ablegt und Antworten markiert. Mit „Testmail“ in den Einstellungen prüfst du danach, ob alles klappt.") }}{% if not compose_enabled %} {{ _("Senden ist in den Einstellungen unter „Funktionen“ noch ausgeschaltet.") }}{% endif %}{% endset %}
+    {% call kit.group(_("Senden"), cls="send-fields", note=send_note) %}
+      {{ kit.switch("send", data.send and data.send.enabled, _("Mails aus diesem Postfach senden")) }}
       {% set smtp = (data.send or {}).get("smtp") or {} %}
       <div class="smtp-fields">
-        <label>{{ _("SMTP-Server") }} <input name="smtp_host" value="{{ smtp.host or '' }}" placeholder="smtp.example.org"></label>
-        <label>{{ _("Port") }} <input type="number" name="smtp_port" min="1" max="65535" value="{{ smtp.port or 587 }}"></label>
-        <label>{{ _("Verschlüsselung") }} <select name="smtp_security">
+        {% call kit.row(_("SMTP-Server")) %}<input name="smtp_host" value="{{ smtp.host or '' }}" placeholder="smtp.example.org" autocapitalize="off" spellcheck="false">{% endcall %}
+        {% call kit.row(_("Port")) %}<input type="number" name="smtp_port" min="1" max="65535" value="{{ smtp.port or 587 }}">{% endcall %}
+        {% call kit.row(_("Verschlüsselung")) %}<select name="smtp_security">
           <option value="starttls" {% if (smtp.security or 'starttls') == 'starttls' %}selected{% endif %}>{{ _("STARTTLS (Port 587)") }}</option>
           <option value="tls" {% if smtp.security == 'tls' %}selected{% endif %}>{{ _("TLS (Port 465)") }}</option>
-        </select></label>
+        </select>{% endcall %}
       </div>
-      <label>{{ _("SMTP-Passwort, falls abweichend") }} <input type="password" name="smtp_password" autocomplete="new-password" placeholder="{{ _("leer = Passwort von oben") }}"></label>
-      <label>{{ _("Absendername") }} <input name="sender_name" value="{{ ident.name or '' }}"></label>
-      <label>{{ _("Signatur") }} <textarea name="signature" rows="3">{{ ident.signature or '' }}</textarea></label>
-    </fieldset>
+      {% call kit.row(_("SMTP-Passwort, falls abweichend")) %}<input type="password" name="smtp_password" autocomplete="new-password" placeholder="{{ _("leer = Passwort von oben") }}">{% endcall %}
+      {% call kit.row(_("Absendername")) %}<input name="sender_name" value="{{ ident.name or '' }}">{% endcall %}
+      {% call kit.row(_("Signatur")) %}<textarea name="signature" rows="3">{{ ident.signature or '' }}</textarea>{% endcall %}
+    {% endcall %}
 
-    <div class="form-actions">
-      <button type="submit" class="primary">{{ _("Speichern") }}</button>
+    <div class="form-actions s-group">
+      <button type="submit" class="primary save">{{ _("Speichern") }}</button>
       <button type="button" class="acc-test">{{ _("Verbindung testen") }}</button>
       <span class="acc-test-result muted" aria-live="polite"></span>
     </div>
   </form>
   {% if account_id %}
-  <form method="post" action="/settings/accounts/{{ account_id }}/delete" class="ask-confirm inline-form"
+  <form method="post" action="/settings/accounts/{{ account_id }}/delete" class="ask-confirm inline-form danger-zone"
         data-confirm="{{ _("Postfach aus der App entfernen? Bereits synchronisierte Mails bleiben im Archiv.") }}">
     <button type="submit" class="danger">{{ _("Postfach entfernen") }}</button>
   </form>

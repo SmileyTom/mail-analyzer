@@ -2,7 +2,7 @@
 {% block title %}{{ _("Kontakte teilen") }} – {{ _("Adressbuch") }}{% endblock %}
 {% block content %}
 <main class="page contacts settings">
-  <div class="cp-top"><a href="/contacts">← {{ _("Adressbuch") }}</a><span class="save-state muted" role="status" aria-live="polite">{% if saved %}{{ _("Gespeichert") }} ✓{% endif %}</span></div>
+  <div class="cp-top"><a href="/contacts">‹ {{ _("Adressbuch") }}</a><span class="save-state muted" role="status" aria-live="polite">{% if saved %}{{ _("Gespeichert") }} ✓{% endif %}</span></div>
   <h1>{{ _("Kontakte teilen") }}</h1>
   {% if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
   <p class="s-intro">{{ _("Mit anderen Benutzern dieser Installation kannst du Kontakte teilen – einzelne oder dein ganzes Adressbuch, zum Lesen oder zum Bearbeiten. Zuerst fragst du einmal an; nimmt der andere an, könnt ihr beide einander freigeben.") }} {{ help_link("contact-share") }}</p>

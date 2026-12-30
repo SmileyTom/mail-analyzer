@@ -2,7 +2,7 @@
 {% block title %}{{ _("Mögliche Dubletten") }} – {{ _("Adressbuch") }}{% endblock %}
 {% block content %}
 <main class="page contacts">
-  <p class="ab-back"><a href="/contacts/tidy">← {{ _("Aufräumen") }}</a></p>
+  <p class="ab-back"><a href="/contacts/tidy">‹ {{ _("Aufräumen") }}</a></p>
   <h1>{{ _("Mögliche Dubletten") }}{% if groups %} <span class="muted ab-total">{{ groups|length }}</span>{% endif %}</h1>
   <p class="s-intro">{{ _("Diese Kontakte haben denselben Namen oder eine gemeinsame Telefonnummer. Ob es dieselbe Person ist, entscheidest du: Die App fasst nichts von selbst zusammen.") }} {{ help_link("contact-duplicates") }}</p>
   {% if last %}<form method="post" action="/contacts/undo" class="notice ab-apply"><input type="hidden" name="mark" value="{{ last.mark }}">

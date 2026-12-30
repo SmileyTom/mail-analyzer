@@ -2,7 +2,7 @@
 {% block title %}{{ _("Frage an deine Mails") }} {{ _("– mail-analyzer") }}{% endblock %}
 {% block content %}
 <main class="page assistant">
-  <h1>✦ {{ _("Frage an deine Mails") }}</h1>
+  <h1>{{ icon("ai", "c-ai") }} {{ _("Frage an deine Mails") }}</h1>
   {% if not provider %}
   <p class="notice">{{ _("Noch kein KI-Anbieter eingerichtet.") }} <a href="/settings/ai#assistant">{{ _("Jetzt einrichten") }}</a></p>
   {% else %}
@@ -27,7 +27,7 @@
     {% for m in messages %}
     <li class="msg"><a href="/mail?view=all&msg={{ m.id }}">
       <div class="row1"><span class="from">{% set lt = _({"red": "Wahrscheinlich Betrug", "yellow": "Vorsicht", "green": "Unauffällig", "grey": "Wird noch geprüft", "own": "Von dir gesendet"}[m|light(true)]) %}<span class="light l-{{ m|light(true) }}" role="img" aria-label="{{ lt }}" title="{{ lt }}"></span>{{ m.from_name or m.from_addr }}</span><span class="date">{{ m.date|dt(true) }}</span></div>
-      <div class="subject"><span class="muted">#{{ m.id }}</span> {% if m.subject is hidden_subject %}<span class="hidden-subject">🔒 {{ _("Verschlüsselter Betreff") }}</span>{% else %}{{ m.subject or _("(kein Betreff)") }}{% endif %}</div>
+      <div class="subject"><span class="muted">#{{ m.id }}</span> {% if m.subject is hidden_subject %}<span class="hidden-subject">{{ icon("lock", "c-lock") }} {{ _("Verschlüsselter Betreff") }}</span>{% else %}{{ m.subject or _("(kein Betreff)") }}{% endif %}</div>
     </a></li>
     {% endfor %}
   </ul>

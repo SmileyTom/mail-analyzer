@@ -10,7 +10,8 @@ summary: >-
 
 Die Tasten der Mail-Ansicht gelten, solange kein Eingabefeld aktiv und kein Dialog offen ist. Am
 Mac steht [[key:⌘]] für die Befehlstaste; unter Windows und Linux nimmst du stattdessen
-[[key:Strg]].
+[[key:Strg]]. Die Tasten aus einem Zeichen schaltest du unter
+[Darstellung](appearance#tastaturkuerzel) ab.
 
 ## Mails durchgehen {#liste}
 

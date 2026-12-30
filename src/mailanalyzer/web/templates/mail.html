@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ _(title) }} {{ _("– mail-analyzer") }}{% endblock %}
 {% block topbar %}
-<button type="button" class="nav-toggle" aria-label="{{ _("Postfächer") }}" aria-expanded="false">☰</button>
+<a class="skip-link" href="#list">{{ _("Zur Mailliste") }}</a>
+<button type="button" class="nav-toggle" aria-label="{{ _("Postfächer") }}" aria-expanded="false" aria-controls="sidebar">☰</button>
 <form class="search" method="get" action="/mail">
   {% if current_folder %}<input type="hidden" name="folder" value="{{ current_folder.id }}">
   {% else %}<input type="hidden" name="view" value="{{ 'all' if special else view }}">{% endif %}
@@ -26,7 +27,7 @@
 <main class="mail density-{{ ui.density }}{% if pane or out_selected or draft_selected %} show-pane{% endif %}" {% if upload_enabled %}data-upload="1"{% endif %}{% if special %} data-special="{{ special }}"{% endif %}>
   <div class="dropzone" hidden>{{ _("Mails hier ablegen zur Analyse (.eml, .mbox, .zip)") }}</div>
   <div class="nav-backdrop" hidden></div>
-  <aside class="sidebar">
+  <aside class="sidebar" id="sidebar" aria-label="{{ _("Postfächer und Ordner") }}">
     <div class="group">
       {% if not upload_only %}
       {% if 'inbox' not in side_hidden %}<a class="nav {% if active_view == 'inbox' %}active{% endif %}" href="/mail?view=inbox{{ side_filter }}" data-side="inbox">{{ _("Alle Posteingänge") }}</a>{% endif %}
@@ -113,7 +114,8 @@
   <div class="resizer" data-resize="sidebar" role="separator" aria-orientation="vertical"
        title="{{ _("Ziehen zum Ändern der Breite, Doppelklick setzt zurück") }}"></div>
 
-  <section class="list">
+  <section class="list" id="list" tabindex="-1" aria-labelledby="list-title">
+    <h1 class="sr-only" id="list-title">{% if search_words %}{{ _("Suche") }}: {{ search_words }}{% else %}{{ _(title) }}{% endif %}</h1>
     <div class="list-head">
       {% if special %}{{ _(title) }}{% else %}
       <form class="thread-toggle" method="post" action="/settings/threads">
@@ -195,14 +197,14 @@
             {% set logo = bimi.get(m.id) %}
             <span class="from">{% if logo %}<img class="bimi-mini" src="/bimi/{{ logo.sha256 }}.svg" alt="" title="{{ _("Markenlogo (BIMI)") }}{% if logo.source == 'vmc' %} · {{ _("geprüftes Markenzertifikat") }}{% endif %}" loading="lazy">{% elif is_contact %}<span class="contact-mark{% if m.contact_check == 'mismatch' %} bad{% endif %}" title="{{ _("Absender passt nicht zum Kontakt") if m.contact_check == 'mismatch' else _("Kontakt") }}">{{ icon("person") }}</span>{% endif %}{% if light %}{% set lt = _({"red": "Wahrscheinlich Betrug", "yellow": "Vorsicht", "green": "Unauffällig", "grey": "Wird noch geprüft", "own": "Von dir gesendet"}[m|light(ui.simple_strict)]) %}<span class="light l-{{ m|light(ui.simple_strict) }}" role="img" aria-label="{{ lt }}" title="{{ lt }}"></span>{% endif %}{% if hl_terms and (m.from_name or m.from_addr) %}{{ m|from_hit(hl_terms)|hl(hl_terms, True) }}{% else %}{{ m.from_name or m.from_addr or _("(kein Absender)") }}{% endif %}{% if n > 1 %} <span class="thread-count" title="{{ _("Mails in dieser Unterhaltung") }}">{{ n }}</span>{% endif %}</span>
             {% set flagged = loc and "\\Flagged" in loc.flags %}
-            <span class="when">{% if loc and loc.folder.account_id in writable_ids %}<span class="star{% if flagged %} on{% endif %}" role="button" tabindex="-1" aria-pressed="{{ 'true' if flagged else 'false' }}" title="{{ _("Markierung entfernen") if flagged else _("Markieren") }}">★</span>{% elif flagged %}<span class="star on static" title="{{ _("markiert") }}">★</span>{% endif %}<span class="date">{{ (loc.internaldate if loc and loc.internaldate else m.date)|dt(true) }}</span></span>
+            <span class="when">{% if loc and loc.folder.account_id in writable_ids %}<span class="star{% if flagged %} on{% endif %}" role="button" tabindex="-1" aria-pressed="{{ 'true' if flagged else 'false' }}" title="{{ _("Markierung entfernen") if flagged else _("Markieren") }}">{{ icon("star") }}</span>{% elif flagged %}<span class="star on static" title="{{ _("markiert") }}">{{ icon("star") }}</span>{% endif %}<span class="date">{{ (loc.internaldate if loc and loc.internaldate else m.date)|dt(true) }}</span></span>
           </div>
           <div class="subject">
             {% if m.deleted_on_server_at %}<span class="badge del">{{ _("gelöscht") }}</span>{% endif %}
             {% if m.has_attachments %}<span class="badge att" title="{{ _("Anhang") }}">{{ icon("clip") }}</span>{% endif %}
             {% if m.content_risk == "high" and not light %}<span class="badge risk" title="{{ _("Auffälligkeiten: kritisch (Links/Anhänge/Absender)") }}">{{ icon("warn") }}</span>{% endif %}
-            {% set subj = dec_subjects.get(m.id) if dec_subjects else None %}{% if subj %}🔒 {% endif %}
-            {% if not subj and m.subject is hidden_subject %}<span class="hidden-subject">🔒 {{ _("Verschlüsselter Betreff") }}</span>{% elif hl_terms and (subj or m.subject) %}{{ (subj or m.subject)|hl(hl_terms, True) }}{% else %}{{ subj or m.subject or _("(kein Betreff)") }}{% endif %}
+            {% set subj = dec_subjects.get(m.id) if dec_subjects else None %}{% if subj %}{{ icon("lock", "c-lock") }} {% endif %}
+            {% if not subj and m.subject is hidden_subject %}<span class="hidden-subject">{{ icon("lock", "c-lock") }} {{ _("Verschlüsselter Betreff") }}</span>{% elif hl_terms and (subj or m.subject) %}{{ (subj or m.subject)|hl(hl_terms, True) }}{% else %}{{ subj or m.subject or _("(kein Betreff)") }}{% endif %}
           </div>
           <div class="snippet">{% if hl_terms %}{{ m|excerpt(hl_terms) }}{% else %}{{ m.snippet or "" }}{% endif %}</div>
           {% if q and m.attachment_names %}{% for name in m|file_hits(hl_terms, q) %}<div class="file-hit" title="{{ _("Anhang") }}">{{ icon("clip") }} {{ name|hl(hl_terms) }}</div>{% endfor %}{% endif %}
@@ -264,7 +266,7 @@
     {% else %}<div class="placeholder">{{ _("Keine Nachricht ausgewählt") }}</div>{% endif %}
   </section>
 </main>
-<div class="toast" hidden></div>
+<div class="toast" role="status" aria-live="polite" hidden></div>
 <div class="ctx-menu" role="menu" hidden></div>
 {# folder icons: one sprite, referenced with <use> (no inline styles needed) #}
 <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">

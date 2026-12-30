@@ -520,6 +520,28 @@ def test_errors_are_pages_for_a_browser_and_json_for_a_script(two):
     assert two.get("/messages/99999999/raw").json()["detail"] in ("Mail not found", "Not found")
 
 
+def test_aids_for_screen_readers_and_keyboard(two):
+    """Review 8, package 4 (F8-09, F8-11, F8-12): the message is announced, every view has a heading,
+    there is a way past the menu, and the two switches reach the page."""
+    from mailanalyzer.settings import effective_ui, save_ui
+    page = two.get("/mail").text
+    assert '<div class="toast" role="status" aria-live="polite" hidden>' in page
+    assert re.search(r'<h1 class="sr-only" id="list-title">[^<]+</h1>', page)
+    assert '<a class="skip-link" href="#list">' in page and 'id="list" tabindex="-1"' in page
+    assert '<aside class="sidebar" id="sidebar" aria-label="' in page
+    assert "no-keys" not in page.split("<head>")[0] and "mono-icons" not in page.split("<head>")[0]
+    settings = two.get("/settings?tab=display").text
+    assert 'name="shortcuts"' in settings and 'name="color_icons"' in settings
+    with two.app.state.factory() as s, tenancy.as_user(1):
+        save_ui(s, two.app.state.config, {**effective_ui(s, two.app.state.config).model_dump(),
+                                          "shortcuts": False, "color_icons": False})
+        s.commit()
+    head = two.get("/mail").text.split("<head>")[0]
+    assert "no-keys" in head and "mono-icons" in head
+    css = two.get(re.search(r'href="(/static/app\.css[^"]*)"', page).group(1)).text
+    assert "color-scheme: dark" in css and "--field-line" in css
+
+
 def test_simple_view_keeps_every_action_in_the_menu(two):
     """D8-18: on a phone the bar shows two buttons; the others are entries of the menu."""
     mid = two.ids[1]["message"]

@@ -316,6 +316,8 @@ class UIConfig(BaseModel):
     explain_simple: bool = True
     explain_expert: bool = False
     help_marks: bool = True
+    shortcuts: bool = True       # keys of one character (n, e, # …); off for speech input and the like
+    color_icons: bool = True     # star, lock, warning … in their colour; off: all in the colour of the text
 
     @model_validator(mode="before")
     @classmethod

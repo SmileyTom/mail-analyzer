@@ -3,6 +3,7 @@
 {% block scripts %}<script src="{{ static_url('auth.js') }}" defer></script>{% endblock %}
 {% block content %}
 <main class="page login">
+  <p class="back-link"><a href="/settings">‹ {{ _("Einstellungen") }}</a></p>
   <h1>{{ icon("lock") }} {{ _("Sicherheitsbereich") }}</h1>
   <p class="muted">{{ _("Hier lassen sich Anmeldung, Passkeys, Einmalcodes und der Schutz deiner Schlüssel ändern. Bitte bestätige deshalb jedes Mal mit einem Sicherheitsfaktor.") }}</p>
   {% if error %}<div class="warn" role="alert">{{ _(error) }}</div>{% endif %}
@@ -43,6 +44,5 @@
     </form>
   </details>
   {% endif %}
-  <p><a href="/settings">‹ {{ _("Zurück zu den Einstellungen") }}</a></p>
 </main>
 {% endblock %}

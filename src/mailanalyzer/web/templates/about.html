@@ -41,7 +41,7 @@
   {% if upd.enabled %}<p class="muted">{% if upd.checked_at %}{{ _("Zuletzt geprüft:") }} {{ upd.checked_at[:16]|replace("T", " ") }} UTC · {% endif %}{% if upd.error %}{{ _("Fehler:") }} {{ upd.error }}{% elif upd.latest %}{{ _("Neueste Version:") }} {{ upd.latest }}{% if not newer %} – {{ _("du bist auf dem neuesten Stand") }}{% endif %}{% elif upd.checked_at %}{{ _("Noch keine Version veröffentlicht") }}{% endif %} · <a href="/about?checked=1">{{ _("Jetzt prüfen") }}</a></p>{% endif %}
   <footer class="credits" id="credits">
     <p>{{ _("mail-analyzer ist ein Open-Source-Projekt von") }} <a href="{{ author_url }}" target="_blank" rel="noopener noreferrer">{{ author }}</a> · <a href="https://github.com/{{ repo }}" target="_blank" rel="noopener noreferrer">GitHub</a> · {{ _("MIT-Lizenz") }}</p>
-    {% if support_url %}<p>{{ _("Gefällt dir die App?") }} <a class="coffee" href="{{ support_url }}" target="_blank" rel="noopener noreferrer">☕ {{ _("Spendier mir einen Kaffee") }}</a></p>{% endif %}
+    {% if support_url %}<p>{{ _("Gefällt dir die App?") }} <a class="coffee" href="{{ support_url }}" target="_blank" rel="noopener noreferrer">{{ icon("coffee") }} {{ _("Spendier mir einen Kaffee") }}</a></p>{% endif %}
   </footer>
     </div>
   </div>

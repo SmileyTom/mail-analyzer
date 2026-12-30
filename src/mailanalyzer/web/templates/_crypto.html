@@ -85,7 +85,7 @@
 {% endif %}
 {% if p.peer %}{% set TRUST = {"app": _("automatisch bestätigt (Benutzer dieser App)"), "domain": _("von der Domain bestätigt (Web Key Directory)"),
                                "confirmed": _("von dir bestätigt"), "unconfirmed": _("unbestätigt"),
-                               "changed": "⚠ " ~ _("anderer Schlüssel als der bestätigte")} %}
+                               "changed": icon("warn", "c-warn") ~ " " ~ _("anderer Schlüssel als der bestätigte")} %}
 <p class="peer-line">{{ _("Schlüssel des Absenders für Antworten") }}: <span class="{{ 'warn-text' if p.peer.trust == 'changed' else '' }}">{{ TRUST.get(p.peer.trust, p.peer.trust) }}</span>
   · <a href="/settings/encryption/peer?address={{ p.peer.address|urlencode }}">{{ _("Fingerabdruck prüfen") }}</a></p>
 {% endif %}

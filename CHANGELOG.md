@@ -5,6 +5,32 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **The app's own icons instead of emoji**, at about fifty places: lock, warning, star, AI, mail,
+  attachment, the buttons of the editor, the set-up wizard. Where the colour means something it
+  stays in every theme – star orange, lock green, warning amber, traffic light red, yellow, green;
+  AI takes the accent of the theme. Display → *Coloured icons* (on) switches all of them to the
+  colour of the text.
+- **Unsaved changes are named.** Pages that save with a button – security, notifications, AI, users,
+  brand detection, a mailbox – show a bar at the bottom as soon as something was changed: the
+  section, *Save* and *Discard*. *Save* is the main button on all of them. Changes in a second
+  section survive the saving of the first (never a password).
+- **Mailbox form in the blocks of the settings:** groups, rows, switches instead of boxes to tick;
+  on a phone the label stands above its field. The last two file fields of the browser (import of
+  a key, import of the settings) are buttons of the app.
+- **Dark design:** boxes to tick, radio buttons, lists and scroll bars are dark; a mail of plain text
+  is shown dark (a mail in HTML keeps its white page); hits of a search are readable; the short
+  message at the bottom stands out. The bar of the browser follows the brightness.
+- **Easier to read:** borders of fields and the switched-off switch have a contrast of 3:1; the
+  pills DKIM, SPF, DMARC in the list carry ✓, ✕ or !; long names of tags are cut with “…”.
+- **Tabs of a mail scroll sideways** when they do not fit (nine tabs in German did not), with a
+  fading edge where there are more. The short message no longer covers the bar of the selection.
+- **Keyboard and screen readers:** Display → *Keyboard shortcuts* switches the keys of one
+  character off; the box that selects a row shows itself to the keyboard; the closed drawer of the
+  mailboxes is out of the tab order; Esc closes it and the menu; a link skips to the list; the
+  short message is announced; every view has a heading; the buttons of the editor have names.
+- **One look:** the four kinds of dialogs share padding, corners and shadow; headings of pages have
+  one size; the link back reads “‹ name of the page” everywhere; *Mail* in the menu is also marked
+  on newsletters, the comparison and the drafts. Eleven style rules no page used are gone.
 - **Tablet upright and zoomed windows: two columns.** Between 761 and 1100 px the app showed three
   columns and left the message a strip about 230 px wide. Now it shows list and message; the
   mailboxes open with ☰ as on a phone.

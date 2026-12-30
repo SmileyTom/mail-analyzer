@@ -155,6 +155,7 @@
         const warn = document.createElement("span");
         warn.className = "key-warn crypto-bcc";
         warn.textContent = "⚠ " + T("Mit Blindkopie: Alle Empfänger sehen, für wie viele Schlüssel verschlüsselt wurde – auch für die der Blindkopie.");
+        iconize(warn);
         state.append(document.createElement("br"), warn);
       }
     } else if (data.action === "encrypt") {
@@ -169,6 +170,7 @@
       state.textContent = "🔓 " + (data.reason ? data.reason : T("Wird unverschlüsselt gesendet"));
       encBtn.hidden = !data.possible || !!data.bcc;   // every recipient has a key: one click encrypts this mail
     }
+    iconize(state);
     keyNotes(data);
   }
   // recipients whose key is unconfirmed or changed: a link to compare the fingerprint
@@ -640,6 +642,7 @@
     addFiles(files);
   }, true);
 
+  function iconize(el) { return window.maIconize ? window.maIconize(el) : el; }
   // tell open draft/outbox lists in other tabs to refresh
   function changed() {
     try { localStorage.setItem("ma:drafts", String(Date.now())); } catch (e) { /* private mode */ }
@@ -919,6 +922,7 @@
           const note = document.createElement("span");
           note.className = state.problem ? "bad" : "odd";
           note.textContent = (state.problem ? shownName(entry) + ": " : "⚠ ") + why;
+          iconize(note);
           notes.append(note);
         }
       });
@@ -1022,6 +1026,7 @@
             li.className = "contact";
             const n = document.createElement("strong");
             n.textContent = "👤 " + (s.name || s.address);
+            iconize(n);
             li.appendChild(n);
             li.appendChild(document.createTextNode(" <" + s.address + ">"));
             if (s.label) { const l = document.createElement("span"); l.className = "lbl"; l.textContent = s.label; li.appendChild(l); }

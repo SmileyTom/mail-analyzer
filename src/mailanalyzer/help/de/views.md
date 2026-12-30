@@ -98,6 +98,8 @@ Reiter ein oder aus. „Nachricht“ ist immer da.
 Ebenfalls unter Darstellung:
 
 - **Layout:** „3 Spalten“ oder „Liste oben, Vorschau unten“.
+- **Mails im dunklen Design:** Eine Mail aus reinem Text zeigt die App dunkel. Eine gestaltete Mail
+  (HTML) bringt ihre eigenen Farben mit und behält ihre weiße Seite.
 - **Dichte:** „normal“ oder „kompakt“ (mehr Mails auf einmal).
 - **Spaltenbreite:** Den Trennstrich zwischen den Spalten ziehen; Doppelklick setzt zurück.
 

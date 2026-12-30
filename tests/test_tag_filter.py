@@ -71,7 +71,7 @@ def _bar(page: str) -> str:
 
 
 def _side(page: str) -> str:
-    return html.unescape(page[page.index('<aside class="sidebar">'):page.index("</aside>")])
+    return html.unescape(page[page.index('<aside class="sidebar"'):page.index("</aside>")])
 
 
 def _set(web, **values):

@@ -17,7 +17,7 @@
   {% if all_tags is defined %}<datalist id="ab-all-tags">{% for t in all_tags %}<option value="{{ t.name }}">{% endfor %}</datalist>{% endif %}
   {% if review is defined %}
   {# ---------------------------------------------------------------- new addresses #}
-  <p class="ab-back"><a href="/contacts">← {{ _("Adressbuch") }}</a></p>
+  <p class="ab-back"><a href="/contacts">‹ {{ _("Adressbuch") }}</a></p>
   <h1>{{ _("Neue Adressen sichten") }}{% if fresh %} <span class="muted ab-total">{{ fresh }}</span>{% endif %}</h1>
   <p class="s-intro">{{ _("Diese Adressen gehören zu einer Domain in deinem Adressbuch und kamen mit einer bestätigten Mail dazu. Sie stehen schon unter „Kontakte“ und bekommen Tags. Externe Inhalte, direkte Links und Benachrichtigungen für Kontakte gelten erst, wenn du sie hier gesichtet hast.") }}</p>
   {% if review %}
@@ -160,7 +160,7 @@
         {% if mail %}<div class="ab-card-line">{{ icon("mail") }} <span class="ab-addr-text">{{ mail[0].address }}</span>{% if c.addresses|length > 1 %} <span class="muted">+{{ c.addresses|length - 1 }}</span>{% endif %}</div>{% endif %}
         {% if not mail and c.domains %}<div class="ab-card-line">{{ icon("mail") }} <span class="ab-addr-text">@{{ c.domains[0].domain }}</span>{% if c.domains|length > 1 %} <span class="muted">+{{ c.domains|length - 1 }}</span>{% endif %}</div>{% endif %}
         {% if place %}<div class="ab-card-line muted">{{ icon("home") }} {{ [place[0].postal_code, place[0].city]|select|join(" ") }}</div>{% endif %}
-        {% if bad %}<div class="ab-card-line ab-expect bad">⚠ {{ _("zuletzt abweichend") }}</div>{% endif %}
+        {% if bad %}<div class="ab-card-line ab-expect bad">{{ icon("warn", "c-warn") }} {{ _("zuletzt abweichend") }}</div>{% endif %}
       </div>{% endif %}
       {% if c.tags %}<div class="ab-card-tags">{{ tagshow(c.tags) }}</div>{% endif %}
       {% else %}
@@ -175,7 +175,7 @@
         {% for a in c.addresses[:8 if c.addresses|length > 10 else 10] %}
         <div class="ab-line">
           <span class="ab-addr-text">{{ a.address }}</span>{% if a.label %} <span class="ab-what">{{ a.label }}</span>{% endif %}{% if a.is_new %} <span class="ab-new">{{ _("neu") }}</span>{% endif %} {{ tagshow(a.tags) }}
-          <span class="ab-expect {% if a.last_result == 'mismatch' %}bad{% elif a.expect_mode == 'learned' %}ok{% else %}muted{% endif %}">{% if a.last_result == "mismatch" %}⚠ {{ _("zuletzt abweichend") }}{% elif a.expect_mode == "learned" %}✓ {{ describe_contact(a) }}{% else %}{{ describe_contact(a) }}{% endif %}</span>
+          <span class="ab-expect {% if a.last_result == 'mismatch' %}bad{% elif a.expect_mode == 'learned' %}ok{% else %}muted{% endif %}">{% if a.last_result == "mismatch" %}{{ icon("warn", "c-warn") }} {{ _("zuletzt abweichend") }}{% elif a.expect_mode == "learned" %}✓ {{ describe_contact(a) }}{% else %}{{ describe_contact(a) }}{% endif %}</span>
           {% if counts.get(a.address) %}{{ mails(a) }}{% endif %}
         </div>
         {% endfor %}

@@ -9,7 +9,8 @@ summary: >-
 ---
 
 The message view's keys work as long as no input field is active and no dialog is open. On a Mac,
-[[key:⌘]] is the Command key; on Windows and Linux use [[key:Ctrl]] instead.
+[[key:⌘]] is the Command key; on Windows and Linux use [[key:Ctrl]] instead. The keys of one
+character can be switched off under [Appearance](appearance#tastaturkuerzel).
 
 ## Going through messages {#liste}
 

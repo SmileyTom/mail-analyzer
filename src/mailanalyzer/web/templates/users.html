@@ -43,7 +43,7 @@
           <form method="post" action="/settings/users/{{ u.id }}/webhook" class="user-form">
             <label>{{ _("Webhook-Adresse für {name}", name=u.label) }} <input type="url" name="webhook" value="" placeholder="http://homeassistant.local:8123/api/webhook/…" autocomplete="off" spellcheck="false"></label>
             <p class="muted small">{% if ch.ha %}{{ _("Gespeichert:") }} {{ ch.ha }}. {% endif %}{{ _("Adresse eines Webhook-Auslösers in Home Assistant, eigens für diese Person. Dorthin gehen ihre Meldungen zu neuer Mail (nach ihrer eigenen Auswahl) und zur Sicherheit ihres Kontos. Der Text ist in Home Assistant lesbar.") }}</p>
-            <button type="submit">{{ _("Speichern") }}</button>
+            <button type="submit" class="primary save">{{ _("Speichern") }}</button>
           </form>
           {% if ch.ha %}<div class="user-links">
             <form method="post" action="/settings/users/{{ u.id }}/webhook/test"><button type="submit" class="link">{{ _("Test senden") }}</button></form>
@@ -57,7 +57,7 @@
           <form method="post" action="/settings/users/{{ u.id }}/edit" class="user-form ask-confirm" data-confirm="{{ _("Anzeigename und Rolle speichern? Eine geänderte Rolle gilt sofort.") }}">
             <label>{{ _("Anzeigename") }} <input name="display_name" maxlength="128" value="{{ u.display_name }}"></label>
             <label>{{ _("Rolle") }} <select name="role"><option value="user">{{ _("Rolle::Benutzer") }}</option><option value="admin" {% if u.role == "admin" %}selected{% endif %}>{{ _("Admin") }}</option></select></label>
-            <button type="submit">{{ _("Speichern") }}</button>
+            <button type="submit" class="primary save">{{ _("Speichern") }}</button>
           </form>
           {% if u.id != 1 %}
           <div class="user-links">

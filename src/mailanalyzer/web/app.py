@@ -2111,7 +2111,7 @@ def message_body(request: Request, message_id: int, remote: int = 0):
         clean, _ = sanitize_html(body.html, body.inline_images, go_prefix=go, **rule)
         page = render_frame(clean, same_frame=bool(go))
     else:
-        page = render_plain(body.text or "", go_prefix=go, **rule)
+        page = render_plain(body.text or "", go_prefix=go, theme=ui.theme, **rule)
     return HTMLResponse(page, headers={"Content-Security-Policy": frame_csp(bool(remote), links)})
 
 
@@ -3317,6 +3317,8 @@ def _display_values(form) -> dict:
         "explain_simple": form.get("explain_simple") == "on",
         "explain_expert": form.get("explain_expert") == "on",
         "help_marks": form.get("help_marks") == "on",
+        "shortcuts": form.get("shortcuts") == "on",
+        "color_icons": form.get("color_icons") == "on",
     }
     if form.get("tag_filter"):
         values["tag_filter"] = str(form.get("tag_filter"))
@@ -3726,6 +3728,10 @@ def html_look(ui) -> Markup:
         classes.append("explain")
     if not getattr(ui, "help_marks", True):
         classes.append("no-help-marks")
+    if not getattr(ui, "shortcuts", True):
+        classes.append("no-keys")
+    if not getattr(ui, "color_icons", True):
+        classes.append("mono-icons")
     palette = getattr(ui, "palette", "standard") or "standard"
     return Markup(' class="{}" data-palette="{}"').format(" ".join(classes), palette)
 

@@ -8,7 +8,10 @@
   <link rel="icon" href="{{ static_url('favicon.svg') }}" type="image/svg+xml">
   <link rel="icon" href="{{ static_url('favicon-32.png') }}" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="{{ static_url('apple-touch-icon.png') }}">
-  <meta name="theme-color" content="#26264a">
+  {% set th = ui.theme if ui is defined and ui else "system" %}{% if th == "dark" %}<meta name="theme-color" content="#242426">
+  {% elif th == "light" %}<meta name="theme-color" content="#f5f5f7">
+  {% else %}<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f5f7">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#242426">{% endif %}
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="{{ static_url('app.css') }}">{{ theme_link(ui, login_page|default(False)) }}
   <script src="{{ static_url('early.js') }}"></script>
@@ -27,7 +30,7 @@
       {% if compose_on() %}<a class="compose-link" href="/compose?t={{ compose_t(request) }}" target="_blank" rel="noopener" title="{{ _("Neue E-Mail (n)") }}" aria-label="{{ _("Neue E-Mail") }}">{{ icon("compose") }}<span class="label"> {{ _("Neue E-Mail") }}</span></a>{% endif %}
       <button type="button" class="more-toggle" aria-label="{{ _("Menü") }}" aria-expanded="false" aria-controls="topnav">⋯</button>
       <nav class="topnav" id="topnav" aria-label="{{ _("Menü") }}">{% set here = request.url.path %}
-        <a href="/"{{ nav_on(here in ("/", "/mail") or here.startswith("/messages")) }} title="{{ _("Mail") }}">{{ icon("mail") }}<span class="label">{{ _("Mail") }}</span></a>
+        <a href="/"{{ nav_on(here in ("/", "/mail") or here.startswith(("/messages", "/newsletters", "/compare", "/drafts"))) }} title="{{ _("Mail") }}">{{ icon("mail") }}<span class="label">{{ _("Mail") }}</span></a>
         {% if not upload_only_mode() %}<a href="/contacts"{{ nav_on(here.startswith("/contacts")) }} title="{{ _("Adressbuch") }}">{{ icon("person") }}<span class="label">{{ _("Adressbuch") }}</span></a>{% endif %}
         {% if assistant_on() %}<a href="/assistant"{{ nav_on(here.startswith("/assistant")) }} title="{{ _("Frage an deine Mails") }}">{{ icon("ai") }}<span class="label">{{ _("Fragen") }}</span></a>{% endif %}
         {% if not upload_only_mode() %}<a href="/stats"{{ nav_on(here.startswith("/stats")) }} title="{{ _("Statistik") }}">{{ icon("analysis") }}<span class="label">{{ _("Statistik") }}</span></a>{% endif %}

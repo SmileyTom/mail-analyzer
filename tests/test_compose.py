@@ -650,7 +650,7 @@ def _where(web, subject):
              "outbox": "/mail?view=outbox", "sent": f"/mail?folder={sent}"}
 
     def listed(url):
-        return subject in web.get(url).text.split('<section class="list">')[1].split('<ul class="')[1].split("</ul>")[0]
+        return subject in web.get(url).text.split('<section class="list"')[1].split('<ul class="')[1].split("</ul>")[0]
     return {k for k, url in pages.items() if listed(url)}
 
 
