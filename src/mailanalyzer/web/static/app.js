@@ -76,6 +76,8 @@
     "Datei(en) werden analysiert …": "file(s) being analysed …",
     "Upload fehlgeschlagen": "Upload failed",
     "Gib unten die E-Mail-Adresse ein – der Anbieter wird meist automatisch erkannt.": "Enter the e-mail address below – the provider is usually detected automatically.",
+    "Für diese Adresse kennt die App keinen Anbieter – trage bitte den IMAP-Server ein. Du findest ihn in der Hilfe deines Anbieters.":
+      "The app knows no provider for this address – please enter the IMAP server. You find it in your provider's help.",
     "Speichere …": "Saving …", "Gespeichert": "Saved", "Nicht gespeichert:": "Not saved:",
     "Verbindung fehlgeschlagen": "connection failed",
     "Server aus dem DNS der Domain ermittelt – bitte prüfen.": "Server found in the domain's DNS – please check.",
@@ -140,7 +142,7 @@
     "Das ist der letzte Eintrag dieses Kontakts. Ohne ihn wird der Kontakt gelöscht. Er liegt danach 30 Tage unter „Zuletzt gelöscht“.": "This is the last entry of this contact. Without it the contact is deleted. It then stays under “Recently deleted” for 30 days.",
     "Vorschau": "Preview",
     "Vorschau nicht möglich. Du kannst den Anhang herunterladen.": "No preview possible. You can download the attachment.",
-    "Vorschau schließen": "Close preview",
+    "Ansehen": "View",
     "Vorschau wird geladen …": "Loading preview …",
     "Bei dieser Mail zeigt die App keine Vorschau": "The app shows no preview for this message",
     "Bei diesem Anhang zeigt die App keine Vorschau": "The app shows no preview for this attachment",
@@ -445,8 +447,9 @@
     shownList = key;
     if (opts.push || opts.replace) {
       const url = new URL(key, window.location.origin), now = new URL(window.location.href);
-      if (mobileMq.matches) { showPane(false); setNav(false); }        // one column: show the filtered list
+      if (mobileMq.matches) showPane(false);                            // one column: show the filtered list
       else PANE_PARAMS.forEach(function (k) { const v = now.searchParams.get(k); if (v) url.searchParams.set(k, v); });
+      setNav(false);                                                    // the drawer of narrow and medium widths
       history[opts.push ? "pushState" : "replaceState"]({}, "", url);
     }
     const inner = $(".pane-inner"), pop = $(".tagfilter-pop");
@@ -1031,7 +1034,7 @@
       btn.disabled = true;
       try {
         const r = await postJSON(url, body);
-        if (r.draft) { if (!window.open(r.draft, "_blank")) location.assign(r.draft); }
+        if (r.draft) { if (mobileMq.matches) { rememberPlace(); location.assign(r.draft); } else if (!window.open(r.draft, "_blank")) location.assign(r.draft); }
         else toast(T("Abmeldung angefragt"));
         return true;
       } catch (e) {
@@ -1142,34 +1145,46 @@
     });
   });
 
-  function togglePreview(btn) {
+  // What can be looked at, in the order of the attachments: one entry per "Vorschau" button.
+  function previewItems() {
     const host = $(".att-previews");
-    if (!host) return;
-    if (btn.previewBox) {
-      btn.previewBox.remove();
-      btn.previewBox = null;
-      btn.setAttribute("aria-expanded", "false");
-      btn.textContent = T("Vorschau");
+    return $$(".att-show").map(function (b) {
+      const link = b.closest(".att") && $("a", b.closest(".att"));
+      return { kind: b.dataset.kind, src: b.dataset.src, href: link ? link.getAttribute("href") : b.dataset.src,
+               name: b.dataset.name, lib: host && host.dataset.lib, worker: host && host.dataset.worker };
+    });
+  }
+  // Full screen, to leaf through – the viewer of Shuttle (dropview.js).
+  function openPreview(btn) {
+    const all = $$(".att-show");
+    if (window.maViewFiles) window.maViewFiles(previewItems(), Math.max(all.indexOf(btn), 0));
+  }
+  // A small picture in the row above the text; a tap opens the viewer at this file.
+  function addThumb(btn) {
+    const host = $(".att-previews");
+    if (!host || btn.thumb) return;
+    const box = document.createElement("div");
+    box.className = "att-thumb kind-" + btn.dataset.kind;
+    box.setAttribute("role", "button"); box.tabIndex = 0;
+    box.title = btn.dataset.name;
+    box.setAttribute("aria-label", T("Ansehen") + ": " + btn.dataset.name);
+    box.addEventListener("click", function () { openPreview(btn); });
+    box.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openPreview(btn); }
+    });
+    host.appendChild(box);
+    btn.thumb = box;
+    if (btn.dataset.kind === "pdf") {
+      const page = document.createElement("div"), name = document.createElement("span");
+      page.className = "att-thumb-page";
+      name.className = "att-thumb-name"; name.textContent = "PDF · " + btn.dataset.name;
+      box.append(page, name);
+      showPdf(page, btn.dataset.src, host);
       return;
     }
-    const box = document.createElement("figure"), cap = document.createElement("figcaption");
-    box.className = "att-preview";
-    cap.className = "muted small"; cap.textContent = btn.dataset.name;
-    box.appendChild(cap);
-    // in the order of the attachments, whatever was opened first
-    const later = $$(".att-show").slice($$(".att-show").indexOf(btn) + 1).find(function (b) { return b.previewBox; });
-    host.insertBefore(box, later ? later.previewBox : null);
-    btn.previewBox = box;
-    btn.setAttribute("aria-expanded", "true");
-    btn.textContent = T("Vorschau schließen");
-    if (btn.dataset.kind === "pdf") { showPdf(box, btn.dataset.src, host); return; }
     const img = document.createElement("img");
-    img.alt = btn.dataset.name;
-    img.addEventListener("error", function () {
-      const p = document.createElement("p");
-      p.className = "muted small"; p.textContent = T("Vorschau nicht möglich. Du kannst den Anhang herunterladen.");
-      img.replaceWith(p);
-    });
+    img.alt = "";
+    img.addEventListener("error", function () { box.hidden = true; });
     img.loading = "lazy";
     img.src = btn.dataset.src;
     box.appendChild(img);
@@ -1178,9 +1193,12 @@
   function initPreviews() {
     pdfViews.forEach(function (v) { v.stop(); });
     pdfViews = [];
+    const auto = [];
     ["image", "pdf"].forEach(function (kind) {      // each is loaded when it scrolls into view
-      $$('.att-show[data-auto][data-kind="' + kind + '"]').slice(0, AUTO_PREVIEWS).forEach(togglePreview);
+      auto.push.apply(auto, $$('.att-show[data-auto][data-kind="' + kind + '"]').slice(0, AUTO_PREVIEWS));
     });
+    // in the order of the attachments
+    $$(".att-show").filter(function (b) { return auto.indexOf(b) >= 0; }).forEach(addThumb);
   }
 
   function afterPaneLoad() {
@@ -1946,7 +1964,7 @@
   // click elsewhere, by choosing an entry or by Escape
   document.addEventListener("click", function (ev) {
     $$(".pb-menu[open]").forEach(function (d) {
-      if (!d.contains(ev.target) || ev.target.closest(".pb-pop a")) d.open = false;
+      if (!d.contains(ev.target) || ev.target.closest(".pb-pop a, .pb-pop button")) d.open = false;
     });
   });
   document.addEventListener("keydown", function (ev) {
@@ -2056,7 +2074,7 @@
       return;
     }
     const show = t.closest(".att-show");
-    if (show) { togglePreview(show); return; }
+    if (show) { openPreview(show); return; }
     const unsub = t.closest(".unsubscribe");
     if (unsub) {
       if (await unsubscribe(unsub)) { if ($(".newsletters")) location.reload(); else reloadPane(); }
@@ -2218,8 +2236,21 @@
     const btn = $(".nav-toggle");
     if (btn) btn.setAttribute("aria-expanded", String(open));
   }
+  // Narrow screens write in this tab instead of a new one (every mail would leave a tab behind
+  // that the app cannot close); compose.js comes back to the list after sending.
+  function rememberPlace() {
+    const url = new URL(window.location.href);
+    ["msg", "tab", "loc", "out", "draft"].forEach(function (k) { url.searchParams.delete(k); });
+    try { sessionStorage.setItem("ma:back", url.pathname + url.search); } catch (e) { /* private mode */ }
+  }
+  document.addEventListener("click", function (ev) {
+    const a = ev.target.closest && ev.target.closest('a[target="_blank"][href^="/compose"]');
+    if (a && mobileMq.matches) { rememberPlace(); a.removeAttribute("target"); }
+    else if (a) { try { sessionStorage.removeItem("ma:back"); } catch (e) { /* private mode */ } }
+  }, true);
   document.addEventListener("click", function (ev) {
     if (ev.target.closest(".pane-back")) { ev.preventDefault(); backToList(); return; }
+    if (ev.target.closest(".go-back")) { history.back(); return; }
     if (ev.target.closest(".nav-toggle")) { setNav(!(mailEl() && mailEl().classList.contains("nav-open"))); return; }
     if (ev.target.closest(".nav-backdrop")) setNav(false);
   });
@@ -2601,6 +2632,12 @@
           form.host.value = d.host; form.port.value = d.port; form.tls.value = d.tls;
           sync();
           if (hint) hint.textContent = T("Server aus dem DNS der Domain ermittelt – bitte prüfen.");
+        } else {
+          // nothing known for this address: show the fields for the server instead of
+          // failing on "save" (D8-01)
+          form.querySelector("input[name=preset][value='']").checked = true;
+          sync();
+          if (hint) hint.textContent = T("Für diese Adresse kennt die App keinen Anbieter – trage bitte den IMAP-Server ein. Du findest ihn in der Hilfe deines Anbieters.");
         }
       } catch (e) { /* keep manual choice */ }
     });

@@ -353,6 +353,8 @@ body.resizing iframe { pointer-events: none; }
 .messages .subject { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .messages .snippet { color: var(--muted); font-size: 0.8571rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .messages .empty { padding: 20px; color: var(--muted); }
+.messages li.empty a.empty-add { display: inline-flex; margin-top: 10px; min-height: 44px; align-items: center;
+  padding: 8px 18px; border: none; color: var(--on-accent); }
 /* drafts and outbox: the same rows as the message list, without selection */
 .items { list-style: none; margin: 0; padding: 0; }
 .items li a { display: block; padding: 8px 12px 8px 20px; border-bottom: 1px solid var(--line); color: var(--fg); }
@@ -491,6 +493,12 @@ table.route td.n { color: var(--muted); }
 .pb-menu.pb-left .pb-pop { left: 0; right: auto; }
 .pb-pop a { padding: 7px 14px; color: var(--fg); white-space: nowrap; }
 .pb-pop a:hover, .pb-pop a:focus-visible { background: var(--accent-bg); text-decoration: none; }
+/* entries that stand in for the buttons of the bar (simple view on a phone, see below) */
+.pane-bar .pb-pop .pb-x, .pb-more.pb-only-x { display: none; }
+.pane-bar .pb-pop button { padding: 7px 14px; border: none; border-radius: 0; background: none; color: var(--fg);
+  font-size: inherit; text-align: left; white-space: nowrap; justify-content: flex-start; }
+.pane-bar .pb-pop button:hover:not(:disabled), .pane-bar .pb-pop button:focus-visible { background: var(--accent-bg); }
+.pb-pop .pb-sep:not(:first-child) { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 11px; }
 /* like the menu: all texts, or icons only when they do not fit (app.js fitPaneBar) – the texts stay for screen readers */
 .pane.bar-icons .pane-bar .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @container (max-width: 640px) { .pane-bar { padding: 6px 10px; } }
@@ -501,6 +509,25 @@ table.route td.n { color: var(--muted); }
   .nav-icons .topnav .me { display: none; }
   .nav-icons .upload-btn .ic { margin-right: 0; }
   .nav-icons .topbar .ic { width: 1.35em; height: 1.35em; }
+}
+
+/* ------------------------------------------- tablets upright, zoomed windows
+   Two columns – list and message. Three would leave the message a strip about 230px
+   wide; the sidebar is the drawer of the phone layout (☰). */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .nav-toggle { display: inline-block; font-size: 1.4286rem; line-height: 1; padding: 4px 8px; border: none;
+    background: none; color: var(--fg); cursor: pointer; }
+  .mail { grid-template-columns: minmax(220px, min(var(--list-w, 360px), 42%)) auto minmax(0, 1fr); }
+  .layout-preview_below .mail { grid-template-columns: minmax(0, 1fr); }
+  .layout-preview_below .list, .layout-preview_below .pane { grid-column: 1; }
+  .resizer[data-resize=sidebar] { display: none; }
+  .sidebar { display: block; position: fixed; z-index: 40; top: 0; bottom: 0; left: 0; width: min(300px, 85vw);
+    transform: translateX(-105%); transition: transform .2s ease; box-shadow: 0 0 30px rgba(0,0,0,.3);
+    overflow-y: auto; background: var(--bg2); }
+  .mail.nav-open .sidebar { transform: none; }
+  .nav-backdrop { position: fixed; inset: 0; z-index: 39; background: rgba(0,0,0,.35); }
+  .mail.nav-open .nav-backdrop { display: block; }
+  .nav-backdrop[hidden] { display: none !important; }
 }
 
 /* ------------------------------------------------ narrow screens / phones
@@ -561,6 +588,20 @@ table.route td.n { color: var(--muted); }
   .messages li .sel { opacity: .55; top: 14px; width: 18px; height: 18px; }
   .messages li .sel:checked { opacity: 1; }
   .pane-bar button, .pane-bar .btn { padding: 6px 10px; font-size: 0.9286rem; }
+  /* simple view: two large buttons with their names, the rest in the menu "⋯" */
+  .simple .pane-bar { flex-wrap: nowrap; gap: 8px; }
+  .simple .pane-bar .pb-group > :not([data-act=archive]):not([data-act=trash]) { display: none; }
+  .simple .pane-bar .pb-group:not(:has([data-act=archive])) { display: none; }
+  .simple .pane-bar .pb-group { gap: 8px; }
+  .simple .pane-bar .pb-group > button, .simple .pane-bar .pb-more > summary, .simple .pane-bar .pane-back {
+    min-height: 44px; padding: 8px 14px; font-size: 1rem; }
+  .simple .pane-bar .pb-more > summary { min-width: 44px; justify-content: center; }
+  .pane.bar-icons .simple .pane-bar .pb-group > button .lbl { position: static; width: auto; height: auto;
+    overflow: visible; clip-path: none; }
+  .simple .pane-bar .pb-pop .pb-x { display: flex; }
+  .simple .pb-more.pb-only-x { display: block; }
+  .simple .pane-bar .pb-pop > * { min-height: 44px; align-items: center; display: flex; font-size: 1rem; }
+  .simple .pane-bar .pb-pop { max-height: 75vh; overflow-y: auto; }
   .pane .msg-head h1 { font-size: 1.2857rem; }
   .tabs { overflow-x: auto; white-space: nowrap; }
   .thread-strip li { grid-template-columns: 1fr auto; }
@@ -787,6 +828,10 @@ kbd { font-family: var(--mono); font-size: 0.8571rem; display: inline-block; min
 .login-step button:not(.link), .recovery button, .passkey-login button, .settings .passkey-add {
   font: inherit; padding: 6px 14px; border-radius: var(--r-s); border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); cursor: pointer; align-self: flex-start; }
 .login-step.alt { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
+.login-step .passkey-register { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 14px; }
+.welcome .qr svg { display: block; max-width: 200px; height: auto; background: #fff; padding: 8px; border-radius: var(--r-s); margin: 8px 0; }
+.totp-ways { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.totp-ways .btn { min-height: 36px; display: inline-flex; align-items: center; }
 .settings .inline-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
 .settings .inline-form label { margin: 0; }
 .settings label.indent { margin-left: 22px; }
@@ -1928,11 +1973,20 @@ table.grid.alerts tr.sev-warn td:first-child { border-left: 4px solid var(--caut
   font: inherit; padding: 4px 8px; white-space: nowrap; cursor: pointer; }
 .att-show:hover { background: var(--bg); }
 .att-previews:empty { display: none; }
-.att-previews { margin-bottom: 8px; }
-.att-preview { margin: 0 0 12px; max-width: 760px; }
-.att-preview figcaption { margin-bottom: 4px; overflow-wrap: anywhere; }
-.att-preview img { display: block; max-width: 100%; max-height: 80vh; border: 1px solid var(--line); border-radius: var(--r-s); background: #fff; }
-.att-preview iframe { display: block; width: 100%; height: 0; border: 1px solid var(--line); border-radius: var(--r-s); background: #fff; box-sizing: border-box; }
+/* a row of small pictures above the text; a tap opens the viewer (dropview.js) */
+.att-previews { display: flex; gap: 8px; margin-bottom: 10px; padding-bottom: 4px; overflow-x: auto; scrollbar-width: thin; }
+.att-thumb { position: relative; flex: none; height: 112px; min-width: 80px; max-width: 220px; border: 1px solid var(--line);
+  border-radius: var(--r-s); overflow: hidden; background: var(--bg2); cursor: zoom-in; }
+.att-thumb[hidden] { display: none; }
+.att-thumb:hover, .att-thumb:focus-visible { border-color: var(--accent); outline: none; box-shadow: 0 0 0 2px var(--accent-bg); }
+.att-thumb img { display: block; height: 100%; width: auto; max-width: 220px; object-fit: cover; background: #fff; }
+.att-thumb.kind-pdf { width: 200px; background: #fff; color: #000; }
+.att-thumb-page { pointer-events: none; }
+.att-thumb-page iframe { display: block; width: 200px; height: 0; border: 0; }
+.att-thumb-page .pdf-bar { display: none; }
+.att-thumb-page p { margin: 0; padding: 8px; }
+.att-thumb-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 6px; font-size: 0.7857rem; color: #fff;
+  background: rgba(0, 0, 0, .62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pdf-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 0.9286rem; }
 .pdf-bar[hidden] { display: none; }
 

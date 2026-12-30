@@ -33,7 +33,9 @@ installation, not the others' mail.
    a protection level with both – with several users only such levels are allowed
    ([protection level](app-security#schutzstufe)).
 2. Under [Settings → Users](/settings/users), **Add user**: display name, user name (lower-case
-   letters, digits, dot, hyphen) and role, then **Create and generate invitation link**.
+   letters, digits, dot, hyphen), role and **View**, then **Create and generate invitation link**.
+   The view is the one the person starts with: the [simple](views) one is preselected, the expert
+   view can be chosen. They can switch at any time.
 3. Pass the **invitation link** on in person or through a confidential channel. It is shown only
    now, is valid for 7 days and works only once.
 4. The invited person opens the link, sets a password and second factor, receives recovery codes

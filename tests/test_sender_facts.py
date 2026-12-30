@@ -16,7 +16,7 @@ from mailanalyzer.compose import clear_domain_cache, known_addresses, known_doma
 from mailanalyzer.contacts import find_address
 from mailanalyzer.db import init_db, make_engine, make_session_factory
 from mailanalyzer.models import Account, AppUser, Contact, ContactAddress, Message, Outgoing, grant, utcnow
-from mailanalyzer.verdict import (_day, _domain, dmarc_ok_sql, is_known_sender, lookalike_ids, lookalike_sender,
+from mailanalyzer.verdict import (_day, arrived, _domain, dmarc_ok_sql, is_known_sender, lookalike_ids, lookalike_sender,
                                   same_brand, verdict)
 
 from test_web import client  # noqa: F401  (fixture)
@@ -114,7 +114,7 @@ def test_same_answers_as_one_by_one(db, seed):
             if find_address(s, m.from_addr) is None:
                 v = verdict(s, m, [], pending=False)
                 assert v.lookalike == expected[m.id]
-                assert v.known_sender == (not v.lookalike and is_known_sender(s, m.from_addr, m.id))
+                assert v.known_sender == (not v.lookalike and is_known_sender(s, m.from_addr, arrived(m)))
 
 
 def test_queries_do_not_grow_with_the_senders(db):

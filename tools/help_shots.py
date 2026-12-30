@@ -51,6 +51,9 @@ SHOTS: dict[str, dict] = {
                           view_size=(1280, 640),
                           prepare=lambda page: [page.locator("li.msg input.sel").nth(i).click(force=True)
                                                 for i in (1, 2, 3)]),
+    "attachment-previews": dict(url=f"/mail?view=inbox&msg={ANNA}", ui=dict(view="simple"),
+                                crop=[".attachments", ".att-previews"],
+                                prepare=lambda page: page.wait_for_timeout(2500)),
     "upload-dropstart": dict(url="/mail?view=uploads", ui=dict(view="expert"), crop=[".dropstart"]),
     "actions-toolbar": dict(url=f"/mail?view=inbox&msg={NORDLICHT}", ui=dict(view="expert"),
                             crop=[".pane-inner .pane-bar", ".pane-inner .msg-head"]),

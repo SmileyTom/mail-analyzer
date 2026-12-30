@@ -100,3 +100,7 @@ Auf schmalen Bildschirmen zeigt die App eine Spalte auf einmal:
 - **Lange auf eine Mail drücken** startet die [Auswahl](selection#handy).
 - **Lange auf einen Ordner drücken** öffnet das Ordnermenü.
 - Die Menüpunkte oben (Adressbuch, Statistik, Einstellungen …) liegen hinter **⋯**.
+- **Schreiben und Antworten** öffnen sich im selben Tab. Nach dem Senden bist du wieder in der Liste.
+
+Auf mittelbreiten Bildschirmen – ein Tablet hochkant, ein Fenster mit starkem Zoom – zeigt die App zwei
+Spalten, Liste und Mail. Die Postfächer öffnest du auch dort mit **☰**.

@@ -96,6 +96,8 @@
   <p>{{ _("Scanne den QR-Code mit einer Authenticator-App oder deinem Passwortmanager und gib den angezeigten Code ein.") }}</p>
   <div class="totp-qr">{{ totp.qr|safe }}</div>
   <p class="muted">{{ _("Code zum Abtippen:") }} <code>{{ totp.secret }}</code></p>
+  <p class="totp-ways"><a class="btn" href="{{ totp.uri }}">{{ _("In der Authenticator-App öffnen") }}</a> <button type="button" class="copy-now link" data-copy="{{ totp.secret }}">{{ _("Schlüssel kopieren") }}</button></p>
+  <p class="muted">{{ _("Du brauchst eine Authenticator-App oder einen Passwortmanager, der Einmalcodes erzeugt. Liegt beides auf diesem Gerät, tippe auf den Knopf oder kopiere den Schlüssel und füge ihn dort ein.") }}</p>
   <form method="post" action="/setup" class="setup-form">
     <input type="hidden" name="step" value="protection"><input type="hidden" name="action" value="totp_confirm">
     <label>{{ _("Code aus der App") }} <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required autofocus></label>

@@ -361,6 +361,13 @@ def _arrived(m) -> datetime | None:
     return getattr(m, "delivered_at", None) or getattr(m, "first_seen_at", None)
 
 
+arrived = _arrived
+
+
+def _utc(at: datetime) -> datetime:
+    return at.replace(tzinfo=timezone.utc) if at.tzinfo is None else at
+
+
 def checked_late(m: Message) -> bool:
     """Our own check ran days after delivery (key rotation possible): too late to
     learn a contact or show a logo. The delivery time comes from the provider,
@@ -514,23 +521,25 @@ class SenderFacts:
                 for a in rcpts or []} & self.addrs
 
     @cached_property
-    def _days(self) -> dict[str, list[int]]:
-        """{sender: the lowest message id of each day with confirmed mail from it}"""
-        out: dict[str, list[int]] = {}
+    def _days(self) -> dict[str, list[datetime]]:
+        """{sender: when the first confirmed mail of each day came in}"""
+        out: dict[str, list[datetime]] = {}
         low, addrs = func.lower(Message.from_addr), sorted(self.addrs)
         for i in range(0, len(addrs), 1000):
             for addr, first in self.s.execute(
-                    select(low, func.min(Message.id))
+                    select(low, func.min(func.coalesce(Message.delivered_at, Message.first_seen_at)))
                     .where(low.in_(addrs[i:i + 1000]), Message.source == "imap", dmarc_ok_sql())
                     .group_by(low, _day())):
-                out.setdefault(addr, []).append(first)
+                if first is not None:
+                    out.setdefault(addr, []).append(_utc(first))
         return out
 
-    def known_sender(self, addr: str, before_id: int | None = None) -> bool:
-        """See is_known_sender."""
+    def known_sender(self, addr: str, before: datetime | None = None) -> bool:
+        """See is_known_sender. ``before``: when the mail being judged came in."""
         low = addr.lower()
+        limit = _utc(before) if before is not None else None
         return low in self.written_to or sum(
-            before_id is None or first < before_id for first in self._days.get(low, ())) >= 2
+            limit is None or first < limit for first in self._days.get(low, ())) >= 2
 
     @cached_property
     def _first_mail(self) -> dict[str, datetime]:
@@ -555,13 +564,15 @@ class SenderFacts:
         return a is not None and (b is None or a < b)
 
 
-def is_known_sender(s: Session, addr: str | None, before_id: int | None = None) -> bool:
+def is_known_sender(s: Session, addr: str | None, before: datetime | None = None) -> bool:
     """I wrote to this address, or mail from it came in before on at least two
     different days. Only mail that really came from there counts: synced from a
     mailbox (an upload can claim any sender), DMARC-authenticated without the
     provider contradicting it, and older than the mail being judged – so a second
-    mail of a look-alike campaign does not vouch for the first (SR6 B6-02)."""
-    return bool(addr) and SenderFacts(s, [addr], known=set()).known_sender(addr, before_id)
+    mail of a look-alike campaign does not vouch for the first (SR6 B6-02). "Older" is
+    the time of arrival (``arrived``), not the order in which the app read the mails: the
+    first retrieval takes the inbox before the archive (D8-10)."""
+    return bool(addr) and SenderFacts(s, [addr], known=set()).known_sender(addr, before)
 
 
 def first_contact(s: Session, m: Message, own: set[str] = frozenset()) -> str | None:
@@ -623,7 +634,7 @@ def lookalike_sender(s: Session, m: Message, facts: SenderFacts | None = None) -
     org = org_domain(domain)
     if not facts.lookalikes(domain) or facts.is_contact(sender) or sender in facts.written_to:
         return None
-    same_name_ok = org in facts.known or facts.known_sender(sender, m.id)
+    same_name_ok = org in facts.known or facts.known_sender(sender, arrived(m))
     return next((k for k in facts.lookalikes(domain, same_name_ok)
                  if not same_brand(org, k) and facts.older(k, org)), None)
 
@@ -999,7 +1010,7 @@ def verdict(s: Session, m: Message, findings: list[dict], pending: bool, strict:
         # "known sender".
         facts = SenderFacts(s, [sender])
         v.lookalike = similar = lookalike_sender(s, m, facts)
-        v.known_sender = not similar and facts.known_sender(sender, m.id)
+        v.known_sender = not similar and facts.known_sender(sender, arrived(m))
         if similar:
             reasons.append(Reason("red", "Neuer Absender, dessen Adresse {similar} zum Verwechseln ähnlich sieht.",
                                   "{domain} ≠ {similar}", {"similar": similar, "domain": domain}))

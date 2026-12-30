@@ -28,7 +28,8 @@ A six-digit code from an authenticator app that changes every 30 seconds – for
 password manager or an app like Google or Microsoft Authenticator.
 
 1. Enter a name (e.g. “iPhone”) and click **Set up one-time code**.
-2. Scan the QR code with the app or type in the key.
+2. Scan the QR code with the app or type in the key. If the app is on the same device: tap
+   **Open in the authenticator app**, or **Copy key** and paste it there.
 3. Enter the code shown and click **Confirm**.
 
 ### Passkeys {#passkey}

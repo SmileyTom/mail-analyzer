@@ -90,7 +90,8 @@ async def users_create(request: Request):
         with session_scope(_factory(request)) as s:
             user, token = users.create_user(s, str(form.get("username") or ""),
                                             str(form.get("display_name") or ""),
-                                            "admin" if form.get("role") == "admin" else "user")
+                                            "admin" if form.get("role") == "admin" else "user",
+                                            view="expert" if form.get("view") == "expert" else "simple")
             name = user.label
     except users.UserError as exc:
         return _back(error=str(exc))
@@ -289,7 +290,7 @@ def _welcome_page(request: Request, token: str, user: AppUser, error: str = "", 
         pending_view = None
         if pending is not None and pending.kind == "totp" and pending.pending:
             uri = auth.otpauth_uri(pending.data["secret"], f"mail-analyzer ({user.username})")
-            pending_view = {"id": pending.id, "secret": pending.data["secret"], "qr": auth.qr_svg(uri)}
+            pending_view = {"id": pending.id, "secret": pending.data["secret"], "qr": auth.qr_svg(uri), "uri": uri}
         ui = webapp.effective_ui(s, request.app.state.config)
         # a new user has no language of their own yet: the browser's, as on the page for an
         # invalid link (SR5 E5-16)

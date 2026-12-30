@@ -291,7 +291,7 @@ def setup_page(request: Request, step: str = "", error: str = "", choose: int = 
                 cred = s.get(AuthCredential, totp_id)
                 if cred is not None and cred.pending:
                     uri = auth.otpauth_uri(cred.data["secret"], "mail-analyzer")
-                    extra["totp"] = {"id": cred.id, "qr": auth.qr_svg(uri), "secret": cred.data["secret"]}
+                    extra["totp"] = {"id": cred.id, "qr": auth.qr_svg(uri), "uri": uri, "secret": cred.data["secret"]}
             extra["password_min"] = auth.PASSWORD_MIN
             extra["second"] = st.get("second") or ("totp" if extra.get("totp") else None)
             extra["passkey_count"] = len(auth.passkeys(s))

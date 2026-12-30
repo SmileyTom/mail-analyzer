@@ -33,8 +33,9 @@ verwalten die Installation, nicht die Post der anderen.
    einrichten und eine Schutzstufe mit beidem wählen – mit mehreren Benutzern sind nur solche
    Stufen erlaubt ([Schutzstufe](app-security#schutzstufe)).
 2. Unter [Einstellungen → Benutzer](/settings/users) **Benutzer hinzufügen**: Anzeigename,
-   Benutzername (Kleinbuchstaben, Ziffern, Punkt, Bindestrich) und Rolle, dann
-   **Anlegen und Einladungslink erzeugen**.
+   Benutzername (Kleinbuchstaben, Ziffern, Punkt, Bindestrich), Rolle und **Ansicht**, dann
+   **Anlegen und Einladungslink erzeugen**. Die Ansicht ist die, mit der die Person beginnt:
+   vorgegeben ist die [einfache](views), wählbar die für Experten. Umschalten kann sie jederzeit selbst.
 3. Den **Einladungslink** persönlich oder über einen vertraulichen Weg weitergeben. Er wird nur
    jetzt angezeigt, gilt 7 Tage und nur einmal.
 4. Die eingeladene Person öffnet den Link, legt Passwort und zweiten Faktor fest, bekommt

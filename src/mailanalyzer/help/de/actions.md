@@ -19,7 +19,9 @@ Du findest sie als Knöpfe in der Leiste oben in der geöffneten Mail, in der
 [Aktionsleiste](selection#aktionsleiste) für mehrere Mails und als Tasten. Die Leiste oben steht
 bei jeder Mail an derselben Stelle – auch wenn die Bewertung mal länger ist – und bleibt beim
 Scrollen sichtbar. Ist das Fenster schmal, zeigen die Knöpfe nur ihr Symbol; den Namen siehst du,
-wenn du darüberfährst.
+wenn du darüberfährst. In der [einfachen Ansicht](views) am Handy stehen dort nur **Archivieren** und
+**Papierkorb**, groß und mit Namen; Antworten, Weiterleiten, Verschieben, Markieren, „Als Spam
+markieren“ und alles Weitere liegen im Menü **⋯** daneben.
 
 | Knopf | Taste | Wirkung |
 |---|---|---|

@@ -33,6 +33,7 @@ EN: dict[str, str] = {
     "Header, Authentifizierung und Route der zwei Mails nebeneinander": "Headers, authentication and route of both messages side by side",
     "Vergleichen": "Compare", "Archivieren": "Archive", "Spam": "Junk", "Papierkorb": "Trash",
     "Verschieben …": "Move …", "Gelesen": "Read", "Ungelesen": "Unread", "Markieren": "Flag", "Markierung entfernen": "Remove flag",
+    "Als ungelesen markieren": "Mark as unread", "Als gelesen markieren": "Mark as read", "Als Spam markieren": "Mark as junk",
     "Aktionen": "Actions", "Weitere Aktionen": "More actions", "Antworten": "Reply", "Allen antworten": "Reply all",
     "Weiterleiten": "Forward", "Liegt in:": "In:",
     "Hochgeladene Mail – liegt in keinem Postfach": "Uploaded message – it is not in any mailbox",
@@ -4101,6 +4102,39 @@ EN.update({
 
 # address book: list or cards
 EN.update({"Ansicht": "View", "Liste": "List", "Visitenkarten": "Cards"})
+EN.update({
+    "Womit die Person beginnt. Sie kann jederzeit selbst umschalten.": "What the person starts with. They can switch at any time.",
+    "Einfach – Ampel und Erklärungen": "Simple – traffic light and explanations",
+    "Für diese Adresse kennt die App keinen Anbieter. Wähle „Anderer Anbieter“ und trage den IMAP-Server ein.":
+        "The app knows no provider for this address. Choose “Other provider” and enter the IMAP server.",
+    "Für das Senden fehlt der SMTP-Server.": "The SMTP server for sending is missing.",
+    "Benutzername oder Passwort stimmt nicht.": "User name or password is wrong.",
+    "Diesen Servernamen gibt es nicht.": "This server name does not exist.",
+    "Der Server spricht auf diesem Port kein TLS. Passt die Verschlüsselung zum Port?":
+        "The server does not speak TLS on this port. Does the encryption fit the port?",
+    "Das Zertifikat des Servers ist nicht gültig.": "The server's certificate is not valid.",
+    "Der Server ist unter diesem Namen und Port nicht erreichbar.": "The server cannot be reached under this name and port.",
+    "Die Anmeldung hat nicht geklappt.": "Signing in did not work.",
+    'Das ist hier nicht erlaubt': 'That is not allowed here',
+    'So lässt sich diese Adresse nicht aufrufen': 'This address cannot be opened that way',
+    'Das geht gerade nicht': 'That is not possible right now',
+    'Anfrage zu groß': 'Request too large',
+    'Dieses Format kann die App nicht anzeigen': 'The app cannot show this format',
+    'Mail nicht gefunden': 'Mail not found',
+    'Diesen Teil der Mail gibt es nicht': 'This part of the mail does not exist',
+    'Konto nicht gefunden': 'Account not found',
+    'Das Hochladen ist abgeschaltet': 'Uploading is switched off',
+    'Das Backup ist abgeschaltet': 'The backup is switched off',
+    'Zur Startseite': 'To the start page',
+    'Zurück zur vorigen Seite': 'Back to the previous page',
+    'Was du aufgerufen hast, gibt es nicht oder nicht mehr – vielleicht wurde es inzwischen gelöscht oder verschoben.': 'What you opened does not exist, or no longer – it may have been deleted or moved meanwhile.',
+    'Die App konnte diese Anfrage nicht ausführen. Geändert wurde nichts.': 'The app could not carry out this request. Nothing was changed.',
+    "In der Authenticator-App öffnen": "Open in the authenticator app", "Schlüssel kopieren": "Copy key",
+    "Du brauchst eine Authenticator-App oder einen Passwortmanager, der Einmalcodes erzeugt. Liegt beides auf diesem Gerät, tippe auf den Knopf oder kopiere den Schlüssel und füge ihn dort ein.":
+        "You need an authenticator app or a password manager that makes one-time codes. If it is on this device, tap the button, or copy the key and paste it there.",
+    "Verbinde dein Postfach, dann erscheinen deine Mails hier.": "Connect your mailbox and your mail appears here.",
+    "Experte – alle technischen Angaben": "Expert – all technical details",
+})
 
 # profile pictures and the profile page
 EN.update({

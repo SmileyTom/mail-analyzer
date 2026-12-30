@@ -9,6 +9,8 @@
     "Warte auf Passkey …": "Waiting for passkey …",
     "Abgebrochen.": "Cancelled.",
     "Fehlgeschlagen": "Failed",
+    "Passkeys gehen nur, wenn die App über ihren Namen mit https geöffnet ist – nicht über eine IP-Adresse.":
+      "Passkeys only work when the app is opened by its name over https – not by an IP address.",
     "Passkey hinzugefügt.": "Passkey added.",
     "In dieser App-Ansicht gehen Passkeys nicht – nimm den Einmalcode oder öffne mail-analyzer direkt im Browser.":
       "Passkeys do not work in this in-app view – use the one-time code or open mail-analyzer directly in your browser.",
@@ -20,6 +22,8 @@
     if (e.name === "NotAllowedError" && HA_APP) {
       return T("In dieser App-Ansicht gehen Passkeys nicht – nimm den Einmalcode oder öffne mail-analyzer direkt im Browser.");
     }
+    // the browser refuses a passkey for a page opened by its IP address or without https
+    if (e.name === "SecurityError") return T("Passkeys gehen nur, wenn die App über ihren Namen mit https geöffnet ist – nicht über eine IP-Adresse.");
     return e.name === "NotAllowedError" ? T("Abgebrochen.") : T("Fehlgeschlagen") + ": " + e.message;
   }
 

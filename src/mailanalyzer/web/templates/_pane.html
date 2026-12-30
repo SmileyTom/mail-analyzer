@@ -1,7 +1,7 @@
 {% from "_unsub.html" import unsub_status with context %}
 {% set m = p.msg %}
 {% set locq = ("&loc=" ~ p.loc.id) if p.loc else "" %}
-<div class="pane-inner" data-message="{{ m.id }}" data-tab="{{ p.tab }}"
+<div class="pane-inner{% if p.simple %} simple{% endif %}" data-message="{{ m.id }}" data-tab="{{ p.tab }}"
      data-loc="{{ p.loc.id if p.loc else '' }}" data-account="{{ p.loc.folder.account_id if p.loc else '' }}"
      data-writable="{{ 1 if p.writable else 0 }}" data-seen="{{ 1 if p.seen else 0 }}"
      data-flagged="{{ 1 if p.flagged else 0 }}" {% if p.mark_read %}data-mark-read="1"{% endif %}>
@@ -37,13 +37,34 @@
       </details>
     </div>
     {% endif %}
-    {% if not p.raw_missing %}{# report, .eml and answers need the original (SR5 E5-05) #}
-    <details class="pb-menu pb-more">
+    {% set acts = p.loc or not upload_only_mode() %}
+    {# simple view on a phone: only "archive" and "trash" stay in the bar, large and with their
+       names; everything else is in this menu (entries .pb-x, shown by app.css) #}
+    {% set extras = p.simple and (acts or (p.compose and not p.raw_missing)) %}
+    {% if not p.raw_missing or extras %}
+    <details class="pb-menu pb-more{% if p.raw_missing %} pb-only-x{% endif %}">
       <summary class="btn" title="{{ _("Weitere Aktionen") }}" aria-label="{{ _("Weitere Aktionen") }}"><svg class="ficon" aria-hidden="true"><use href="#fi-more"/></svg></summary>
       <div class="pb-pop" role="menu">
-        <a role="menuitem" href="/messages/{{ m.id }}/report" target="_blank" rel="noopener" title="{{ _("Analysebericht zum Weitergeben oder Melden – im Browser als PDF drucken") }}">{{ _("Bericht") }}</a>
+        {% if extras %}
+        {% if p.compose and not p.raw_missing %}
+        <a class="pb-x" role="menuitem" href="/compose?reply={{ m.id }}&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener">{{ _("Antworten") }}</a>
+        <a class="pb-x" role="menuitem" href="/compose?reply_all={{ m.id }}&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener">{{ _("Allen antworten") }}</a>
+        <a class="pb-x" role="menuitem" href="/compose?forward={{ m.id }}&amp;mode=forward&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener">{{ _("Weiterleiten") }}</a>
+        <a class="pb-x" role="menuitem" href="/compose?forward={{ m.id }}&amp;mode=forward_attachments&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener">{{ _("Weiterleiten mit Anhängen") }}</a>
+        <a class="pb-x" role="menuitem" href="/compose?forward={{ m.id }}&amp;mode=forward_attachment&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener">{{ _("Als Anhang weiterleiten") }}</a>
+        {% endif %}
+        {% if acts %}
+        <button type="button" class="pb-x pb-sep" role="menuitem" data-act="{{ 'unseen' if p.seen else 'seen' }}"{% if off %} disabled title="{{ why }}"{% endif %}>{{ _("Als ungelesen markieren") if p.seen else _("Als gelesen markieren") }}</button>
+        <button type="button" class="pb-x" role="menuitem" data-act="{{ 'unflag' if p.flagged else 'flag' }}"{% if off %} disabled title="{{ why }}"{% endif %}>{{ _("Markierung entfernen") if p.flagged else _("Markieren") }}</button>
+        <button type="button" class="pb-x" role="menuitem" data-act="move"{% if off %} disabled title="{{ why }}"{% endif %}>{{ _("Verschieben …") }}</button>
+        <button type="button" class="pb-x" role="menuitem" data-act="junk"{% if off %} disabled title="{{ why }}"{% endif %}>{{ _("Als Spam markieren") }}</button>
+        {% endif %}
+        {% endif %}
+        {% if not p.raw_missing %}{# report, .eml and answers need the original (SR5 E5-05) #}
+        <a role="menuitem"{% if extras %} class="pb-sep"{% endif %} href="/messages/{{ m.id }}/report" target="_blank" rel="noopener" title="{{ _("Analysebericht zum Weitergeben oder Melden – im Browser als PDF drucken") }}">{{ _("Bericht") }}</a>
         <a role="menuitem" href="/messages/{{ m.id }}/report?download=1">{{ _("Bericht als HTML-Datei speichern") }}</a>
         <a role="menuitem" href="/messages/{{ m.id }}/raw?download=1">{{ _(".eml laden") }}</a>
+        {% endif %}
       </div>
     </details>
     {% endif %}
@@ -187,7 +208,7 @@
       {% else %}
       {% set kind = (p.previews or {}).get(a.path) %}
       <span class="att{% if kind %} att-both{% endif %}"><a href="/messages/{{ m.id }}/parts/{{ p.part_prefix or "" }}{{ a.path }}" title="{{ a.content_type }}">📎 {{ a.filename or a.content_type }} <span class="muted">({{ a.size|size }})</span></a>
-        {%- if kind %}<button type="button" class="att-show" data-kind="{{ kind }}" data-src="/messages/{{ m.id }}/preview/{{ p.part_prefix or "" }}{{ a.path }}" data-name="{{ a.filename or a.content_type }}" aria-expanded="false"{% if p.preview_auto %} data-auto{% endif %}>{{ _("Vorschau") }}</button>{% endif %}</span>
+        {%- if kind %}<button type="button" class="att-show" data-kind="{{ kind }}" data-src="/messages/{{ m.id }}/preview/{{ p.part_prefix or "" }}{{ a.path }}" data-name="{{ a.filename or a.content_type }}" aria-haspopup="dialog"{% if p.preview_auto %} data-auto{% endif %}>{{ _("Vorschau") }}</button>{% endif %}</span>
       {% endif %}
       {% endfor %}
     </div>

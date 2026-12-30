@@ -302,6 +302,34 @@ def test_password_guesses_without_a_name_count_for_the_single_user(tmp_path, mon
     webapp._failures.clear()
 
 
+# ------------------------------------------------------------------ D8-10
+def test_known_sender_goes_by_arrival_not_by_the_order_of_reading(factory):
+    """The first retrieval reads the inbox before the archive: the newest mail gets the
+    lowest number. Older mail of the same sender read later still vouches for it."""
+    from datetime import timedelta
+
+    from mailanalyzer import tenancy
+    from mailanalyzer.models import Message, utcnow
+    from mailanalyzer.verdict import arrived, is_known_sender, verdict
+    now = utcnow()
+
+    def mail(i, days_ago):
+        return Message(sha256=f"{i:064d}", size=1, source="imap", from_addr="news@verein.example", from_name="Verein",
+                       auth_dmarc="pass", analysis_version=7, delivered_at=now - timedelta(days=days_ago),
+                       first_seen_at=now)
+    with tenancy.as_user(1), factory() as s:
+        newest = mail(1, 1)                       # inbox, read first
+        s.add(newest)
+        s.flush()
+        s.add_all([mail(2, 40), mail(3, 30)])     # archive, read afterwards
+        s.commit()
+        assert newest.id < min(m.id for m in s.query(Message).filter(Message.id != newest.id))
+        assert is_known_sender(s, "news@verein.example", arrived(newest))
+        assert verdict(s, newest, [], False).known_sender
+        oldest = s.query(Message).filter(Message.sha256 == f"{2:064d}").one()
+        assert not is_known_sender(s, "news@verein.example", arrived(oldest))     # nothing came before it
+
+
 # ------------------------------------------------------------------ R6-04 (B6-02)
 def test_a_look_alike_stays_red_after_more_mails(factory):
     from datetime import timedelta
@@ -327,7 +355,7 @@ def test_a_look_alike_stays_red_after_more_mails(factory):
         for m in fakes:
             v = verdict(s, m, [], False)
             assert v.level == "red" and not v.known_sender, m.id
-        assert not is_known_sender(s, "info@sh0p.example", fakes[1].id)   # one earlier day only
+        assert not is_known_sender(s, "info@sh0p.example", fakes[1].first_seen_at)   # one earlier day only
         from sqlalchemy import select
         v = verdict(s, s.scalar(select(Message).where(Message.sha256 == f"{22:064d}")), [], False)
         assert v.known_sender and v.level != "red"

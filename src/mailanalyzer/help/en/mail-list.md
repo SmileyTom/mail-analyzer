@@ -99,3 +99,7 @@ On narrow screens the app shows one column at a time:
 - **Long-press a message** to start [selecting](selection#handy).
 - **Long-press a folder** to open the folder menu.
 - The menu items at the top (Address book, Statistics, Settings …) are behind **⋯**.
+- **Writing and replying** open in the same tab. After sending you are back in the list.
+
+On screens of medium width – a tablet held upright, a window with strong zoom – the app shows two
+columns, list and message. There too the mailboxes open with **☰**.

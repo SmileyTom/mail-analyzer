@@ -53,11 +53,16 @@ Newslettern üblich.
 
 ## Vorschau von Anhängen {#vorschau}
 
-Neben Bildern (PNG, JPEG, GIF, WebP) und PDF-Dateien steht **Vorschau**. Ein Klick zeigt die Datei unter den
-Anhängen, der Download bleibt daneben. Bei PDFs blätterst du mit den Pfeilen.
+Neben Bildern (PNG, JPEG, GIF, WebP) und PDF-Dateien steht **Vorschau**. Ein Klick zeigt die Datei groß über
+der ganzen Seite. Mit den Pfeilen am Rand, den Pfeiltasten oder durch Wischen blätterst du durch alle
+Anhänge der Mail, die sich anzeigen lassen; **Laden** oben holt die Datei, **×** oder Esc schließt. In einem
+PDF blätterst du mit den Pfeilen über der Seite.
+
+[[shot:attachment-previews|Anhänge einer Mail: darunter die Reihe der Vorschaubilder]]
 
 - **Der Absender erfährt davon nichts:** Der Anhang steckt in der Mail und liegt schon in der App.
-- Bei Kontakten, deren Mail bestätigt ist wie gewohnt, öffnet sich die Vorschau von selbst. Unter
+- Bei Kontakten, deren Mail bestätigt ist wie gewohnt, stehen die ersten Bilder und PDF-Dateien von selbst
+  als kleine Vorschaubilder in einer Reihe über dem Text. Ein Klick auf eines öffnet es groß. Unter
   [Darstellung](/settings?tab=display) kannst du das abschalten.
 - Links, Skripte und Formulare in einem PDF haben in der Vorschau keine Funktion.
 - Keine Vorschau gibt es bei roter Ampel, bei auffälligen Anhängen und bei sehr großen Dateien.

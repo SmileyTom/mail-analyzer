@@ -222,7 +222,9 @@
         <span class="empty-links">{% if list_scope == "here" or (not q and (current_folder or view != "all")) %}<a href="{{ url(view="all", q=q, **tag_filter.params) }}">{{ _("Überall suchen") }}</a>{% endif %}
         <a class="tf-link" href="{{ url(view=base.view, folder=base.folder, q=q, scope=list_scope, order=base.order) }}">{{ _("Filter zurücksetzen") }}</a></span></li>
       {% else %}
-      <li class="empty">{{ _("Keine Nachrichten.") }}</li>
+      <li class="empty">{% if upload_only and not current_folder %}<strong>{{ _("Noch kein Postfach verbunden.") }}</strong>
+        <p>{{ _("Verbinde dein Postfach, dann erscheinen deine Mails hier.") }}</p>
+        <a class="btn primary empty-add" href="/settings/accounts/new">＋ {{ _("Postfach hinzufügen") }}</a>{% else %}{{ _("Keine Nachrichten.") }}{% endif %}</li>
       {% endif %}
       {% endfor %}
     </ul>

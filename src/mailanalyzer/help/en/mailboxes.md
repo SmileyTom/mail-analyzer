@@ -15,10 +15,12 @@ summary: >-
 2. Choose the **Provider**. For well-known providers the app fills in server, port and encryption
    itself and shows a note on what to watch out for. For all others, choose “Other provider” and
    enter the **IMAP server**, **Port** and **Encryption** – your provider's help pages list the
-   values.
+   values. If the app knows no provider for your address, it chooses “Other provider” by itself as
+   soon as you have entered the address.
 3. Under **Login**, enter the e-mail address (or user name) and password. The **Name in the
    sidebar** is up to you, for example “Personal”.
-4. **Test connection** checks the login before you save.
+4. **Test connection** checks the login before you save. If it fails, the app says why – user name or
+   password, server name, encryption or reachability – and shows in brackets what the server reported.
 5. **Save.** The app starts syncing right away; no restart needed.
 
 The password is stored encrypted in the database.

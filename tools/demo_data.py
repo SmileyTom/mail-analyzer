@@ -87,8 +87,52 @@ def html_mail(title: str, text: str, button: tuple[str, str] | None = None, colo
             f'<p style="color:#888;font-size:12px">Diese Mail ist ein Beispiel aus den Demo-Daten.</p></div>')
 
 
+def demo_picture(sky: tuple, hill: tuple, sun: tuple, size=(960, 640)) -> bytes:
+    """A drawn landscape as JPEG – the demo mails carry no photos of anybody."""
+    import io
+
+    from PIL import Image, ImageDraw
+    w, h = size
+    img = Image.new("RGB", size, sky)
+    d = ImageDraw.Draw(img)
+    for y in range(h):                           # the sky gets lighter towards the horizon
+        k = y / h
+        d.line([(0, y), (w, y)], fill=tuple(int(c + (255 - c) * k * 0.6) for c in sky))
+    d.ellipse([sun[0] - 60, sun[1] - 60, sun[0] + 60, sun[1] + 60], fill=(255, 236, 170))
+    for i, shade in enumerate((0.75, 0.9, 1.0)):
+        top = h * (0.5 + 0.12 * i)
+        pts = [(0, h)] + [(x, top + 50 * ((x // 160 + i) % 2) + (x % 160) * (0.3 if (x // 160 + i) % 2 else -0.3))
+                          for x in range(0, w + 1, 40)] + [(w, h)]
+        d.polygon(pts, fill=tuple(int(c * shade) for c in hill))
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=82)
+    return out.getvalue()
+
+
+def demo_pdf(title: str, lines: list[str]) -> bytes:
+    """One page of text."""
+    def esc(t: str) -> bytes:
+        return t.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)").encode("latin-1", "replace")
+    text = b"BT /F1 22 Tf 72 760 Td (" + esc(title) + b") Tj ET\n"
+    for i, line in enumerate(lines):
+        text += b"BT /F1 12 Tf 72 %d Td (" % (720 - 20 * i) + esc(line) + b") Tj ET\n"
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R "
+            b"/Resources << /Font << /F1 5 0 R >> >> >>",
+            b"<< /Length %d >>\nstream\n" % len(text) + text + b"endstream",
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"]
+    out, offsets = b"%PDF-1.4\n", []
+    for n, body in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % n + body + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    out += b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    return out + b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+
+
 def build_raw(dom: str, subject: str, html: str, when: datetime, *, name=None, local=None,
-              to=ME, reply_to=None, ip=None, sign=None, newsletter=None) -> bytes:
+              to=ME, reply_to=None, ip=None, sign=None, newsletter=None, attachments=()) -> bytes:
     n, l, _p, s, i, nl = SENDERS.get(dom, (name, local, None, False, ip, False))
     name, local, ip = name or n, local or l, ip or i
     sign = s if sign is None else sign
@@ -122,6 +166,18 @@ def build_raw(dom: str, subject: str, html: str, when: datetime, *, name=None, l
     if newsletter:
         hdr.insert(4, f"List-Unsubscribe: <https://{dom}/abmelden>")
     raw = ("\r\n".join(hdr) + "\r\n\r\n" + html.replace("\n", "\r\n") + "\r\n").encode()
+    if attachments:        # (file name, type, content): the text first, then the files
+        mark = "demo-%d" % random.randint(10**9, 10**10)
+        head = [h for h in hdr if not h.startswith(("Content-Type:", "Content-Transfer-Encoding:"))]
+        head.append(f'Content-Type: multipart/mixed; boundary="{mark}"')
+        parts = [f"--{mark}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n"
+                 + html.replace("\n", "\r\n") + "\r\n"]
+        for filename, ctype, content in attachments:
+            b64 = base64.encodebytes(content).decode().replace("\n", "\r\n")
+            parts.append(f'--{mark}\r\nContent-Type: {ctype}; name="{filename}"\r\n'
+                         f'Content-Disposition: attachment; filename="{filename}"\r\n'
+                         f"Content-Transfer-Encoding: base64\r\n\r\n{b64}")
+        raw = ("\r\n".join(head) + "\r\n\r\n" + "".join(parts) + f"--{mark}--\r\n").encode()
     if sign:
         sig = dkim.sign(raw, b"demo", dom.encode(), PRIV, include_headers=[b"from", b"to", b"subject", b"date",
                                                                             b"message-id"])
@@ -195,7 +251,14 @@ def real_messages(alex_public: bytes) -> list[tuple[str, bytes, str]]:
                             t(9, 12)), "privat"),
         ("INBOX", build_raw("mailbox.example", "Fotos vom Wochenende",
                             html_mail("Hallo Alex,", "hier sind die Fotos vom Ausflug – war ein schöner Tag!\n\n"
-                                      "Liebe Grüße\nAnna"), t(8, 55)), "privat"),
+                                      "Liebe Grüße\nAnna"), t(8, 55), attachments=[
+                                ("see-am-morgen.jpg", "image/jpeg", demo_picture((70, 130, 200), (60, 120, 80), (760, 150))),
+                                ("gipfel.jpg", "image/jpeg", demo_picture((240, 150, 90), (90, 80, 110), (220, 210))),
+                                ("rast-am-bach.jpg", "image/jpeg", demo_picture((120, 170, 210), (110, 140, 60), (480, 120))),
+                                ("wanderroute.pdf", "application/pdf",
+                                 demo_pdf("Wanderroute", ["Start: Parkplatz am See, 9:30 Uhr", "Gipfel: gegen 12 Uhr",
+                                                          "Rast am Bach, dann zurück - etwa 14 km"])),
+                            ]), "privat"),
         ("INBOX", build_raw("blitzpaket.example", "Ihre Sendung kommt heute zwischen 14 und 16 Uhr",
                             html_mail("Ihre Sendung ist unterwegs", "Sendungsnummer BP 4711 0815.\n\n"
                                       "Zustellung heute zwischen 14:00 und 16:00 Uhr.",

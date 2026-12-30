@@ -652,8 +652,7 @@
     if (res.ok) {
       dirty = false;
       changed();
-      window.close();
-      window.location.href = "/drafts";
+      leave("/drafts");
     }
     else showError(data.error || res.status);
   });
@@ -724,7 +723,24 @@
 
   // The mail is in the outbox and leaves on its own – also with this window closed.
   const CLOSE_OK = "Du kannst dieses Fenster schließen.";
+  // Narrow screens write in the tab of the mail list (app.js leaves the place to return to):
+  // after sending or discarding the list comes back; there is no window to close.
+  function backHere() {
+    try {
+      const to = window.matchMedia("(max-width: 760px)").matches && sessionStorage.getItem("ma:back");
+      return to && to.charAt(0) === "/" && to.charAt(1) !== "/" && to.charAt(1) !== "\\" ? to : "";
+    } catch (e) { return ""; }
+  }
+  function leave(fallback) {
+    const to = backHere();
+    try { sessionStorage.removeItem("ma:back"); } catch (e) { /* private mode */ }
+    if (to) { window.location.replace(to); return; }
+    window.close();
+    if (fallback) window.location.href = fallback;
+  }
+  (function () { const to = backHere(), a = sent.querySelector("a.primary"); if (to && a) a.href = to; })();
   function showSent(title, note, opts) {
+    if (backHere()) note = String(note).replace(CLOSE_OK, "").trim();
     form.hidden = true; sent.hidden = false;
     sent.querySelector(".sent-title").textContent = T(title);
     sent.querySelector(".sent-note").textContent = T(note);
@@ -770,7 +786,7 @@
       if (s.state === "sent") {
         changed();
         showSent("Gesendet ✓", CLOSE_OK);
-        setTimeout(function () { window.close(); }, 1500);
+        setTimeout(function () { leave(); }, 1500);
         return;
       }
       if (s.state === "failed") { backToEditor(); showError(T("Senden fehlgeschlagen") + ": " + (s.error || "")); return; }

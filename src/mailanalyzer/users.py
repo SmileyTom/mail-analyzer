@@ -62,8 +62,10 @@ def can_add_users(s: Session) -> str | None:
     return None
 
 
-def create_user(s: Session, username: str, display_name: str = "", role: str = "user") -> tuple[AppUser, str]:
-    """A new user and their invitation link token (shown once)."""
+def create_user(s: Session, username: str, display_name: str = "", role: str = "user",
+                view: str | None = None) -> tuple[AppUser, str]:
+    """A new user and their invitation link token (shown once). ``view``: the view they
+    start in ("simple" or "expert"); they can change it at any time."""
     why = can_add_users(s)
     if why:
         raise UserError(why)
@@ -77,6 +79,8 @@ def create_user(s: Session, username: str, display_name: str = "", role: str = "
                        created_at=utcnow())
         s.add(user)
         s.flush()
+        if view in ("simple", "expert"):
+            s.add(UserSetting(owner_id=user.id, key="ui", value={"view": view}, updated_at=utcnow()))
         token = _invite_token(user)
         s.flush()     # another user's row: written here, not later in the admin's context
         return user, token

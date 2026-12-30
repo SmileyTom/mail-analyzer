@@ -458,6 +458,8 @@ def test_invitation_sets_up_login_and_is_used_up(two):
     m = re.search(r'<p class="mono">([A-Z2-7]+)</p>', page)
     assert m, "no TOTP secret on the page"
     secret = m.group(1)
+    # on the phone the code on the screen cannot be scanned: a link for the app and the key to copy (D8-20)
+    assert 'href="otpauth://totp/' in page and f'data-copy="{secret}"' in page
     r = two.post(f"/welcome/{token}/totp/confirm", headers=ORIGIN, follow_redirects=False,
                  data={"id": str(cred), "code": auth.totp_code(secret, int(time.time() // 30))})
     assert "error" not in r.headers["location"]
@@ -466,11 +468,70 @@ def test_invitation_sets_up_login_and_is_used_up(two):
     # logged in as the new user, who sees nobody else's mail
     page = two.get("/mail").text
     assert MARK[1] not in page and MARK[2] not in page
+    # invited into the simple view (D8-19), and an empty start page says what to do
+    assert re.search(r'aria-pressed="true"\s+title="Einfache Ansicht', page)
+    assert "Noch kein Postfach verbunden." in page and 'href="/settings/accounts/new"' in page
     assert two.get(f"/welcome/{token}").status_code == 404
     with two.app.state.factory() as s:
         papa = auth.find_user(s, "papa")
         assert papa.invite_hash is None and papa.last_login_at is not None and papa.role == "user"
 
+
+
+def test_the_admin_chooses_the_view_a_new_user_starts_in(two):
+    from mailanalyzer.settings import effective_ui
+    page = two.get("/settings/users").text
+    assert '<select name="view"><option value="simple">' in page          # simple is the default
+    two.post("/settings/users", headers=ORIGIN, data={"username": "opa", "view": "expert"})
+    two.post("/settings/users", headers=ORIGIN, data={"username": "oma"})
+    with two.app.state.factory() as s:
+        for name, view in (("opa", "expert"), ("oma", "simple")):
+            with tenancy.as_user(auth.find_user(s, name).id):
+                assert effective_ui(s, two.app.state.config).view == view
+        with tenancy.as_user(2):                                             # who was there keeps their view
+            assert effective_ui(s, two.app.state.config).view == "expert"
+
+
+BROWSER = {"accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
+
+
+def test_errors_are_pages_for_a_browser_and_json_for_a_script(two):
+    """F8-06, E8-12: a page of the app with the menu and a way back, in the user's language."""
+    for url in ("/gibt/es/nicht", "/messages/99999999", "/messages/abc"):
+        r = two.get(url, headers=BROWSER)
+        assert r.status_code in (404, 422), url
+        assert 'class="page error-page"' in r.text and 'id="topnav"' in r.text and "Zur Mailliste" in r.text, url
+        assert "{" not in r.text.split("<main", 1)[1].split("</main>", 1)[0], url
+    assert "Nicht gefunden" in two.get("/gibt/es/nicht", headers=BROWSER).text
+    r = two.get("/gibt/es/nicht")                       # a script: JSON as before
+    assert r.status_code == 404 and r.json() == {"detail": "Not Found"}     # word for word, see test_dav
+    r = two.get("/messages/99999999/raw")
+    assert r.status_code == 404 and r.json()["detail"] in ("Mail nicht gefunden", "Nicht gefunden")
+    assert two.post("/mail", headers={**ORIGIN, **BROWSER}).status_code == 405
+    # another user's mail: the same page as for one that does not exist
+    r = two.get(f"/messages/{two.ids[2]['message']}", headers=BROWSER)
+    assert r.status_code == 404 and MARK[2] not in r.text
+    two.post("/settings/language", headers=ORIGIN, data={"language": "en"})
+    with two.app.state.factory() as s, tenancy.as_user(1):
+        from mailanalyzer.settings import effective_ui, save_ui
+        save_ui(s, two.app.state.config, {**effective_ui(s, two.app.state.config).model_dump(), "language": "en"})
+        s.commit()
+    assert "Not found" in two.get("/gibt/es/nicht", headers=BROWSER).text
+    assert two.get("/messages/99999999/raw").json()["detail"] in ("Mail not found", "Not found")
+
+
+def test_simple_view_keeps_every_action_in_the_menu(two):
+    """D8-18: on a phone the bar shows two buttons; the others are entries of the menu."""
+    mid = two.ids[1]["message"]
+    page = two.get(f"/messages/{mid}/pane").text
+    assert 'class="pb-x' not in page                                        # expert view: the bar as it was
+    two.post("/settings/view", headers=ORIGIN, data={"back": "/mail"})
+    page = two.get(f"/messages/{mid}/pane").text
+    assert 'class="pane-inner simple"' in page
+    menu = page.split('class="pb-pop" role="menu"')[-1]
+    for act in ("seen", "flag", "move", "junk"):
+        assert f'data-act="{act}"' in menu, act
+    assert menu.count('class="pb-x"') >= 3
 
 
 def _set_up_totp(c, token: str) -> str:

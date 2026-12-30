@@ -17,7 +17,9 @@ hovering over them shows “Mailbox is read-only”.
 You'll find them as buttons in the bar at the top of the open message, in the
 [action bar](selection#aktionsleiste) for several messages, and as keys. The bar at the top stays in
 the same place for every message – even when the verdict is longer – and stays visible while you
-scroll. In a narrow window the buttons show only their icon; hover over one to see its name.
+scroll. In a narrow window the buttons show only their icon; hover over one to see its name. In the
+[simple view](views) on a phone there are only **Archive** and **Trash**, large and with their names;
+reply, forward, move, flag, “Mark as junk” and everything else are in the menu **⋯** next to them.
 
 | Button | Key | Effect |
 |---|---|---|

@@ -15,10 +15,13 @@ summary: >-
 2. **Anbieter** wählen. Für bekannte Anbieter füllt die App Server, Port und Verschlüsselung
    selbst aus und zeigt einen Hinweis, was dort zu beachten ist. Für alle anderen wählst du
    „Anderer Anbieter“ und trägst **IMAP-Server**, **Port** und **Verschlüsselung** ein – die Werte
-   stehen in der Hilfe deines Anbieters.
+   stehen in der Hilfe deines Anbieters. Kennt die App zu deiner Adresse keinen Anbieter, wählt sie
+   „Anderer Anbieter“ von selbst, sobald du die Adresse eingegeben hast.
 3. Unter **Anmeldung** die E-Mail-Adresse (bzw. den Benutzernamen) und das Passwort eingeben.
    Der **Anzeigename in der Seitenleiste** ist frei wählbar, etwa „Privat“.
-4. **Verbindung testen** prüft die Anmeldung, bevor du speicherst.
+4. **Verbindung testen** prüft die Anmeldung, bevor du speicherst. Klappt sie nicht, sagt die App, woran
+   es liegt – Benutzername oder Passwort, Servername, Verschlüsselung oder Erreichbarkeit – und zeigt
+   dahinter in Klammern, was der Server gemeldet hat.
 5. **Speichern.** Die App beginnt sofort mit dem Abgleich; ein Neustart ist nicht nötig.
 
 Das Passwort wird verschlüsselt in der Datenbank gespeichert.

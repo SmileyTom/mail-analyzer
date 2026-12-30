@@ -88,6 +88,15 @@
     } else sorry(T("Das lässt sich hier nicht anzeigen. Du kannst die Datei laden."));
   }
 
+  // other pages hand over what to show (attachments of a mail, app.js)
+  window.maViewFiles = function (list, index) {
+    if (!list || !list.length) return;
+    items = list;
+    if (!dlg) build();
+    if (!dlg.open) dlg.showModal();
+    show(Math.max(Math.min(index || 0, items.length - 1), 0));
+  };
+
   // a small picture that is not there any more (the directory was restored without it): no broken frame
   document.addEventListener("error", function (ev) {
     const box = ev.target && ev.target.tagName === "IMG" && ev.target.closest ? ev.target.closest(".sh-thumb") : null;

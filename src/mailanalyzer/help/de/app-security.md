@@ -29,7 +29,8 @@ Ein sechsstelliger Code aus einer Authenticator-App, der alle 30 Sekunden wechse
 deinem Passwortmanager oder einer App wie Google oder Microsoft Authenticator.
 
 1. Einen Namen vergeben (z. B. „iPhone“) und **Einmalcode einrichten** klicken.
-2. Den QR-Code mit der App scannen oder den Schlüssel abtippen.
+2. Den QR-Code mit der App scannen oder den Schlüssel abtippen. Liegt die App auf demselben Gerät:
+   **In der Authenticator-App öffnen** antippen, oder **Schlüssel kopieren** und dort einfügen.
 3. Den angezeigten Code eingeben und **Bestätigen**.
 
 ### Passkeys {#passkey}

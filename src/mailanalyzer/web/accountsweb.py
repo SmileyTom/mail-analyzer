@@ -175,10 +175,19 @@ def target_error(request: Request, data: dict) -> str | None:
     return None
 
 
+NO_SERVER = "Für diese Adresse kennt die App keinen Anbieter. Wähle „Anderer Anbieter“ und trage den IMAP-Server ein."
+NO_SMTP = "Für das Senden fehlt der SMTP-Server."
+
+
 def _error_text(exc: Exception) -> str:
-    if isinstance(exc, ValidationError):
-        return "; ".join(e.get("msg", "").removeprefix("Value error, ") for e in exc.errors())
-    return str(exc)
+    text = ("; ".join(e.get("msg", "").removeprefix("Value error, ") for e in exc.errors())
+            if isinstance(exc, ValidationError) else str(exc))
+    # the two that anybody meets who has a provider the app does not know (D8-01)
+    if "either 'host' or 'preset' is required" in text:
+        return NO_SERVER
+    if "send.smtp (host/port) is required" in text:
+        return NO_SMTP
+    return text
 
 
 @router.get("/settings/accounts/detect")
@@ -412,6 +421,49 @@ def _short(exc: Exception) -> str:
     return text[:300]
 
 
+TEST_LOGIN = "Benutzername oder Passwort stimmt nicht."
+TEST_NAME = "Diesen Servernamen gibt es nicht."
+TEST_TLS = "Der Server spricht auf diesem Port kein TLS. Passt die Verschlüsselung zum Port?"
+TEST_CERT = "Das Zertifikat des Servers ist nicht gültig."
+TEST_REACH = "Der Server ist unter diesem Namen und Port nicht erreichbar."
+TEST_OTHER = "Die Anmeldung hat nicht geklappt."
+
+
+def test_failure(exc: Exception) -> tuple[str, str]:
+    """(one of the sentences above, what the server or the system said) – D8-02."""
+    import socket
+    import ssl
+    raw = exc.args[0] if exc.args and isinstance(exc.args[0], bytes) else None
+    said = raw.decode("utf-8", "replace") if raw is not None else (str(exc) or type(exc).__name__)
+    if said.startswith(("b'", 'b"')) and said[-1] in "'\"":       # the repr of bytes inside a message
+        said = said[2:-1]
+    low = said.lower()
+    if isinstance(exc, smtplib.SMTPAuthenticationError) or type(exc).__name__ == "LoginError" or any(
+            w in low for w in ("login failed", "authenticationfailed", "authentication failed", "invalid credentials",
+                               "invalid login", "bad username or password", "username and password not accepted")):
+        text = TEST_LOGIN
+    elif isinstance(exc, socket.gaierror):
+        text = TEST_NAME
+    elif isinstance(exc, ssl.SSLCertVerificationError):
+        text = TEST_CERT
+    elif isinstance(exc, ssl.SSLError):
+        text = TEST_TLS
+    elif isinstance(exc, (TimeoutError, ConnectionError, socket.timeout, smtplib.SMTPConnectError,
+                          smtplib.SMTPServerDisconnected)):
+        text = TEST_REACH
+    elif isinstance(exc, OSError) and not isinstance(exc, smtplib.SMTPException):
+        text = TEST_REACH
+    else:
+        text = TEST_OTHER
+    return text, said[:300]
+
+
+def _test_error(request: Request, exc: Exception) -> str:
+    webapp = _webapp()
+    text, said = test_failure(exc)
+    return f"{webapp.translate(text, webapp.request_language(request))} ({said})"
+
+
 @router.post("/settings/accounts/test")
 async def account_test(request: Request):
     """Log in to IMAP (and SMTP) with the values in the form – nothing is saved."""
@@ -443,13 +495,13 @@ async def account_test(request: Request):
     try:
         result["imap"] = await run_in_threadpool(test_imap, cfg)
     except Exception as exc:
-        result["ok"], result["imap"] = False, "Fehler: " + _short(exc)
+        result["ok"], result["imap"] = False, _test_error(request, exc)
     if cfg.send.enabled and cfg.send.smtp:
         cfg.send.smtp.timeout = 20
         try:
             result["smtp"] = await run_in_threadpool(test_smtp, cfg)
         except Exception as exc:
-            result["ok"], result["smtp"] = False, "Fehler: " + _short(exc)
+            result["ok"], result["smtp"] = False, _test_error(request, exc)
     return JSONResponse(result)
 
 

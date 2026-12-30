@@ -18,13 +18,15 @@
   <p><a href="/login">{{ _("Zur Anmeldung") }}</a></p>
   {% elif step == "password" %}
   <h2>{{ _("1. Passwort") }}</h2>
+  <section class="login-step">
   <form method="post" action="/welcome/{{ token }}/password">
     <input class="autofill-user" type="text" name="username" autocomplete="username" value="{{ login_user }}" tabindex="-1" aria-hidden="true">
     <label>{{ _("Neues Passwort") }} <input type="password" name="password" minlength="{{ password_min }}" autocomplete="new-password" required autofocus></label>
     <label>{{ _("Wiederholen") }} <input type="password" name="password2" minlength="{{ password_min }}" autocomplete="new-password" required></label>
     <p class="muted">{{ _("Mindestens {n} Zeichen. Am besten aus dem Passwortmanager erzeugen.", n=password_min) }}</p>
-    <button type="submit">{{ _("Weiter") }}</button>
+    <button type="submit" class="primary">{{ _("Weiter") }}</button>
   </form>
+  </section>
 
   {% elif step == "factor" %}
   <h2>{{ _("2. Zweiter Faktor") }}</h2>
@@ -36,13 +38,15 @@
     <p>{{ _("Mit der Authenticator-App oder dem Passwortmanager scannen oder den Schlüssel eintippen:") }}</p>
     <div class="qr">{{ pending_totp.qr|safe }}</div>
     <p class="mono">{{ pending_totp.secret }}</p>
-    <form method="post" action="/welcome/{{ token }}/totp/confirm" class="inline-form">
+    <p class="totp-ways"><a class="btn" href="{{ pending_totp.uri }}">{{ _("In der Authenticator-App öffnen") }}</a> <button type="button" class="copy-now link" data-copy="{{ pending_totp.secret }}">{{ _("Schlüssel kopieren") }}</button></p>
+    <p class="muted">{{ _("Du brauchst eine Authenticator-App oder einen Passwortmanager, der Einmalcodes erzeugt. Liegt beides auf diesem Gerät, tippe auf den Knopf oder kopiere den Schlüssel und füge ihn dort ein.") }}</p>
+    <form method="post" action="/welcome/{{ token }}/totp/confirm">
       <input type="hidden" name="id" value="{{ pending_totp.id }}">
       <label>{{ _("Angezeigter Code") }} <input name="code" inputmode="numeric" maxlength="8" autocomplete="one-time-code" required autofocus></label>
-      <button type="submit">{{ _("Bestätigen") }}</button>
+      <button type="submit" class="primary">{{ _("Bestätigen") }}</button>
     </form>
     {% else %}
-    <form method="post" action="/welcome/{{ token }}/totp/start"><button type="submit">{{ _("Einmalcode einrichten") }}</button></form>
+    <form method="post" action="/welcome/{{ token }}/totp/start"><button type="submit" class="primary">{{ _("Einmalcode einrichten") }}</button></form>
     {% endif %}
   </section>
   {% endif %}
@@ -50,7 +54,7 @@
   <section class="login-step {% if 'totp' in missing %}alt{% endif %}">
     {% if "totp" in missing %}<p class="muted">{{ _("oder") if either else _("und") }}</p>{% endif %}
     <h3>{{ _("Passkey") }}</h3>
-    <div class="passkey-register inline-form" data-options="/welcome/{{ token }}/passkey/options" data-verify="/welcome/{{ token }}/passkey" data-next="/welcome/{{ token }}">
+    <div class="passkey-register" data-options="/welcome/{{ token }}/passkey/options" data-verify="/welcome/{{ token }}/passkey" data-next="/welcome/{{ token }}">
       <label>{{ _("Name") }} <input class="passkey-name" maxlength="64" placeholder="{{ _("z. B. Handy") }}"></label>
       <button type="button" class="passkey-add">{{ _("Passkey hinzufügen") }}</button>
       <span class="muted passkey-msg" hidden></span>

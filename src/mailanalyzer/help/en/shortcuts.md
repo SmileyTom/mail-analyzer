@@ -51,7 +51,7 @@ More under [Tidying up](actions).
 
 ## Writing {#schreiben}
 
-Only when sending is set up. The editor opens in a new tab.
+Only when sending is set up. The editor opens in a new tab, on a phone in the same one.
 
 | Key | Effect |
 |---|---|

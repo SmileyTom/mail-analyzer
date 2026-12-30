@@ -5,6 +5,37 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Tablet upright and zoomed windows: two columns.** Between 761 and 1100 px the app showed three
+  columns and left the message a strip about 230 px wide. Now it shows list and message; the
+  mailboxes open with ☰ as on a phone.
+- **Simple view on a phone: two large buttons.** The open mail shows *Archive* and *Trash* with
+  their names, 44 px high. Reply, forward, move, flag, read, junk and the report are in the menu
+  “⋯” next to them. The expert view keeps its bar.
+- **Writing on a phone stays in the tab.** Reply and “New mail” no longer open a tab the app
+  cannot close; after sending the list comes back. On a computer the editor keeps its own window.
+- **Attachments: a row of small pictures, and a viewer to leaf through.** Pictures and PDF files of
+  confirmed contacts stand as small pictures above the text instead of in full size; before, the
+  text of a mail with four attachments began three screens down. A click – also on *Preview* next
+  to any attachment – opens the file over the whole page, with arrows, keys and swiping through
+  all attachments that can be shown, as in Shuttle.
+- **Inviting: the view to start with.** The admin chooses it with the user name; *simple* is
+  preselected (it was *expert*). Existing users keep theirs. A user without a mailbox sees “No
+  mailbox connected yet” with a button instead of “No messages”.
+- **Setting up a one-time code on the device that shows it:** a link that opens the authenticator
+  app, the key to copy, and a sentence on what is needed. A passkey refused because the app was
+  opened by an IP address says so. The invitation page is laid out like the sign-in.
+- **Known sender goes by the time of arrival.** “Earlier mail” was told by the app's own number,
+  and the first retrieval reads the inbox before the archive: right after setting up, every
+  newsletter counted as an unknown sender (advice “mark as junk” instead of “unsubscribe”, and the
+  traffic light with it). Now the time the mail arrived at the mailbox decides.
+- **Errors are pages of the app.** Not found, wrong address or wrong input answered a browser with
+  raw JSON. Now there is a page with the menu and a way back, in the user's language; scripts get
+  JSON as before, with the app's own texts translated.
+- **Adding a mailbox: messages anybody can read.** An address of a provider the app does not know
+  selects “Other provider” and shows the fields for the server instead of failing on *Save* with
+  words of the code. *Test connection* names the cause – user name or password, server name,
+  encryption, reachability – with what the server said in brackets.
+- **Demo data:** the mail “Fotos vom Wochenende” carries three drawn pictures and a PDF.
 - **Security: a burst of sign-ins no longer stops the app.** A sign-in step opened a second
   database connection inside the first; about thirty at once emptied the pool, and every page
   hung for 30 seconds or answered with an error. Now at most four factors are checked at a

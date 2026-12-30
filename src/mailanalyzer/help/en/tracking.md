@@ -51,12 +51,17 @@ newsletters.
 
 ## Preview of attachments {#vorschau}
 
-Next to pictures (PNG, JPEG, GIF, WebP) and PDF files there is **Preview**. One click shows the file below the
-attachments; the download stays next to it. In PDFs you turn the pages with the arrows.
+Next to pictures (PNG, JPEG, GIF, WebP) and PDF files there is **Preview**. One click shows the file large,
+over the whole page. With the arrows at the edge, the arrow keys or by swiping you leaf through all
+attachments of the message that can be shown; **Download** at the top fetches the file, **×** or Esc closes.
+In a PDF you turn the pages with the arrows above the page.
+
+[[shot:attachment-previews|Attachments of a message: below them the row of small pictures]]
 
 - **The sender learns nothing about it:** the attachment is part of the message and already in the app.
-- For contacts whose mail is authenticated as usual, the preview opens by itself. You can switch that off
-  under [Appearance](/settings?tab=display).
+- For contacts whose mail is authenticated as usual, the first pictures and PDF files appear by themselves
+  as small pictures in a row above the text. A click on one opens it large. You can switch that off under
+  [Appearance](/settings?tab=display).
 - Links, scripts and forms in a PDF do nothing in the preview.
 - There is no preview with a red light, for suspicious attachments and for very large files.
 - A preview is not a check: a PDF that looks harmless can still be a forged invoice.

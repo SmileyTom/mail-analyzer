@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ _(text) }} {{ _("– mail-analyzer") }}{% endblock %}
+{% block content %}
+<main class="page error-page">
+  <h1>{{ _(text) }}</h1>
+  <p class="muted">{% if status == 404 %}{{ _("Was du aufgerufen hast, gibt es nicht oder nicht mehr – vielleicht wurde es inzwischen gelöscht oder verschoben.") }}{% else %}{{ _("Die App konnte diese Anfrage nicht ausführen. Geändert wurde nichts.") }}{% endif %}</p>
+  <p class="item-actions"><a class="btn primary" href="/">{{ _("Zur Mailliste") }}</a> <button type="button" class="link go-back">{{ _("Zurück zur vorigen Seite") }}</button></p>
+</main>
+{% endblock %}

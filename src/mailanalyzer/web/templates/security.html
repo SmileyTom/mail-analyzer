@@ -43,6 +43,8 @@
       <p>{{ _("Mit der Authenticator-App oder dem Passwortmanager scannen oder den Schlüssel eintippen:") }}</p>
       <div class="qr">{{ pending_totp.qr|safe }}</div>
       <p class="mono">{{ pending_totp.secret }}</p>
+      <p class="totp-ways"><a class="btn" href="{{ pending_totp.uri }}">{{ _("In der Authenticator-App öffnen") }}</a> <button type="button" class="copy-now link" data-copy="{{ pending_totp.secret }}">{{ _("Schlüssel kopieren") }}</button></p>
+      <p class="muted">{{ _("Du brauchst eine Authenticator-App oder einen Passwortmanager, der Einmalcodes erzeugt. Liegt beides auf diesem Gerät, tippe auf den Knopf oder kopiere den Schlüssel und füge ihn dort ein.") }}</p>
       <form method="post" action="/settings/security/totp/confirm" class="inline-form">
         <input type="hidden" name="id" value="{{ pending_totp.id }}">
         <label>{{ _("Angezeigter Code") }} <input name="code" inputmode="numeric" maxlength="8" autocomplete="one-time-code" required autofocus></label>

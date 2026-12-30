@@ -52,7 +52,7 @@ Mehr unter [Aufräumen](actions).
 
 ## Schreiben {#schreiben}
 
-Nur, wenn Senden eingerichtet ist. Der Editor öffnet sich in einem neuen Tab.
+Nur, wenn Senden eingerichtet ist. Der Editor öffnet sich in einem neuen Tab, auf dem Handy im selben.
 
 | Taste | Wirkung |
 |---|---|

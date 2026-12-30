@@ -146,12 +146,97 @@ app.mount("/static", Assets(directory=STATIC), name="static")
 templates = Jinja2Templates(directory=HERE / "templates")
 
 
+# What a failed request answers with. A browser that asked for a page gets a page of the
+# app, with the menu and a way back; a script gets JSON as before. Texts are German
+# sources and translated for the user (F8-06, E8-12).
+ERROR_TITLES = {400: "Ungültige Eingabe", 403: "Das ist hier nicht erlaubt", 404: "Nicht gefunden",
+                405: "So lässt sich diese Adresse nicht aufrufen", 409: "Das geht gerade nicht",
+                413: "Anfrage zu groß", 415: "Dieses Format kann die App nicht anzeigen", 422: "Ungültige Eingabe"}
+# details written in English in the code, and those of the framework
+ERROR_DETAILS = {
+    "Not Found": "Nicht gefunden", "not found": "Nicht gefunden", "Method Not Allowed": ERROR_TITLES[405],
+    "message not found": "Mail nicht gefunden", "folder not found": "Ordner nicht gefunden",
+    "part not found": "Diesen Teil der Mail gibt es nicht", "unknown account": "Konto nicht gefunden",
+    "upload disabled": "Das Hochladen ist abgeschaltet", "backup disabled": "Das Backup ist abgeschaltet",
+    "unknown job": "Nicht gefunden", "unknown action": "Nicht gefunden", "unknown request": "Ungültige Eingabe",
+    "unknown mode": "Ungültige Eingabe", "unknown level": "Ungültige Eingabe",
+    "unknown sidebar entry": "Ungültige Eingabe",
+}
+_NO_PAGE = ("/api", "/dav", "/mcp", "/.well-known", "/static")
+
+
+def _wants_page(request: Request) -> bool:
+    accept = request.headers.get("accept", "")
+    return ("text/html" in accept and "application/json" not in accept
+            and not request.url.path.startswith(_NO_PAGE))
+
+
+def _bare_page(text: str, lang: str, status: int, headers: dict | None = None) -> Response:
+    """Without the menu: nobody is signed in, or the database is the problem."""
+    page = (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8">'
+            f'<meta name="viewport" content="width=device-width, initial-scale=1">'
+            f'<title>{html.escape(text)}</title>'
+            f'<link rel="stylesheet" href="{static_url("app.css")}"></head>'
+            f'<body><main class="page"><p class="notice bad">{html.escape(text)}</p>'
+            f'<p><a href="/">{html.escape(translate("Zur Startseite", lang))}</a></p></main></body></html>')
+    return HTMLResponse(page, status_code=status, headers=headers)
+
+
+def _error_page(request: Request, status: int, text: str, headers: dict | None = None,
+                bare: bool = False) -> Response:
+    """``text``: German source. The page of the app if somebody is signed in."""
+    from . import authweb
+    if not bare:
+        try:
+            if authweb.current_user(request) is not None or request.state.auth_mode != "session":
+                with request.app.state.factory() as s:
+                    ui = effective_ui(s, request.app.state.config)
+                return templates.TemplateResponse(request, "error.html", {"ui": ui, "text": text, "status": status},
+                                                  status_code=status, headers=headers)
+        except Exception:       # noqa: BLE001 – an answer matters more than its frame
+            logging.getLogger("mailanalyzer.web").info("error page without frame on %s", request.url.path)
+    lang = request_language(request) if not bare else browser_language(request)
+    return _bare_page(translate(text, lang), lang, status, headers)
+
+
+def _error_json(request: Request, status: int, text: str, key: str = "error", headers: dict | None = None,
+                **more) -> Response:
+    return JSONResponse({**more, key: translate(text, request_language(request))}, status_code=status,
+                        headers=headers)
+
+
+async def _http_error(request: Request, exc: Exception) -> Response:
+    """404, 405 and the refusals of the pages (HTTPException)."""
+    from fastapi.exception_handlers import http_exception_handler
+    status, detail = exc.status_code, exc.detail
+    if status < 400 or status == 401 or not isinstance(detail, str):
+        return await http_exception_handler(request, exc)
+    text = ERROR_DETAILS.get(detail, detail) or ERROR_TITLES.get(status, "Ungültige Eingabe")
+    if _wants_page(request):
+        return _error_page(request, status, text, headers=exc.headers)
+    if detail in ("Not Found", "Method Not Allowed"):
+        # the framework's own answer stays word for word: routes that are switched off answer
+        # with the same bytes, so that nobody can tell them from an address that does not exist
+        return await http_exception_handler(request, exc)
+    return _error_json(request, status, text, key="detail", headers=exc.headers)
+
+
+async def _invalid_request(request: Request, exc: Exception) -> Response:
+    """A parameter of the wrong kind (422): a page for a browser, the details for a script."""
+    from fastapi.exception_handlers import request_validation_exception_handler
+    if _wants_page(request):
+        return _error_page(request, 422, ERROR_TITLES[422])
+    return await request_validation_exception_handler(request, exc)
+
+
 def _bad_input(request: Request, exc: Exception) -> Response:
     """Input the database or the parser cannot take – an id beyond 64 bits, a NUL
     character, JSON nested a thousand levels deep: 400 instead of a server error."""
     logging.getLogger("mailanalyzer.web").info("bad input on %s: %s", request.url.path, type(exc).__name__)
     if "application/json" in request.headers.get("accept", "") or request.url.path.startswith("/api"):
         return JSONResponse({"error": "Ungültige Eingabe"}, status_code=400)
+    if _wants_page(request):
+        return _error_page(request, 400, "Ungültige Eingabe")
     return Response("Ungültige Eingabe", status_code=400, media_type="text/plain; charset=utf-8")
 
 
@@ -166,40 +251,36 @@ def _statement_error(request: Request, exc: Exception) -> Response:
 def _raw_missing(request: Request, exc: Exception) -> Response:
     """A message whose original file is gone: 404 with a notice, not 500 (SR4 E4-06)."""
     logging.getLogger("mailanalyzer.web").warning("original missing on %s: %s", request.url.path, exc)
-    lang = request_language(request)
-    text = translate("Die Originaldaten dieser Mail fehlen im Datenordner.", lang)
+    text = "Die Originaldaten dieser Mail fehlen im Datenordner."
     if "application/json" in request.headers.get("accept", ""):
-        return JSONResponse({"error": text}, status_code=404)
+        return _error_json(request, 404, text)
     # a page in the user's language, not bare German text (SR5 E5-05)
-    page = (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><title>{html.escape(text)}</title>'
-            f'<link rel="stylesheet" href="{static_url("app.css")}"></head>'
-            f'<body><main class="page"><p class="notice bad">{html.escape(text)}</p></main></body></html>')
-    return HTMLResponse(page, status_code=404)
+    return _error_page(request, 404, text)
 
 
 def _shared_read_only(request: Request, exc: Exception) -> Response:
     """Some code tried to change a contact another user shares for reading only. The model
-    layer refused; nothing was written. The pages do not offer this, so it gets a plain answer."""
-    from ..i18n import t as translate
-    lang = "de"
-    try:
-        with request.app.state.factory() as s:
-            lang = effective_ui(s, request.app.state.config).language
-    except Exception:       # noqa: BLE001 – the answer matters more than its language
-        pass
-    text = translate("Diesen Kontakt teilt jemand mit dir nur zum Lesen. Ändern kann ihn, wem er gehört.", lang)
+    layer refused; nothing was written. The pages do not offer this."""
+    text = "Diesen Kontakt teilt jemand mit dir nur zum Lesen. Ändern kann ihn, wem er gehört."
+    if _wants_page(request):
+        return _error_page(request, 409, text)
+    lang = request_language(request)
     if "application/json" in request.headers.get("accept", ""):
-        return JSONResponse({"ok": False, "error": text}, status_code=409)
-    return Response(text, status_code=409, media_type="text/plain; charset=utf-8")
+        return JSONResponse({"ok": False, "error": translate(text, lang)}, status_code=409)
+    return Response(translate(text, lang), status_code=409, media_type="text/plain; charset=utf-8")
 
 
 def _busy(request: Request, exc: Exception) -> Response:
     """No database connection free in time: say so and ask to come back, not a bare 500."""
     logging.getLogger("mailanalyzer.web").warning("no database connection free on %s", request.url.path)
-    text = translate("Gerade ist viel los – bitte gleich noch einmal versuchen.", request_language(request))
+    text = "Gerade ist viel los – bitte gleich noch einmal versuchen."
+    lang = request_language(request)
     if "application/json" in request.headers.get("accept", ""):
-        return JSONResponse({"error": text}, status_code=503, headers={"Retry-After": "5"})
-    return Response(text, status_code=503, media_type="text/plain; charset=utf-8", headers={"Retry-After": "5"})
+        return JSONResponse({"error": translate(text, lang)}, status_code=503, headers={"Retry-After": "5"})
+    if _wants_page(request):
+        return _bare_page(translate(text, lang), lang, 503, {"Retry-After": "5"})
+    return Response(translate(text, lang), status_code=503, media_type="text/plain; charset=utf-8",
+                    headers={"Retry-After": "5"})
 
 
 def _too_long(request: Request, exc: Exception) -> Response:
@@ -208,10 +289,13 @@ def _too_long(request: Request, exc: Exception) -> Response:
         raise exc
     logging.getLogger("mailanalyzer.web").warning("statement ended after %s s on %s", STATEMENT_SECONDS,
                                                   request.url.path)
-    text = translate("Das hat zu lange gedauert und wurde abgebrochen.", request_language(request))
+    text = "Das hat zu lange gedauert und wurde abgebrochen."
     if "application/json" in request.headers.get("accept", ""):
-        return JSONResponse({"error": text}, status_code=503)
-    return Response(text, status_code=503, media_type="text/plain; charset=utf-8")
+        return _error_json(request, 503, text)
+    if _wants_page(request):
+        return _error_page(request, 503, text)
+    return Response(translate(text, request_language(request)), status_code=503,
+                    media_type="text/plain; charset=utf-8")
 
 
 def _server_error(request: Request, exc: Exception) -> Response:
@@ -237,6 +321,10 @@ def _register_input_errors(application: FastAPI) -> None:
     application.add_exception_handler(StatementError, _statement_error)
     from ..models import SharedReadOnly
     application.add_exception_handler(SharedReadOnly, _shared_read_only)
+    from fastapi.exceptions import RequestValidationError
+    from starlette.exceptions import HTTPException as AnyHTTPException
+    application.add_exception_handler(AnyHTTPException, _http_error)
+    application.add_exception_handler(RequestValidationError, _invalid_request)
 
 
 _register_input_errors(app)

@@ -86,6 +86,7 @@
       {% call kit.row(_("Benutzername"), _("Kleinbuchstaben, Ziffern, Punkt, Bindestrich; damit meldet sich die Person an.")) %}<input name="username" required pattern="[a-z0-9][a-z0-9._\-]{1,31}" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="{{ _("z. B. mama") }}">{% endcall %}
       {% call kit.row(_("Anzeigename")) %}<input name="display_name" maxlength="128" placeholder="{{ _("z. B. Mama") }}">{% endcall %}
       {% call kit.row(_("Rolle")) %}<select name="role"><option value="user">{{ _("Rolle::Benutzer") }}</option><option value="admin">{{ _("Admin") }}</option></select>{% endcall %}
+      {% call kit.row(_("Ansicht"), _("Womit die Person beginnt. Sie kann jederzeit selbst umschalten.")) %}<select name="view"><option value="simple">{{ _("Einfach – Ampel und Erklärungen") }}</option><option value="expert">{{ _("Experte – alle technischen Angaben") }}</option></select>{% endcall %}
       <div class="s-actions"><button type="submit">{{ _("Anlegen und Einladungslink erzeugen") }}</button></div>
     {% endcall %}
   </form>
