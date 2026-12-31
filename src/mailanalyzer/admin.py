@@ -20,7 +20,7 @@ import argparse
 import getpass
 import sys
 
-from . import auth, tenancy
+from . import auth, i18n, tenancy
 from .db import init_db, make_engine, make_session_factory, session_scope
 
 
@@ -30,12 +30,17 @@ def _factory():
     return make_session_factory(engine)
 
 
+def _level(level: str) -> str:
+    """The name of a protection level, in English like the rest of the command line."""
+    return i18n.t(auth.LEVEL_LABELS[level], "en")
+
+
 def cmd_status(factory) -> int:
     with factory() as s:
         settings = auth.load_settings(s)
         print("mode:", auth.mode(s))
         if settings:
-            print("level:", settings.level, f"({auth.LEVEL_LABELS[settings.level]})")
+            print("level:", settings.level, f"({_level(settings.level)})")
             print("factors set up:", ", ".join(sorted(auth.configured_factors(s))) or "-")
             print("recovery codes left:", auth.recovery_left(s))
             print("active sessions:", len(auth.active_sessions(s, settings)))
@@ -47,12 +52,12 @@ def _reset_multi(factory, username: str | None, disable: bool) -> int:
     from . import users
     from .models import AppUser
     if disable:
-        print("Mit mehreren Benutzern lässt sich der Schutz nicht abschalten.", file=sys.stderr)
+        print("With several users the protection cannot be switched off.", file=sys.stderr)
         return 1
     with session_scope(factory) as s, tenancy.system():
         user = auth.find_user(s, username) if username else s.get(AppUser, tenancy.ADMIN_ID)
         if user is None:
-            print(f"Benutzer {username!r} nicht gefunden.", file=sys.stderr)
+            print(f"User {username!r} not found.", file=sys.stderr)
             return 1
         if user.id == tenancy.ADMIN_ID:
             # reset_login protects the first admin against other admins – here the operator acts
@@ -65,9 +70,9 @@ def _reset_multi(factory, username: str | None, disable: bool) -> int:
         else:
             token = users.reset_login(s, user, by="mail-analyzer-admin")
         label = user.label
-    print(f"Anmeldung von {label} zurückgesetzt (Schutzstufe unverändert). Einmaliger Link, "
-          f"{users.INVITE_DAYS} Tage gültig – Passwort und zweiten Faktor dort neu einrichten:")
-    print(f"  <Adresse der App>/welcome/{token}")
+    print(f"Sign-in of {label} reset (protection level unchanged). One-time link, valid for "
+          f"{users.INVITE_DAYS} days – set up the password and the second factor there again:")
+    print(f"  <address of the app>/welcome/{token}")
     return 0
 
 
@@ -77,12 +82,12 @@ def cmd_reset(factory, disable: bool, password: str | None, username: str | None
     if multi:
         return _reset_multi(factory, username, disable)
     if username and username.strip().lower() != _first_admin_name(factory):
-        print(f"Benutzer {username!r} nicht gefunden.", file=sys.stderr)
+        print(f"User {username!r} not found.", file=sys.stderr)
         return 1
     if not disable and password is None:
-        pw = getpass.getpass("Neues Passwort: ")
-        if pw != getpass.getpass("Wiederholen: "):
-            print("Die Passwörter stimmen nicht überein.", file=sys.stderr)
+        pw = getpass.getpass("New password: ")
+        if pw != getpass.getpass("Repeat: "):
+            print("The passwords do not match.", file=sys.stderr)
             return 1
         password = pw
     with session_scope(factory) as s, tenancy.as_user(tenancy.ADMIN_ID):
@@ -93,7 +98,7 @@ def cmd_reset(factory, disable: bool, password: str | None, username: str | None
             try:
                 auth.set_password(s, password or "")
             except ValueError as exc:
-                print(exc, file=sys.stderr)
+                print(i18n.t(str(exc), "en"), file=sys.stderr)
                 return 1
             settings.level = "password"
         auth.save_settings(s, settings)
@@ -107,10 +112,10 @@ def cmd_reset(factory, disable: bool, password: str | None, username: str | None
         row = s.get(Setting, "setup")
         if row is not None and isinstance(row.value, dict):
             row.value = {**row.value, "totp_pending": None, "second": None}
-    print(f"Schutzstufe jetzt: {auth.LEVEL_LABELS[settings.level]} – {n} Sitzung(en) abgemeldet"
-          + (f", {keys} MCP-Zugangsschlüssel widerrufen." if keys else "."))
+    print(f"Protection level now: {_level(settings.level)} – {n} session(s) signed out"
+          + (f", {keys} access key(s) revoked." if keys else "."))
     if not disable:
-        print("Nach der Anmeldung unter Einstellungen → Sicherheit wieder Einmalcode/Passkey aktivieren.")
+        print("After signing in, switch the one-time code or passkey on again under Settings → Security.")
     return 0
 
 
@@ -124,23 +129,23 @@ def _first_admin_name(factory) -> str:
 def cmd_logout_all(factory) -> int:
     with session_scope(factory) as s:
         n = auth.revoke_all(s)
-    print(f"{n} Sitzung(en) abgemeldet.")
+    print(f"{n} session(s) signed out.")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="mail-analyzer-admin")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("auth-status", help="Schutzstufe und eingerichtete Faktoren anzeigen")
-    reset = sub.add_parser("auth-reset", help="Anmeldung zurücksetzen (ausgesperrt)")
-    reset.add_argument("--disable", action="store_true", help="Schutz ganz abschalten")
-    reset.add_argument("--password-stdin", action="store_true", help="neues Passwort von stdin lesen")
-    reset.add_argument("--user", help="Benutzername (Standard: der erste Admin)")
-    sub.add_parser("auth-logout-all", help="alle Sitzungen abmelden")
+    sub.add_parser("auth-status", help="show the protection level and the factors set up")
+    reset = sub.add_parser("auth-reset", help="reset the sign-in (locked out)")
+    reset.add_argument("--disable", action="store_true", help="switch the protection off altogether")
+    reset.add_argument("--password-stdin", action="store_true", help="read the new password from stdin")
+    reset.add_argument("--user", help="user name (default: the first admin)")
+    sub.add_parser("auth-logout-all", help="sign out all sessions")
     args = parser.parse_args(argv)
     if args.cmd == "auth-reset" and args.user is not None and not args.user.strip():
         # an empty name must not fall back to the first admin (SR6 E6-08)
-        print("--user braucht einen Benutzernamen.", file=sys.stderr)
+        print("--user needs a user name.", file=sys.stderr)
         return 2
     factory = _factory()
     if args.cmd == "auth-status":

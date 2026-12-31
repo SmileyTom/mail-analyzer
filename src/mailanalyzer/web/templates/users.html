@@ -78,6 +78,9 @@
   </div>
 
   <h3 class="s-section">{{ _("Benutzer hinzufügen") }}</h3>
+  {% if one_person_db %}
+  <div class="notice">{{ _("Diese Installation speichert in SQLite. Das ist für eine Person gedacht: Die zweite Schutzschicht in der Datenbank und die Zeitgrenze für lange Suchen gibt es nur mit PostgreSQL. Für mehrere Benutzer bitte PostgreSQL verwenden.") }} <a href="/help/users#datenbank">{{ _("Mehr dazu") }} ›</a></div>
+  {% endif %}
   {% if why_not %}
   <div class="notice">{{ _(why_not) }} <a href="/settings/security">{{ _("Zur Sicherheit") }} ›</a></div>
   {% else %}

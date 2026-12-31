@@ -67,6 +67,7 @@ def _page(request: Request, invite: dict | None = None, saved: str = "", error: 
         ui = webapp.effective_ui(s, request.app.state.config)
     return webapp.templates.TemplateResponse(request, "users.html", {
         "ui": ui, "rows": rows, "numbers": numbers, "logins": logins, "why_not": why_not,
+        "one_person_db": getattr(request.app.state, "dialect", "") == "sqlite",
         "invite": invite, "saved": saved, "error": error, "now": utcnow(), "me_id": request.state.user_id,
         "channels": channels,
     })

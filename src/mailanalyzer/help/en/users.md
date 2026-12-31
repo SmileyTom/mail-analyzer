@@ -44,6 +44,12 @@ installation, not the others' mail.
 
 From then on, the app also asks for the user name at sign-in.
 
+## Database {#datenbank}
+
+Several users require PostgreSQL – both Docker templates are set up that way. There the database
+itself also refuses other users' rows, and a search that runs too long is ended. Running on SQLite
+(without Docker, for development) is meant for one person; the **Users** page then says so.
+
 ## Managing {#verwalten}
 
 The user list shows role, status (“active”, “invited”, “disabled”), last sign-in, number of

@@ -1,0 +1,29 @@
+# Once a week Dependabot proposes newer versions of what is pinned in this repository: one pull
+# request each for the Python packages, the actions of the workflow and the base image. The
+# tests run against every one of them.
+version: 2
+updates:
+  # requirements/*.txt: the lock files of the image and the tests (written by tools/lock.sh)
+  - package-ecosystem: pip
+    directory: /requirements
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7        # a version must be out for a week; security updates come at once
+    groups:
+      python:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # docker/Dockerfile: the base image by its checksum
+  - package-ecosystem: docker
+    directory: /docker
+    schedule:
+      interval: weekly

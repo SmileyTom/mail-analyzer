@@ -492,7 +492,7 @@ def test_auth_reset_refuses_an_empty_user_name(capsys, tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/t.db")   # never the real data folder
     monkeypatch.setattr(admin, "_factory", lambda: pytest.fail("no database for a refused call"))
     assert admin.main(["auth-reset", "--user", "  "]) == 2
-    assert "Benutzernamen" in capsys.readouterr().err
+    assert "user name" in capsys.readouterr().err
 
 
 # ------------------------------------------------------------------ R6-13 (B6-04)

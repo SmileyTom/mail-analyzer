@@ -40,6 +40,10 @@ forgotten filter or raw SQL. Requests for a user run as the restricted role
 roles, as the default Postgres container user has); background work runs as
 before. `MA_DB_RLS=off` switches this layer off, should it ever get in the way.
 
+Several users are supported on Postgres only. SQLite (running from source without Docker) is meant
+for one person: it has neither this second layer nor the time limit for long statements
+(`MA_STATEMENT_SECONDS`), and the Users page says so.
+
 Users without admin rights can only connect to public internet addresses:
 their own mail servers (on the usual mail ports 25, 143, 465, 587, 993) and AI
 providers. A local server – Ollama, a mail server at home – is set up by an

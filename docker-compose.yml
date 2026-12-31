@@ -23,6 +23,15 @@ x-app: &app
   # Upper bound per container: if an upload or a huge mail needs too much
   # memory, only that container restarts – not the database next to it.
   mem_limit: ${MA_MEM_LIMIT:-1536m}
+  # A second layer, should a hole in a parser or a library ever let foreign code run in the
+  # container: no way to more rights, none of the kernel's special rights, and nothing to write
+  # to but the folders mounted below. /tmp is a volume on disk, not memory: uploads, a backup
+  # being packed and the restore test put large files there.
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  read_only: true
   env_file:
     - path: .env
       required: false
@@ -41,6 +50,7 @@ x-app: &app
     # Shuttle: the encrypted pieces of the files users hand each other. May be a disk of
     # its own (set MA_DROP_DIR in .env) – not a folder that a cloud service syncs.
     - ${MA_DROP_DIR:-./data/drop}:/drop
+    - /tmp
   depends_on:
     db:
       condition: service_healthy
@@ -85,6 +95,7 @@ services:
       # archives after a full backup was read into a new installation. The rest stays read-only.
       - ${MA_DATA_DIR:-./data}/raw:/data/raw
       - ${MA_BACKUP_DIR:-./backup}:/backup
+      - /tmp
 
   db:
     image: postgres:17-alpine

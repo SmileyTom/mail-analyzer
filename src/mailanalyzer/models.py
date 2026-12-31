@@ -33,7 +33,7 @@ from sqlalchemy import (
     text,
     true,
 )
-from sqlalchemy import and_, insert, or_, select
+from sqlalchemy import and_, false, insert, or_, select
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, with_loader_criteria
@@ -1286,11 +1286,20 @@ def _criteria(uid: int) -> list:
     return opts
 
 
+_USER_STATE = Message.user_state.property
+
+
 @event.listens_for(Session, "do_orm_execute")
 def _limit_to_user(state) -> None:
     """Every ORM statement in user context only sees that user's rows."""
     uid = tenancy.user_id()
-    if uid is None or state.execution_options.get("all_users"):
+    if uid is None:
+        # No "this user" in system context: Message.user_state would fetch the rows of all users
+        # and keep one of them. Its load finds nothing there; _mine() refuses the access anyway.
+        if state.is_relationship_load and _USER_STATE in getattr(state.loader_strategy_path, "path", ()):
+            state.statement = state.statement.where(false())
+        return
+    if state.execution_options.get("all_users"):
         return
     if state.is_select or state.is_update or state.is_delete:
         state.statement = state.statement.options(*_criteria(uid))

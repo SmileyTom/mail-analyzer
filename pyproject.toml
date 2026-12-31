@@ -68,5 +68,7 @@ artifacts = ["src/mailanalyzer/migrations/script.py.mako"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "."]
+# per-user state of a mail loaded in system context (review 8, M8-06) must not come back
+filterwarnings = ["error:Multiple rows returned with uselist=False"]
 markers = ["real_access: messages are not given to the admin automatically (tests of ownership)",
            "gate: the security factor is not taken as confirmed"]

@@ -27,6 +27,15 @@ services:
     restart: unless-stopped
     # web, worker and backup in one container; if it runs out of memory only it restarts, not the database
     mem_limit: ${MA_MEM_LIMIT:-2g}
+    # A second layer, should a hole in a parser or a library ever let foreign code run in the
+    # container: no way to more rights, none of the kernel's special rights, and nothing to write
+    # to but the volumes below. /tmp is a volume on disk, not memory: uploads, a backup
+    # being packed and the restore test put large files there.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
     ports:
       - "127.0.0.1:${MA_PORT:-8080}:8080"
     environment:
@@ -37,6 +46,7 @@ services:
       - data:/data                 # mails and secret.key
       - backup:/backup             # encrypted backup, if enabled in the app
       - secrets:/run/ma-secrets:ro
+      - /tmp
     depends_on:
       db:
         condition: service_healthy

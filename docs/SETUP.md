@@ -36,6 +36,15 @@ the list fills up as it goes. This setup runs web UI, worker and backup in
 separate containers (`mail-analyzer serve --role web|worker|backup`); the
 ready-made image runs everything in one process (`mail-analyzer serve`).
 
+The containers of the app run without special rights and with a read-only file system
+(`no-new-privileges`, `cap_drop: ALL`, `read_only` in both compose files). They write only to the
+mounted folders – data, Shuttle, backup – and to `/tmp`, a volume on disk for uploads and for a
+backup while it is packed. If you mount further folders, add them as volumes as before.
+
+The image installs the versions named in `requirements/*.txt`, each compared with its checksum.
+After a change of the dependencies in `pyproject.toml` run `tools/lock.sh` (needs
+[uv](https://docs.astral.sh/uv/)); `tools/lock.sh --upgrade` takes the newest versions.
+
 ### Provider notes
 
 Presets fill in server, port and the provider's mail servers (trust boundary);

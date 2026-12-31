@@ -5,6 +5,19 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Containers hardened:** `docker-compose.yml` and the quick start run the app without any of the
+  kernel's special rights, without a way to more rights, and with a file system that can only be
+  written in the mounted folders (`no-new-privileges`, `cap_drop: ALL`, `read_only`). `/tmp` is a
+  volume on disk. An existing installation gets this with the new compose file; if you mount
+  further folders yourself, they stay as they are. To take it back, remove the three options.
+- **The image is built from locked versions:** `requirements/*.txt` name every package with its
+  version and checksums, the base image and the actions of the workflow are named by checksum and
+  commit. Two builds of one commit are the same. Newer versions arrive as pull requests of
+  Dependabot; `tools/lock.sh` writes the lock files (after a change of `pyproject.toml`, too).
+- **`mail-analyzer-admin` speaks English** like the other commands (help, messages of `auth-reset`).
+- **SQLite is for one person:** several users need PostgreSQL, as both Docker set-ups have it. On
+  SQLite the Users page says so.
+- No more warning “Multiple rows returned” in the log of the worker.
 - **The app's own icons instead of emoji**, at about fifty places: lock, warning, star, AI, mail,
   attachment, the buttons of the editor, the set-up wizard. Where the colour means something it
   stays in every theme – star orange, lock green, warning amber, traffic light red, yellow, green;

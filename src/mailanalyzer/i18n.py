@@ -789,6 +789,8 @@ EN: dict[str, str] = {
     "Die Passwörter stimmen nicht überein.": "The passwords do not match.",
     "Bisheriges Passwort falsch.": "Current password is wrong.",
     "Passwort muss mindestens 12 Zeichen lang sein": "The password must be at least 12 characters long",
+    "Diese Installation speichert in SQLite. Das ist für eine Person gedacht: Die zweite Schutzschicht in der Datenbank und die Zeitgrenze für lange Suchen gibt es nur mit PostgreSQL. Für mehrere Benutzer bitte PostgreSQL verwenden.":
+        "This installation stores its data in SQLite. That is meant for one person: the second layer of protection in the database and the time limit for long searches only exist with PostgreSQL. For several users please use PostgreSQL.",
     "Sicherheit": "Security", "Sicherheit – mail-analyzer": "Security – mail-analyzer",
     "Sicherheit: Anmeldung, Passkeys, Einmalcodes …": "Security: sign-in, passkeys, one-time codes …",
     "1. Anmeldefaktoren einrichten": "1. Set up sign-in factors", "2. Schutzstufe und Zeiten": "2. Protection level and times",

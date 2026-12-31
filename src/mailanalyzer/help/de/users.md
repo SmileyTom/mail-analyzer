@@ -45,6 +45,13 @@ verwalten die Installation, nicht die Post der anderen.
 
 Bei der Anmeldung fragt die App dann auch nach dem Benutzernamen.
 
+## Datenbank {#datenbank}
+
+Mehrere Benutzer setzen PostgreSQL voraus – so sind beide Docker-Vorlagen eingerichtet. Dort weist
+zusätzlich die Datenbank selbst fremde Zeilen ab, und eine Suche, die zu lange läuft, wird beendet.
+Der Betrieb mit SQLite (ohne Docker, zum Entwickeln) ist für eine Person gedacht; die Seite
+**Benutzer** weist dann darauf hin.
+
 ## Verwalten {#verwalten}
 
 In der Benutzerliste stehen Rolle, Status („aktiv“, „eingeladen“, „deaktiviert“), letzte
