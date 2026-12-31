@@ -42,7 +42,7 @@ def enabled(config: AppConfig) -> bool:
 def _require(request: Request) -> AppConfig:
     config = _config(request)
     if not enabled(config):
-        raise HTTPException(404, "Senden ist nicht eingerichtet (compose.enabled, send.enabled)")
+        raise HTTPException(404, "Senden ist nicht eingerichtet")
     return config
 
 

@@ -36,7 +36,7 @@ die IT zu schicken: Alle Kopfzeilen und Signaturen bleiben erhalten, die Empfän
 Mail genauso prüfen wie du.
 
 Nach dem Senden legt die App eine Kopie in deinen Gesendet-Ordner und versieht das Original mit
-dem Antwort- bzw. Weiterleitungspfeil – wie andere Mail-Programme auch.
+dem Antwort- bzw. Weiterleitungspfeil – wie andere Mailprogramme auch.
 
 ## Der Editor {#editor}
 

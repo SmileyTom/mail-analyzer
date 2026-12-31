@@ -17,7 +17,7 @@ summary: >-
    enter the **IMAP server**, **Port** and **Encryption** – your provider's help pages list the
    values. If the app knows no provider for your address, it chooses “Other provider” by itself as
    soon as you have entered the address.
-3. Under **Login**, enter the e-mail address (or user name) and password. The **Name in the
+3. Under **Sign-in**, enter the e-mail address (or user name) and password. The **Name in the
    sidebar** is up to you, for example “Personal”.
 4. **Test connection** checks the login before you save. If it fails, the app says why – user name or
    password, server name, encryption or reachability – and shows in brackets what the server reported.
@@ -72,10 +72,16 @@ Sending needs “Read and tidy up” and must also be switched on under
 
 ## Colours {#farben}
 
-On each mailbox card, choose a colour or “own colour” under **Colour**. Messages from that mailbox
+On each mailbox card, choose a colour or “custom colour” under **Colour**. Messages from that mailbox
 then get a coloured stripe in the list – handy in “All inboxes”. Under
 [Appearance → Colours](/settings?tab=display), “Assign colours automatically” spreads colours over
 all mailboxes, and “No colour for any mailbox” removes them again.
+
+## Order {#reihenfolge}
+
+With several mailboxes, the arrows **↑** and **↓** at the top of each card set their order; **Sort
+by name** above the cards arranges them all at once. The order also applies to the sidebar of the
+message list. For new messages, the first mailbox that can send is preselected as the sender.
 
 ## Editing and removing {#bearbeiten}
 
@@ -91,7 +97,7 @@ colour and backup carry on. A mailbox that is already set up cannot be added a s
 
 [[details:Mailboxes from config.yaml]]
 Mailboxes can also be defined in a configuration file; their card then shows “config.yaml”. As long
-as a mailbox is listed there, the file applies. **Move into the app** copies it, password included,
+as a mailbox is listed there, the file applies. **Copy into the app** copies it, password included,
 into the app; afterwards you can remove it from `config.yaml` and `.env`.
 [[/details]]
 

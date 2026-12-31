@@ -66,7 +66,7 @@ kennt**: im Heimnetz, oder aus einem Netz und mit einer Geräteart, mit denen du
 mindestens eine Woche vor der auffälligen Anmeldung angemeldet hast. Zum Beispiel: „Am 5.12. um
 16:28 hat sich jemand aus Spanien mit einem iPhone angemeldet. Warst du das?“
 
-[[shot:login-question|Oben eine Warnung für Admins mit „Land 14 Tage erlauben“ und „Gesehen“, darunter die Frage „Warst du das?“ mit Ja und Nein]]
+[[shot:login-question|Oben eine Warnung für Admins mit „Details“ und „Gesehen“, darunter die Frage „Warst du das?“ mit Ja und Nein]]
 
 - **Ja, das war ich** – Land, Netz und Gerät gelten künftig als bekannt; die Warnung beim Admin
   ist erledigt. Gleichartige offene Fragen (gleiches Land, Netz und Gerät) sind damit mit

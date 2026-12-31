@@ -5,12 +5,15 @@ order: 50
 keywords: [AI, assistant, second opinion, writing help, ask, MCP, Claude, OpenAI, Ollama, local, pseudonym, pseudonymise, access key, daily limit]
 summary: >-
   Optional: an AI second opinion on a message, help with writing, questions to your mail, and access
-  for external AI programs via MCP. Everything is off until you set it up, and always read-only.
+  for external AI programs via MCP. Everything is off until you set it up. The AI only
+  reads; an AI program sets tags only once you allow it.
 ---
 
-None of this is switched on from the start, and the app only asks an AI when you trigger it – never
-in the background. The AI can only read your messages: it can't send, move, delete or change
-settings. Everything else is under [Settings → AI & MCP](/settings/ai).
+None of this is switched on from the start, and the app only asks an AI when you trigger it. The
+only exception: if the [AI as a second opinion](login-protection) for unusual sign-ins is switched
+on under Security, the app asks on its own there. The AI can only read your messages: it can't
+send, move, delete or change settings. An AI program sets tags only if you allow that under
+[MCP](#mcp). Everything else is under [Settings → AI & MCP](/settings/ai).
 
 ## Setting up an AI provider {#anbieter}
 
@@ -77,7 +80,8 @@ AI answers can be wrong – the traffic light and the app's check results stay a
 ## MCP: access for AI programs {#mcp}
 
 Through the Model Context Protocol (MCP), an AI program such as Claude Desktop, Claude Code or
-another MCP-capable program can search and evaluate your archive – read-only.
+another MCP-capable program can search and evaluate your archive – read-only unless you allow
+otherwise in step 3.
 
 1. Switch on **Allow MCP access to my mail** (an admin must have allowed MCP for the installation).
 2. Decide what the program may see – the same levels as [above](#sehen).

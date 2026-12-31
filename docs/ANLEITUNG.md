@@ -70,7 +70,7 @@ Beim ersten Aufruf führt dich ein Assistent durch die Einrichtung:
 2. **Wofür nutzt du die App?**
    - *Nur analysieren* – du lädst einzelne verdächtige Mails hoch.
    - *Postfächer lesen* – die App schaut in deine Postfächer, verändert dort aber nichts.
-   - *Mail-Client* – du kannst damit auch aufräumen und Mails schreiben.
+   - *Mailprogramm* – du kannst damit auch aufräumen und Mails schreiben.
 3. **Schutz** – lege ein Passwort fest. Empfohlen ist zusätzlich ein **Einmalcode** aus einer
    Authenticator-App auf dem Handy: QR-Code scannen, angezeigten Code eintippen. Die
    **Wiederherstellungscodes** unbedingt aufbewahren (Passwortmanager oder ausdrucken).
@@ -121,7 +121,7 @@ steht die Bewertung mit den Gründen:
 
 **Faustregeln, die immer gelten:**
 
-- Seriöse Firmen, Banken und Behörden fragen **nie** per Mail nach Passwörtern, PINs oder TANs.
+- Seriöse Firmen, Banken und Behörden fragen **nicht** per Mail nach Passwörtern, PINs oder TANs.
 - Zeitdruck („Konto wird in 24 Stunden gesperrt“) ist ein typisches Betrugszeichen.
 - Im Zweifel die Webseite **selbst** über ein Lesezeichen aufrufen – nicht über den Link in
   der Mail.

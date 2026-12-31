@@ -74,7 +74,7 @@ dieser Hilfe.
 Im Abschnitt **Erklärungen** schaltest du das für jede Ansicht getrennt:
 
 - **Erklärungen beim Überfahren – einfache Ansicht** – voreingestellt an,
-- **Erklärungen beim Überfahren – Experten-Ansicht** – voreingestellt aus.
+- **Erklärungen beim Überfahren – Expertenansicht** – voreingestellt aus.
 
 Welche Ansicht du nutzt, steht unter [Einfach oder Experte](views).
 
@@ -163,6 +163,9 @@ Als Admin kannst du deiner Installation unter
 Benutzer und steht oben links (am Handy ist dort nur das Symbol zu sehen), im Titel des
 Browser-Tabs und unter dem Symbol, wenn du die App danach zum Startbildschirm hinzufügst. In der
 Authenticator-App und bei Passkeys bleibt es bei „mail-analyzer“.
+
+Der Name ist auch vor der Anmeldung sichtbar: Er steht auf der Anmeldeseite. Trag deshalb nichts
+ein, was nicht jeder lesen darf, der die Adresse der App kennt.
 
 ## Zurücksetzen {#zuruecksetzen}
 

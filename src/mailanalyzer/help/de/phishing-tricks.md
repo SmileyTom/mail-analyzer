@@ -106,7 +106,7 @@ dabei keinen Link auf und öffnet keinen Anhang.
 
 ## Was du tun solltest {#tun}
 
-- Banken, Shops und Behörden fragen nie per Mail nach Passwörtern, PINs oder TANs.
+- Banken, Shops und Behörden fragen nicht per Mail nach Passwörtern, PINs oder TANs.
 - Ruf Webseiten selbst auf – über ein Lesezeichen oder die Suche, nicht über den Link.
 - Öffne keine Anhänge, die du nicht erwartest. Aktiviere nie Makros.
 - Bei Druck und Eile: erst recht in Ruhe prüfen. Im Zweifel auf einem anderen Weg nachfragen.

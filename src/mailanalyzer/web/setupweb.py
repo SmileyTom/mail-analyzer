@@ -39,8 +39,8 @@ KEY = "setup"
 TOKEN_COOKIE = "ma_setup"
 PROFILES = {
     "upload": ("Nur analysieren", "Einzelne Mails hochladen und prüfen – ganz ohne Postfach."),
-    "read": ("Postfächer lesen", "Wie oben, dazu eigene Postfächer nur lesend verbinden – andere Mail-Programme und das Handy bleiben unberührt."),
-    "client": ("Mail-Client", "Postfächer lesen, aufräumen (Archiv, Spam, Papierkorb) und Mails schreiben."),
+    "read": ("Postfächer lesen", "Wie oben, dazu eigene Postfächer nur lesend verbinden – andere Mailprogramme und das Handy bleiben unberührt."),
+    "client": ("Mailprogramm", "Postfächer lesen, aufräumen (Archiv, Spam, Papierkorb) und Mails schreiben."),
 }
 STEPS = {  # profile → steps
     "upload": ["welcome", "profile", "protection", "display", "done"],

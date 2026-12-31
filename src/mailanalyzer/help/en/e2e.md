@@ -4,7 +4,8 @@ section: knowledge
 order: 82
 keywords: [S/MIME, OpenPGP, PGP, GnuPG, encrypted, signed, signature, certificate, Autocrypt, WKD, EFAIL, header protection]
 summary: >-
-  End-to-end encrypted mail can only be read by the recipient; signed mail shows that the
+  End-to-end encrypted mail can only be read by someone who has the recipient's key; signed mail
+  shows that the
   content is unchanged. The app recognises both, checks signatures and warns about weak
   methods.
 ---

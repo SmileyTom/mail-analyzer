@@ -225,7 +225,7 @@ async def save_protection(request: Request) -> Response:
             p.ai_provider = int(raw) if raw.isdigit() and int(raw) in choices else None
             p.ai_cloud_ok = form.get("ai_cloud_ok") == "on"
             if p.ai_provider is not None and not choices[p.ai_provider] and not p.ai_cloud_ok:
-                return _back(error="Ein Cloud-Anbieter fragt erst, wenn du dem Senden der Merkmale zustimmst.")
+                return _back(error="Ein Cloud-Anbieter wird erst gefragt, wenn du dem Senden der Merkmale zustimmst.")
             url = str(form.get("webhook") or "").strip()
             if form.get("webhook_clear") == "on":
                 p.webhook = ""

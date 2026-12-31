@@ -50,7 +50,7 @@ jeden Link mit angezeigtem Text und echtem Ziel. Siehe auch [Links](phishing-tri
 ### Formulare {#formulare}
 
 Ein Formular direkt in der Mail – besonders mit Passwortfeld oder unverschlüsselter Übertragung.
-Seriöse Firmen fragen nie per Mail nach Passwörtern.
+Seriöse Firmen fragen nicht per Mail nach Passwörtern.
 
 ### Anhänge {#anhaenge}
 

@@ -106,7 +106,7 @@
 
           {% call kit.group(_("Erklärungen"), id="erklaerungen") %}
             {{ kit.switch("explain_simple", ui.explain_simple, _("Erklärungen beim Überfahren – einfache Ansicht"), _("Fachbegriffe wie DKIM oder SPF zeigen beim Überfahren (Handy: Antippen) eine kurze Erklärung mit Link in die Hilfe.")) }}
-            {{ kit.switch("explain_expert", ui.explain_expert, _("Erklärungen beim Überfahren – Experten-Ansicht")) }}
+            {{ kit.switch("explain_expert", ui.explain_expert, _("Erklärungen beim Überfahren – Expertenansicht")) }}
             {{ kit.switch("help_marks", ui.help_marks, _("Hilfe-Markierungen anzeigen"), _("Erklärbare Begriffe sind dezent unterstrichen.")) }}
             {{ kit.switch("color_icons", ui.color_icons, _("Farbige Symbole"), _("Stern, Schloss, Warnung und Ampel in ihrer Farbe. Aus: alle Symbole in der Farbe der Schrift.")) }}
             {{ kit.switch("shortcuts", ui.shortcuts, _("Tastaturkürzel"), _("Tasten aus einem Zeichen wie n, e oder #. Aus: nur noch Pfeiltasten, Esc und Kürzel mit Strg oder Cmd – sinnvoll bei Spracheingabe.")) }}
@@ -257,7 +257,7 @@
         <form method="post" action="/settings" class="autosave" id="features">
           <input type="hidden" name="group" value="features">
           {% call kit.group(_("Diese Installation")) %}
-            {% call kit.row(_("Name der App"), _("Steht oben links, im Titel des Browser-Tabs und unter dem Symbol auf dem Startbildschirm des Handys. Leer = mail-analyzer.")) %}<input type="text" name="app_name" maxlength="40" value="{{ site.name }}" placeholder="mail-analyzer" autocomplete="off">{% endcall %}
+            {% call kit.row(_("Name der App"), _("Steht oben links, im Titel des Browser-Tabs und unter dem Symbol auf dem Startbildschirm des Handys. Er ist auch vor der Anmeldung sichtbar. Leer = mail-analyzer.")) %}<input type="text" name="app_name" maxlength="40" value="{{ site.name }}" placeholder="mail-analyzer" autocomplete="off">{% endcall %}
           {% endcall %}
           {% call kit.group(_("Hochladen")) %}
             {{ kit.switch("upload_enabled", upload_enabled, _("Mails hochladen und analysieren"), _("Mails als Datei (.eml, .mbox, .zip) prüfen lassen – auch ohne verbundenes Postfach."), attrs='data-reload="1"') }}
@@ -302,7 +302,7 @@
         {% if multi_user %}
         <form method="post" action="/settings" class="ask-confirm" data-confirm="{{ _("Eigenes Backup-Passwort speichern? Deine Archive werden beim nächsten Lauf neu geschrieben.") }}">
           <input type="hidden" name="group" value="backup_user">
-          {% call kit.group(_("Mein Backup"), id="backup-own", note=_("Mit eigenem Passwort öffnet die Archive deiner Postfächer nur, wer es kennt. Ein Admin sieht es in der App nicht; wer den Rechner der App betreibt, kann es aus der Datenbank und dem Schlüssel der App gewinnen. Ohne Passwort sind deine Mails im Backup verloren, also im Passwortmanager aufbewahren. Nach einer Änderung werden deine Archive beim nächsten Lauf neu geschrieben.")) %}
+          {% call kit.group(_("Mein Backup"), id="backup-own", note=_("Mit eigenem Passwort öffnet die Archive deiner Postfächer nur, wer es kennt. Ein Admin sieht es in der App nicht; wer den Rechner der App betreibt, kann es aus der Datenbank und dem Schlüssel der App gewinnen. Ohne dieses Passwort sind deine Mails im Backup verloren, also im Passwortmanager aufbewahren. Nach einer Änderung werden deine Archive beim nächsten Lauf neu geschrieben.")) %}
             {% if backup.enabled %}
             {% call kit.row(_("Ablageort"), _("Ein Admin sichert alle Postfächer täglich verschlüsselt. Deine landen im Backup-Ordner unter:"), tag="div") %}<span class="mono">{{ backup_folder }}</span>{% endcall %}
             {% else %}

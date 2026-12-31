@@ -77,7 +77,7 @@ completely different address. More in [Why senders can be forged](spoofing).
 **The app:** in the simple view the real address is always shown below the name. If the name
 claims a well-known company and the address doesn't belong to it, the traffic light is red. A
 different email address in the name is [[pill:high]]. If someone poses as one of your contacts
-but is authenticated differently than usual, the light is red as well.
+but is confirmed differently than usual, the light is red as well.
 
 ### Pressure and urgency {#urgency}
 
@@ -104,7 +104,7 @@ app never opens a link or an attachment while doing this.
 
 ## What you should do {#tun}
 
-- Banks, shops and authorities never ask for passwords, PINs or one-time codes by email.
+- Banks, shops and authorities do not ask for passwords, PINs or one-time codes by email.
 - Go to websites yourself – via a bookmark or a search, not via the link.
 - Don't open attachments you weren't expecting. Never enable macros.
 - When you feel rushed: all the more reason to check calmly. If in doubt, ask through another

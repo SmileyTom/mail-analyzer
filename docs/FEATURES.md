@@ -160,7 +160,7 @@
   reasons and the statistics explain themselves on hover, focus or tap: a short text,
   a small diagram, what the shown result means and a link to the matching help page.
   On by default in the simple view, off in the expert view; both, and the dotted
-  underline, can be switched in Settings → Display. Pages without explanations load
+  underline, can be switched in Settings → Appearance. Pages without explanations load
   no extra script.
 * **Themes** – colour themes from the logo's colours (rainbow, red, orange, yellow,
   green, blue, violet, trans, progress) and calm ones (graphite, high contrast), each

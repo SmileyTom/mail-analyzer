@@ -85,7 +85,7 @@
   <div class="notice">{{ _(why_not) }} <a href="/settings/security">{{ _("Zur Sicherheit") }} ›</a></div>
   {% else %}
   <form method="post" action="/settings/users">
-    {% call kit.group(note=_("Benutzer richten ihre Postfächer nach der Anmeldung selbst ein. Admins verwalten zusätzlich Benutzer, Funktionen, Backup und Schutzstufe – fremde Mails sehen auch sie nicht.")) %}
+    {% call kit.group(note=_("Benutzer richten ihre Postfächer nach der Anmeldung selbst ein. Admins verwalten zusätzlich Benutzer, Funktionen, Backup und Schutzstufe – fremde Mails sehen auch sie in der App nicht.")) %}
       {% call kit.row(_("Benutzername"), _("Kleinbuchstaben, Ziffern, Punkt, Bindestrich; damit meldet sich die Person an.")) %}<input name="username" required pattern="[a-z0-9][a-z0-9._\-]{1,31}" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="{{ _("z. B. mama") }}">{% endcall %}
       {% call kit.row(_("Anzeigename")) %}<input name="display_name" maxlength="128" placeholder="{{ _("z. B. Mama") }}">{% endcall %}
       {% call kit.row(_("Rolle")) %}<select name="role"><option value="user">{{ _("Rolle::Benutzer") }}</option><option value="admin">{{ _("Admin") }}</option></select>{% endcall %}

@@ -11,11 +11,11 @@
   <h2 class="settings-title">{{ _("KI & MCP") }}</h2>
   {% if saved %}<p class="notice ok">{{ _("Gespeichert") }} ✓</p>{% endif %}
   {% if error %}<p class="notice bad">{{ _(error) }}</p>{% endif %}
-  <p class="s-intro">{{ _("Eine KI kann deine Mails durchsuchen und auswerten – im Assistenten der App oder über MCP in einem KI-Programm. Immer nur lesend: Sie kann nichts senden, verschieben, löschen oder einstellen.") }}</p>
+  <p class="s-intro">{{ _("Eine KI kann deine Mails durchsuchen und auswerten – im Assistenten der App oder über MCP in einem KI-Programm. Nur lesend: Sie kann nichts senden, verschieben, löschen oder einstellen. Einzige Ausnahme, wenn du es unten erlaubst: Ein KI-Programm darf über MCP Tags setzen und entfernen.") }}</p>
 
   {# ------------------------------------------------------------ assistant #}
   <h3 id="assistant" class="s-section">{{ _("Assistent in der App") }}</h3>
-  <p class="s-intro">{{ _("Unter") }} <a href="/assistant">{{ icon("ai", "c-ai") }} {{ _("Frage an deine Mails") }}</a> {{ _("beantwortet eine KI deine Fragen mit denselben nur lesenden Werkzeugen. Sie fragt nur, wenn du eine Frage stellst – nie im Hintergrund.") }}</p>
+  <p class="s-intro">{{ _("Unter") }} <a href="/assistant">{{ icon("ai", "c-ai") }} {{ _("Frage an deine Mails") }}</a> {{ _("beantwortet eine KI deine Fragen mit denselben nur lesenden Werkzeugen. Sie fragt nur, wenn du eine Frage stellst. Von sich aus fragt die App einen KI-Anbieter nur, wenn unter Sicherheit die KI als Zweitmeinung für auffällige Anmeldungen eingeschaltet ist.") }}</p>
   <div class="s-cards">
     {% for pr in providers %}
     <div class="s-card{% if pr.id == active_id %} active{% endif %}">
@@ -63,7 +63,7 @@
 
   {# ------------------------------------------------------------ MCP #}
   <h3 id="mcp" class="s-section">{{ _("MCP-Zugriff für externe KI-Programme") }}</h3>
-  <p class="s-intro">{{ _("Über das Model Context Protocol (MCP) kann ein KI-Programm wie Claude Desktop, Claude Code oder ein anderes MCP-fähiges Programm deine Mails durchsuchen und auswerten – nur lesend: Es kann nichts senden, verschieben, löschen oder einstellen.") }}</p>
+  <p class="s-intro">{{ _("Über das Model Context Protocol (MCP) kann ein KI-Programm wie Claude Desktop, Claude Code oder ein anderes MCP-fähiges Programm deine Mails durchsuchen und auswerten – nur lesend: Es kann nichts senden, verschieben, löschen oder einstellen. Tags darf es nur setzen und entfernen, wenn du das unten erlaubst.") }}</p>
   <form method="post" action="/settings/ai" class="ai-form">
     {% call kit.group(_("Zugriff"), note=_("Achtung: Was die KI abfragt, geht an den Anbieter des KI-Programms (bei Cloud-Modellen ins Internet). Mit einem lokalen Modell bleibt alles auf deinem Rechner. Mail-Inhalte werden der KI immer als fremde, nicht vertrauenswürdige Daten übergeben.")) %}
       {% if multi_user and is_admin %}

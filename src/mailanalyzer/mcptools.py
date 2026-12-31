@@ -95,6 +95,7 @@ def _flags(s: Session, ids: list[int]) -> dict[int, set[str]]:
     return out
 
 
+from .i18n import reworded  # noqa: E402
 from .outbox import not_unsent  # noqa: E402
 from .verdict import known_orgs, lookalike_ids  # noqa: E402
 
@@ -224,12 +225,12 @@ class Tools:
                            known_orgs(s))
             out["assessment"] = {"level": v.level, "headline": v.headline,
                                  "reasons": [{"level": r.level, "text": _fill(r.text, r.params),
-                                              "detail": _fill(r.detail, r.params)} for r in v.reasons],
+                                              "detail": reworded(_fill(r.detail, r.params))} for r in v.reasons],
                                  "impersonates": v.impersonates}
-            out["checks"] = {k: {"status": r.status, "summary": r.summary}
+            out["checks"] = {k: {"status": r.status, "summary": reworded(r.summary)}
                              for k, r in results.items() if k not in ("dns", "pipeline")}
             out["findings"] = [{"level": f.get("level"), "area": f.get("area"), "title": f.get("title"),
-                                "detail": f.get("detail")} for f in data.get("findings") or []]
+                                "detail": reworded(f.get("detail"))} for f in data.get("findings") or []]
             out["attachments"] = [{"name": a.get("name"), "type": a.get("type"), "size": a.get("size"),
                                    "findings": a.get("findings")} for a in data.get("attachments") or []]
             out["link_domains"] = data.get("link_domains") or []

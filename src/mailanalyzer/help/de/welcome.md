@@ -31,7 +31,7 @@ deine Mails gehen an niemanden weiter.
 ## Was die App nicht tut {#was-sie-nicht-tut}
 
 - **Sie verändert nichts ohne dich.** Ein neues Postfach ist zuerst „Nur lesen“: Die App holt
-  Kopien, setzt aber nicht einmal „gelesen“. Dein Mail-Programm und dein Handy sehen alles wie
+  Kopien, setzt aber nicht einmal „gelesen“. Dein Mailprogramm und dein Handy sehen alles wie
   vorher. Erst mit „Lesen und aufräumen“ darfst du in der App Mails verschieben – und auch dann
   passiert nur, was du anklickst.
 - **Sie löscht nur endgültig, wenn du den Papierkorb leerst** und die Rückfrage bestätigst
@@ -46,7 +46,7 @@ deine Mails gehen an niemanden weiter.
 ## Erste Schritte {#erste-schritte}
 
 1. **Einrichtung durchgehen.** Beim ersten Aufruf führt dich ein Assistent durch Sprache,
-   Verwendungszweck („Nur analysieren“, „Postfächer lesen“ oder „Mail-Client“), den
+   Verwendungszweck („Nur analysieren“, „Postfächer lesen“ oder „Mailprogramm“), den
    [Schutz der App](app-security), [Postfächer](mailboxes) und das [Backup](backup).
 2. **Ansicht wählen.** Neu bei dem Thema? Schalte über der Mail-Liste auf **Einfach** – dann
    bekommt jede Mail eine Ampel mit Erklärung in Alltagssprache. Mehr dazu unter

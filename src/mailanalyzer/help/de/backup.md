@@ -340,5 +340,5 @@ Mit dem Backup-Passwort und einem 7z-Programm:
 - **Windows:** 7-Zip,
 - **iPhone/iPad:** die Dateien-App mit einer 7z-fähigen App.
 
-Die `.eml`-Dateien öffnet jedes Mail-Programm. Jede einzelne Mail lässt sich entpacken, ohne den
+Die `.eml`-Dateien öffnet jedes Mailprogramm. Jede einzelne Mail lässt sich entpacken, ohne den
 Rest auszupacken.

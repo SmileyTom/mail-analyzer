@@ -44,7 +44,7 @@ The logo appears next to the sender. Hover over it to see "verified mark certifi
 The app shows a logo only if
 
 - the message passes DMARC and your provider doesn't contradict it,
-- the traffic light is green and – for contacts – the message is authenticated as usual,
+- the traffic light is green and – for contacts – the message is confirmed as usual,
 - the message was checked in time and wasn't uploaded.
 
 By default it shows only logos **with** a mark certificate. Under

@@ -22,6 +22,7 @@ For a quick, safe look:
 - **before a link opens**, the app shows where it really leads; addresses with look-alike
   characters are flagged ([more](#links)),
 - dangerous attachments are shown in red and ask before downloading,
+- pictures and PDF files among the attachments can be viewed right away ([preview](tracking#vorschau)),
 - known senders are marked “✓ known”, imitators are flagged.
 
 Each of these parts can be switched off separately in the settings. The technical tabs are hidden
@@ -44,7 +45,7 @@ section “Links in messages”:
 
 **Open links from confirmed address book contacts directly** is on at first. An address in the
 address book is not enough, because senders can be forged: the message must be
-[authenticated as usual](contacts#bewertung), the link must not be suspicious and the traffic light
+[confirmed as usual](contacts#bewertung), the link must not be suspicious and the traffic light
 must not be red.
 
 [[warn]]
@@ -63,7 +64,7 @@ For every detail. Above the message the check results appear as small badges
 
 | Tab | Content |
 |---|---|
-| Message | the message itself, attachments, tags |
+| Message | the message itself, attachments (pictures and PDF with a [preview](tracking#vorschau)), tags |
 | Indicators | links, attachments, sender – see [Indicators](tab-indicators) |
 | Authentication | DKIM, SPF, DMARC, ARC, BIMI – see [Authentication](tab-auth) |
 | Route | the path through the servers – see [Route](tab-route) |

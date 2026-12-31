@@ -38,7 +38,7 @@ Den Stern kannst du auch direkt in der Liste anklicken.
 
 ## Was auf dem Server passiert {#server}
 
-Alle Aktionen ändern das Postfach auf dem Server. Dein Mail-Programm, das Webmail deines
+Alle Aktionen ändern das Postfach auf dem Server. Dein Mailprogramm, das Webmail deines
 Anbieters und dein Handy sehen die Änderung also sofort. Die App merkt sich jede Aktion in ihrem
 Protokoll und im [Verlauf](tab-structure#verlauf) der Mail.
 
@@ -74,7 +74,7 @@ drücken). Die Rückfrage nennt Postfach und Anzahl.
 
 [[warn]]
 Auf dem Mailserver lässt sich das nicht rückgängig machen; die Mails verschwinden auch aus anderen
-Mail-Programmen. In der App bleiben Kopien unter [Auf Server gelöscht](#geloescht).
+Mailprogrammen. In der App bleiben Kopien unter [Auf Server gelöscht](#geloescht).
 [[/warn]]
 
 - **Dauert es länger,** läuft es im Hintergrund weiter; du kannst die Seite verlassen.

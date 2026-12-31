@@ -28,11 +28,12 @@ With a provider set up, two more buttons appear – both only act when clicked:
   rule-based checks. Its assessment is shown separately and can only make the traffic light more
   cautious (green → yellow), never greener.
 
-## AI access (MCP, read-only)
+## AI access (MCP)
 
 An AI program that speaks the [Model Context Protocol](https://modelcontextprotocol.io) – Claude
 Desktop, Claude Code or any other MCP client – can search and analyse the archive. It can only
-read: nothing is sent, moved, deleted or changed. Off by default; switch it on under
+read: nothing is sent, moved, deleted or changed. The one exception is optional: if the user allows
+it, the program may set and remove tags in the app (nothing changes on the mail server). Off by default; switch it on under
 **Settings → AI & MCP** and choose what the AI may see:
 
 | Level | What the AI gets |

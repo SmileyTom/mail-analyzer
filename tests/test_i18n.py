@@ -56,7 +56,7 @@ def test_every_ui_text_has_an_english_translation():
 
 
 def test_translate_with_placeholders():
-    assert i18n.t("{n} Nachrichten ausgewählt", "en", n=3) == "3 messages selected"
+    assert i18n.t("Zuletzt am {at}", "en", at="3 May") == i18n.EN["Zuletzt am {at}"].format(at="3 May") != "Zuletzt am 3 May"
     assert i18n.t("Unbekannt", "en") == "Unbekannt"     # fallback to German
     assert i18n.t("Archivieren", "de") == "Archivieren"
     assert i18n.t("Ausführbarer Dateityp .exe", "en") == "Executable file type .exe"

@@ -40,7 +40,7 @@ newsletters.
 
 - Remote content is **blocked**. Above the message you see how many items were blocked, with a
   "Load remote content" button. It loads them for this view only.
-- Default exception: contacts whose mail is authenticated as usual. You can change that, or
+- Default exception: contacts whose mail is confirmed as usual. You can change that, or
   allow remote content in general, under [Appearance](/settings?tab=display).
 - The message is shown in isolation: no scripts run, remote fonts and style sheets are blocked.
 - The **Indicators** tab reports a mailing service's click tracking as [[pill:warn]].
@@ -59,7 +59,7 @@ In a PDF you turn the pages with the arrows above the page.
 [[shot:attachment-previews|Attachments of a message: below them the row of small pictures]]
 
 - **The sender learns nothing about it:** the attachment is part of the message and already in the app.
-- For contacts whose mail is authenticated as usual, the first pictures and PDF files appear by themselves
+- For contacts whose mail is confirmed as usual, the first pictures and PDF files appear by themselves
   as small pictures in a row above the text. A click on one opens it large. You can switch that off under
   [Appearance](/settings?tab=display).
 - Links, scripts and forms in a PDF do nothing in the preview.

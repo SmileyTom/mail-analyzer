@@ -5,14 +5,17 @@ order: 40
 keywords: [Benutzer, mehrere, Familie, Rolle, Admin, Einladung, Einladungslink, zurücksetzen, deaktivieren, löschen]
 summary: >-
   Mehrere Personen können eine Installation mit eigenen Postfächern nutzen. Jeder sieht nur die
-  eigenen Mails – auch Admins sehen fremde Mails nicht.
+  eigenen Mails – auch Admins sehen fremde Mails in der App nicht.
 ---
 
 ## Was getrennt ist {#getrennt}
 
 Jede Person hat ihre eigenen Postfächer, Mails, Kontakte, Tags, gespeicherten Suchen, Entwürfe,
-Darstellung, KI-Einstellungen und Zugangsschlüssel. **Auch Admins sehen fremde Mails nicht** – sie
-verwalten die Installation, nicht die Post der anderen.
+Darstellung, KI-Einstellungen und Zugangsschlüssel. **Auch Admins sehen fremde Mails in der App
+nicht** – sie verwalten die Installation, nicht die Post der anderen. Sie kennen aber das
+Backup-Passwort der Installation und das des [Vollbackups](backup#vollbackup-inhalt), das die
+Daten aller Benutzer enthält, und sie können eine [Anmeldung zurücksetzen](#zuruecksetzen). Admin
+sollte deshalb nur sein, wem alle vertrauen.
 
 | | pro Person | für alle (Admins) |
 |---|---|---|

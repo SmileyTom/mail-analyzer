@@ -121,7 +121,7 @@ nach Einstellung des Admins:
 - eine Anmeldung, bei der dein Passwort stimmte, die aber am zweiten Faktor scheiterte oder
   abgelehnt wurde,
 - ein geändertes Passwort, ein hinzugefügter oder entfernter Passkey oder zweiter Faktor,
-- ein neuer Zugriffsschlüssel für die [KI-Anbindung](ai-mcp),
+- ein neuer Zugangsschlüssel für die [KI-Anbindung](ai-mcp),
 - ein [Gerätepasswort](devices), das aus einem anderen Land benutzt wird als zuvor.
 
 Immer gemeldet wird, wenn ein **weiteres Gerät** deine Benachrichtigungen erhält – an alle Geräte,

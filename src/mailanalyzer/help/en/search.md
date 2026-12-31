@@ -79,7 +79,7 @@ Upper and lower case don't matter.
 | `is:contact` | sender is in the [address book](contacts) |
 | `contact:"Anna Berg"` | messages from a contact – name or address contains the value |
 | `list:news.example.org` | a [newsletter](newsletters#uebersicht) or mailing list, by its identifier (`List-Id`) or, without one, by the sender address |
-| `contact:mismatch` · `contact:changed` · `contact:ok` | contact authenticated differently than usual · signed differently · as usual ([more](contacts#bewertung)) |
+| `contact:mismatch` · `contact:changed` · `contact:ok` | contact confirmed differently than usual · signed differently · as usual ([more](contacts#bewertung)) |
 | `account:anna-example-org` | from this mailbox – its ID is in the address bar when you edit the mailbox under [Mailboxes](mailboxes#bearbeiten) |
 | `after:2025-01-01` | dated on or after this day |
 | `before:2025-02-01` | dated before this day |
@@ -102,7 +102,7 @@ count. A few examples:
 |---|---|
 | `dmarc:fail -from:newsletter` | unconfirmed senders, without newsletters |
 | `risk:high has:attachment after:2025-01-01` | critical messages with attachments since the start of 2025 |
-| `is:contact contact:mismatch` | messages posing as your contact but authenticated differently |
+| `is:contact contact:mismatch` | messages posing as your contact but confirmed differently |
 | `dkim:pass -d:example.com from:example.com` | signed, but not by the sender's own domain |
 | `tag:phishing is:upload` | uploaded messages you tagged as phishing |
 

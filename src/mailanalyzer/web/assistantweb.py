@@ -14,6 +14,7 @@ from .. import netguard, secretbox, tenancy
 from ..appconfig import key_for
 from ..assistant import KINDS, AssistantError, ask, bad_base_url, list_models
 from ..db import session_scope
+from ..i18n import t as translate
 from ..mcptools import LEVELS, Tools
 from ..models import AiProvider, McpCall, Message, utcnow
 from ..settings import effective_ui, set_user_value, user_value
@@ -149,7 +150,7 @@ async def provider_test(request: Request):
     try:
         models = await run_in_threadpool(list_models, cfg)
     except AssistantError as exc:
-        return JSONResponse({"ok": False, "error": str(exc)})
+        return _fail(request, str(exc))
     return {"ok": True, "models": models[:300]}
 
 
@@ -381,7 +382,6 @@ REPLY_TASKS = {
 
 def _fail(request: Request, text: str, status: int = 200) -> JSONResponse:
     """An error for the editor or the second opinion, in the interface language (SR4 E4-12)."""
-    from ..i18n import t as translate
     from .app import request_language
     return JSONResponse({"ok": False, "error": translate(text, request_language(request))}, status_code=status)
 
@@ -515,7 +515,9 @@ def _page(request: Request, **extra):
     with request.app.state.factory() as s:
         p = active_provider(s)
         ui = effective_ui(s, request.app.state.config)
-        provider = {"name": p.name, "model": p.model, "level": p.level, "local": p.kind in ("ollama",)} if p else None
+        # the built-in name of a kind is the app's own text, a name the user chose stays as typed
+        name = translate(p.name, ui.language) if p and p.name in {k[0] for k in KINDS.values()} else (p.name if p else "")
+        provider = {"name": name, "model": p.model, "level": p.level, "local": p.kind in ("ollama",)} if p else None
     return webapp.templates.TemplateResponse(request, "assistant.html", {"ui": ui, "provider": provider,
                                                                          "level_names": LEVEL_NAMES, **extra})
 

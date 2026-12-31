@@ -5,6 +5,29 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Texts say what holds.** AI access is read-only with one named exception (tags, if you allow
+  them), and the page says that the AI check of unusual sign-ins asks a provider on its own. A mail
+  with several sender lines is “a sign of forgery”, no longer “a forgery attempt”; links are not
+  visited “during the check” (one-click unsubscribe is the exception); encryption protects against
+  everybody without the recipient's key; admins do not see other people's mail “in the app”, and
+  the help names what they can do (backup password, reset a sign-in). The counter of fended-off
+  sign-in attempts has one wording. The setting for the name of the app says that the name is
+  visible before signing in.
+- **One word for one thing.** German: *Mailprogramm*, *einfache Ansicht / Expertenansicht*,
+  *Postfach*, *Zugangsschlüssel*. English: *sign in* (not log in), *Junk*, *address book*,
+  *confirmed*, *Appearance* for the section of the settings, *mail program*; “the app's own
+  check”, “custom” and “your own” instead of “own”. Withdrawing a key is called *Withdraw* in
+  English as well: the app stops publishing the key, it writes no revocation.
+- **English for every text:** errors of the logo, S/MIME, key and MTA-STS checks, of an AI provider
+  and of pages that refuse a request. “1 link, 1 attachment, 1 hop, 1 key”.
+- **Text quoted from a mail stays as it is** in the English interface: link text, display names and
+  file names are no longer run through the translation.
+- **The sign-in page follows the language of the browser** until it knows who signs in, like the
+  invitation page.
+- Answers no longer carry the header `server`.
+- Old stored texts are reworded for MCP and the assistant, too. 92 unused entries left the
+  translation table.
+- Help: the order of mailboxes, the preview of attachments under “Views”.
 - **Containers hardened:** `docker-compose.yml` and the quick start run the app without any of the
   kernel's special rights, without a way to more rights, and with a file system that can only be
   written in the mounted folders (`no-new-privileges`, `cap_drop: ALL`, `read_only`). `/tmp` is a
@@ -21,7 +44,7 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 - **The app's own icons instead of emoji**, at about fifty places: lock, warning, star, AI, mail,
   attachment, the buttons of the editor, the set-up wizard. Where the colour means something it
   stays in every theme – star orange, lock green, warning amber, traffic light red, yellow, green;
-  AI takes the accent of the theme. Display → *Coloured icons* (on) switches all of them to the
+  AI takes the accent of the theme. Appearance → *Coloured icons* (on) switches all of them to the
   colour of the text.
 - **Unsaved changes are named.** Pages that save with a button – security, notifications, AI, users,
   brand detection, a mailbox – show a bar at the bottom as soon as something was changed: the
@@ -37,7 +60,7 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   pills DKIM, SPF, DMARC in the list carry ✓, ✕ or !; long names of tags are cut with “…”.
 - **Tabs of a mail scroll sideways** when they do not fit (nine tabs in German did not), with a
   fading edge where there are more. The short message no longer covers the bar of the selection.
-- **Keyboard and screen readers:** Display → *Keyboard shortcuts* switches the keys of one
+- **Keyboard and screen readers:** Appearance → *Keyboard shortcuts* switches the keys of one
   character off; the box that selects a row shows itself to the keyboard; the closed drawer of the
   mailboxes is out of the tab order; Esc closes it and the menu; a link skips to the list; the
   short message is announced; every view has a heading; the buttons of the editor have names.

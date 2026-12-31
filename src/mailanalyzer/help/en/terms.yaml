@@ -234,12 +234,12 @@ known-sender:
 provider-check:
   title: Provider vs. own check
   text: >-
-    "Provider" is the result your mail provider recorded on delivery. "Own check" is the app's own
+    "Provider" is the result your mail provider recorded on delivery. "App's own check" is the app's own
     recalculation. If they differ, the row is marked as different.
   more: tab-auth
 
 own-check-today:
-  title: Own check with current DNS
+  title: The app's own check with current DNS
   text: >-
     The app checks against what is in DNS at the time of its check. Senders replace their keys
     regularly, so on old messages the seal can fail even though it was valid on delivery.
@@ -280,7 +280,7 @@ contact-check:
   title: Address book check
   text: >-
     For contacts, the app remembers how their mail is normally authenticated. If a message
-    deviates, it warns you – "authenticated differently than usual" is red.
+    deviates, it warns you – "confirmed differently than usual" is red.
   more: contacts
 
 dmarc-conflict:

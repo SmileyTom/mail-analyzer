@@ -32,7 +32,7 @@ Red means: at least one strong sign of forgery or fraud. That is the case when
 - **the content check finds something critical:** a link that shows one address and opens
   another, a form asking for a password, an attachment that is really a program, and similar
   tricks ([Indicators](tab-indicators)).
-- **the message claims to be from your contact but is authenticated differently than usual:**
+- **the message claims to be from your contact but is confirmed differently than usual:**
   mail from this address used to arrive confirmed, this one doesn't
   ([Address book](contacts#bewertung)).
 - **a new sender looks deceptively like a known address,** say `examp1e.com` instead of

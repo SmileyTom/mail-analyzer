@@ -5,13 +5,15 @@ order: 50
 keywords: [KI, AI, Assistent, Zweitmeinung, Schreibhilfe, Fragen, MCP, Claude, OpenAI, Ollama, lokal, Pseudonym, unkenntlich, Zugangsschlüssel, Tageslimit]
 summary: >-
   Optional: eine KI-Zweitmeinung zu einer Mail, Hilfe beim Schreiben, Fragen an deine Mails und
-  der Zugriff externer KI-Programme über MCP. Alles ist aus, bis du es einrichtest, und immer nur
-  lesend.
+  der Zugriff externer KI-Programme über MCP. Alles ist aus, bis du es einrichtest. Die KI
+  liest nur; Tags setzt ein KI-Programm erst, wenn du es erlaubst.
 ---
 
-Nichts davon ist von Anfang an eingeschaltet, und die App fragt eine KI nur, wenn du es auslöst –
-nie im Hintergrund. Die KI kann deine Mails nur lesen: Sie kann nichts senden, verschieben, löschen
-oder einstellen. Alles Weitere findest du unter [Einstellungen → KI & MCP](/settings/ai).
+Nichts davon ist von Anfang an eingeschaltet, und die App fragt eine KI nur, wenn du es auslöst.
+Einzige Ausnahme: Ist unter Sicherheit die [KI als Zweitmeinung](login-protection) für auffällige
+Anmeldungen eingeschaltet, fragt die App dabei von sich aus. Die KI kann deine Mails nur lesen: Sie
+kann nichts senden, verschieben, löschen oder einstellen. Tags setzt ein KI-Programm nur, wenn du
+das bei [MCP](#mcp) erlaubst. Alles Weitere findest du unter [Einstellungen → KI & MCP](/settings/ai).
 
 ## KI-Anbieter einrichten {#anbieter}
 
@@ -80,7 +82,8 @@ KI-Antworten können falsch sein – die Ampel und die Prüfergebnisse der App b
 ## MCP: Zugriff für KI-Programme {#mcp}
 
 Über das Model Context Protocol (MCP) kann ein KI-Programm wie Claude Desktop, Claude Code oder ein
-anderes MCP-fähiges Programm dein Archiv durchsuchen und auswerten – nur lesend.
+anderes MCP-fähiges Programm dein Archiv durchsuchen und auswerten – nur lesend, solange du in Schritt 3 nichts
+anderes erlaubst.
 
 1. **MCP-Zugriff auf meine Mails erlauben** einschalten (ein Admin muss MCP für die Installation
    erlaubt haben).

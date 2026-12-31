@@ -5,14 +5,17 @@ order: 40
 keywords: [users, several, family, role, admin, invitation, invitation link, reset, disable, delete]
 summary: >-
   Several people can use one installation with their own mailboxes. Everyone sees only their own
-  messages – admins don't see other people's messages either.
+  messages – admins don't see other people's messages in the app either.
 ---
 
 ## What is kept separate {#getrennt}
 
 Each person has their own mailboxes, messages, contacts, tags, saved searches, drafts, appearance,
-AI settings and access keys. **Admins don't see other people's messages either** – they manage the
-installation, not the others' mail.
+AI settings and access keys. **Admins don't see other people's messages in the app
+either** – they manage the installation, not the others' mail. They do know the installation's
+backup password and that of the [full backup](backup#vollbackup-inhalt), which holds the data of
+all users, and they can [reset a sign-in](#zuruecksetzen). So only someone everybody trusts should
+be an admin.
 
 | | per person | for everyone (admins) |
 |---|---|---|
@@ -60,14 +63,14 @@ mailboxes, messages and storage. Under **Manage**:
 | Save display name and role | applies at once |
 | Generate new invitation link | for someone who hasn't set up their sign-in yet |
 | Disable / Activate | sessions end immediately; messages and settings stay |
-| Reset login | see [below](#zuruecksetzen) |
+| Reset sign-in | see [below](#zuruecksetzen) |
 | Delete user with all data | permanent – type the user name to confirm |
 
-## Resetting a login {#zuruecksetzen}
+## Resetting a sign-in {#zuruecksetzen}
 
-If someone has lost their password and second factor, click **Reset login**. That person's
+If someone has lost their password and second factor, click **Reset sign-in**. That person's
 password, one-time codes and passkeys are deleted, and you get a new invitation link. Messages and
-settings stay. After signing in again, the person sees when and by whom their login was reset.
+settings stay. After signing in again, the person sees when and by whom their sign-in was reset.
 
 The first admin's own sign-in is managed under Settings → Security, in an emergency with the
 [command on the server](app-security#ausgesperrt).

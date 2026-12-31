@@ -66,7 +66,7 @@
   {% if S.domain %}<tr><th>{{ _("Geprüfte Domain") }}</th><td class="mono">{{ S.domain }} <span class="muted">({{ S.scope }})</span></td></tr>{% endif %}
   {% if S.record is defined %}<tr><th>{{ _("SPF-Record") }}</th><td class="mono">{{ S.record or ("– " ~ (S.record_error or _("kein v=spf1"))) }}</td></tr>{% endif %}
 </table>
-<p class="muted">{{ help_link("own-check-today") }} {{ _("Ausgewertet mit den DNS-Einträgen zum Zeitpunkt der Prüfung (siehe DNS-Tab). Trust-Boundary:") }} {{ p.trust_boundary|join(", ") if p.trust_boundary else _("keine (Heuristik)") }}</p>
+<p class="muted">{{ help_link("own-check-today") }} {{ _("Ausgewertet mit den DNS-Einträgen zum Zeitpunkt der Prüfung (siehe „DNS-Abfragen“ unten). Trust-Boundary:") }} {{ p.trust_boundary|join(", ") if p.trust_boundary else _("keine (Heuristik)") }}</p>
 {% endif %}
 
 {% if R.dmarc and R.dmarc.result %}{% set M = R.dmarc.result %}

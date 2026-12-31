@@ -44,9 +44,9 @@ check results stay the same in every theme – red always means warning.
 **Pale** takes colour out everywhere – plainer and calmer. Accents turn greyish; the traffic light
 is only slightly toned down and stays easy to see.
 
-### Own theme {#eigenes-thema}
+### Custom theme {#eigenes-thema}
 
-When an [AI provider](ai-mcp#anbieter) is set up, Appearance also shows an **Own theme** section.
+When an [AI provider](ai-mcp#anbieter) is set up, Appearance also shows an **Custom theme** section.
 Describe colours and mood in your own words – for example “calm sea blue with warm sand” – and click
 **Suggest**. The app shows a preview for light and dark; **Use this theme** saves the theme and switches to
 it. It then appears among the colour themes; **Delete** removes it again. You can keep up to five
@@ -157,6 +157,9 @@ As an admin you can give your installation a name of its own under
 (on a phone there is only the icon), in the title of the browser tab and below the icon if you add
 the app to your home screen afterwards. In authenticator apps and for passkeys it remains
 “mail-analyzer”.
+
+The name is also visible before signing in: it is shown on the sign-in page. So don't enter
+anything that not everybody who knows the app's address may read.
 
 ## Reset {#zuruecksetzen}
 

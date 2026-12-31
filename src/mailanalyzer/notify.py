@@ -54,7 +54,7 @@ EVENT_TITLES = {
     "denied": "Anmeldung abgelehnt, obwohl das Passwort stimmte",
     "password": "Passwort geändert",
     "factor": "Passkey oder zweiter Faktor hinzugefügt oder entfernt",
-    "token": "Neuer Zugriffsschlüssel (MCP)",
+    "token": "Neuer Zugangsschlüssel (MCP)",
     "device_place": "Gerätepasswort aus einem anderen Land benutzt",
 }
 
@@ -77,7 +77,7 @@ TEXTS = (
     "Der zweite Faktor war falsch – die Anmeldung wurde abgelehnt.",
     "Die App hat die Anmeldung abgelehnt.",
     "Dein Passwort wurde geändert", "Ein Passkey oder zweiter Faktor wurde hinzugefügt",
-    "Ein Passkey oder zweiter Faktor wurde entfernt", "Ein neuer Zugriffsschlüssel wurde erstellt",
+    "Ein Passkey oder zweiter Faktor wurde entfernt", "Ein neuer Zugangsschlüssel wurde erstellt",
     "Warst du das nicht? Prüfe deine Sitzungen und ändere dein Passwort.",
     "Ein neues Gerät erhält jetzt deine Benachrichtigungen",
     "Warst du das nicht? Entferne es in den Einstellungen und ändere dein Passwort.",
@@ -682,7 +682,7 @@ def _text(rows: list[Notification], content: str, lang: str) -> dict:
         title = {"password": "Dein Passwort wurde geändert",
                  "factor_added": "Ein Passkey oder zweiter Faktor wurde hinzugefügt",
                  "factor_removed": "Ein Passkey oder zweiter Faktor wurde entfernt",
-                 "token": "Ein neuer Zugriffsschlüssel wurde erstellt"}.get(data.get("what"), "Dein Passwort wurde geändert")
+                 "token": "Ein neuer Zugangsschlüssel wurde erstellt"}.get(data.get("what"), "Dein Passwort wurde geändert")
         return {"title": t(title, lang), "body": t("Warst du das nicht? Prüfe deine Sitzungen und ändere dein Passwort.", lang),
                 "url": "/settings/security", "tag": f"account-{row.id}"}
     if row.kind == "device":

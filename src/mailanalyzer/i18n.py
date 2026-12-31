@@ -20,7 +20,6 @@ EN: dict[str, str] = {
     "Vergleich – mail-analyzer": "Compare – mail-analyzer", "Hilfe – mail-analyzer": "Help – mail-analyzer",
     # ------------------------------------------------------------- mail list
     ".eml-Dateien zur Analyse hochladen (oder auf das Fenster ziehen)": "Upload .eml files for analysis (or drop them on the window)",
-    ".eml hochladen": "Upload .eml", ".eml-Dateien hier ablegen zur Analyse": "Drop .eml files here for analysis",
     "Alle Posteingänge": "All inboxes", "Alle Nachrichten": "All messages", "Auf Server gelöscht": "Deleted on server",
     "Diese Mail ist sehr groß – gespeichert sind nur die Kopfzeilen. Vollständig liegt sie auf dem Mailserver; DKIM und Inhalt konnten nicht geprüft werden.":
         "This message is very large – only its headers are stored. The full message is on the mail server; DKIM and content could not be checked.",
@@ -69,9 +68,9 @@ EN: dict[str, str] = {
         "What is listed on the left above your mailboxes. Hidden views can still be reached through search and links; fold your mailboxes with a click on their name.",
     "Dazu gehören der Knopf „Mail hochladen“ und das Ablegen von Dateien auf dem Fenster.":
         "This includes the “Upload message” button and dropping files on the window.",
-    "Farbe": "Colour", "keine Farbe": "no colour", "eigene Farbe": "own colour", "Farben": "Colours",
+    "Farbe": "Colour", "keine Farbe": "no colour", "eigene Farbe": "custom colour", "Farben": "Colours",
     '/Pfad/zum/mail-analyzer-Ordner': '/path/to/mail-analyzer-folder',
-    'Achtung: Was die KI abfragt, geht an den Anbieter des KI-Programms (bei Cloud-Modellen ins Internet). Mit einem lokalen Modell bleibt alles auf deinem Rechner. Mail-Inhalte werden der KI immer als fremde, nicht vertrauenswürdige Daten übergeben.': 'Note: whatever the AI requests goes to the provider of the AI program (to the internet with cloud models). With a local model everything stays on your computer. Mail content is always handed to the AI as untrusted third-party data.',
+    'Achtung: Was die KI abfragt, geht an den Anbieter des KI-Programms (bei Cloud-Modellen ins Internet). Mit einem lokalen Modell bleibt alles auf deinem Rechner. Mail-Inhalte werden der KI immer als fremde, nicht vertrauenswürdige Daten übergeben.': 'Caution: whatever the AI requests goes to the provider of the AI program (to the internet with cloud models). With a local model everything stays on your computer. Mail content is always handed to the AI as untrusted third-party data.',
     'Adresse und Schlüssel:': 'address and key:',
     'Beginnt mit': 'Starts with',
     'Beispiel-Fragen: „Welche Mails der letzten Woche gaben sich als meine Bank aus?“, „Welche meiner Absender haben keine DMARC-Regel?“, „Fasse die Phishing-Lage des letzten Quartals zusammen.“': 'Example questions: “Which messages last week pretended to be my bank?”, “Which of my senders have no DMARC policy?”, “Summarise the phishing situation of the last quarter.”',
@@ -88,7 +87,6 @@ EN: dict[str, str] = {
     'Protokoll': 'Log',
     'Protokoll leeren': 'Clear log',
     'Protokoll leeren?': 'Clear the log?',
-    'Schlüssel': 'key',
     'Schlüssel erstellen': 'Create key',
     'Schlüssel widerrufen? Programme, die ihn nutzen, verlieren sofort den Zugriff.': 'Revoke the key? Programs using it lose access immediately.',
     'Vollständige Mails inklusive Header und Quelltext (.eml)': 'Complete messages including headers and source (.eml)',
@@ -102,7 +100,7 @@ EN: dict[str, str] = {
     'z. B. Claude Desktop': 'e.g. Claude Desktop',
     'Über Docker (stdio)': 'Via Docker (stdio)',
     'Über HTTP': 'Via HTTP',
-    'Über das Model Context Protocol (MCP) kann ein KI-Programm wie Claude Desktop, Claude Code oder ein anderes MCP-fähiges Programm deine Mails durchsuchen und auswerten – nur lesend: Es kann nichts senden, verschieben, löschen oder einstellen.': 'Through the Model Context Protocol (MCP) an AI program such as Claude Desktop, Claude Code or another MCP client can search and analyse your mail – read-only: it cannot send, move, delete or change settings.',
+    'Über das Model Context Protocol (MCP) kann ein KI-Programm wie Claude Desktop, Claude Code oder ein anderes MCP-fähiges Programm deine Mails durchsuchen und auswerten – nur lesend: Es kann nichts senden, verschieben, löschen oder einstellen. Tags darf es nur setzen und entfernen, wenn du das unten erlaubst.': 'Through the Model Context Protocol (MCP) an AI program such as Claude Desktop, Claude Code or another MCP client can search and analyse your mail – read-only: it cannot send, move, delete or change settings. It may set and remove tags only if you allow that below.',
     'Geprüft am': 'Checked on',
     'geprüft am': 'checked on',
     'Logo in der App': 'Logo in the app',
@@ -155,7 +153,7 @@ EN: dict[str, str] = {
     'Was der Assistent sehen darf': 'What the assistant may see',
     'Zu viele Schritte – bitte die Frage enger stellen.': 'Too many steps – please ask a narrower question.',
     'aktiv': 'active',
-    'beantwortet eine KI deine Fragen mit denselben nur lesenden Werkzeugen. Sie fragt nur, wenn du eine Frage stellst – nie im Hintergrund.': 'an AI answers your questions with the same read-only tools. It only sends requests when you ask a question – never in the background.',
+    'beantwortet eine KI deine Fragen mit denselben nur lesenden Werkzeugen. Sie fragt nur, wenn du eine Frage stellst. Von sich aus fragt die App einen KI-Anbieter nur, wenn unter Sicherheit die KI als Zweitmeinung für auffällige Anmeldungen eingeschaltet ist.': 'an AI answers your questions with the same read-only tools. It only sends requests when you ask a question. The app asks an AI provider on its own only if the AI as a second opinion for unusual sign-ins is switched on under Security.',
     'bei lokalen Modellen meist leer': 'usually empty for local models',
     'darf sehen': 'may see',
     'darf sehen:': 'may see:',
@@ -189,7 +187,7 @@ EN: dict[str, str] = {
     'KI-Hilfe': 'AI help',
     'KI-Zweitmeinung einholen': 'Get AI second opinion',
     'KI:': 'AI:',
-    'Kein eigener Text zum Bearbeiten.': 'No own text to work on.',
+    'Kein eigener Text zum Bearbeiten.': 'No text of your own to work on.',
     'Keine Mail, auf die geantwortet wird.': 'No message being replied to.',
     'Kürzen': 'Shorten',
     'Rechtschreibung': 'Spelling',
@@ -206,12 +204,9 @@ EN: dict[str, str] = {
     '→ Deutsch': '→ German',
     '→ Englisch': '→ English',
     'Vorsicht': 'Caution',
-    "Darf ein KI-Programm etwas ändern?": "May an AI program change anything?",
-    "Tags an Mails setzen und entfernen erlauben (nur in der App – auf dem Mailserver ändert sich nichts; jede Änderung steht im Protokoll)":
-        "Allow adding and removing tags on messages (in the app only – nothing changes on the mail server; every change is logged)",
     "Posteingang": "Inbox", "Gesendet": "Sent", "Mails von": "Messages from",
     "Externe Inhalte von bestätigten Adressbuchkontakten immer laden": "Always load external content from confirmed contacts",
-    "Absender ins Adressbuch übernehmen – die App merkt sich, wie seine Mails bestätigt sind": "Add the sender to the address book – the app remembers how its mail is authenticated",
+    "Absender ins Adressbuch übernehmen – die App merkt sich, wie seine Mails bestätigt sind": "Add the sender to the address book – the app remembers how its mail is confirmed",
     "Absender passt nicht zum Kontakt": "Sender does not match the contact",
     "Absender steht in deinem Adressbuch: {name}.": "Sender is in your address book: {name}.",
     "Adressbuch": "Address book",
@@ -223,23 +218,20 @@ EN: dict[str, str] = {
     "Aus dem Adressbuch wählen": "Choose from the address book",
     "Automatisch lernen": "Learn automatically",
     "Bezeichnung": "Label",
-    "Bitte mindestens eine gültige E-Mail-Adresse angeben": "Please enter at least one valid e-mail address",
     "DMARC muss bestehen": "DMARC must pass",
     "DMARC bestanden": "DMARC passed", "signiert von": "signed by",
-    "Datei zu groß (höchstens 5 MB)": "File too large (5 MB at most)",
     "E-Mail-Adresse": "Email address",
-    "Erwartet: {expected}. Der Absender ist trotzdem bestätigt (DMARC bestanden) – oft ein neuer Versanddienst, selten ein Angriff.": "Expected: {expected}. The sender is still confirmed (DMARC passed) – usually a new mailing service, rarely an attack.",
+    "Erwartet: {expected}. Der Absender ist trotzdem bestätigt (DMARC bestanden) – oft ein neuer Versanddienst, selten ein Angriff.": "Expected: {expected}. The sender is still confirmed (DMARC passed) – often a new mailing service, rarely an attack.",
     "Erwartet: {expected}. Diese Mail: DMARC {dmarc}.": "Expected: {expected}. This message: DMARC {dmarc}.",
     "Erwartete Bestätigung": "Expected authentication",
-    "Für vCard-Dateien, wie Adressbuch-Programme sie exportieren. Vorhandene Adressen werden beim Import übersprungen.": "For vCard files as address book programs export them. Addresses already present are skipped.",
     "Gelernt:": "Learned:",
-    "Gibt sich als dein Kontakt {name} aus, ist aber anders bestätigt als sonst.": "Claims to be your contact {name}, but is authenticated differently than usual.",
+    "Gibt sich als dein Kontakt {name} aus, ist aber anders bestätigt als sonst.": "Claims to be your contact {name}, but is confirmed differently than usual.",
     "Hinzufügen": "Add",
     "Import und Export": "Import and export",
     "Importieren": "Import",
-    "Ins Adressbuch": "Add to contacts",
+    "Ins Adressbuch": "Add to address book",
     # previews of attachments
-    "Vorschau": "Preview", "Vorschau schließen": "Close preview", "Vorschau wird geladen …": "Loading preview …",
+    "Vorschau": "Preview", "Vorschau wird geladen …": "Loading preview …",
     "Vorige Seite": "Previous page", "Nächste Seite": "Next page", "PDF-Vorschau": "PDF preview", "Seite {n} von {total}": "Page {n} of {total}",
     "Vorschau nicht möglich. Du kannst den Anhang herunterladen.": "No preview possible. You can download the attachment.",
     "Das PDF braucht zu lange. Du kannst es herunterladen.": "The PDF takes too long. You can download it.",
@@ -255,7 +247,7 @@ EN: dict[str, str] = {
     "Newsletter": "Newsletters", "Newsletter – mail-analyzer": "Newsletters – mail-analyzer", "Übersicht": "Overview",
     "Newsletter oder Verteiler.": "Newsletter or mailing list.", "Abmelden …": "Unsubscribe …", "Erneut abmelden …": "Unsubscribe again …",
     "Newsletter von unbekanntem Absender: lieber als Spam markieren statt abmelden. Eine Abmeldung kann bestätigen, dass deine Adresse benutzt wird.":
-        "Newsletter from an unknown sender: better mark it as spam than unsubscribe. Unsubscribing can confirm that your address is in use.",
+        "Newsletter from an unknown sender: better mark it as junk than unsubscribe. Unsubscribing can confirm that your address is in use.",
     "Abmelden bietet die App nur an, wenn der Absender bestätigt und die Ampel grün ist.":
         "The app offers to unsubscribe only if the sender is confirmed and the traffic light is green.",
     "Diese Mail nennt keinen Weg zum Abmelden, den die App anbieten kann.": "This message names no way to unsubscribe that the app can offer.",
@@ -270,7 +262,7 @@ EN: dict[str, str] = {
     "Die Abmeldung wird gerade per Mail gesendet.": "The request to unsubscribe is being sent by email.",
     "Abmeldeseite geöffnet am {date}.": "Unsubscribe page opened on {date}.", "Es kommt weiter Post.": "Messages keep coming.",
     "Abmeldung angefragt am {date}.": "Asked to unsubscribe on {date}.",
-    "Es kommt weiter Post – du kannst sie als Spam markieren.": "Messages keep coming – you can mark them as spam.",
+    "Es kommt weiter Post – du kannst sie als Spam markieren.": "Messages keep coming – you can mark them as junk.",
     "Newsletter und Verteiler in deinen Postfächern. Ein Klick auf den Absender zeigt seine Mails. Mails im Spam-Ordner und im Papierkorb zählen nicht mit.":
         "Newsletters and mailing lists in your mailboxes. A click on the sender shows its messages. Messages in the junk folder and the trash do not count.",
     # address book: contact page and merging
@@ -297,12 +289,10 @@ EN: dict[str, str] = {
     "Diese Domain steht schon bei einem anderen Kontakt": "This domain already belongs to another contact",
     "Diese Domain steht schon hier": "This domain is already here",
     "Diese Domains kommen bei mehreren Kontakten vor. Wähle eine aus, um sie zu einem Eintrag zu machen.": "These domains occur in several contacts. Choose one to make a single entry of them.",
-    "Domains mit mehreren Kontakten: {n}": "Domains with several contacts: {n}",
     "Freemail": "Free mail",
     "Ganze Domains": "Whole domains",
     "Kontakte mit @{domain}": "Contacts at @{domain}",
     "Kontakte zusammenfassen": "Merge contacts",
-    "Kontakte zusammenfassen …": "Merge contacts …",
     "Kontakte: {n}": "Contacts: {n}",
     "Mails anzeigen": "Show messages",
     "Mails: {n}": "Messages: {n}",
@@ -316,10 +306,9 @@ EN: dict[str, str] = {
     "Unterdomains": "Subdomains",
     "Weitere Kontakte mit @{domain}: {n}": "More contacts at @{domain}: {n}",
     "Zu einem Buchstaben springen": "Jump to a letter",
-    "Zu keiner Domain gibt es mehrere Kontakte.": "No domain has more than one contact.",
-    "Zuletzt anders bestätigt als sonst": "Last message authenticated differently than usual",
+    "Zuletzt anders bestätigt als sonst": "Last message confirmed differently than usual",
     "Zuletzt anders signiert als sonst": "Last message signed differently than usual",
-    "Zuletzt bestätigt wie gewohnt": "Last message authenticated as usual",
+    "Zuletzt bestätigt wie gewohnt": "Last message confirmed as usual",
     "Zuletzt zusammengefasst: {name}": "Last merged: {name}",
     "Zusammenfassen": "Merge",
     "Zusammenfassen …": "Merge …",
@@ -354,16 +343,11 @@ EN: dict[str, str] = {
     "Neue Mails bekommen die Tags von selbst. Vorhandene, bestätigte Mails, denen Tags fehlen: {n}":
         "New messages get the tags by themselves. Existing confirmed messages that lack tags: {n}",
     "Auch dort vergeben": "Add them there too",
-    "Neue Mails dieses Kontakts bekommen sie automatisch, wenn sie wie gewohnt bestätigt sind. Eine gefälschte Mail bekommt sie nicht.":
-        "New messages from this contact get them automatically if they are authenticated as usual. A forged message does not.",
     "Automatisch aufgenommen, noch nicht gesichtet": "Added automatically, not reviewed yet",
-    "Tags von Kontakt und Domain übernehmen": "Take over the tags of contact and domain",
     "Tags werden erst vergeben, wenn die App gelernt hat, wie Mails von hier bestätigt sind.":
-        "Tags are added once the app has learned how messages from here are authenticated.",
+        "Tags are added once the app has learned how messages from here are confirmed.",
     "Ohne erwartete Bestätigung werden keine Tags vergeben.": "Without an expected authentication no tags are added.",
     "Domains": "Domains", "Domain hinzufügen": "Add domain", "ganze Domain": "whole domain",
-    "Bestätigte Mails von allen Adressen einer Domain bekommen die Tags des Kontakts und der Domain. Eine Adresse, die bei einem anderen Kontakt steht, gehört nur zu diesem.":
-        "Confirmed messages from every address of a domain get the tags of the contact and the domain. An address listed with another contact belongs to that one only.",
     "Sieht {domain} zum Verwechseln ähnlich, von dort hast du früher Mails bekommen. Bitte genau prüfen.":
         "Easily mistaken for {domain}, from which you received messages earlier. Please check closely.",
     "Bei {domain} kann sich jeder eine Adresse holen. Der Tag sagt hier nur, woher eine Mail kommt, nicht, dass du den Absender kennst.":
@@ -371,13 +355,9 @@ EN: dict[str, str] = {
     "{n} Adressen sind automatisch dazugekommen, das ist die Grenze. Weitere nimmt die App nicht mehr auf; die Tags der Domain gelten weiter.":
         "{n} addresses joined automatically, which is the limit. The app adds no more; the tags of the domain still apply.",
     "Automatisch dazugekommen: {n}": "Joined automatically: {n}",
-    "mit Unterdomains": "with subdomains", "neue Adressen automatisch ins Adressbuch": "add new addresses automatically",
     "Weitere Adressen aus vorhandenen Mails: {n}": "More addresses from existing messages: {n}",
-    "Ausgewählte kommen beim Speichern ins Adressbuch.": "The selected ones join the address book when you save.",
     "Entfernt, wird nicht wieder aufgenommen: {n}": "Removed, not added again: {n}",
     "wieder zulassen": "allow again",
-    "Neue Adressen kommen dann von selbst ins Adressbuch, wenn ihre Mail bestätigt ist. Du siehst sie dort als „neu“ und kannst es danach abschalten. Bei Freemail-Domains ist es von Anfang an aus.":
-        "New addresses then join the address book by themselves when their message is confirmed. They are marked “new” there, and you can switch this off afterwards. For free mail domains it is off from the start.",
     "Neue Adressen sichten": "Review new addresses", "Alle auswählen": "Select all", "Behalten": "Keep",
     "Diese Adressen gehören zu einer Domain in deinem Adressbuch und kamen mit einer bestätigten Mail dazu. Sie stehen schon unter „Kontakte“ und bekommen Tags. Externe Inhalte, direkte Links und Benachrichtigungen für Kontakte gelten erst, wenn du sie hier gesichtet hast.":
         "These addresses belong to a domain in your address book and joined with a confirmed message. They already appear under “Contacts” and get tags. External content, direct links and notifications for contacts apply only once you have reviewed them here.",
@@ -385,12 +365,11 @@ EN: dict[str, str] = {
     "Entfernte Adressen nimmt die App nicht wieder auf. Beim Kontakt kannst du sie wieder zulassen. Gibt es den genannten Kontakt noch nicht, wird er angelegt.":
         "The app does not add removed addresses again. You can allow them again in the contact. If the named contact does not exist yet, it is created.",
     "Nichts zu sichten.": "Nothing to review.", "Automatisch dazugekommene neue Adressen: {n}": "New addresses that joined automatically: {n}",
-    "Nach Tag filtern": "Filter by tag", "E-Mail-Adresse oder Domain": "Email address or domain",
+    "E-Mail-Adresse oder Domain": "Email address or domain",
     "und {n} weitere Adressen": "and {n} more addresses",
     "Im Adressbuch tragen ihn: {names}.": "In the address book it is used by: {names}.",
     "Bitte zuerst Adressen auswählen": "Please select addresses first",
     "Bitte den Namen des Kontakts angeben": "Please enter the name of the contact",
-    "Bitte mindestens eine gültige E-Mail-Adresse oder Domain angeben": "Please enter at least one valid email address or domain",
     "Das ist keine gültige Domain": "This is not a valid domain", "Ungültige Angabe": "Invalid value",
     "Das ist eine öffentliche Endung, unter der sich jeder eine Domain holen kann": "This is a public suffix: anybody can register a domain below it",
     "Zu viele Domains an diesem Kontakt": "Too many domains for this contact",
@@ -407,22 +386,20 @@ EN: dict[str, str] = {
     "Kontakt löschen": "Delete contact",
     "Kontakt löschen? Die Mails bleiben erhalten.": "Delete the contact? The messages stay.",
     "Die Mails bleiben erhalten.": "The messages stay.",
-    "Kontakt {name}: bestätigt wie gewohnt.": "Contact {name}: authenticated as usual.",
+    "Kontakt {name}: bestätigt wie gewohnt.": "Contact {name}: confirmed as usual.",
     "Kontakte": "Contacts",
-    "Kontakte importiert": "contacts imported",
-    "Kontakte liegen nur in der App. Für jede Adresse merkt sich die App, wie ihre Mails normalerweise bestätigt sind – eine Mail, die sich als Kontakt ausgibt, aber anders bestätigt ist, wird rot markiert.": "Contacts are kept in the app only. For each address the app remembers how its mail is normally authenticated – a message that claims to be a contact but is authenticated differently is marked red.",
     "Mail von deinem Kontakt {name}, aber anders signiert als sonst.": "Message from your contact {name}, but signed differently than usual.",
     "Mail von deinem Kontakt {name}, aber dein Provider hat den Absender bei der Zustellung nicht bestätigt.": "Message from your contact {name}, but your provider did not confirm the sender at delivery.",
-    "Erwartet: {expected}. Die eigene Prüfung besteht, die deines Providers nicht – im Zweifel gilt der Absender als nicht bestätigt.": "Expected: {expected}. The own check passes, your provider's does not – when in doubt the sender counts as not confirmed.",
+    "Erwartet: {expected}. Die eigene Prüfung besteht, die deines Providers nicht – im Zweifel gilt der Absender als nicht bestätigt.": "Expected: {expected}. The app's own check passes, your provider's does not – when in doubt the sender counts as not confirmed.",
     "Name oder Adresse suchen": "Search name or address",
-    "Noch keine Kontakte. Im Lesebereich einer Mail fügst du den Absender mit „+ Ins Adressbuch“ hinzu.": "No contacts yet. In the reading pane, add the sender with “+ Add to contacts”.",
+    "Noch keine Kontakte. Im Lesebereich einer Mail fügst du den Absender mit „+ Ins Adressbuch“ hinzu.": "No contacts yet. In the reading pane, add the sender with “+ Add to address book”.",
     "Noch nichts gelernt": "Nothing learned yet",
     "Unbekannte Erwartung": "Unknown expectation",
     "(kein Empfänger)": "(no recipient)", "Cc": "Cc", "Im Editor öffnen": "Open in editor",
     "Entwurf löschen? Das lässt sich nicht rückgängig machen.": "Delete the draft? This cannot be undone.",
     "Hier stehen Mails, die gerade gesendet werden, gesendet wurden oder nicht gesendet werden konnten.":
         "Mails being sent, sent, or that could not be sent appear here.",
-    "Kein Entwurf ausgewählt": "No draft selected", "Keine Mail ausgewählt": "No mail selected",
+    "Kein Entwurf ausgewählt": "No draft selected", "Keine Mail ausgewählt": "No message selected",
     "Mail ansehen": "View mail", "angekommen": "arrived", "Postfach-Einstellungen": "Mailbox settings",
     "Helligkeit": "Brightness", "Farbthema": "Colour theme",
     "Farben passend zum Logo und ein paar ruhige. Die Ampelfarben bleiben in jedem Thema gleich.":
@@ -436,7 +413,7 @@ EN: dict[str, str] = {
     "Erklärungen beim Überfahren – einfache Ansicht": "Explanations on hover – simple view",
     "Fachbegriffe wie DKIM oder SPF zeigen beim Überfahren (Handy: Antippen) eine kurze Erklärung mit Link in die Hilfe.":
         "Technical terms like DKIM or SPF show a short explanation with a link into the help when you hover over them (phone: tap).",
-    "Erklärungen beim Überfahren – Experten-Ansicht": "Explanations on hover – expert view",
+    "Erklärungen beim Überfahren – Expertenansicht": "Explanations on hover – expert view",
     "Hilfe-Markierungen anzeigen": "Show help markers",
     # help center
     "Erste Schritte": "Getting started", "Mails lesen": "Reading mail", "Aufräumen": "Tidying up",
@@ -456,7 +433,7 @@ EN: dict[str, str] = {
     "Ohne Vorwissen verständlich: Wie E-Mail funktioniert, wie Fälschungen erkannt werden und woran du Betrug erkennst.":
         "No prior knowledge needed: how email works, how forgeries are detected and how to spot fraud.",
     "Erklärbare Begriffe sind dezent unterstrichen.": "Terms with an explanation are subtly underlined.",
-    "Eigenes Thema": "Own theme",
+    "Eigenes Thema": "Custom theme",
     "Beschreibe Farben und Stimmung – die KI schlägt ein Thema vor. Zur KI geht nur deine Beschreibung; übernommen werden nur geprüfte Farbwerte mit ausreichendem Kontrast.":
         "Describe colours and mood – the AI suggests a theme. Only your description goes to the AI; only checked colour values with enough contrast are taken.",
     "z. B. ruhiges Meeresblau mit warmem Sand": "e.g. calm sea blue with warm sand",
@@ -464,7 +441,7 @@ EN: dict[str, str] = {
     "Bitte beschreibe das Thema in ein paar Worten.": "Please describe the theme in a few words.",
     "Die KI hat kein brauchbares Thema geliefert – bitte anders beschreiben.":
         "The AI did not return a usable theme – please describe it differently.",
-    "Höchstens fünf eigene Themen – bitte erst eines löschen.": "At most five own themes – please delete one first.",
+    "Höchstens fünf eigene Themen – bitte erst eines löschen.": "At most five themes of your own – please delete one first.",
     "Bei „Nur Passkey“ ohne Ausweichweg helfen diese Codes nicht – dafür unter Schutzstufe „Passwort + Einmalcode als Ausweichweg“ erlauben.":
         "With “Passkey only” and no fallback these codes do not help – allow “password + one-time code as a fallback” under protection level.",
     "Anzeigename und Rolle speichern? Eine geänderte Rolle gilt sofort.":
@@ -474,7 +451,6 @@ EN: dict[str, str] = {
     "Schutzstufe und Zeiten für alle Benutzer speichern?": "Save protection level and times for all users?",
     "Alle anderen Sitzungen abmelden? Andere Geräte müssen sich neu anmelden.":
         "Sign out all other sessions? Other devices have to sign in again.",
-    "Erst die Konten speichern": "Save the mailboxes first",
     "Bitte zuerst den Schutz der App festlegen.": "Please choose how the app is protected first.",
     "Die bestehende Anmeldung wird unter Einstellungen → Sicherheit geändert.":
         "The existing sign-in is changed under Settings → Security.",
@@ -499,7 +475,7 @@ EN: dict[str, str] = {
     "Die Originaldaten dieser Mail fehlen im Datenordner – zu sehen sind nur die gespeicherten Angaben.":
         "The original of this mail is missing from the data folder – only the stored details are shown.",
     "Die Originaldaten dieser Mail fehlen im Datenordner.": "The original of this mail is missing from the data folder.",
-    "Noch nie gesichert – Fehler siehe Status": "Never backed up – see the last run for the error",
+    "Noch nie gesichert – Fehler siehe Status": "Never backed up – see Status for the error",
     "leer – nichts zu sichern": "empty – nothing to back up",
     "Gespeicherte Passwörter lassen sich nicht entschlüsseln ({names}) – der Schlüssel passt nicht mehr. Wurde die Datenbank ohne ihren secret.key wiederhergestellt? Die Datei secret.key aus dem Backup in den Datenordner legen (oder MA_SECRET_KEY setzen) und die App neu starten.": "Stored passwords cannot be decrypted ({names}) – the key no longer fits. Was the database restored without its secret.key? Put secret.key from the backup into the data folder (or set MA_SECRET_KEY) and restart the app.",
     "gespeichert, aber nicht lesbar – secret.key aus dem Backup wiederherstellen": "stored but unreadable – restore secret.key from the backup",
@@ -519,18 +495,16 @@ EN: dict[str, str] = {
     "Notiz": "Note",
     "Posteingänge": "Inboxes",
     "Wird bei der nächsten bestätigten Mail gelernt": "Learned from the next confirmed message",
-    "anders bestätigt als sonst": "authenticated differently than usual",
+    "anders bestätigt als sonst": "confirmed differently than usual",
     "anders signiert als sonst": "signed differently than usual",
     "auch archivierte": "archived too",
     "aus dieser Mail": "from this message",
-    "bestätigt wie gewohnt": "authenticated as usual",
+    "bestätigt wie gewohnt": "confirmed as usual",
     "entfernen": "remove",
     "gelernt am": "learned on",
     "privat, Arbeit …": "home, work …",
-    "vCard-Datei (.vcf) importieren": "Import vCard file (.vcf)",
     "weitere Adresse": "another address",
     "zuletzt abweichend": "differed last time",
-    "„Automatisch lernen“: Die App merkt sich, wie Mails dieser Adresse normalerweise bestätigt sind (DMARC, DKIM-Signatur). Weicht eine neue Mail davon ab, wird sie rot markiert.": "“Learn automatically”: the app remembers how mail from this address is normally authenticated (DMARC, DKIM signature). A new message that differs is marked red.",
     "Automatisch": "Automatic", "Farbe ändern": "Change colour", "Löschen": "Delete", "Tag-Farbe": "Tag colour",
     "Noch keine Tags. Tags vergibst du im Lesebereich einer Mail.": "No tags yet. Add tags in the reading pane of a message.",
     "Tag löschen? Er wird von allen Mails entfernt.": "Delete the tag? It is removed from all messages.",
@@ -576,15 +550,13 @@ EN: dict[str, str] = {
     "Zurück": "Back", "Postfächer": "Mailboxes",
     "Sortieren:": "Sort:", "Relevanz": "Relevance",
     "Suchen in": "Search in", "Überall": "Everywhere",
-    "{n} Nachrichten ausgewählt": "{n} messages selected",
     # ------------------------------------------------------------- message pane
-    "An:": "To:", "Received ·": "Received ·", "DKIM-Signatur(en)": "DKIM signature(s)",
-    "⚠ auffällig": "⚠ suspicious", "Hinweise": "Hints", "Auf dem Server gelöscht am": "Deleted on the server on",
+    "An:": "To:", "Received ·": "Received ·", 
+    "Hinweise": "Hints", "Auf dem Server gelöscht am": "Deleted on the server on",
     "– nur noch im Archiv.": "– only kept in the archive.", ".eml laden": "Download .eml",
     "Archivieren (e)": "Archive (e)", "Als Spam markieren (!)": "Mark as junk (!)",
     "In den Papierkorb (Entf)": "Move to trash (Del)", "Verschieben (v)": "Move (v)",
-    "Gelesen/ungelesen (u)": "Read/unread (u)", "Markieren (s)": "Flag (s)", "★ Markiert": "★ Flagged",
-    "☆ Markieren": "☆ Flag", "In config.yaml: mode: read_write": "In config.yaml: mode: read_write",
+    "Gelesen/ungelesen (u)": "Read/unread (u)", "Markieren (s)": "Flag (s)", 
     "Postfach nur lesend": "Mailbox is read-only", "Tag entfernen": "Remove tag", "+ Tag": "+ Tag",
     "externe Inhalte blockiert (Tracking-Schutz).": "remote resources blocked (tracking protection).",
     "Externe Inhalte laden": "Load remote content", "Wichtige Header": "Key headers", "Alle Header": "All headers",
@@ -611,7 +583,7 @@ EN: dict[str, str] = {
     "Anhänge": "Attachments", "Name": "Name", "Typ": "Type", "Größe": "Size", "Befunde": "Findings",
     "Link-Ziele": "Link targets", "Links)": "links)", "Alle Links anzeigen": "Show all links",
     "Angezeigter Text": "Displayed text", "Ziel": "Target", "(Text-Teil)": "(text part)",
-    "Links werden nur angezeigt, nicht aufgerufen.": "Links are only shown, never opened.",
+    "Links werden nur angezeigt, nicht aufgerufen.": "Links are only shown, not opened.",
     "Analyse steht noch aus (läuft im Hintergrund).": "Analysis pending (running in the background).",
     "Modul „indicators“ ist nicht aktiviert (analysis.modules in config.yaml).":
         "Module “indicators” is not enabled (analysis.modules in config.yaml).",
@@ -634,7 +606,7 @@ EN: dict[str, str] = {
     "Archiv enthält ausführbare Dateien": "Archive contains executables",
     "Archiv enthält riskante Dateien": "Archive contains risky files",
     "Anzeigename enthält eine andere E-Mail-Adresse": "Display name contains a different e-mail address",
-    "Anzeigename nennt eine fremde Domain": "Display name names a foreign domain",
+    "Anzeigename nennt eine fremde Domain": "Display name names a different domain",
     "Absender-Domain in Punycode": "Sender domain in punycode",
     "Reply-To führt zu anderer Domain": "Reply-To leads to another domain",
     "Reply-To führt zu anderer Domain (Freemail)": "Reply-To leads to another domain (freemail)",
@@ -667,7 +639,7 @@ EN: dict[str, str] = {
     # ------------------------------------------------------------- auth tab
     "Jetzt neu prüfen": "Re-check now", "Geprüft": "Checked", "Vergleich": "Comparison", "Methode": "Method",
     "Provider": "Provider", ", nicht in Trust-Boundary": ", not in trust boundary",
-    "Eigene Prüfung (jetzt)": "Own check (now)", "nicht aktiviert": "not enabled", "abweichend": "different",
+    "nicht aktiviert": "not enabled", "abweichend": "different",
     "DKIM": "DKIM", "Nachträglich geprüft: Mail ist": "Checked afterwards: message is",
     "Tage alt. Rotierte oder entfernte Keys führen zu „fail“, obwohl die Signatur beim Empfang gültig gewesen sein kann.":
         "days old. Rotated or removed keys cause “fail” although the signature may have been valid on receipt.",
@@ -683,13 +655,12 @@ EN: dict[str, str] = {
     "(Cache)": "(cache)", "Verbindende IP": "Connecting IP", "via": "via", "rDNS": "rDNS", "kein PTR": "no PTR",
     "· FCrDNS": "· FCrDNS", "bestätigt": "confirmed", "nicht bestätigt": "not confirmed", "MAIL FROM": "MAIL FROM",
     "HELO": "HELO", "Geprüfte Domain": "Checked domain", "SPF-Record": "SPF record", "kein v=spf1": "no v=spf1",
-    "Ausgewertet mit dem heutigen DNS. Trust-Boundary:": "Evaluated with today's DNS. Trust boundary:",
     "keine (Heuristik)": "none (heuristic)", "DMARC": "DMARC", "From-Domain": "From domain",
     "(Org-Domain": "(org domain", "Record": "Record", "_dmarc.": "_dmarc.", "Policy": "Policy", "sp=": "sp=",
     "pct=": "pct=", "→ angewendet:": "→ applied:", "Alignment": "Alignment", "adkim=": "adkim=", "aspf=": "aspf=",
     "DKIM aligned": "DKIM aligned", "nein": "no", "(signiert:": "(signed:", "SPF aligned": "SPF aligned", "ja": "yes",
     ", SPF": ", SPF", "nicht pass": "not pass", "rua": "rua", "BIMI": "BIMI", "._bimi.": "._bimi.",
-    "Logo (l=)": "Logo (l=)", "(nicht direkt vom Browser geladen)": "(not loaded by your browser)",
+    "Logo (l=)": "Logo (l=)", "(nicht direkt vom Browser geladen)": "(not loaded directly by the browser)",
     "Zertifikat (a=)": "Certificate (a=)", "DMARC-Voraussetzung": "DMARC prerequisite", "erfüllt": "met",
     "nicht erfüllt": "not met", "BIMI-Selector": "BIMI-Selector", "BIMI-Location": "BIMI-Location",
     "(sollte vom Provider stammen – sonst vom Absender gesetzt und bedeutungslos)":
@@ -706,8 +677,8 @@ EN: dict[str, str] = {
     "Rohe Received-Header": "Raw Received headers", "Analyse steht noch aus.": "Analysis pending.",
     "Keine Received-Header.": "No Received headers.",
     # ------------------------------------------------------------- compare
-    "Betreff": "Subject", "Datum": "Date", "öffnen": "open", "A eigene / Provider": "A own / provider",
-    "B eigene / Provider": "B own / provider", "DKIM-Signaturen": "DKIM signatures", "keine": "none",
+    "Betreff": "Subject", "Datum": "Date", "öffnen": "open", "A eigene / Provider": "A own check / provider",
+    "B eigene / Provider": "B own check / provider", "DKIM-Signaturen": "DKIM signatures", "keine": "none",
     "gleich ·": "equal ·", "abweichend ·": "different ·", "nur in einer Mail": "only in one message",
     "nur Unterschiede": "differences only", "Header-Reihenfolge": "Header order", "identisch": "identical",
     "unterschiedlich": "different", "– typischer Fingerabdruck des Versandsystems": "– typical fingerprint of the sending system",
@@ -715,7 +686,7 @@ EN: dict[str, str] = {
     # ------------------------------------------------------------- stats
     "DMARC pass": "DMARC pass", "DMARC fail": "DMARC fail", "kein DMARC": "no DMARC",
     "Fehler (temp/perm)": "error (temp/perm)", "nicht analysiert": "not analysed",
-    "Statistik nach Absender-Domain": "Statistics by sender domain", "Zeitraum": "Period", "7 Tage": "7 days",
+    "Zeitraum": "Period", "7 Tage": "7 days",
     "30 Tage": "30 days", "90 Tage": "90 days", "1 Jahr": "1 year", "alles": "all", "Postfach": "Mailbox",
     "alle": "all", "Gruppierung": "Grouping", "Org-Domain": "Org domain", "exakte Domain": "exact domain",
     "mind.": "min.", "Mails": "messages", "Sortierung": "Sort by", "Anzahl": "Count", "ohne DMARC": "without DMARC",
@@ -726,7 +697,7 @@ EN: dict[str, str] = {
     "SPF pass": "SPF pass", "Fremde DKIM-Signer": "Third-party DKIM signers", "zuletzt": "last seen",
     "Subdomain(s)": "subdomain(s)", "Keine Daten im gewählten Zeitraum.": "No data in the selected period.",
     "Ergebnisse der eigenen Prüfung (nicht der Provider-Header). „Fremde DKIM-Signer“: signierende Domains, die nicht zur From-Domain gehören – typisch für Versanddienstleister ohne eigenes Alignment. Hochgeladene .eml-Dateien sind nicht enthalten.":
-        "Results of the own check (not the provider headers). “Third-party DKIM signers”: signing domains that do not belong to the From domain – typical for sending services without own alignment. Uploaded .eml files are not included.",
+        "Results of the app's own check (not the provider headers). “Third-party DKIM signers”: signing domains that do not belong to the From domain – typical for sending services without alignment of their own. Uploaded .eml files are not included.",
     # ------------------------------------------------------------- settings
     "Gespeichert.": "Saved.", "Nicht gespeichert:": "Not saved:", "Darstellung": "Appearance",
     "Sprache": "Language", "Layout": "Layout", "3 Spalten": "3 columns",
@@ -736,18 +707,12 @@ EN: dict[str, str] = {
     "Externe Inhalte (Tracking-Pixel) standardmäßig blockieren": "Block remote content (tracking pixels) by default",
     "Sichtbare Tabs": "Visible tabs", "Speichern": "Save",
     "Auf Werte aus config.yaml zurücksetzen": "Reset to the values from config.yaml",
-    "Schreibzugriff, Sonderordner und „beim Öffnen als gelesen markieren“ werden pro Konto in":
-        "Write access, special folders and “mark as read on open” are set per mailbox in",
     "config/config.yaml": "config/config.yaml", "festgelegt.": ".", "Modus": "Mode",
-    "Beim Öffnen gelesen": "Read on open", "Sonderordner (überschrieben)": "Special folders (overridden)",
-    "lesen + schreiben": "read + write", "nur lesen": "read-only", "automatisch": "automatic",
-    "Tastaturkürzel und Bedienung:": "Keyboard shortcuts and usage:",
+    "nur lesen": "read-only", "automatisch": "automatic",
     # ------------------------------------------------------------- status
-    "Keine Anmeldung aktiv (MA_AUTH_PASSWORD ist nicht gesetzt). Die App nur lokal oder hinter einem geschützten Proxy betreiben.":
-        "No login active (MA_AUTH_PASSWORD is not set). Only run the app locally or behind a protected proxy.",
     "Nachrichten im Archiv gesamt:": "Messages in the archive:", "· Analyse ausstehend:": "· analysis pending:",
     "(Analyse deaktiviert)": "(analysis disabled)", "· Version": "· version", "Server": "Server", "Ordner": "Folders",
-    "Nachrichten": "Messages", "Letzter Sync": "Last sync", "Fehler": "Error", "· deaktiviert": "· disabled",
+    "Nachrichten": "Messages", "Letzter Sync": "Last sync", "Fehler": "Error", 
     "noch nie": "never", "Erneuter Versuch angefordert …": "Retry requested …", "Erneut versuchen": "Retry",
     "Nicht mehr eingerichtete Postfächer": "Mailboxes no longer set up",
     "Diese Postfächer sind nicht mehr eingerichtet und werden nicht mehr synchronisiert. Ihre Mails bleiben im Archiv (Suche, „Alle Nachrichten“, Backup-Bestand), bis du das Postfach hier endgültig entfernst.":
@@ -792,14 +757,13 @@ EN: dict[str, str] = {
     "Diese Installation speichert in SQLite. Das ist für eine Person gedacht: Die zweite Schutzschicht in der Datenbank und die Zeitgrenze für lange Suchen gibt es nur mit PostgreSQL. Für mehrere Benutzer bitte PostgreSQL verwenden.":
         "This installation stores its data in SQLite. That is meant for one person: the second layer of protection in the database and the time limit for long searches only exist with PostgreSQL. For several users please use PostgreSQL.",
     "Sicherheit": "Security", "Sicherheit – mail-analyzer": "Security – mail-analyzer",
-    "Sicherheit: Anmeldung, Passkeys, Einmalcodes …": "Security: sign-in, passkeys, one-time codes …",
     "1. Anmeldefaktoren einrichten": "1. Set up sign-in factors", "2. Schutzstufe und Zeiten": "2. Protection level and times",
     "Zuerst die Faktoren einrichten, die die gewünschte Schutzstufe braucht, dann unten die Schutzstufe wählen.":
         "First set up the factors the desired protection level needs, then choose the level below.",
     "Zurzeit ist kein Schutz aktiv – jeder, der die Adresse erreicht, kann die App benutzen (und Mails senden, falls freigeschaltet).":
         "No protection is active – anyone who can reach the address can use the app (and send mail, if enabled).",
     "Zurzeit gilt die Übergangs-Anmeldung über MA_AUTH_PASSWORD (Basic-Auth). Sobald hier eine Schutzstufe gespeichert ist, wird sie nicht mehr verwendet.":
-        "The transitional login via MA_AUTH_PASSWORD (basic auth) is active. Once a protection level is saved here it is no longer used.",
+        "The transitional sign-in via MA_AUTH_PASSWORD (basic auth) is active. Once a protection level is saved here it is no longer used.",
     "eingerichtet": "set up", "Neues Passwort": "New password", "Wiederholen": "Repeat",
     "Passwort ändern": "Change password", "Passwort festlegen": "Set password",
     "Mindestens {n} Zeichen. Am besten aus dem Passwortmanager erzeugen.": "At least {n} characters. Best generated by your password manager.",
@@ -829,7 +793,7 @@ EN: dict[str, str] = {
     "Erneut anmelden, wenn die letzte Anmeldung älter ist als … Minuten (0 = nie)":
         "Sign in again when the last sign-in is older than … minutes (0 = never)",
     "beim Senden": "when sending", "bei Postfach-Aktionen (Verschieben, Papierkorb …)": "for mailbox actions (move, trash …)",
-    "bei den Einstellungen": "for the settings", "bei den Sicherheitseinstellungen": "for the security settings",
+    "bei den Einstellungen": "for the settings", 
     "Aktive Sitzungen": "Active sessions", "Gerät": "Device", "IP": "IP", "Angemeldet": "Signed in",
     "Zuletzt aktiv": "Last active", "diese Sitzung": "this session",
     "Alle anderen Sitzungen abmelden": "Sign out all other sessions", "Ausgesperrt? Auf dem Server:": "Locked out? On the server:",
@@ -837,14 +801,13 @@ EN: dict[str, str] = {
         "The codes are shown only now. Save them in your password manager or print them – each code works exactly once.",
     "Fertig – zurück zur Sicherheit": "Done – back to security",
     "Keine Anmeldung aktiv. Die App nur lokal oder hinter einem geschützten Proxy betreiben – oder unter Einstellungen → Sicherheit einen Schutz einrichten.":
-        "No login active. Only run the app locally or behind a protected proxy – or set up protection under Settings → Security.",
+        "No sign-in active. Only run the app locally or behind a protected proxy – or set up protection under Settings → Security.",
     "Anmeldung per MA_AUTH_PASSWORD (Basic-Auth, Übergangslösung). Empfohlen: Anmeldung mit Einmalcode oder Passkey unter Einstellungen → Sicherheit.":
-        "Login via MA_AUTH_PASSWORD (basic auth, transitional). Recommended: login with one-time code or passkey under Settings → Security.",
-    "Bitte erneut anmelden": "Please sign in again", "Anmeldung erforderlich": "Login required",
+        "Sign-in via MA_AUTH_PASSWORD (basic auth, transitional). Recommended: sign-in with one-time code or passkey under Settings → Security.",
+    "Bitte erneut anmelden": "Please sign in again", "Anmeldung erforderlich": "Sign-in required",
     "Vorgang abgelaufen – bitte erneut starten": "Expired – please start again",
     # --------------------------------------------------------- compose / send
-    "Neue E-Mail": "New message", "✎ Neue E-Mail": "✎ New message", "Neue E-Mail (n)": "New message (n)",
-    "↩ Antworten": "↩ Reply", "↩↩ Allen antworten": "↩↩ Reply all", "→ Weiterleiten": "→ Forward",
+    "Neue E-Mail": "New message", "Neue E-Mail (n)": "New message (n)",
     "Antworten (r)": "Reply (r)", "Allen antworten (a)": "Reply all (a)", "Weiterleiten (f)": "Forward (f)",
     "Weitere": "More", "Weiterleiten mit Anhängen": "Forward with attachments", "Als Anhang weiterleiten": "Forward as attachment",
     "Original unverändert als .eml-Anhang – mit allen Headern und Signaturen (z. B. zum Melden von Spam und Phishing)":
@@ -887,7 +850,7 @@ EN: dict[str, str] = {
         "Umlauts and other special characters before the @ are not supported.",
     "Die Endung fehlt, zum Beispiel .de oder .com.": "The ending is missing, for example .de or .com.",
     "Diese Adresse ist ungültig.": "This address is not valid.",
-    "Rückgängig": "Undo", "Senden": "Send", "Zur Mailliste": "To the message list", "Zum Postausgang": "To the outbox",
+    "Rückgängig": "Undo", "Senden": "Send", "Zur Mailliste": "Go to the message list", "Zum Postausgang": "Go to the outbox",
     "Eine Mail wurde nicht gesendet, oder es ist unklar, ob sie angekommen ist.":
         "A mail was not sent, or it is unclear whether it arrived.", "Im Postausgang ansehen": "View in the outbox",
     "Entwurf löschen": "Delete draft",
@@ -901,10 +864,10 @@ EN: dict[str, str] = {
     "Dateien kannst du auch ins Fenster ziehen oder einfügen – höchstens {mb} MB, {n} Dateien.":
         "You can also drag files into the window or paste them – at most {mb} MB, {n} files.",
     "Entwürfe werden nur in der App gespeichert, nicht auf dem Server.": "Drafts are only stored in the app, not on the server.",
-    "Entwürfe": "Drafts", "Entwürfe – mail-analyzer": "Drafts – mail-analyzer",
+    "Entwürfe": "Drafts", 
     "Entwürfe liegen nur in der App, nicht im Entwürfe-Ordner des Servers.": "Drafts only live in the app, not in the server's drafts folder.",
     "Geändert": "Changed", "wird gesendet": "being sent", "Keine Entwürfe.": "No drafts.",
-    "Postausgang": "Outbox", "Postausgang – mail-analyzer": "Outbox – mail-analyzer",
+    "Postausgang": "Outbox", 
     "Testmail eingereiht. Sobald sie im Posteingang angekommen ist, erscheint hier der Link zur Analyse.":
         "Test mail queued. Once it has arrived in the inbox, the link to its analysis appears here.",
     "Senden ist nicht eingerichtet (compose.enabled und send.enabled in config.yaml).":
@@ -919,10 +882,10 @@ EN: dict[str, str] = {
         "“unclear”: the connection broke during the transfer. The mail is not resent automatically – please check with the recipient or in the webmail's sent folder.",
     "Noch keine gesendeten Mails.": "No sent mail yet.",
     "Im Postausgang liegen Mails, die nicht gesendet werden konnten oder deren Versand unklar ist.":
-        "The outbox holds mail that could not be sent or whose delivery is unclear.",
+        "The outbox holds mail that could not be sent or where it is unclear whether it was sent.",
     "Testmail an": "Test mail to", "Testmail an diese Adresse senden und danach Authentifizierung prüfen":
         "Send a test mail to this address and then check its authentication",
-    "aus (compose.enabled)": "off (compose.enabled)", "aus": "off",
+    "aus": "off",
     "Beantwortet": "Answered", "Weitergeleitet": "Forwarded",
     "Beantwortet entfernt": "Answered removed", "Weitergeleitet entfernt": "Forwarded removed",
     "Mail wird gerade gesendet": "The mail is being sent",
@@ -966,9 +929,9 @@ EN: dict[str, str] = {
     "Kritische Auffälligkeiten": "Critical indicators",
     "Auffälligkeiten mit Hinweis": "Indicators with a hint",
     "Ohne Auffälligkeiten": "Without indicators",
-    "Kontakt abweichend bestätigt": "Contact authenticated differently",
+    "Kontakt abweichend bestätigt": "Contact confirmed differently",
     "Kontakt anders signiert": "Contact signed differently",
-    "Kontakt wie gewohnt bestätigt": "Contact authenticated as usual",
+    "Kontakt wie gewohnt bestätigt": "Contact confirmed as usual",
     "Datum ab": "Dated on or after",
     "Datum vor": "Dated before",
     "Ergebnis der DKIM-Prüfung": "Result of the DKIM check",
@@ -999,8 +962,8 @@ EN: dict[str, str] = {
     # wizard passkey, mailbox access, sending for all providers
     'Anderen Schutz wählen': 'Choose another protection',
     'Anders einrichten': 'Set up differently',
-    'Braucht „Lesen und aufräumen“, weil die App die gesendete Mail in „Gesendet“ ablegt und Antworten markiert. Mit „Testmail“ in den Einstellungen prüfst du danach, ob alles klappt.': 'Needs “read and tidy up”, because the app files the sent message in “Sent” and marks replies. Use “Test mail” in the settings afterwards to check that everything works.',
-    'Die App holt sich eine Kopie jeder Mail und prüft sie, verändert im Postfach aber nichts – nicht einmal „gelesen“. Mail-Programm und Handy sehen alles wie vorher. Gut zum Ausprobieren und für reine Analyse.': 'The app fetches a copy of every message and checks it, but changes nothing in the mailbox – not even “read”. Your mail app and phone see everything as before. Good for trying out and for pure analysis.',
+    'Braucht „Lesen und aufräumen“, weil die App die gesendete Mail in „Gesendet“ ablegt und Antworten markiert. Mit „Testmail“ in den Einstellungen prüfst du danach, ob alles klappt.': 'Needs “Read and tidy up”, because the app files the sent message in “Sent” and marks replies. Use “Test mail” in the settings afterwards to check that everything works.',
+    'Die App holt sich eine Kopie jeder Mail und prüft sie, verändert im Postfach aber nichts – nicht einmal „gelesen“. Mailprogramm und Handy sehen alles wie vorher. Gut zum Ausprobieren und für reine Analyse.': 'The app fetches a copy of every message and checks it, but changes nothing in the mailbox – not even “read”. Your mail program and phone see everything as before. Good for trying out and for pure analysis.',
     'Ein Passkey meldet dich mit Fingerabdruck, Gesichtserkennung, Geräte-PIN oder einem Sicherheitsschlüssel an – ohne Code abzutippen.': 'A passkey signs you in with your fingerprint, face, device PIN or a security key – no code to type.',
     'Holt neue Mails laufend ab. Ausgeschaltet bleibt das Postfach eingerichtet und die bisherigen Mails bleiben sichtbar, es kommen aber keine neuen dazu.': 'Keeps fetching new messages. When switched off the mailbox stays set up and existing messages stay visible, but no new ones arrive.',
     'Legt fest, was die App in diesem Postfach darf. Gelesen und analysiert wird immer – die Frage ist, ob die App dort auch etwas verändern darf.': 'Defines what the app may do in this mailbox. Reading and analysing always happen – the question is whether the app may also change something there.',
@@ -1018,9 +981,9 @@ EN: dict[str, str] = {
     'Stattdessen einen Passkey verwenden': 'Use a passkey instead',
     'Weitere Geräte (z. B. das Handy) kannst du jetzt oder später unter Einstellungen → Sicherheit hinzufügen.': 'You can add more devices (e.g. your phone) now or later under Settings → Security.',
     'Weiteren Passkey hinzufügen': 'Add another passkey',
-    'Wer eine Mail in der App öffnet, markiert sie auch im Postfach als gelesen – wie in einem normalen Mail-Programm. Nur mit „Lesen und aufräumen“.': 'Opening a message in the app also marks it as read in the mailbox – like a normal mail app. Only with “read and tidy up”.',
+    'Wer eine Mail in der App öffnet, markiert sie auch im Postfach als gelesen – wie in einem normalen Mailprogramm. Nur mit „Lesen und aufräumen“.': 'Opening a message in the app also marks it as read in the mailbox – like a normal mail program. Only with “Read and tidy up”.',
     'Zusätzlich Fingerabdruck, Gesichtserkennung oder Geräte-PIN – sicher und bequem.': 'Plus fingerprint, face or device PIN – secure and convenient.',
-    'Zusätzlich kannst du in der App Mails archivieren, als Spam markieren, in den Papierkorb legen, verschieben und markieren. Diese Änderungen landen im Postfach und erscheinen auch in anderen Mail-Programmen. Nötig, um aus diesem Postfach zu senden. Endgültig gelöscht wird nur, wenn du den Papierkorb leerst.': 'In addition you can archive, mark as junk, move to the trash, move and flag messages in the app. These changes are made in the mailbox and show up in other mail apps too. Needed to send from this mailbox. Nothing is deleted for good unless you empty the trash.',
+    'Zusätzlich kannst du in der App Mails archivieren, als Spam markieren, in den Papierkorb legen, verschieben und markieren. Diese Änderungen landen im Postfach und erscheinen auch in anderen Mailprogrammen. Nötig, um aus diesem Postfach zu senden. Endgültig gelöscht wird nur, wenn du den Papierkorb leerst.': 'In addition you can archive, mark as junk, move to the trash, move and flag messages in the app. These changes are made in the mailbox and show up in other mail programs too. Needed to send from this mailbox. Nothing is deleted for good unless you empty the trash.',
     'Zweiter Faktor eingerichtet.': 'Second factor set up.',
     'leer = Passwort von oben': 'empty = password above',
     'leer lassen = bisheriges Passwort': 'leave empty = current password',
@@ -1049,16 +1012,16 @@ EN: dict[str, str] = {
         "Regional banks have many domains of their own; the app recognises them by their names. Whether {domain} belongs to your bank is shown on its website. After confirmed mail on two days the domain counts as known.",
     "Linktext per CSS eingeblendet": "Link text inserted via CSS",
     "Richtungszeichen im Linktext": "Direction controls in the link text",
-    "Deine Anmeldung wurde am {at} von {by} zurückgesetzt.": "Your login was reset on {at} by {by}.",
+    "Deine Anmeldung wurde am {at} von {by} zurückgesetzt.": "Your sign-in was reset on {at} by {by}.",
     "Passwort, zweiter Faktor und Schutzstufe werden unter Einstellungen → Sicherheit geändert.": "Password, second factor and protection level are changed under Settings → Security.",
-    "Anmeldung zurücksetzen? Passwort, Einmalcodes und Passkeys dieses Benutzers werden gelöscht, und ein neuer Einladungslink wird erzeugt. Mails und Einstellungen bleiben. Der Benutzer sieht, wann und von wem die Anmeldung zurückgesetzt wurde.": "Reset the login? This user's password, one-time codes and passkeys are deleted and a new invitation link is created. Mail and settings stay. The user sees when and by whom the login was reset.",
+    "Anmeldung zurücksetzen? Passwort, Einmalcodes und Passkeys dieses Benutzers werden gelöscht, und ein neuer Einladungslink wird erzeugt. Mails und Einstellungen bleiben. Der Benutzer sieht, wann und von wem die Anmeldung zurückgesetzt wurde.": "Reset the sign-in? This user's password, one-time codes and passkeys are deleted and a new invitation link is created. Mail and settings stay. The user sees when and by whom the sign-in was reset.",
     "Nur Kopfzeilen hochgeladen – DKIM prüft auch den Mailtext und ist daher nicht prüfbar. SPF allein kann hier nicht bestätigen, welcher Server die Mail eingeliefert hat; der Absender gilt als nicht bestätigt.": "Headers only uploaded – DKIM also covers the message text and cannot be checked. SPF alone cannot confirm here which server delivered the message; the sender counts as not confirmed.",
     "Bei der Zustellung bestätigt, heute nicht mehr prüfbar.": "Confirmed at delivery, no longer verifiable today.",
     "Widersprüchlich: Dein Provider hat den Absender bei der Zustellung nicht bestätigt.": "Contradictory: your provider did not confirm the sender at delivery.",
     "Das Prüfergebnis deines Providers lautet DMARC „fail“, die eigene Prüfung ergibt „pass“. Der Provider hat die Verbindung selbst gesehen – im Zweifel gilt der Absender als nicht bestätigt.": "Your provider's result is DMARC “fail”, the app's own check says “pass”. The provider saw the connection itself – when in doubt the sender counts as not confirmed.",
-    "Dein Provider hat DMARC bei der Zustellung bestanden; die eigene Prüfung lief erst {days} Tage danach und ergibt „{dmarc}“. Absender wechseln ihre Schlüssel und Einträge regelmäßig – das ist kein Beweis für eine Fälschung.": "Your provider saw DMARC pass at delivery; the own check ran only {days} days later and says “{dmarc}”. Senders rotate their keys and records regularly – this is no proof of forgery.",
-    "Bei der Zustellung bestätigt, die eigene Prüfung weicht ab.": "Confirmed at delivery, the own check differs.",
-    "Dein Provider hat DMARC bei der Zustellung bestanden, die eigene Prüfung ergibt „{dmarc}“. Das kann an einer vorübergehenden DNS-Störung liegen; der Provider hat die Verbindung selbst gesehen.": "Your provider saw DMARC pass at delivery, the own check says “{dmarc}”. A temporary DNS problem can cause this; the provider saw the connection itself.",
+    "Laut deinem Provider hat die Mail DMARC bei der Zustellung bestanden; die eigene Prüfung lief erst {days} Tage danach und ergibt „{dmarc}“. Absender wechseln ihre Schlüssel und Einträge regelmäßig – das ist kein Beweis für eine Fälschung.": "Your provider saw DMARC pass at delivery; the app's own check ran only {days} days later and says “{dmarc}”. Senders rotate their keys and records regularly – this is no proof of forgery.",
+    "Bei der Zustellung bestätigt, die eigene Prüfung weicht ab.": "Confirmed at delivery, the app's own check differs.",
+    "Laut deinem Provider hat die Mail DMARC bei der Zustellung bestanden, die eigene Prüfung ergibt „{dmarc}“. Das kann an einer vorübergehenden DNS-Störung liegen; der Provider hat die Verbindung selbst gesehen.": "Your provider saw DMARC pass at delivery, the app's own check says “{dmarc}”. A temporary DNS problem can cause this; the provider saw the connection itself.",
     "Erst lange nach der Zustellung geprüft – der Absender kann seine Schlüssel inzwischen gewechselt haben. Nicht bestätigt.": "Checked long after delivery – the sender may have changed its keys since. Not confirmed.",
     "DMARC nicht bestanden, geprüft {days} Tage nach der Zustellung. Dein Provider hat kein Prüfergebnis hinterlassen, mit dem sich das vergleichen ließe.": "DMARC failed, checked {days} days after delivery. Your provider left no result to compare it with.",
     "Absender nicht sicher bestätigt: Der einliefernde Server lässt sich nicht sicher bestimmen.": "Sender not reliably confirmed: the server that delivered the message cannot be determined reliably.",
@@ -1066,9 +1029,9 @@ EN: dict[str, str] = {
     "Für dieses Postfach passt keine Vertrauensgrenze zum Weg der Mail; die Angabe zum einliefernden Server kann vom Absender stammen. Nur ein gültiges Siegel (DKIM) bestätigt den Absender hier sicher.": "No trust boundary of this mailbox matches the route of the message; the line naming the delivering server may come from the sender. Only a valid seal (DKIM) reliably confirms the sender here.",
     "Hochgeladen: Wann die Mail ankam, ist nicht bekannt – war sie schon älter, kann ein Schlüsselwechsel des Absenders die Ursache sein.": "Uploaded: when the message arrived is not known – if it was older already, a key change by the sender may be the cause.",
     "Absender nicht bestätigt: Dein Provider hat bei der Zustellung DMARC „fail“ festgestellt.": "Sender not confirmed: your provider found DMARC “fail” at delivery.",
-    "Die eigene Prüfung kann das heute nicht klären („{dmarc}“). Der Provider hat die Verbindung selbst gesehen.": "The own check cannot settle this today (“{dmarc}”). The provider saw the connection itself.",
+    "Die eigene Prüfung kann das heute nicht klären („{dmarc}“). Der Provider hat die Verbindung selbst gesehen.": "The app's own check cannot settle this today (“{dmarc}”). The provider saw the connection itself.",
     "Nicht prüfbar: Das DNS des Absenders hat nicht geantwortet.": "Not checkable: the sender's DNS did not answer.",
-    "Ein DNS-Fehler verhinderte die Prüfung (DMARC „temperror“). „Jetzt neu prüfen“ versucht es erneut.": "A DNS error prevented the check (DMARC “temperror”). “Check again now” tries again.",
+    "Ein DNS-Fehler verhinderte die Prüfung (DMARC „temperror“). „Jetzt neu prüfen“ versucht es erneut.": "A DNS error prevented the check (DMARC “temperror”). “Re-check now” tries again.",
     '< 1 h': '< 1 h',
     '< 1 min': '< 1 min',
     '< 10 s': '< 10 s',
@@ -1109,7 +1072,7 @@ EN: dict[str, str] = {
     'Sicherheitslage': 'Security situation',
     'Speicher': 'Storage',
     'TLS (Version unbekannt)': 'TLS (version unknown)',
-    'Uhr': "o'clock",
+    'Uhr': "h",
     'Verschlüsselung beim Transport': 'Encryption in transit',
     'Vom ersten Server bis zum Postfach, laut Received-Kopfzeilen.': 'From the first server to the mailbox, according to the Received headers.',
     'Vorgetäuschte Firmen': 'Impersonated companies',
@@ -1138,28 +1101,25 @@ EN: dict[str, str] = {
     "Spendier mir einen Kaffee": "Buy me a coffee", "von": "by",
     # setup welcome
     'E-Mails verstehen statt raten.': 'Understand your e-mail instead of guessing.',
-    'Durchschaut jede Mail': 'Sees through every message',
-    'Wer hat sie wirklich geschickt? Ist sie echt? Wohin führen die Links? Die App prüft das bei jeder Mail – automatisch.': 'Who really sent it? Is it genuine? Where do the links lead? The app checks this for every message – automatically.',
+    'Zeigt, was hinter einer Mail steckt': 'Shows what is behind a message',
+    'Wer hat sie wirklich geschickt? Ist sie echt? Wohin führen die Links? Die App prüft das automatisch.': 'Who really sent it? Is it genuine? Where do the links lead? The app checks this automatically.',
     'Einfach und transparent': 'Simple and transparent',
     'Eine Ampel für den schnellen Blick, Erklärungen in klaren Worten – und jedes technische Detail, sobald du es wissen willst.': 'A traffic light at a glance, explanations in plain words – and every technical detail as soon as you want to know.',
     'Sei der Experte': 'Be the expert',
     'Dieselben Prüfungen, mit denen Profis arbeiten – so aufbereitet, dass du sie verstehst und anderen erklären kannst.': 'The same checks the professionals use – presented so that you understand them and can explain them to others.',
     # settings tabs, security unlock
-    'Allgemein': 'General',
     'Bereiche': 'Sections',
-    "Einstellungen zurücksetzen? Darstellung, Funktionen und Backup-Einstellungen bekommen wieder die Werte aus config.yaml.": "Reset the settings? Display, features and backup settings get the values from config.yaml again.",
+    "Einstellungen zurücksetzen? Darstellung, Funktionen und Backup-Einstellungen bekommen wieder die Werte aus config.yaml.": "Reset the settings? Appearance, features and backup settings get the values from config.yaml again.",
     'Die App läuft bisher nur zum Hochladen und Analysieren. Verbinde ein Postfach, damit neue Mails automatisch geprüft werden – nur lesend, dein Mailprogramm und dein Handy bleiben unberührt.': 'So far the app only uploads and analyses. Connect a mailbox so new messages are checked automatically – read-only, your mail program and your phone stay untouched.',
     'Diese Seite fragt bei jedem Aufruf einen Sicherheitsfaktor ab (Passkey oder Einmalcode, sonst das Passwort).': 'This page asks for a security factor every time it is opened (passkey or one-time code, otherwise the password).',
-    'Ein- und ausschalten': 'Switch on and off',
     'Gespeichert': 'Saved',
-    'Hier lassen sich Anmeldung, Passkeys und Einmalcodes ändern. Bitte bestätige deshalb jedes Mal mit einem Sicherheitsfaktor.': 'Login, passkeys and one-time codes are changed here. Please confirm with a security factor every time.',
+    'Hier lassen sich Anmeldung, Passkeys und Einmalcodes ändern. Bitte bestätige deshalb jedes Mal mit einem Sicherheitsfaktor.': 'Sign-in, passkeys and one-time codes are changed here. Please confirm with a security factor every time.',
     'Mit Passkey bestätigen': 'Confirm with passkey',
     'Noch kein Postfach verbunden.': 'No mailbox connected yet.',
     'Sicherheitsbereich': 'Security area',
     'Tipp: Mit einem Passkey oder Einmalcode ist dieser Bereich besser geschützt.': 'Tip: a passkey or one-time code protects this area better.',
     'Verschlüsseltes Backup': 'Encrypted backup',
     'Zum Backup-Status': 'Backup status',
-    'Zurück zu den Einstellungen': 'Back to the settings',
     'einrichten': 'set up',
     'Bitte Sicherheitsfaktor bestätigen': 'Please confirm a security factor',
     # report, about, diagnostics (phase 6f)
@@ -1202,7 +1162,6 @@ EN: dict[str, str] = {
     'mit': 'with',
     'Über': 'About',
     'Über mail-analyzer': 'About mail-analyzer',
-    'Über, Diagnose und Updates': 'About, diagnostics and updates',
     '– zusammen mit der Datenbank sichern': '– back it up together with the database',
     # simple view (phase 6e)
     'Achtung: Die Adresse enthält Sonderzeichen, die bekannten Buchstaben zum Verwechseln ähnlich sehen.': 'Caution: the address contains special characters that look confusingly like well-known letters.',
@@ -1224,9 +1183,9 @@ EN: dict[str, str] = {
     'Ein Link bekommt seinen sichtbaren Text erst über die Gestaltung – so lässt sich ein harmloses Ziel vortäuschen.': 'A link gets its visible text only from the styling – a way to fake a harmless target.',
     'Ein Linktext enthält unsichtbare Zeichen, die die Schreibrichtung umdrehen – so lässt sich eine andere Adresse vortäuschen.': 'A link text contains invisible characters that turn the writing direction around – a way to fake another address.',
     'Die Mail enthält ein Eingabeformular – Daten bitte nie direkt in eine Mail eingeben.': 'The message contains a form – never enter data directly into a message.',
-    'Die Mail enthält ein Formular, das nach einem Passwort fragt. Seriöse Firmen fragen nie per E-Mail nach Passwörtern.': 'The message contains a form asking for a password. Reputable companies never ask for passwords by e-mail.',
-    'Die Mail gibt mehrere Absender an – ein Fälschungsversuch.': 'The message states several senders – a forgery attempt.',
-    'Die Absenderzeile ist so gebaut, dass Programme verschiedene Absender lesen – ein Fälschungsversuch.': 'The sender line is built so that programs read different senders – a forgery attempt.',
+    'Die Mail enthält ein Formular, das nach einem Passwort fragt. Seriöse Firmen fragen nicht per E-Mail nach Passwörtern.': 'The message contains a form asking for a password. Reputable companies do not ask for passwords by e-mail.',
+    'Die Mail hat mehrere Absenderzeilen – das ist nicht zulässig und ein Zeichen für eine Fälschung.': 'The message has several sender lines – that is not permitted and a sign of forgery.',
+    'Die Absenderzeile ist so gebaut, dass Programme verschiedene Absender lesen – ein Zeichen für eine Fälschung.': 'The sender line is built so that programs read different senders – a sign of forgery.',
     "Die Absenderzeile enthält keine vollständige Adresse (mit @Domain) – woher die Mail kommt, lässt sich nicht prüfen.":
         "The sender line holds no complete address (with an @domain) – where the mail comes from cannot be checked.",
     'Die Signatur deckt nur den Anfang der Mail ab – der Rest kann von jemand anderem angehängt worden sein.': 'The signature covers only the beginning of the message – the rest may have been appended by someone else.',
@@ -1243,7 +1202,7 @@ EN: dict[str, str] = {
     'Ein Archiv im Anhang enthält Programme. Nicht öffnen!': 'An archive in the attachments contains programs. Do not open!',
     'Ein Archiv im Anhang enthält riskante Dateien.': 'An archive in the attachments contains risky files.',
     'Ein Link enthält Sonderzeichen, die bekannten Buchstaben zum Verwechseln ähnlich sehen.': 'A link contains special characters that look confusingly like well-known letters.',
-    'Ein Link führt zu einer bloßen Zahlenadresse statt zu einem Firmennamen – seriöse Firmen machen das nicht.': "A link leads to a bare numeric address instead of a company name – reputable companies don't do that.",
+    'Ein Link führt zu einer bloßen Zahlenadresse statt zu einem Firmennamen – bei seriösen Firmen ist das unüblich.': "A link leads to a bare numeric address instead of a company name – that is unusual for reputable companies.",
     'Ein Link ist gekürzt – wohin er führt, sieht man erst nach dem Klick.': 'A link is shortened – where it leads is only visible after clicking.',
     'Ein Link ist so gebaut, dass er auf den ersten Blick wie eine bekannte Adresse aussieht, aber woanders hinführt.': 'A link is built to look like a well-known address at first glance, but leads elsewhere.',
     'Ein Link würde etwas anderes als eine Webseite öffnen.': 'A link would open something other than a web page.',
@@ -1262,14 +1221,13 @@ EN: dict[str, str] = {
     '– die Adresse gehört aber zu': '– but the address belongs to',
     'Der Absendername nennt MusterPay – die Adresse gehört aber zu musterpay-service.example, keiner bekannten Domain von MusterPay.':
         'The sender name says MusterPay – but the address belongs to musterpay-service.example, none of the known domains of MusterPay.',
-    'In der einfachen Ansicht:': 'In the simple view:',
     'Link prüfen': 'Check link',
     "Links in Mails": "Links in messages", "Vor dem Öffnen von Links nachfragen": "Ask before opening links",
     "Die Abfrage zeigt, wohin ein Link wirklich führt. „Nur bei auffälligen“ fragt bei Warnungen, bei roter Ampel und bei Links, die die App nicht prüfen konnte. „Aus“ öffnet jeden Link sofort, auch auffällige.":
         "The question shows where a link really leads. “Only for suspicious ones” asks when there is a warning, when the traffic light is red and for links the app could not check. “Off” opens every link at once, suspicious ones too.",
     "Bei allen Links (empfohlen)": "For all links (recommended)", "Nur bei auffälligen": "Only for suspicious ones",
     "Links von bestätigten Adressbuchkontakten direkt öffnen": "Open links from confirmed address book contacts directly",
-    "Nur wenn die Mail wie gewohnt bestätigt und der Link unauffällig ist.": "Only if the message is authenticated as usual and nothing is suspicious about the link.",
+    "Nur wenn die Mail wie gewohnt bestätigt und der Link unauffällig ist.": "Only if the message is confirmed as usual and nothing is suspicious about the link.",
     "Links in der Expertenansicht deaktivieren": "Switch off links in the expert view",
     "Ein Klick auf einen Link öffnet dort nichts – sicherer beim Untersuchen verdächtiger Mails.":
         "Clicking a link opens nothing there – safer when examining suspicious messages.",
@@ -1322,16 +1280,15 @@ EN: dict[str, str] = {
     'Code ungültig – Uhrzeit des Handys prüfen und erneut versuchen.': 'Invalid code – check the clock of your phone and try again.',
     'Code zum Abtippen:': 'Code to type in:',
     'Dein Backup-Passwort – jetzt im Passwortmanager speichern. Ohne dieses Passwort ist das Backup wertlos, es lässt sich nicht wiederherstellen.': 'Your backup password – store it in your password manager now. Without it the backup is worthless, it cannot be restored.',
-    'Die Anmeldung ist bereits eingerichtet.': 'The login is already set up.',
+    'Die Anmeldung ist bereits eingerichtet.': 'The sign-in is already set up.',
     'Die App kann jede Nacht eine verschlüsselte Kopie aller Mails anlegen (7z mit AES-256). Sie lässt sich auch ohne diese App öffnen – mit dem Backup-Passwort.': 'The app can create an encrypted copy of all messages every night (7z with AES-256). It can be opened without this app – with the backup password.',
-    'Die App verarbeitet fremde, womöglich bösartige Mails und – je nach Nutzung – deine Postfächer. Ein Passwort verhindert, dass andere sie benutzen.': 'The app processes foreign, possibly malicious messages and – depending on use – your mailboxes. A password keeps others from using it.',
+    'Die App verarbeitet fremde, womöglich bösartige Mails und – je nach Nutzung – deine Postfächer. Ein Passwort verhindert, dass andere sie benutzen.': 'The app processes messages from strangers, possibly malicious ones, and – depending on use – your mailboxes. A password keeps others from using it.',
     'Die Einrichtung dauert ein paar Minuten. Alles lässt sich später in den Einstellungen ändern.': 'The setup takes a few minutes. Everything can be changed later in the settings.',
     'Die erste Synchronisation großer Postfächer dauert eine Weile – der Fortschritt steht auf der Seite Status.': 'The first sync of large mailboxes takes a while – progress is shown on the Status page.',
     'Diese Wiederherstellungscodes helfen, falls das Handy verloren geht. Jeder funktioniert einmal. Jetzt in den Passwortmanager kopieren oder ausdrucken – sie werden nicht wieder angezeigt.': 'These recovery codes help if your phone gets lost. Each works once. Copy them into your password manager or print them now – they are not shown again.',
     'Drei Spalten (Ordner, Liste, Mail)': 'Three columns (folders, list, message)',
     'Einen Passkey (Fingerabdruck, Gesichtserkennung oder Geräte-PIN) kannst du später unter Einstellungen → Sicherheit hinzufügen.': 'You can add a passkey (fingerprint, face or device PIN) later under Settings → Security.',
     'Einfach, aber nur so gut wie das Passwort.': 'Simple, but only as good as the password.',
-    'Einmalcode eingerichtet.': 'One-time code set up.',
     'Einrichtung': 'Setup',
     'Einrichtung erneut ausführen': 'Run setup again',
     'Externe Inhalte (Bilder, Tracking-Pixel) blockieren – empfohlen': 'Block remote content (images, tracking pixels) – recommended',
@@ -1343,10 +1300,9 @@ EN: dict[str, str] = {
     'Ich habe die Codes gespeichert': 'I have stored the codes',
     'Los geht’s': "Let's go",
     'Mail unter der Liste': 'Message below the list',
-    'Mail-Client': 'Mail client',
     'Einzelne Mails hochladen und prüfen – ganz ohne Postfach.': 'Upload and check single messages – no mailbox needed.',
     'Nur analysieren': 'Analysis only',
-    'Nur sinnvoll, wenn außer dir niemand an diesen Rechner kommt. Die App ist ohnehin nur von hier erreichbar.': 'Only sensible if nobody but you uses this computer. The app can only be reached from here anyway.',
+    'Nur sinnvoll, wenn außer dir niemand an diesen Rechner kommt. In der Vorgabe ist die App nur von diesem Rechner erreichbar.': 'Only sensible if nobody but you uses this computer. By default the app can only be reached from this computer.',
     'Nutzung': 'Use',
     'Nutzung:': 'Use:',
     'Ohne Backup weiter': 'Continue without backup',
@@ -1374,7 +1330,7 @@ EN: dict[str, str] = {
     'So lassen und weiter': 'Keep and continue',
     'Später – weiter': 'Later – continue',
     'Standardmäßig landet das Backup im Docker-Volume „backup“. Für einen Ordner auf deinem Rechner in der compose.yaml beim Dienst „app“ die Zeile mit /backup ersetzen und neu starten:': 'By default the backup goes into the Docker volume “backup”. For a folder on your computer replace the /backup line of the “app” service in compose.yaml and restart:',
-    'Wie oben, dazu eigene Postfächer nur lesend verbinden – andere Mail-Programme und das Handy bleiben unberührt.': 'As above, plus your own mailboxes connected read-only – other mail apps and your phone stay untouched.',
+    'Wie oben, dazu eigene Postfächer nur lesend verbinden – andere Mailprogramme und das Handy bleiben unberührt.': 'As above, plus your own mailboxes connected read-only – other mail programs and your phone stay untouched.',
     'Willkommen': 'Welcome',
     'Willkommen bei mail-analyzer': 'Welcome to mail-analyzer',
     'Windows: z. B. "C:/Users/DEIN-NAME/OneDrive/MailBackup:/backup". Danach: docker compose up -d': 'Windows: e.g. "C:/Users/YOUR-NAME/OneDrive/MailBackup:/backup". Then: docker compose up -d',
@@ -1383,17 +1339,15 @@ EN: dict[str, str] = {
     'Zusätzlich ein Code aus einer Authenticator-App. Passkeys lassen sich später ergänzen.': 'Plus a code from an authenticator app. Passkeys can be added later.',
     'an': 'on',
     'empfohlen': 'recommended',
-    'mail-analyzer zeigt, ob eine E-Mail echt ist: Absender, Signaturen (DKIM, SPF, DMARC), Weg durchs Internet und typische Phishing-Tricks. Alle Daten bleiben auf diesem Rechner.': 'mail-analyzer shows whether an e-mail is genuine: sender, signatures (DKIM, SPF, DMARC), its path through the internet and typical phishing tricks. All data stays on this computer.',
     'Passwort + Einmalcode': 'Password + one-time code',
     'Nur Passwort': 'Password only',
     'Kein Schutz': 'No protection',
-    'Ich habe das Passwort sicher gespeichert ': 'I have stored the password safely',
     # accounts in the app (phase 6c)
     'Absendername': 'Sender name',
     'Aktiv (synchronisieren)': 'Active (synchronise)',
     'Anbieter': 'Provider',
     'Anderer Anbieter': 'Other provider',
-    'Anmeldung': 'Login',
+    'Anmeldung': 'Sign-in',
     'Anzeigename in der Seitenleiste': 'Name in the sidebar',
     'Nach Namen sortieren': 'Sort by name', 'Nach oben': 'Move up', 'Nach unten': 'Move down',
     'Reihenfolge wie in der Seitenleiste – mit den Pfeilen auf den Karten ändern. Für neue Mails ist das erste Postfach, das senden kann, als Absender vorausgewählt.':
@@ -1403,7 +1357,6 @@ EN: dict[str, str] = {
     'App-spezifisches Passwort von account.apple.com nötig.': 'App-specific password from account.apple.com required.',
     'Bearbeiten': 'Edit',
     'Beim Öffnen als gelesen markieren': 'Mark as read when opened',
-    'Bisher nur für bereits getestete Anbieter möglich. Braucht „Lesen und aufräumen“, weil die App die gesendete Mail in „Gesendet“ ablegt.': 'So far only possible for providers that have been tested. Needs “read and tidy up” because the app stores the sent message in “Sent”.',
     'Das Passwort des Postfachs.': 'The mailbox password.',
     'Das Passwort im Passwortmanager aufbewahren – ohne es lässt sich das Backup nicht öffnen. Der Zielordner muss ein eingebundener Ordner sein, sonst geht das Backup mit dem Container verloren. Fortschritt und Wiederherstellungstest: Seite Status.': 'Keep the password in your password manager – the backup cannot be opened without it. The target folder must be a mounted folder, otherwise the backup is lost with the container. Progress and restore test: Status page.',
     'Das Passwort wird verschlüsselt in der Datenbank gespeichert.': 'The password is stored encrypted in the database.',
@@ -1416,18 +1369,14 @@ EN: dict[str, str] = {
     'IONOS': 'IONOS',
     'Im Backup sichern': 'Include in backup',
     'IMAP-Zugriff vorher im Webmail unter Einstellungen → POP3/IMAP Abruf erlauben.': 'First allow IMAP access in the webmail under Settings → POP3/IMAP.',
-    'In die App übernehmen': 'Move into the app',
+    'In die App übernehmen': 'Copy into the app',
     'Postfach samt Passwort in die App übernehmen? Danach kann es aus config.yaml und .env entfernt werden.': 'Copy the mailbox including its password into the app? Afterwards it can be removed from config.yaml and .env.',
     'Kopie bearbeiten': 'Edit copy',
     'Kopie in der App – gilt, sobald das Postfach aus config.yaml entfernt ist': 'Copy in the app – applies once the mailbox is removed from config.yaml',
-    'Lesen und aufräumen – Archivieren, Spam, Papierkorb, Verschieben, Markieren': 'Read and tidy up – archive, junk, trash, move, flag',
     'Mails aus diesem Postfach senden': 'Send mail from this mailbox',
     'Mails hochladen und analysieren': 'Upload and analyse messages',
-    'Mails schreiben und senden (für Postfächer, bei denen Senden eingeschaltet ist)': 'Write and send mail (for mailboxes with sending switched on)',
     'Neues Backup-Passwort': 'New backup password',
     'Noch kein Postfach eingerichtet – die App läuft nur zum Hochladen und Analysieren.': 'No mailbox set up yet – the app only uploads and analyses.',
-    'Nur lesen – die App verändert nichts im Postfach': 'Read only – the app changes nothing in the mailbox',
-    'Ordner auslassen (einer pro Zeile, * als Platzhalter)': 'Skip folders (one per line, * as wildcard)',
     'Port': 'Port',
     'Postfach': 'Mailbox',
     'Postfach aus der App entfernen? Bereits synchronisierte Mails bleiben im Archiv.': 'Remove the mailbox from the app? Messages already synchronised stay in the archive.',
@@ -1444,12 +1393,9 @@ EN: dict[str, str] = {
     'Verbindung testen': 'Test connection',
     'Verschlüsseltes Backup aller Postfächer (7z, auch ohne diese App lesbar)': 'Encrypted backup of all mailboxes (7z, readable without this app)',
     'Verschlüsselung': 'Encryption',
-    'Verwaltet in': 'Managed in',
     'WEB.DE': 'WEB.DE',
     'Zielordner (im Container)': 'Target folder (in the container)',
     'Zugriff': 'Access',
-    'aus (Funktion Senden)': 'off (feature “send”)',
-    'gelesen beim Öffnen': 'read when opened',
     'gespeichert – leer lassen': 'stored – leave empty',
     'iCloud': 'iCloud',
     'inaktiv': 'inactive',
@@ -1467,7 +1413,7 @@ EN: dict[str, str] = {
     'Automatisch löschen nach (Tagen)': 'Delete automatically after (days)',
     'Datei auswählen …': 'Choose file …',
     'Derzeit gespeichert:': 'Currently stored:',
-    'Die Mails bleiben auf diesem Rechner. Für die Prüfung von DKIM, SPF und DMARC fragt die App öffentliche DNS-Einträge ab.': 'The messages stay on this computer. To check DKIM, SPF and DMARC the app looks up public DNS records.',
+    'Die Mails werden auf diesem Rechner gespeichert und geprüft. Für die Prüfung von DKIM, SPF und DMARC fragt die App öffentliche DNS-Einträge ab.': 'The messages are stored and checked on this computer. To check DKIM, SPF and DMARC the app looks up public DNS records.',
     'Diese Mail enthält': 'This message contains',
     'Eingefügter Text kann Zeilenumbrüche verlieren – dann schlägt die DKIM-Prüfung fehl, obwohl die Mail echt ist. Für ein sicheres Ergebnis die Mail als Datei speichern.': 'Pasted text can lose line breaks – DKIM then fails even though the message is genuine. For a reliable result save the message as a file.',
     'Webmailer': 'Webmail', 'jeder Anbieter mit IMAP': 'any provider with IMAP',
@@ -1501,9 +1447,9 @@ EN: dict[str, str] = {
     "2. Zweiter Faktor": "2. Second factor",
     "3. Fertig": "3. Done",
     "Admin": "Admin",
-    "Angemeldet als": "Logged in as",
+    "Angemeldet als": "Signed in as",
     "Anlegen und Einladungslink erzeugen": "Create and generate invitation link",
-    "Anmeldung zurücksetzen": "Reset login",
+    "Anmeldung zurücksetzen": "Reset sign-in",
     "Anzeigename": "Display name",
     "Benutzer": "Users",
     "Rolle::Benutzer": "User",
@@ -1526,8 +1472,8 @@ EN: dict[str, str] = {
     "Marke: alte-domain.example": "Brand: old-domain.example",
     "Eingebaute Marken abschalten": "Switch off built-in brands",
     "Ein Name je Zeile, genau wie in der Liste unten. Für diese Marke warnt die App dann gar nicht mehr.": "One name per line, exactly as in the list below. The app then no longer warns about this brand at all.",
-    "Eigene Marken": "Own brands",
-    "Weitere Firmen, deren Namen Betrüger bei euch vortäuschen könnten – etwa der eigene Arbeitgeber oder die Hausbank. Format „Name: domain1, domain2“. Namen unter vier Buchstaben und Ziffern zählen nur in genau dieser Schreibweise als ganzes Wort.": "More companies whose names fraudsters might fake towards you – your employer or your bank, say. Format “Name: domain1, domain2”. Names with fewer than four letters and digits count only exactly as written, as a whole word.",
+    "Eigene Marken": "Custom brands",
+    "Weitere Firmen, deren Namen Betrüger bei dir vortäuschen könnten – etwa der eigene Arbeitgeber oder die Hausbank. Format „Name: domain1, domain2“. Namen unter vier Buchstaben und Ziffern zählen nur in genau dieser Schreibweise als ganzes Wort.": "More companies whose names fraudsters might fake towards you – your employer or your bank, say. Format “Name: domain1, domain2”. Names with fewer than four letters and digits count only exactly as written, as a whole word.",
     "Beispiel GmbH: beispiel.example": "Example Ltd: example.example",
     "Systemadressen von Mail-Anbietern": "System addresses of mail providers",
     "Eine Adresse je Zeile. Auf den Postfach-Domains der Anbieter (Liste unten) kann jeder eine Adresse anlegen; als Absender der Marke zählen dort nur diese Adressen.": "One address per line. Anybody can create an address on the providers' mailbox domains (list below); only these addresses count there as the brand's sender.",
@@ -1536,7 +1482,7 @@ EN: dict[str, str] = {
     "Eine Domain je Zeile, zum Beispiel interne Domains, deren Mails Firmennamen nennen dürfen. Die Prüfung entfällt für alle Benutzer – aber nur, wenn DMARC den Absender bestätigt; sonst könnte sich jeder als diese Domain ausgeben. In der Expertenansicht steht dann ein Hinweis.": "One domain per line, internal domains for example, whose messages may name companies. The check is switched off for all users – but only when DMARC confirms the sender; otherwise anybody could pose as that domain. The expert view then shows a note.",
     "intern.example": "internal.example",
     "Wirksame Liste": "Effective list",
-    "Eingebaute und eigene Marken mit den Domains, die als Absender gelten. Ergänzte Domains sind markiert, abgeschaltete durchgestrichen.": "Built-in and own brands with the domains that count as their sender. Added domains are marked, switched-off ones struck through.",
+    "Eingebaute und eigene Marken mit den Domains, die als Absender gelten. Ergänzte Domains sind markiert, abgeschaltete durchgestrichen.": "Built-in and custom brands with the domains that count as their sender. Added domains are marked, switched-off ones struck through.",
     "Marke": "Brand",
     "Herkunft": "Origin",
     "ergänzt": "added",
@@ -1563,16 +1509,16 @@ EN: dict[str, str] = {
     "„{a}“ ist keine gültige Adresse": "“{a}” is not a valid address",
     "„{a}“: Systemadressen gibt es nur auf Postfach-Domains für Nutzer": "“{a}”: system addresses exist only on mailbox domains for users",
     "Benutzer mit allen Daten löschen": "Delete user with all data",
-    "Benutzer richten ihre Postfächer nach der Anmeldung selbst ein. Admins verwalten zusätzlich Benutzer, Funktionen, Backup und Schutzstufe – fremde Mails sehen auch sie nicht.": "Users set up their own mailboxes after logging in. Admins also manage users, features, backup and the protection level – they do not see other users' mail either.",
-    "Codes anzeigen und anmelden": "Show codes and log in",
+    "Benutzer richten ihre Postfächer nach der Anmeldung selbst ein. Admins verwalten zusätzlich Benutzer, Funktionen, Backup und Schutzstufe – fremde Mails sehen auch sie in der App nicht.": "Users set up their own mailboxes after signing in. Admins also manage users, features, backup and the protection level – they do not see other users' mail in the app either.",
+    "Codes anzeigen und anmelden": "Show codes and sign in",
     "Deaktivieren": "Disable",
     "Dein Benutzername:": "Your user name:",
-    "Die Anmeldung ist eingerichtet. Im nächsten Schritt bekommst du Wiederherstellungscodes für den Fall, dass das Gerät mit dem zweiten Faktor fehlt.": "Your login is set up. Next you get recovery codes in case the device with the second factor is missing.",
+    "Die Anmeldung ist eingerichtet. Im nächsten Schritt bekommst du Wiederherstellungscodes für den Fall, dass das Gerät mit dem zweiten Faktor fehlt.": "Your sign-in is set up. Next you get recovery codes in case the device with the second factor is missing.",
     "Dieser Einladungslink ist abgelaufen, wurde schon benutzt oder ist falsch. Bitte um einen neuen Link.": "This invitation link has expired, was already used or is wrong. Please ask for a new link.",
     "Einladung ungültig": "Invalid invitation",
     "Einladungslink": "Invitation link",
-    "Lege jetzt fest, wie du dich anmeldest – Passwort und ein zweiter Faktor.": "Now choose how you log in – a password and a second factor.",
-    "Letzte Anmeldung": "Last login",
+    "Lege jetzt fest, wie du dich anmeldest – Passwort und ein zweiter Faktor.": "Now choose how you sign in – a password and a second factor.",
+    "Letzte Anmeldung": "Last sign-in",
     "Neuen Einladungslink erzeugen": "Generate new invitation link",
     "Noch einzurichten:": "Still to set up:",
     "Rolle": "Role",
@@ -1580,13 +1526,13 @@ EN: dict[str, str] = {
     "Weitere Personen können diese Installation mit eigenen Postfächern nutzen. Jeder sieht nur die eigenen Mails, Kontakte, Tags und Einstellungen – auch Admins sehen fremde Mails hier nicht.": "Other people can use this installation with their own mailboxes. Everyone only sees their own mail, contacts, tags and settings – admins do not see other users' mail here either.",
     "Willkommen – mail-analyzer": "Welcome – mail-analyzer",
     "Zum Löschen Benutzernamen eintippen": "Type the user name to delete",
-    "Zur Anmeldung": "To the login",
-    "Zur Sicherheit": "To security",
+    "Zur Anmeldung": "Go to sign-in",
+    "Zur Sicherheit": "Go to Security",
     "deaktiviert": "disabled",
-    "die bisherige Anmeldung wurde gelöscht": "the previous login was deleted",
+    "die bisherige Anmeldung wurde gelöscht": "the previous sign-in was deleted",
     "du": "you",
     "eingeladen": "invited",
-    "ohne Anmeldung": "no login",
+    "ohne Anmeldung": "no sign-in",
     "und": "and",
     "z. B. Mama": "e.g. Mum",
     "z. B. mama": "e.g. mum",
@@ -1603,16 +1549,15 @@ EN: dict[str, str] = {
     "Der erste Admin bleibt Admin": "The first admin stays admin",
     "Der erste Admin kann nicht deaktiviert werden": "The first admin cannot be disabled",
     "Der erste Admin kann nicht gelöscht werden": "The first admin cannot be deleted",
-    "Die Anmeldung des ersten Admins wird unter Sicherheit verwaltet": "The first admin's login is managed under Security",
+    "Die Anmeldung des ersten Admins wird unter Sicherheit verwaltet": "The first admin's sign-in is managed under Security",
     "Benutzer nicht gefunden": "User not found",
     "Unbekannte Rolle": "Unknown role",
-    "Es fehlt noch ein Anmeldefaktor.": "A login factor is still missing.",
+    "Es fehlt noch ein Anmeldefaktor.": "A sign-in factor is still missing.",
     "Benutzername: 2–32 Zeichen, Kleinbuchstaben, Ziffern, Punkt, Binde- oder Unterstrich": "User name: 2–32 characters, lower-case letters, digits, dot, hyphen or underscore",
-    "Zuerst unter Einstellungen → Sicherheit eine Anmeldung mit Passwort und zweitem Faktor einrichten – sie gilt dann für alle Benutzer.": "First set up a login with password and second factor under Settings → Security – it then applies to all users.",
+    "Zuerst unter Einstellungen → Sicherheit eine Anmeldung mit Passwort und zweitem Faktor einrichten – sie gilt dann für alle Benutzer.": "First set up a sign-in with password and second factor under Settings → Security – it then applies to all users.",
     "Anfragen pro Benutzer und Tag": "requests per user and day",
     "Für alle Benutzer freigeben (der Schlüssel bleibt verborgen; es gilt das Tageslimit für geteilte Anbieter)": "Share with all users (the key stays hidden; the daily limit for shared providers applies)",
     "Geteilte Anbieter heute:": "Shared providers today:",
-    "Geteilte Anbieter: höchstens": "Shared providers: at most",
     "MCP für diese Installation erlauben (alle Benutzer)": "Allow MCP for this installation (all users)",
     "MCP ist für diese Installation abgeschaltet – das kann nur ein Admin ändern.": "MCP is switched off for this installation – only an admin can change that.",
     "MCP-Zugriff auf meine Mails erlauben": "Allow MCP access to my mail",
@@ -1622,22 +1567,21 @@ EN: dict[str, str] = {
     "Geteilte Anbieter: {used} von {limit} Anfragen heute": "Shared providers: {used} of {limit} requests today",
     "Nur für eigene Anbieter": "Only for your own providers",
     "Das Backup ist für diese Installation abgeschaltet.": "Backup is switched off for this installation.",
-    "Eigenes Backup-Passwort (optional)": "Own backup password (optional)",
+    "Eigenes Backup-Passwort (optional)": "Your own backup password (optional)",
     "Ein Admin sichert alle Postfächer täglich verschlüsselt. Deine landen im Backup-Ordner unter:": "An admin backs up all mailboxes daily, encrypted. Yours end up in the backup folder under:",
-    "Ein Admin sichert deine Postfächer täglich verschlüsselt. Eigenes Passwort:": "An admin backs up your mailboxes daily, encrypted. Own password:",
+    "Ein Admin sichert deine Postfächer täglich verschlüsselt. Eigenes Passwort:": "An admin backs up your mailboxes daily, encrypted. Your own password:",
     "Einstellungen → Backup": "Settings → Backup",
-    "Meine Postfächer": "My mailboxes",
-    "Mit eigenem Passwort öffnet die Archive deiner Postfächer nur, wer es kennt. Ein Admin sieht es in der App nicht; wer den Rechner der App betreibt, kann es aus der Datenbank und dem Schlüssel der App gewinnen. Ohne Passwort sind deine Mails im Backup verloren, also im Passwortmanager aufbewahren. Nach einer Änderung werden deine Archive beim nächsten Lauf neu geschrieben.": "With an own password only those who know it open the archives of your mailboxes. An admin does not see it in the app; whoever runs the computer of the app can get it from the database and the app key. Without it your mail in the backup is lost, so keep it in a password manager. After a change your archives are rewritten on the next run.",
-    "eigenes Passwort entfernen (dann gilt wieder das Passwort der Installation)": "remove own password (the installation's password applies again)",
+    "Mit eigenem Passwort öffnet die Archive deiner Postfächer nur, wer es kennt. Ein Admin sieht es in der App nicht; wer den Rechner der App betreibt, kann es aus der Datenbank und dem Schlüssel der App gewinnen. Ohne dieses Passwort sind deine Mails im Backup verloren, also im Passwortmanager aufbewahren. Nach einer Änderung werden deine Archive beim nächsten Lauf neu geschrieben.": "With a password of your own only those who know it open the archives of your mailboxes. An admin does not see it in the app; whoever runs the computer of the app can get it from the database and the app key. Without it your mail in the backup is lost, so keep it in a password manager. After a change your archives are rewritten on the next run.",
+    "eigenes Passwort entfernen (dann gilt wieder das Passwort der Installation)": "remove your own password (the installation's password applies again)",
     "Backup-Passwort: mindestens 16 Zeichen": "Backup password: at least 16 characters",
-    "Darstellung übernommen.": "Display settings taken over.",
+    "Darstellung übernommen.": "Appearance taken over.",
     "Enthält Absenderadressen und Namen deiner Kontakte – vertraulich behandeln.": "Contains sender addresses and names of your contacts – treat it as confidential.",
     "Es wird nur ergänzt: Vorhandene Tags, Suchen und Kontaktadressen bleiben unverändert.": "Only adds: existing tags, searches and contact addresses stay unchanged.",
     "Export & Import": "Export & import",
     "Exportdatei": "Export file",
     "Exportdatei herunterladen": "Download export file",
     "Exportieren": "Export",
-    "Zum Mitnehmen in eine andere Installation: Tags, gespeicherte Suchen, Kontakte mit ihren Erwartungen und die Darstellung als eine Datei. Die Mails selbst kommen wieder vom Mailserver; Tags werden ihnen über die Message-ID wieder zugeordnet.": "To take along to another installation: tags, saved searches, contacts with their expectations and the display settings as one file. The mails themselves come again from the mail server; tags are put back on them by their Message-ID.",
+    "Zum Mitnehmen in eine andere Installation: Tags, gespeicherte Suchen, Kontakte mit ihren Erwartungen und die Darstellung als eine Datei. Die Mails selbst kommen wieder vom Mailserver; Tags werden ihnen über die Message-ID wieder zugeordnet.": "To take along to another installation: tags, saved searches, contacts with their expectations and the appearance settings as one file. The mails themselves come again from the mail server; tags are put back on them by their Message-ID.",
     "auch die Darstellung übernehmen (ersetzt die aktuelle)": "also take over the display settings (replaces the current ones)",
     "Übernommen: {tags} Tags ({tagged} Zuordnungen), {searches} Suchen, {contacts} Kontakte mit {addresses} Adressen. Schon vorhanden und übersprungen: {skipped}.": "Taken over: {tags} tags ({tagged} assignments), {searches} searches, {contacts} contacts with {addresses} addresses. Already there and skipped: {skipped}.",
     "Das ist keine Exportdatei von mail-analyzer.": "This is not a mail-analyzer export file.",
@@ -1666,10 +1610,10 @@ EN.update({  # settings pages, rows and groups (SR3 follow-up: settings rework)
     "Antworten erscheinen unter der ersten Mail einer Unterhaltung.": "Replies appear below the first message of a conversation.",
     "Bilder und Schriften aus dem Internet werden erst auf Klick geladen – der Absender erfährt sonst, wann du die Mail öffnest.": "Images and fonts from the internet load only on a click – otherwise the sender learns when you open the message.",
     "Cloud oder lokales Modell": "Cloud or local model",
-    "Darstellung, Funktionen und Backup-Einstellungen bekommen wieder die Werte aus der Konfigurationsdatei.": "Display, features and backup settings get the values from the configuration file again.",
+    "Darstellung, Funktionen und Backup-Einstellungen bekommen wieder die Werte aus der Konfigurationsdatei.": "Appearance, features and backup settings get the values from the configuration file again.",
     "Das Passwort im Passwortmanager aufbewahren – ohne es lässt sich das Backup nicht öffnen. Der Zielordner muss ein eingebundener Ordner sein, sonst geht das Backup mit dem Container verloren.": "Keep the password in your password manager – the backup cannot be opened without it. The target folder must be a mounted folder, otherwise the backup is lost with the container.",
     "Datenschutz beim Lesen": "Privacy while reading",
-    "Eine KI kann deine Mails durchsuchen und auswerten – im Assistenten der App oder über MCP in einem KI-Programm. Immer nur lesend: Sie kann nichts senden, verschieben, löschen oder einstellen.": "An AI can search and evaluate your mail – in the app's assistant or through MCP in an AI program. Always read-only: it cannot send, move, delete or change settings.",
+    "Eine KI kann deine Mails durchsuchen und auswerten – im Assistenten der App oder über MCP in einem KI-Programm. Nur lesend: Sie kann nichts senden, verschieben, löschen oder einstellen. Einzige Ausnahme, wenn du es unten erlaubst: Ein KI-Programm darf über MCP Tags setzen und entfernen.": "An AI can search and evaluate your mail – in the app's assistant or through MCP in an AI program. Read-only: it cannot send, move, delete or change settings. The only exception, if you allow it below: an AI program may set and remove tags through MCP.",
     "Für Postfächer, bei denen Senden eingeschaltet ist.": "For mailboxes with sending switched on.",
     "Für die Anbindung über HTTP braucht jedes KI-Programm einen eigenen Schlüssel. Widerrufen sperrt nur dieses Programm aus.": "Each AI program needs its own key to connect over HTTP. Revoking locks out only that program.",
     "Gefahrenzone": "Danger zone",
@@ -1679,7 +1623,7 @@ EN.update({  # settings pages, rows and groups (SR3 follow-up: settings rework)
     "Hell, dunkel oder wie im Betriebssystem eingestellt.": "Light, dark or as set in the operating system.",
     "Herunterladen": "Download",
     "Diese Installation": "This installation", "Name der App": "Name of the app",
-    "Steht oben links, im Titel des Browser-Tabs und unter dem Symbol auf dem Startbildschirm des Handys. Leer = mail-analyzer.": "Shown at the top left, in the title of the browser tab and below the icon on a phone's home screen. Empty = mail-analyzer.",
+    "Steht oben links, im Titel des Browser-Tabs und unter dem Symbol auf dem Startbildschirm des Handys. Er ist auch vor der Anmeldung sichtbar. Leer = mail-analyzer.": "Shown at the top left, in the title of the browser tab and below the icon on a phone's home screen. Empty = mail-analyzer.",
     "Hochladen": "Upload",
     "Installation": "Installation",
     "KI-Anfragen pro Tag höchstens": "AI requests per day at most",
@@ -1729,7 +1673,7 @@ EN.update({  # settings pages, rows and groups (SR3 follow-up: settings rework)
         "Passkeys cannot be set up in this in-app view – please open mail-analyzer directly in your browser.",
     "Passwort der Datei": "Password of the file",
     "signiert, nicht prüfbar": "signed, cannot be checked",
-    "Weiterer eigener Schlüssel (anderes Programm)": "Further own key (other program)",
+    "Weiterer eigener Schlüssel (anderes Programm)": "Another key of your own (other program)",
     "Eingetragen": "Added",
     "Mails an diese Adresse werden auch dafür verschlüsselt.": "Mail to this address is encrypted to it too.",
     "Diesen Schlüssel nicht mehr verwenden? Neue verschlüsselte Mails an diese Adresse kann das andere Programm dann nicht mehr lesen.":
@@ -1808,8 +1752,8 @@ EN.update({  # 1.8.0: sign-in protection (history, statistics, notice, admin rul
     "Benutzername oder Passwort falsch.": "Wrong user name or password.",
     "Code (App)": "Code (app)",
     "Code-App": "authenticator app",
-    "Dein Konto ist davon nicht betroffen – dafür sorgen das sichere Passwort und die Bremsen der App.":
-        "Your account is not affected – the strong password and the app's brakes take care of that.",
+    "Die Versuche sind gescheitert.":
+        "The attempts failed.",
     "Deine Anmeldungen": "Your sign-ins",
     "Die App merkt sich, von wo und mit welchem Gerät du dich anmeldest – so wie das Adressbuch sich Absender merkt. Fehlgeschlagene Versuche wehrt sie still ab: Wer ein falsches Passwort eingibt, kennt das richtige nicht.":
         "The app remembers where from and with which device you sign in – just as the address book remembers senders. It fends off failed attempts quietly: whoever types a wrong password does not know the right one.",
@@ -1821,8 +1765,8 @@ EN.update({  # 1.8.0: sign-in protection (history, statistics, notice, admin rul
     "Für alle Benutzer (Admin)": "For all users (admin)",
     "Für dich": "For you",
     "IP Geolocation by DB-IP (db-ip.com), CC BY 4.0.": "IP Geolocation by DB-IP (db-ip.com), CC BY 4.0.",
-    "Jeder Server im Internet wird ständig mit geratenen Passwörtern angegriffen. Die App bremst solche Versuche, sperrt Adressen zeitweise und erlaubt nur sichere Passwörter – abgewehrte Versuche sind deshalb kein Grund zur Sorge und kein Grund, das Passwort zu ändern. Wichtig sind Anmeldungen, die geklappt haben, aber ungewöhnlich waren: Nach denen fragt die App nach.":
-        "Every server on the internet is attacked with guessed passwords all the time. The app slows such attempts down, blocks addresses for a while and only allows strong passwords – fended-off attempts are therefore no reason to worry and no reason to change the password. What matters are sign-ins that succeeded but were unusual: the app asks about those.",
+    "Jeder Server im Internet wird ständig mit geratenen Passwörtern angegriffen. Die App bremst solche Versuche, sperrt Adressen zeitweise und erlaubt nur sichere Passwörter – abgewehrte Versuche sind deshalb für sich kein Grund, das Passwort zu ändern. Wichtig sind Anmeldungen, die geklappt haben, aber ungewöhnlich waren: Nach denen fragt die App nach.":
+        "Every server on the internet is attacked with guessed passwords all the time. The app slows such attempts down, blocks addresses for a while and only allows strong passwords – fended-off attempts are therefore no reason in themselves to change the password. What matters are sign-ins that succeeded but were unusual: the app asks about those.",
     "Jetzt aktualisieren": "Update now",
     "Keine Anmeldungen im gewählten Zeitraum.": "No sign-ins in the selected period.",
     "Keine Ereignisse im gewählten Zeitraum.": "No events in the selected period.",
@@ -1849,7 +1793,7 @@ EN.update({  # 1.8.0: sign-in protection (history, statistics, notice, admin rul
         "Without a second factor the app cannot ask for more on a very suspicious sign-in – then the rule under Settings → Security applies.",
     "Privacy-Relay-Dienst": "Privacy relay service",
     "Rechenzentrum, Cloud oder VPN": "Data centre, cloud or VPN",
-    "Seit deinem vorletzten Besuch abgewehrt:": "Fended off since your visit before last:",
+    "Vor deiner letzten Anmeldung abgewehrt:": "Fended off before your last sign-in:",
     "Stand": "As of",
     "Privates Netz (VPN)": "Private network (VPN)",
     "Tor": "Tor",
@@ -1879,8 +1823,8 @@ EN.update({  # 1.8.0: sign-in protection (history, statistics, notice, admin rul
         "“Data centre” and “Tor” are typical of automated attacks; “home network” is mostly typing errors at home.",
     "Zuletzt am {at}": "Last on {at}",
     "{n} Adressen": "{n} addresses",
-    "Seit deinem letzten Besuch wurden {n} Anmeldeversuche mit falschem Passwort abgewehrt.":
-        "Since your last visit {n} sign-in attempts with a wrong password were fended off.",
+    "Vor deiner letzten Anmeldung wurden {n} Anmeldeversuche mit falschem Passwort abgewehrt.":
+        "Before your last sign-in {n} sign-in attempts with a wrong password were fended off.",
 })
 
 EN.update({  # 1.8.0: unusual sign-ins, "was it you?", warnings for admins, Home Assistant webhook
@@ -1943,7 +1887,7 @@ EN.update({  # 1.8.0: unusual sign-ins, "was it you?", warnings for admins, Home
     "Die Einrichtung geht nur in dem Browser weiter, in dem das Passwort festgelegt wurde. Ist sie dort fertig, melde dich einfach an – sonst kann der Admin die Anmeldung zurücksetzen.":
         "The set-up only continues in the browser in which the password was chosen. If it is finished there, simply sign in – otherwise the admin can reset the sign-in.",
     "{country} gilt dann {days} Tage lang für {user} nicht mehr als fremdes Land; die Warnung ist erledigt. Unter Einstellungen → Sicherheit → Reisen lässt sich das wieder entfernen.":
-        "For {days} days {country} then no longer counts as a foreign country for {user}; the warning is settled. You can remove this again under Settings → Security → Travel.",
+        "For {days} days {country} then no longer counts as a foreign country for {user}; the warning is done. You can remove this again under Settings → Security → Travel.",
     "Wer mit dieser Anmeldung angemeldet ist, muss sich neu anmelden.":
         "Whoever is signed in through this sign-in has to sign in again.",
     "Statistik → Anmeldungen": "Statistics → Sign-ins",
@@ -2005,7 +1949,7 @@ EN.update({  # 1.8.0: AI as a second opinion on sign-ins
         "I agree that for an unusual sign-in these features go to the chosen cloud provider – never the IP "
         "address, never text from the browser. A local provider (Ollama) does not need this consent.",
     "So sieht eine Frage aus": "What a question looks like",
-    "Ein Cloud-Anbieter fragt erst, wenn du dem Senden der Merkmale zustimmst.":
+    "Ein Cloud-Anbieter wird erst gefragt, wenn du dem Senden der Merkmale zustimmst.":
         "A cloud provider is only asked once you agree to sending the features.",
     # health.py – notices for admins
     "Heute {n} Fehlversuche – sonst etwa {avg} am Tag.": "{n} failed attempts today – usually about {avg} a day.",
@@ -2096,7 +2040,6 @@ EN.update({  # 1.8.0: AI as a second opinion on sign-ins
     'freigegeben von {name}': 'shared by {name}',
     'Freigegeben von {name}': 'Shared by {name}',
     'ohne': 'without',
-    'Passt nicht zur aktuellen Auswahl': 'Does not match the current selection',
     'Trifft auf alle angezeigten Kontakte zu – der Filter würde nichts ändern': 'True of all contacts shown – the filter would change nothing',
     'Trifft auf keinen der angezeigten Kontakte zu': 'True of none of the contacts shown',
     'Passwort kopieren': 'Copy the password',
@@ -2133,7 +2076,6 @@ EN.update({  # 1.8.0: AI as a second opinion on sign-ins
     'Das neueste Vollbackup zur Probe vollständig einspielen – in einen eigenen Bereich der Datenbank, der danach wieder entfernt wird. An der Installation ändert sich nichts.': 'Read the newest full backup in completely as a trial – into a place of its own in the database, which is removed again afterwards. Nothing changes in the installation.',
     'Wiederherstellungstest': 'Restore test',
     'Das Vollbackup der Installation ist ausgeschaltet': 'The full backup of the installation is switched off',
-    'Kein Vollbackup auf diesem Rechner gefunden': 'No full backup found on this computer',
     'Der getrennte Bereich für den Wiederherstellungstest ist nicht eingerichtet': 'The separate place for the restore test is not set up',
     'Nach dem Einspielen steht die Datenbank nicht auf dem Stand dieser Version': 'After reading it in the database is not at the state of this version',
     'Was die Archive nicht enthielten, sucht der nächste Abgleich auf dem Mailserver – bei {n} Postfächern steht das noch aus.': 'What the archives did not hold is looked for on the mail server by the next synchronisation – for {n} mailboxes this is still to do.',
@@ -2141,7 +2083,6 @@ EN.update({  # 1.8.0: AI as a second opinion on sign-ins
     '{d} liefert der Server heute anders aus als damals, {g} gibt er nicht mehr heraus – sie wurden nicht übernommen.': '{d} the server hands out differently today than back then, {g} it no longer gives out – they were not taken.',
     'Originale zurückholen': 'Bring originals back',
     'Originale von Mails, die in der App fehlen, aus den Archiven der Postfächer zurückholen – etwa nachdem ein Vollbackup in eine neue Installation zurückgespielt wurde. Was schon da ist, bleibt unberührt.': 'Bring originals of mails that are missing in the app back from the archives of the mailboxes – for example after a full backup was read into a new installation. What is there already stays untouched.',
-    'läuft – Archiv {n} von {of}. Seite neu laden für den Stand.': 'running – archive {n} of {of}. Reload the page for the state.',
     '{n} Originale zurückgeholt.': '{n} originals brought back.',
     '{n} Originale fehlen weiterhin.': '{n} originals are still missing.',
     'Es fehlt keines mehr.': 'None is missing any more.',
@@ -2185,7 +2126,6 @@ EN.update({  # 1.8.0: AI as a second opinion on sign-ins
     'Jetzt wiederherstellen': 'Restore now',
     'War in deiner früheren Installation das Vollbackup der Installation eingeschaltet, kannst du es hier zurückspielen: Benutzer, Postfächer, Einstellungen und alles Weitere kommen so zurück, wie sie waren.': 'If the full backup of the installation was switched on in your earlier installation, you can read it in here: users, mailboxes, settings and everything else come back as they were.',
     'Die Datei liegt im Backup-Ordner unter _installation und heißt wie ihr Datum, zum Beispiel 2026-12-27_0300.7z. Du brauchst das Passwort des Vollbackups – nicht das der Postfach-Archive.': 'The file is in the backup folder under _installation and is named after its date, for example 2026-12-27_0300.7z. You need the password of the full backup – not the one of the mailbox archives.',
-    'Vollbackup (Datei mit der Endung .7z)': 'Full backup (file ending in .7z)',
     'Hochladen und prüfen': 'Upload and check',
     'Das Hochladen kann bei einigen hundert Megabyte eine Weile dauern. Hinter einem Reverse Proxy mit Größengrenze schlägt es fehl – öffne die App dann direkt auf dem Rechner, auf dem sie läuft.': 'With a few hundred megabytes the upload can take a while. Behind a reverse proxy with a size limit it fails – then open the app directly on the computer it runs on.',
     'In der Umgebung ist ein anderer Schlüssel gesetzt (MA_SECRET_KEY) als im Vollbackup. Entferne ihn oder setze den der alten Installation, dann spiele das Backup zurück': 'The environment sets another key (MA_SECRET_KEY) than the one in the full backup. Remove it or set the one of the old installation, then read the backup in',
@@ -2342,8 +2282,8 @@ _ANALYSIS_PATTERNS: list[tuple[str, str]] = [
      r"Absenderzeile nicht nach Standard aufgebaut|Absenderzeile enthält eine kodierte zweite Adresse): (?P<v>.*)",
      "{p}: {v}"),
     # indicators summary
-    (r"(?P<c>keine Auffälligkeiten|\d+ kritisch(?:, \d+ Hinweis\(e\))?|\d+ Hinweis\(e\)) · (?P<l>\d+) Links, "
-     r"(?P<a>\d+) Anhänge", "{c} · {l} links, {a} attachments"),
+    (r"(?P<cnt>keine Auffälligkeiten|\d+ kritisch(?:, \d+ Hinweis\(e\))?|\d+ Hinweis\(e\)) · (?P<l>\d+) Links, "
+     r"(?P<a>\d+) Anhänge", "{cnt} · {l} links, {a} attachments"),
     (r"kein DMARC-Record für (?P<d>.+)", "no DMARC record for {d}"),
     (r"nicht prüfbar – DKIM ohne Mailinhalt nicht prüfbar, SPF passt nicht",
      "not checkable – DKIM cannot be checked without the message text, SPF does not match"),
@@ -2361,8 +2301,8 @@ _ANALYSIS_PATTERNS: list[tuple[str, str]] = [
     # SPF
     (r"client-ip aus dem obersten Received-SPF-Header", "client-ip from the topmost Received-SPF header"),
     (r"(?P<k>\S+) aus Authentication-Results \((?P<id>.*)\)", "{k} from Authentication-Results ({id})"),
-    (r"erster Hop von außerhalb der Trust-Boundary \((?P<by>\S+) empfing von (?P<rest>.*)\)",
-     "first hop from outside the trust boundary ({by} received from {rest})"),
+    (r"erster Hop von außerhalb der Trust-Boundary \((?P<by>\S+) empfing von (?P<frm>.*)\)",
+     "first hop from outside the trust boundary ({by} received from {frm})"),
     (r"letzter vertrauenswürdiger Hop mit öffentlicher IP", "last trusted hop with a public IP"),
     (r"oberster Received-Header mit öffentlicher IP \(keine Trust-Boundary passend\)",
      "topmost Received header with a public IP (no trust boundary matched)"),
@@ -2379,19 +2319,19 @@ _ANALYSIS_PATTERNS: list[tuple[str, str]] = [
     (r"keine Absender-Domain", "no sender domain"),
     (r"kein BIMI-Record für (?P<d>.+)", "no BIMI record for {d}"),
     (r"BIMI-Record ohne Logo \(Opt-out\)", "BIMI record without logo (opt-out)"),
-    (r"Record vorhanden(?P<v>.*?), aber: (?P<p>.*)", "record present{v}, but: {p}"),
-    (r"Logo darf angezeigt werden(?P<v>.*)", "logo may be shown{v}"),
+    (r"Record vorhanden(?P<bv>.*?), aber: (?P<p>.*)", "record present{bv}, but: {p}"),
+    (r"Logo darf angezeigt werden(?P<bv>.*)", "logo may be shown{bv}"),
     # route
     (r"Hop (?P<n>\d+): Zeitstempel (?P<s>\d+) s vor dem vorherigen \(Uhr falsch oder Header eingefügt\)",
      "hop {n}: timestamp {s} s before the previous one (wrong clock or inserted header)"),
-    (rf"Hop (?P<n>\d+): (?P<d>{_DUR}) Verzögerung \(Warteschlange, Greylisting oder Zustellversuch\)",
-     "hop {n}: {d} delay (queue, greylisting or delivery retry)"),
+    (rf"Hop (?P<n>\d+): (?P<dur>{_DUR}) Verzögerung \(Warteschlange, Greylisting oder Zustellversuch\)",
+     "hop {n}: {dur} delay (queue, greylisting or delivery retry)"),
     (r"(?P<n>\d+) Hops – ungewöhnlich lange Route \(Weiterleitungen/Schleife\?\)",
      "{n} hops – unusually long route (forwarding/loop?)"),
-    (rf"Date-Header liegt (?P<d>{_DUR}) nach dem ersten Received – Datum gefälscht oder Absender-Uhr falsch",
-     "Date header is {d} after the first Received – forged date or wrong sender clock"),
-    (rf"Date-Header liegt (?P<d>{_DUR}) vor dem ersten Received \(Rückdatierung, Entwurf oder lange Warteschlange\)",
-     "Date header is {d} before the first Received (backdating, draft or long queue)"),
+    (rf"Date-Header liegt (?P<dur>{_DUR}) nach dem ersten Received – Datum gefälscht oder Absender-Uhr falsch",
+     "Date header is {dur} after the first Received – forged date or wrong sender clock"),
+    (rf"Date-Header liegt (?P<dur>{_DUR}) vor dem ersten Received \(Rückdatierung, Entwurf oder lange Warteschlange\)",
+     "Date header is {dur} before the first Received (backdating, draft or long queue)"),
     (r"Einlieferung: HELO ist eine IP-Adresse \((?P<h>.*)\)", "entry at the provider: HELO is an IP address ({h})"),
     (r"Einlieferung: HELO „(?P<h>.*)“ ist kein vollständiger Hostname",
      "entry at the provider: HELO “{h}” is not a fully qualified host name"),
@@ -2461,6 +2401,23 @@ def _words(text: str) -> str:
     return text
 
 
+# Only these groups of the patterns above hold words the app wrote itself. Every
+# other group is quoted from the mail (link text, display name, file name, host,
+# domain) and stays exactly as it is (E8-07).
+_OWN_GROUPS = {"rest", "p", "cnt", "dur", "m", "bv"}
+
+
+def _group(name: str, value: str) -> str:
+    if name in _OWN_GROUPS:
+        return _words(value)
+    if name == "l":         # an attachment without a name: the app's own label for it
+        return re.sub(r"^\(ohne Namen, (.*)\)$", r"(no name, \1)", value)
+    if name == "why":       # "<problem of the sender line>: <the line as the mail has it>"
+        head, sep, tail = value.partition(": ")
+        return _words(head) + sep + tail
+    return value
+
+
 def analysis(text: str | None, lang: str = "de") -> str:
     """A stored analysis text in the interface language (unknown texts stay as they are)."""
     if not text or lang != "en":
@@ -2469,18 +2426,21 @@ def analysis(text: str | None, lang: str = "de") -> str:
         return EN[text]
     m = _ROUTE_SUMMARY.fullmatch(text)
     if m:
-        out = f"{m['n']} hops"
+        out = f"{m['n']} " + ("hop" if m['n'] == "1" else "hops")
         if m["d"]:
             out += f", total {_words(m['d'])}"
         if m["t"]:
             out += f", {m['t']} public hop(s) without recognisable TLS"
         if m["a"]:
-            out += f", {m['a']} anomaly/anomalies"
+            out += f", {m['a']} " + ("anomaly" if m['a'] == "1" else "anomalies")
         return out
     for rx, en in _ANALYSIS_RE:
         m = rx.fullmatch(text)
         if m:
-            return en.format(**{k: _words(v or "") for k, v in m.groupdict().items()})
+            out = en.format(**{k: _group(k, v or "") for k, v in m.groupdict().items()})
+            if "cnt" in m.groupdict():     # the summary of the findings: "1 link", "1 attachment", "1 hint"
+                out = re.sub(r"\b1 (link|attachment)s\b", r"1 \1", out).replace("hint(s)", "hint" if re.search(r"\b1 hint", out) else "hints")
+            return out
     return text
 
 
@@ -2559,7 +2519,7 @@ EN.update({
     "Diese Mail ist weder verschlüsselt noch digital signiert.": "This message is neither encrypted nor digitally signed.",
     "Domains geprüft (MTA-STS, DANE, TLS-RPT) – im Hintergrund, abschaltbar unter Einstellungen › Funktionen.":
         "Domains checked (MTA-STS, DANE, TLS-RPT) – in the background, can be switched off under Settings › Features.",
-    "Eigene S/MIME-Wurzelzertifikate": "Own S/MIME root certificates",
+    "Eigene S/MIME-Wurzelzertifikate": "Custom S/MIME root certificates",
     "Eine gültige Signatur bestätigt den Inhalt und den Inhaber des Schlüssels – sie ersetzt DKIM und DMARC nicht und macht keine Warnung der Ampel ungültig.":
         "A valid signature confirms the content and the key's owner – it does not replace DKIM and DMARC and "
         "does not cancel any warning of the traffic light.",
@@ -2777,16 +2737,82 @@ _REWORDED = {" ohne Zertifikat (Gmail/Apple zeigen dann kein Logo)":
              " ohne Zertifikat (VMC/CMC) – ob ein Logo erscheint, entscheidet das Mailprogramm des Empfängers"}
 
 
-def analysis(text: str | None, lang: str = "de") -> str:  # noqa: F811 – extends the function above
-    """As above, plus the comma-separated summaries of the e2e and transport modules."""
+def reworded(text: str | None) -> str | None:
+    """A stored text in today's wording – for every way out of the app, also MCP and the assistant (E8-23)."""
     for old, new in _REWORDED.items():
         if text and old in text:
             text = text.replace(old, new)
+    return text
+
+
+def analysis(text: str | None, lang: str = "de") -> str:  # noqa: F811 – extends the function above
+    """As above, plus the comma-separated summaries of the e2e and transport modules."""
+    text = reworded(text)
     out = _analysis_base(text, lang)
     if lang != "en" or not text or out != text:
         return out
     parts = [_summary_part(p) for p in text.split(", ")]
     return out if None in parts else ", ".join(parts)
+
+
+# Errors of the logo, S/MIME, key and MTA-STS checks and of an AI provider (E8-06):
+# stored or shown with values filled in, so they need entries of their own.
+_CHECK_ERRORS = {
+    "Zertifikat nicht lesbar": "certificate not readable",
+    "Zertifikat abgelaufen oder noch nicht gültig": "certificate expired or not valid yet",
+    "kein BIMI-Markenzertifikat": "not a BIMI mark certificate",
+    "Zertifikatskette endet nicht bei einer anerkannten BIMI-Stelle":
+        "certificate chain does not end at a recognised BIMI authority",
+    "Zertifikatskette ungültig": "certificate chain invalid",
+    "Zwischenzertifikat ungültig": "intermediate certificate invalid",
+    "Zertifikat enthält kein Logo": "certificate contains no logo",
+    "Logo im Zertifikat nicht gefunden": "logo not found in the certificate",
+    "Logo zu groß": "logo too large",
+    "nur https-Adressen werden geladen": "only https addresses are loaded",
+    "Wurzelzertifikat abgelaufen": "root certificate expired",
+    "SVG mit DOCTYPE/ENTITY – abgelehnt": "SVG with DOCTYPE/ENTITY – rejected",
+    "SVG nicht lesbar": "SVG not readable",
+    "keine SVG-Datei": "not an SVG file",
+    "kein Logo im Record": "no logo in the record",
+    "SVG zu tief verschachtelt": "SVG nested too deeply",
+    "zu groß": "too large",
+    "CMS-Struktur nicht lesbar": "CMS structure not readable",
+    "keine Wurzelzertifikate": "no root certificates",
+    "Zeitlimit überschritten": "time limit exceeded",
+    "Policy ungültig": "policy invalid",
+    "kein lesbarer OpenPGP-Schlüssel": "no readable OpenPGP key",
+    "Schlüssel ohne passende Adresse": "key without a matching address",
+    "Schlüssel nicht lesbar": "key not readable",
+    "kein Schlüssel veröffentlicht": "no key published",
+    "Antwort der KI zu groß": "The AI's answer is too large",
+}
+EN.update(_CHECK_ERRORS)
+EN.update({     # refusals of pages and requests (E8-12)
+    "Postfach nicht in der App angelegt": "Mailbox not set up in the app",
+    "Postfach nicht gefunden": "Mailbox not found",
+    "Postfach nicht in config.yaml": "Mailbox not in config.yaml",
+    "Postfach ist noch eingerichtet": "The mailbox is still set up",
+    "keine Mails ausgewählt": "no messages selected",
+    "keine angehängte Mail gefunden": "no attached message found",
+    "unbekannte Stufe": "unknown level", "unbekannter Anbieter": "unknown provider",
+    "Passkey ist jetzt nicht dran": "A passkey is not the next step now",
+    "keine Anmeldung aktiv": "no sign-in active", "keine Anmeldung eingerichtet": "no sign-in set up",
+    "Senden ist nicht eingerichtet": "Sending is not set up",
+    "unbekannte Identität": "unknown identity",
+})
+_CHECK_ERROR_PATTERNS = [
+    (r"größer als (?P<kb>\d+) KB", "larger than {kb} KB"),
+    (r"Zertifikat gilt nicht für (?P<dom>.+)", "certificate is not valid for {dom}"),
+    (r"nicht erreichbar: (?P<err>.*)", "not reachable: {err}"),
+    (r"kein verschlüsselter Inhalt \((?P<kind>.*)\)", "no encrypted content ({kind})"),
+    (r"keine Signatur \((?P<kind>.*)\)", "no signature ({kind})"),
+    (r"Verfahren (?P<algo>.+) nicht prüfbar", "method {algo} cannot be checked"),
+    (r"KI-Anbieter meldet (?P<status>\d+)(?P<tail>(?:: .*)?)", "AI provider reports {status}{tail}"),
+    (r"Modell oder Adresse unbekannt: (?P<model>.*)", "Unknown model or address: {model}"),
+    (r"(?P<err>.+) \(interne Adressen nur für Admins\)", "{err} (internal addresses for admins only)"),
+]
+EN_PATTERNS.extend(_CHECK_ERROR_PATTERNS)
+_ANALYSIS_RE.extend((re.compile(p, re.S), en) for p, en in _CHECK_ERROR_PATTERNS)
 
 
 def reason_params(params: dict | None, lang: str = "de") -> dict:
@@ -2811,8 +2837,8 @@ def reason_params(params: dict | None, lang: str = "de") -> dict:
 EN.update({  # encryption: key ring, protection levels, emergency code, admin escrow
     "Verschlüsselung": "Encryption",
     "Verschlüsselung – mail-analyzer": "Encryption – mail-analyzer",
-    "Mit Verschlüsselung kann nur der Empfänger eine Mail lesen – nicht die Mailserver unterwegs und nicht der Anbieter des Postfachs.":
-        "With encryption only the recipient can read a mail – not the mail servers on the way and not the mailbox provider.",
+    "Mit Verschlüsselung kann eine Mail nur lesen, wer den Schlüssel des Empfängers hat – nicht die Mailserver unterwegs und nicht der Anbieter des Postfachs.":
+        "With encryption only someone who has the recipient's key can read a mail – not the mail servers on the way and not the mailbox provider.",
     "Unten einschalten.": "Switch it on below.",
     "Ein Admin kann sie für diese App einschalten.": "An admin can switch it on for this app.",
     "Mit MA_ENCRYPTION=off in der .env ist die Verschlüsselung abgeschaltet, egal was hier steht.":
@@ -2834,12 +2860,12 @@ EN.update({  # encryption: key ring, protection levels, emergency code, admin es
     "Notfall-Code erzeugen": "Create emergency code",
     "Deine Schlüssel": "Your keys",
     "Aktiv": "Active",
-    "Zurückgezogen": "Revoked",
+    "Zurückgezogen": "Withdrawn",
     "Fingerabdruck": "Fingerprint",
     "Öffentlichen Schlüssel laden": "Download public key",
     "Diesen Schlüssel zurückziehen? Mails, die damit verschlüsselt wurden, bleiben lesbar; neue Mails an dich werden mit einem neuen Schlüssel verschlüsselt.":
-        "Revoke this key? Mail encrypted with it stays readable; new mail to you is encrypted with a new key.",
-    "Zurückziehen": "Revoke",
+        "Withdraw this key? Mail encrypted with it stays readable; new mail to you is encrypted with a new key.",
+    "Zurückziehen": "Withdraw",
     "Noch kein Schlüssel.": "No key yet.",
     "Art des neuen Schlüssels": "Kind of the new key",
     "Kompatibel (empfohlen)": "Compatible (recommended)",
@@ -2856,8 +2882,8 @@ EN.update({  # encryption: key ring, protection levels, emergency code, admin es
     "Neuen Schlüssel erzeugen": "Create new key",
     "Weiteren Schlüssel erzeugen": "Create a further key",
     "Schutz deiner Schlüssel auf dem Server": "Protection of your keys on the server",
-    "Standard: Die App sichert deine Schlüssel mit ihrem eigenen Schlüssel (secret.key) – nichts zu merken, nichts zu verlieren. Streng: Nur dein Passwort, ein Passkey oder dein Notfall-Code öffnen sie; auch wer Server und Datenbank hat, kann deine verschlüsselten Mails dann nicht lesen.":
-        "Standard: the app protects your keys with its own key (secret.key) – nothing to remember, nothing to lose. Strict: only your password, a passkey or your emergency code open them; even someone with the server and the database cannot read your encrypted mail then.",
+    "Standard: Die App sichert deine Schlüssel mit ihrem eigenen Schlüssel (secret.key) – nichts zu merken, nichts zu verlieren. Streng: Nur dein Passwort, ein Passkey oder dein Notfall-Code öffnen sie; wer nur Server und Datenbank hat, kann deine verschlüsselten Mails dann nicht lesen, solange dein Schlüssel nicht geöffnet ist.":
+        "Standard: the app protects your keys with its own key (secret.key) – nothing to remember, nothing to lose. Strict: only your password, a passkey or your emergency code open them; someone who has only the server and the database cannot read your encrypted mail then, as long as your key is not open.",
     "Schutzstufe": "Protection level",
     "Streng": "Strict",
     "Zurück zu Standard? Die App kann deine Schlüssel dann wieder mit ihrem eigenen Schlüssel öffnen.":
@@ -2888,10 +2914,10 @@ EN.update({  # encryption: key ring, protection levels, emergency code, admin es
     "Verschlüsselung einschalten": "Switch encryption on",
     "Schlüssel für alle Benutzer, verschlüsselt lesen und senden.": "Keys for all users, read and send encrypted.",
     "Schlüssel automatisch erzeugen": "Create keys automatically",
-    "Für jede eigene Absenderadresse bei der Anmeldung – im einfachen Modus ist dann nichts zu tun.":
+    "Für jede eigene Absenderadresse bei der Anmeldung – in der einfachen Ansicht ist dann nichts zu tun.":
         "For every own sender address at sign-in – nothing to do in the simple view.",
     "Post-Quanten-Schlüssel erlauben": "Allow post-quantum keys",
-    "Nur auf Wunsch im Expertenmodus; sie setzen ein Programm für Schlüssel der Version 6 voraus.":
+    "Nur auf Wunsch in der Expertenansicht; sie setzen ein Programm für Schlüssel der Version 6 voraus.":
         "Only on request in the expert view; they require a program for version 6 keys.",
     "Schutz der Schlüssel": "Key protection",
     "Standard (empfohlen für die meisten)": "Standard (recommended for most)",
@@ -2906,7 +2932,7 @@ EN.update({  # encryption: key ring, protection levels, emergency code, admin es
     "Wenn für alle Empfänger ein Schlüssel bekannt ist. Solche Mails lassen sich nur in Programmen mit OpenPGP lesen – zum Beispiel hier in der App, in Thunderbird oder in Proton Mail.":
         "When a key is known for every recipient. Such mail can only be read in programs with OpenPGP – for "
         "example here in the app, in Thunderbird or in Proton Mail.",
-    "Eigenen Schlüssel mitsenden (Autocrypt)": "Send own key along (Autocrypt)",
+    "Eigenen Schlüssel mitsenden (Autocrypt)": "Send your own key along (Autocrypt)",
     "So lernen die Programme der Empfänger den Schlüssel automatisch.": "So the recipients' programs learn the key automatically.",
     "Betreff mit verschlüsseln": "Encrypt the subject too",
     "Unterwegs steht dann nur „...“ als Betreff. Solche Mails landen beim Empfänger eher im Spam-Ordner.":
@@ -2920,7 +2946,10 @@ EN.update({  # encryption: key ring, protection levels, emergency code, admin es
     "Der Notfallzugang wird eingerichtet, sobald der Benutzer seine Schlüssel das nächste Mal entsperrt. Wiederherstellen setzt seinen Schutz auf Standard zurück; er kann danach wieder streng wählen.":
         "Emergency access is set up the next time the user unlocks their keys. Restoring puts their protection back to standard; they can choose strict again afterwards.",
     "noch nicht eingerichtet": "not set up yet",
-    "Schlüssel": "keys",
+    # counted things: "1 link", "2 links" (the German word alone has other English forms elsewhere)
+    "Zahl1::Schlüssel": "key", "Zahl::Schlüssel": "keys", "Zahl::Hinweis": "hint", "Zahl::Hinweise": "hints", "Zahl::Link": "link", "Zahl::Links": "links",
+    "Zahl::Anhang": "attachment", "Zahl::Anhänge": "attachments",
+    "Zahl::DKIM-Signatur": "DKIM signature", "Zahl::DKIM-Signaturen": "DKIM signatures",
     "Notfallzugang": "Emergency access",
     "aus": "off",
     "angefordert": "requested",
@@ -3059,7 +3088,7 @@ EN.update({
     "Bitte eine Datei auswählen.": "Please choose a file.",
     "Die Datei ist zu groß.": "The file is too large.",
     "Diesen Schlüssel gibt es hier schon.": "This key is already here.",
-    "Dieser Schlüssel ist zurückgezogen.": "This key is revoked.",
+    "Dieser Schlüssel ist zurückgezogen.": "This key is withdrawn.",
     "Der Schlüssel gehört zu keiner deiner Absenderadressen.": "The key belongs to none of your sender addresses.",
     "Der Schlüssel gilt für mehrere deiner Adressen – bitte je Adresse einen eigenen Schlüssel importieren.":
         "The key is valid for several of your addresses – please import a separate key per address.",
@@ -3086,7 +3115,7 @@ EN.update({
 EN.update({
     "Noch nicht gespeichert: Deine Auswahl ist unten eingetragen – bitte noch einmal „Speichern“.":
         "Not saved yet: your choice is filled in below – please click “Save” once more.",
-    "Zu den Einstellungen": "To the settings",
+    "Zu den Einstellungen": "Go to the settings",
 })
 
 EN.update({
@@ -3100,7 +3129,7 @@ EN.update({  # who may send without encryption (review 7, part A)
         "“Sign only” and “Do not encrypt” do not apply then. Applies to admins too.",
     "Benutzer dürfen das automatische Verschlüsseln je Absenderadresse abschalten":
         "Users may switch automatic encryption off per sender address",
-    "Im Expertenmodus unter „Automatisch verschlüsseln je Absenderadresse“. Aus: gespeicherte Ausnahmen gelten nicht.":
+    "In der Expertenansicht unter „Automatisch verschlüsseln je Absenderadresse“. Aus: gespeicherte Ausnahmen gelten nicht.":
         "In the expert view under “Automatic encryption per sender address”. Off: saved exceptions do not apply.",
     "Automatisch verschlüsseln je Absenderadresse": "Automatic encryption per sender address",
     "Aus: Mails von dieser Adresse gehen unverschlüsselt, auch wenn für alle Empfänger ein Schlüssel bekannt ist – zum Beispiel, wenn die Empfänger dort ein Mailprogramm ohne OpenPGP nutzen. Beim Schreiben lässt sich jede Mail trotzdem verschlüsseln.":
@@ -3198,7 +3227,6 @@ EN.update({  # who may send without encryption (review 7, part A)
     "Unbestätigt": "Unconfirmed",
     "Von der Domain bestätigt": "Confirmed by the domain",
     "Von dir bestätigt": "Confirmed by you",
-    "Zurück zur Verschlüsselung": "Back to encryption",
     "anderer Schlüssel als der bestätigte": "different key from the confirmed one",
     "automatisch bestätigt": "confirmed automatically",
     "automatisch bestätigt (Benutzer dieser App)": "confirmed automatically (user of this app)",
@@ -3213,7 +3241,7 @@ EN.update({  # who may send without encryption (review 7, part A)
         "A quiet line above OpenPGP-encrypted mail: it can be read here in the app or in a mail program with OpenPGP.",
     "Hinweis bei verschlüsselten Mails": "Notice on encrypted mail",
     "Möchtest du sie auch in Thunderbird lesen, kannst du deinen privaten Schlüssel exportieren: Darstellung → Ansicht „Experte“, dann hier unter „Deine Schlüssel“.":
-        "To read them in Thunderbird as well, you can export your private key: Display → view “Expert”, then here "
+        "To read them in Thunderbird as well, you can export your private key: Appearance → view “Expert”, then here "
         "under “Your keys”.",
     "Nicht mehr anzeigen": "Do not show again",
     "Verschlüsselte Mails kannst du hier in der App lesen. In einem Mailprogramm brauchst du dafür OpenPGP, sonst siehst du statt des Textes einen Anhang.":
@@ -3234,13 +3262,7 @@ EN.update({  # who may send without encryption (review 7, part A)
     "Was mit der Mail in der App geschah: abgerufen, verschoben, getaggt, geprüft":
         "What happened to the mail in the app: fetched, moved, tagged, checked",
     # part F: sign-in security
-    "Fehlgeschlagene Anmeldeversuche seit deinem vorletzten Besuch:": "Failed sign-in attempts before your last visit:",
     "Heimnetz": "home network",
-    "OK, gelesen": "OK, noted",
-    "Seit deinem letzten Besuch gab es fehlgeschlagene Anmeldeversuche für dein Konto:":
-        "Since your last visit there were failed sign-in attempts for your account:",
-    "Warst du das nicht, ändere dein Passwort und prüfe die Sitzungen.":
-        "If that was not you, change your password and check the sessions.",
     "extern": "external",
     "neue Adresse": "new address",
     "neues Gerät": "new device",
@@ -3259,10 +3281,10 @@ EN.update({  # who may send without encryption (review 7, part A)
 
 # ------------------------------------------------- domain review (1.9): sender check
 EN.update({
-    "Eigene Prüfung": "Own check",
+    "Eigene Prüfung": "App's own check",
     "DKIM geprüft": "DKIM checked",
-    "Ausgewertet mit den DNS-Einträgen zum Zeitpunkt der Prüfung (siehe DNS-Tab). Trust-Boundary:":
-        "Evaluated with the DNS records at the time of the check (see the DNS tab). Trust boundary:",
+    "Ausgewertet mit den DNS-Einträgen zum Zeitpunkt der Prüfung (siehe „DNS-Abfragen“ unten). Trust-Boundary:":
+        "Evaluated with the DNS records at the time of the check (see “DNS lookups” below). Trust boundary:",
     "nur Test – durchgesetzt:": "test only – enforced:",
     "Absender-Domain existiert nicht": "sender domain does not exist",
     "laut Absender (nicht überprüfbar)": "claimed by the sender (not verifiable)",
@@ -3329,7 +3351,7 @@ EN.update({  # 1.9.0: notifications (web push, Home Assistant webhook per user)
     "Mehr Einstellungen": "More settings",
     "Neue Mail: mit welcher Ampel?": "New mail: with which traffic light?",
     "Rot ist in der Vorgabe aus, damit dich eine Fälschung nicht aufschreckt: Gibt sich eine Mail als ein Kontakt aus, dessen Mails die App bisher bestätigen konnte, und besteht sie die Prüfung nicht, ist sie rot. In der Mailliste siehst du sie weiterhin mit ihrer Warnung.":
-        "Red is off by default so that a forgery does not startle you: a message that pretends to come from a contact whose messages the app could confirm so far, and fails the check, is red. You still see it in the mail list with its warning.",
+        "Red is off by default so that a forgery does not startle you: a message that pretends to come from a contact whose messages the app could confirm so far, and fails the check, is red. You still see it in the message list with its warning.",
     "Melden bei": "Notify for",
     "Grau (nicht geprüft)": "Grey (not checked)", "Rot (Warnung)": "Red (warning)",
     "Neue Mail: was und wohin?": "New mail: what and where to?",
@@ -3372,7 +3394,7 @@ EN.update({  # 1.9.0: notifications (web push, Home Assistant webhook per user)
     "Dein Passwort wurde geändert": "Your password was changed",
     "Ein Passkey oder zweiter Faktor wurde hinzugefügt": "A passkey or second factor was added",
     "Ein Passkey oder zweiter Faktor wurde entfernt": "A passkey or second factor was removed",
-    "Ein neuer Zugriffsschlüssel wurde erstellt": "A new access key was created",
+    "Ein neuer Zugangsschlüssel wurde erstellt": "A new access key was created",
     "Warst du das nicht? Prüfe deine Sitzungen und ändere dein Passwort.": "Not you? Check your sessions and change your password.",
     "Ein neues Gerät erhält jetzt deine Benachrichtigungen": "A new device now receives your notifications",
     "Warst du das nicht? Entferne es in den Einstellungen und ändere dein Passwort.":
@@ -3387,10 +3409,10 @@ EN.update({  # 1.9.0: notifications (web push, Home Assistant webhook per user)
     "Anmeldung abgelehnt, obwohl das Passwort stimmte": "Sign-in refused although the password was right",
     "Passwort geändert": "Password changed",
     "Passkey oder zweiter Faktor hinzugefügt oder entfernt": "Passkey or second factor added or removed",
-    "Neuer Zugriffsschlüssel (MCP)": "New access key (MCP)",
+    "Neuer Zugangsschlüssel (MCP)": "New access key (MCP)",
     "Weitere Benachrichtigungsdienste": "Further notification services",
-    "Die App sendet Meldungen für Browser nur an die Dienste der Browserhersteller ({builtin}). Nutzt ein Browser bei euch einen anderen Dienst, trage dessen Hostnamen hier ein – einen je Zeile.":
-        "The app sends notifications for browsers only to the services of the browser makers ({builtin}). If a browser of yours uses another service, enter its host name here – one per line.",
+    "Die App sendet Meldungen für Browser nur an die Dienste der Browserhersteller ({builtin}). Nutzt ein Browser in dieser Installation einen anderen Dienst, trage dessen Hostnamen hier ein – einen je Zeile.":
+        "The app sends notifications for browsers only to the services of the browser makers ({builtin}). If a browser in this installation uses another service, enter its host name here – one per line.",
     "nichts eingerichtet": "nothing set up",
     "{n} Gerät(e)": "{n} device(s)",
     "Webhook-Adresse für {name}": "Webhook address for {name}",
@@ -3424,8 +3446,6 @@ EN.update({
     "Eines davon genügt: Name, E-Mail-Adresse, Domain oder Telefonnummer. Alles Weitere trägst du danach beim Kontakt ein.":
         "One of them is enough: name, e-mail address, domain or telephone number. You enter everything else at the contact afterwards.",
     "Firma": "Organisation", "Geburtstag": "Birthday",
-    "Kontakte liegen nur in der App. Für jede E-Mail-Adresse merkt sich die App, wie ihre Mails normalerweise bestätigt sind – eine Mail, die sich als Kontakt ausgibt, aber anders bestätigt ist, wird rot markiert.":
-        "Contacts are stored in the app only. For every e-mail address the app remembers how its mail is normally authenticated – a message that claims to be a contact but is authenticated differently is marked red.",
     "Mehr als 10 Anschriften sind an einem Kontakt nicht möglich": "A contact cannot have more than 10 postal addresses",
     "Mehr als 10 Webadressen sind an einem Kontakt nicht möglich": "A contact cannot have more than 10 web addresses",
     "Mehr als 30 Nummern sind an einem Kontakt nicht möglich": "A contact cannot have more than 30 numbers",
@@ -3454,7 +3474,7 @@ EN.update({
         "The selected contacts become one. Addresses, numbers, postal addresses, notes and tags are kept. The contact that stays takes given name, family name, organisation, birthday and photo where it lacks them. You can undo it afterwards.",
     "Bei diesen Kontakten ist nur ein Name eingetragen. Die App schlägt vor, wie er sich in Vorname und Nachname teilt. Wähle aus, wo das stimmt; dann lassen sich die Kontakte nach Nachname sortieren. Der angezeigte Name bleibt, wie er ist.":
         "These contacts have only a name entered. The app suggests how it splits into given name and family name. Select where that is right; the contacts can then be sorted by family name. The name shown stays as it is.",
-    "Datei importieren (.vcf oder .csv)": "Import a file (.vcf or .csv)", "Datei:": "File:",
+    "Datei:": "File:",
     "Der Import ist zurückgenommen.": "The import has been taken back.",
     "Diese Kontakte haben denselben Namen oder eine gemeinsame Telefonnummer. Ob es dieselbe Person ist, entscheidest du: Die App fasst nichts von selbst zusammen.":
         "These contacts have the same name or a telephone number in common. Whether it is the same person is for you to decide: the app merges nothing by itself.",
@@ -3467,9 +3487,8 @@ EN.update({
         "For vCard and CSV files as address book programs and phones export them. Before anything is saved the app shows what the import would do.",
     "Gruppe, kein Kontakt": "a group, not a contact", "Import prüfen": "Check the import", "Import rückgängig": "Undo import",
     "In der Datei steht nichts, was die App übernehmen kann.": "The file holds nothing the app can take.",
-    "Kategorien der Datei": "Categories of the file", "Keine möglichen Dubletten gefunden.": "No possible duplicates found.",
-    "Kontakte mit diesem Tag als vCard exportieren": "Export the contacts with this tag as vCard",
-    "Letzte Importe": "Recent imports", "Mögliche Dubletten": "Possible duplicates", "Mögliche Dubletten …": "Possible duplicates …",
+    "Kategorien der Datei": "Categories of the file", 
+    "Letzte Importe": "Recent imports", "Mögliche Dubletten": "Possible duplicates", 
     "Neue Kontakte": "New contacts", "Nichts vorzuschlagen.": "Nothing to suggest.",
     "Noch ist nichts gespeichert. Der Import ergänzt nur: Er füllt leere Felder und fügt Nummern, Adressen und Anschriften hinzu, die noch fehlen. Vorhandene Angaben überschreibt er nie.":
         "Nothing is saved yet. The import only adds: it fills empty fields and adds numbers, addresses and postal addresses that are missing. It never overwrites what is there.",
@@ -3490,7 +3509,7 @@ EN.update({
     "Übernommen: {n}": "Applied: {n}", "neu: {n}": "new: {n}", "ergänzt: {n}": "additions: {n}",
     "E-Mail-Adressen, die schon bei einem anderen Kontakt stehen und dort bleiben: {n}":
         "Email addresses that already belong to another contact and stay there: {n}",
-    "und {n} weitere": "and {n} more", "Kontakte ohne eingetragenen Nachnamen: {n}": "Contacts without a family name entered: {n}",
+    "und {n} weitere": "and {n} more", 
     "Seitdem geänderte Kontakte bleiben: {n}": "Contacts changed since then stay: {n}",
     "Zu viele E-Mail-Adressen (höchstens 100 je Kontakt, 10 000 je Import). Nicht übernommen: {n}":
         "Too many e-mail addresses (at most 100 per contact, 10,000 per import). Not taken: {n}",
@@ -3603,7 +3622,7 @@ EN.update({
     "Kontakt für alle löschen": "Delete contact for everybody",
     "Kontakt für alle löschen? Er verschwindet aus deinem Adressbuch und liegt danach 30 Tage im Papierkorb dessen, der ihn teilt.":
         "Delete contact for everybody? It disappears from your address book and then stays in the trash of whoever shares it for 30 days.",
-    "Kontakte teilen": "Sharing contacts", "Kontakte teilen …": "Sharing contacts …",
+    "Kontakte teilen": "Sharing contacts", 
     "Kontakte, die jemand mit dir teilt, lassen sich nicht zusammenfassen": "Contacts somebody shares with you cannot be merged",
     "Kontakte, die mit mir geteilt sind, als eigene behalten": "Keep contacts shared with me as my own",
     "Mein ganzes Adressbuch": "My whole address book",
@@ -3614,8 +3633,8 @@ EN.update({
     "Mitgeben": "Pass along", "Teilen anfragen": "Ask to share", "Teilen beenden": "End sharing",
     "Teilen mit diesem Benutzer beenden? Alle Freigaben in beide Richtungen enden. Was du freigegeben hast, verschwindet aus dem anderen Adressbuch.":
         "End sharing with this user? All shares in both directions end. What you shared disappears from the other address book.",
-    "Wartet auf Antwort.": "Waiting for an answer.", "Wieder verbinden": "Connect again",
-    "angefragt": "asked", "bearbeitbar": "editable", "beendet": "ended", "erwartete Bestätigung": "expected authentication",
+    "Wartet auf Antwort.": "Waiting for an answer.", 
+    "angefragt": "asked", "beendet": "ended", "erwartete Bestätigung": "expected authentication",
     "fragt an": "asks", "mitgeben": "pass along", "nicht teilen": "do not share", "nicht verbunden": "not connected",
     "noch nicht angenommen": "not accepted yet", "nur über das ganze Adressbuch": "only through the whole address book",
     "verbunden": "connected", "von dir abgelehnt": "declined by you", "von dir beendet": "ended by you",
@@ -3652,7 +3671,7 @@ EN.update({
     "Foto entfernen": "Remove photo",
     "Foto entfernen? Der Kontakt zeigt danach wieder seine Anfangsbuchstaben.": "Remove photo? The contact then shows its initials again.",
     "Foto hinzufügen …": "Add photo …", "Foto ändern …": "Change photo …",
-    "Geburtstage …": "Birthdays …", "Geburtstagskalender": "Birthday calendar",
+    "Geburtstagskalender": "Birthday calendar",
     "Geburtstagskalender abonnieren …": "Subscribe to the birthday calendar …",
     "Geprüft ist die Adresse, nicht der Name: Einen Namen kann jeder Absender frei eintragen. Gehört die Adresse zu {name}, füge sie im Adressbuch dem Kontakt hinzu. Bist du unsicher, frag auf einem anderen Weg nach.":
         "What is checked is the address, not the name: any sender can enter any name. If the address belongs to {name}, add it to the contact in the address book. If you are unsure, ask in another way.",
@@ -3732,7 +3751,7 @@ EN.update({
     "Je Benutzer": "Per user",
     "Eine eigene Grenze gilt statt „Platz je Benutzer“. Leer heißt: die Grenze für alle. Der Admin sieht hier Mengen, keine Dateinamen und keine Inhalte.":
         "A limit of their own applies instead of “Space per user”. Empty means: the limit for everybody. The admin sees amounts here, no file names and no content.",
-    "Eigene Grenze in Gigabyte für": "Own limit in gigabytes for",
+    "Eigene Grenze in Gigabyte für": "Custom limit in gigabytes for",
     # reasons and errors (drop.py, web/dropweb.py)
     "Shuttle ist ausgeschaltet.": "Shuttle is switched off.",
     "Shuttle braucht Benutzerkonten mit Anmeldung.": "Shuttle needs user accounts with a sign-in.",
@@ -3779,7 +3798,6 @@ EN.update({
         "Hand files to other users without attaching them to a mail. They are stored encrypted by the app and disappear when they expire.",
     "Diese Sendung gibt es nicht mehr: Sie ist abgelaufen, wurde gelöscht oder war nicht für dich bestimmt.":
         "This transfer is no longer there: it has expired, it was deleted, or it was not meant for you.",
-    "Schnell teilen": "Quick sharing",
     "Dateien wählen": "Choose files",
     "oder Dateien in dieses Fenster ziehen": "or drag files into this window",
     "Dateien hier ablegen": "Drop files here",
@@ -3800,8 +3818,6 @@ EN.update({
     "Jetzt senden": "Send now",
     "Angefangene Sendung verwerfen?": "Discard the transfer you started?",
     "Erhalten": "Received",
-    "Gerade liegt nichts für dich bereit.": "Nothing is waiting for you right now.",
-    "Du hast gerade nichts gesendet, das noch verfügbar ist.": "You have sent nothing that is still available.",
     "Für mich entfernen": "Remove for me",
     "Für dich entfernen? Beim Absender und bei anderen Empfängern bleibt die Sendung.":
         "Remove for you? The transfer stays with the sender and with other recipients.",
@@ -3945,9 +3961,7 @@ EN.update({
 # address book: which contacts go to the devices
 EN.update({
     "auf meinen Geräten bereitstellen": "provide on my devices",
-    "Nach Geräten filtern": "Filter by devices",
     "auf Geräten": "on devices",
-    "nicht auf Geräten": "not on devices",
     "Auf Geräten zeigen": "Show on devices",
     "Nicht auf Geräten zeigen": "Do not show on devices",
     "Welche Kontakte auf die Geräte kommen": "Which contacts go to the devices",
@@ -4137,7 +4151,7 @@ EN.update({
     'Konto nicht gefunden': 'Account not found',
     'Das Hochladen ist abgeschaltet': 'Uploading is switched off',
     'Das Backup ist abgeschaltet': 'The backup is switched off',
-    'Zur Startseite': 'To the start page',
+    'Zur Startseite': 'Go to the start page',
     'Zurück zur vorigen Seite': 'Back to the previous page',
     'Was du aufgerufen hast, gibt es nicht oder nicht mehr – vielleicht wurde es inzwischen gelöscht oder verschoben.': 'What you opened does not exist, or no longer – it may have been deleted or moved meanwhile.',
     'Die App konnte diese Anfrage nicht ausführen. Geändert wurde nichts.': 'The app could not carry out this request. Nothing was changed.',

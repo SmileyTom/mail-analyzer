@@ -65,7 +65,7 @@ network, or from a network and with a kind of device you had already signed in w
 before the unusual sign-in. For example: "On 5 Dec at 16:28 somebody signed in from Spain with an
 iPhone. Was it you?"
 
-[[shot:login-question|At the top a warning for admins with "allow country for 14 days" and "Seen", below it the question "Was it you?" with yes and no]]
+[[shot:login-question|At the top a warning for admins with "Details" and "Seen", below it the question "Was it you?" with yes and no]]
 
 - **Yes, that was me** – country, network and device count as known from now on; the admin's
   warning is settled. Similar open questions (same country, network and device) are answered with

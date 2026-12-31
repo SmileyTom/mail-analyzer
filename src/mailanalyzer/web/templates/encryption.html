@@ -17,7 +17,7 @@
 
   {# ------------------------------------------------------------ status in one sentence #}
   {% if state == "off" %}
-  <p class="s-intro">{{ _("Mit Verschlüsselung kann nur der Empfänger eine Mail lesen – nicht die Mailserver unterwegs und nicht der Anbieter des Postfachs.") }}
+  <p class="s-intro">{{ _("Mit Verschlüsselung kann eine Mail nur lesen, wer den Schlüssel des Empfängers hat – nicht die Mailserver unterwegs und nicht der Anbieter des Postfachs.") }}
     {% if admin %}{{ _("Unten einschalten.") }}{% else %}{{ _("Ein Admin kann sie für diese App einschalten.") }}{% endif %}
     <a href="/help/encryption">{{ _("Mehr dazu in der Hilfe") }}</a></p>
   {% elif state == "nosetup" %}
@@ -187,7 +187,7 @@
   {# ------------------------------------------------------------ protection #}
   {% if not simple or ring.mode == "strict" %}
   <h3 class="s-section" id="ring">{{ _("Schutz deiner Schlüssel auf dem Server") }}</h3>
-  {% call kit.group(note=_("Standard: Die App sichert deine Schlüssel mit ihrem eigenen Schlüssel (secret.key) – nichts zu merken, nichts zu verlieren. Streng: Nur dein Passwort, ein Passkey oder dein Notfall-Code öffnen sie; auch wer Server und Datenbank hat, kann deine verschlüsselten Mails dann nicht lesen.")) %}
+  {% call kit.group(note=_("Standard: Die App sichert deine Schlüssel mit ihrem eigenen Schlüssel (secret.key) – nichts zu merken, nichts zu verlieren. Streng: Nur dein Passwort, ein Passkey oder dein Notfall-Code öffnen sie; wer nur Server und Datenbank hat, kann deine verschlüsselten Mails dann nicht lesen, solange dein Schlüssel nicht geöffnet ist.")) %}
     {% call kit.row(_("Schutzstufe"), (_("Streng") if ring.mode == "strict" else _("Standard")), tag="div") %}
       {% if state == "open" %}
       {% if ring.mode == "strict" %}
@@ -234,8 +234,8 @@
   <form method="post" action="/settings/encryption/policy" class="ask-confirm" data-confirm="{{ _("Einstellungen der Verschlüsselung für alle Benutzer speichern?") }}">
     {% call kit.group(_("Grundeinstellungen")) %}
       {{ kit.switch("enabled", fp.enabled, _("Verschlüsselung einschalten"), _("Schlüssel für alle Benutzer, verschlüsselt lesen und senden.")) }}
-      {{ kit.switch("auto_keys", fp.auto_keys, _("Schlüssel automatisch erzeugen"), _("Für jede eigene Absenderadresse bei der Anmeldung – im einfachen Modus ist dann nichts zu tun."), cls="sub", dep="enabled") }}
-      {{ kit.switch("allow_pq", fp.allow_pq, _("Post-Quanten-Schlüssel erlauben"), _("Nur auf Wunsch im Expertenmodus; sie setzen ein Programm für Schlüssel der Version 6 voraus."), cls="sub", dep="enabled") }}
+      {{ kit.switch("auto_keys", fp.auto_keys, _("Schlüssel automatisch erzeugen"), _("Für jede eigene Absenderadresse bei der Anmeldung – in der einfachen Ansicht ist dann nichts zu tun."), cls="sub", dep="enabled") }}
+      {{ kit.switch("allow_pq", fp.allow_pq, _("Post-Quanten-Schlüssel erlauben"), _("Nur auf Wunsch in der Expertenansicht; sie setzen ein Programm für Schlüssel der Version 6 voraus."), cls="sub", dep="enabled") }}
       {{ kit.switch("allow_secret_export", fp.allow_secret_export, _("Benutzer dürfen ihre privaten Schlüssel exportieren"), _("Mit einer selbst gewählten Passphrase geschützt, nach erneuter Bestätigung – für Thunderbird oder als Sicherung des Archivs."), cls="sub", dep="enabled") }}
     {% endcall %}
     {% call kit.group(_("Schutz der Schlüssel")) %}
@@ -249,7 +249,7 @@
     {% call kit.group(_("Senden und Lesen")) %}
       {{ kit.switch("auto_encrypt", fp.auto_encrypt, _("Automatisch verschlüsseln"), _("Wenn für alle Empfänger ein Schlüssel bekannt ist. Solche Mails lassen sich nur in Programmen mit OpenPGP lesen – zum Beispiel hier in der App, in Thunderbird oder in Proton Mail.")) }}
       {{ kit.switch("allow_plain_per_mail", fp.allow_plain_per_mail, _("Benutzer dürfen eine Mail ohne Verschlüsselung senden"), _("Aus: Ist für alle Empfänger ein Schlüssel bekannt, wird immer verschlüsselt – „Ohne Verschlüsselung senden“, „Nur signieren“ und „Nicht verschlüsseln“ gelten dann nicht. Gilt auch für Admins."), cls="sub", dep="auto_encrypt") }}
-      {{ kit.switch("allow_plain_per_mailbox", fp.allow_plain_per_mailbox, _("Benutzer dürfen das automatische Verschlüsseln je Absenderadresse abschalten"), _("Im Expertenmodus unter „Automatisch verschlüsseln je Absenderadresse“. Aus: gespeicherte Ausnahmen gelten nicht."), cls="sub", dep="auto_encrypt") }}
+      {{ kit.switch("allow_plain_per_mailbox", fp.allow_plain_per_mailbox, _("Benutzer dürfen das automatische Verschlüsseln je Absenderadresse abschalten"), _("In der Expertenansicht unter „Automatisch verschlüsseln je Absenderadresse“. Aus: gespeicherte Ausnahmen gelten nicht."), cls="sub", dep="auto_encrypt") }}
       {{ kit.switch("keyserver", fp.keyserver, _("Fehlende Schlüssel bei keys.openpgp.org suchen"), _("Nur beim Schreiben, nur für Empfänger ohne bekannten Schlüssel. Die Adresse des Empfängers geht dabei an keys.openpgp.org; dort gefundene Schlüssel gelten als unbestätigt.")) }}
       {{ kit.switch("autocrypt", fp.autocrypt, _("Eigenen Schlüssel mitsenden (Autocrypt)"), _("So lernen die Programme der Empfänger den Schlüssel automatisch.")) }}
       {{ kit.switch("protect_subject", fp.protect_subject, _("Betreff mit verschlüsseln"), _("Unterwegs steht dann nur „...“ als Betreff. Solche Mails landen beim Empfänger eher im Spam-Ordner.")) }}
@@ -261,7 +261,7 @@
   {% if policy.enabled %}
   {% call kit.group(_("Schlüssel der Benutzer"), note=_("Der Notfallzugang wird eingerichtet, sobald der Benutzer seine Schlüssel das nächste Mal entsperrt. Wiederherstellen setzt seinen Schutz auf Standard zurück; er kann danach wieder streng wählen.")) %}
     {% for r in admin.user_rings %}
-    {% call kit.row(r.user.label, (_("noch nicht eingerichtet") if not r.ring.exists else ((_("Streng") if r.ring.mode == "strict" else _("Standard")) ~ " · " ~ r.key_count ~ " " ~ _("Schlüssel") ~ " · " ~ _("Notfallzugang") ~ ": " ~ {"off": _("aus"), "pending": _("angefordert"), "on": _("an")}[r.ring.escrow])), tag="div") %}
+    {% call kit.row(r.user.label, (_("noch nicht eingerichtet") if not r.ring.exists else ((_("Streng") if r.ring.mode == "strict" else _("Standard")) ~ " · " ~ r.key_count ~ " " ~ ((_("Zahl1::Schlüssel") if r.key_count == 1 else _("Zahl::Schlüssel"))) ~ " · " ~ _("Notfallzugang") ~ ": " ~ {"off": _("aus"), "pending": _("angefordert"), "on": _("an")}[r.ring.escrow])), tag="div") %}
       {% if r.ring.exists and policy.allow_escrow %}
       <form method="post" action="/settings/encryption/escrow/{{ r.user.id }}" class="inline-form">
         <input type="hidden" name="on" value="{{ "off" if r.ring.escrow != "off" else "on" }}">

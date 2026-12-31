@@ -64,9 +64,9 @@
   {% if request.query_params.get("notme") and request.state.user_id %}<div class="warn login-question" role="alert" id="notme"><strong>{{ _("Die Sitzungen dieser Anmeldung wurden beendet.") }}</strong> {{ _("Jemand kannte dein Passwort – bitte ändere es jetzt. Am sichersten ist zusätzlich ein Passkey. Wenn du unsicher bist, melde auch alle anderen Sitzungen ab.") }}
     <a href="/settings/security#password">{{ _("Passwort ändern") }}</a> · <a href="/settings/security#sessions">{{ _("Sitzungen") }}</a></div>{% endif %}
   {% if request.cookies.get("ma_notice") %}{% set ln = login_notice(request) %}{% if ln %}
-  <div class="notice login-notice" role="status">{{ _("Seit deinem letzten Besuch wurden {n} Anmeldeversuche mit falschem Passwort abgewehrt.", n=ln.count) }}
+  <div class="notice login-notice" role="status">{{ _("Vor deiner letzten Anmeldung wurden {n} Anmeldeversuche mit falschem Passwort abgewehrt.", n=ln.count) }}
     {% if ln.last_at %}{{ _("Zuletzt am {at}", at=ln.last_at|dt) }}{% if ln.kind == "home" %} ({{ _("Heimnetz") }}){% elif ln.kind == "private" %} ({{ _("privates Netz") }}){% elif ln.country %} ({{ country_name(ln.country) }}){% elif ln.kind == "external" %} ({{ _("extern") }}){% endif %}.{% endif %}
-    {{ _("Dein Konto ist davon nicht betroffen – dafür sorgen das sichere Passwort und die Bremsen der App.") }}
+    {{ _("Die Versuche sind gescheitert.") }}
     <a href="/stats/logins?mine=1">{{ _("Details") }}</a>
     <form method="post" action="/settings/security/notice" class="inline-form"><button type="submit" class="link">{{ _("OK") }}</button></form>
     <form method="post" action="/settings/security/notice" class="inline-form"><input type="hidden" name="off" value="1"><button type="submit" class="link">{{ _("Nicht mehr melden") }}</button></form></div>

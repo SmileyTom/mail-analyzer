@@ -56,7 +56,7 @@
       {% if sg.detail %}<span class="muted">{{ sg.detail|at }}</span>{% endif %}</td></tr>
     {% if sg.subject %}<tr><th>{{ _("Zertifikat") }}</th><td class="mono">{{ sg.subject }}<div class="muted">{{ _("ausgestellt von") }} {{ sg.issuer }} · {{ _("Seriennr.") }} {{ sg.serial }}</div></td></tr>{% endif %}
     {% if sg.emails %}<tr><th>{{ _("Adressen") }}</th><td class="mono">{{ sg.emails|join(", ") }}{% if sg.from_match is not none %} · {{ _("passt zum Absender") if sg.from_match else _("passt nicht zum Absender") }}{% endif %}</td></tr>{% endif %}
-    {% if sg.chain %}<tr><th>{{ _("Zertifikatskette") }}</th><td>{{ CHAIN.get(sg.chain, sg.chain) }}{% if sg.chain_error %} <span class="muted">({{ sg.chain_error }})</span>{% endif %}</td></tr>{% endif %}
+    {% if sg.chain %}<tr><th>{{ _("Zertifikatskette") }}</th><td>{{ CHAIN.get(sg.chain, sg.chain) }}{% if sg.chain_error %} <span class="muted">({{ sg.chain_error|at }})</span>{% endif %}</td></tr>{% endif %}
     {% if sg.algo %}<tr><th>{{ _("Verfahren") }}</th><td>{{ sg.algo }}{% if sg.bits %}-{{ sg.bits }}{% endif %} · {{ sg.hash }}</td></tr>{% endif %}
     {% if sg.signing_time %}<tr><th>{{ _("Signiert am (laut Absender)") }}</th><td>{{ sg.signing_time|isodt }}</td></tr>{% endif %}
     {% if sg.not_after %}<tr><th>{{ _("Zertifikat gültig bis") }}</th><td>{{ sg.not_after[:10] }}</td></tr>{% endif %}

@@ -326,6 +326,8 @@ def _login_page(request: Request, nxt: str, reauth: str, error: str = "", status
         with tenancy.as_user(uid or 0):
             ui = webapp.effective_ui(s, request.app.state.config)
             has_recovery = auth.recovery_left(s) > 0
+        if uid is None:     # nobody known yet: the browser's language, as on the invitation page (E8-13)
+            ui = ui.model_copy(update={"language": webapp.browser_language(request)})
         user = s.get(AppUser, uid) if uid else None
         proven = _proven_user(s, st)
         who = _login_picture(s, proven) if proven else None

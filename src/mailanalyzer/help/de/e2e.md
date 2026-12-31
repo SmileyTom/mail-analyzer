@@ -4,7 +4,8 @@ section: knowledge
 order: 82
 keywords: [S/MIME, OpenPGP, PGP, GnuPG, verschlüsselt, signiert, Signatur, Zertifikat, Autocrypt, WKD, EFAIL, Header-Schutz]
 summary: >-
-  Ende-zu-Ende-verschlüsselte Mails kann nur der Empfänger lesen, signierte Mails zeigen, dass
+  Ende-zu-Ende-verschlüsselte Mails kann nur lesen, wer den Schlüssel des Empfängers hat; signierte
+  Mails zeigen, dass
   der Inhalt unverändert ist. Die App erkennt beides, prüft Signaturen und warnt vor schwachen
   Verfahren.
 ---

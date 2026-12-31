@@ -187,7 +187,7 @@ Two ways, which can be combined:
   secrets (IMAP passwords via `password_env`, DB password, UI login; Docker
   secrets via `password_file`). Both files are git-ignored. Accounts from the
   file always win and are marked "config.yaml" in the settings; values for
-  features and backup saved in the app override the file. "Move into the app"
+  features and backup saved in the app override the file. "Copy into the app"
   copies a file account including its password into the app – after removing
   it from `config.yaml` and `.env` the app copy takes over.
   `MA_CONFIG_REQUIRED=1` makes a missing `config.yaml` an error.

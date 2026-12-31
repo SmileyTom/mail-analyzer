@@ -156,7 +156,7 @@ ERROR_TITLES = {400: "Ungültige Eingabe", 403: "Das ist hier nicht erlaubt", 40
 ERROR_DETAILS = {
     "Not Found": "Nicht gefunden", "not found": "Nicht gefunden", "Method Not Allowed": ERROR_TITLES[405],
     "message not found": "Mail nicht gefunden", "folder not found": "Ordner nicht gefunden",
-    "part not found": "Diesen Teil der Mail gibt es nicht", "unknown account": "Konto nicht gefunden",
+    "part not found": "Diesen Teil der Mail gibt es nicht", "unknown account": "Postfach nicht gefunden",
     "upload disabled": "Das Hochladen ist abgeschaltet", "backup disabled": "Das Backup ist abgeschaltet",
     "unknown job": "Nicht gefunden", "unknown action": "Nicht gefunden", "unknown request": "Ungültige Eingabe",
     "unknown mode": "Ungültige Eingabe", "unknown level": "Ungültige Eingabe",

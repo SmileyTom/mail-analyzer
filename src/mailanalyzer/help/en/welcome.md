@@ -44,7 +44,7 @@ passed on to anyone.
 ## First steps {#erste-schritte}
 
 1. **Run the setup.** On first start a wizard walks you through language, how you want to use the
-   app (“Analysis only”, “Read mailboxes” or “Mail client”), [protecting the app](app-security),
+   app (“Analysis only”, “Read mailboxes” or “Mail program”), [protecting the app](app-security),
    [mailboxes](mailboxes) and the [backup](backup).
 2. **Pick a view.** New to all this? Switch to **Simple** above the message list – every message
    then gets a traffic light with an explanation in plain language. See

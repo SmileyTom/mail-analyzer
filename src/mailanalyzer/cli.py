@@ -60,7 +60,7 @@ def serve(role: str, host: str, port: int) -> None:
     # trusted proxies (web/proxy.py, MA_TRUSTED_PROXIES).
     from .web import proxy
     proxy.from_env()   # a typo in MA_TRUSTED_PROXIES stops the start instead of trusting nobody
-    uvicorn.run(app, host=host, port=port, proxy_headers=False,
+    uvicorn.run(app, host=host, port=port, proxy_headers=False, server_header=False,
                 log_level=os.environ.get("MA_LOG_LEVEL", "info").lower())
     stop.set()  # uvicorn returned: SIGTERM/SIGINT
     for t in threads:

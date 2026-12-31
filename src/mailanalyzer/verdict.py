@@ -120,12 +120,12 @@ def _brand_in_word(name: str | None, addr: str | None) -> str | None:
 # technical finding title → plain-language explanation
 PLAIN: dict[str, str] = {
     "Angezeigter Link ≠ echtes Ziel": "Ein Link zeigt eine andere Adresse an, als er tatsächlich öffnet – ein typischer Trick, um auf gefälschte Seiten zu locken.",
-    "Link auf eine IP-Adresse statt Domain": "Ein Link führt zu einer bloßen Zahlenadresse statt zu einem Firmennamen – seriöse Firmen machen das nicht.",
+    "Link auf eine IP-Adresse statt Domain": "Ein Link führt zu einer bloßen Zahlenadresse statt zu einem Firmennamen – bei seriösen Firmen ist das unüblich.",
     "Link mit „user@“-Teil (verschleiert das echte Ziel)": "Ein Link ist so gebaut, dass er auf den ersten Blick wie eine bekannte Adresse aussieht, aber woanders hinführt.",
     "URL-Kürzer verschleiert das Ziel": "Ein Link ist gekürzt – wohin er führt, sieht man erst nach dem Klick.",
     "Internationalisierte Domain (Punycode)": "Ein Link enthält Sonderzeichen, die bekannten Buchstaben zum Verwechseln ähnlich sehen.",
     "Gefährliches Link-Schema": "Ein Link würde etwas anderes als eine Webseite öffnen.",
-    "Formular in der Mail mit Passwortfeld": "Die Mail enthält ein Formular, das nach einem Passwort fragt. Seriöse Firmen fragen nie per E-Mail nach Passwörtern.",
+    "Formular in der Mail mit Passwortfeld": "Die Mail enthält ein Formular, das nach einem Passwort fragt. Seriöse Firmen fragen nicht per E-Mail nach Passwörtern.",
     "Formular in der Mail": "Die Mail enthält ein Eingabeformular – Daten bitte nie direkt in eine Mail eingeben.",
     "Formular sendet unverschlüsselt (http)": "Eingaben würden unverschlüsselt übertragen.",
     "Anzeigename enthält eine andere E-Mail-Adresse": "Der angezeigte Name enthält eine E-Mail-Adresse – die Mail kommt aber von einer ganz anderen Adresse.",
@@ -133,10 +133,10 @@ PLAIN: dict[str, str] = {
     "Absender-Domain in Punycode": "Die Absenderadresse enthält Sonderzeichen, die bekannten Buchstaben zum Verwechseln ähnlich sehen.",
     "Reply-To führt zu anderer Domain (Freemail)": "Antworten würden an eine private Freemail-Adresse gehen, nicht an den angeblichen Absender – typisch für Betrug.",
     "Reply-To führt zu anderer Domain": "Antworten würden an eine andere Adresse gehen als die des Absenders.",
-    "Mehrere From-Header": "Die Mail gibt mehrere Absender an – ein Fälschungsversuch.",
+    "Mehrere From-Header": "Die Mail hat mehrere Absenderzeilen – das ist nicht zulässig und ein Zeichen für eine Fälschung.",
     "Richtungszeichen im Linktext": "Ein Linktext enthält unsichtbare Zeichen, die die Schreibrichtung umdrehen – so lässt sich eine andere Adresse vortäuschen.",
     "Linktext per CSS eingeblendet": "Ein Link bekommt seinen sichtbaren Text erst über die Gestaltung – so lässt sich ein harmloses Ziel vortäuschen.",
-    "Absenderzeile mehrdeutig": "Die Absenderzeile ist so gebaut, dass Programme verschiedene Absender lesen – ein Fälschungsversuch.",
+    "Absenderzeile mehrdeutig": "Die Absenderzeile ist so gebaut, dass Programme verschiedene Absender lesen – ein Zeichen für eine Fälschung.",
     "Keine vollständige Absenderadresse": "Die Absenderzeile enthält keine vollständige Adresse (mit @Domain) – woher die Mail kommt, lässt sich nicht prüfen.",
     "Nicht signierter Inhalt angehängt (DKIM l=)": "Die Signatur deckt nur den Anfang der Mail ab – der Rest kann von jemand anderem angehängt worden sein.",
     "Kopfzeile doppelt – angezeigter Wert nicht sicher signiert": "Eine Kopfzeile (etwa der Betreff) steht doppelt in der Mail – die angezeigte ist nicht sicher vom Absender.",
@@ -886,13 +886,13 @@ def _dmarc_reasons(reasons: list[Reason], m: Message, org: str, pending: bool, s
         days = checked_long_after(m)
         if days:
             reasons.append(Reason("yellow", "Bei der Zustellung bestätigt, heute nicht mehr prüfbar.",
-                                  "Dein Provider hat DMARC bei der Zustellung bestanden; die eigene Prüfung lief erst "
+                                  "Laut deinem Provider hat die Mail DMARC bei der Zustellung bestanden; die eigene Prüfung lief erst "
                                   "{days} Tage danach und ergibt „{dmarc}“. Absender wechseln ihre Schlüssel und "
                                   "Einträge regelmäßig – das ist kein Beweis für eine Fälschung.",
                                   {**params, "days": days}))
         else:
             reasons.append(Reason("yellow", "Bei der Zustellung bestätigt, die eigene Prüfung weicht ab.",
-                                  "Dein Provider hat DMARC bei der Zustellung bestanden, die eigene Prüfung ergibt "
+                                  "Laut deinem Provider hat die Mail DMARC bei der Zustellung bestanden, die eigene Prüfung ergibt "
                                   "„{dmarc}“. Das kann an einer vorübergehenden DNS-Störung liegen; der Provider hat "
                                   "die Verbindung selbst gesehen.", params))
     elif late_fail(m):

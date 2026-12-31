@@ -29,7 +29,7 @@ then it doesn't count. A dash means the provider noted nothing for this method.
 
 The advantage of this column: your provider saw the connection itself, at the time of delivery.
 
-### “Own check” column {#eigene-pruefung}
+### “App's own check” column {#eigene-pruefung}
 
 The app's own result, using the DNS records at the time of the check, with a short explanation;
 the column heading says when DKIM was checked. The advantage: you see

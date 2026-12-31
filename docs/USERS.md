@@ -19,7 +19,7 @@ access to that copy – the uploader already has the content, so nothing is reve
 The login then asks for the user name. Admins can disable a user, create a new
 invitation link for a user who has no login yet, reset a login (password and
 factors are removed, mail and settings stay; the user sees when and by whom) or
-delete a user with all their data. The first admin's login is managed under
+delete a user with all their data. The first admin's sign-in is managed under
 Settings → Security, or with `mail-analyzer-admin auth-reset` on the server.
 
 What belongs to whom:

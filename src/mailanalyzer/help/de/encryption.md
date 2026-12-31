@@ -5,7 +5,7 @@ order: 35
 keywords: [Verschlüsselung, verschlüsseln, OpenPGP, PGP, Schlüssel, Schlüsselbund, Notfall-Code, Passkey, PRF, streng, Notfallzugang, Autocrypt, Fingerabdruck, Post-Quanten, S/MIME, Import, Export, Thunderbird, Web Key Directory, WKD, Keyserver, keys.openpgp.org, bestätigen, Apple Mail, iPhone]
 summary: >-
   Die App erzeugt für jede deiner Absenderadressen einen OpenPGP-Schlüssel. Damit lesen und
-  schreiben Benutzer dieser App untereinander verschlüsselt – im einfachen Modus ganz ohne
+  schreiben Benutzer dieser App untereinander verschlüsselt – in der einfachen Ansicht ganz ohne
   eigenes Zutun.
 ---
 
@@ -20,13 +20,13 @@ Dein öffentlicher Schlüssel ist ein offenes Vorhängeschloss, das du jedem gib
 schließt die Mail damit ab. Aufschließen kann nur dein privater Schlüssel – und der liegt gut
 verwahrt in deinem **Schlüsselbund** in der App.
 
-## Im einfachen Modus {#einfach}
+## In der einfachen Ansicht {#einfach}
 
 Es gibt nichts zu tun. Bei der Anmeldung mit Passwort legt die App deinen Schlüsselbund an und
 erzeugt für jede Absenderadresse einen Schlüssel. Unter **Einstellungen → Verschlüsselung** steht
 dann nur ein Satz mit Häkchen.
 
-[[shot:encryption-ready|Einstellungen → Verschlüsselung im einfachen Modus: eingerichtet, dazu der Hinweis, wo sich verschlüsselte Mails lesen lassen]]
+[[shot:encryption-ready|Einstellungen → Verschlüsselung in der einfachen Ansicht: eingerichtet, dazu der Hinweis, wo sich verschlüsselte Mails lesen lassen]]
 
 Den öffentlichen Schlüssel kennen alle Benutzer dieser App automatisch. Andere Programme lernen ihn
 aus deinen Mails (Autocrypt), wenn der Admin das eingeschaltet hat.
@@ -73,7 +73,7 @@ Beim Schreiben steht unter dem Betreff, was beim Senden passiert:
 
 [[shot:compose-encrypted|Antwort auf eine verschlüsselte Mail: „Wird verschlüsselt gesendet“, darunter der Weg zum Fingerabdruck]]
 
-Im einfachen Modus entscheidet die App allein: Haben alle Empfänger einen Schlüssel, wird
+In der einfachen Ansicht entscheidet die App allein: Haben alle Empfänger einen Schlüssel, wird
 verschlüsselt, sonst nicht. In der Expertenansicht wählst du daneben **Automatisch verschlüsseln**,
 **Verschlüsseln**, **Nur signieren** oder **Nicht verschlüsseln**. Eine Antwort auf eine
 verschlüsselte Mail ist von selbst auf „Verschlüsseln“ gestellt.
@@ -317,7 +317,7 @@ Die privaten Schlüssel liegen verschlüsselt in der Datenbank. Wie sie sich öf
 
 | Schutzstufe | Wer öffnet die Schlüssel? | Zu merken | Geeignet für |
 |---|---|---|---|
-| **Standard** | die App mit ihrem eigenen Schlüssel (`secret.key`) | nichts | die meisten, besonders im einfachen Modus |
+| **Standard** | die App mit ihrem eigenen Schlüssel (`secret.key`) | nichts | die meisten, besonders in der einfachen Ansicht |
 | **Streng** | nur dein Passwort, ein Passkey oder dein Notfall-Code | Notfall-Code aufheben | wer auch dem Server-Betreiber nicht alles zeigen will |
 
 Bei **Streng** kann auch jemand mit Zugriff auf Server und Datenbank deine verschlüsselten Mails

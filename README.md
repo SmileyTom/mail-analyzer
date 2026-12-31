@@ -127,7 +127,8 @@ be my bank?" – and lists the messages it found. **A second opinion** looks at 
 message; it can only make the traffic light more cautious, never greener. **Writing help**
 suggests, shortens, proofreads and translates replies. Works with cloud providers and with local
 models (Ollama, LM Studio), where nothing leaves your computer. You choose what the AI may see,
-addresses can be pseudonymised, and AI programs can read the archive through **MCP** – read-only.
+addresses can be pseudonymised, and AI programs can read the archive through **MCP** – read-only, unless you
+allow it to set tags.
 Details: [docs/AI.md](docs/AI.md).
 
 <table>
@@ -209,7 +210,7 @@ shows TLS per hop and the transport security (MTA-STS, DANE, TLS-RPT) of the sen
 The built-in help explains every part of the app and, in plain words, what SPF, DKIM, DMARC, ARC,
 BIMI and TLS are about – with small diagrams, screenshots and a search. Technical terms in the
 analysis explain themselves when you hover over them (or tap them on a phone), with a link to the
-matching help page; switch this on or off per view under Settings → Display.
+matching help page; switch this on or off per view under Settings → Appearance.
 
 <table>
   <tr>
@@ -242,7 +243,7 @@ folder, and can be verified with a restore test.
   recovery codes, session list and re-authentication before sending or changing settings.
 * **Sign-in protection:** each sign-in is compared with the user's earlier ones (country, network,
   device, time) – locally, with the free DB-IP data. Unusual ones are reported to the admins (banner,
-  status page, optionally a Home Assistant webhook) and asked about later ("Was that you?"); a probable
+  status page, optionally a Home Assistant webhook) and asked about later ("Was it you?"); a probable
   break-in needs a passkey or code in addition, optionally with an AI as second opinion.
 * **Notifications:** new mail from the senders you choose, with the traffic lights you choose, and
   unusual sign-ins to your own account – as web push in the browser (encrypted to the device, no
@@ -265,7 +266,7 @@ flowchart LR
   archive --> analysis[Analysis<br>DKIM · SPF · DMARC · ARC<br>route · indicators · BIMI]
   analysis --> db[(Database)]
   db --> web[Web app<br>traffic light · details · statistics]
-  db --> mcp[MCP / assistant<br>read-only]
+  db --> mcp[MCP / assistant<br>read-only · tags opt-in]
   archive --> backup[Encrypted backup<br>7z · AES-256]
   web -. "actions, sending<br>(opt-in)" .-> imap
 ```

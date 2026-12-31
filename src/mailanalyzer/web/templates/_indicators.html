@@ -3,7 +3,7 @@
 {% set LV = {"high": _("kritisch"), "warn": _("Hinweis"), "info": _("Info"), "ok": _("unauffällig")} %}
 {% set AREA = {"sender": _("Absender"), "link": "Link", "form": _("Formular"), "attachment": _("Anhang"), "structure": _("Aufbau")} %}
 {% if I and I.result %}{% set X = I.result %}
-<p><span class="st s-{{ I.status }}">{{ LV.get(I.status, I.status) }}</span> {% set nh = X.findings|selectattr("level", "eq", "high")|list|length %}{% set nw = X.findings|selectattr("level", "eq", "warn")|list|length %}{% if nh %}{{ nh }} {{ _("kritisch") }}{% endif %}{% if nh and nw %}, {% endif %}{% if nw %}{{ nw }} {{ _("Hinweis(e)") }}{% endif %}{% if not nh and not nw %}{{ _("keine Auffälligkeiten") }}{% endif %} · {{ X.link_count }} {{ _("Links") }}, {{ X.attachments|length }} {{ _("Anhänge") }}</p>
+<p><span class="st s-{{ I.status }}">{{ LV.get(I.status, I.status) }}</span> {% set nh = X.findings|selectattr("level", "eq", "high")|list|length %}{% set nw = X.findings|selectattr("level", "eq", "warn")|list|length %}{% if nh %}{{ nh }} {{ _("kritisch") }}{% endif %}{% if nh and nw %}, {% endif %}{% if nw %}{{ nw }} {{ _("Zahl::Hinweis") if nw == 1 else _("Zahl::Hinweise") }}{% endif %}{% if not nh and not nw %}{{ _("keine Auffälligkeiten") }}{% endif %} · {{ X.link_count }} {{ _("Zahl::Link") if X.link_count == 1 else _("Zahl::Links") }}, {{ X.attachments|length }} {{ _("Zahl::Anhang") if X.attachments|length == 1 else _("Zahl::Anhänge") }}</p>
 {% if brand_exempt(p.msg) %}<p class="muted">{{ _("Marken-Erkennung für diese Domain abgeschaltet (Einstellung des Admins)") }}</p>{% endif %}
 {% if X.findings %}
 <table class="grid findings">

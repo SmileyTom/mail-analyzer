@@ -19,7 +19,7 @@ While that runs, the traffic light is grey (“Being checked”).
 | Brand logo | May the domain show a verified logo? ([BIMI](bimi)) | [Authentication](tab-auth#bimi) |
 | Route | Which servers did it pass, with [encryption](tls)? Anything odd? | [Route](tab-route) |
 | Content | Deceptive links, dangerous attachments, fake sender names? ([tricks](phishing-tricks)) | [Indicators](tab-indicators) |
-| Contacts | Is a contact authenticated as usual? | [Address book](contacts#bewertung) |
+| Contacts | Is a contact confirmed as usual? | [Address book](contacts#bewertung) |
 
 All of this together makes the [traffic light](traffic-light). How a message gets from the sender
 to you in the first place is explained in [How mail travels](how-mail-travels).
@@ -57,7 +57,8 @@ fixed their records. For very old messages a new attempt won't fix the key probl
 
 ## Privacy during checks {#datenschutz}
 
-- **Links are never visited.** The app only reads what's in the message. Even the question
+- **Links are not visited during the check.** The app only reads what's in the message. The
+  only exception: [one-click unsubscribe](newsletters), after you confirm it. Even the question
   before [opening a link](views#links) only shows the target.
 - **Attachments are never run** or sent anywhere.
 - **Images from the internet** (often [tracking pixels](tracking)) stay blocked until you click

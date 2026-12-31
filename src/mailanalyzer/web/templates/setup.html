@@ -17,8 +17,8 @@
   <p class="tagline">{{ _("E-Mails verstehen statt raten.") }}</p>
   <div class="pitch">
     <div class="pitch-item"><span class="pitch-icon" aria-hidden="true">{{ icon("search", "c-ai") }}</span>
-      <strong>{{ _("Durchschaut jede Mail") }}</strong>
-      <span class="muted">{{ _("Wer hat sie wirklich geschickt? Ist sie echt? Wohin führen die Links? Die App prüft das bei jeder Mail – automatisch.") }}</span></div>
+      <strong>{{ _("Zeigt, was hinter einer Mail steckt") }}</strong>
+      <span class="muted">{{ _("Wer hat sie wirklich geschickt? Ist sie echt? Wohin führen die Links? Die App prüft das automatisch.") }}</span></div>
     <div class="pitch-item"><span class="pitch-icon" aria-hidden="true">{{ icon("light", "c-light") }}</span>
       <strong>{{ _("Einfach und transparent") }}</strong>
       <span class="muted">{{ _("Eine Ampel für den schnellen Blick, Erklärungen in klaren Worten – und jedes technische Detail, sobald du es wissen willst.") }}</span></div>
@@ -157,7 +157,7 @@
         <strong>{{ _("Nur Passwort") }}</strong><span class="muted">{{ _("Einfach, aber nur so gut wie das Passwort.") }}</span></label>
       {% if st.profile == "upload" and local %}
       <label class="card"><input type="radio" name="choice" value="none">
-        <strong>{{ _("Kein Schutz") }}</strong><span class="muted">{{ _("Nur sinnvoll, wenn außer dir niemand an diesen Rechner kommt. Die App ist ohnehin nur von hier erreichbar.") }}</span></label>
+        <strong>{{ _("Kein Schutz") }}</strong><span class="muted">{{ _("Nur sinnvoll, wenn außer dir niemand an diesen Rechner kommt. In der Vorgabe ist die App nur von diesem Rechner erreichbar.") }}</span></label>
       {% endif %}
     </div>
     <div class="pw-fields">

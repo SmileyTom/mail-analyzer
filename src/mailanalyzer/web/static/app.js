@@ -31,11 +31,11 @@
     "Wiederherstellen": "Restore", "Mail wiederherstellen?": "Restore this message?", "{n} Mails wiederherstellen?": "Restore {n} messages?",
     "Wiederherstellen geht nicht:": "Can't be restored:", "Nicht wiederhergestellt:": "Not restored:", "Nicht dabei:": "Not included:",
     "Jede Mail in ihren früheren Ordner": "Each message to its previous folder", "Wird wiederhergestellt …": "Restoring …",
-    "Die App legt die gespeicherte Kopie wieder auf den Mailserver. Sie erscheint dann auch in anderen Mail-Programmen.": "The app puts its stored copy back on the mail server. It then appears in other mail programs too.",
+    "Die App legt die gespeicherte Kopie wieder auf den Mailserver. Sie erscheint dann auch in anderen Mailprogrammen.": "The app puts its stored copy back on the mail server. It then appears in other mail programs too.",
     "Papierkorb leeren …": "Empty trash …", "Papierkorb leeren": "Empty trash", "Der Papierkorb ist leer.": "The trash is empty.",
     "Hier liegen nur sehr große Mails, von denen die App keine vollständige Kopie hat. Sie bleiben liegen.": "Only very large messages are here, of which the app has no complete copy. They stay.",
     "Postfach": "Mailbox", "Ordner": "Folder",
-    "Die Mails verschwinden vom Mailserver und damit auch aus anderen Mail-Programmen. Das lässt sich nicht rückgängig machen.": "The messages disappear from the mail server and so from other mail programs too. This can't be undone.",
+    "Die Mails verschwinden vom Mailserver und damit auch aus anderen Mailprogrammen. Das lässt sich nicht rückgängig machen.": "The messages disappear from the mail server and so from other mail programs too. This can't be undone.",
     "In der App bleiben Kopien unter „Auf Server gelöscht“.": "Copies stay in the app under “Deleted on server”.",
     "Sehr große Mails, von denen die App keine vollständige Kopie hat, bleiben liegen:": "Very large messages of which the app has no complete copy stay:",
     "1 Mail endgültig löschen?": "Delete 1 message for good?", "{n} Mails endgültig löschen?": "Delete {n} messages for good?",
@@ -44,9 +44,9 @@
     "Neuer Unterordner …": "New subfolder …", "Umbenennen …": "Rename …", "Löschen …": "Delete …",
     "Systemordner – nicht umbenennbar": "System folder – cannot be renamed", "Neuer Unterordner in": "New subfolder in",
     "Neuer Ordner": "New folder", "Anlegen": "Create", "Ordner angelegt": "Folder created",
-    "Der Ordner wird auf dem Mailserver angelegt und ist auch in anderen Mail-Programmen sichtbar.": "The folder is created on the mail server and shows up in other mail programs too.",
+    "Der Ordner wird auf dem Mailserver angelegt und ist auch in anderen Mailprogrammen sichtbar.": "The folder is created on the mail server and shows up in other mail programs too.",
     "Ordner umbenennen": "Rename folder", "Umbenennen": "Rename", "Umbenannt in": "Renamed to",
-    "Unterordner werden mit umbenannt. Andere Mail-Programme zeigen den neuen Namen nach dem nächsten Abgleich.": "Subfolders are renamed too. Other mail programs show the new name after their next sync.",
+    "Unterordner werden mit umbenannt. Andere Mailprogramme zeigen den neuen Namen nach dem nächsten Abgleich.": "Subfolders are renamed too. Other mail programs show the new name after their next sync.",
     "Ordner löschen": "Delete folder", "Löschen": "Delete", "Ordner gelöscht": "Folder deleted",
     "Der Ordner wird auf dem Mailserver gelöscht. Das lässt sich nicht rückgängig machen.": "The folder is deleted on the mail server. This cannot be undone.",
     "Ordner ist nicht leer": "Folder is not empty", "Mail(s) liegen noch darin.": "message(s) are still in it.",
@@ -65,9 +65,9 @@
       "Does the address match the supposed sender? If in doubt, do not open it – go to the site yourself via a bookmark or a search.",
     "Tag vergeben": "Tag added", "Tag entfernt": "Tag removed", "Tag war schon vergeben": "Tag was already set",
     "Rückgängig fehlgeschlagen": "Undo failed",
-    "Konto unbekannt – Mail im Ordner öffnen": "Unknown account – open the message from its folder",
-    "Verschieben geht nur innerhalb eines Kontos": "Moving only works within one account",
-    "Konto ist nur lesend (mode: read_only)": "Account is read-only (mode: read_only)",
+    "Postfach unbekannt – Mail im Ordner öffnen": "Unknown mailbox – open the message from its folder",
+    "Verschieben geht nur innerhalb eines Postfachs": "Moving only works within one mailbox",
+    "Postfach ist nur lesend": "Mailbox is read-only",
     "Suche speichern": "Save search", "Unter diesem Namen steht sie in der Seitenleiste.": "It appears in the sidebar under this name.",
     "Speichern": "Save", "Bitte einen Namen eingeben.": "Please enter a name.",
     "Gespeicherte Suche löschen?": "Delete saved search?",
@@ -95,7 +95,7 @@
     "für archivierte Mails": "for archived messages",
     "für Spam": "for junk",
     "für gelöschte Mails": "for deleted messages",
-    "Im Konto": "Account",
+    "Im Postfach": "Mailbox",
     "gibt es noch keinen Ordner": "has no folder",
     "Soll die App ihn anlegen?": "Should the app create it?",
     "Anlegen und archivieren": "Create and archive",
@@ -1506,7 +1506,7 @@
     const create = $(".fd-create", dlg);
     $(".fd-title", dlg).textContent = T(txt.title);
     const p = $(".fd-text", dlg);
-    p.textContent = T("Im Konto") + " ";
+    p.textContent = T("Im Postfach") + " ";
     const strong = document.createElement("strong");
     strong.textContent = accountName;
     p.appendChild(strong);
@@ -1588,7 +1588,7 @@
 
   async function chooseFolder(account) {
     const dlg = $(".move-dialog");
-    if (!dlg || !account) { toast(T("Konto unbekannt – Mail im Ordner öffnen"), { error: true }); return null; }
+    if (!dlg || !account) { toast(T("Postfach unbekannt – Mail im Ordner öffnen"), { error: true }); return null; }
     const res = await fetch(new URL("/accounts/" + encodeURIComponent(account) + "/folders", window.location.origin),
                             { credentials: "same-origin" });
     const data = await res.json();
@@ -1629,13 +1629,13 @@
       const accounts = new Set(lis.map(function (li) { return li.dataset.account; }));
       account = accounts.size === 1 ? lis[0].dataset.account : null;
       if (purpose === "move" && accounts.size !== 1) {
-        toast(T("Verschieben geht nur innerhalb eines Kontos"), { error: true });
+        toast(T("Verschieben geht nur innerhalb eines Postfachs"), { error: true });
         return;
       }
     } else {
       const inner = $(".pane-inner");
       if (!inner) return;
-      if (inner.dataset.writable !== "1") { toast(T("Konto ist nur lesend (mode: read_only)"), { error: true }); return; }
+      if (inner.dataset.writable !== "1") { toast(T("Postfach ist nur lesend"), { error: true }); return; }
       items = [paneItem()];
       // the open mail is a conversation row: the action is for the whole
       // conversation, as from the selection strip (SR5 C5-07)
@@ -1772,7 +1772,7 @@
   }
   async function folderNew(account, parentId, parentLabel) {
     const a = await window.maAsk({ title: parentId ? T("Neuer Unterordner in") + " „" + parentLabel + "“" : T("Neuer Ordner"),
-                            text: T("Der Ordner wird auf dem Mailserver angelegt und ist auch in anderen Mail-Programmen sichtbar."),
+                            text: T("Der Ordner wird auf dem Mailserver angelegt und ist auch in anderen Mailprogrammen sichtbar."),
                             value: "", ok: T("Anlegen") });
     if (!a || !a.value) return;
     const d = await folderCall("/accounts/" + encodeURIComponent(account) + "/folders/new", { name: a.value, parent_id: parentId });
@@ -1783,7 +1783,7 @@
   }
   async function folderRename(id, label) {
     const a = await window.maAsk({ title: T("Ordner umbenennen"), value: label, ok: T("Umbenennen"),
-                            text: T("Unterordner werden mit umbenannt. Andere Mail-Programme zeigen den neuen Namen nach dem nächsten Abgleich.") });
+                            text: T("Unterordner werden mit umbenannt. Andere Mailprogramme zeigen den neuen Namen nach dem nächsten Abgleich.") });
     if (!a || !a.value || a.value === label) return;
     const d = await folderCall("/folders/" + id + "/rename", { name: a.value });
     if (!d) return;
@@ -1837,7 +1837,7 @@
       label.appendChild(select);
       body.appendChild(label);
     } else { line(T("Jede Mail in ihren früheren Ordner")); }
-    line(T("Die App legt die gespeicherte Kopie wieder auf den Mailserver. Sie erscheint dann auch in anderen Mail-Programmen."));
+    line(T("Die App legt die gespeicherte Kopie wieder auf den Mailserver. Sie erscheint dann auch in anderen Mailprogrammen."));
     if (reasons) line(T("Nicht dabei:") + " " + reasons);
     const a = await window.maAsk({ title: plan.count === 1 ? T("Mail wiederherstellen?") : T("{n} Mails wiederherstellen?").replace("{n}", count(plan.count)),
                                    body: body, ok: T("Wiederherstellen") });
@@ -1880,7 +1880,7 @@
     if (!info.count) { toast(info.large ? T("Hier liegen nur sehr große Mails, von denen die App keine vollständige Kopie hat. Sie bleiben liegen.") : T("Der Papierkorb ist leer.")); return; }
     const facts = document.createElement("div");
     [T("Postfach") + ": " + info.account, T("Ordner") + ": " + info.folder,
-      T("Die Mails verschwinden vom Mailserver und damit auch aus anderen Mail-Programmen. Das lässt sich nicht rückgängig machen."),
+      T("Die Mails verschwinden vom Mailserver und damit auch aus anderen Mailprogrammen. Das lässt sich nicht rückgängig machen."),
       T("In der App bleiben Kopien unter „Auf Server gelöscht“."),
       info.large ? T("Sehr große Mails, von denen die App keine vollständige Kopie hat, bleiben liegen:") + " " + count(info.large) : ""
     ].forEach(function (line) {

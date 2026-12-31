@@ -46,11 +46,11 @@ wegen vieler Fehlversuche sperrt. Nach dem Korrigieren klickst du auf der
 | Zugriff | Was die App darf |
 |---|---|
 | **Nur lesen** (Voreinstellung) | Kopien holen und prüfen. Im Postfach ändert sich nichts – nicht einmal „gelesen“. Gut zum Ausprobieren und für reine Analyse. |
-| **Lesen und aufräumen** | zusätzlich [archivieren, Spam, Papierkorb, verschieben und markieren](actions). Die Änderungen erscheinen auch in deinen anderen Mail-Programmen. Nötig zum Senden. |
+| **Lesen und aufräumen** | zusätzlich [archivieren, Spam, Papierkorb, verschieben und markieren](actions). Die Änderungen erscheinen auch in deinen anderen Mailprogrammen. Nötig zum Senden. |
 
 Weitere Schalter:
 
-- **Beim Öffnen als gelesen markieren** – wie in einem normalen Mail-Programm. Nur mit „Lesen und
+- **Beim Öffnen als gelesen markieren** – wie in einem normalen Mailprogramm. Nur mit „Lesen und
   aufräumen“.
 - **Papierkorb leeren erlauben** – zeigt im Papierkorb den Knopf „Papierkorb leeren …“
   ([mehr](actions#nie-loeschen)). Nur mit „Lesen und aufräumen“.
@@ -80,6 +80,13 @@ dieses Postfachs bekommen dann einen farbigen Strich in der Liste – praktisch 
 Posteingänge“. Unter [Darstellung → Farben](/settings?tab=display) verteilt
 „Farben automatisch verteilen“ Farben auf alle Postfächer, „Alle Postfächer ohne Farbe“ nimmt sie
 wieder weg.
+
+## Reihenfolge {#reihenfolge}
+
+Hast du mehrere Postfächer, bestimmen die Pfeile **↑** und **↓** oben auf jeder Karte ihre
+Reihenfolge; **Nach Namen sortieren** über den Karten ordnet alle auf einmal. Die Reihenfolge gilt
+auch für die Seitenleiste der Mailliste. Für neue Mails ist das erste Postfach, das senden kann, als
+Absender vorausgewählt.
 
 ## Bearbeiten und entfernen {#bearbeiten}
 

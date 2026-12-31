@@ -212,7 +212,7 @@ def account_edit(request: Request, account_id: str, error: str = "", setup: int 
         return gate
     rec = _record(request, account_id)
     if rec is None:
-        raise HTTPException(404, "Konto nicht in der App angelegt")
+        raise HTTPException(404, "Postfach nicht in der App angelegt")
     return _form(request, account_id, rec.data, error, has_password=bool(rec.imap_secret), setup=bool(setup))
 
 
@@ -249,7 +249,7 @@ async def account_save(request: Request):
     smtp_password = form.get("smtp_password")
     existing = _record(request, account_id) if account_id else None
     if account_id and existing is None:
-        raise HTTPException(404, "Konto nicht gefunden")
+        raise HTTPException(404, "Postfach nicht gefunden")
     try:
         blocked = await run_in_threadpool(target_error, request,
                                           form_to_data(form, existing.data if existing else None, account_id or "neu"))
@@ -308,7 +308,7 @@ async def account_delete(request: Request, account_id: str):
         return gate
     with session_scope(request.app.state.factory) as s:
         if not appconfig.delete_account(s, account_id):
-            raise HTTPException(404, "Konto nicht gefunden")
+            raise HTTPException(404, "Postfach nicht gefunden")
     _webapp().reload_config(request, force=True)
     if not _set_up(request, account_id):      # config.yaml may still have a mailbox with this id
         with session_scope(request.app.state.factory) as s:
@@ -343,7 +343,7 @@ async def account_purge(request: Request, account_id: str):
         me = tenancy.user_id() or tenancy.ADMIN_ID
         if not any(a.id == account_id and (a.owner_id or tenancy.ADMIN_ID) == me
                    for a in request.app.state.config.all_accounts):
-            raise HTTPException(404, "Konto nicht gefunden")
+            raise HTTPException(404, "Postfach nicht gefunden")
         raise HTTPException(409, "Postfach ist noch eingerichtet")
 
     def work() -> int | None:
@@ -362,7 +362,7 @@ async def account_purge(request: Request, account_id: str):
 
     gone = await run_in_threadpool(work)
     if gone is None:
-        raise HTTPException(404, "Konto nicht gefunden")
+        raise HTTPException(404, "Postfach nicht gefunden")
     from .usersweb import purge_later
     log.info("mailbox %r removed for good (%s messages)", account_id, gone)
     return RedirectResponse("/status", status_code=303, background=purge_later(request))
@@ -377,7 +377,7 @@ async def account_import(request: Request, account_id: str):
     live = _live(request)
     acc = next((a for a in live.file_cfg.accounts if a.id == account_id), None)
     if acc is None:
-        raise HTTPException(404, "Konto nicht in config.yaml")
+        raise HTTPException(404, "Postfach nicht in config.yaml")
     try:
         with session_scope(request.app.state.factory) as s:
             appconfig.import_file_account(s, appconfig.key_for(live.file_cfg), acc)

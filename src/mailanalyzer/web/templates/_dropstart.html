@@ -29,5 +29,5 @@
     </dl>
     <p><a href="/help/upload#datei" target="_blank" rel="noopener">{{ _("Schritt für Schritt für einzelne Mailprogramme (Hilfe)") }}</a></p>
   </details>
-  <p class="muted privacy">{{ _("Die Mails bleiben auf diesem Rechner. Für die Prüfung von DKIM, SPF und DMARC fragt die App öffentliche DNS-Einträge ab.") }}{% if upload_retention %} {{ _("Hochgeladene Mails werden nach") }} {{ upload_retention }} {{ _("Tagen automatisch gelöscht (änderbar in den Einstellungen).") }}{% endif %}</p>
+  <p class="muted privacy">{{ _("Die Mails werden auf diesem Rechner gespeichert und geprüft. Für die Prüfung von DKIM, SPF und DMARC fragt die App öffentliche DNS-Einträge ab.") }}{% if upload_retention %} {{ _("Hochgeladene Mails werden nach") }} {{ upload_retention }} {{ _("Tagen automatisch gelöscht (änderbar in den Einstellungen).") }}{% endif %}</p>
 </div>

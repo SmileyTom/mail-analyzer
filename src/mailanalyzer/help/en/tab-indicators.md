@@ -50,7 +50,7 @@ displayed text and real target. See also [links](phishing-tricks#links).
 ### Forms {#formulare}
 
 A form right inside the message – especially one with a password field or unencrypted submission.
-Reputable companies never ask for passwords by email.
+Reputable companies do not ask for passwords by email.
 
 ### Attachments {#anhaenge}
 

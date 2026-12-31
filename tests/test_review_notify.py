@@ -167,7 +167,7 @@ def test_help_says_what_ends_the_notifications_and_when_red_is_silent():
 # ------------------------------------------------------------------ the pages say only what is true
 def test_page_lists_only_what_the_admin_switched_on(two, unlocked):
     page = two.get(PAGE).text
-    assert "Gemeldet wird sofort:" in page and "Passwort geändert" in page and "Neuer Zugriffsschlüssel (MCP)" in page
+    assert "Gemeldet wird sofort:" in page and "Passwort geändert" in page and "Neuer Zugangsschlüssel (MCP)" in page
     two.post("/settings/security/usernotify", headers=ORIGIN, data={"uevent_risky": "on"})
     page = two.get(PAGE).text
     assert "Auffällige Anmeldung" in page and "Passwort geändert" not in page

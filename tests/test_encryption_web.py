@@ -78,7 +78,7 @@ def _drop_session_keys(c) -> None:
 def test_page_off_by_default(two):
     r = two.get(PAGE)
     assert r.status_code == 200
-    assert "Mit Verschlüsselung kann nur der Empfänger" in r.text
+    assert "Mit Verschlüsselung kann eine Mail nur lesen" in r.text
     assert 'action="/settings/encryption/policy"' in r.text          # the admin sees the switches
     assert "/settings/encryption" in two.get("/settings").text   # navigation entry
 

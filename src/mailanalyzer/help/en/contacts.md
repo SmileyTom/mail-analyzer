@@ -15,7 +15,7 @@ The **Address book** is in the top bar. Contacts live only in the app, not on th
 
 ## Adding contacts {#anlegen}
 
-- **From a message:** in the open message, click **+ Add to contacts** below the sender. If the
+- **From a message:** in the open message, click **+ Add to address book** below the sender. If the
   message is confirmed, the app remembers right away how it was authenticated. Otherwise it learns
   this from the next confirmed message from that address.
 - **By hand:** in the address book via **Add contact**. One of these is enough: name, e-mail address,
@@ -184,9 +184,9 @@ then shows:
 
 | Result | Traffic light | Meaning |
 |---|---|---|
-| ✓ authenticated as usual | green (if nothing else stands out) | everything as always |
+| ✓ confirmed as usual | green (if nothing else stands out) | everything as always |
 | signed differently than usual | [yellow](traffic-light#gelb) | The sender is confirmed, but a different domain signed – often a new mailing service, rarely an attack. |
-| ⚠ authenticated differently than usual | [red](traffic-light#rot) | Mail from this address used to arrive confirmed; this one doesn't. Someone is probably posing as your contact. |
+| ⚠ confirmed differently than usual | [red](traffic-light#rot) | Mail from this address used to arrive confirmed; this one doesn't. Someone is probably posing as your contact. |
 
 In the message list, 👤 marks senders from the address book, in red on a deviation. In the address
 book the address shows “⚠ differed last time”.
@@ -202,7 +202,7 @@ very large messages stored with headers only, a missing DKIM result doesn't coun
 ## Tagging messages automatically {#tags}
 
 Give a contact [tags](tags-searches#tags) and every new message from it gets them by itself – but only if
-it is **authenticated as usual**. A message that merely poses as your contact doesn't get the tag. Nor
+it is **confirmed as usual**. A message that merely poses as your contact doesn't get the tag. Nor
 does one that is signed differently than usual.
 
 You can set tags at three levels; a message gets all of them together:

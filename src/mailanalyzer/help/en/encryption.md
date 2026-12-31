@@ -180,12 +180,12 @@ In the expert view you see for each sender address:
 - the **fingerprint** in groups of four – your correspondent can use it to check they have the
   right key (read it out on the phone, for example),
 - **Download public key** as an `.asc` file for other programs,
-- **Revoke**: the key is no longer published. Old mail stays readable, new mail to you goes to a
+- **Withdraw**: the key is no longer published. Old mail stays readable, new mail to you goes to a
   new key.
 - **Create a further key** – unfold it and choose the kind (see below); for an address without a
   key the choice is shown right away.
 
-[[shot:encryption-keys|A key in the expert view: fingerprint, download, revoke and the actions to unfold]]
+[[shot:encryption-keys|A key in the expert view: fingerprint, download, withdraw and the actions to unfold]]
 
 ### Which kind of key? {#schluesselarten}
 
@@ -270,7 +270,7 @@ takes it out again. By default none of this is active.
 To read an encrypted mail a mail program needs OpenPGP; without it the mail shows up as an
 attachment. In this app you can read it on any device with a browser – if it is encrypted to your
 key here. A quiet line above such mail says so; **Do not show again** hides it, and **Settings →
-Display → Notices** brings it back.
+Appearance → Hints** brings it back.
 
 To read the same mail in another mail program as well, [export your private key](#export).
 

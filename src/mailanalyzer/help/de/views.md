@@ -23,6 +23,7 @@ Für den schnellen, sicheren Blick:
 - **vor dem Öffnen eines Links** zeigt die App, wohin er wirklich führt; Adressen mit
   verwechselbaren Sonderzeichen werden markiert ([mehr](#links)),
 - gefährliche Anhänge stehen rot da und fragen vor dem Herunterladen nach,
+- Bilder und PDF-Dateien im Anhang lassen sich gleich ansehen ([Vorschau](tracking#vorschau)),
 - bekannte Absender sind mit „✓ bekannt“ markiert, Nachahmer werden gewarnt.
 
 Jeder dieser Teile lässt sich in den Einstellungen einzeln abschalten. Die technischen Reiter
@@ -64,7 +65,7 @@ Für alle Einzelheiten. Über der Mail stehen die Prüfergebnisse als kleine Pla
 
 | Reiter | Inhalt |
 |---|---|
-| Nachricht | die Mail selbst, Anhänge, Tags |
+| Nachricht | die Mail selbst, Anhänge (Bilder und PDF mit [Vorschau](tracking#vorschau)), Tags |
 | Auffälligkeiten | Links, Anhänge, Absender – siehe [Auffälligkeiten](tab-indicators) |
 | Authentifizierung | DKIM, SPF, DMARC, ARC, BIMI – siehe [Authentifizierung](tab-auth) |
 | Route | der Weg über die Server – siehe [Route](tab-route) |
