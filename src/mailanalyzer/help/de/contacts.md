@@ -438,7 +438,10 @@ Die Liste und die Visitenkarten zeigen, was geteilt ist, mit wem und wie:
 
 ## Mehrere Kontakte auf einmal {#auswahl}
 
-**Auswählen** über der Liste blendet Kästchen ein. Für die ausgewählten Kontakte kannst du einen Tag
+**Auswählen** über der Liste blendet Kästchen ein. Solange sie zu sehen sind, wählt ein Klick irgendwo auf
+die Zeile oder Karte den Kontakt aus oder ab; geöffnet wird dabei nichts. Die Auswahl bleibt, auch wenn du
+die Seite zwischendurch verlässt, bis du **Fertig** wählst, eine Aktion ausführst oder den Tab schließt.
+Für die ausgewählten Kontakte kannst du einen Tag
 vergeben, sie als vCard-Datei exportieren oder löschen, höchstens 5 000 auf einmal. Ist der Abgleich mit
 Geräten eingeschaltet, legst du hier auch fest, [welche Kontakte auf deine Geräte kommen](devices#auswahl). **Alle** wählt die
 Kontakte, die das Suchfeld gerade zeigt; was du danach wegfilterst, ist nicht mehr ausgewählt.

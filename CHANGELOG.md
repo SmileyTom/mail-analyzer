@@ -12,6 +12,12 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   do not see it. Mail over 5 MB shows the subject after it was opened once. Admins can lock the
   switch for everybody. Migration 0059.
 
+- **Selecting several contacts no longer gets lost.** While **Select** is on in the address book,
+  a click anywhere on a row or card selects the contact instead of opening it, and selected rows
+  are highlighted. The tab remembers the selection: leaving the page and coming back keeps it
+  until you choose **Done** or run an action. To open a contact or call a number from the list,
+  choose **Done** first (Cmd/Ctrl-click still opens in a new tab).
+
 - **Long mail lists scroll smoothly.** Rows out of view are neither laid out nor painted, so a
   list of 500 mails per page scrolls on a phone as a short one does. When new mail arrives while
   you are far down the list, the position can shift a little.

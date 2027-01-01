@@ -3588,6 +3588,12 @@
     }, { passive: false });
   }
 
+  // Signing out ends a selection in the address book: the next person in this tab starts without one.
+  document.addEventListener("submit", function (ev) {
+    if (ev.target.getAttribute && ev.target.getAttribute("action") === "/logout") {
+      try { sessionStorage.removeItem("ma:ab-sel"); } catch (e) { /* private mode */ }
+    }
+  });
   // Address book: the search field narrows the list while typing (Enter still searches on the server).
   function addressBookFilter() {
     const input = $("[data-ab-filter]"), list = $(".ab-list");
@@ -3622,26 +3628,49 @@
       });
     }
     letterBar(list);
-    // several contacts at once: the boxes show only while somebody selects
+    // several contacts at once: the boxes show only while somebody selects. While they show, a
+    // click anywhere on a row selects it and opens nothing – a click beside the small box used to
+    // open the contact, and the way back lost the selection. The tab remembers mode and selection
+    // (numbers of the contacts only), so leaving the page and coming back keeps both.
     const pick = $("[data-ab-select]"), bulk = $(".ab-bulk"), bar = $(".ab-bulk-bar");
     if (pick && bulk && bar) {
+      const KEY = "ma:ab-sel";
       const boxes = $$(".ab-check", bulk), counter = $("[data-ab-count]", bar);
+      const selecting = function () { return pick.getAttribute("aria-pressed") === "true"; };
+      const remember = function () {
+        try {
+          if (selecting()) sessionStorage.setItem(KEY, JSON.stringify(boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; })));
+          else sessionStorage.removeItem(KEY);
+        } catch (e) { /* private mode */ }
+      };
       const count = function () {
-        const n = boxes.filter(function (b) { return b.checked; }).length;
+        let n = 0;
+        boxes.forEach(function (b) { if (b.checked) n++; b.closest(".ab-row").classList.toggle("picked", b.checked); });
         counter.textContent = n + " " + T("ausgewählt");
         $$("button[type=submit]", bar).forEach(function (b) { b.disabled = !n; });
+        remember();
       };
       const more = $(".ab-bulk-toggle", bar), acts = $(".ab-bulk-acts", bar);
       if (more && acts) more.addEventListener("click", function () {      // phone: the actions open on demand
         more.setAttribute("aria-expanded", String(acts.classList.toggle("open")));
       });
-      pick.addEventListener("click", function () {
-        const on = pick.getAttribute("aria-pressed") !== "true";
+      const mode = function (on) {
         pick.setAttribute("aria-pressed", String(on));
         pick.textContent = on ? T("Fertig") : T("Auswählen");
         bar.hidden = !on;
+        list.classList.toggle("selecting", on);
         boxes.forEach(function (b) { b.hidden = !on; if (!on) b.checked = false; });
         $("[data-ab-all]", bar).checked = false;
+        count();
+      };
+      pick.addEventListener("click", function () { mode(!selecting()); });
+      list.addEventListener("click", function (ev) {
+        // Cmd/Ctrl-click still opens the contact in a new tab
+        if (!selecting() || ev.button !== 0 || ev.metaKey || ev.ctrlKey) return;
+        const row = ev.target.closest(".ab-row"), box = row && $(".ab-check", row);
+        if (!box || ev.target === box) return;       // the box itself says "change" on its own
+        ev.preventDefault();
+        box.checked = !box.checked;
         count();
       });
       bulk.addEventListener("change", function (ev) {
@@ -3650,6 +3679,22 @@
         }
         count();
       });
+      // an action ends the selection (the export leaves the page as it is); asked first and
+      // answered "no", nothing was sent and the selection stays
+      bulk.addEventListener("submit", function (ev) {
+        setTimeout(function () {
+          if (ev.defaultPrevented || (ev.submitter && ev.submitter.value === "export")) return;
+          try { sessionStorage.removeItem(KEY); } catch (e) { /* private mode */ }
+        }, 0);
+      });
+      try {
+        const kept = JSON.parse(sessionStorage.getItem(KEY) || "null");
+        if (Array.isArray(kept)) {       // contacts that are gone or filtered away are no longer selected
+          mode(true);
+          boxes.forEach(function (b) { b.checked = kept.indexOf(b.value) !== -1; });
+          count();
+        }
+      } catch (e) { /* private mode, or not ours */ }
     }
     $$("[data-ab-layout]").forEach(function (button) {       // list or cards: remembered, shown at once
       button.addEventListener("click", async function () {

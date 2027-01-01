@@ -1806,6 +1806,14 @@ a.ab-f:hover, summary.ab-f:hover { border-color: var(--muted); color: var(--fg);
 .ab-select { margin-left: auto; }
 .ab-check { margin: 9px 0 0; flex: 0 0 auto; position: relative; z-index: 1; }   /* above the link that covers the row */
 .ab-check[hidden] { display: none; }
+/* while selecting, the whole row selects: nothing in it opens, and what is selected shows */
+.ab-list.selecting .ab-row { cursor: pointer; user-select: none; -webkit-user-select: none; }
+.ab-list.selecting .ab-check { width: 18px; height: 18px; margin-top: 7px; cursor: pointer; }
+.ab-list.selecting.ab-cards .ab-check { margin-top: 0; }
+.ab-list.selecting.ab-cards .ab-check ~ .ab-card-head { padding-right: 28px; }
+.ab-row.picked, .ab-row.picked:hover, .ab-cards .ab-row.picked, .ab-cards .ab-row.picked:hover { background: var(--accent-bg); }
+.ab-cards .ab-row.picked, .ab-cards .ab-row.picked:hover { border-color: var(--accent); }
+.ab-row.picked .ab-avatar:not(.has-photo) { background: var(--bg); }   /* the initials would vanish in the row's colour */
 .ab-bulk-bar { position: sticky; top: -16px; z-index: 3; background: var(--bg); padding: 8px 0; margin-bottom: 4px; }
 .ab-bulk-bar[hidden] { display: none; }
 .ab-bulk-acts { display: contents; }

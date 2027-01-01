@@ -426,7 +426,10 @@ The list and the cards show what is shared, with whom and how:
 
 ## Several contacts at once {#auswahl}
 
-**Select** above the list shows boxes. For the selected contacts you can set a tag, export them as a vCard
+**Select** above the list shows boxes. While they show, a click anywhere on the row or card selects or
+deselects the contact; nothing opens. The selection stays, also when you leave the page in between, until
+you choose **Done**, run an action or close the tab.
+For the selected contacts you can set a tag, export them as a vCard
 file or delete them, at most 5,000 at once. While syncing with devices is switched on, you also decide
 here [which contacts go to your devices](devices#auswahl). **All** selects the contacts the search field currently shows;
 what you filter away afterwards is no longer selected.
