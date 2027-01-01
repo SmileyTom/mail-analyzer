@@ -337,9 +337,13 @@ def test_many_cards_of_one_name_do_not_take_long(factory):
 # -------------------------------------------------------------------- photos
 def test_photos_are_drawn_anew_small(factory):
     from PIL import Image
-    full, thumb = contactphoto.render(picture((2000, 1000)))
+    full, thumb, large = contactphoto.render(picture((2000, 1000)))
     img = Image.open(io.BytesIO(full))
     assert img.format == "JPEG" and img.size == (512, 256) and Image.open(io.BytesIO(thumb)).size == (96, 96)
+    # the card of a contact gets a larger one; a picture of 512 or less has none (it would be the same)
+    big = Image.open(io.BytesIO(large))
+    assert big.format == "JPEG" and big.size == (1024, 512) and not big.getexif()
+    assert contactphoto.render(picture((400, 300)))[2] is None
     assert len(full) < 20_000 and not img.getexif()
     for bad in (b"", b"kein bild", b"\xff\xd8\xff" + b"0" * 50, b"<svg xmlns='http://www.w3.org/2000/svg'/>",
                 b"x" * (contactphoto.MAX_BYTES + 1)):
@@ -372,7 +376,14 @@ def test_a_photo_is_served_to_its_owner_only(client):
     assert client.get("/contacts/photo/" + "0" * 64).status_code == 404
     assert client.get("/contacts/photo/..%2f..%2fetc").status_code == 404
     assert f'src="/contacts/photo/{sha}"' in client.get("/contacts").text
-    assert f'src="/contacts/photo/{sha}?s=full"' in client.get(f"/contacts/{cid}").text
+    page = client.get(f"/contacts/{cid}").text
+    assert f'src="/contacts/photo/{sha}?s=large"' in page and 'class="vc ' in page
+    from PIL import Image
+    assert Image.open(io.BytesIO(client.get(f"/contacts/photo/{sha}?s=large").content)).size == (800, 600)
+    assert Image.open(io.BytesIO(client.get(f"/contacts/photo/{sha}?s=full").content)).size == (512, 384)
+    card = client.get(f"/contacts/{cid}/card")
+    assert card.status_code == 200 and 'class="vc ' in card.text and "Anna Berg" in card.text and "<html" not in card.text
+    assert client.get("/contacts/99999/card").status_code == 404
     with tenancy.as_user(2), client.app.state.factory() as s:
         assert s.scalar(select(ContactPhoto).where(ContactPhoto.sha256 == sha)) is None
 
@@ -507,3 +518,17 @@ def test_name_parts_are_offered_never_guessed(client):
     with client.app.state.factory() as s:
         rows = {c.name: (c.given_name, c.family_name) for c in s.scalars(select(Contact))}
     assert rows["Anna Berg"] == ("Anna", "Berg") and rows["Stadtwerke Musterstadt"] == (None, None)
+
+
+def test_the_picture_a_device_sends_back_changes_nothing(factory):
+    """A device returns the picture of 512 it got: no new drawing, and the larger picture stays."""
+    with factory() as s:
+        c = person(s, "Anna Berg", "anna@example.org")
+        row = contactphoto.put(s, c, picture((2000, 1500)))
+        sha, large = row.sha256, row.large
+        assert large is not None
+        assert contactphoto.put(s, c, row.data).sha256 == sha and row.large == large
+        other = contactphoto.put(s, c, picture((300, 300), color=(10, 200, 10)))      # another picture replaces both
+        assert other.sha256 != sha and other.large is None
+        made = contactphoto.dump(c.id, contactphoto.put(s, c, picture((2000, 1500))))
+        assert made["large"]

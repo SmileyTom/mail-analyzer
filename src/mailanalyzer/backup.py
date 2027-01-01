@@ -50,7 +50,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from .config import AppConfig, BackupConfig, ConfigError, load_config
@@ -1087,7 +1087,9 @@ class BackupRunner:
         if True:
             with tenancy.as_user(owner), self.factory() as s:
                 rows = list(s.scalars(select(Contact).order_by(Contact.id)))
-                pictures = dict(s.execute(select(ContactPhoto.contact_id, ContactPhoto.data)).all())
+                # the larger picture where the contact has one: reading the backup in gives both sizes back
+                pictures = dict(s.execute(select(ContactPhoto.contact_id,
+                                                 func.coalesce(ContactPhoto.large, ContactPhoto.data))).all())
                 for c in rows:
                     c.extra        # noqa: B018  (deferred: loaded while the session is open)
                 cards = vcard.dump([contactimport.as_card(c, ("image/jpeg", pictures[c.id]) if c.id in pictures else None)

@@ -40,9 +40,13 @@ on a phone.
   that have both a given name and a family name entered.
 
 - **List or cards:** the two symbols next to it switch. The list shows up to ten e-mail addresses of a contact
-  with their expected confirmation. A card shows picture, name, organisation and job title, the first
+  with their expected confirmation. A card shows the picture large on top – without a picture the initials
+  on a colour –, below it name, organisation and job title, the first
   telephone number, the first reviewed e-mail address (otherwise the domain), the place and the tags. Search, filters and **Select** work
   the same in both views.
+- **Card on hover:** when the pointer rests for about half a second on the picture or the name of a contact, its
+  [card](#karte) with all details appears next to it; with the keyboard it appears while the name has the focus.
+  It does not appear while **Select** is on, nor on devices without a mouse – there a tap opens the contact.
 
 These settings apply only to you and are saved at once.
 
@@ -79,6 +83,22 @@ Click the contact in the address book. **Every change is saved at once**; the to
 Remove an entry with the trash icon. **Undo** in the notice takes the last step back. **Authentication
 and more** holds the settings you rarely need.
 
+## The card of a contact {#karte}
+
+[[shot:contact-card|The card of a contact: the picture large, name and buttons on it, the details below]]
+
+The page of a contact shows it twice: as a **card** to read and as a **form** to change.
+
+- The card shows the picture large, with the name and round buttons on it for **Call**, the contact's mail and
+  **New message**. Below, boxes hold telephone numbers, e-mail addresses, postal addresses, birthday, web pages,
+  note, tags and whom the contact is shared with. Nothing can be changed in the card.
+- A click on the picture shows it in full size.
+- What changes in the form shows in the card at once.
+- In a wide window the card stands to the left of the form. In a narrower one – on a phone always – you see the
+  card alone at first; **Edit** at the top right opens the form below it, **Done** closes it again. Once opened
+  it stays open on this device, for the next contact too.
+- In every design the card has light writing on the darkened picture. Without a picture it lies on a colour.
+
 ## Telephone, postal address and more details {#angaben}
 
 [[shot:contacts-details|The page of a contact: telephone numbers with labels and a postal address]]
@@ -103,16 +123,20 @@ with only a telephone number or a postal address does not affect the [rating](#b
 
 ## Photo {#foto}
 
-On the page of the contact, **Add photo …** adds a picture, **Change photo …** replaces it and
-**Remove photo** takes it away.
+The buttons are at the top right of the contact's [card](#karte): the arrow pointing up adds a picture
+(**Add photo …**) or replaces it (**Change photo …**), the trash icon takes it away (**Remove photo**).
 
 - JPEG, PNG, WebP and GIF up to 5 MB are accepted. The app refuses very large pictures: JPEG above
   50 megapixels, the other formats above 12 megapixels.
 - At a contact somebody shares with you for editing, you change or remove the photo for everybody.
-- The app redraws the picture: at most 512 × 512 points, plus a small preview. Details a camera
+- The app redraws the picture: at most 512 × 512 points, plus a small preview for the list. If the picture
+  was larger, it also keeps one of at most 1024 × 1024 points for the card. Details a camera
   writes into the file, such as the place it was taken, are dropped.
-- Photos also come from the [import](#import) and from your [devices](devices). Devices get the photo with
-  the contact.
+- A photo that was in the address book before this change has the 512 points only and looks softer on the
+  card. Upload it again and it is sharp.
+- Photos also come from the [import](#import) and from your [devices](devices). Devices get the picture of
+  512 points with the contact. If a device sends another picture back, it replaces the large one too.
+- The [backup](backup) of the address book holds the large picture where there is one.
 - If you make a new contact from a mail that shows the [logo of its sender](bimi), the logo
   becomes its photo – provided it can be drawn as a picture; the app does not take a logo with lettering.
   From then on it is a picture like any other: it no longer changes by itself, and you

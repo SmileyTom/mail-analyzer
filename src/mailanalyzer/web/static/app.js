@@ -3480,12 +3480,39 @@
       send(data, input && input.dataset.k).then(function (ok) { if (!ok) refresh(); });
     });
     page.addEventListener("submit", function (ev) { if (ev.target.matches(".contact-form")) ev.preventDefault(); });
-    const pick = $("[data-submit-on-pick]", page);
-    if (pick) pick.addEventListener("change", function () { if (pick.files.length) { say(T("Speichere …")); pick.form.submit(); } });
+    // the photo: sent as soon as it is chosen (the page is drawn anew after every change, so the
+    // field is looked for when it changes)
+    page.addEventListener("change", function (ev) {
+      const pick = ev.target;
+      if (pick.matches && pick.matches("[data-submit-on-pick]") && pick.files.length) { say(T("Speichere …")); pick.form.submit(); }
+    });
+    // the picture of the card, large
+    page.addEventListener("click", function (ev) {
+      const view = ev.target.closest("[data-vc-view]");
+      if (!view || !window.maViewFiles) return;
+      ev.preventDefault();
+      window.maViewFiles([{ kind: "image", src: view.dataset.src, href: view.dataset.src, name: view.dataset.name }], 0);
+    });
+    // Narrow screens show the card alone and the form behind "Bearbeiten"; once opened it stays
+    // open on this device, also for the next contact. A link to a part of the form opens it.
+    const toggle = $("[data-cp-edit]", page), EDIT = "ma:contact-edit";
+    const editing = function (on, keep) {
+      page.classList.toggle("editing", on);
+      if (toggle) { toggle.setAttribute("aria-expanded", on ? "true" : "false"); $("span", toggle).textContent = on ? toggle.dataset.on : toggle.dataset.off; }
+      if (keep) try { if (on) localStorage.setItem(EDIT, "1"); else localStorage.removeItem(EDIT); } catch (e) { /* no store: closed next time */ }
+    };
+    let kept = false;
+    try { kept = localStorage.getItem(EDIT) === "1"; } catch (e) { /* no store */ }
+    editing(kept || !!window.location.hash || /[?&]error=/.test(window.location.search));
+    if (toggle) toggle.addEventListener("click", function () {
+      const on = !page.classList.contains("editing");
+      editing(on, true);
+      const form = $("#cp-edit", page);
+      if (on && form) form.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    });
     // Sharing this contact with another user: every choice is saved at once.
-    const shareCard = $("[data-share]", page);
-    if (shareCard) shareCard.addEventListener("change", async function (ev) {
-      const row = ev.target.closest(".ct-row");
+    page.addEventListener("change", async function (ev) {
+      const row = ev.target.closest("[data-share] .ct-row");
       if (!row) return;
       const data = { peer: +row.dataset.peer };
       $$("[data-share-field]", row).forEach(function (el) { data[el.dataset.shareField] = el.type === "checkbox" ? el.checked : el.value; });
@@ -3549,6 +3576,88 @@
     limit();
   }
   contactPage();
+
+  // The card of a contact where the pointer rests on its picture or name in the address book
+  // (half a second), or the keyboard is on its name. Not on touch devices – a tap opens the
+  // contact – and not while contacts are being selected.
+  function contactPeek() {
+    const host = $("main.contacts:not(.contact-page) .ab-bulk");
+    if (!host || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    const WAIT = 500, cache = new Map();
+    let pop = null, shown = null, wanted = null, timer = 0, gone = 0;
+    const close = function () {
+      clearTimeout(timer); clearTimeout(gone);
+      if (pop) pop.remove();
+      pop = null; shown = null; wanted = null;
+    };
+    const later = function () { clearTimeout(gone); gone = setTimeout(close, 280); };
+    const inside = function (el, x, y) {
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    };
+    function place(anchor) {
+      // beside what the pointer rests on, so that the row itself stays readable; below it where there is no room
+      const r = anchor.getBoundingClientRect(), m = 12, w = pop.offsetWidth, h = pop.offsetHeight;
+      let left = r.right + 14, top = r.top - 16;
+      if (left + w > window.innerWidth - m) left = r.left - 14 - w;
+      if (left < m) { left = Math.max(m, Math.min(r.left, window.innerWidth - w - m)); top = r.bottom + 8; }
+      pop.style.top = Math.max(m, Math.min(top, window.innerHeight - m - h)) + "px";
+      pop.style.left = left + "px";
+    }
+    async function open(row) {
+      const id = row.querySelector(".ab-check").value, anchor = $(".ab-card-pic, .ab-avatar", row) || $(".ab-name", row);
+      let html = cache.get(id);
+      if (!html) {
+        try {
+          const res = await fetch("/contacts/" + id + "/card", { credentials: "same-origin", headers: { "Accept": "text/html" } });
+          if (!res.ok) return;
+          html = await res.text();
+        } catch (e) { return; }
+        cache.set(id, html);
+      }
+      if (wanted !== row) return;                    // the pointer moved on while the card was fetched
+      const card = new DOMParser().parseFromString(html, "text/html").querySelector(".vc");
+      if (!card) return;
+      if (pop) pop.remove();
+      pop = document.adoptNode(card);
+      shown = row;
+      document.body.appendChild(pop);
+      applyTagColors(pop);
+      place($(".ab-name", row) && !row.closest(".ab-cards") ? $(".ab-name", row) : anchor);
+      pop.addEventListener("mouseenter", function () { clearTimeout(gone); });
+      pop.addEventListener("mouseleave", later);
+    }
+    const want = function (row) {
+      clearTimeout(gone);
+      if (wanted === row) return;
+      clearTimeout(timer);
+      wanted = row;
+      timer = setTimeout(function () { open(row); }, WAIT);
+    };
+    const drop = function () {
+      clearTimeout(timer);
+      wanted = shown;
+      if (pop) later();
+    };
+    host.addEventListener("mousemove", function (ev) {
+      const row = ev.target.closest ? ev.target.closest(".ab-row") : null;
+      if (!row || !row.querySelector(".ab-check") || row.closest(".selecting")) { drop(); return; }
+      // the name opens the whole row (its ::after), so the place of the pointer decides
+      if (inside($(".ab-name", row), ev.clientX, ev.clientY) || inside($(".ab-card-pic, .ab-avatar", row), ev.clientX, ev.clientY)) want(row);
+      else drop();
+    });
+    host.addEventListener("mouseleave", drop);
+    host.addEventListener("focusin", function (ev) {
+      const row = ev.target.matches && ev.target.matches(".ab-name") ? ev.target.closest(".ab-row") : null;
+      if (row && row.querySelector(".ab-check") && !row.closest(".selecting") && ev.target.matches(":focus-visible")) want(row);
+    });
+    host.addEventListener("focusout", function (ev) { if (!pop || !pop.contains(ev.relatedTarget)) close(); });
+    host.addEventListener("click", close);
+    document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && (pop || wanted)) close(); });
+    document.addEventListener("scroll", function (ev) { if (pop && !pop.contains(ev.target)) close(); }, true);
+  }
+  contactPeek();
   // A file chosen in a form that has no button of its own is sent at once (profile picture,
   // …). The page of a contact does this itself and says "saving" (SR8b K8-07).
   // A file chooser behind a button of ours: the name of what was chosen stands next to it.

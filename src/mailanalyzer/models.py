@@ -662,7 +662,8 @@ class ContactUrl(Base):
 
 class ContactPhoto(Base):
     """The photo of a contact, as the app made it from what came in: a JPEG of at most
-    512 × 512 and a small one for lists. Apart from the contact, so that lists never load it."""
+    512 × 512, a small one for lists and – where what came in was larger – one of at most
+    1024 × 1024 for the card of the contact. Apart from the contact, so that lists never load it."""
 
     __tablename__ = "contact_photo"
 
@@ -672,6 +673,7 @@ class ContactPhoto(Base):
     sha256: Mapped[str] = mapped_column(String(64), index=True)         # of ``data``: the address of the picture
     data: Mapped[bytes] = mapped_column(LargeBinary)
     thumb: Mapped[bytes] = mapped_column(LargeBinary)
+    large: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)   # only the card of a contact shows it
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

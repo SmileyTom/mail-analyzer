@@ -26,6 +26,7 @@ MAX_BYTES = 5_000_000          # of the file that comes in
 MAX_PIXELS = 50_000_000        # of a JPEG (a phone photo has 12 to 48 million); it is read small right away
 MAX_PIXELS_OTHER = 12_000_000  # of the other formats, which are unpacked in full before they shrink
 SIZE = 512
+LARGE = 1024                   # for the card of a contact, where what came in is larger than SIZE
 THUMB = 96
 FORMATS = ("JPEG", "PNG", "WEBP", "GIF")
 
@@ -49,9 +50,10 @@ def plausible(raw: bytes) -> bool:
         return False
 
 
-def render(raw: bytes) -> tuple[bytes, bytes]:
-    """(JPEG of at most 512 × 512, JPEG of 96 × 96). Raises PhotoError for what is no
-    picture the app reads, or too large."""
+def render(raw: bytes) -> tuple[bytes, bytes, bytes | None]:
+    """(JPEG of at most 512 × 512, JPEG of 96 × 96, JPEG of at most 1024 × 1024 or None where
+    the picture is no larger than 512). Raises PhotoError for what is no picture the app reads,
+    or too large."""
     from PIL import Image, ImageOps
     if not raw or len(raw) > MAX_BYTES:
         raise PhotoError("Das Bild ist zu groß (höchstens 5 MB)")
@@ -61,7 +63,7 @@ def render(raw: bytes) -> tuple[bytes, bytes]:
             img = Image.open(io.BytesIO(raw), formats=FORMATS)
             if img.width * img.height > (MAX_PIXELS if img.format == "JPEG" else MAX_PIXELS_OTHER):
                 raise PhotoError("Das Bild hat zu viele Bildpunkte")
-            img.draft("RGB", (SIZE * 2, SIZE * 2))        # JPEG: decoded small right away
+            img.draft("RGB", (LARGE * 2, LARGE * 2))        # JPEG: decoded small right away
             img = ImageOps.exif_transpose(img)
             if img.mode.startswith("I"):                  # 16 bits per point: scaled down, else all of it is white
                 img = img.point(lambda v: v / 256).convert("L")
@@ -72,6 +74,10 @@ def render(raw: bytes) -> tuple[bytes, bytes]:
                 img = back
             else:
                 img = img.convert("RGB")
+            large = None
+            if max(img.size) > SIZE:
+                large = img.copy()
+                large.thumbnail((LARGE, LARGE), Image.Resampling.LANCZOS)
             full = img.copy()
             full.thumbnail((SIZE, SIZE), Image.Resampling.LANCZOS)
             small = ImageOps.fit(img, (THUMB, THUMB), Image.Resampling.LANCZOS, centering=(0.5, 0.4))
@@ -84,17 +90,21 @@ def render(raw: bytes) -> tuple[bytes, bytes]:
         out = io.BytesIO()
         picture.save(out, "JPEG", quality=quality, optimize=True)
         return out.getvalue()
-    return jpeg(full, 85), jpeg(small, 80)
+    return jpeg(full, 85), jpeg(small, 80), jpeg(large, 82) if large is not None else None
 
 
 def put(s: Session, c: Contact, raw: bytes) -> ContactPhoto:
-    """Gives the contact this photo (instead of the one it had)."""
-    data, thumb = render(raw)
+    """Gives the contact this photo (instead of the one it had). The very picture the contact
+    has – a device sends back what it got – changes nothing: it is not drawn once more, and the
+    larger picture stays."""
     row = s.scalar(select(ContactPhoto).where(ContactPhoto.contact_id == c.id))
+    if row is not None and c.photo_sha == row.sha256 == hashlib.sha256(raw).hexdigest():
+        return row
+    data, thumb, large = render(raw)
     if row is None:
         row = ContactPhoto(contact_id=c.id, owner_id=c.owner_id)
         s.add(row)
-    row.data, row.thumb, row.sha256 = data, thumb, hashlib.sha256(data).hexdigest()
+    row.data, row.thumb, row.large, row.sha256 = data, thumb, large, hashlib.sha256(data).hexdigest()
     c.photo_sha = row.sha256
     return row
 
@@ -115,7 +125,7 @@ def put_logo(s: Session, c: Contact, svg: str | bytes) -> ContactPhoto | None:
         text = svg.decode("utf-8") if isinstance(svg, bytes) else svg
         if len(text) > MAX_LOGO or re.search(r"<(?:\w+:)?text[\s>]", text):
             return None
-        png = bytes(resvg_py.svg_to_bytes(svg_string=text, width=SIZE, height=SIZE, background="#ffffff",
+        png = bytes(resvg_py.svg_to_bytes(svg_string=text, width=LARGE, height=LARGE, background="#ffffff",
                                           skip_system_fonts=True))
         with Image.open(io.BytesIO(png)) as picture:
             spans = [high - low for low, high in picture.convert("RGB").getextrema()]
@@ -147,15 +157,19 @@ def put_made(s: Session, c: Contact, made: ContactPhoto | None) -> None:
         return
     remove(s, c)
     s.flush()
-    s.add(ContactPhoto(contact_id=c.id, owner_id=c.owner_id, data=made.data, thumb=made.thumb, sha256=made.sha256))
+    s.add(ContactPhoto(contact_id=c.id, owner_id=c.owner_id, data=made.data, thumb=made.thumb, large=made.large,
+                       sha256=made.sha256))
     c.photo_sha = made.sha256
 
 
 def dump(contact_id: int, p: ContactPhoto) -> dict:
     """For "undo": a photo as text."""
     import base64
-    return {"contact_id": contact_id, "sha256": p.sha256, "data": base64.b64encode(p.data).decode("ascii"),
-            "thumb": base64.b64encode(p.thumb).decode("ascii")}
+    out = {"contact_id": contact_id, "sha256": p.sha256, "data": base64.b64encode(p.data).decode("ascii"),
+           "thumb": base64.b64encode(p.thumb).decode("ascii")}
+    if p.large:
+        out["large"] = base64.b64encode(p.large).decode("ascii")
+    return out
 
 
 def restore(s: Session, c: Contact, dumped: dict) -> None:
@@ -163,6 +177,7 @@ def restore(s: Session, c: Contact, dumped: dict) -> None:
     data = base64.b64decode(dumped["data"])
     if hashlib.sha256(data).hexdigest() != dumped["sha256"]:
         return                      # not what the app wrote down: no photo rather than a foreign one
+    large = base64.b64decode(dumped["large"]) if dumped.get("large") else None
     s.add(ContactPhoto(contact_id=c.id, owner_id=c.owner_id, data=data, thumb=base64.b64decode(dumped["thumb"]),
-                       sha256=dumped["sha256"]))
+                       large=large, sha256=dumped["sha256"]))
     c.photo_sha = dumped["sha256"]

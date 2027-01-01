@@ -83,7 +83,8 @@ SHOTS: dict[str, dict] = {
     "contacts-book": dict(url="/contacts", ui=dict(view="expert"), crop=["main"], max_h=420, view_size=(820, 800)),
     # Anna is the first contact of the demo data (tools/screenshots.py prepare)
     "contacts-details": dict(url="/contacts/1", ui=dict(view="expert"), crop=["#telefon", "#anschriften"],
-                             view_size=(820, 1500)),
+                             view_size=(1300, 1500)),
+    "contact-card": dict(url="/contacts/1", ui=dict(view="expert"), crop=[".cp-card"], view_size=(1300, 1100)),
     "compare-view": dict(url=f"/compare?a={FAKE_PARCEL}&b={BLITZ}", ui=dict(view="expert"), crop=["main"], max_h=640,
                          view_size=(1000, 900)),
     "mailbox-form": dict(url="/settings/accounts/new", ui=dict(view="expert"), crop=["main"], max_h=760),

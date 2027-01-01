@@ -148,8 +148,9 @@
       {% if cards %}
       {% set mail = (c.addresses|rejectattr("is_new")|list)[:1] %}
       {% set place = (c.postals|selectattr("city")|list)[:1] %}
+      <div class="ab-card-pic vc-h{{ c.id % 12 }}{% if c.photo_sha %} has-photo{% endif %}" aria-hidden="true">{% if c.photo_sha %}<img src="/contacts/photo/{{ c.photo_sha }}?s=full" alt="" loading="lazy" decoding="async">{% else %}{{ initials(c.name) }}{% endif %}</div>
+      <div class="ab-card-body">
       <div class="ab-card-head">
-        <span class="ab-avatar card{% if c.photo_sha %} has-photo{% endif %}">{% if c.photo_sha %}<img src="/contacts/photo/{{ c.photo_sha }}" alt="" loading="lazy" decoding="async" width="56" height="56">{% else %}{{ initials(c.name) }}{% endif %}</span>
         <div class="ab-main">
           <a class="ab-name" href="/contacts/{{ c.id }}">{{ shown[c.id] }}</a>{% if devices_on and c.on_devices %} <span class="ab-ondev" title="{{ _("auf Geräten") }}">{{ icon("device") }}<span class="visually-hidden">{{ _("auf Geräten") }}</span></span>{% endif %}
           {% if c.organization and c.organization != c.name or c.job_title %}<div class="ab-card-org muted">{{ [c.organization if c.organization != c.name else "", c.job_title]|select|join(" · ") }}</div>{% endif %}
@@ -164,6 +165,7 @@
         {% if bad %}<div class="ab-card-line ab-expect bad">{{ icon("warn", "c-warn") }} {{ _("zuletzt abweichend") }}</div>{% endif %}
       </div>{% endif %}
       {% if c.tags %}<div class="ab-card-tags">{{ tagshow(c.tags) }}</div>{% endif %}
+      </div>
       {% else %}
       {{ ab_avatar(c) }}
       <div class="ab-main">

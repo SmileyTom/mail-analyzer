@@ -41,9 +41,13 @@ Klick auf die Nummer ruft am Handy an.
   bei denen Vorname und Nachname eingetragen sind.
 
 - **Liste oder Visitenkarten:** Die beiden Symbole daneben schalten um. Die Liste zeigt je Kontakt bis zu zehn
-  E-Mail-Adressen mit ihrer erwarteten Bestätigung. Eine Visitenkarte zeigt Bild, Name, Firma und Position,
+  E-Mail-Adressen mit ihrer erwarteten Bestätigung. Eine Visitenkarte zeigt oben groß das Bild – ohne Bild die
+  Anfangsbuchstaben auf einer Farbe –, darunter Name, Firma und Position,
   die erste Telefonnummer, die erste gesichtete E-Mail-Adresse (sonst die Domain), den Ort und die Tags. Suche, Filter und **Auswählen**
   arbeiten in beiden Ansichten gleich.
+- **Karte beim Überfahren:** Ruht der Mauszeiger etwa eine halbe Sekunde auf Bild oder Name eines Kontakts, erscheint
+  daneben seine [Karte](#karte) mit allen Angaben; mit der Tastatur erscheint sie, wenn der Name den Fokus hat.
+  Während **Auswählen** an ist und auf Geräten ohne Maus erscheint sie nicht – dort öffnet ein Tipp den Kontakt.
 
 Diese Einstellungen gelten nur für dich und werden sofort gespeichert.
 
@@ -82,6 +86,22 @@ Einen Eintrag entfernst du mit dem Papierkorb. Den letzten Schritt kannst du mit
 **Rückgängig** in der Meldung zurücknehmen. Unter **Bestätigung und mehr** stehen die Einstellungen,
 die du selten brauchst.
 
+## Die Karte des Kontakts {#karte}
+
+[[shot:contact-card|Die Karte eines Kontakts: das Bild groß, darauf Name und Knöpfe, darunter die Angaben]]
+
+Die Seite eines Kontakts zeigt ihn zweimal: als **Karte** zum Lesen und als **Formular** zum Ändern.
+
+- Die Karte zeigt das Bild groß, darauf den Namen und runde Knöpfe für **Anrufen**, die Mails des Kontakts und
+  **Neue E-Mail**. Darunter stehen in Feldern Telefonnummern, E-Mail-Adressen, Anschriften, Geburtstag,
+  Webseiten, Notiz, Tags und mit wem der Kontakt geteilt ist. Ändern lässt sich in der Karte nichts.
+- Ein Klick auf das Bild zeigt es in voller Größe.
+- Ändert sich etwas im Formular, zeigt es die Karte gleich.
+- In einem breiten Fenster steht die Karte links neben dem Formular. Ist das Fenster schmaler – am Telefon immer –,
+  siehst du zuerst nur die Karte; **Bearbeiten** oben rechts klappt das Formular darunter auf, **Fertig** schließt
+  es wieder. Einmal geöffnet bleibt es auf diesem Gerät offen, auch beim nächsten Kontakt.
+- Die Karte hat in jedem Design helle Schrift auf dem abgedunkelten Bild. Ohne Bild liegt sie auf einer Farbe.
+
 ## Telefon, Anschrift und weitere Angaben {#angaben}
 
 [[shot:contacts-details|Die Seite eines Kontakts: Telefonnummern mit Bezeichnung und eine Anschrift]]
@@ -106,16 +126,20 @@ nur mit Telefonnummer oder Anschrift beeinflusst die [Bewertung](#bewertung) von
 
 ## Foto {#foto}
 
-Auf der Seite des Kontakts fügst du mit **Foto hinzufügen …** ein Bild hinzu, mit **Foto ändern …** ersetzt du
-es, mit **Foto entfernen** nimmst du es weg.
+Die Knöpfe stehen oben rechts auf der [Karte](#karte) des Kontakts: Der Pfeil nach oben fügt ein Bild hinzu
+(**Foto hinzufügen …**) oder ersetzt es (**Foto ändern …**), der Papierkorb nimmt es weg (**Foto entfernen**).
 
 - Erlaubt sind JPEG, PNG, WebP und GIF bis 5 MB. Sehr große Bilder lehnt die App ab: JPEG über 50 Megapixel,
   die anderen Formate über 12 Megapixel.
 - Bei einem Kontakt, den jemand zum Bearbeiten mit dir teilt, änderst oder entfernst du das Foto für alle.
-- Die App zeichnet das Bild neu: höchstens 512 × 512 Punkte, dazu ein kleines Vorschaubild. Dabei entfallen
+- Die App zeichnet das Bild neu: höchstens 512 × 512 Punkte, dazu ein kleines Vorschaubild für die Liste. War
+  das Bild größer, behält sie für die Karte zusätzlich eines mit höchstens 1024 × 1024 Punkten. Dabei entfallen
   Angaben, die eine Kamera in die Datei schreibt, etwa der Aufnahmeort.
-- Fotos kommen auch aus dem [Import](#import) und von deinen [Geräten](devices). Geräte erhalten das Foto mit
-  dem Kontakt.
+- Ein Foto, das schon vor dieser Änderung im Adressbuch war, hat nur die 512 Punkte und wirkt auf der Karte
+  weicher. Lädst du es neu hoch, ist es scharf.
+- Fotos kommen auch aus dem [Import](#import) und von deinen [Geräten](devices). Geräte erhalten mit
+  dem Kontakt das Bild mit 512 Punkten. Schickt ein Gerät ein anderes Bild zurück, ersetzt es auch das große.
+- Das [Backup](backup) des Adressbuchs enthält das große Bild, wo es eines gibt.
 - Legst du einen neuen Kontakt aus einer Mail an, die das [Logo ihres Absenders](bimi) zeigt, wird
   das Logo sein Foto – sofern es sich als Bild zeichnen lässt; ein Logo mit Schriftzug übernimmt die App
   nicht. Es ist danach ein Bild wie jedes andere: Es ändert sich nicht mehr von selbst, und du

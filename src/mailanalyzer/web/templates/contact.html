@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_book.html" import ab_avatar, initials, mails, tagfield, tagshow with context %}
+{% from "_vcard.html" import vcard with context %}
 {% block title %}{{ c.name }} – {{ _("Adressbuch") }}{% endblock %}
 {# one line of the form: name (with "?") left, field right; stacked on the phone #}
 {% macro field(title, help="", id="") -%}
@@ -8,27 +9,14 @@
 {% block content %}
 {# Every change is saved at once (app.js contactPage); without scripts the form has its button. #}
 <main class="page contacts contact-page" data-contact="{{ c.id }}">
-  <div class="cp-top"><a href="/contacts">‹ {{ _("Adressbuch") }}</a><span class="save-state muted" role="status" aria-live="polite">{% if saved %}{{ _("Gespeichert") }} ✓{% endif %}</span></div>
+  <div class="cp-top"><a href="/contacts">‹ {{ _("Adressbuch") }}</a><span class="cp-top-right"><span class="save-state muted" role="status" aria-live="polite">{% if saved %}{{ _("Gespeichert") }} ✓{% endif %}</span>
+    {# narrow screens show the card alone; this opens the form under it (app.js contactPage) #}
+    <button type="button" class="cp-edit-toggle" data-cp-edit aria-expanded="false" aria-controls="cp-edit" data-on="{{ _("Fertig") }}" data-off="{{ _("Bearbeiten") }}">{{ icon("pencil") }} <span>{{ _("Bearbeiten") }}</span></button></span></div>
   {% if error %}<p class="notice bad" role="alert">{{ _(error) }}</p>{% endif %}
   <datalist id="ab-all-tags">{% for t in all_tags %}<option value="{{ t.name }}" data-color="{{ t.color }}">{% endfor %}</datalist>
 
   <div id="contact-live">
-  <div class="ab-title">{{ ab_avatar(c, true) }}
-    <div class="cp-who"><h1>{{ c.name }}</h1>
-      {% if c.organization and c.organization != c.name or c.job_title %}<p class="cp-org muted">{{ [c.job_title, c.organization if c.organization != c.name else none]|select|join(" · ") }}</p>{% endif %}
-      <span class="cp-links">{% if c.phones %}<a href="tel:{{ c.phones[0].number_norm|replace('#', '%23') }}">{{ icon("phone") }} {{ c.phones[0].number }}</a>{% endif %}{% if addresses %}<a href="/mail?view=all&q={{ ('from:' ~ addresses[0].address if addresses|length == 1 and not domains else 'contact:"' ~ c.name|replace('"', '') ~ '"')|urlencode }}">{{ _("Mails: {n}", n=total) }}</a>{% endif %}
-        {% if compose_on() and addresses %}<a href="/compose?to={{ addresses[0].address|urlencode }}&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener">{{ icon("compose") }} {{ _("Neue E-Mail") }}</a>{% endif %}</span></div></div>
-
   {% if photo == "bad" %}<p class="notice bad" role="alert">{{ _("Das Bild kann die App nicht lesen, oder es ist zu groß. Möglich sind JPEG, PNG, WebP und GIF bis 5 MB.") }}</p>{% endif %}
-  {% if not ro %}<div class="cp-photo">
-    <form method="post" action="/contacts/{{ c.id }}/photo" enctype="multipart/form-data" class="cp-photo-form">
-      <label class="btn">{{ icon("upload") }} {{ _("Foto ändern …") if c.photo_sha else _("Foto hinzufügen …") }}<input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/gif" class="visually-hidden" data-submit-on-pick required></label>
-      <noscript><button type="submit">{{ _("Hochladen") }}</button></noscript>
-    </form>
-    {% if c.photo_sha and c.shared_from %}<form method="post" action="/contacts/{{ c.id }}/photo/remove" class="ask-confirm" data-confirm="{{ _("Foto für alle entfernen? Es verschwindet auch bei dem, der den Kontakt teilt.") }}"><button type="submit" class="link danger">{{ _("Foto entfernen") }}</button></form>
-    {% elif c.photo_sha %}<form method="post" action="/contacts/{{ c.id }}/photo/remove" class="ask-confirm" data-confirm="{{ _("Foto entfernen? Der Kontakt zeigt danach wieder seine Anfangsbuchstaben.") }}"><button type="submit" class="link danger">{{ _("Foto entfernen") }}</button></form>{% endif %}
-    {{ help_link("contact-photo") }}
-  </div>{% endif %}
   {% if c.shared_from %}<p class="notice ct-note">{{ icon("users") }} <span>{% if ro %}{{ _("{name} teilt diesen Kontakt mit dir zum Lesen. Ändern kann ihn nur {name}; deine Notiz und deine Tags gehören dir.", name=shared_by) }}{% else %}{{ _("{name} teilt diesen Kontakt mit dir zum Bearbeiten. Was du änderst, ändert sich auch bei {name}; deine Notiz und deine Tags gehören dir.", name=shared_by) }}{% endif %}</span> {{ help_link("contact-share") }}</p>
   {% if not c.share_confirmed_at %}<form method="post" action="/contacts/{{ c.id }}/share-confirm" class="notice ct-note" id="share-confirm">
     <span>{{ _("Diesen Kontakt hat {name} in dein Adressbuch gelegt. Solange du ihn nicht bestätigst, warnt die Ampel bei Mails von seinen Adressen weiter, wenn eine davon einer bekannten Adresse zum Verwechseln ähnlich sieht oder der Absender den Namen eines deiner eigenen Kontakte trägt.", name=shared_by) }}</span>
@@ -46,6 +34,11 @@
   </form>{% endif %}
   {% for g in same %}<p class="notice ab-apply"><span>{{ _("Weitere Kontakte mit @{domain}: {n}", domain=g.domain, n=g.ids|length - 1) }}</span> <a class="btn" href="/contacts/merge?domain={{ g.domain|urlencode }}">{{ _("Zusammenfassen …") }}</a> {{ help_link("contact-merge") }}</p>{% endfor %}
 
+  <div class="cp-cols">
+  <aside class="cp-card">
+    {{ vcard(c, vc, true) }}
+  </aside>
+  <div class="cp-edit" id="cp-edit">
   <form method="post" action="/contacts" class="contact-form" autocomplete="off">
     <input type="hidden" name="id" value="{{ c.id }}">
     <input type="hidden" name="with_tags" value="1">
@@ -228,6 +221,8 @@
     <p class="cf-hint">{{ _("Du bist noch mit niemandem verbunden. Um diesen Kontakt mit einem anderen Benutzer zu teilen, fragst du zuerst einmal an:") }} <a href="/contacts/sharing">{{ _("Kontakte teilen") }}</a></p>
   </section>
   {% endif %}
+  </div>
+  </div>
   </div>
 
   {% if ro %}<form method="post" action="/contacts/{{ c.id }}/delete" class="cf-delete ask-confirm" data-confirm="{{ _("Kontakt ausblenden? Er verschwindet aus deinem Adressbuch und bleibt bei dem, der ihn teilt.") }}">

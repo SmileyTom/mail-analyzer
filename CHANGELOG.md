@@ -3,6 +3,28 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
+## Unreleased
+
+- **Contact pictures get room.** The page of a contact shows a card next to the form: the picture
+  large, the name and round buttons on it (call, the contact's mail, new message), and below it
+  telephone numbers, addresses, birthday, note, tags and sharing in boxes that move over the
+  picture. The card is to read; the form beside it saves at once as before and the card follows.
+  A click on the picture shows it in full size. In a window narrower than 1100 px – on a phone
+  always – the card comes first and **Edit** opens the form below it; once opened it stays open on
+  that device. *Change photo* and *Remove photo* are now buttons at the top right of the card.
+- **Address book as cards: the picture on top**, 4:3, with the initials on a colour where a contact
+  has none. The cards are a little narrower, so a row holds one more.
+- **The card where the pointer rests.** Half a second on the picture or the name of a contact in the
+  list or the cards shows its card next to it; with the keyboard while the name has the focus. Not
+  on touch devices and not while selecting.
+- **A larger contact picture is kept.** Besides the picture of 512 points the app keeps one of up to
+  1024 for the card, where what was uploaded is larger. Devices go on getting the one of 512;
+  pictures stored before keep what they have and look softer on the card until uploaded again. The
+  backup of the address book holds the larger picture. A device that sends back exactly the picture
+  it got no longer has it drawn once more. Migration 0060.
+- Fixed: after a change was saved on the page of a contact, choosing a photo and the switches for
+  sharing did nothing until the page was loaded again.
+
 ## 1.12.0 – 2027-01-01
 
 **Before updating:** the update changes the database (migrations 0054 to 0059) – save the database and

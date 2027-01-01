@@ -1,0 +1,61 @@
+{# The card of a contact: its picture large, name and quick actions on it, what is known in boxes
+   over the picture. Only to read – the form next to it changes things. Used on the page of a
+   contact (page=true: with the heading of the page and the buttons for the photo) and, small,
+   when the pointer rests on a contact in the list (contactsweb.contact_card).
+   vc: total, mail_q, birthday, postal_lines, shared_by, shared_with, can_photo #}
+{% from "_book.html" import initials, tagshow with context %}
+{% macro vcard(c, vc, page=false) -%}
+{% set org = [c.job_title, c.organization if c.organization != c.name else none]|select|join(" · ") %}
+{% set mail = c.addresses|rejectattr("is_new")|list or c.addresses|list %}
+<article class="vc vc-h{{ c.id % 12 }}{% if c.photo_sha %} has-photo{% endif %}{% if not page %} pop{% endif %}" aria-label="{{ _("Kontaktkarte") }}: {{ c.name }}">
+  {% if c.photo_sha %}<img class="vc-back" src="/contacts/photo/{{ c.photo_sha }}" alt="" aria-hidden="true" decoding="async">{% endif %}
+  <div class="vc-scroll">
+    <div class="vc-hero">
+      {% if c.photo_sha %}{% if page %}<button type="button" class="vc-photo" data-vc-view data-src="/contacts/photo/{{ c.photo_sha }}?s=large" data-name="{{ c.name }}" aria-label="{{ _("Bild ansehen") }}: {{ c.name }}" title="{{ _("Bild ansehen") }}"><img src="/contacts/photo/{{ c.photo_sha }}?s=large" alt="" decoding="async"></button>
+      {% else %}<span class="vc-photo"><img src="/contacts/photo/{{ c.photo_sha }}?s=full" alt="" decoding="async"></span>{% endif %}
+      {% else %}<span class="vc-mono" aria-hidden="true">{{ initials(c.name) }}</span>{% endif %}
+      <div class="vc-id">
+        {% if page %}<h1 class="vc-name">{{ c.name }}</h1>{% else %}<a class="vc-name" href="/contacts/{{ c.id }}">{{ c.name }}</a>{% endif %}
+        {% if org %}<p class="vc-org">{{ org }}</p>{% endif %}
+        {% if c.phones or mail or c.domains %}<div class="vc-acts">
+          {% if c.phones %}<a class="vc-act" href="tel:{{ c.phones[0].number_norm|replace('#', '%23') }}" title="{{ _("Anrufen") }}: {{ c.phones[0].number }}" aria-label="{{ _("Anrufen") }}: {{ c.phones[0].number }}">{{ icon("phone") }}</a>{% endif %}
+          {% if mail or c.domains %}<a class="vc-act" href="/mail?view=all&q={{ vc.mail_q|urlencode }}" title="{{ _("Mails: {n}", n=vc.total) }}" aria-label="{{ _("Mails: {n}", n=vc.total) }}">{{ icon("mail") }}</a>{% endif %}
+          {% if compose_on() and mail %}<a class="vc-act" href="/compose?to={{ mail[0].address|urlencode }}&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener" title="{{ _("Neue E-Mail") }}" aria-label="{{ _("Neue E-Mail") }}">{{ icon("compose") }}</a>{% endif %}
+        </div>{% endif %}
+      </div>
+      {% if page and vc.can_photo %}<div class="vc-tools">
+        <form method="post" action="/contacts/{{ c.id }}/photo" enctype="multipart/form-data" class="cp-photo-form">
+          <label class="vc-tool" title="{{ _("Foto ändern …") if c.photo_sha else _("Foto hinzufügen …") }}">{{ icon("upload") }}<span class="visually-hidden">{{ _("Foto ändern …") if c.photo_sha else _("Foto hinzufügen …") }}</span><input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/gif" class="visually-hidden" data-submit-on-pick required></label>
+          <noscript><button type="submit">{{ _("Hochladen") }}</button></noscript>
+        </form>
+        {% if c.photo_sha and c.shared_from %}<form method="post" action="/contacts/{{ c.id }}/photo/remove" class="ask-confirm" data-confirm="{{ _("Foto für alle entfernen? Es verschwindet auch bei dem, der den Kontakt teilt.") }}"><button type="submit" class="vc-tool" title="{{ _("Foto entfernen") }}" aria-label="{{ _("Foto entfernen") }}">{{ icon("trash") }}</button></form>
+        {% elif c.photo_sha %}<form method="post" action="/contacts/{{ c.id }}/photo/remove" class="ask-confirm" data-confirm="{{ _("Foto entfernen? Der Kontakt zeigt danach wieder seine Anfangsbuchstaben.") }}"><button type="submit" class="vc-tool" title="{{ _("Foto entfernen") }}" aria-label="{{ _("Foto entfernen") }}">{{ icon("trash") }}</button></form>{% endif %}
+        {{ help_link("contact-photo") }}
+      </div>{% endif %}
+    </div>
+    <div class="vc-boxes">
+      {% if c.phones %}<section class="vc-box"><h2>{{ _("Telefon") }}</h2>
+        {% for ph in c.phones %}<p class="vc-line"><a href="tel:{{ ph.number_norm|replace('#', '%23') }}">{{ ph.number }}</a>{% if ph.label %} <span class="vc-what">{{ ph.label }}</span>{% endif %}</p>{% endfor %}
+      </section>{% endif %}
+      {% if mail or c.domains %}<section class="vc-box"><h2>{{ _("E-Mail") }}</h2>
+        {% for a in mail[:6] %}<p class="vc-line">{% if compose_on() %}<a href="/compose?to={{ a.address|urlencode }}&amp;t={{ compose_t(request) }}" target="_blank" rel="noopener">{{ a.address }}</a>{% else %}<a href="/mail?view=all&q={{ ('from:' ~ a.address)|urlencode }}">{{ a.address }}</a>{% endif %}{% if a.label %} <span class="vc-what">{{ a.label }}</span>{% endif %}</p>{% endfor %}
+        {% if mail|length > 6 %}<p class="vc-line vc-what">{{ _("und {n} weitere Adressen", n=mail|length - 6) }}</p>{% endif %}
+        {% for d in c.domains %}<p class="vc-line">@{{ d.domain }} <span class="vc-what">{{ _("ganze Domain") }}</span></p>{% endfor %}
+      </section>{% endif %}
+      {% for po in c.postals %}{% set lines = vc.postal_lines(po) %}{% if lines %}<section class="vc-box"><h2>{{ _("Anschrift") }}{% if po.label %} <span class="vc-what">{{ po.label }}</span>{% endif %}</h2>
+        {% for l in lines %}<p class="vc-line">{{ l }}</p>{% endfor %}
+      </section>{% endif %}{% endfor %}
+      {% if vc.birthday %}<section class="vc-box"><h2>{{ _("Geburtstag") }}</h2><p class="vc-line">{{ icon("cake") }} {{ vc.birthday }}</p></section>{% endif %}
+      {% if c.urls %}<section class="vc-box"><h2>{{ _("Webseite") }}</h2>
+        {% for u in c.urls %}<p class="vc-line"><a href="{{ u.url }}" target="_blank" rel="noopener noreferrer">{{ u.url|replace("https://", "")|replace("http://", "") }}</a></p>{% endfor %}
+      </section>{% endif %}
+      {% if c.notes %}<section class="vc-box"><h2>{{ _("Notiz") }}</h2><p class="vc-line vc-note">{{ c.notes }}</p></section>{% endif %}
+      {% if c.tags %}<section class="vc-box"><h2>{{ _("Tags") }}</h2><p class="vc-line vc-tags">{{ tagshow(c.tags) }}</p></section>{% endif %}
+      {% if vc.shared_by or vc.shared_with %}<section class="vc-box"><h2>{{ _("Teilen") }}</h2>
+        {% if vc.shared_by %}<p class="vc-line">{{ icon("users") }} {{ _("geteilt von {name}", name=vc.shared_by) }} <span class="vc-what">{{ _("zum Lesen") if c.shared_level == "read" else _("zum Bearbeiten") }}</span></p>{% endif %}
+        {% for p in vc.shared_with %}<p class="vc-line">{{ icon("users") }} {{ p.name }} <span class="vc-what">{{ _("zum Lesen") if p.level == "read" else _("zum Bearbeiten") }}</span></p>{% endfor %}
+      </section>{% endif %}
+    </div>
+  </div>
+</article>
+{%- endmacro %}

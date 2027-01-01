@@ -269,6 +269,40 @@ def _share_faces(rows, shares: "flt.Shares", linked: list[dict], faces) -> dict[
     return out
 
 
+def _card(s, c: Contact, counts: dict[str, int], lang: str, shares: dict | None = None, peers: list | None = None) -> dict:
+    """What the card of a contact (_vcard.html) shows besides the contact itself."""
+    addresses = list(c.addresses)
+    one = len(addresses) == 1 and not c.domains
+    linked = [p for p in peers or () if p["state"] == "accepted" and not p["disabled"]]
+    names = {p["id"]: p["name"] for p in linked}
+    levels = {p["id"]: p["book"][0] for p in linked if p.get("book")}       # the whole address book …
+    levels.update({uid: sh.level for uid, sh in (shares or {}).items() if uid in names})   # … or this contact
+    return {
+        "total": sum(counts.values()),
+        "mail_q": "from:" + addresses[0].address if one else 'contact:"' + c.name.replace('"', "") + '"',
+        "birthday": cf.birthday_text(c.birthday, lang), "postal_lines": cf.postal_lines,
+        "shared_by": sharing.owner_name(s, c) if c.shared_from else "",
+        "shared_with": sorted(({"name": names[uid], "level": level} for uid, level in levels.items()),
+                              key=lambda x: x["name"].lower()) if not c.shared_from else [],
+        "can_photo": c.shared_level != "read",
+    }
+
+
+@router.get("/contacts/{contact_id:int}/card")
+def contact_card(request: Request, contact_id: int):
+    """The card of a contact alone: shown when the pointer rests on a contact in the list."""
+    with request.app.state.factory() as s:
+        c = s.scalar(select(Contact).options(*_with_all()).where(Contact.id == contact_id))
+        if c is None:
+            raise _unknown(request, s)
+        ui = effective_ui(s, request.app.state.config)
+        peers = sharing.peers(s) if not c.shared_from else []
+        vc = _card(s, c, _mail_counts(s, [a.address for a in c.addresses]), ui.language,
+                   sharing.shares_of(s, c) if peers else {}, peers)
+        return _templates().TemplateResponse(request, "_vcard_one.html", {"c": c, "vc": vc, "ui": ui}, headers={
+            "Cache-Control": "private, no-store"})
+
+
 REVIEW_PAGE = 300       # new addresses shown at once
 FOUND_MAX = 100         # addresses offered for a domain
 
@@ -291,6 +325,7 @@ def contact_edit(request: Request, contact_id: int, saved: int = 0, error: str =
         orgs |= {org_domain(d.domain) for d in c.domains}
         counts = _mail_counts(s, addrs)
         peers = sharing.peers(s)
+        shares = sharing.shares_of(s, c) if not c.shared_from else {}
         return _templates().TemplateResponse(request, "contact.html", {
             # the hint on other contacts of the domain: not for what the user left as it is
             "same": [g for g in tidying.open_domains(s) if c.id in g["ids"] and not g["freemail"]],
@@ -312,7 +347,8 @@ def contact_edit(request: Request, contact_id: int, saved: int = 0, error: str =
             "photo": request.query_params.get("photo", ""),
             "share_peers": [p for p in peers if p["state"] == "accepted" and not p["disabled"]] if not c.shared_from else [],
             "share_offer": bool(peers) and not c.shared_from,      # other users exist: say where sharing starts
-            "shares": sharing.shares_of(s, c) if not c.shared_from else {},
+            "shares": shares,
+            "vc": _card(s, c, counts, ui.language, shares, peers),
         })
 
 

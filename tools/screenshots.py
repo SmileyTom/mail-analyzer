@@ -112,6 +112,84 @@ class FakeAI(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
 
+# ------------------------------------------------------------- demo contacts with pictures
+# (name, organization, address, telephone, city, (background, skin, hair, shirt)) – all invented
+PEOPLE = [
+    ("Mara Sommer", "", "mara@sommer.example", "+49 30 23125 431", "Musterstadt", ("#f2b66d", "#f1c9a5", "#5a3825", "#2f6f8f")),
+    ("Tobias Winter", "Winter & Söhne", "tobias@winter.example", "+49 30 23125 442", "Beispielhausen", ("#8fb8de", "#e0b18a", "#2b2b2b", "#3d4a5c")),
+    ("Lena Frühling", "", "lena@fruehling.example", "", "Musterstadt", ("#b9dfa4", "#f3d2b3", "#c98a3c", "#a5475a")),
+    ("Karl Herbst", "", "karl@herbst.example", "030 23125 455", "", ("#d98f5f", "#e8c3a0", "#d9d9d9", "#4f6b3a")),
+    ("Nora Beispiel", "Atelier Nora", "nora@atelier-nora.example", "+49 30 23125 466", "", None),
+]
+ANNA_LOOK = ("#c9a7e0", "#f0c7a4", "#7a2f2f", "#f2f2f2")
+
+
+def portrait(background: str, skin: str, hair: str, shirt: str) -> bytes:
+    """A drawn head and shoulders, 1200 × 1200 – a picture of nobody."""
+    import io
+
+    from PIL import Image, ImageDraw, ImageFilter
+    size = 1200
+    img = Image.new("RGB", (size, size), background)
+    d = ImageDraw.Draw(img)
+    for y in range(size):                      # a soft fall of light from the top
+        shade = int(70 * y / size)
+        d.line([(0, y), (size, y)], fill=tuple(max(0, c - shade) for c in Image.new("RGB", (1, 1), background).getpixel((0, 0))))
+    d.ellipse([-200, 640, 520, 1500], fill=tuple(min(255, c + 25) for c in img.getpixel((10, 700))))       # light in the back
+    d.ellipse([170, 860, 1030, 1700], fill=shirt)                   # shoulders
+    d.rounded_rectangle([520, 700, 680, 930], radius=60, fill=skin)  # neck
+    d.ellipse([360, 250, 840, 790], fill=hair)                      # hair
+    d.ellipse([400, 300, 800, 780], fill=skin)                      # face
+    d.pieslice([360, 230, 840, 700], 180, 360, fill=hair)           # fringe
+    d.ellipse([500, 520, 540, 560], fill="#2a2a2a")
+    d.ellipse([660, 520, 700, 560], fill="#2a2a2a")
+    d.arc([520, 580, 680, 700], 20, 160, fill="#8a4b3c", width=10)
+    img = img.filter(ImageFilter.GaussianBlur(1.2))
+    out = io.BytesIO()
+    img.save(out, "PNG")
+    return out.getvalue()
+
+
+def logo() -> bytes:
+    """An invented company sign on white, as a logo drawn from a mail would lie in the address book."""
+    import io
+
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (1024, 1024), "#ffffff")
+    d = ImageDraw.Draw(img)
+    d.ellipse([262, 262, 762, 762], fill="#0a6e8a")
+    d.polygon([(512, 330), (640, 560), (560, 560), (610, 700), (410, 470), (500, 470)], fill="#ffd34d")
+    out = io.BytesIO()
+    img.save(out, "PNG")
+    return out.getvalue()
+
+
+def demo_people(s, anna) -> None:
+    """More contacts for the address book, most with a picture, one with a logo, one with none."""
+    from sqlalchemy import select
+
+    from mailanalyzer import contactedit, contactphoto
+    from mailanalyzer.models import Contact, ContactAddress
+    if anna is not None:
+        contactphoto.put(s, anna, portrait(*ANNA_LOOK))
+    works = s.scalar(select(Contact).where(Contact.name.like("Stadtwerke%")))
+    if works is not None:
+        contactphoto.put(s, works, logo())
+    for name, org, address, phone, city, look in PEOPLE:
+        c = Contact(name=name, given_name=name.split()[0], family_name=name.split()[-1], organization=org or None,
+                    source="manual")
+        c.addresses.append(ContactAddress(address=address, expect_mode="learn"))
+        s.add(c)
+        s.flush()
+        if phone:
+            contactedit.add_phone(c, phone, "mobile")
+        if city:
+            contactedit.apply(s, c, {"op": "add_postal", "value": {"street": "Beispielweg 3", "postal_code": "12345",
+                                                                   "city": city, "label": "home"}})
+        if look:
+            contactphoto.put(s, c, portrait(*look))
+
+
 # ------------------------------------------------------------- demo instance
 def prepare(url: str, ai_port: int) -> str:
     """Users, login, contacts, AI – returns a session token for the admin."""
@@ -150,6 +228,7 @@ def prepare(url: str, ai_port: int) -> str:
             practice = Contact(name="Praxis Dr. Beispiel", organization="Praxis Dr. Beispiel", source="manual")
             s.add(practice)
             contactedit.add_phone(practice, "030 23125 120", "work")
+            demo_people(s, anna)
             tags = {name: Tag(name=name, color=color) for name, color in TAGS}
             s.add_all(tags.values())
             s.flush()

@@ -228,7 +228,8 @@ def contact_photo(request: Request, sha: str, s: str = "thumb"):
         row = db.scalar(select(ContactPhoto).where(ContactPhoto.sha256 == sha).limit(1))
         if row is None:
             raise HTTPException(404)
-        data = row.data if s == "full" else row.thumb
+        # "large": the picture of the contact's card; a photo from before it was kept has the one of 512
+        data = (row.large or row.data) if s == "large" else row.data if s == "full" else row.thumb
     # the address changes with the picture: the browser may keep it for good, but only this user's browser
     return Response(data, media_type="image/jpeg", headers={
         "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff",
