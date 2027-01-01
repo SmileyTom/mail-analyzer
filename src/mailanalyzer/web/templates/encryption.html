@@ -184,6 +184,18 @@
   </form>
   {% endif %}
 
+  {# ------------------------------------------------------------ protected subjects in the mail list #}
+  {% if policy.allow_list_subjects or prefs.list_subjects %}
+  <h3 class="s-section" id="list">{{ _("Mailliste") }}</h3>
+  <form method="post" action="/settings/encryption/list-subjects" class="autosave">
+    {% call kit.group() %}
+      {{ kit.switch("list_subjects", prefs.list_subjects and policy.allow_list_subjects, _("Geschützte Betreffs in der Mailliste zeigen"), _("Steht bei einer verschlüsselten Mail nur „...“ als Betreff, entschlüsselt die App sie, sobald sie in einer Liste erscheint, und zeigt den Betreff dort. Er ist dann am Bildschirm zu lesen, ohne dass du die Mail öffnest. Gespeichert wird nur der Betreff, versiegelt mit deinem Schlüssel; die Suche findet ihn nicht. Mails über 5 MB zeigen ihn, nachdem du sie einmal geöffnet hast. Aus: gespeicherte Betreffs werden gelöscht."), attrs=("" if policy.allow_list_subjects else "disabled")) }}
+      {% if not policy.allow_list_subjects %}<p class="muted">{{ _("Das erlaubt der Admin zurzeit nicht.") }}</p>{% endif %}
+    {% endcall %}
+    <p class="save-state muted" aria-live="polite"></p>
+  </form>
+  {% endif %}
+
   {# ------------------------------------------------------------ protection #}
   {% if not simple or ring.mode == "strict" %}
   <h3 class="s-section" id="ring">{{ _("Schutz deiner Schlüssel auf dem Server") }}</h3>
@@ -253,8 +265,9 @@
       {{ kit.switch("keyserver", fp.keyserver, _("Fehlende Schlüssel bei keys.openpgp.org suchen"), _("Nur beim Schreiben, nur für Empfänger ohne bekannten Schlüssel. Die Adresse des Empfängers geht dabei an keys.openpgp.org; dort gefundene Schlüssel gelten als unbestätigt.")) }}
       {{ kit.switch("autocrypt", fp.autocrypt, _("Eigenen Schlüssel mitsenden (Autocrypt)"), _("So lernen die Programme der Empfänger den Schlüssel automatisch.")) }}
       {{ kit.switch("protect_subject", fp.protect_subject, _("Betreff mit verschlüsseln"), _("Unterwegs steht dann nur „...“ als Betreff. Solche Mails landen beim Empfänger eher im Spam-Ordner.")) }}
-      {{ kit.switch("keep_plaintext", fp.keep_plaintext, _("Entschlüsselten Text für die Suche speichern"), _("Aus: Verschlüsselte Mails werden nur beim Öffnen entschlüsselt und sind nicht durchsuchbar.")) }}
+      {{ kit.switch("keep_plaintext", fp.keep_plaintext, _("Entschlüsselten Text für die Suche speichern"), _("Aus: Von verschlüsselten Mails wird kein Text gespeichert; sie sind nicht durchsuchbar.")) }}
       {{ kit.switch("ai_may_read", fp.ai_may_read, _("KI-Assistent und MCP dürfen entschlüsselte Inhalte sehen"), _("Aus: Verschlüsselte Mails bleiben für die KI gesperrt.")) }}
+      {{ kit.switch("allow_list_subjects", fp.allow_list_subjects, _("Benutzer dürfen geschützte Betreffs in der Mailliste zeigen"), _("Wer es für sich einschaltet, sieht den Betreff schon in der Liste; die App entschlüsselt solche Mails dafür, ohne dass sie geöffnet werden. Aus: Der Betreff steht nur in der geöffneten Mail, gespeicherte Betreffs werden gelöscht.")) }}
     {% endcall %}
     <div class="form-actions s-group"><button type="submit" class="primary save">{{ _("Speichern") }}</button></div>
   </form>

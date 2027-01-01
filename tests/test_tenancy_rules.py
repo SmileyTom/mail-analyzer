@@ -78,8 +78,9 @@ ALLOWED_BYPASSES = {
                      "state_of(): a user's state row from sync/actions; grant(): only the app gives access; "
                      "new contacts: which card names are taken (owner and name only – a contact may be made "
                      "for another user by the worker or by an import running as system)"),
-    "keystore.py": (24, "encryption settings and the admins' escrow public keys (settings rows of the installation); "
+    "keystore.py": (26, "encryption settings and the admins' escrow public keys (settings rows of the installation); "
                         "switching off stored decrypted text removes it for everybody; "
+                        "so does locking the sealed subjects of the mail list, and a deleted user's go with the keys; "
                         "the key directory: public keys every user may read, written only by the system "
                         "(and asked whether another user already has a key for an address – yes or no only) "
                         "(also the owner's further keys of other programs, always filtered by owner_id); "

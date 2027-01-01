@@ -47,7 +47,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from . import pgpcrypt, secretbox, tenancy
-from .models import AuthSession, DecryptedText, KeyDirectory, Keyring, Setting, UserKey, utcnow
+from .models import AuthSession, DecryptedText, KeyDirectory, Keyring, Setting, SubjectBox, UserKey, utcnow
 
 SETTING_KEY = "encryption"
 ESCROW_SETTING = "encryption_escrow_keys"     # {admin id: X25519 public key} – public data
@@ -83,6 +83,7 @@ class EncryptionPolicy(BaseModel):
     protect_subject: bool = True          # RFC 9788: subject only inside the encrypted part
     keep_plaintext: bool = False          # store the decrypted text for search
     ai_may_read: bool = False             # AI assistant and MCP may see decrypted content
+    allow_list_subjects: bool = True      # users may have protected subjects shown in the mail list
 
 
 def env_switch() -> str:
@@ -112,6 +113,8 @@ def save_policy(s: Session, policy: EncryptionPolicy) -> None:
         s.add(row)
         if not policy.enabled or not policy.keep_plaintext:     # switched off: stored plain text goes
             s.execute(delete(DecryptedText).execution_options(all_users=True))
+        if not policy.enabled or not policy.allow_list_subjects:    # not offered any more: the sealed subjects go
+            s.execute(delete(SubjectBox).execution_options(all_users=True))
         s.flush()          # flushed here: as the system, not as a later user context
 
 
@@ -128,7 +131,8 @@ def user_prefs(s: Session, uid: int) -> dict:
     """``no_auto``: own addresses without automatic encryption; ``hide_app_only``: the
     notice "only readable in the app" was put away; ``confirmed``: address → fingerprint
     the user compared with the owner of the key (second channel); ``not_mine``: keys
-    from mails of the own addresses the user put away (no further hint)."""
+    from mails of the own addresses the user put away (no further hint); ``list_subjects``:
+    show protected subjects in the mail list (see "subjects for the mail list" below)."""
     from .settings import user_value
     with tenancy.as_user(uid):
         value = user_value(s, PREFS_KEY)
@@ -139,6 +143,7 @@ def user_prefs(s: Session, uid: int) -> dict:
     return {"no_auto": sorted({norm_address(a) for a in no_auto if isinstance(a, str)})[:MAX_PREF_ITEMS]
             if isinstance(no_auto, list) else [],
             "hide_app_only": value.get("hide_app_only") is True,
+            "list_subjects": value.get("list_subjects") is True,
             # fingerprint → when the private key was last exported (shown at the key)
             "exported": {str(k)[:64]: str(v)[:40] for k, v in list(exported.items())[:MAX_PREF_ITEMS]}
             if isinstance(exported, dict) else {},
@@ -425,6 +430,78 @@ def decrypted_subjects(s: Session, uid: int | None, message_ids: list[int]) -> d
     return {mid: subj for mid, subj in rows if subj}
 
 
+# ------------------------------------------------------------------ subjects for the mail list
+# A user may have the protected subject (RFC 9788) of encrypted mail shown in the mail list.
+# The subject is kept sealed with the ring key: nothing of it is readable at rest, under
+# either protection, and the list opens the boxes of a page with the ring key of the request.
+# "tried": noted before a mail is decrypted for the list and replaced by the result – a mail that
+# takes the process down while it is decrypted is not tried again on the next view
+SUBJECT_STATES = ("ok", "none", "notmine", "unsafe", "error", "large", "tried")
+SUBJECT_RETRY = ("notmine", "error")          # may work with another key: forgotten when a key is added
+MAX_SUBJECT = 1000
+
+
+def _subject_aad(uid: int, message_id: int) -> str:
+    return f"subject:{uid}:{message_id}"
+
+
+def list_subjects_on(s: Session, uid: int | None, policy: EncryptionPolicy | None = None) -> bool:
+    """The user switched it on and the admin allows it."""
+    if not uid:
+        return False
+    policy = policy or load_policy(s)
+    return bool(policy.enabled and policy.allow_list_subjects and user_prefs(s, uid)["list_subjects"])
+
+
+def seal_subject(s: Session, uid: int, ring_key_: bytes, message_id: int, subject: str | None,
+                 state: str = "ok") -> None:
+    """Keep the subject of one mail, or the reason why there is none."""
+    text = (subject or "").strip()[:MAX_SUBJECT]
+    if state == "ok" and not text:
+        state = "none"
+    if state not in SUBJECT_STATES:
+        raise KeystoreError("Unbekannter Zustand.")
+    with tenancy.as_user(uid):
+        row = s.get(SubjectBox, (uid, message_id)) or SubjectBox(owner_id=uid, message_id=message_id)
+        row.box = _seal(ring_key_, text.encode(), _subject_aad(uid, message_id)) if state == "ok" else None
+        row.state, row.created_at = state, utcnow()
+        s.add(row)
+        s.flush()
+
+
+def sealed_subjects(s: Session, uid: int | None, ring_key_: bytes | None,
+                    message_ids: list[int]) -> tuple[dict[int, str], set[int]]:
+    """Subjects of these mails, and the mails that need no further try (a subject or a
+    reason is known). A box this ring key does not open counts as missing."""
+    if not uid or not ring_key_ or not message_ids:
+        return {}, set()
+    with tenancy.as_user(uid):
+        rows = s.execute(select(SubjectBox.message_id, SubjectBox.box, SubjectBox.state).where(
+            SubjectBox.owner_id == uid, SubjectBox.message_id.in_(message_ids))).all()
+    subjects: dict[int, str] = {}
+    known: set[int] = set()
+    for mid, box, state in rows:
+        if state != "ok":
+            known.add(mid)
+            continue
+        try:
+            subjects[mid] = _open(ring_key_, bytes(box or b""), _subject_aad(uid, mid)).decode("utf-8", "replace")
+            known.add(mid)
+        except (KeystoreError, ValueError):
+            continue
+    return subjects, known
+
+
+def forget_subjects(s: Session, uid: int, states: tuple[str, ...] | None = None) -> None:
+    """Remove the user's sealed subjects – all of them, or only the tries with these results."""
+    with tenancy.as_user(uid):
+        q = delete(SubjectBox).where(SubjectBox.owner_id == uid)
+        if states:
+            q = q.where(SubjectBox.state.in_(states))
+        s.execute(q)
+        s.flush()
+
+
 def to_strict(s: Session, ring: Keyring, ring_key: bytes, password: str | None = None) -> None:
     """Switch to strict protection. Needs the password or a passkey wrap
     already present. The emergency code is made separately (and shown once);
@@ -623,6 +700,7 @@ def _store_key(s: Session, uid: int, ring_key_: bytes, **fields) -> UserKey:
                       source="imported", **fields)
         s.add(key)
         s.flush()
+    forget_subjects(s, uid, SUBJECT_RETRY)      # a mail no key opened may open with this one
     return key
 
 
@@ -817,6 +895,7 @@ def forget_user(s: Session, uid: int) -> None:
         s.execute(delete(UserKey).where(UserKey.owner_id == uid).execution_options(all_users=True))
         s.execute(delete(Keyring).where(Keyring.owner_id == uid).execution_options(all_users=True))
         s.execute(delete(DecryptedText).where(DecryptedText.owner_id == uid).execution_options(all_users=True))
+        s.execute(delete(SubjectBox).where(SubjectBox.owner_id == uid).execution_options(all_users=True))
         row = s.get(Setting, ESCROW_SETTING)
         if row is not None and isinstance(row.value, dict) and str(uid) in row.value:
             row.value = {k: v for k, v in row.value.items() if k != str(uid)}

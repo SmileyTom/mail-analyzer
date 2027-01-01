@@ -5,6 +5,13 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Protected subjects in the mail list.** An encrypted mail whose subject is only “...” on the
+  way can show its real subject in the list before you open it: Settings › Encryption › Mail list,
+  off by default. The app then decrypts such mail as soon as it appears in a list; only the
+  subject is stored, sealed with the key of your key ring, and search, AI, MCP and notifications
+  do not see it. Mail over 5 MB shows the subject after it was opened once. Admins can lock the
+  switch for everybody. Migration 0059.
+
 - **Long mail lists scroll smoothly.** Rows out of view are neither laid out nor painted, so a
   list of 500 mails per page scrolls on a phone as a short one does. When new mail arrives while
   you are far down the list, the position can shift a little.

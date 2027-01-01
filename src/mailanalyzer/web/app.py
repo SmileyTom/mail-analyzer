@@ -1187,6 +1187,22 @@ templates.env.filters["file_hits"] = _file_hits
 templates.env.filters["from_hit"] = _from_hit
 templates.env.filters["tag_query"] = search.tag_query
 templates.env.filters["size"] = fmt_size
+def _list_subjects(s: Session, request: Request, messages: list) -> dict:
+    """Subjects the list shows instead of a placeholder: those kept with the decrypted text,
+    those kept sealed for the list, and the rows the page asks for afterwards."""
+    dec = _decrypted_subjects(s, [m.id for m in messages])
+    ask: set[int] = set()
+    hidden = [m.id for m in messages if m.id not in dec and _hidden_subject(m.subject)]
+    if hidden:
+        try:
+            sealed, ask = e2eview.list_subjects(s, request, hidden)
+            dec = {**dec, **sealed}
+        except Exception:                   # noqa: BLE001 – the list never fails on this
+            logging.getLogger("mailanalyzer.keys").exception("sealed subjects not read")
+            ask = set()
+    return {"dec_subjects": dec, "ask_subjects": ask}
+
+
 templates.env.filters["num"] = fmt_num
 templates.env.globals["event_label"] = lambda t: EVENT_LABELS.get(t, t)
 templates.env.globals["version"] = __version__
@@ -1857,7 +1873,7 @@ def mail(
             "side_filter": "&" + urlencode({k: v for k, v in tag_filter.params.items() if v})
             if tag_filter and ui.tag_filter == "keep" else "",
             "list_tags": _tags_of(s, [m.id for m, _, _ in messages]),
-            "dec_subjects": _decrypted_subjects(s, [m.id for m, _, _ in messages]),
+            **_list_subjects(s, request, [m for m, _, _ in messages]),
             "palette": PALETTE,
             "contact_addrs": contact_addresses(s),
             "bimi": logos_for(s, [m for m, _, _ in messages], ui.bimi_logos, ui.simple_strict, red=red, known=known)
@@ -3576,7 +3592,7 @@ def _backup_password_set(config: AppConfig) -> bool:
 from . import aboutweb, accountsweb, assistantweb, authweb, birthdaysweb, composeweb, contactsio, contactsweb, davweb, devicesweb, dropweb, listsweb, mcpweb, previewweb, setupweb, sharingweb  # noqa: E402  (need templates & helpers defined above)
 from . import restoreweb  # noqa: E402
 from . import brandsweb, usersweb  # noqa: E402
-from . import avatarweb, helpweb, keysweb, themeweb  # noqa: E402
+from . import avatarweb, helpweb, keysweb, subjectsweb, themeweb  # noqa: E402
 
 app.include_router(setupweb.router)
 app.include_router(restoreweb.router)
@@ -3592,6 +3608,7 @@ app.include_router(contactsio.router)       # before contactsweb: its fixed path
 app.include_router(contactsweb.router)
 app.include_router(listsweb.router)
 app.include_router(previewweb.router)
+app.include_router(subjectsweb.router)
 app.include_router(dropweb.router)
 from . import dropin  # noqa: E402
 app.include_router(dropin.router)

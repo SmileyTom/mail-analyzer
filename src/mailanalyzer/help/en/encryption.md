@@ -37,7 +37,8 @@ the Web Key Directory count as confirmed).
 
 - Nothing of it is stored; the encrypted mail stays unchanged in the archive and the backup. Only
   if the admin switched on **Store decrypted text for search** does the app keep subject and text
-  for your search – never with strict protection.
+  for your search – never with strict protection. The second exception is one you switch on
+  yourself: the [subject in the mail list](#betreff-liste).
 - A decrypted mail never loads **content from outside** (images, fonts).
 - A protected subject ([RFC 9788](e2e#hinweise)) replaces the “...” (or “[...]”) that was visible on the way.
 
@@ -55,6 +56,28 @@ Other notices above the text:
 | No keys are set up for you yet | set up encryption (Settings → Encryption) |
 | encrypted for a key you do not have here | the mail went to another key, e.g. from another program |
 | encrypted with S/MIME | reading it needs your [S/MIME certificate](#smime) |
+
+### The subject in the mail list {#betreff-liste}
+
+If an encrypted mail shows only “...” as its subject on the way, the mail list says **Encrypted
+subject** until you open the mail. With **Settings › Encryption › Mail list › Show protected
+subjects in the mail list** the subject is in the list already. The switch is off until you
+switch it on.
+
+- The app then decrypts such mail as soon as it appears in a list – not only when you open it.
+  The list appears at once, the subjects follow shortly after.
+- The subject can then be read on the screen, also by somebody looking over your shoulder. On the
+  way it stays protected.
+- Only the subject is stored, sealed with the key of your key ring – not the text and no
+  attachments. It can be read only while your key ring is open; with strict protection that is
+  only while you are signed in and have unlocked it.
+- Search does not find this subject, and the AI assistant, MCP and notifications still see only
+  “...”.
+- The app does not decrypt mail over 5 MB for this by itself: such mail shows its subject in the
+  list after you opened it once.
+- If you switch it off again, the app deletes the stored subjects.
+
+The admin can lock this for everybody (**Users may show protected subjects in the mail list**).
 
 ## Sending encrypted {#senden}
 
@@ -361,8 +384,9 @@ Under **Settings → Encryption → For this installation**:
 | Users may export their private keys | with their own passphrase, after the security factor ([export](#export)) |
 | Send own key along (Autocrypt) | the recipients' programs learn the key |
 | Encrypt the subject too | on the way the subject is only “...” ([spam at some providers](#spam)) |
-| Store decrypted text for search | otherwise decrypted only when opened, not searchable |
+| Store decrypted text for search | otherwise no text is stored, encrypted mail cannot be searched |
 | AI assistant and MCP may see decrypted content | otherwise encrypted mail stays closed to the AI |
+| Users may show protected subjects in the mail list | whoever switches it on sees the [subject in the list](#betreff-liste); off: only in the opened mail |
 
 `MA_ENCRYPTION=off` in the `.env` switches everything off, whatever is set here.
 

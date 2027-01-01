@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from . import auth, tenancy
 from .models import (Account, AccountRecord, Action, AiOpinion, AiProvider, AiUsage, ApiToken, AppUser,
-                     AuthCredential, AuthSession, BackupState, DecryptedText, Contact, ContactAddress, ContactChange, ContactDomain, ContactImport, ContactTag, ContactTrash, DavResource, Draft, DraftAttachment, ListUnsubscribe,
+                     AuthCredential, AuthSession, BackupState, DecryptedText, SubjectBox, Contact, ContactAddress, ContactChange, ContactDomain, ContactImport, ContactTag, ContactTrash, DavResource, Draft, DraftAttachment, ListUnsubscribe,
                      Event, Folder, HaLink, Location, LoginDaily, LoginEvent, McpCall, Message, MessageAccess,
                      MessageTag, MessageUserState, Outgoing, SavedSearch, SecurityAlert, Setting, SyncRun, Tag,
                      UserSetting, utcnow)
@@ -222,7 +222,7 @@ def delete_user(s: Session, user: AppUser) -> list[str]:
                       DavResource, ListUnsubscribe):
             s.execute(delete(model).where(model.owner_id == uid))
         for model in (Tag, SavedSearch, Contact, ApiToken, McpCall, AiOpinion, AiUsage, MessageUserState,
-                      MessageAccess, UserSetting, AuthCredential, AuthSession, AccountRecord, DecryptedText):
+                      MessageAccess, UserSetting, AuthCredential, AuthSession, AccountRecord, DecryptedText, SubjectBox):
             s.execute(delete(model).where(model.owner_id == uid))
         s.execute(delete(AiProvider).where(AiProvider.owner_id == uid))
         s.execute(delete(Setting).where(Setting.key == f"backup:contacts:{uid}"))     # what the address book backup last wrote
@@ -340,7 +340,7 @@ def purge_account(s: Session, account_id: str) -> int:
         for i in range(0, len(gone), 500):
             part = gone[i:i + 500]
             s.execute(delete(MessageTag).where(MessageTag.message_id.in_(part), MessageTag.tag_id.in_(tags)))
-            for model in (MessageUserState, AiOpinion, DecryptedText, MessageAccess):
+            for model in (MessageUserState, AiOpinion, DecryptedText, SubjectBox, MessageAccess):
                 s.execute(delete(model).where(model.owner_id == uid, model.message_id.in_(part)))
         delete_account_data(s, [account_id])
         return len(gone)
@@ -378,7 +378,7 @@ def purge_orphans(factory, store, batch: int = ORPHAN_BATCH) -> int:
                 ids = [r.id for r in rows]
                 if not ids:
                     continue
-                for model in (AnalysisResult, Event, MessageTag, MessageUserState, AiOpinion, DecryptedText):
+                for model in (AnalysisResult, Event, MessageTag, MessageUserState, AiOpinion, DecryptedText, SubjectBox):
                     s.execute(delete(model).where(model.message_id.in_(ids)))
                 s.execute(update(Draft).where(Draft.ref_message_id.in_(ids)).values(ref_message_id=None))
                 s.execute(delete(Message).where(Message.id.in_(ids)))

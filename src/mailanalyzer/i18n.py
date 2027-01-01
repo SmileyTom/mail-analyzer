@@ -2938,8 +2938,16 @@ EN.update({  # encryption: key ring, protection levels, emergency code, admin es
     "Unterwegs steht dann nur „...“ als Betreff. Solche Mails landen beim Empfänger eher im Spam-Ordner.":
         "On the way the subject is only “...”. Such mail is more likely to end up in the recipient's spam folder.",
     "Entschlüsselten Text für die Suche speichern": "Store decrypted text for search",
-    "Aus: Verschlüsselte Mails werden nur beim Öffnen entschlüsselt und sind nicht durchsuchbar.":
-        "Off: encrypted mail is decrypted only when opened and cannot be searched.",
+    "Aus: Von verschlüsselten Mails wird kein Text gespeichert; sie sind nicht durchsuchbar.":
+        "Off: no text of encrypted mail is stored; it cannot be searched.",
+    "Mailliste": "Mail list",
+    "Geschützte Betreffs in der Mailliste zeigen": "Show protected subjects in the mail list",
+    "Steht bei einer verschlüsselten Mail nur „...“ als Betreff, entschlüsselt die App sie, sobald sie in einer Liste erscheint, und zeigt den Betreff dort. Er ist dann am Bildschirm zu lesen, ohne dass du die Mail öffnest. Gespeichert wird nur der Betreff, versiegelt mit deinem Schlüssel; die Suche findet ihn nicht. Mails über 5 MB zeigen ihn, nachdem du sie einmal geöffnet hast. Aus: gespeicherte Betreffs werden gelöscht.":
+        "If an encrypted mail shows only “...” as its subject, the app decrypts it as soon as it appears in a list and shows the subject there. It can then be read on the screen without you opening the mail. Only the subject is stored, sealed with your key; search does not find it. Mail over 5 MB shows it after you opened it once. Off: stored subjects are deleted.",
+    "Das erlaubt der Admin zurzeit nicht.": "The admin does not allow this at present.",
+    "Benutzer dürfen geschützte Betreffs in der Mailliste zeigen": "Users may show protected subjects in the mail list",
+    "Wer es für sich einschaltet, sieht den Betreff schon in der Liste; die App entschlüsselt solche Mails dafür, ohne dass sie geöffnet werden. Aus: Der Betreff steht nur in der geöffneten Mail, gespeicherte Betreffs werden gelöscht.":
+        "Whoever switches it on sees the subject in the list already; the app decrypts such mail for it without the mail being opened. Off: the subject is only in the opened mail, stored subjects are deleted.",
     "KI-Assistent und MCP dürfen entschlüsselte Inhalte sehen": "AI assistant and MCP may see decrypted content",
     "Aus: Verschlüsselte Mails bleiben für die KI gesperrt.": "Off: encrypted mail stays closed to the AI.",
     "Schlüssel der Benutzer": "Users' keys",

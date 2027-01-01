@@ -1232,12 +1232,27 @@ class DecryptedText(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class SubjectBox(Base):
+    """The protected subject of an encrypted mail for one user's mail list, sealed with the
+    user's ring key (keystore.seal_subject) – readable only while that ring is open, under
+    either protection. ``state`` says why there is none: the list does not try such a mail
+    again on every view."""
+
+    __tablename__ = "subject_box"
+
+    owner_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    message_id: Mapped[int] = mapped_column(ForeignKey("message.id", ondelete="CASCADE"), primary_key=True)
+    box: Mapped[bytes | None] = mapped_column(LargeBinary)
+    state: Mapped[str] = mapped_column(String(8), default="ok")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 # Models whose rows belong to a user directly (column owner_id).
 OWNED = (Account, AccountRecord, Tag, SavedSearch, AuthCredential, AuthSession, Contact, ContactAddress,
          ContactDomain, ContactTag, ContactPhone, ContactPostal, ContactUrl, ContactPhoto, ContactImport, ContactTrash, ContactChange, DavResource, ShareLink, ContactShare, ShareSkip,
          ListUnsubscribe,
          ApiToken, McpCall, AiOpinion, AiUsage, MessageAccess, MessageUserState, UserSetting, Keyring, UserKey,
-         DecryptedText)
+         DecryptedText, SubjectBox)
 # Rows reached through an account the user owns.
 BY_ACCOUNT = (Folder, SyncRun, Action, BackupState, Draft, Outgoing)
 # Shared by everyone on purpose: system values, content-derived caches.

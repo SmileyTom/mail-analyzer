@@ -237,6 +237,44 @@
   }
   window.maIconize = iconize;
 
+  // Protected subjects in the mail list (Settings → Encryption): rows marked data-subject="ask"
+  // still show "Encrypted subject". The server decrypts a few mails per call, keeps each subject
+  // sealed and answers with it; what it had no time for comes back as "later".
+  const subjectsTried = new Set();
+  let subjectsBusy = false;
+  function showSubject(id, text) {
+    $$('.messages li.msg[data-id="' + id + '"]').forEach(function (li) {
+      const span = $(".hidden-subject", li);
+      if (span) span.replaceWith(makeIcon("lock", "c-lock"), document.createTextNode(" " + text));
+      li.removeAttribute("data-subject");
+    });
+  }
+  async function askSubjects() {
+    if (subjectsBusy) return;
+    const open = function () {
+      return $$('.messages li.msg[data-subject="ask"]').map(function (li) { return Number(li.dataset.id); })
+        .filter(function (id) { return id && !subjectsTried.has(id); });
+    };
+    let ids = open();
+    if (!ids.length) return;
+    subjectsBusy = true;
+    try {
+      for (let round = 0; round < 100 && ids.length; round++) {
+        const sent = ids.slice(0, 200);
+        const res = await fetch("/mail/subjects", { method: "POST", credentials: "same-origin",
+          headers: { "Content-Type": "application/json", "X-Background": "1" }, body: JSON.stringify({ ids: sent }) });
+        if (!res.ok) break;
+        const data = await res.json(), later = Array.isArray(data.later) ? data.later : [];
+        Object.keys(data.subjects || {}).forEach(function (id) { showSubject(id, data.subjects[id]); });
+        sent.forEach(function (id) { if (later.indexOf(id) < 0) subjectsTried.add(id); });
+        if (later.length >= sent.length) break;          // nothing done this time: the next view goes on
+        ids = later.concat(ids.slice(200));
+      }
+    } catch (e) { /* the placeholder stays */ }
+    subjectsBusy = false;
+    if (open().length && ids.length === 0) askSubjects();      // rows that came with a refresh meanwhile
+  }
+
   // The message does not lie on the bar of the selection: while that bar shows, it stands above it.
   function placeToast() {
     const el = $(".toast"), bar = $(".selbar");
@@ -373,6 +411,7 @@
     const top = scroller.scrollTop;
     const anchorId = anchorLi && anchorLi.dataset.id, cursorId = cursorLi && cursorLi.dataset.id;
     list.innerHTML = freshList.innerHTML;
+    askSubjects();
     // Shift ranges go on from the same mails
     const rowOf = function (id) { return (id && $$("li.msg", list).find(function (li) { return li.dataset.id === id; })) || null; };
     anchorLi = rowOf(anchorId); cursorLi = rowOf(cursorId);
@@ -485,6 +524,7 @@
     list.innerHTML = fresh.innerHTML;
     list.scrollTop = 0;
     applyTagColors(list);
+    askSubjects();
     listBusy(false);
     document.title = doc.title;
     anchorLi = cursorLi = null;
@@ -3154,6 +3194,7 @@
 
   document.addEventListener("DOMContentLoaded", function () {
     applyTagColors(document);
+    askSubjects();
     // stats: widths of the inline stacked bars (no inline styles under our CSP)
     $$(".stackbar [data-w]").forEach(function (el) { el.style.width = el.dataset.w + "%"; });
     if ($(".pane-inner")) afterPaneLoad();

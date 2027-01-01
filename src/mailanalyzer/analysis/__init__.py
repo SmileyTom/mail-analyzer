@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from ..config import AppConfig
 from ..db import session_scope
 from .. import tenancy
-from ..models import (AiOpinion, AnalysisResult, DecryptedText, Draft, Event, Folder, Location, Message,
+from ..models import (AiOpinion, AnalysisResult, DecryptedText, SubjectBox, Draft, Event, Folder, Location, Message,
                       MessageAccess, MessageTag, MessageUserState, Tag, utcnow)
 from ..parsing import body_text, has_body, raw_headers
 from ..storage import RawStore
@@ -319,7 +319,7 @@ class AnalysisRunner:
                 s.execute(delete(MessageTag).where(MessageTag.message_id == mid, MessageTag.tag_id.in_(own_tags)))
                 s.execute(delete(Event).where(Event.message_id == mid, Event.account_id.is_(None),
                                               Event.owner_id == owner))
-                for model in (MessageUserState, AiOpinion, MessageAccess, DecryptedText):
+                for model in (MessageUserState, AiOpinion, MessageAccess, DecryptedText, SubjectBox):
                     s.execute(delete(model).where(model.message_id == mid, model.owner_id == owner))
             removed += 1
             with tenancy.system(), session_scope(self.factory) as s:
@@ -330,7 +330,7 @@ class AnalysisRunner:
                     continue
                 # nobody has it any more: remove the content with everything attached to it
                 for model in (AnalysisResult, Event, MessageTag, MessageUserState, AiOpinion, Location,
-                              DecryptedText):
+                              DecryptedText, SubjectBox):
                     s.execute(delete(model).where(model.message_id == mid))
                 s.execute(update(Draft).where(Draft.ref_message_id == mid).values(ref_message_id=None))
                 sha = msg.sha256

@@ -351,7 +351,7 @@ def _sensitive(request: Request) -> Response | None:
 # ------------------------------------------------------------------ admin settings
 POLICY_FLAGS = ("enabled", "allow_strict", "allow_escrow", "auto_keys", "allow_pq", "auto_encrypt", "autocrypt",
                 "protect_subject", "keep_plaintext", "ai_may_read", "allow_plain_per_mail",
-                "allow_plain_per_mailbox", "allow_secret_export", "keyserver")
+                "allow_plain_per_mailbox", "allow_secret_export", "keyserver", "allow_list_subjects")
 PENDING_SECONDS = 600
 _pending: dict[str, tuple[float, keystore.EncryptionPolicy]] = {}
 
@@ -434,6 +434,25 @@ async def save_auto(request: Request):
             return _not_saved(request, "auto", "Ausnahmen je Absenderadresse erlaubt der Admin nicht.")
         keystore.save_user_prefs(s, uid, no_auto=sorted(wanted))
     return _saved(request, "auto")
+
+
+@router.post(PAGE + "/list-subjects")
+async def save_list_subjects(request: Request):
+    """Protected subjects in the mail list: the user's own switch. Off removes what was kept."""
+    gate = _guard(request)
+    if gate is not None:
+        return gate
+    form = await request.form()
+    on = form.get("list_subjects") == "on"
+    uid = _uid(request)
+    with session_scope(request.app.state.factory) as s:
+        policy = keystore.load_policy(s)
+        if on and not (policy.enabled and policy.allow_list_subjects):
+            return _not_saved(request, "list", "Das erlaubt der Admin zurzeit nicht.")
+        keystore.save_user_prefs(s, uid, list_subjects=on)
+        if not on:
+            keystore.forget_subjects(s, uid)
+    return _saved(request, "list")
 
 
 @router.post(PAGE + "/hint")

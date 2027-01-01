@@ -329,4 +329,89 @@ def display_raw(s: Session, request: Request, msg: Message, raw: bytes,
     except Exception:                               # noqa: BLE001 – never break reading a mail
         log.exception("message %s not decrypted", msg.id)
         opened = Opened("error")
+    if remember and opened.is_open:
+        _note_subject(s, request, msg, opened)
     return (opened.raw if opened.is_open else raw), opened
+
+
+# ------------------------------------------------------------------ subjects for the mail list
+# A user may have the protected subject of encrypted mail shown in the mail list (Settings →
+# Encryption). Only mails whose visible subject is a placeholder ("...") are opened for it, in
+# the background after the list is shown (subjectsweb.py) and when the mail itself is opened.
+# The subject is kept sealed with the ring key (keystore.seal_subject), never as plain text.
+SUBJECT_MAX_SIZE = 5 * 1024 * 1024      # larger mails show their subject after they were opened once
+# what a try leaves behind; locked, nokeys and off leave nothing: they can change at any time
+_SUBJECT_STATE = {"open": "ok", "plain": "none", "notmine": "notmine", "smime": "notmine",
+                  "unsafe": "unsafe", "error": "error"}
+
+
+def hidden_subject(subject: str | None) -> bool:
+    """The placeholder a protected subject leaves on the way ("...", "[...]")."""
+    return bool(subject) and subject.strip().lower() in e2emod.HIDDEN_SUBJECTS
+
+
+def _keep_subject(request: Request, uid: int, key: bytes, message_id: int, subject: str | None, state: str) -> None:
+    """Written in a short transaction of its own (the page's session only reads)."""
+    from ..db import session_scope
+    with session_scope(request.app.state.factory) as w:
+        keystore.seal_subject(w, uid, key, message_id, subject, state)
+
+
+def _inner_subject(opened: Opened) -> str | None:
+    subject = (opened.subject or "").strip()
+    return None if not subject or hidden_subject(subject) else subject
+
+
+def _note_subject(s: Session, request: Request, msg: Message, opened: Opened) -> None:
+    """A mail was opened: its subject is there for the list from now on."""
+    try:
+        uid = tenancy.user_id()
+        if uid is None or not hidden_subject(msg.subject) or not keystore.list_subjects_on(s, uid):
+            return
+        from . import keysweb
+        key = keysweb.try_ring_key(s, request, uid)
+        if key is not None:
+            _keep_subject(request, uid, key, msg.id, _inner_subject(opened), "ok")
+    except Exception:                               # noqa: BLE001 – never break reading a mail
+        log.exception("subject of message %s not kept", msg.id)
+
+
+def list_subjects(s: Session, request: Request, message_ids: list[int]) -> tuple[dict[int, str], set[int]]:
+    """For a page of the mail list: the kept subjects of these mails (all with a placeholder
+    as subject), and the mails to ask for in the background."""
+    uid = tenancy.user_id()
+    if not message_ids or uid is None or not keystore.list_subjects_on(s, uid):
+        return {}, set()
+    from . import keysweb
+    key = keysweb.try_ring_key(s, request, uid)
+    if key is None:                                 # strict protection, not unlocked: as without the switch
+        return {}, set()
+    subjects, known = keystore.sealed_subjects(s, uid, key, message_ids)
+    return subjects, set(message_ids) - known
+
+
+def open_subject(s: Session, request: Request, uid: int, key: bytes, msg: Message) -> str | None:
+    """Decrypt one mail for its subject and keep the result (or why there is none)."""
+    if not hidden_subject(msg.subject):
+        state, subject = "none", None
+    elif (msg.size or 0) > SUBJECT_MAX_SIZE:
+        state, subject = "large", None
+    else:
+        try:
+            raw = request.app.state.store.get(msg.sha256)
+        except FileNotFoundError:                   # the original may come back: nothing is noted
+            return None
+        # noted first: the library sets no limit to what a prepared mail unpacks to, and a mail
+        # that ends the process here must not do so again on every view of the list
+        _keep_subject(request, uid, key, msg.id, None, "tried")
+        try:
+            opened = open_for_view(s, request, msg, raw)
+        except Exception:                           # noqa: BLE001
+            log.exception("message %s not decrypted for the list", msg.id)
+            opened = Opened("error")
+        state = _SUBJECT_STATE.get(opened.state)
+        if state is None:
+            return None
+        subject = _inner_subject(opened) if opened.is_open else None
+    _keep_subject(request, uid, key, msg.id, subject, state)
+    return subject

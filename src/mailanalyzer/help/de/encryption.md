@@ -40,7 +40,8 @@ und Schlüssel aus dem Web Key Directory gelten als bestätigt).
 
 - Gespeichert wird davon nichts; die verschlüsselte Mail bleibt unverändert im Archiv und im
   Backup. Nur wenn der Admin **Entschlüsselten Text für die Suche speichern** eingeschaltet hat,
-  merkt sich die App Betreff und Text für deine Suche – nie bei strengem Schutz.
+  merkt sich die App Betreff und Text für deine Suche – nie bei strengem Schutz. Die zweite Ausnahme
+  schaltest du selbst ein: den [Betreff schon in der Mailliste](#betreff-liste).
 - **Inhalte von außen** (Bilder, Schriften) lädt eine entschlüsselte Mail nie nach.
 - Ein geschützter Betreff ([RFC 9788](e2e#hinweise)) ersetzt das „...“ (oder „[...]“), das unterwegs zu sehen war.
 
@@ -58,6 +59,28 @@ Weitere Hinweise über dem Text:
 | Für dich sind noch keine Schlüssel eingerichtet | Verschlüsselung einrichten (Einstellungen → Verschlüsselung) |
 | für einen Schlüssel verschlüsselt, den du hier nicht hast | die Mail ging an einen anderen Schlüssel, z. B. aus einem anderen Programm |
 | mit S/MIME verschlüsselt | zum Lesen braucht es dein [S/MIME-Zertifikat](#smime) |
+
+### Betreff schon in der Mailliste {#betreff-liste}
+
+Steht bei einer verschlüsselten Mail unterwegs nur „...“ als Betreff, zeigt die Mailliste
+**Verschlüsselter Betreff**, bis du die Mail öffnest. Mit **Einstellungen › Verschlüsselung ›
+Mailliste › Geschützte Betreffs in der Mailliste zeigen** steht der Betreff schon in der Liste. Der
+Schalter ist aus, bis du ihn einschaltest.
+
+- Die App entschlüsselt solche Mails dann, sobald sie in einer Liste erscheinen – nicht erst, wenn du
+  sie öffnest. Die Liste erscheint sofort, die Betreffs folgen kurz danach.
+- Der Betreff ist damit am Bildschirm zu lesen, auch für jemanden, der dir über die Schulter schaut.
+  Unterwegs bleibt er geschützt.
+- Gespeichert wird nur der Betreff, versiegelt mit dem Schlüssel deines Schlüsselbunds – nicht der
+  Text und keine Anhänge. Lesbar ist er nur, solange dein Schlüsselbund geöffnet ist; bei strengem
+  Schutz also nur, während du angemeldet bist und ihn entsperrt hast.
+- Die Suche findet diesen Betreff nicht, und KI-Assistent, MCP und Benachrichtigungen sehen weiter
+  nur „...“.
+- Mails über 5 MB entschlüsselt die App dafür nicht von sich aus: Sie zeigen den Betreff in der
+  Liste, nachdem du sie einmal geöffnet hast.
+- Schaltest du wieder aus, löscht die App die gespeicherten Betreffs.
+
+Der Admin kann das für alle sperren (**Benutzer dürfen geschützte Betreffs in der Mailliste zeigen**).
 
 ## Verschlüsselt senden {#senden}
 
@@ -377,8 +400,9 @@ Unter **Einstellungen → Verschlüsselung → Für diese Installation**:
 | Benutzer dürfen ihre privaten Schlüssel exportieren | mit eigener Passphrase, nach dem Sicherheitsfaktor ([Export](#export)) |
 | Eigenen Schlüssel mitsenden (Autocrypt) | Programme der Empfänger lernen den Schlüssel |
 | Betreff mit verschlüsseln | unterwegs steht nur „...“ als Betreff ([Spam bei manchen Anbietern](#spam)) |
-| Entschlüsselten Text für die Suche speichern | sonst nur beim Öffnen entschlüsselt, nicht durchsuchbar |
+| Entschlüsselten Text für die Suche speichern | sonst wird kein Text gespeichert, verschlüsselte Mails sind nicht durchsuchbar |
 | KI-Assistent und MCP dürfen entschlüsselte Inhalte sehen | sonst bleiben verschlüsselte Mails für die KI gesperrt |
+| Benutzer dürfen geschützte Betreffs in der Mailliste zeigen | wer es einschaltet, sieht den [Betreff schon in der Liste](#betreff-liste); aus: nur in der geöffneten Mail |
 
 `MA_ENCRYPTION=off` in der `.env` schaltet alles ab, egal was hier steht.
 
