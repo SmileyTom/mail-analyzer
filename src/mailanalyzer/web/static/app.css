@@ -621,6 +621,10 @@ table.route td.n { color: var(--muted); }
 /* ---------------------------------------------------------------- phase 3 */
 button.link { background: none; border: none; color: var(--accent); cursor: pointer; font: inherit; padding: 0 4px; }
 .messages li { position: relative; }
+/* Long lists: a row out of view is neither laid out nor painted. Its height is the one it
+   had when it was last in view, before that an estimate (two lines of text below the subject). */
+.messages li.msg { content-visibility: auto; contain-intrinsic-size: auto 6.5rem; }
+.density-compact .messages li.msg { contain-intrinsic-size: auto 3.5rem; }
 .messages li .sel { position: absolute; left: 3px; top: 30px; margin: 0; opacity: 0; z-index: 2; cursor: pointer; }
 .messages li .sel:checked { opacity: 1; }
 @media (hover: hover) { .messages li:hover .sel { opacity: 1; } }

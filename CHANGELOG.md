@@ -5,6 +5,10 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **Long mail lists scroll smoothly.** Rows out of view are neither laid out nor painted, so a
+  list of 500 mails per page scrolls on a phone as a short one does. When new mail arrives while
+  you are far down the list, the position can shift a little.
+
 - **Texts say what holds.** AI access is read-only with one named exception (tags, if you allow
   them), and the page says that the AI check of unusual sign-ins asks a provider on its own. A mail
   with several sender lines is “a sign of forgery”, no longer “a forgery attempt”; links are not
