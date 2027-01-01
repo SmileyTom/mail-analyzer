@@ -5,27 +5,266 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+**Before updating:** the update changes the database (migrations 0054 to 0059) – save the database and
+`data/secret.key` first (commands in [docs/SETUP.md](docs/SETUP.md#backup)). The database is updated
+automatically when the app starts. Mails are not checked again.
+
+What changes for an existing installation:
+
+- **Take the new `docker-compose.yml`.** The containers run hardened (no special rights, a file system
+  that can only be written in the mounted folders, `/tmp` as a volume), and the backup service gets write
+  access to `data/raw` for “Bring originals back”. With your own compose file the app runs as before, and
+  “Bring originals back” needs that mount. Folders you mount yourself stay as they are.
+- **The image runs on Python 3.15.** Who installs from the source needs Python 3.11 or newer, as before.
+- **`mail-analyzer-admin` speaks English** – scripts that read its output need a look.
+- **On by default:** backups are verified and the newest full backup is read in for a test after every
+  run (two switches under Settings → Backup); a message when a device password is used from another
+  country (Security → *Notify at once about*). The full backup itself stays off until an admin switches
+  it on.
+- **New users start in the simple view** unless the admin chooses otherwise when inviting. Existing users
+  keep theirs.
+- **The sign-in page follows the language of the browser** until it knows who signs in.
+- **Some English labels have new names:** *Sign in* for log in, *Appearance* for Display, *Withdraw* for
+  a key, *Add to address book*, *Copy into the app*, *Custom theme*. German: *Mailprogramm*,
+  *Zugangsschlüssel*.
+- **Search** takes at most 20 words and phrases; on PostgreSQL a statement of the web process ends after
+  60 seconds (`MA_STATEMENT_SECONDS`).
+
+### Added
+
+- **Full backup of the installation.** Next to the archives of the mailboxes the backup can now write
+  one encrypted archive per run with the whole database, the app key, `config.yaml` and the settings
+  of the environment that are no secrets (backup folder, `_installation/`). An admin switches it on
+  under Settings → Backup; it is off by default, because it holds the data of all users. It has a
+  password of its own – the app makes one with 64 characters – and keeps the newest of each of the
+  last 7 days, 4 weeks and 3 months (adjustable). “Verify backup” also checks the newest one, the
+  status page shows it, and notices warn when it is not written.
+- **Restore in the setup wizard.** A new, empty installation can read a full backup in: upload it on
+  the wizard's first page, enter its password, and users, mailboxes, settings and everything else are
+  back. An archive of an older version is brought up to date; one of a newer version is refused.
+  Nothing that was under way comes back to life: no waiting mail is sent, every session ends.
+  The originals of the mails are not part of it – they are in the archives of the mailboxes.
+- **Restoring into an installation set up by files.** A full backup can now also be read into an
+  installation that has a `config.yaml` – where the setup wizard never opens – as long as it is
+  empty: open `/setup?step=restore` on the computer the app runs on.
+- **Bring originals back.** After a full backup was read into a new installation the app knows all
+  mails, but their originals are in the archives of the mailboxes. “Bring originals back” on the status
+  page puts them back: only what is missing, each one compared with its checksum, as often as needed.
+  Archives that lie only in a cloud storage are skipped and named. In the setup with separate
+  containers the backup service now gets write access to `data/raw` (and nothing else) for this –
+  `docker-compose.yml` changed. What the archives did not hold is then looked for on the mail server
+  by the next synchronisation of each mailbox; a mail is only taken if it is byte for byte what the
+  app knew.
+- **Restore test for the full backup.** A button on the status page reads the newest full backup in
+  completely – into a place of its own in the database, which is removed again. It shows that the
+  archive really goes back into a database; nothing of the installation changes.
+- **Backups are verified by themselves.** After every daily run the app now verifies what it wrote –
+  one archive per mailbox with some mails compared with the originals, the newest full backup – and
+  then reads the newest full backup in for a test. Until now both only happened when an admin pressed
+  the button, so the dot at the Status icon could show a result from long ago. Two switches under
+  Settings → Backup, both on. A result older than two days while its switch is on turns the dot
+  yellow; with a switch off the status page says that nothing is verified automatically.
+- **The verification covers the address books.** The newest archive of every address book is tested
+  completely and both files in it are read; the status page lists them. A full backup that lies only
+  in a cloud storage counts as not tested instead of failed.
+- **Backup at a glance.** For admins the Status icon in the menu bar carries a dot for the state of
+  all backups – mails, address books, full backup: green, yellow or red with a sign and the number of
+  things that are not fine; a click leads to the backup section. The section fetches itself again
+  (every 60 seconds, every 5 while something runs), says what time its state is from and highlights
+  when that is out of date. A mailbox whose archives lie only in a cloud storage now says when it was
+  last verified, and counts as fine as long as it is fetched without errors.
+- **Full backup switched on, none written yet.** The dot at the Status icon turns yellow until the
+  first full backup exists, and the switch in the settings says what it waits for: the backup, its
+  password, or the next run. A run asked for right after a change of the settings now works with
+  the new settings.
+- **Shuttle in the menu bar.** Shuttle has its own entry at the top, on every page and in the menu
+  on a phone, with the number of transfers that wait for you. Users without a mailbox of their own
+  find it there too.
+- **Shuttle: a reminder before files end.** A receiver who has not fetched every file, and the sender
+  while a receiver has fetched nothing, get a notification before a transfer ends. Each user turns it
+  off or chooses 1 to 7 days ahead behind the gear on the Shuttle page (on, 2 days by default); from
+  then on the time left is highlighted in the conversation. Database migration 0054.
+- **Shuttle: in the share menu on Android.** The installed web app stands in the share menu of the
+  device: files shared from the gallery or a file manager wait in the device, and are uploaded like
+  files chosen on the page as soon as a conversation is picked. For this the service worker is now
+  registered on every page and answers one request, the share menu's.
+- **Shuttle: a way in for a shortcut on a phone or tablet** (first part). Under Settings → Devices a user
+  makes a password for a shortcut. With it a device asks whom it can send to, hands over files (one
+  request per file, cut and sealed while it arrives, 2 GB at most) and sends the transfer – it reads no
+  transfer and fetches no file. Only while devices are switched on, over HTTPS.
+- **Shuttle: the shortcut for iPhone and iPad, ready to add.** Settings → Devices offers the shortcut as a
+  file and, right after a password is made, a set-up code (address and password in one) with a copy
+  button. The shortcut asks for that code once while it is added; the file itself holds neither. It is
+  built and signed with `tools/make_shortcut.py` (macOS). Help explains the steps.
+- **Shuttle: the page keeps up.** It looks for new transfers when it comes back to the front, when a
+  notification about Shuttle arrives, in the list of conversations too (so far only inside one), with
+  a refresh button, and on touch devices by pulling down at the top. Nothing is loaded anew, so files
+  that are being uploaded stay.
+- **Shuttle: the sender sees how many files were downloaded.** A transfer with several files says
+  “2 of 5 downloaded” until the recipient has all of them; the tick comes after that. On the page
+  of a contact the section for sharing is called *Share*, like the menu.
+- **Shuttle with a WebDAV store: two installations in one folder leave each other alone.** New
+  pieces carry a mark of the installation, and tidying up deletes only what carries it (or belongs
+  to a file from before the change).
+- **Shuttle: the list of unwanted files knows more kinds** – further scripts (`*.py`, `*.wsc`, `*.jnlp`
+  …), set-up and profile files (`*.inf`, `*.mobileconfig`, `*.msc`), further shortcuts and add-ins
+  with macros (`*.xll`, `*.xlsb`). A name is compared as it would run: other widths of the same
+  letters and a stream behind the name (`setup.exe::$DATA`) no longer pass. As before an admin can
+  allow a pattern again.
+- **Address book: filters with three states.** Every filter above the list is off, “with” or
+  “without” – one click moves on – and all that are on apply together. Besides the tags and “on my
+  devices” there are filters for telephone number, e-mail address, postal address, birthday and photo,
+  and for what is shared by you, with you, and with each person. A filter that would change nothing
+  or leave nothing goes pale. The choice is in the address of the page; the older links still work.
+  On a phone the filters are behind one button.
+- **Address book: shares are seen in the list.** A contact you share shows the profile picture of the
+  person, with an eye (read only) or a pencil (edit) below; several people overlap. A contact shared
+  with you shows the giver's picture and what you may do. A whole address book that is shared is said
+  once above the list.
+- **Remove a tag from several contacts.** With several contacts selected in the address book,
+  **Remove tag** takes the tag you enter away from all of them, also where it is set on one of
+  their addresses or domains. Mail that already has the tag keeps it.
+- **Sharing contacts: three changes.** The receiver decides for each user whether tags that come
+  along become tags of their own (Sharing contacts → *Tags from …*, on by default). Who ended
+  sharing asks again instead of connecting alone; the other one accepts. A user who was disabled
+  stays on the page while sharing with them is on, so that it can be ended. The page of a contact
+  says where sharing starts while nobody is connected yet.
+- **Address book on a phone.** While selecting, one line stays on top with the count and
+  *Actions*; the actions open on demand. Boxes that pick rows are larger, settings in Shuttle are
+  switches. Settings → Devices has *Copy* at the password, the calendar address, server and address.
+- Address book: the row of links above the list is now a **More** menu next to **Add contact**.
+  **Recently deleted** stays visible beside it while it holds something.
 - **Protected subjects in the mail list.** An encrypted mail whose subject is only “...” on the
   way can show its real subject in the list before you open it: Settings › Encryption › Mail list,
   off by default. The app then decrypts such mail as soon as it appears in a list; only the
   subject is stored, sealed with the key of your key ring, and search, AI, MCP and notifications
   do not see it. Mail over 5 MB shows the subject after it was opened once. Admins can lock the
   switch for everybody. Migration 0059.
+- **Attachments: a row of small pictures, and a viewer to leaf through.** Pictures and PDF files of
+  confirmed contacts stand as small pictures above the text instead of in full size; before, the
+  text of a mail with four attachments began three screens down. A click – also on *Preview* next
+  to any attachment – opens the file over the whole page, with arrows, keys and swiping through
+  all attachments that can be shown, as in Shuttle.
+- **Device passwords: where they were last used.** Settings → Devices shows for every device,
+  calendar subscription and shortcut not only when but from where it was last used (country or kind
+  of network, as in the sign-in log). After a change of your password the page says that these
+  passwords stay valid and where to remove them.
+- **Device passwords: a message when one is used from another country.** Sent with the other
+  messages about the account; an admin switches it off under Security → *Notify at once about*. It is on,
+  also where the choice was stored before.
+- **Writing: a note at the recipient** when the name before an address mentions another address
+  or stands in the address book with another one. Only a note – nothing to confirm.
+- **Writing: text a mail hides is left out of the quote** in replies and forwards – parts
+  switched invisible, type of size 0, transparent or in the colour of its background, moved out
+  of the picture. Not every way of hiding is recognised.
+- **Unsaved changes are named.** Pages that save with a button – security, notifications, AI, users,
+  brand detection, a mailbox – show a bar at the bottom as soon as something was changed: the
+  section, *Save* and *Discard*. *Save* is the main button on all of them. Changes in a second
+  section survive the saving of the first (never a password).
+- **The app's own icons instead of emoji**, at about fifty places: lock, warning, star, AI, mail,
+  attachment, the buttons of the editor, the set-up wizard. Where the colour means something it
+  stays in every theme – star orange, lock green, warning amber, traffic light red, yellow, green;
+  AI takes the accent of the theme. Appearance → *Coloured icons* (on) switches all of them to the
+  colour of the text.
+- **Keyboard and screen readers:** Appearance → *Keyboard shortcuts* switches the keys of one
+  character off; the box that selects a row shows itself to the keyboard; the closed drawer of the
+  mailboxes is out of the tab order; Esc closes it and the menu; a link skips to the list; the
+  short message is announced; every view has a heading; the buttons of the editor have names.
+- **Setting up a one-time code on the device that shows it:** a link that opens the authenticator
+  app, the key to copy, and a sentence on what is needed. A passkey refused because the app was
+  opened by an IP address says so. The invitation page is laid out like the sign-in.
+- **Inviting: the view to start with.** The admin chooses it with the user name; *simple* is
+  preselected (it was *expert*). Existing users keep theirs. A user without a mailbox sees “No
+  mailbox connected yet” with a button instead of “No messages”.
+- **Errors are pages of the app.** Not found, wrong address or wrong input answered a browser with
+  raw JSON. Now there is a page with the menu and a way back, in the user's language; scripts get
+  JSON as before, with the app's own texts translated.
+- **The sign-in page follows the language of the browser** until it knows who signs in, like the
+  invitation page.
+- Help: the order of mailboxes, the preview of attachments under “Views”.
+- **Help: a picture of the backup section.** The help page on backups shows the status page with
+  last run, last verification and the full backup.
+- **Demo data:** the mail “Fotos vom Wochenende” carries three drawn pictures and a PDF.
 
-- **Remove a tag from several contacts.** With several contacts selected in the address book,
-  **Remove tag** takes the tag you enter away from all of them, also where it is set on one of
-  their addresses or domains. Mail that already has the tag keeps it.
+### Changed
 
+- **Containers hardened:** `docker-compose.yml` and the quick start run the app without any of the
+  kernel's special rights, without a way to more rights, and with a file system that can only be
+  written in the mounted folders (`no-new-privileges`, `cap_drop: ALL`, `read_only`). `/tmp` is a
+  volume on disk. An existing installation gets this with the new compose file; if you mount
+  further folders yourself, they stay as they are. To take it back, remove the three options.
+- **The image is built from locked versions:** `requirements/*.txt` name every package with its
+  version and checksums, the base image and the actions of the workflow are named by checksum and
+  commit. Two builds of one commit are the same. Newer versions arrive as pull requests of
+  Dependabot; `tools/lock.sh` writes the lock files (after a change of `pyproject.toml`, too).
+- **The image runs on Python 3.15** (was 3.12); the tests run on the same version. Nothing to do
+  for an installation from the image or the compose file.
+- **`mail-analyzer-admin` speaks English** like the other commands (help, messages of `auth-reset`).
+- **SQLite is for one person:** several users need PostgreSQL, as both Docker set-ups have it. On
+  SQLite the Users page says so.
+- **`MA_ADMIN_NETWORKS` also covers** the installation's switches under "AI & MCP" and the
+  sign-in statistics of all users: from elsewhere an admin has there what any user has.
+- **Search:** at most 20 words and phrases per search (filters do not count); on PostgreSQL a
+  statement of the web process ends after 60 seconds (`MA_STATEMENT_SECONDS`).
+- **About** shows the data folder, Python and system, the database and the protection level to
+  admins only.
+- Answers no longer carry the header `server`.
+- **Tablet upright and zoomed windows: two columns.** Between 761 and 1100 px the app showed three
+  columns and left the message a strip about 230 px wide. Now it shows list and message; the
+  mailboxes open with ☰ as on a phone.
+- **Simple view on a phone: two large buttons.** The open mail shows *Archive* and *Trash* with
+  their names, 44 px high. Reply, forward, move, flag, read, junk and the report are in the menu
+  “⋯” next to them. The expert view keeps its bar.
+- **Writing on a phone stays in the tab.** Reply and “New mail” no longer open a tab the app
+  cannot close; after sending the list comes back. On a computer the editor keeps its own window.
+- **Tabs of a mail scroll sideways** when they do not fit (nine tabs in German did not), with a
+  fading edge where there are more. The short message no longer covers the bar of the selection.
+- **Mailbox form in the blocks of the settings:** groups, rows, switches instead of boxes to tick;
+  on a phone the label stands above its field. The last two file fields of the browser (import of
+  a key, import of the settings) are buttons of the app.
+- **Dark design:** boxes to tick, radio buttons, lists and scroll bars are dark; a mail of plain text
+  is shown dark (a mail in HTML keeps its white page); hits of a search are readable; the short
+  message at the bottom stands out. The bar of the browser follows the brightness.
+- **Easier to read:** borders of fields and the switched-off switch have a contrast of 3:1; the
+  pills DKIM, SPF, DMARC in the list carry ✓, ✕ or !; long names of tags are cut with “…”.
+- **One look:** the four kinds of dialogs share padding, corners and shadow; headings of pages have
+  one size; the link back reads “‹ name of the page” everywhere; *Mail* in the menu is also marked
+  on newsletters, the comparison and the drafts. Eleven style rules no page used are gone.
+- **Long mail lists scroll smoothly.** Rows out of view are neither laid out nor painted, so a
+  list of 500 mails per page scrolls on a phone as a short one does. When new mail arrives while
+  you are far down the list, the position can shift a little.
 - **Selecting several contacts no longer gets lost.** While **Select** is on in the address book,
   a click anywhere on a row or card selects the contact instead of opening it, and selected rows
   are highlighted. The tab remembers the selection: leaving the page and coming back keeps it
   until you choose **Done** or run an action. To open a contact or call a number from the list,
   choose **Done** first (Cmd/Ctrl-click still opens in a new tab).
-
-- **Long mail lists scroll smoothly.** Rows out of view are neither laid out nor painted, so a
-  list of 500 mails per page scrolls on a phone as a short one does. When new mail arrives while
-  you are far down the list, the position can shift a little.
-
+- **Known sender goes by the time of arrival.** “Earlier mail” was told by the app's own number,
+  and the first retrieval reads the inbox before the archive: right after setting up, every
+  newsletter counted as an unknown sender (advice “mark as junk” instead of “unsubscribe”, and the
+  traffic light with it). Now the time the mail arrived at the mailbox decides.
+- **Adding a mailbox: messages anybody can read.** An address of a provider the app does not know
+  selects “Other provider” and shows the fields for the server instead of failing on *Save* with
+  words of the code. *Test connection* names the cause – user name or password, server name,
+  encryption, reachability – with what the server said in brackets.
+- **A shared contact no longer takes a warning away by itself.** A contact another user shares
+  with you is in your address book without your doing. Until you say **I know this contact** on its
+  page, mail from its addresses is checked like mail from a sender who is not in the address book:
+  the warnings about a look-alike of a known domain and about the name of one of your own contacts
+  stay. When the owner adds an address later, the contact asks again.
+- **A device no longer deletes a contact for its owner.** When a phone or tablet deletes a contact
+  that somebody shares with you for editing, the contact only leaves your address book and stays
+  away; the owner keeps it. Deleting it for everybody is done in the app, on the page of the contact.
+- **Shuttle and Bcc.** With a recipient in Bcc the files of a mail travel as attachments: in Shuttle
+  the other receivers would have seen who else got the transfer.
+- **A full name field says so.** The names of a device, a calendar subscription and a shortcut end
+  after 64 characters; the page now says that when the field is full instead of stopping silently.
+- **Larger targets on the phone.** In the Shuttle viewer the arrows lie on the edges of the picture
+  and are 44 px wide, so the picture uses the full width. *Refresh* and the “×” that removes a file
+  from the list are easier to hit, and the bar of letters beside the address book also reacts a
+  finger's width to its left.
+- **Phone:** a long sender address in the simple view wraps instead of being cut off; the first
+  tap on *Filter* opens the filter; the pages "Link check", "New mail?" and the report fit the
+  screen. The green verdict has its green tint and border again.
 - **Texts say what holds.** AI access is read-only with one named exception (tags, if you allow
   them), and the page says that the AI check of unusual sign-ins asks a provider on its own. A mail
   with several sender lines is “a sign of forgery”, no longer “a forgery attempt”; links are not
@@ -43,171 +282,90 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   and of pages that refuse a request. “1 link, 1 attachment, 1 hop, 1 key”.
 - **Text quoted from a mail stays as it is** in the English interface: link text, display names and
   file names are no longer run through the translation.
-- **The sign-in page follows the language of the browser** until it knows who signs in, like the
-  invitation page.
-- Answers no longer carry the header `server`.
 - Old stored texts are reworded for MCP and the assistant, too. 92 unused entries left the
   translation table.
-- Help: the order of mailboxes, the preview of attachments under “Views”.
-- **Containers hardened:** `docker-compose.yml` and the quick start run the app without any of the
-  kernel's special rights, without a way to more rights, and with a file system that can only be
-  written in the mounted folders (`no-new-privileges`, `cap_drop: ALL`, `read_only`). `/tmp` is a
-  volume on disk. An existing installation gets this with the new compose file; if you mount
-  further folders yourself, they stay as they are. To take it back, remove the three options.
-- **The image is built from locked versions:** `requirements/*.txt` name every package with its
-  version and checksums, the base image and the actions of the workflow are named by checksum and
-  commit. Two builds of one commit are the same. Newer versions arrive as pull requests of
-  Dependabot; `tools/lock.sh` writes the lock files (after a change of `pyproject.toml`, too).
-- **`mail-analyzer-admin` speaks English** like the other commands (help, messages of `auth-reset`).
-- **SQLite is for one person:** several users need PostgreSQL, as both Docker set-ups have it. On
-  SQLite the Users page says so.
-- No more warning “Multiple rows returned” in the log of the worker.
-- **The app's own icons instead of emoji**, at about fifty places: lock, warning, star, AI, mail,
-  attachment, the buttons of the editor, the set-up wizard. Where the colour means something it
-  stays in every theme – star orange, lock green, warning amber, traffic light red, yellow, green;
-  AI takes the accent of the theme. Appearance → *Coloured icons* (on) switches all of them to the
-  colour of the text.
-- **Unsaved changes are named.** Pages that save with a button – security, notifications, AI, users,
-  brand detection, a mailbox – show a bar at the bottom as soon as something was changed: the
-  section, *Save* and *Discard*. *Save* is the main button on all of them. Changes in a second
-  section survive the saving of the first (never a password).
-- **Mailbox form in the blocks of the settings:** groups, rows, switches instead of boxes to tick;
-  on a phone the label stands above its field. The last two file fields of the browser (import of
-  a key, import of the settings) are buttons of the app.
-- **Dark design:** boxes to tick, radio buttons, lists and scroll bars are dark; a mail of plain text
-  is shown dark (a mail in HTML keeps its white page); hits of a search are readable; the short
-  message at the bottom stands out. The bar of the browser follows the brightness.
-- **Easier to read:** borders of fields and the switched-off switch have a contrast of 3:1; the
-  pills DKIM, SPF, DMARC in the list carry ✓, ✕ or !; long names of tags are cut with “…”.
-- **Tabs of a mail scroll sideways** when they do not fit (nine tabs in German did not), with a
-  fading edge where there are more. The short message no longer covers the bar of the selection.
-- **Keyboard and screen readers:** Appearance → *Keyboard shortcuts* switches the keys of one
-  character off; the box that selects a row shows itself to the keyboard; the closed drawer of the
-  mailboxes is out of the tab order; Esc closes it and the menu; a link skips to the list; the
-  short message is announced; every view has a heading; the buttons of the editor have names.
-- **One look:** the four kinds of dialogs share padding, corners and shadow; headings of pages have
-  one size; the link back reads “‹ name of the page” everywhere; *Mail* in the menu is also marked
-  on newsletters, the comparison and the drafts. Eleven style rules no page used are gone.
-- **Tablet upright and zoomed windows: two columns.** Between 761 and 1100 px the app showed three
-  columns and left the message a strip about 230 px wide. Now it shows list and message; the
-  mailboxes open with ☰ as on a phone.
-- **Simple view on a phone: two large buttons.** The open mail shows *Archive* and *Trash* with
-  their names, 44 px high. Reply, forward, move, flag, read, junk and the report are in the menu
-  “⋯” next to them. The expert view keeps its bar.
-- **Writing on a phone stays in the tab.** Reply and “New mail” no longer open a tab the app
-  cannot close; after sending the list comes back. On a computer the editor keeps its own window.
-- **Attachments: a row of small pictures, and a viewer to leaf through.** Pictures and PDF files of
-  confirmed contacts stand as small pictures above the text instead of in full size; before, the
-  text of a mail with four attachments began three screens down. A click – also on *Preview* next
-  to any attachment – opens the file over the whole page, with arrows, keys and swiping through
-  all attachments that can be shown, as in Shuttle.
-- **Inviting: the view to start with.** The admin chooses it with the user name; *simple* is
-  preselected (it was *expert*). Existing users keep theirs. A user without a mailbox sees “No
-  mailbox connected yet” with a button instead of “No messages”.
-- **Setting up a one-time code on the device that shows it:** a link that opens the authenticator
-  app, the key to copy, and a sentence on what is needed. A passkey refused because the app was
-  opened by an IP address says so. The invitation page is laid out like the sign-in.
-- **Known sender goes by the time of arrival.** “Earlier mail” was told by the app's own number,
-  and the first retrieval reads the inbox before the archive: right after setting up, every
-  newsletter counted as an unknown sender (advice “mark as junk” instead of “unsubscribe”, and the
-  traffic light with it). Now the time the mail arrived at the mailbox decides.
-- **Errors are pages of the app.** Not found, wrong address or wrong input answered a browser with
-  raw JSON. Now there is a page with the menu and a way back, in the user's language; scripts get
-  JSON as before, with the app's own texts translated.
-- **Adding a mailbox: messages anybody can read.** An address of a provider the app does not know
-  selects “Other provider” and shows the fields for the server instead of failing on *Save* with
-  words of the code. *Test connection* names the cause – user name or password, server name,
-  encryption, reachability – with what the server said in brackets.
-- **Demo data:** the mail “Fotos vom Wochenende” carries three drawn pictures and a PDF.
-- **Security: a burst of sign-ins no longer stops the app.** A sign-in step opened a second
-  database connection inside the first; about thirty at once emptied the pool, and every page
-  hung for 30 seconds or answered with an error. Now at most four factors are checked at a
-  time, a failed try counts before the check (so requests sent together no longer slip past the
-  wait per user name), and a request that finds no free connection gets "busy, try again" (503).
-  Errors nobody expected carry the security headers too.
-- **Security: long header fields are cut before they are read.** A sender line, `To`, `Cc` or
-  `Subject` of 100,000 characters kept the whole process busy for minutes. A header field is
-  now read up to 10,000 characters (about 300 recipients); the original file keeps every byte.
-- **Security: the limits against guessing count an IPv6 network, not every single address.**
-- **Search:** at most 20 words and phrases per search (filters do not count); on PostgreSQL a
-  statement of the web process ends after 60 seconds (`MA_STATEMENT_SECONDS`).
-- **`MA_ADMIN_NETWORKS` also covers** the installation's switches under "AI & MCP" and the
-  sign-in statistics of all users: from elsewhere an admin has there what any user has.
-- **Fix: restoring a mail** no longer takes another mail with the same header lines and other
-  content for the one it looks for. Removing a mailbox for good answers "not found" for a
-  mailbox somebody else has.
-- **Security: an app key is published only for a mailbox that works.** Any user could set up a
-  mailbox with somebody else's address, create a key for it, and all users then encrypted mail
-  to that address to this key. A key now gets into the directory only once the mailbox has
-  signed in at its server, and never for an address another user has a key for. A fingerprint
-  you compared also holds against the directory. What remains: a user who runs a mail server
-  of their own can still let a mailbox with any name sign in there.
-- **Security: one-click unsubscribe needs the sender's own signature.** A valid DKIM signature
-  of any domain over the two header fields was enough, so a forwarded mail could carry another
-  address for the app to call. The ways "mail" and "web page" are offered as before.
-- **Security: "reply to all" that follows `Mail-Followup-To` into another domain** is noticed
-  before sending, like a `Reply-To` of another domain.
-- **Writing: a note at the recipient** when the name before an address mentions another address
-  or stands in the address book with another one. Only a note – nothing to confirm.
-- **Writing: text a mail hides is left out of the quote** in replies and forwards – parts
-  switched invisible, type of size 0, transparent or in the colour of its background, moved out
-  of the picture. Not every way of hiding is recognised.
-- **Security: ending the other sessions also ends web push on every browser** that was not
-  switched on in the session that stays – also one that kept its notifications after signing
-  out. The same with a new password and with "No, that was not me".
-- **Security: "Was it you?" is asked only in a session known for a while.** A single new
-  network counts as usual, so an intruder who came in that way could answer for the user. The
-  session's network and kind of device must have been known a week before the sign-in asked
-  about (or it is the home network).
-- **About** shows the data folder, Python and system, the database and the protection level to
-  admins only.
-- **Security: a link without the two slashes is checked like any other.** `https:///host`,
-  `https:/host`, `https:host` and the same with backslashes open that host in a browser; the app
-  now reads them the same way, so every link check applies (other target than shown, IP address,
-  user part, punycode). A web link whose target cannot be told is a finding of its own.
-- **Fix: `z` after archiving or deleting takes the move back.** Opening the next mail marked it as
-  read, and `z` took that back instead of the move. *Unread* on the open mail now stays: loading
-  the mail again no longer marks it as read at once.
-- **Fix: a mail with a character set that cannot be decoded** (`charset=undefined`, a NUL in the
-  name) opens like any mail with an unknown character set instead of answering with an error.
-- **Phone:** a long sender address in the simple view wraps instead of being cut off; the first
-  tap on *Filter* opens the filter; the pages "Link check", "New mail?" and the report fit the
-  screen. The green verdict has its green tint and border again.
 - **Texts:** *About* names the connections the app makes by default (mail servers, DNS, sender
   domains for MTA-STS and brand logos, country and network data), `SECURITY.md` lists the last one
   too. Hints on encrypted mail and the help say what a program needs to read it. The example of
   an AI question uses a fictional network operator. The warning on signing in through Home Assistant
   says what to do: keep *One factor* and protect the admin accounts there with two factors. An
   unreachable AI provider is reported as such, without a name.
-- **Help: a picture of the backup section.** The help page on backups shows the status page with
-  last run, last verification and the full backup.
-- **A full name field says so.** The names of a device, a calendar subscription and a shortcut end
-  after 64 characters; the page now says that when the field is full instead of stopping silently.
-- **Larger targets on the phone.** In the Shuttle viewer the arrows lie on the edges of the picture
-  and are 44 px wide, so the picture uses the full width. *Refresh* and the “×” that removes a file
-  from the list are easier to hit, and the bar of letters beside the address book also reacts a
-  finger's width to its left.
-- **Shuttle: the sender sees how many files were downloaded.** A transfer with several files says
-  “2 of 5 downloaded” until the recipient has all of them; the tick comes after that. On the page
-  of a contact the section for sharing is called *Share*, like the menu.
 - **Help reachable from three more pages, and one set of words.** Settings → Shuttle, the full
   backup in the settings and the backup section of the status page have the small “?”. The English
   texts say *download*, *time limit*, *recipient*, *restore* and *sync* throughout; the German ones
   *geladen* and *Gerätepasswort*.
-- **Sharing contacts: three changes.** The receiver decides for each user whether tags that come
-  along become tags of their own (Sharing contacts → *Tags from …*, on by default). Who ended
-  sharing asks again instead of connecting alone; the other one accepts. A user who was disabled
-  stays on the page while sharing with them is on, so that it can be ended. The page of a contact
-  says where sharing starts while nobody is connected yet.
-- **Device passwords: a message when one is used from another country.** Sent with the other
-  messages about the account; an admin switches it off under Security → *Notify at once about*. It is on,
-  also where the choice was stored before.
-- **Shuttle with a WebDAV store: two installations in one folder leave each other alone.** New
-  pieces carry a mark of the installation, and tidying up deletes only what carries it (or belongs
-  to a file from before the change).
-- **Address book on a phone.** While selecting, one line stays on top with the count and
-  *Actions*; the actions open on demand. Boxes that pick rows are larger, settings in Shuttle are
-  switches. Settings → Devices has *Copy* at the password, the calendar address, server and address.
+- **Texts and help put right.** What the list of unwanted files in Shuttle does and does not do, how
+  the look-up of known malware works (in the background, at most 450 files a day), what counts
+  towards your space, what happens in a WebDAV store that is shared or switched off, who can get at a
+  backup password of your own, and what is shared with a contact are now said as they are. The help
+  for Shuttle, backup and the status page follows the pages as they are today. Messages no longer
+  name the system a refused program is for.
+
+### Security
+
+- **A burst of sign-ins no longer stops the app.** A sign-in step opened a second
+  database connection inside the first; about thirty at once emptied the pool, and every page
+  hung for 30 seconds or answered with an error. Now at most four factors are checked at a
+  time, a failed try counts before the check (so requests sent together no longer slip past the
+  wait per user name), and a request that finds no free connection gets "busy, try again" (503).
+  Errors nobody expected carry the security headers too.
+- **Long header fields are cut before they are read.** A sender line, `To`, `Cc` or
+  `Subject` of 100,000 characters kept the whole process busy for minutes. A header field is
+  now read up to 10,000 characters (about 300 recipients); the original file keeps every byte.
+- **The limits against guessing count an IPv6 network, not every single address.**
+- **An app key is published only for a mailbox that works.** Any user could set up a
+  mailbox with somebody else's address, create a key for it, and all users then encrypted mail
+  to that address to this key. A key now gets into the directory only once the mailbox has
+  signed in at its server, and never for an address another user has a key for. A fingerprint
+  you compared also holds against the directory. What remains: a user who runs a mail server
+  of their own can still let a mailbox with any name sign in there.
+- **One-click unsubscribe needs the sender's own signature.** A valid DKIM signature
+  of any domain over the two header fields was enough, so a forwarded mail could carry another
+  address for the app to call. The ways "mail" and "web page" are offered as before.
+- **"reply to all" that follows `Mail-Followup-To` into another domain** is noticed
+  before sending, like a `Reply-To` of another domain.
+- **Ending the other sessions also ends web push on every browser** that was not
+  switched on in the session that stays – also one that kept its notifications after signing
+  out. The same with a new password and with "No, that was not me".
+- **"Was it you?" is asked only in a session known for a while.** A single new
+  network counts as usual, so an intruder who came in that way could answer for the user. The
+  session's network and kind of device must have been known a week before the sign-in asked
+  about (or it is the home network).
+- **A link without the two slashes is checked like any other.** `https:///host`,
+  `https:/host`, `https:host` and the same with backslashes open that host in a browser; the app
+  now reads them the same way, so every link check applies (other target than shown, IP address,
+  user part, punycode). A web link whose target cannot be told is a finding of its own.
+
+### Fixed
+
+- **A backup run could shrink or remove archives when originals were missing in the app.** If
+  the data folder was lost or empty while the database still knew the mails, the next run wrote the
+  archives anew without those mails, or removed them as no longer needed – the only copies left. Now
+  an existing archive stays exactly as it is while an original it should hold is missing, nothing is
+  tidied away for that mailbox, and the run reports the mailbox as not backed up.
+- **Mails written in the app were missing from the backup.** When the server filed the very
+  same copy under "Sent", the app kept counting the mail as "sent from here" and the backup left it
+  out, although it lay in a folder. The backup now takes every mail that lies or lay in a folder of
+  the mailbox. The next run writes the archives concerned anew.
+- **A database read in with `pg_restore` on a fresh server lost the second layer between the
+  users without a word.** A dump does not hold the database role the rules work through; the app then
+  ran every statement as the owner. Every start now makes the role and its rights again if they are
+  missing, and the status page warns if the database user may not do that. `docs/SETUP.md` says what
+  to expect from `pg_restore`.
+- **A mail can no longer stop the list or the worker.** A `Date` header far outside our time (the
+  year 9999, say) is now treated as no date – before, such a mail made the mail list answer with an
+  error and, on Postgres, ended the analysis of all new mails. Dates already stored that way are
+  cleared when updating; the date of delivery stays. A failure with one mail no longer ends the
+  analysis of the others. And an HTML mail made of nothing but `<` characters no longer holds up
+  the worker: preview line, search text and the quoted text of a reply are now made in linear time.
+- **Restoring a mail** no longer takes another mail with the same header lines and other
+  content for the one it looks for. Removing a mailbox for good answers "not found" for a
+  mailbox somebody else has.
+- **`z` after archiving or deleting takes the move back.** Opening the next mail marked it as
+  read, and `z` took that back instead of the move. *Unread* on the open mail now stays: loading
+  the mail again no longer marks it as read at once.
+- **A mail with a character set that cannot be decoded** (`charset=undefined`, a NUL in the
+  name) opens like any mail with an unknown character set instead of answering with an error.
 - **Smaller fixes after the review.** Files shared into Shuttle from another app wait for the user
   who shared them only; somebody else signing in on the same device no longer gets them offered.
   The import of contacts names a file that is neither vCard nor CSV as such, stays on the import
@@ -217,41 +375,6 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   in the address book are readable and say whether all or none of the contacts have the property;
   the file choosers of import and restore are buttons of the app; on a phone the page for devices
   puts each value under its name.
-- **Shuttle in the menu bar.** Shuttle has its own entry at the top, on every page and in the menu
-  on a phone, with the number of transfers that wait for you. Users without a mailbox of their own
-  find it there too.
-- **Device passwords: where they were last used.** Settings → Devices shows for every device,
-  calendar subscription and shortcut not only when but from where it was last used (country or kind
-  of network, as in the sign-in log). After a change of your password the page says that these
-  passwords stay valid and where to remove them.
-- **Full backup switched on, none written yet.** The dot at the Status icon turns yellow until the
-  first full backup exists, and the switch in the settings says what it waits for: the backup, its
-  password, or the next run. A run asked for right after a change of the settings now works with
-  the new settings.
-- **Shuttle: the list of unwanted files knows more kinds** – further scripts (`*.py`, `*.wsc`, `*.jnlp`
-  …), set-up and profile files (`*.inf`, `*.mobileconfig`, `*.msc`), further shortcuts and add-ins
-  with macros (`*.xll`, `*.xlsb`). A name is compared as it would run: other widths of the same
-  letters and a stream behind the name (`setup.exe::$DATA`) no longer pass. As before an admin can
-  allow a pattern again.
-- **Texts and help put right.** What the list of unwanted files in Shuttle does and does not do, how
-  the look-up of known malware works (in the background, at most 450 files a day), what counts
-  towards your space, what happens in a WebDAV store that is shared or switched off, who can get at a
-  backup password of your own, and what is shared with a contact are now said as they are. The help
-  for Shuttle, backup and the status page follows the pages as they are today. Messages no longer
-  name the system a refused program is for.
-- **A shared contact no longer takes a warning away by itself.** A contact another user shares
-  with you is in your address book without your doing. Until you say **I know this contact** on its
-  page, mail from its addresses is checked like mail from a sender who is not in the address book:
-  the warnings about a look-alike of a known domain and about the name of one of your own contacts
-  stay. When the owner adds an address later, the contact asks again.
-- **A device no longer deletes a contact for its owner.** When a phone or tablet deletes a contact
-  that somebody shares with you for editing, the contact only leaves your address book and stays
-  away; the owner keeps it. Deleting it for everybody is done in the app, on the page of the contact.
-- **Shuttle and Bcc.** With a recipient in Bcc the files of a mail travel as attachments: in Shuttle
-  the other receivers would have seen who else got the transfer.
-- **Restoring into an installation set up by files.** A full backup can now also be read into an
-  installation that has a `config.yaml` – where the setup wizard never opens – as long as it is
-  empty: open `/setup?step=restore` on the computer the app runs on.
 - **Fixes after a review of what is new since 1.10.0.**
   - Uploading a profile picture of your own did nothing; it is sent again as soon as the file is chosen.
   - Shuttle: the small picture of a blocked file is no longer served; “all as ZIP” answers with an
@@ -273,98 +396,9 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
     carry values now have an English text.
   - On a phone the buttons and tables of the backup section and the history of Shuttle stay inside
     the screen.
-- **Backups are verified by themselves.** After every daily run the app now verifies what it wrote –
-  one archive per mailbox with some mails compared with the originals, the newest full backup – and
-  then reads the newest full backup in for a test. Until now both only happened when an admin pressed
-  the button, so the dot at the Status icon could show a result from long ago. Two switches under
-  Settings → Backup, both on. A result older than two days while its switch is on turns the dot
-  yellow; with a switch off the status page says that nothing is verified automatically.
-- **The verification covers the address books.** The newest archive of every address book is tested
-  completely and both files in it are read; the status page lists them. A full backup that lies only
-  in a cloud storage counts as not tested instead of failed.
-- **Backup at a glance.** For admins the Status icon in the menu bar carries a dot for the state of
-  all backups – mails, address books, full backup: green, yellow or red with a sign and the number of
-  things that are not fine; a click leads to the backup section. The section fetches itself again
-  (every 60 seconds, every 5 while something runs), says what time its state is from and highlights
-  when that is out of date. A mailbox whose archives lie only in a cloud storage now says when it was
-  last verified, and counts as fine as long as it is fetched without errors.
-- **Address book: filters with three states.** Every filter above the list is off, “with” or
-  “without” – one click moves on – and all that are on apply together. Besides the tags and “on my
-  devices” there are filters for telephone number, e-mail address, postal address, birthday and photo,
-  and for what is shared by you, with you, and with each person. A filter that would change nothing
-  or leave nothing goes pale. The choice is in the address of the page; the older links still work.
-  On a phone the filters are behind one button.
-- **Address book: shares are seen in the list.** A contact you share shows the profile picture of the
-  person, with an eye (read only) or a pencil (edit) below; several people overlap. A contact shared
-  with you shows the giver's picture and what you may do. A whole address book that is shared is said
-  once above the list.
-- **Restore test for the full backup.** A button on the status page reads the newest full backup in
-  completely – into a place of its own in the database, which is removed again. It shows that the
-  archive really goes back into a database; nothing of the installation changes.
-- **Bring originals back.** After a full backup was read into a new installation the app knows all
-  mails, but their originals are in the archives of the mailboxes. “Bring originals back” on the status
-  page puts them back: only what is missing, each one compared with its checksum, as often as needed.
-  Archives that lie only in a cloud storage are skipped and named. In the setup with separate
-  containers the backup service now gets write access to `data/raw` (and nothing else) for this –
-  `docker-compose.yml` changed. What the archives did not hold is then looked for on the mail server
-  by the next synchronisation of each mailbox; a mail is only taken if it is byte for byte what the
-  app knew.
-- **Full backup of the installation.** Next to the archives of the mailboxes the backup can now write
-  one encrypted archive per run with the whole database, the app key, `config.yaml` and the settings
-  of the environment that are no secrets (backup folder, `_installation/`). An admin switches it on
-  under Settings → Backup; it is off by default, because it holds the data of all users. It has a
-  password of its own – the app makes one with 64 characters – and keeps the newest of each of the
-  last 7 days, 4 weeks and 3 months (adjustable). “Verify backup” also checks the newest one, the
-  status page shows it, and notices warn when it is not written.
-- **Restore in the setup wizard.** A new, empty installation can read a full backup in: upload it on
-  the wizard's first page, enter its password, and users, mailboxes, settings and everything else are
-  back. An archive of an older version is brought up to date; one of a newer version is refused.
-  Nothing that was under way comes back to life: no waiting mail is sent, every session ends.
-  The originals of the mails are not part of it – they are in the archives of the mailboxes.
-- Fixed: **a backup run could shrink or remove archives when originals were missing in the app.** If
-  the data folder was lost or empty while the database still knew the mails, the next run wrote the
-  archives anew without those mails, or removed them as no longer needed – the only copies left. Now
-  an existing archive stays exactly as it is while an original it should hold is missing, nothing is
-  tidied away for that mailbox, and the run reports the mailbox as not backed up.
-- Fixed: **a database read in with `pg_restore` on a fresh server lost the second layer between the
-  users without a word.** A dump does not hold the database role the rules work through; the app then
-  ran every statement as the owner. Every start now makes the role and its rights again if they are
-  missing, and the status page warns if the database user may not do that. `docs/SETUP.md` says what
-  to expect from `pg_restore`.
-- Fixed: **mails written in the app were missing from the backup.** When the server filed the very
-  same copy under "Sent", the app kept counting the mail as "sent from here" and the backup left it
-  out, although it lay in a folder. The backup now takes every mail that lies or lay in a folder of
-  the mailbox. The next run writes the archives concerned anew.
-- **Shuttle: the page keeps up.** It looks for new transfers when it comes back to the front, when a
-  notification about Shuttle arrives, in the list of conversations too (so far only inside one), with
-  a refresh button, and on touch devices by pulling down at the top. Nothing is loaded anew, so files
-  that are being uploaded stay.
-- **Shuttle: the shortcut for iPhone and iPad, ready to add.** Settings → Devices offers the shortcut as a
-  file and, right after a password is made, a set-up code (address and password in one) with a copy
-  button. The shortcut asks for that code once while it is added; the file itself holds neither. It is
-  built and signed with `tools/make_shortcut.py` (macOS). Help explains the steps.
-- **Shuttle: a way in for a shortcut on a phone or tablet** (first part). Under Settings → Devices a user
-  makes a password for a shortcut. With it a device asks whom it can send to, hands over files (one
-  request per file, cut and sealed while it arrives, 2 GB at most) and sends the transfer – it reads no
-  transfer and fetches no file. Only while devices are switched on, over HTTPS.
-- **Shuttle: in the share menu on Android.** The installed web app stands in the share menu of the
-  device: files shared from the gallery or a file manager wait in the device, and are uploaded like
-  files chosen on the page as soon as a conversation is picked. For this the service worker is now
-  registered on every page and answers one request, the share menu's.
-- **Shuttle: a reminder before files end.** A receiver who has not fetched every file, and the sender
-  while a receiver has fetched nothing, get a notification before a transfer ends. Each user turns it
-  off or chooses 1 to 7 days ahead behind the gear on the Shuttle page (on, 2 days by default); from
-  then on the time left is highlighted in the conversation. Database migration 0054.
-- Address book: the row of links above the list is now a **More** menu next to **Add contact**.
-  **Recently deleted** stays visible beside it while it holds something.
-- Fixed: on the address book's list and on a contact's page the menu bar showed no profile
+- On the address book's list and on a contact's page the menu bar showed no profile
   picture.
-- **A mail can no longer stop the list or the worker.** A `Date` header far outside our time (the
-  year 9999, say) is now treated as no date – before, such a mail made the mail list answer with an
-  error and, on Postgres, ended the analysis of all new mails. Dates already stored that way are
-  cleared when updating; the date of delivery stays. A failure with one mail no longer ends the
-  analysis of the others. And an HTML mail made of nothing but `<` characters no longer holds up
-  the worker: preview line, search text and the quoted text of a reply are now made in linear time.
+- No more warning “Multiple rows returned” in the log of the worker.
 
 ## 1.11.0 – 2026-12-26
 
