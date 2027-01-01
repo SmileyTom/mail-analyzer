@@ -129,8 +129,17 @@ nur mit Telefonnummer oder Anschrift beeinflusst die [Bewertung](#bewertung) von
 Die Knöpfe stehen oben rechts auf der [Karte](#karte) des Kontakts: Der Pfeil nach oben fügt ein Bild hinzu
 (**Foto hinzufügen …**) oder ersetzt es (**Foto ändern …**), der Papierkorb nimmt es weg (**Foto entfernen**).
 
-- Erlaubt sind JPEG, PNG, WebP und GIF bis 5 MB. Sehr große Bilder lehnt die App ab: JPEG über 50 Megapixel,
-  die anderen Formate über 12 Megapixel.
+- Nach der Auswahl der Datei wählst du den **Ausschnitt**: Verschiebe das Bild im Quadrat und stelle mit dem
+  Regler, dem Mausrad oder zwei Fingern die Größe ein. Der Kreis zeigt, wie es in der Liste aussieht.
+  **Übernehmen** lädt den Ausschnitt hoch, **Abbrechen** ändert nichts.
+- **Ausschnitt ändern …** (das Symbol mit den zwei Winkeln) öffnet dieselbe Auswahl für das Bild, das der
+  Kontakt schon hat. Die App bewahrt die Datei von damals nicht auf: Du kannst deshalb nur einen engeren
+  Ausschnitt des gespeicherten Bildes wählen. Für einen weiteren lädst du das Foto neu hoch.
+- Ein GIF und ein Bild, das der Browser nicht anzeigen kann, geht ohne diese Auswahl hoch.
+
+- Erlaubt sind JPEG, PNG, WebP und GIF. Die Grenzen – 5 MB, bei JPEG 50 Megapixel, bei den anderen Formaten
+  12 Megapixel – gelten für das, was hochgeladen wird: mit der Auswahl des Ausschnitts ist das der Ausschnitt,
+  nicht die Datei.
 - Bei einem Kontakt, den jemand zum Bearbeiten mit dir teilt, änderst oder entfernst du das Foto für alle.
 - Die App zeichnet das Bild neu: höchstens 512 × 512 Punkte, dazu ein kleines Vorschaubild für die Liste. War
   das Bild größer, behält sie für die Karte zusätzlich eines mit höchstens 1024 × 1024 Punkten. Dabei entfallen

@@ -17,6 +17,10 @@
   // German is the source language; English texts keyed by the German original.
   const LANG = document.documentElement.lang || "de";
   const EN = {
+    "Ausschnitt wählen": "Choose the section", "Übernehmen": "Apply", "Größe": "Size",
+    "Verschiebe das Bild und wähle die Größe. In Listen erscheint es rund.": "Move the picture and choose its size. In lists it is shown round.",
+    "Verschiebe das Bild und wähle die Größe. Vergrößern geht nur so weit, wie das gespeicherte Bild reicht.": "Move the picture and choose its size. It can be enlarged only as far as the stored picture goes.",
+    "Ausschnitt: mit den Pfeiltasten verschieben, mit + und − die Größe ändern": "Section: move it with the arrow keys, change the size with + and −",
     "Rückgängig": "Undo",
     "Vorschläge": "Suggestions", "letzte Suche": "recent search", "Letzte Suchen löschen": "Clear recent searches",
     "Letzte Suchen merken": "Remember recent searches", "Nicht mehr merken": "Stop remembering",
@@ -3484,7 +3488,14 @@
     // field is looked for when it changes)
     page.addEventListener("change", function (ev) {
       const pick = ev.target;
-      if (pick.matches && pick.matches("[data-submit-on-pick]") && pick.files.length) { say(T("Speichere …")); pick.form.submit(); }
+      if (pick.matches && pick.matches("[data-submit-on-pick]") && pick.files.length) pickedPhoto(pick, function () { say(T("Speichere …")); });
+    });
+    // another section of the picture the contact has (the larger one the app kept)
+    page.addEventListener("click", async function (ev) {
+      const again = ev.target.closest("[data-crop-again]"), pick = $("[data-submit-on-pick]", page);
+      if (!again || !pick) return;
+      const cut = await cropPhoto(again.dataset.cropAgain, true);
+      if (cut && putFile(pick, cut)) { say(T("Speichere …")); pick.form.submit(); }
     });
     // the picture of the card, large
     page.addEventListener("click", function (ev) {
@@ -3576,6 +3587,118 @@
     limit();
   }
   contactPage();
+
+  // ---- a picture for a contact or for oneself: choose the section before it is sent ----
+  // The browser cuts the square and hands the app a PNG of at most 1024 points; the app draws it
+  // anew as it does every picture. What the browser cannot show (HEIC in most) and what moves
+  // (GIF, animated WebP or PNG – cutting would stop it) is sent as it is.
+  async function movingPicture(file) {
+    if (file.type === "image/gif") return true;
+    try {
+      const head = new TextDecoder("latin1").decode(await file.slice(0, 4096).arrayBuffer());
+      return head.indexOf("ANIM") >= 0 || head.indexOf("acTL") >= 0;
+    } catch (e) { return false; }
+  }
+  function putFile(pick, file) {
+    try { const dt = new DataTransfer(); dt.items.add(file); pick.files = dt.files; return pick.files.length === 1; }
+    catch (e) { return false; }
+  }
+  async function pickedPhoto(pick, before) {
+    const file = pick.files[0];
+    if (pick.hasAttribute("data-crop") && window.maAsk && !(await movingPicture(file))) {
+      const cut = await cropPhoto(file, false);
+      if (cut === null) { pick.value = ""; return; }           // cancelled: nothing is sent
+      if (cut) putFile(pick, cut);                             // not shown by the browser: the file as it is
+    }
+    if (before) before();
+    pick.form.submit();
+  }
+  // → a File (the section), null (cancelled) or undefined (the browser cannot show the picture)
+  async function cropPhoto(source, stored) {
+    // a chosen file is read as a data: address – the page's rules allow pictures from the app and from data: only
+    let url = source;
+    if (typeof source !== "string") {
+      try {
+        url = await new Promise(function (done, fail) {
+          const reader = new FileReader();
+          reader.onload = function () { done(reader.result); };
+          reader.onerror = fail;
+          reader.readAsDataURL(source);
+        });
+      } catch (e) { return undefined; }
+    }
+    const free = function () { img.removeAttribute("src"); };
+    const img = new Image();
+    img.src = url;
+    try { await img.decode(); } catch (e) { return undefined; }
+    const W = img.naturalWidth, H = img.naturalHeight, short = Math.min(W, H);
+    if (!short) { free(); return undefined; }
+    const MAXZ = Math.max(1, Math.min(8, short / 96));          // never less than 96 points of the picture
+    let z = 1, cx = W / 2, cy = H > W ? W / 2 + (H - W) * 0.4 : H / 2;      // faces sit in the upper part
+    const box = document.createElement("div"), view = document.createElement("div"), row = document.createElement("label"),
+      range = document.createElement("input"), word = document.createElement("span");
+    box.className = "crop"; view.className = "crop-view"; row.className = "crop-zoom";
+    view.tabIndex = 0;
+    view.setAttribute("role", "img");
+    view.setAttribute("aria-label", T("Ausschnitt: mit den Pfeiltasten verschieben, mit + und − die Größe ändern"));
+    img.className = "crop-img"; img.alt = ""; img.draggable = false;
+    range.type = "range"; range.min = "100"; range.max = String(Math.round(MAXZ * 100)); range.step = "1"; range.value = "100";
+    range.disabled = MAXZ <= 1.001;
+    word.textContent = T("Größe");
+    row.appendChild(word); row.appendChild(range);
+    view.appendChild(img); box.appendChild(view); box.appendChild(row);
+    const draw = function () {
+      const side = view.clientWidth || 1, seen = short / z, k = side / seen;
+      cx = Math.max(seen / 2, Math.min(W - seen / 2, cx));
+      cy = Math.max(seen / 2, Math.min(H - seen / 2, cy));
+      img.style.width = W * k + "px"; img.style.height = H * k + "px";
+      img.style.transform = "translate(" + -(cx - seen / 2) * k + "px," + -(cy - seen / 2) * k + "px)";
+      range.value = String(Math.round(z * 100));
+    };
+    const zoom = function (to) { z = Math.max(1, Math.min(MAXZ, to)); draw(); };
+    const move = function (dx, dy) { const k = (view.clientWidth || 1) / (short / z); cx -= dx / k; cy -= dy / k; draw(); };
+    const touch = new Map();
+    let spread = 0;
+    const gap = function () { const p = Array.from(touch.values()); return Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); };
+    view.addEventListener("pointerdown", function (ev) {
+      view.setPointerCapture(ev.pointerId);
+      touch.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (touch.size === 2) spread = gap();
+    });
+    view.addEventListener("pointermove", function (ev) {
+      const was = touch.get(ev.pointerId);
+      if (!was) return;
+      touch.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (touch.size === 1) move(ev.clientX - was.x, ev.clientY - was.y);
+      else if (touch.size === 2 && spread) { const now = gap(); zoom(z * now / spread); spread = now; }
+    });
+    const lift = function (ev) { touch.delete(ev.pointerId); spread = 0; };
+    view.addEventListener("pointerup", lift);
+    view.addEventListener("pointercancel", lift);
+    view.addEventListener("wheel", function (ev) { ev.preventDefault(); zoom(z * Math.exp(-ev.deltaY * 0.0015)); }, { passive: false });
+    view.addEventListener("keydown", function (ev) {
+      const step = view.clientWidth / 20, by = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[ev.key];
+      if (by) { ev.preventDefault(); move(by[0], by[1]); }
+      else if (ev.key === "+" || ev.key === "=") { ev.preventDefault(); zoom(z * 1.1); }
+      else if (ev.key === "-") { ev.preventDefault(); zoom(z / 1.1); }
+    });
+    range.addEventListener("input", function () { zoom(+range.value / 100); });
+    const asked = window.maAsk({ title: T("Ausschnitt wählen"), ok: T("Übernehmen"), body: box,
+      text: stored ? T("Verschiebe das Bild und wähle die Größe. Vergrößern geht nur so weit, wie das gespeicherte Bild reicht.")
+                   : T("Verschiebe das Bild und wähle die Größe. In Listen erscheint es rund.") });
+    requestAnimationFrame(draw);
+    const watch = window.ResizeObserver ? new ResizeObserver(draw) : null;
+    if (watch) watch.observe(view);
+    const answer = await asked;
+    if (watch) watch.disconnect();
+    if (!answer || !answer.ok) { free(); return null; }
+    const seen = short / z, side = Math.round(Math.min(1024, seen)), canvas = document.createElement("canvas");
+    canvas.width = side; canvas.height = side;
+    canvas.getContext("2d").drawImage(img, cx - seen / 2, cy - seen / 2, seen, seen, 0, 0, side, side);
+    const blob = await new Promise(function (done) { canvas.toBlob(done, "image/png"); });
+    free();
+    return blob ? new File([blob], "bild.png", { type: "image/png" }) : undefined;
+  }
 
   // The card of a contact where the pointer rests on its picture or name in the address book
   // (half a second), or the keyboard is on its name. Not on touch devices – a tap opens the
@@ -3670,7 +3793,7 @@
   document.addEventListener("change", function (ev) {
     const pick = ev.target;
     if (!pick.matches || !pick.matches("[data-submit-on-pick]") || pick.closest(".contact-page")) return;
-    if (pick.files && pick.files.length && pick.form) pick.form.submit();
+    if (pick.files && pick.files.length && pick.form) pickedPhoto(pick);
   });
 
   // The letters beside the list: a click jumps, sliding over them does too (phone).

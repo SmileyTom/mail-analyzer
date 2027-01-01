@@ -126,8 +126,16 @@ with only a telephone number or a postal address does not affect the [rating](#b
 The buttons are at the top right of the contact's [card](#karte): the arrow pointing up adds a picture
 (**Add photo …**) or replaces it (**Change photo …**), the trash icon takes it away (**Remove photo**).
 
-- JPEG, PNG, WebP and GIF up to 5 MB are accepted. The app refuses very large pictures: JPEG above
-  50 megapixels, the other formats above 12 megapixels.
+- After choosing the file you choose the **section**: move the picture inside the square and set its size with
+  the slider, the mouse wheel or two fingers. The circle shows how it looks in the list. **Apply** uploads the
+  section, **Cancel** changes nothing.
+- **Change the section …** (the symbol with the two angles) opens the same choice for the picture the contact
+  already has. The app does not keep the file from then: so you can only choose a narrower section of the
+  stored picture. For a wider one, upload the photo again.
+- A GIF, and a picture the browser cannot show, is uploaded without this choice.
+
+- JPEG, PNG, WebP and GIF are accepted. The limits – 5 MB, 50 megapixels for JPEG, 12 megapixels for the
+  other formats – apply to what is uploaded: with the choice of a section that is the section, not the file.
 - At a contact somebody shares with you for editing, you change or remove the photo for everybody.
 - The app redraws the picture: at most 512 × 512 points, plus a small preview for the list. If the picture
   was larger, it also keeps one of at most 1024 × 1024 points for the card. Details a camera

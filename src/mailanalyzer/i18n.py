@@ -3677,7 +3677,7 @@ EN.update({
         "The next birthdays of your contacts. You enter the birthday on the page of the contact; the year is optional.",
     "Erinnern": "Remind", "Erinnern und im Kalender zeigen": "Remind and show in the calendar",
     "Foto entfernen": "Remove photo",
-    "Bild ansehen": "View picture",
+    "Bild ansehen": "View picture", "Ausschnitt ändern …": "Change the section …",
     "Kontaktkarte": "Contact card", "E-Mail": "Email",
     "geteilt von {name}": "shared by {name}",
     "Foto entfernen? Der Kontakt zeigt danach wieder seine Anfangsbuchstaben.": "Remove photo? The contact then shows its initials again.",

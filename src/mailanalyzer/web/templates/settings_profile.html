@@ -29,7 +29,7 @@
 
   <div class="pf-own">
     <form method="post" action="/settings/profile/avatar" enctype="multipart/form-data">
-      <label class="btn">{{ icon("upload") }} {{ _("Eigenes Bild hochladen …") }}<input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/gif{% if heic %},image/heic,image/heif{% endif %}" class="visually-hidden" data-submit-on-pick required></label>
+      <label class="btn">{{ icon("upload") }} {{ _("Eigenes Bild hochladen …") }}<input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/gif{% if heic %},image/heic,image/heif{% endif %}" class="visually-hidden" data-submit-on-pick data-crop required></label>
       <noscript><button type="submit">{{ _("Hochladen") }}</button></noscript>
     </form>
     {% if mine.kind != "initials" %}<form method="post" action="/settings/profile/avatar"><button type="submit" name="choice" value="none" class="link">{{ _("Kein Bild, meine Anfangsbuchstaben zeigen") }}</button></form>{% endif %}

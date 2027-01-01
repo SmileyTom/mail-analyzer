@@ -532,3 +532,20 @@ def test_the_picture_a_device_sends_back_changes_nothing(factory):
         assert other.sha256 != sha and other.large is None
         made = contactphoto.dump(c.id, contactphoto.put(s, c, picture((2000, 1500))))
         assert made["large"]
+
+
+def test_the_section_of_a_picture_is_chosen_in_the_browser(client):
+    """The fields for a picture ask for the section (app.js cropPhoto); the stored picture can be cut again."""
+    with client.app.state.factory() as s:
+        c = person(s, "Anna Berg", "anna@example.org")
+        sha = contactphoto.put(s, c, picture()).sha256
+        s.commit()
+        cid = c.id
+    page = client.get(f"/contacts/{cid}").text
+    assert "data-submit-on-pick data-crop" in page and f'data-crop-again="/contacts/photo/{sha}?s=large"' in page
+    from pathlib import Path
+    web = Path(contactphoto.__file__).parent / "web"
+    assert "data-submit-on-pick data-crop" in (web / "templates" / "settings_profile.html").read_text()
+    code = (web / "static" / "app.js").read_text()
+    # pictures come from the app and from data: only (the page's rules): no blob: address for the chosen file
+    assert "readAsDataURL" in code and "createObjectURL" not in code.split("async function cropPhoto")[1].split("contactPeek")[0]

@@ -25,9 +25,10 @@
       </div>
       {% if page and vc.can_photo %}<div class="vc-tools">
         <form method="post" action="/contacts/{{ c.id }}/photo" enctype="multipart/form-data" class="cp-photo-form">
-          <label class="vc-tool" title="{{ _("Foto ändern …") if c.photo_sha else _("Foto hinzufügen …") }}">{{ icon("upload") }}<span class="visually-hidden">{{ _("Foto ändern …") if c.photo_sha else _("Foto hinzufügen …") }}</span><input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/gif" class="visually-hidden" data-submit-on-pick required></label>
+          <label class="vc-tool" title="{{ _("Foto ändern …") if c.photo_sha else _("Foto hinzufügen …") }}">{{ icon("upload") }}<span class="visually-hidden">{{ _("Foto ändern …") if c.photo_sha else _("Foto hinzufügen …") }}</span><input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/gif" class="visually-hidden" data-submit-on-pick data-crop required></label>
           <noscript><button type="submit">{{ _("Hochladen") }}</button></noscript>
         </form>
+        {% if c.photo_sha %}<button type="button" class="vc-tool" data-crop-again="/contacts/photo/{{ c.photo_sha }}?s=large" title="{{ _("Ausschnitt ändern …") }}" aria-label="{{ _("Ausschnitt ändern …") }}">{{ icon("crop") }}</button>{% endif %}
         {% if c.photo_sha and c.shared_from %}<form method="post" action="/contacts/{{ c.id }}/photo/remove" class="ask-confirm" data-confirm="{{ _("Foto für alle entfernen? Es verschwindet auch bei dem, der den Kontakt teilt.") }}"><button type="submit" class="vc-tool" title="{{ _("Foto entfernen") }}" aria-label="{{ _("Foto entfernen") }}">{{ icon("trash") }}</button></form>
         {% elif c.photo_sha %}<form method="post" action="/contacts/{{ c.id }}/photo/remove" class="ask-confirm" data-confirm="{{ _("Foto entfernen? Der Kontakt zeigt danach wieder seine Anfangsbuchstaben.") }}"><button type="submit" class="vc-tool" title="{{ _("Foto entfernen") }}" aria-label="{{ _("Foto entfernen") }}">{{ icon("trash") }}</button></form>{% endif %}
         {{ help_link("contact-photo") }}

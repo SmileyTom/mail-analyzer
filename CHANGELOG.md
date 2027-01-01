@@ -22,6 +22,13 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   pictures stored before keep what they have and look softer on the card until uploaded again. The
   backup of the address book holds the larger picture. A device that sends back exactly the picture
   it got no longer has it drawn once more. Migration 0060.
+- **Choose the section of a picture.** After a file is chosen for a contact or for your own profile,
+  a dialog shows it in a square: move it, and set the size with the slider, the mouse wheel or two
+  fingers; a circle shows how it looks in lists. *Change the section …* on the card of a contact does
+  the same for the picture it has – only narrower, as the app keeps no original. The browser cuts the
+  section, so a photo larger than 5 MB now works too. A moving picture and one the browser cannot show
+  are sent as before. New: every upload of a still picture has this one step more, and the pictures
+  are square.
 - Fixed: after a change was saved on the page of a contact, choosing a photo and the switches for
   sharing did nothing until the page was loaded again.
 

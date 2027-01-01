@@ -27,7 +27,12 @@ and which size are possible is written right below the button.
 
 The app does not keep the file but redraws the picture:
 
-- It cuts a square from the middle and makes it smaller.
+- Before the upload you choose the **section**: move the picture inside the square and set its size with the
+  slider, the mouse wheel or two fingers. The circle shows how it looks in lists. **Apply** uploads the
+  section, **Cancel** changes nothing.
+- A moving picture, and one the browser cannot show, is uploaded without this choice; the app then cuts a
+  square from the middle.
+- The app makes the picture smaller.
 - What else the file contains, such as the place it was taken, the camera or the date, is not stored.
 - A moving picture keeps moving. If it is too long or too elaborate, the app refuses it with a note
   and changes nothing.

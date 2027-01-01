@@ -27,7 +27,12 @@ Dateiarten und welche Größe möglich sind, steht direkt unter dem Knopf.
 
 Die App behält die Datei nicht, sondern zeichnet das Bild neu:
 
-- Sie schneidet ein Quadrat aus der Mitte und verkleinert es.
+- Vor dem Hochladen wählst du den **Ausschnitt**: Verschiebe das Bild im Quadrat und stelle mit dem Regler,
+  dem Mausrad oder zwei Fingern die Größe ein. Der Kreis zeigt, wie es in Listen aussieht. **Übernehmen**
+  lädt den Ausschnitt hoch, **Abbrechen** ändert nichts.
+- Ein bewegtes Bild und eines, das der Browser nicht anzeigen kann, geht ohne diese Auswahl hoch; die App
+  schneidet dann ein Quadrat aus der Mitte.
+- Die App verkleinert das Bild.
 - Was die Datei sonst enthält, etwa Aufnahmeort, Kamera oder Datum, wird nicht gespeichert.
 - Ein bewegtes Bild bleibt bewegt. Ist es zu lang oder zu aufwendig, lehnt die App es mit einem
   Hinweis ab und ändert nichts.
