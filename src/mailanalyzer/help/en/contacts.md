@@ -434,6 +434,10 @@ file or delete them, at most 5,000 at once. While syncing with devices is switch
 here [which contacts go to your devices](devices#auswahl). **All** selects the contacts the search field currently shows;
 what you filter away afterwards is no longer selected.
 
+**Tag** puts the tag you enter on the contacts themselves. **Remove tag** takes it away from the selected
+contacts wherever it is: on the contact, on its addresses and on its domains. Mail that already got the
+tag keeps it.
+
 ## Deleting and the trash {#papierkorb}
 
 Deleting a contact only removes the entry – the messages stay. The contact disappears at once from the

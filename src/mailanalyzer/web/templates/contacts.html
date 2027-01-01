@@ -9,6 +9,7 @@
     <span>{{ _("Import abgeschlossen. Neu: {new}, ergänzt: {added}.", new=imported, added=added) }}</span>
     {% if imp %}<button type="submit">{{ _("Import rückgängig") }}</button>{% endif %}</form>{% endif %}
   {% if shared is not none %}<p class="notice ok">{{ _("Freigabe geändert für {n} Kontakte.", n=shared) if shared != 1 else _("Freigabe geändert für einen Kontakt.") }}{% if skipped %} {{ _("Nicht dabei: {n}, die jemand mit dir teilt – weitergeben kann sie nur, wem sie gehören.", n=skipped) }}{% endif %}</p>{% endif %}
+  {% if untagged is not none %}<p class="notice ok">{% if untagged == 0 %}{{ _("Keiner der ausgewählten Kontakte hat dieses Tag.") }}{% elif untagged == 1 %}{{ _("Tag entfernt bei einem Kontakt.") }}{% else %}{{ _("Tag entfernt bei {n} Kontakten.", n=untagged) }}{% endif %}</p>{% endif %}
   {% if deleted %}<form method="post" action="/contacts/trash" class="notice ok ab-apply">
     <span>{{ _("Gelöscht: {n}. Die Kontakte liegen 30 Tage unter „Zuletzt gelöscht“.", n=deleted) }}</span>
     {% if trashed %}<input type="hidden" name="id" value="{{ trashed }}"><input type="hidden" name="back" value="contact"><button type="submit" name="action" value="restore">{{ _("Rückgängig") }}</button>{% else %}<a class="btn" href="/contacts/trash">{{ _("Ansehen") }}</a>{% endif %}</form>{% endif %}
@@ -125,7 +126,7 @@
     <span class="muted" data-ab-count aria-live="polite"></span>
     <button type="button" class="btn ab-bulk-toggle" aria-expanded="false" aria-controls="ab-bulk-acts">{{ _("Aktionen") }} ▾</button>
     <div class="ab-bulk-acts" id="ab-bulk-acts">
-    <span class="ab-review-pair">{{ tagfield("tags", ()) }}<button type="submit" name="action" value="tag" data-no-confirm>{{ _("Taggen") }}</button></span>
+    <span class="ab-review-pair">{{ tagfield("tags", ()) }}<button type="submit" name="action" value="tag" data-no-confirm>{{ _("Taggen") }}</button><button type="submit" name="action" value="untag" data-no-confirm title="{{ _("Nimmt das Tag bei den ausgewählten Kontakten weg, auch an ihren Adressen und Domains") }}">{{ _("Tag entfernen") }}</button></span>
     {% if share_with %}<span class="ab-review-pair ab-bulk-share">
       <select name="peer" aria-label="{{ _("Teilen mit") }}">{% for p in share_with %}<option value="{{ p.id }}">{{ _("mit {name}", name=p.name) }}</option>{% endfor %}</select>
       <select name="level" aria-label="{{ _("Freigabe") }}"><option value="read">{{ _("zum Lesen") }}</option><option value="write">{{ _("zum Bearbeiten") }}</option><option value="">{{ _("nicht mehr teilen") }}</option></select>

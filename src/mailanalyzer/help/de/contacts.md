@@ -446,6 +446,10 @@ vergeben, sie als vCard-Datei exportieren oder löschen, höchstens 5 000 auf ei
 Geräten eingeschaltet, legst du hier auch fest, [welche Kontakte auf deine Geräte kommen](devices#auswahl). **Alle** wählt die
 Kontakte, die das Suchfeld gerade zeigt; was du danach wegfilterst, ist nicht mehr ausgewählt.
 
+**Taggen** hängt das eingetragene Tag an die Kontakte selbst. **Tag entfernen** nimmt es bei den ausgewählten
+Kontakten überall weg: am Kontakt, an seinen Adressen und an seinen Domains. Mails, die das Tag schon
+bekommen haben, behalten es.
+
 ## Löschen und der Papierkorb {#papierkorb}
 
 Einen Kontakt zu löschen entfernt nur den Eintrag – die Mails bleiben. Der Kontakt verschwindet sofort

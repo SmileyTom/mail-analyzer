@@ -139,7 +139,7 @@ def _devices_on(request: Request) -> bool:
 def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = "", imported: int | None = None,
                   tag: str = "", new: int = 0, added: int = 0, imp: int = 0, undone: int = 0, kept: int = 0,
                   deleted: int = 0, trashed: int = 0, shared: int | None = None, skipped: int = 0, dev: str = "",
-                  f: str = ""):
+                  f: str = "", untagged: int | None = None):
     with request.app.state.factory() as s:
         fresh = cs.new_addresses(s)
         from . import contactsio
@@ -216,7 +216,7 @@ def contacts_page(request: Request, q: str = "", saved: int = 0, error: str = ""
             "tidy": tidying.count(s), "added": added, "imp": imp, "undone": undone, "kept": kept,
             "deleted": deleted, "trashed": trashed, "in_trash": trash.count(s),
             "share_requests": sum(p["state"] == "invited" for p in peers), "has_peers": bool(peers),
-            "share_with": [p for p in peers if p["state"] == "accepted"], "shared": shared, "skipped": skipped,
+            "share_with": [p for p in peers if p["state"] == "accepted"], "shared": shared, "skipped": skipped, "untagged": untagged,
             "birthday_hint": _birthday_hint(s, ui.language), "has_birthdays": _has_birthdays(s),
             "devices_on": devices_on, "dev": dev,
             "owners": {c.id: sharing.owner_name(s, c) for c in rows if c.shared_from},
@@ -676,6 +676,28 @@ async def contacts_bulk(request: Request):
             if full:
                 return _back(None, error="Mehr als 20 Tags sind hier nicht möglich")
             return _back(None, saved=1)
+        if action == "untag":
+            # Taken away wherever it hangs: at the contact, at its domains and at its addresses.
+            # Tags are each user's own, so this also holds for contacts somebody shares.
+            from .. import tags as tagnames
+            names = {n.lower() for n in (tagnames.clean_name(v) for v in form.getlist("tags")) if n}
+            if not names:
+                return _back(None, error="Tag-Name fehlt")
+            gone: set[int] = set()
+            changed = 0
+            for c in rows:
+                hit = False
+                for owner in (c, *c.domains, *c.addresses):
+                    for row in [t for t in owner.tags if t.tag.name.lower() in names]:
+                        gone.add(row.tag_id)
+                        owner.tags.remove(row)
+                        hit = True
+                if hit:
+                    changed += 1
+                    c.updated_at = utcnow()
+            s.flush()
+            cs.drop_unused(s, gone)
+            return _back(None, untagged=changed)
     return _back(None, error="Ungültige Angabe")
 
 

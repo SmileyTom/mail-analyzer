@@ -12,6 +12,10 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   do not see it. Mail over 5 MB shows the subject after it was opened once. Admins can lock the
   switch for everybody. Migration 0059.
 
+- **Remove a tag from several contacts.** With several contacts selected in the address book,
+  **Remove tag** takes the tag you enter away from all of them, also where it is set on one of
+  their addresses or domains. Mail that already has the tag keeps it.
+
 - **Selecting several contacts no longer gets lost.** While **Select** is on in the address book,
   a click anywhere on a row or card selects the contact instead of opening it, and selected rows
   are highlighted. The tab remembers the selection: leaving the page and coming back keeps it

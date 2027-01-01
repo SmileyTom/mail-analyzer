@@ -301,3 +301,40 @@ def test_the_address_book_goes_into_the_backup(factory, store, tmp_path, monkeyp
             s.commit()
         stats = runner.run()
         assert stats["written"] == 1 and len(list(own.glob("*.7z"))) == 2 and len(list(other.glob("*.7z"))) == 1
+
+
+def test_several_contacts_lose_a_tag_wherever_it_hangs(client):
+    """"Tag entfernen" takes the tag from the contact, its addresses and its domains; other tags
+    and contacts that were not selected keep theirs, and a tag nobody has any more is gone."""
+    with client.app.state.factory() as s:
+        a = person(s, "Anna", "anna@example.org", tag=["Verein", "Familie"])
+        b = person(s, "Bernd", "bernd@example.org")
+        cs.set_tags(s, b.addresses[0], ["verein"])
+        cs.set_tags(s, cs.add_domain(s, b, "bernd.example"), ["Verein", "Arbeit"])
+        c = person(s, "Clara", "clara@example.org", tag=["Familie"])
+        d = person(s, "Dora", "dora@example.org", tag=["Verein"])
+        s.commit()
+        ids = [str(x.id) for x in (a, b, c)]
+        other = d.id
+    page = client.get("/contacts").text
+    assert 'name="action" value="untag" data-no-confirm' in page
+    r = client.post("/contacts/bulk", headers=ORIGIN, follow_redirects=False, data={"action": "untag", "id": ids})
+    assert "error=" in r.headers["location"]                    # no name given
+    r = client.post("/contacts/bulk", headers=ORIGIN, follow_redirects=False, data={"action": "untag", "id": ids, "tags": " VEREIN "})
+    assert "untagged=2" in r.headers["location"]                # Clara never had it
+    assert "Tag entfernt bei 2 Kontakten." in client.get(r.headers["location"]).text
+    with client.app.state.factory() as s:
+        def names(x):
+            return sorted(t.tag.name for t in x.tags)
+        a, b, c = (s.get(Contact, int(i)) for i in ids)
+        assert names(a) == ["Familie"] and names(b.addresses[0]) == [] and names(b.domains[0]) == ["Arbeit"]
+        assert names(c) == ["Familie"] and names(s.get(Contact, other)) == ["Verein"]
+    r = client.post("/contacts/bulk", headers=ORIGIN, follow_redirects=False, data={"action": "untag", "id": ids, "tags": "Gibtsnicht"})
+    assert "untagged=0" in r.headers["location"]
+    assert "Keiner der ausgewählten Kontakte hat dieses Tag." in client.get(r.headers["location"]).text
+    with client.app.state.factory() as s:
+        assert s.scalar(select(Tag).where(Tag.name == "Gibtsnicht")) is None      # asking makes no tag
+    r = client.post("/contacts/bulk", headers=ORIGIN, follow_redirects=False, data={"action": "untag", "id": [str(other)], "tags": "Verein"})
+    assert "untagged=1" in r.headers["location"]
+    with client.app.state.factory() as s:
+        assert s.scalar(select(Tag).where(Tag.name == "Verein")) is None          # nobody has it any more

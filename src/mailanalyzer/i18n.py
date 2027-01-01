@@ -3722,6 +3722,11 @@ EN.update({
     "Teilen mit": "Share with", "mit {name}": "with {name}", "nicht mehr teilen": "no longer share", "Teilen": "Share",
     "Freigabe geändert für {n} Kontakte.": "Sharing changed for {n} contacts.",
     "Freigabe geändert für einen Kontakt.": "Sharing changed for one contact.",
+    "Keiner der ausgewählten Kontakte hat dieses Tag.": "None of the selected contacts has this tag.",
+    "Tag entfernt bei einem Kontakt.": "Tag removed from one contact.",
+    "Tag entfernt bei {n} Kontakten.": "Tag removed from {n} contacts.",
+    "Nimmt das Tag bei den ausgewählten Kontakten weg, auch an ihren Adressen und Domains":
+        "Takes the tag away from the selected contacts, also from their addresses and domains",
     "Nicht dabei: {n}, die jemand mit dir teilt – weitergeben kann sie nur, wem sie gehören.":
         "Not included: {n} that somebody shares with you – only whoever they belong to can pass them on.",
     "Kontakte teilen: angenommen": "Sharing contacts: accepted",
