@@ -16,7 +16,7 @@ import re
 import warnings
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, undefer
 
 from .models import Contact, ContactPhoto
 
@@ -148,18 +148,23 @@ def remove(s: Session, c: Contact) -> None:
 
 
 def get(s: Session, c: Contact) -> ContactPhoto | None:
-    return s.scalar(select(ContactPhoto).where(ContactPhoto.contact_id == c.id)) if c.photo_sha else None
+    """The photo of the contact, with the larger picture: who hands the row on (to the copy of a
+    shared contact, which is written as another user) must not have it fetched later – there the
+    row cannot be seen any more."""
+    if not c.photo_sha:
+        return None
+    return s.scalar(select(ContactPhoto).options(undefer(ContactPhoto.large)).where(ContactPhoto.contact_id == c.id))
 
 
 def put_made(s: Session, c: Contact, made: ContactPhoto | None) -> None:
     """Gives the contact a photo the app drew before (of another contact), as it is."""
     if made is None:
         return
+    data, thumb, large, sha = made.data, made.thumb, made.large, made.sha256      # read before anything is written
     remove(s, c)
     s.flush()
-    s.add(ContactPhoto(contact_id=c.id, owner_id=c.owner_id, data=made.data, thumb=made.thumb, large=made.large,
-                       sha256=made.sha256))
-    c.photo_sha = made.sha256
+    s.add(ContactPhoto(contact_id=c.id, owner_id=c.owner_id, data=data, thumb=thumb, large=large, sha256=sha))
+    c.photo_sha = sha
 
 
 def dump(contact_id: int, p: ContactPhoto) -> dict:
