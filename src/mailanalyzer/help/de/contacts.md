@@ -169,8 +169,11 @@ unter den Bedingungen, die auch für ein [Markenlogo](bimi#ergebnis) gelten:
 - die Ampel ist grün und die Mail ist bestätigt wie bei diesem Kontakt gewohnt,
 - die Mail wurde rechtzeitig geprüft und nicht hochgeladen.
 
-Fehlt das Bild bei einer Mail eines Kontakts, ist also eine dieser Bedingungen nicht erfüllt – das gilt
-auch für ältere Mails, die die App erst Tage nach ihrer Zustellung prüfen konnte.
+Eine Ausnahme sind ältere Mails, die die App erst Tage nach ihrer Zustellung prüfen konnte – etwa der
+Bestand, der schon im Postfach lag. Ihr Absender lässt sich nicht mehr bestätigen, und die Ampel sagt das.
+Das Bild steht dort trotzdem, solange die Ampel nicht rot ist und die Mail nicht anders bestätigt ist als
+bei diesem Kontakt gewohnt. Eine Mail, die jetzt eintrifft, prüft die App sofort: Für sie gelten die
+Bedingungen oben.
 
 - Es zählt die genaue Adresse des Kontakts, nicht seine Domain. Kontakte, die jemand mit dir teilt, zählen mit.
 - Hat der Kontakt ein Foto, steht es an der Stelle des Markenlogos. Das Logo nennt weiter der Reiter

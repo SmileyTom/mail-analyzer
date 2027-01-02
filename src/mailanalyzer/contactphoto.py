@@ -223,6 +223,16 @@ def by_address(s: Session, addresses) -> dict[str, str]:
     return out
 
 
+def _old_and_not_red(m, strict: bool, lookalike: bool, known) -> bool:
+    """Mail the app could check only days after it came (what was there before the app): who
+    sent it can no longer be confirmed, and the light says so. The picture stands there too
+    unless the mail is red. A forged mail that comes in now gains nothing: it is checked at
+    once, and when it came is what the provider wrote down, never its Date: line."""
+    from .verdict import checked_late, level_for_list
+    return (m.source != "upload" and checked_late(m) and m.contact_check in (None, "ok")
+            and level_for_list(m, strict, lookalike, known) != "red")
+
+
 def faces_for(s: Session, messages, strict: bool = True, red: set[int] | None = None, known=None,
               sent: bool = True) -> dict[int, Face]:
     """{message id: Face} for the mails that may show the picture of a contact.
@@ -230,7 +240,8 @@ def faces_for(s: Session, messages, strict: bool = True, red: set[int] | None = 
     A sender's address is easy to write into a mail, and a face one knows next to it says
     "this is from them". So the picture stands only where a brand logo would (bimilogo.eligible):
     the sender is confirmed, the check ran in time, the mail is green and the contact's
-    mail came as it usually does. Only the very address of a contact counts, never its domain.
+    mail came as it usually does – and on older mail that was checked late and is not red
+    (_old_and_not_red). Only the very address of a contact counts, never its domain.
     ``sent``: also for a mail of one's own to exactly one address – the user wrote it, nothing
     is to be checked. ``red``, ``known``: as for bimilogo.logos_for.
     """
@@ -261,7 +272,8 @@ def faces_for(s: Session, messages, strict: bool = True, red: set[int] | None = 
     out = {}
     for m in messages:
         a, own = addr.get(m.id, (None, False))
-        if a not in rows or not (own or eligible(m, strict, m.id in red, known)):
+        if a not in rows or not (own or eligible(m, strict, m.id in red, known)
+                                 or _old_and_not_red(m, strict, m.id in red, known)):
             continue
         out[m.id] = Face(*rows[a], to=own)
     return out

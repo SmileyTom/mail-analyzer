@@ -164,8 +164,11 @@ the conditions that also apply to a [brand logo](bimi#ergebnis):
 - the traffic light is green and the message is confirmed as usual for this contact,
 - the message was checked in time and wasn't uploaded.
 
-If the picture is missing on a contact's mail, one of these conditions is not met – that also holds for
-older mail the app could check only days after it was delivered.
+Older mail the app could check only days after it was delivered is an exception – the mail that was in
+the mailbox before, for example. Its sender can no longer be confirmed, and the traffic light says so.
+The picture stands there all the same, as long as the light is not red and the mail is not confirmed
+differently from what is usual for this contact. Mail that arrives now is checked at once: the conditions
+above apply to it.
 
 - Only the contact's very address counts, not its domain. Contacts somebody shares with you count too.
 - If the contact has a photo, it takes the place of the brand logo. The **Authentication** tab still

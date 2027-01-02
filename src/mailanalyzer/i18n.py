@@ -111,7 +111,7 @@ EN: dict[str, str] = {
     'Markenlogos auch in der Mail-Liste': 'Brand logos in the message list too',
     'Kontaktbilder auch in der Mail-Liste': 'Contact pictures in the message list too',
     'Kontaktbilder an Mails': 'Contact pictures next to mail',
-    'Das Bild eines Kontakts aus deinem Adressbuch steht neben seiner Mail – nur bei bestätigten, unauffälligen Mails, wie ein Markenlogo. Hat ein Kontakt ein Bild, steht es an der Stelle des Logos.': 'The picture of a contact from your address book stands next to their mail – only for confirmed, unremarkable mail, like a brand logo. If a contact has a picture, it takes the place of the logo.',
+    'Das Bild eines Kontakts aus deinem Adressbuch steht neben seiner Mail – bei bestätigten, unauffälligen Mails wie ein Markenlogo, dazu bei älteren, spät geprüften Mails, die nicht rot sind. Hat ein Kontakt ein Bild, steht es an der Stelle des Logos.': 'The picture of a contact from your address book stands next to their mail – for confirmed, unremarkable mail like a brand logo, and for older mail that was checked late and is not red. If a contact has a picture, it takes the place of the logo.',
     'Bild aus deinem Adressbuch': 'Picture from your address book',
     'Kontaktbild': 'Contact picture',
     'aus dem geprüften Markenzertifikat von': 'from the verified mark certificate of',

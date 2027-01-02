@@ -27,12 +27,20 @@ def test_only_for_confirmed_mail_of_the_very_address(factory):
         contact(s, "Ohne Bild", "ohne@example.org", photo=False)
         good = mail(s)
         forged = mail(s, dmarc="fail", dkim=())                       # the address is hers, the mail is not
-        late = mail(s, late=True)                                     # checked days after it came
+        late = mail(s, late=True)                                     # checked days after it came: not red
+        late_fail = mail(s, late=True, dmarc="fail", dkim=())         # ... and failing within a month: red
+        late_red = mail(s, late=True)
+        late_red.content_risk = "high"
+        late_changed = mail(s, late=True)
+        late_changed.contact_check = "changed"
+        late_upload = mail(s, late=True, source="upload")
         uploaded = mail(s, source="upload")
         colleague = mail(s, addr="bernd@example.org", name="Bernd")  # same domain, not her address
         plain = mail(s, addr="ohne@example.org", name="Ohne Bild")
-        faces = contactphoto.faces_for(s, [good, forged, late, uploaded, colleague, plain, None])
-        assert set(faces) == {good.id}
+        faces = contactphoto.faces_for(s, [good, forged, late, late_fail, late_red, late_changed, late_upload, uploaded,
+                                           colleague, plain, None])
+        assert set(faces) == {good.id, late.id}
+        assert contactphoto.faces_for(s, [late], red={late.id}) == {}
         f = faces[good.id]
         assert (f.contact_id, f.sha, f.name, f.to) == (anna.id, anna.photo_sha, "Anna Berg", False)
         assert contactphoto.faces_for(s, [good], red={good.id}) == {}       # a look-alike sender
