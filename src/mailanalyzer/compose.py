@@ -377,13 +377,13 @@ def suggestions(s: Session, q: str, limit: int = 10) -> list[dict]:
     score: dict[str, dict] = {}
     # contacts first – they rank above everything else and are marked
     from .models import Contact, ContactAddress
-    for name, addr, label in s.execute(
-            select(Contact.name, ContactAddress.address, ContactAddress.label)
+    for name, addr, label, photo in s.execute(
+            select(Contact.name, ContactAddress.address, ContactAddress.label, Contact.photo_sha)
             .join(ContactAddress, ContactAddress.contact_id == Contact.id)
             .where(func.lower(Contact.name).like(like, escape=ESC) | ContactAddress.address.like(like, escape=ESC))
             .limit(limit)):
         score[addr] = {"address": addr, "name": name or "", "score": 1_000_000, "contact": True,
-                       "label": label or ""}
+                       "label": label or "", "photo": photo or ""}
     rows = s.execute(
         select(func.lower(Message.from_addr), func.max(Message.from_name), func.count())
         .where(Message.from_addr.is_not(None),
@@ -595,7 +595,7 @@ def check_addresses(s: Session, cfg: ComposeConfig, tokens: list[str]) -> list[d
     book = None
     out = []
     for token in tokens:
-        problem, warning = address_problem(token), None
+        problem, warning, address = address_problem(token), None, None
         if not problem:
             name, address = parse_addresses(token)[0][0]
             if known is not None:
@@ -604,7 +604,7 @@ def check_addresses(s: Session, cfg: ComposeConfig, tokens: list[str]) -> list[d
                 if book is None:
                     book = _names_in_book(s)
                 warning = name_warning(name, address, book)
-        out.append({"text": token, "problem": problem, "warning": warning})
+        out.append({"text": token, "problem": problem, "warning": warning, "address": address})
     return out
 
 

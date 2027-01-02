@@ -186,3 +186,82 @@ def restore(s: Session, c: Contact, dumped: dict) -> None:
     s.add(ContactPhoto(contact_id=c.id, owner_id=c.owner_id, data=data, thumb=base64.b64decode(dumped["thumb"]),
                        large=large, sha256=dumped["sha256"]))
     c.photo_sha = dumped["sha256"]
+
+
+# ------------------------------------------------------- the picture next to a mail
+class Face:
+    """The picture of a contact as it stands next to a mail. ``to``: the mail is the user's
+    own and the picture is the one of whom it went to."""
+
+    __slots__ = ("contact_id", "sha", "name", "to")
+
+    def __init__(self, contact_id: int, sha: str, name: str, to: bool = False):
+        self.contact_id, self.sha, self.name, self.to = contact_id, sha, name, to
+
+
+def _one_recipient(m) -> str | None:
+    """The address a mail of one's own went to, if it went to exactly one."""
+    from email.utils import getaddresses
+
+    from .contacts import norm_address
+    found = [a for _, a in getaddresses([m.to_addrs or ""]) if a]
+    return norm_address(found[0]) if len(found) == 1 else None
+
+
+def by_address(s: Session, addresses) -> dict[str, str]:
+    """{address: the sha of the picture} for those of the addresses that are a contact's who
+    has one (where two contacts share an address: the older one's)."""
+    from .models import ContactAddress
+    wanted = {a for a in addresses if a}
+    out: dict[str, str] = {}
+    if wanted:
+        for a, sha in s.execute(select(ContactAddress.address, Contact.photo_sha)
+                                .join(Contact, Contact.id == ContactAddress.contact_id)
+                                .where(ContactAddress.address.in_(wanted), Contact.photo_sha.is_not(None))
+                                .order_by(Contact.id)):
+            out.setdefault(a, sha)
+    return out
+
+
+def faces_for(s: Session, messages, strict: bool = True, red: set[int] | None = None, known=None,
+              sent: bool = True) -> dict[int, Face]:
+    """{message id: Face} for the mails that may show the picture of a contact.
+
+    A sender's address is easy to write into a mail, and a face one knows next to it says
+    "this is from them". So the picture stands only where a brand logo would (bimilogo.eligible):
+    the sender is confirmed, the check ran in time, the mail is green and the contact's
+    mail came as it usually does. Only the very address of a contact counts, never its domain.
+    ``sent``: also for a mail of one's own to exactly one address – the user wrote it, nothing
+    is to be checked. ``red``, ``known``: as for bimilogo.logos_for.
+    """
+    from .bimilogo import eligible
+    from .contacts import norm_address
+    from .models import ContactAddress
+    messages = [m for m in messages if m is not None]
+    addr = {}
+    for m in messages:
+        own = getattr(m, "own_sent", False)
+        a = (_one_recipient(m) if sent else None) if own else norm_address(m.from_addr)
+        if a:
+            addr[m.id] = (a, own)
+    if not addr:
+        return {}
+    rows = {}
+    for a, cid, sha, name in s.execute(
+            select(ContactAddress.address, Contact.id, Contact.photo_sha, Contact.name)
+            .join(Contact, Contact.id == ContactAddress.contact_id)
+            .where(ContactAddress.address.in_({a for a, _ in addr.values()}), Contact.photo_sha.is_not(None))
+            .order_by(Contact.id)):
+        rows.setdefault(a, (cid, sha, name))
+    received = [m for m in messages if m.id in addr and not addr[m.id][1] and addr[m.id][0] in rows]
+    if received and (red is None or known is None):
+        from .verdict import known_orgs, lookalike_ids
+        red = lookalike_ids(s, received) if red is None else red
+        known = known_orgs(s) if known is None else known
+    out = {}
+    for m in messages:
+        a, own = addr.get(m.id, (None, False))
+        if a not in rows or not (own or eligible(m, strict, m.id in red, known)):
+            continue
+        out[m.id] = Face(*rows[a], to=own)
+    return out

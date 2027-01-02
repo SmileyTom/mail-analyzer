@@ -5,6 +5,15 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
 
 ## Unreleased
 
+- **The picture of a contact next to their mail.** A contact's photo stands before the sender in the
+  reading pane and before the name in the message list, in the place of a brand logo (which it
+  replaces where both exist). It appears only under the conditions of a logo – DMARC passes, the
+  traffic light is green, the mail is confirmed as usual for the contact, checked in time, not
+  uploaded – and only for the contact's very address. The pointer resting on it opens the contact's
+  card. On a mail of one's own to exactly one address, the reading pane shows the recipient's picture
+  next to “To:”. Two new switches under Settings → Appearance, both on: “Contact pictures next to
+  mail” and “Contact pictures in the message list too”. When a mail is written, the picture stands in
+  the suggestions, in the choice from the address book and on the card of a recipient.
 - **Contact pictures get room.** The page of a contact shows a card next to the form: the picture
   large, the name and round buttons on it (call, the contact's mail, new message), and below it
   telephone numbers, addresses, birthday, note, tags and sharing in boxes that move over the

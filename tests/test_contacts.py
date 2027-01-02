@@ -169,7 +169,7 @@ def test_address_book_pages_and_filters(client):
     client.post(f"/contacts/{cid}/delete", headers=ORIGIN)
     assert "kasse@verein.example" not in client.get("/contacts").text
     picker = client.get("/contacts.json", params={"q": "anna"}).json()
-    assert picker == [{"name": "Anna Berg", "address": "anna@example.org", "label": None}]
+    assert picker == [{"name": "Anna Berg", "address": "anna@example.org", "label": None, "photo": ""}]
 
 
 def test_compose_suggestions_put_contacts_first(factory):

@@ -116,6 +116,7 @@ would otherwise trigger an action. Arrow keys, [[key:Esc]], [[key:Del]] and shor
 - **DKIM/SPF/DMARC badges in the list** – small check results next to each message (in the expert
   view).
 - **Brand logos in the message list too** – see [BIMI](bimi).
+- **Contact pictures in the message list too** – see [The picture next to a mail](contacts#bild-an-mail).
 
 ## Sidebar {#seitenleiste}
 
@@ -132,6 +133,8 @@ folder, and a click filters it. Off, it always lists every tag ([more](tags-sear
 - **Block remote content (tracking pixels) by default** – the app only loads images and fonts from
   the internet on click; otherwise the sender learns when you open the message
   ([tracking](tracking)). Below it: always load for confirmed contacts.
+- **Contact pictures next to mail** – a contact's photo next to their mail, under the same conditions
+  as a brand logo ([The picture next to a mail](contacts#bild-an-mail)).
 - **Brand logos (BIMI)** – “Only with a verified mark certificate (recommended)”, “Also without
   certificate if DMARC is strict” or “Off”.
 

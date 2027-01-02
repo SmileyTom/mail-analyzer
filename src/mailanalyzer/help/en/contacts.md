@@ -151,6 +151,33 @@ The buttons are at the top right of the contact's [card](#karte): the arrow poin
   can replace or remove it. If you add an address to a contact that exists, its photo stays as it is.
 - Without a photo the app shows the initials.
 
+### The picture next to a mail {#bild-an-mail}
+
+A contact's photo also stands next to their mail: in the reading pane before the sender and in the
+message list before the name. The hint at the picture reads “Picture from your address book”. While the
+pointer rests on the picture, the contact's [card](#karte) opens; in the reading pane a click leads to the contact.
+
+A sender's address is easily written into somebody else's mail. So the picture appears only under
+the conditions that also apply to a [brand logo](bimi#ergebnis):
+
+- the message passes DMARC and your provider doesn't contradict it,
+- the traffic light is green and the message is confirmed as usual for this contact,
+- the message was checked in time and wasn't uploaded.
+
+If the picture is missing on a contact's mail, one of these conditions is not met – that also holds for
+older mail the app could check only days after it was delivered.
+
+- Only the contact's very address counts, not its domain. Contacts somebody shares with you count too.
+- If the contact has a photo, it takes the place of the brand logo. The **Authentication** tab still
+  names the logo.
+- On a mail you sent yourself to exactly one address, the recipient's picture stands next to “To:” in the
+  reading pane. In the list, your own mail has no picture.
+- Contacts without a photo get no picture next to their mail.
+- When you [write](compose) a mail, the photo stands in the suggestions, in the choice from the address book and
+  on the recipient's card – always there, because you choose the address yourself.
+- Under [Appearance](/settings?tab=display) you turn off **Contact pictures next to mail** and
+  **Contact pictures in the message list too**.
+
 ## Birthdays {#geburtstage}
 
 You enter the birthday at the contact, with or without the year. **Birthdays** in the **More** menu of the address book shows

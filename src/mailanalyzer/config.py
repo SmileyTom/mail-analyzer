@@ -278,6 +278,9 @@ class UIConfig(BaseModel):
     # BIMI brand logos: off | vmc (only with a verified mark certificate) | any
     bimi_logos: Literal["off", "vmc", "any"] = "vmc"
     bimi_in_list: bool = True         # also in the message list (always in the reading pane)
+    # the picture of a contact next to their mail, under the conditions of a logo (contactphoto.faces_for)
+    contact_photos: bool = True
+    contact_photos_in_list: bool = True
     list_badges: bool = True          # DKIM/SPF/DMARC pills in the message list
     visible_tabs: list[str] = Field(default_factory=lambda: list(ALL_TABS))
     # sidebar entries the user hid – stored as the hidden ones, so that entries a later

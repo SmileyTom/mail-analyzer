@@ -1282,6 +1282,16 @@ button.link.danger { color: var(--err); border: none; padding: 0 4px; }
   background: #fff; }
 .bimi-logo { width: 32px; height: 32px; border-radius: 50%; object-fit: contain; vertical-align: middle; margin-right: 8px;
   background: #fff; border: 1px solid var(--line); }
+/* ... and where a mail is written: on the card of a recipient, in the suggestions and the address book */
+.rcpt-face, .sg-face { border-radius: 50%; object-fit: cover; flex: none; }
+.rcpt-face { width: 18px; height: 18px; align-self: center; margin-left: -5px; }
+.sg-face { width: 20px; height: 20px; vertical-align: -5px; margin-right: 6px; }
+.sg-face.none { display: inline-block; }
+/* the picture of a contact at the place of a logo: it fills its circle */
+img.mail-face, .mail-face img { object-fit: cover; background: none; }
+.mail-face .bimi-logo { border: 0; }
+a.mail-face { text-decoration: none; }
+.bimi-mini.face-to { width: 18px; height: 18px; vertical-align: -4px; }
 .bimi-preview { width: 48px; height: 48px; border-radius: 50%; object-fit: contain; vertical-align: middle; margin-right: 8px;
   background: #fff; border: 1px solid var(--line); }
 

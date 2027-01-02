@@ -562,7 +562,10 @@ def compose_check(request: Request, payload: dict = Body(...)):
     with request.app.state.factory() as s:
         lang = _lang(request, s)
         rows = compose.check_addresses(s, config.compose, tokens)
+        from .. import contactphoto
+        photos = contactphoto.by_address(s, [(r["address"] or "").lower() for r in rows])
     return {"addresses": [{
+        "photo": photos.get((r["address"] or "").lower(), ""),       # the picture of the contact, for the card
         "text": r["text"], "problem": translate(r["problem"], lang) if r["problem"] else "",
         "warning": f"{translate(r['warning']['text'], lang)}: {r['warning']['detail']}" if r["warning"] else ""}
         for r in rows]}

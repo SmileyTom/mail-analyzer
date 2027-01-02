@@ -835,6 +835,13 @@
   // ---------------------------------------------------------- recipients
   // The form keeps the addresses as text, "Name <address>, …" (hidden field); here each one is a
   // card. Whether an address is usable is decided by the server, by the same rules as when sending.
+  // the picture of a contact (its address is the picture's hash: only that is taken from the answer)
+  function face(sha, cls) {
+    const img = document.createElement("img");
+    img.className = cls; img.alt = ""; img.loading = "lazy";
+    if (/^[0-9a-f]{64}$/.test(sha)) img.src = "/contacts/photo/" + sha;
+    return img;
+  }
   const checked = new Map();                 // text of a card -> { problem, warning }
   const lists = {};                          // to / cc / bcc
   let checkTimer = null;
@@ -904,6 +911,7 @@
         text.className = "rcpt-text";
         const shown = document.createElement("span");
         shown.className = "rcpt-name"; shown.textContent = shownName(entry);
+        if (state.photo) text.append(face(state.photo, "rcpt-face"));
         text.append(shown);
         if (shownName(entry) !== address(entry)) {
           // the name is whatever the mail answered to said: the address is what the mail goes to,
@@ -1025,8 +1033,9 @@
           if (s.contact) {   // address book entries: first, marked, name in bold
             li.className = "contact";
             const n = document.createElement("strong");
-            n.textContent = "👤 " + (s.name || s.address);
+            n.textContent = (s.photo ? "" : "👤 ") + (s.name || s.address);
             iconize(n);
+            if (s.photo) li.appendChild(face(s.photo, "sg-face"));
             li.appendChild(n);
             li.appendChild(document.createTextNode(" <" + s.address + ">"));
             if (s.label) { const l = document.createElement("span"); l.className = "lbl"; l.textContent = s.label; li.appendChild(l); }
@@ -1068,6 +1077,8 @@
       b.type = "button";
       b.dataset.value = r.name ? '"' + r.name.replace(/["\\]/g, "") + '" <' + r.address + ">" : r.address;
       const n = document.createElement("strong"); n.textContent = r.name || r.address;
+      if (r.photo) b.appendChild(face(r.photo, "sg-face"));
+      else { const gap = document.createElement("span"); gap.className = "sg-face none"; b.appendChild(gap); }
       b.appendChild(n); b.appendChild(document.createTextNode(" " + r.address));
       if (r.label) { const l = document.createElement("span"); l.className = "lbl"; l.textContent = r.label; b.appendChild(l); }
       if (pickFor.has(r.address)) b.classList.add("on");

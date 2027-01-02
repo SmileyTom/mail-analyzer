@@ -49,6 +49,9 @@ Die App zeigt ein Logo nur, wenn
 - die Ampel grün ist und – bei Kontakten – die Mail bestätigt ist wie gewohnt,
 - die Mail rechtzeitig geprüft und nicht hochgeladen wurde.
 
+Hat der Absender in deinem Adressbuch ein Foto, steht an dieser Stelle das
+[Bild des Kontakts](contacts#bild-an-mail).
+
 In der Grundeinstellung zeigt sie nur Logos **mit** Markenzertifikat. Unter
 [Darstellung](/settings?tab=display) kannst du Logos ganz abschalten oder auch solche ohne
 Zertifikat zulassen.

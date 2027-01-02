@@ -3703,8 +3703,10 @@
   // The card of a contact where the pointer rests on its picture or name in the address book
   // (half a second), or the keyboard is on its name. Not on touch devices – a tap opens the
   // contact – and not while contacts are being selected.
-  function contactPeek() {
-    const host = $("main.contacts:not(.contact-page) .ab-bulk");
+  // The card of a contact where the pointer rests. ``pick(ev)``: what the pointer is on, as
+  // {key, id, anchor} (key: the same for the same place), or null. ``focused(el)``: the same
+  // for an element that took the focus from the keyboard.
+  function peekCards(host, pick, focused) {
     if (!host || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
     const WAIT = 500, cache = new Map();
     let pop = null, shown = null, wanted = null, timer = 0, gone = 0;
@@ -3714,11 +3716,6 @@
       pop = null; shown = null; wanted = null;
     };
     const later = function () { clearTimeout(gone); gone = setTimeout(close, 280); };
-    const inside = function (el, x, y) {
-      if (!el) return false;
-      const r = el.getBoundingClientRect();
-      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
-    };
     function place(anchor) {
       // beside what the pointer rests on, so that the row itself stays readable; below it where there is no room
       const r = anchor.getBoundingClientRect(), m = 12, w = pop.offsetWidth, h = pop.offsetHeight;
@@ -3728,35 +3725,34 @@
       pop.style.top = Math.max(m, Math.min(top, window.innerHeight - m - h)) + "px";
       pop.style.left = left + "px";
     }
-    async function open(row) {
-      const id = row.querySelector(".ab-check").value, anchor = $(".ab-card-pic, .ab-avatar", row) || $(".ab-name", row);
-      let html = cache.get(id);
+    async function open(hit) {
+      let html = cache.get(hit.id);
       if (!html) {
         try {
-          const res = await fetch("/contacts/" + id + "/card", { credentials: "same-origin", headers: { "Accept": "text/html" } });
+          const res = await fetch("/contacts/" + encodeURIComponent(hit.id) + "/card", { credentials: "same-origin", headers: { "Accept": "text/html" } });
           if (!res.ok) return;
           html = await res.text();
         } catch (e) { return; }
-        cache.set(id, html);
+        cache.set(hit.id, html);
       }
-      if (wanted !== row) return;                    // the pointer moved on while the card was fetched
+      if (!wanted || wanted.key !== hit.key || !hit.anchor.isConnected) return;   // the pointer moved on while the card was fetched
       const card = new DOMParser().parseFromString(html, "text/html").querySelector(".vc");
       if (!card) return;
       if (pop) pop.remove();
       pop = document.adoptNode(card);
-      shown = row;
+      shown = hit;
       document.body.appendChild(pop);
       applyTagColors(pop);
-      place($(".ab-name", row) && !row.closest(".ab-cards") ? $(".ab-name", row) : anchor);
+      place(hit.anchor);
       pop.addEventListener("mouseenter", function () { clearTimeout(gone); });
       pop.addEventListener("mouseleave", later);
     }
-    const want = function (row) {
+    const want = function (hit) {
       clearTimeout(gone);
-      if (wanted === row) return;
+      if (wanted && wanted.key === hit.key) return;
       clearTimeout(timer);
-      wanted = row;
-      timer = setTimeout(function () { open(row); }, WAIT);
+      wanted = hit;
+      timer = setTimeout(function () { open(hit); }, WAIT);
     };
     const drop = function () {
       clearTimeout(timer);
@@ -3764,23 +3760,53 @@
       if (pop) later();
     };
     host.addEventListener("mousemove", function (ev) {
-      const row = ev.target.closest ? ev.target.closest(".ab-row") : null;
-      if (!row || !row.querySelector(".ab-check") || row.closest(".selecting")) { drop(); return; }
-      // the name opens the whole row (its ::after), so the place of the pointer decides
-      if (inside($(".ab-name", row), ev.clientX, ev.clientY) || inside($(".ab-card-pic, .ab-avatar", row), ev.clientX, ev.clientY)) want(row);
-      else drop();
+      const hit = pick(ev);
+      if (hit) want(hit); else drop();
     });
     host.addEventListener("mouseleave", drop);
     host.addEventListener("focusin", function (ev) {
-      const row = ev.target.matches && ev.target.matches(".ab-name") ? ev.target.closest(".ab-row") : null;
-      if (row && row.querySelector(".ab-check") && !row.closest(".selecting") && ev.target.matches(":focus-visible")) want(row);
+      const hit = ev.target.matches && ev.target.matches(":focus-visible") ? focused(ev.target) : null;
+      if (hit) want(hit);
     });
     host.addEventListener("focusout", function (ev) { if (!pop || !pop.contains(ev.relatedTarget)) close(); });
-    host.addEventListener("click", close);
+    host.addEventListener("click", function (ev) { if (!pop || !pop.contains(ev.target)) close(); });
     document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && (pop || wanted)) close(); });
     document.addEventListener("scroll", function (ev) { if (pop && !pop.contains(ev.target)) close(); }, true);
   }
+  // in the address book: over the picture or the name of a row
+  function contactPeek() {
+    const inside = function (el, x, y) {
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    };
+    const hitOf = function (row) {
+      const pic = $(".ab-card-pic, .ab-avatar", row), name = $(".ab-name", row);
+      return { key: row, id: row.querySelector(".ab-check").value,
+               anchor: name && !row.closest(".ab-cards") ? name : pic || name };
+    };
+    const usable = function (row) { return row && row.querySelector(".ab-check") && !row.closest(".selecting"); };
+    peekCards($("main.contacts:not(.contact-page) .ab-bulk"), function (ev) {
+      const row = ev.target.closest ? ev.target.closest(".ab-row") : null;
+      if (!usable(row)) return null;
+      // the name opens the whole row (its ::after), so the place of the pointer decides
+      return inside($(".ab-name", row), ev.clientX, ev.clientY) || inside($(".ab-card-pic, .ab-avatar", row), ev.clientX, ev.clientY)
+        ? hitOf(row) : null;
+    }, function (el) {
+      const row = el.matches(".ab-name") ? el.closest(".ab-row") : null;
+      return usable(row) ? hitOf(row) : null;
+    });
+  }
+  // next to a mail: over the picture of the contact (list and reading pane)
+  function facePeek() {
+    const hitOf = function (el) {
+      const face = el && el.closest ? el.closest("[data-peek]") : null;
+      return face ? { key: face, id: face.dataset.peek, anchor: face } : null;
+    };
+    peekCards($("main.mail") ? document.body : null, function (ev) { return hitOf(ev.target); }, hitOf);
+  }
   contactPeek();
+  facePeek();
   // A file chosen in a form that has no button of its own is sent at once (profile picture,
   // …). The page of a contact does this itself and says "saving" (SR8b K8-07).
   // A file chooser behind a button of ours: the name of what was chosen stands next to it.

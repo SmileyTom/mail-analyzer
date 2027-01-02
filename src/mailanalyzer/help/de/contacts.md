@@ -156,6 +156,33 @@ Die Knöpfe stehen oben rechts auf der [Karte](#karte) des Kontakts: Der Pfeil n
   Foto, wie es ist.
 - Ohne Foto zeigt die App die Anfangsbuchstaben.
 
+### Das Bild an der Mail {#bild-an-mail}
+
+Das Foto eines Kontakts steht auch neben seinen Mails: im Lesebereich vor dem Absender und in der
+Mail-Liste vor dem Namen. Der Hinweis am Bild lautet „Bild aus deinem Adressbuch“. Ruht der Mauszeiger
+auf dem Bild, öffnet sich die [Karte](#karte) des Kontakts; im Lesebereich führt ein Klick zum Kontakt.
+
+Eine Absenderadresse lässt sich leicht in eine fremde Mail schreiben. Das Bild erscheint deshalb nur
+unter den Bedingungen, die auch für ein [Markenlogo](bimi#ergebnis) gelten:
+
+- die Mail besteht DMARC und dein Provider widerspricht nicht,
+- die Ampel ist grün und die Mail ist bestätigt wie bei diesem Kontakt gewohnt,
+- die Mail wurde rechtzeitig geprüft und nicht hochgeladen.
+
+Fehlt das Bild bei einer Mail eines Kontakts, ist also eine dieser Bedingungen nicht erfüllt – das gilt
+auch für ältere Mails, die die App erst Tage nach ihrer Zustellung prüfen konnte.
+
+- Es zählt die genaue Adresse des Kontakts, nicht seine Domain. Kontakte, die jemand mit dir teilt, zählen mit.
+- Hat der Kontakt ein Foto, steht es an der Stelle des Markenlogos. Das Logo nennt weiter der Reiter
+  **Authentifizierung**.
+- Bei einer Mail, die du selbst an genau eine Adresse gesendet hast, steht das Bild des Empfängers im
+  Lesebereich neben „An:“. In der Liste steht bei eigenen Mails kein Bild.
+- Kontakte ohne Foto bekommen an der Mail kein Bild.
+- Beim [Schreiben](compose) steht das Foto in den Vorschlägen, in der Auswahl aus dem Adressbuch und auf der
+  Karte des Empfängers – dort immer, denn die Adresse wählst du selbst.
+- Unter [Darstellung](/settings?tab=display) schaltest du **Kontaktbilder an Mails** und
+  **Kontaktbilder auch in der Mail-Liste** aus.
+
 ## Geburtstage {#geburtstage}
 
 Den Geburtstag trägst du beim Kontakt ein, mit Jahr oder ohne. **Geburtstage** im Menü **Mehr** des Adressbuchs zeigt die

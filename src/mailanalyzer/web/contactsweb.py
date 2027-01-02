@@ -922,8 +922,8 @@ def contacts_json(request: Request, q: str = "", limit: int = 50):
     like = contains_pattern(q.strip().lower())
     with request.app.state.factory() as s:
         rows = s.execute(
-            select(Contact.name, ContactAddress.address, ContactAddress.label)
+            select(Contact.name, ContactAddress.address, ContactAddress.label, Contact.photo_sha)
             .join(ContactAddress, ContactAddress.contact_id == Contact.id)
             .where(or_(func.lower(Contact.name).like(like, escape=ESC), ContactAddress.address.like(like, escape=ESC)))
             .order_by(func.lower(Contact.name), ContactAddress.address).limit(max(1, min(limit, 500)))).all()
-    return [{"name": n, "address": a, "label": lab} for n, a, lab in rows]
+    return [{"name": n, "address": a, "label": lab, "photo": photo or ""} for n, a, lab, photo in rows]

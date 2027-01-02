@@ -121,6 +121,7 @@
             </select>{% endcall %}
             {{ kit.switch("list_badges", ui.list_badges, _("DKIM/SPF/DMARC-Badges in der Liste"), _("Kleine Prüfergebnisse neben jeder Mail.")) }}
             {{ kit.switch("bimi_in_list", ui.bimi_in_list, _("Markenlogos auch in der Mail-Liste"), dep="bimi_logos=!off") }}
+            {{ kit.switch("contact_photos_in_list", ui.contact_photos_in_list, _("Kontaktbilder auch in der Mail-Liste"), dep="contact_photos") }}
           {% endcall %}
 
           {% call kit.group(_("Seitenleiste"), id="seitenleiste", note=_("Was links über deinen Postfächern steht. Ausgeblendete Ansichten bleiben über die Suche und Links erreichbar; deine Postfächer klappst du mit einem Klick auf ihren Namen ein.")) %}
@@ -135,6 +136,7 @@
             {{ kit.switch("block_remote_content", ui.block_remote_content, _("Externe Inhalte (Tracking-Pixel) standardmäßig blockieren"), _("Bilder und Schriften aus dem Internet werden erst auf Klick geladen – der Absender erfährt sonst, wann du die Mail öffnest.")) }}
             {{ kit.switch("contact_remote_content", ui.contact_remote_content, _("Externe Inhalte von bestätigten Adressbuchkontakten immer laden"), cls="sub", dep="block_remote_content") }}
             {{ kit.switch("contact_preview", ui.contact_preview, _("Anhänge von bestätigten Adressbuchkontakten gleich anzeigen"), _("Bilder und die erste Seite von PDF-Dateien. Bei allen anderen Mails genügt ein Klick auf „Vorschau“. Der Absender erfährt davon nichts: Der Anhang liegt schon in der App.")) }}
+            {{ kit.switch("contact_photos", ui.contact_photos, _("Kontaktbilder an Mails"), _("Das Bild eines Kontakts aus deinem Adressbuch steht neben seiner Mail – nur bei bestätigten, unauffälligen Mails, wie ein Markenlogo. Hat ein Kontakt ein Bild, steht es an der Stelle des Logos.")) }}
             {% call kit.row(_("Markenlogos (BIMI)"), _("Logos erscheinen nur bei bestätigten, unauffälligen Mails. Die App lädt sie selbst, einmal pro Absender-Domain – der Absender erfährt nicht, ob du eine Mail öffnest. Jedes Logo wird von Skripten und externen Verweisen bereinigt.")) %}<select name="bimi_logos">
               {% for v, l in [("vmc", "Nur mit geprüftem Markenzertifikat (empfohlen)"), ("any", "Auch ohne Zertifikat bei strenger DMARC-Regel"), ("off", "Aus")] %}<option value="{{ v }}" {% if ui.bimi_logos == v %}selected{% endif %}>{{ _(l) }}</option>{% endfor %}
             </select>{% endcall %}

@@ -47,6 +47,9 @@ The app shows a logo only if
 - the traffic light is green and – for contacts – the message is confirmed as usual,
 - the message was checked in time and wasn't uploaded.
 
+If the sender has a photo in your address book, the
+[contact's picture](contacts#bild-an-mail) stands in this place.
+
 By default it shows only logos **with** a mark certificate. Under
 [Appearance](/settings?tab=display) you can turn logos off or allow logos without a certificate.
 

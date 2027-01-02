@@ -39,6 +39,7 @@ from ..actions import ActionError, ActionService, ImapPool
 from ..analysis import PIPELINE_VERSION, AnalysisRunner, latest_results
 from ..colors import PALETTE, TAG_AUTO, account_colors, norm_color
 from ..bimilogo import logos_for
+from ..contactphoto import faces_for
 from . import cryptoweb, e2eview, searchweb
 from .. import tags as tagging
 from ..contacts import contact_addresses, trusted
@@ -1637,6 +1638,7 @@ def _pane_context(request: Request, s: Session, msg: Message, tab: str, loc_id: 
                                  .order_by(AiOpinion.id.desc()).limit(1))
     red = None if "verdict" not in ctx else {msg.id} if ctx["verdict"].lookalike else set()
     ctx["bimi"] = logos_for(s, [msg], ui.bimi_logos, ui.simple_strict, red=red).get(msg.id)
+    ctx["face"] = faces_for(s, [msg], ui.simple_strict, red=red).get(msg.id) if ui.contact_photos else None
     from .. import keystore
     uid = tenancy.user_id()
     sure = (keystore.user_prefs(s, uid)["confirmed"].get(keystore.norm_address(msg.from_addr or ""))
@@ -1878,6 +1880,9 @@ def mail(
             "contact_addrs": contact_addresses(s),
             "bimi": logos_for(s, [m for m, _, _ in messages], ui.bimi_logos, ui.simple_strict, red=red, known=known)
             if ui.bimi_in_list else {},
+            # in the list a row names who sent the mail: no picture of whom one's own mail went to
+            "faces": faces_for(s, [m for m, _, _ in messages], ui.simple_strict, red=red, known=known, sent=False)
+            if ui.contact_photos and ui.contact_photos_in_list else {},
             "acc_colors": (acc_colors := account_colors(s, config)),
             "row_acc": _row_accounts(s, [m.id for m, loc, _ in messages if loc is None],
                                      {a.id: i for i, a in enumerate(config.accounts)}) if acc_colors else {},
@@ -3325,6 +3330,8 @@ def _display_values(form) -> dict:
         "contact_preview": form.get("contact_preview") == "on",
         "bimi_logos": form.get("bimi_logos") or "vmc",
         "bimi_in_list": form.get("bimi_in_list") == "on",
+        "contact_photos": form.get("contact_photos") == "on",
+        "contact_photos_in_list": form.get("contact_photos_in_list") == "on",
         "list_badges": form.get("list_badges") == "on",
         "threads": form.get("threads") == "on",
         "visible_tabs": form.getlist("visible_tabs"),

@@ -119,6 +119,7 @@ mit [[key:Strg]] oder [[key:⌘]] gelten weiter.
 - **DKIM/SPF/DMARC-Badges in der Liste** – kleine Prüfergebnisse neben jeder Mail (in der
   Expertenansicht).
 - **Markenlogos auch in der Mail-Liste** – siehe [BIMI](bimi).
+- **Kontaktbilder auch in der Mail-Liste** – siehe [Das Bild an der Mail](contacts#bild-an-mail).
 
 ## Seitenleiste {#seitenleiste}
 
@@ -136,6 +137,8 @@ Ordner vorkommen, und ein Klick filtert ihn. Ausgeschaltet stehen dort immer all
 - **Externe Inhalte (Tracking-Pixel) standardmäßig blockieren** – Bilder und Schriften aus dem
   Internet lädt die App erst auf Klick; sonst erfährt der Absender, wann du die Mail öffnest
   ([Tracking](tracking)). Darunter: bei bestätigten Kontakten immer laden.
+- **Kontaktbilder an Mails** – das Foto eines Kontakts neben seiner Mail, unter denselben Bedingungen
+  wie ein Markenlogo ([Das Bild an der Mail](contacts#bild-an-mail)).
 - **Markenlogos (BIMI)** – „Nur mit geprüftem Markenzertifikat (empfohlen)“, „Auch ohne Zertifikat
   bei strenger DMARC-Regel“ oder „Aus“.
 
