@@ -3,7 +3,25 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); container
 images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest`).
 
-## Unreleased
+## 1.13.0 – 2027-01-02
+
+**Before updating:** the update changes the database (migration 0060, one new column for the larger
+contact picture) – save the database and `data/secret.key` first (commands in
+[docs/SETUP.md](docs/SETUP.md#backup)). The database is updated automatically when the app starts. Mails
+are not checked again.
+
+What changes for an existing installation:
+
+- **Contact pictures appear next to mail and where a mail is written.** Next to mail this is on by
+  default and has two switches under Settings → Appearance; a contact's picture takes the place of a
+  brand logo where both exist.
+- **The page of a contact looks different:** a card beside the form; in a narrow window and on a phone
+  the card comes first and **Edit** opens the form.
+- **Uploading a still picture for a contact or a profile has one step more** (choosing the section), and
+  the stored pictures are square.
+- **Pictures stored before** keep their 512 points and look softer on the card until uploaded again.
+
+### Added
 
 - **The picture of a contact next to their mail.** A contact's photo stands before the sender in the
   reading pane and before the name in the message list, in the place of a brand logo (which it
@@ -39,7 +57,10 @@ images are published as `ghcr.io/smileytom/mail-analyzer:<version>` (and `latest
   section, so a photo larger than 5 MB now works too. A moving picture and one the browser cannot show
   are sent as before. New: every upload of a still picture has this one step more, and the pictures
   are square.
-- Fixed: after a change was saved on the page of a contact, choosing a photo and the switches for
+
+### Fixed
+
+- After a change was saved on the page of a contact, choosing a photo and the switches for
   sharing did nothing until the page was loaded again.
 
 ## 1.12.0 – 2027-01-01
